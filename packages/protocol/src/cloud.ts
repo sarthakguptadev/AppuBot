@@ -12,7 +12,7 @@
  * Nothing here carries chat content: the backend is never in the data path.
  */
 import { z } from 'zod';
-import { CloudTeamLogins } from './entities';
+import { AppConnectionSchema, AppToolkitSchema, CloudTeamLogins } from './entities';
 import { withoutRetired } from './freeModels';
 
 /** the backend's public origin (staging: account-staging.appubot.com) */
@@ -863,6 +863,36 @@ export const ControlDevicesSnapshotSchema = z.object({
 export type ControlDevicesSnapshot = z.infer<typeof ControlDevicesSnapshotSchema>;
 export const ControlDevicesRestoreRequestSchema = z.object({ snapshot: ControlDevicesSnapshotSchema });
 export const ControlDevicesRestoreResponseSchema = z.object({ added: z.number().int().nonnegative(), removed: z.number().int().nonnegative() });
+
+/**
+ * `POST /control/apps/*`: one person's connected apps, for the web account. On a team's computer `member` names whose
+ * apps they are (each person connects their own, §6.11); absent, the owner's. The sign-in tokens never leave the
+ * computer: only an app's name, who an account is and a sign-in page's address do.
+ */
+export const ControlAppsRequestSchema = z.object({ member: ControlMemberSchema.optional() });
+export const ControlAppsStateSchema = z.object({
+  /** signed in to the apps service: connecting needs that first (`/control/apps/sign-in`) */
+  configured: z.boolean(),
+  /** apps whose sign-in is open somewhere */
+  pending: z.array(z.string()),
+  connections: z.array(AppConnectionSchema),
+  /** per connected app, the names of the person's bots that may use it */
+  bots: z.record(z.string(), z.array(z.string())),
+  /** apps this computer offers beyond the shipped directory (ones on their makers' own servers) */
+  extra: z.array(AppToolkitSchema),
+  /** directory apps that refused to connect on this computer: not offered */
+  refused: z.array(z.string()),
+});
+export type ControlAppsState = z.infer<typeof ControlAppsStateSchema>;
+export const ControlAppsConnectRequestSchema = ControlAppsRequestSchema.extend({ slug: z.string().min(1).max(120) });
+/** no `redirectUrl`: nothing to sign in to (connected already, or the app needs no sign-in) */
+export const ControlAppsConnectResponseSchema = z.object({ redirectUrl: z.string().optional() });
+export const ControlAppsDisconnectRequestSchema = ControlAppsConnectRequestSchema.extend({ connectedAccountId: z.string().min(1).max(200) });
+export const ControlAppsOkSchema = z.object({ ok: z.boolean() });
+/** the sign-in page comes back to `returnUrl` (the web account's own page), which hands what came back to `finish` */
+export const ControlAppsSignInRequestSchema = ControlAppsRequestSchema.extend({ returnUrl: z.string().url().max(500) });
+export const ControlAppsSignInResponseSchema = z.object({ url: z.string() });
+export const ControlAppsFinishRequestSchema = ControlAppsRequestSchema.extend({ code: z.string().max(4000).optional(), state: z.string().max(200).optional(), error: z.string().max(500).optional() });
 
 /** `GET /control/status` */
 export const ControlStatusResponseSchema = z.object({

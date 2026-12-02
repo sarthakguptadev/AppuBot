@@ -238,18 +238,34 @@ export class ComposioService {
     // an AppuBot Cloud computer has no browser of the user's and no loopback page they could reach: the device signing
     // in (the phone, or the desktop app with its own `appubot://` link) names its own return address, always
     if (deviceUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', t('main.composio.signInElsewhere'));
-    const redirectUri = deviceUri ?? this.redirectUri();
-    const client = await this.clientFor(redirectUri, deviceUri !== undefined);
+    const url = await this.beginSignIn(deviceUri ?? this.redirectUri(), deviceUri !== undefined);
+    if (deviceUri === undefined) await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
+    this.emit();
+    return deviceUri === undefined ? this.status() : { ...this.status(), url };
+  }
+
+  /**
+   * Starts the sign-in for the web account on an AppuBot Cloud computer: asked by the AppuBot backend on the control
+   * API (never by a device), the page comes back to the web account's `returnUrl` and the backend hands what came back
+   * to `finishSignIn`.
+   */
+  async signInForWeb(returnUrl: string): Promise<{ url: string }> {
+    if (!this.ctx.deps.cloud || !/^https:\/\/[^\s<>"']+$/i.test(returnUrl)) throw new RpcError('invalid_params', t('main.composio.badReturn'));
+    const url = await this.beginSignIn(returnUrl, true);
+    this.emit();
+    return { url };
+  }
+
+  /** A sign-in page coming back to `redirectUri`, remembered until it does (or ten minutes pass). */
+  private async beginSignIn(redirectUri: string, device: boolean): Promise<string> {
+    const client = await this.clientFor(redirectUri, device);
     if (this.signingIn) clearTimeout(this.signingIn.timer);
     const { verifier, challenge } = pkce();
     const state = randomBytes(16).toString('hex');
     const timer = setTimeout(() => { if (this.signingIn?.state === state) { this.signingIn = null; this.emit(); } }, SIGN_IN_TIMEOUT_MS);
     timer.unref?.();
     this.signingIn = { state, verifier, clientId: client.clientId, redirectUri, timer };
-    const url = this.api.authorizeUrl({ clientId: client.clientId, redirectUri, challenge, state });
-    if (deviceUri === undefined) await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
-    this.emit();
-    return deviceUri === undefined ? this.status() : { ...this.status(), url };
+    return this.api.authorizeUrl({ clientId: client.clientId, redirectUri, challenge, state });
   }
 
   /** The OAuth client for `redirectUri`, registered with Composio once per return address. */

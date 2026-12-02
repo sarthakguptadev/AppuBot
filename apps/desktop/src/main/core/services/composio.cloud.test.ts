@@ -134,4 +134,17 @@ describe('apps on an AppuBot Cloud computer', () => {
     const data = core.services.composio.filterSearch({ toolkit_connection_statuses: [{ toolkit: 'github', has_active_connection: false }] }, new Set(['gmail']));
     expect(data.toolkit_connection_statuses?.[0]?.status_message).toMatch(/on their phone or computer/);
   });
+
+  it('signs in for the web account on its own https page, opening nothing here', async () => {
+    const composio = core.services.composio;
+    expect((await refusal(composio.signInForWeb('appubot://apps/signed-in'))).code).toBe('invalid_params');
+    expect((await refusal(composio.signInForWeb('http://account.example/apps/return'))).code).toBe('invalid_params');
+    const { url } = await composio.signInForWeb('https://account.example/account/apps/return');
+    const u = new URL(url);
+    expect(u.searchParams.get('redirect_uri')).toBe('https://account.example/account/apps/return');
+    expect(opened).toEqual([]);
+    expect(await composio.finishSignIn({ code: 'good-code', state: 'forged' })).toBe(false);
+    expect(await composio.finishSignIn({ code: 'good-code', state: u.searchParams.get('state')! })).toBe(true);
+    expect(composio.status()).toMatchObject({ configured: true, account: 'me@example.com' });
+  });
 });
