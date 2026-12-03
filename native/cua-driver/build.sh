@@ -36,7 +36,8 @@ if [ "$(git -C "$src" rev-parse HEAD 2>/dev/null || true)" != "$CUA_COMMIT" ]; t
   git -C "$src" remote add origin https://github.com/trycua/cua.git
   git -C "$src" fetch -q --depth 1 --filter=blob:none origin "$CUA_COMMIT"
 fi
-git -C "$src" sparse-checkout set --no-cone /libs/cua-driver/ /libs/cua/ /libs/images/sandbox-images.json
+# (no leading slash: Git for Windows' shell would turn one into a Windows path)
+git -C "$src" sparse-checkout set --no-cone 'libs/cua-driver/' 'libs/cua/' 'libs/images/sandbox-images.json'
 git -C "$src" -c advice.detachedHead=false checkout -q --force "$CUA_COMMIT"
 git -C "$src" clean -q -fdx -e target
 shopt -s nullglob

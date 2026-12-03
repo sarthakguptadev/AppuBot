@@ -1,6 +1,7 @@
 # Measures the Cua driver on its own (apps/desktop/bench/driver): each driver call's time with the arguments the app
 # passes and with options that could make it cheaper, for the npm package and for builds from source
 # (native/cua-driver), on one runner per system. Runs on a push to a branch named bench/driver-…; results are artifacts.
+# A branch name with -linux, -mac or -windows in it runs only those systems.
 name: Driver bench
 
 on:
@@ -18,17 +19,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env: { BRANCH: '${{ github.ref_name }}' }
+        run: |
+          all='[{"name":"linux","runner":"ubuntu-latest"},{"name":"mac","runner":"macos-15"},{"name":"windows","runner":"windows-latest"}]'
+          names=$(echo "$BRANCH" | grep -o -E -- '-(linux|mac|windows)' | tr -d - | jq -R . | jq -s -c . || true)
+          if [ -z "$names" ] || [ "$names" = "[]" ]; then echo "include=$all" >> "$GITHUB_OUTPUT"
+          else echo "include=$(echo "$all" | jq -c --argjson n "$names" 'map(select(.name as $x | $n | index($x)))')" >> "$GITHUB_OUTPUT"; fi
+
   bench:
+    needs: plan
     name: Driver bench (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux, runner: ubuntu-latest }
-          - { name: mac, runner: macos-15 }
-          - { name: windows, runner: windows-latest }
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
     defaults:
       run:
         shell: bash
