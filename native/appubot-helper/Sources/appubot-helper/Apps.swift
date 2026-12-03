@@ -435,6 +435,23 @@ func cmdFocusWindow(_ p: Params) throws -> Any {
             if front { break }
             usleep(10_000)
         }
+        // In front, yet a window of another app lies over it (that app put a window up without becoming the active
+        // one, so activating this app again changes nothing): the two apps are activated in turn, which restacks them.
+        if front, let frame = axFrame(win) {
+            let middle = CGPoint(x: frame.midX, y: frame.midY)
+            if let over = topWindow(at: middle), over.pid != pid, let other = NSRunningApplication(processIdentifier: over.pid) {
+                _ = activateApp(other)
+                _ = activateApp(app)
+                AXUIElementPerformAction(win, kAXRaiseAction as CFString)
+                front = false
+                for _ in 0..<30 {
+                    front = windowIsFront(pid: pid, windowID: id) && topWindow(at: middle)?.pid == pid
+                    if front { break }
+                    usleep(10_000)
+                }
+                r["restacked"] = true
+            }
+        }
         r["front"] = front
     }
     if let f = axFrame(win) { r["bounds"] = rectDict(f) }

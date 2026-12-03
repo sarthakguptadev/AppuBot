@@ -274,7 +274,10 @@ focused_window {} → {"pid":..,"app":..,"title":"...","bounds":{...},"window_id
 * Window titles from CGWindowList need Screen Recording. When it is missing, titles are filled in
   through AX if Accessibility is granted.
 * `focus_window` waits up to 0.15 s for the app to make the window its focused one and says whether
-  it did (`front`, as `window_front` below).
+  it did (`front`, as `window_front` below). When the app is in front but a window of another app
+  still lies over the middle of the window (that app raised a window without becoming the active
+  one), the two apps are activated in turn to restack them (`"restacked":true`), and `front` then
+  also means the window ended up on top there.
 * AX windows are matched to CG `window_id`s with the long-standing private `_AXUIElementGetWindow`
   call, resolved at runtime. If that call is unavailable, matching falls back to frame and title.
 
