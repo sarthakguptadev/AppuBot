@@ -417,7 +417,14 @@ export class ComputerService {
     return { ok: true };
   }
 
-  pause(): ComputerStatus { this.paused = true; this.cursor.hide(); this.emitStatus(); return this.status(); }
+  pause(): ComputerStatus {
+    this.paused = true;
+    this.cursor.hide();
+    // input still going out stops, and nothing stays held down
+    void this.backend?.release?.();
+    this.emitStatus();
+    return this.status();
+  }
   resume(): ComputerStatus { this.paused = false; this.emitStatus(); return this.status(); }
   isPaused(): boolean { return this.paused || !!this.own?.paused(); }
 
@@ -538,6 +545,15 @@ export class ComputerService {
     }
     const s = this.ctx.deps.systemIdleMs?.();
     return s === undefined ? undefined : { ms: s, resolution: 1000 };
+  }
+
+  /**
+   * After an input, before the picture: the window is given time to react. Where the backend can watch the window
+   * (macOS), that is until it has stopped changing; otherwise, and at most, the action's fixed time.
+   */
+  private async settled(at: { pid: number; windowId: number } | undefined, ms: number): Promise<void> {
+    if (ms > 0 && at && this.backend?.settle && (await this.backend.settle({ ...at, capMs: ms }).catch(() => false))) return;
+    await sleep(ms);
   }
 
   /** Live-view frame of an app window after the agent acted on it (does not disturb its element tokens). */
@@ -758,7 +774,7 @@ export class ComputerService {
         let text: string | undefined;
         if (look !== 'none' && this.backend) {
           const settle = last ? SETTLE[last.type] : undefined;
-          if (settle !== undefined) await sleep(this.settleMs ?? settle);
+          if (settle !== undefined) await this.settled(at, this.settleMs ?? settle);
           try {
             if (at && look === 'window' && this.backend.windowSnapshot) {
               const snap = await this.snapshot(at.pid, at.windowId);
@@ -895,7 +911,7 @@ export class ComputerService {
         }
         const settle = SETTLE[action.type];
         if (settle !== undefined && look) {
-          await sleep(this.settleMs ?? settle);
+          await this.settled(key ? { pid: action.pid!, windowId: action.windowId! } : undefined, this.settleMs ?? settle);
           try { frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, ev) : await this.capture(undefined, threadId, ev); }
           catch (e) { text = `${text ? text + '\n' : ''}(screenshot failed: ${this.screenshotHint(errMsg(e))})`; }
         } else if (!look) {

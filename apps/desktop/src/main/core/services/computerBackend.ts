@@ -90,5 +90,12 @@ export interface ComputerBackend {
   userPlace?(): Promise<UserPlace>;
   /** The topmost window at a global screen point, named (teach mode says where a click landed). */
   windowAtPoint?(pt: { x: number; y: number }): Promise<{ app?: string; title?: string } | undefined>;
+  /**
+   * Wait for a window to stop changing after the input just sent to it, at most `capMs` (macOS: the native helper
+   * watches the window's picture stream). False when nothing watched it: the caller waits the fixed time instead.
+   */
+  settle?(o: { pid: number; windowId: number; capMs: number }): Promise<boolean>;
+  /** Let go of any key or button still held down and stop input that is still going out (macOS: the native helper). */
+  release?(): Promise<void>;
   shutdown(): Promise<void>;
 }
