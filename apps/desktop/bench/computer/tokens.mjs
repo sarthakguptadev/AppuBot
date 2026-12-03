@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 const at = args.indexOf('--model');
-const model = at >= 0 ? args[at + 1] : process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-4-5';
+const model = at >= 0 ? args[at + 1] : process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-5-5';
 const files = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
 const key = process.env.ANTHROPIC_API_KEY;
 if (!files.length || !key) { console.error('usage: ANTHROPIC_API_KEY=... tokens.mjs <transcripts.json> [...] [--model id]'); process.exit(1); }

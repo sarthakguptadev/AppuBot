@@ -3,11 +3,11 @@ import type { Rect } from './computerBackend';
 
 /** An element as Cua's UI Automation walk gives it (the fields a route is chosen by). */
 export interface WalkedElement {
-  element_index?: number; element_token?: string; role?: string; parent_index?: number;
+  element_index?: number; element_token?: string; role?: string; label?: string; parent_index?: number;
   frame?: Rect; screenshot_frame?: Rect; in_web_content?: boolean; actions?: string[];
 }
 
-interface Seen { index?: number; token: string; role?: string; parent?: number; rect: Rect; height: number; actions: string[]; web: boolean }
+interface Seen { index?: number; token: string; role?: string; label?: string; parent?: number; rect: Rect; height: number; actions: string[]; web: boolean }
 
 /** How far one line of a wheel scroll moves a list, in screen pixels (three text lines, as Windows scrolls by default). */
 const LINE_PX = 120;
@@ -34,6 +34,11 @@ export class WindowsWindow {
   picture?: { data: string; maxWidth: number };
   /** the picture a wait for the window to settle ended on, with what came with it */
   settled?: { at: number; maxWidth: number; shot: unknown };
+  /**
+   * The app's own text field the bot last wrote into by name. The text went in through UI Automation, which leaves
+   * the keyboard where it was, so a key that follows (Enter) would go to another control: it is sent to this field.
+   */
+  private field?: Seen;
 
   /** A look at the window: its elements replace the ones known. */
   looked(elements: WalkedElement[]): void {
@@ -42,13 +47,34 @@ export class WindowsWindow {
       const rect = e.screenshot_frame;
       if (!e.element_token || !rect || rect.w <= 0 || rect.h <= 0) continue;
       this.seen.push({
-        index: e.element_index, token: e.element_token, role: e.role, parent: e.parent_index, rect, height: e.frame?.h ?? rect.h,
+        index: e.element_index, token: e.element_token, role: e.role, label: e.label, parent: e.parent_index, rect, height: e.frame?.h ?? rect.h,
         actions: e.actions ?? [], web: e.in_web_content === true,
       });
+    }
+    // the field the bot works in, as this look names it (the nearest one of its kind and label)
+    const was = this.field;
+    if (was) {
+      this.field = this.seen.filter((e) => !e.web && e.role === was.role && e.label === was.label)
+        .sort((a, b) => Math.hypot(a.rect.x - was.rect.x, a.rect.y - was.rect.y) - Math.hypot(b.rect.x - was.rect.x, b.rect.y - was.rect.y))[0];
     }
     this.pressFresh = true;
     this.scrollFresh = true;
     this.ownPicture = false;
+  }
+
+  /** Text went into the window: into the element with this token, or wherever the keyboard is (no token). */
+  typed(token?: string): void {
+    this.field = token ? this.seen.find((e) => e.token === token && !e.web) : undefined;
+  }
+
+  /** A click or a drag went to the window: the keyboard is wherever that put it. */
+  pointed(): void {
+    this.field = undefined;
+  }
+
+  /** The token of the field a key with no target of its own belongs to, if the bot just wrote into one. */
+  keyField(): string | undefined {
+    return this.field?.token;
   }
 
   /** Input went to the window (`scrolled`: only a scroll through its list's own element). */

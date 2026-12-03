@@ -127,6 +127,11 @@ export const WAIT_FOR_MAX_MS = 15_000;
 export const WAIT_POLL_MS = 80;
 /** a window that is being waited on has its elements read again at least this often, though its picture has not changed */
 export const WAIT_WALK_MS = 1000;
+/** A scroll towards a row (scroll_to): how long the window's picture is watched for the scroll to show and stop */
+export const SCROLL_WATCH_MS = 700;
+/** ... and how long its elements are read again for, a fifth of a second apart, when the picture moved and they have not yet */
+export const SCROLL_LAG_MS = 1500;
+export const SCROLL_LAG_STEP_MS = 200;
 /** JPEG quality when a backend only gives JPEG (the native helper) */
 export const AGENT_JPEG = 0.95;
 /** JPEG quality of the pictures the bot gets from Cua (lossless PNG there): small text stays sharp */

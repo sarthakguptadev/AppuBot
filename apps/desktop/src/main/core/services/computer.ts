@@ -12,7 +12,8 @@ import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
 import { CuaBackend, findLabel, isWeb, someLabels } from './cuaBackend';
-import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
+import { watchSettle } from './cuaWindows';
+import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
 export type { Perms, ScreenInfo, Shot, Rect, WindowGeometry, WindowSnapshot, ActOptions, Borrow, UserPlace, Opened, ComputerBackend } from './computerBackend';
@@ -989,31 +990,46 @@ export class ComputerService {
     /** a label's last number, and the text around it: rows of one numbered list have the same text */
     const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
     const wantN = numbered(want);
-    const started = Date.now();
-    let perLine: number | undefined;
-    /** the stretch of the picture the list's rows were seen moving in */
-    let shows: number | undefined;
-    let last: { places: Map<string, number>; lines: number } | undefined;
-    let still = 0;
-    for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
+    /** the window's labelled elements, and each label's place where only one of them has it */
+    const look = async () => {
       const g = (await this.snapshot(pid, windowId)).geometry;
-      const size = sideways ? g.shotWidth : g.shotHeight;
-      const edge = Math.min(40, size / 6);
       const rows = [...g.elements.values()].filter((e) => e.label !== undefined).map((e) => ({ label: norm(e.label!), at: sideways ? e.px.x : e.px.y, across: sideways ? e.px.y : e.px.x }));
-      // each label's place, where only one row has it
       const places = new Map<string, number>();
       const twice = new Set<string>();
       for (const r of rows) { if (places.has(r.label)) twice.add(r.label); places.set(r.label, r.at); }
       for (const l of twice) places.delete(l);
+      return { g, rows, places, size: sideways ? g.shotWidth : g.shotHeight };
+    };
+    /** the rows that are in two looks, and the ones of them that are somewhere else now */
+    const shift = (was: Map<string, number>, now: Map<string, number>) => {
+      const both = [...now].flatMap(([l, at]) => { const before = was.get(l); return before === undefined ? [] : [{ at, by: Math.abs(at - before) }]; });
+      return { moved: both.filter((m) => m.by > 0.5), same: both.length === now.size && both.length === was.size };
+    };
+    const glance = this.backend?.glance ? (): Promise<string> => this.backend!.glance!({ pid, windowId, maxWidth: AGENT_DIM }) : undefined;
+    const started = Date.now();
+    let perLine: number | undefined;
+    /** the stretch of the picture the list's rows were seen moving in */
+    let shows: number | undefined;
+    /** the look before the last scroll, how far that scroll was, and whether the window's picture changed with it (if that could be watched) */
+    let last: { places: Map<string, number>; lines: number; drew?: boolean } | undefined;
+    let still = 0;
+    for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
+      let now = await look();
       if (last) {
-        const both = [...places].flatMap(([l, at]) => { const was = last!.places.get(l); return was === undefined ? [] : [{ at, by: Math.abs(at - was) }]; });
-        const moved = both.filter((m) => m.by > 0.5);
-        if (moved.length) {
-          perLine = moved.map((m) => m.by).sort((x, y) => x - y)[moved.length >> 1]! / last.lines;
-          const on = moved.map((m) => m.at).filter((at) => at >= 0 && at <= size);
+        let moved = shift(last.places, now.places);
+        // the picture moved and no row has: the app's list of its elements is behind what it shows, so it is read again
+        for (const until = Date.now() + SCROLL_LAG_MS; last.drew && moved.same && !moved.moved.length && Date.now() < until;) {
+          await sleep(SCROLL_LAG_STEP_MS);
+          now = await look();
+          moved = shift(last.places, now.places);
+        }
+        if (moved.moved.length) {
+          const by = moved.moved.map((m) => m.by).sort((x, y) => x - y);
+          perLine = by[by.length >> 1]! / last.lines;
+          const on = moved.moved.map((m) => m.at).filter((at) => at >= 0 && at <= now.size);
           if (on.length > 1) shows = Math.max(shows ?? 0, Math.max(...on) - Math.min(...on));
           still = 0;
-        } else if (both.length < places.size || both.length < last.places.size) {
+        } else if (!moved.same) {
           // other rows show than before, none of them in both looks: the list went a long way
           still = 0;
         } else if (++still > 1 || perLine) {
@@ -1021,29 +1037,42 @@ export class ComputerService {
           break;
         }
       }
+      const { g, rows, size } = now;
+      const edge = Math.min(40, size / 6);
+      const shown = (at: number): boolean => at >= edge && at <= size - edge;
       const row = rows.find((r) => r.label === want) ?? rows.find((r) => r.label.includes(want));
-      if (row && row.at >= edge && row.at <= size - edge) return turn ? `"${label}" shows now.` : `"${label}" already shows.`;
+      if (row && shown(row.at)) return turn ? `"${label}" shows now.` : `"${label}" already shows.`;
       // where the row is: where the app lists it, else worked out from the numbered rows that show
-      const same = row || !wantN ? [] : rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n);
+      const same = wantN ? rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n) : [];
       const lo = same[0];
       const hi = same.at(-1);
       const at = row ? row.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined;
       const far = at === undefined ? undefined : at - size / 2;
       const back = far === undefined ? d.direction === 'up' || d.direction === 'left' : far < 0;
-      const lines = !perLine ? 3 : Math.max(1, Math.min(400, Math.round((far === undefined ? 0.8 * (shows ?? size / 3) : Math.abs(far)) / perLine)));
-      last = { places, lines };
-      // where to scroll: the point the bot gave; else in line with the row (or its numbered neighbours), which is in
-      // the list that has to move, in the picture's middle the other way; else the picture's middle
+      // a first short turn to measure by (a longer one when the first moved nothing)
+      const lines = !perLine ? 3 + 7 * still : Math.max(1, Math.min(400, Math.round((far === undefined ? 0.8 * (shows ?? size / 3) : Math.abs(far)) / perLine)));
+      // where to scroll: the point the bot gave; else on a row of the list that shows (one of the row's numbered
+      // neighbours, or one in line with it), the nearest to the picture's middle; else in line with the row, in the
+      // picture's middle the other way; else the picture's middle
       const mid = { x: 0.5 * g.shotWidth, y: 0.5 * g.shotHeight };
+      const wide = sideways ? g.shotHeight : g.shotWidth;
+      const inList = (same.length ? same : row ? rows.filter((r) => Math.abs(r.across - row.across) <= 4) : [])
+        .filter((r) => shown(r.at) && r.across >= 0 && r.across <= wide).sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
       const across = row?.across ?? lo?.across;
-      const inLine = across !== undefined && across >= 0 && across <= (sideways ? g.shotHeight : g.shotWidth) ? (sideways ? { x: mid.x, y: across } : { x: across, y: mid.y }) : mid;
-      const point = where ? { x: Math.round(where.x * g.shotWidth), y: Math.round(where.y * g.shotHeight) } : { x: Math.round(inLine.x), y: Math.round(inLine.y) };
+      const aim = inList ? (sideways ? { x: inList.at, y: inList.across } : { x: inList.across, y: inList.at })
+        : across !== undefined && across >= 0 && across <= wide ? (sideways ? { x: mid.x, y: across } : { x: across, y: mid.y }) : mid;
+      const point = where ? { x: Math.round(where.x * g.shotWidth), y: Math.round(where.y * g.shotHeight) } : { x: Math.round(aim.x), y: Math.round(aim.y) };
+      const before = glance ? await glance().catch(() => undefined) : undefined;
       // a step scrolls 50 lines at most: a longer way goes as several, back to back
       for (let left = lines; left > 0; left -= 50) {
         const r = await this.step({ type: 'scroll', pid, windowId, ...point, front: a.front, detail: JSON.stringify({ direction: sideways ? (back ? 'left' : 'right') : back ? 'up' : 'down', amount: Math.min(50, left) }) }, threadId, false, call, { placed: true });
         if (!r.ok) throw new Error(r.text ?? 'the scroll failed');
       }
-      await sleep(this.settleMs ?? SETTLE.scroll!);
+      // the list is read again once the window has stopped moving (its picture, watched), not after a fixed time
+      let drew: boolean | undefined;
+      if (glance && before !== undefined) drew = !!(await watchSettle({ before, ms: this.settleMs ?? SCROLL_WATCH_MS, shoot: async () => ({ data: await glance() }), sleep }));
+      else await sleep(this.settleMs ?? SETTLE.scroll!);
+      last = { places: now.places, lines, drew };
     }
     throw new Error(`Scrolled, but "${label}" did not come into view. Scroll yourself and look.`);
   }

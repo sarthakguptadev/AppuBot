@@ -19,7 +19,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'computer-use-after-scroll',
         title: 'The right row after a scroll',
-        description: 'After scrolling a list, a bot that clicks a row by its name now clicks where the row is, not where it was before the scroll. On Linux, Enter after typing into a named field goes to that field.',
+        description: 'After scrolling a list, a bot that clicks a row by its name now clicks where the row is, not where it was before the scroll. On Windows and Linux, Enter after typing into a named field goes to that field.',
       },
     ],
   },

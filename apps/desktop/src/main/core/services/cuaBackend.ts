@@ -879,6 +879,9 @@ export class CuaBackend implements ComputerBackend {
       ? { press: o.web ? undefined : win.pressAt(at), scroll: a.type === 'scroll' && !o.web ? win.scrollAt(at, Number(d.amount ?? 5) || 5) : undefined }
       : undefined;
     if (win && WINDOW_INPUT.has(a.type)) win.acted(!!quick?.scroll);
+    // Windows: the field the bot last wrote into by name (see WindowsWindow.keyField)
+    const worked = this.os === 'win32' ? this.windows.get(a.pid, a.windowId) : undefined;
+    if (a.type === 'click' || a.type === 'double_click' || a.type === 'right_click' || a.type === 'drag') worked?.pointed();
     const press = async (click: { button: string; count: number; modifier?: string[] }, bg: boolean) => {
       if (win && bg && !forced) {
         // its button, link or text field straight through UI Automation: no search of the window, no pointer, no focus
@@ -912,12 +915,23 @@ export class CuaBackend implements ComputerBackend {
         const args = { from_x: a.x, from_y: a.y, to_x: a.toX, to_y: a.toY, duration_ms: Number(d.value ?? 500) || 500, ...pointerWhere(false) };
         return out(await this.inFront(o, () => this.call('drag', args)));
       }
-      case 'type': return out(await this.typeText(a, o, onWindow ? { ...where, delivery_mode: o.real ? 'foreground' : 'background' } : where));
+      case 'type': {
+        const r = await this.typeText(a, o, onWindow ? { ...where, delivery_mode: o.real ? 'foreground' : 'background' } : where);
+        worked?.typed(o.web ? undefined : a.element);
+        return out(r);
+      }
       case 'key': case 'hotkey': {
         // the window in front: real keystrokes, at once (see ActOptions.front)
         const keysAt = (await this.keysToFront(a, o)) && (!forced || o.real) ? { scope: 'desktop' }
           : forced ? { ...where, delivery_mode: 'foreground' } : onWindow ? { ...where, delivery_mode: 'background' } : where;
         const keys = (a.key ?? '').split('+').map((s) => s.trim()).filter(Boolean).map((k, i, arr) => (i < arr.length - 1 ? cuaModifier(k, this.os) : k));
+        // a key after text written into a named field is that field's: Cua gives it the keyboard first (its window stays behind)
+        const field = keys.length === 1 && !a.element && !o.web ? worked?.keyField() : undefined;
+        if (field) {
+          const front = 'scope' in keysAt || forced;
+          try { return out(await send(!forced, () => this.deliver('press_key', { key: keys[0], pid: a.pid, window_id: a.windowId, element_token: field, delivery_mode: front ? 'foreground' : 'background' }, o.borrow))); }
+          catch (e) { if (!staleToken(e)) throw e; worked?.typed(); }
+        }
         return out(await send(!forced, () => (keys.length < 2
           ? this.deliver('press_key', { key: keys[0] ?? a.key ?? '', ...keysAt }, o.borrow)
           : this.deliver('hotkey', { keys, ...keysAt }, o.borrow))));
