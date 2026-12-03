@@ -15,7 +15,7 @@ const PT = { x: 200, y: 150 };
 const fail = (code: string, message = code): never => { throw Object.assign(new Error(message), { code }); };
 
 /** The routes over a pretend helper: `front` is whether the bot's window has the keyboard, `on` answers per command. */
-function mac(o: { front?: boolean; on?: Record<string, (params: Record<string, unknown>) => Reply> } = {}) {
+function mac(o: { front?: boolean; shows?: boolean; on?: Record<string, (params: Record<string, unknown>) => Reply> } = {}) {
   const calls: Call[] = [];
   const order: string[] = [];
   let front = !!o.front;
@@ -27,6 +27,7 @@ function mac(o: { front?: boolean; on?: Record<string, (params: Record<string, u
       if (cmd === 'focus_window') { front = true; return { front: true }; }
       return {};
     },
+    shows: async () => front || !!o.shows,
     log: silentLogger,
   });
   // background mode's borrow: the person's app is back in front after it
@@ -152,6 +153,21 @@ describe('macOS routes: keys and scrolling', () => {
     expect(m.calls.map((c) => c.params)).toEqual([{ ...WIN, ...PT, dy: -3 }, { ...WIN, ...PT, dx: 2 }, { ...WIN, ...PT, dy: 5 }]);
     const end = mac({ on: { window_scroll: () => ({ route: 'scroll_bar', at_end: true }) } });
     expect((await end.routes.act(act({ type: 'scroll', x: 5, y: 5 }), end.behind))?.text).toMatch(/nothing scrolled/);
+  });
+
+  it("brings a covered page forward for its scroll, the wheel still posted to it, and scrolls one that shows where it is", async () => {
+    const covered = mac();
+    expect(await covered.routes.act(act({ type: 'scroll', x: 5, y: 5 }), { ...covered.behind, web: true })).toEqual({ text: 'ok' });
+    expect(covered.calls).toEqual([{ cmd: 'focus_window', params: WIN }, { cmd: 'window_scroll', params: { ...WIN, ...PT, dy: 5 } }]);
+    expect(covered.order).toEqual(['wait', 'back']);
+    const showing = mac({ shows: true });
+    await showing.routes.act(act({ type: 'scroll', x: 5, y: 5 }), { ...showing.behind, web: true });
+    expect(showing.calls).toEqual([{ cmd: 'window_scroll', params: { ...WIN, ...PT, dy: 5 } }]);
+    expect(showing.order).toEqual([]);
+    // a native app's scroll area moves behind other windows as it is
+    const native = mac();
+    await native.routes.act(act({ type: 'scroll', x: 5, y: 5 }), native.behind);
+    expect(native.order).toEqual([]);
   });
 
   it('turns the wheel for real, by the same distance, when the bot asks for the window in front', async () => {

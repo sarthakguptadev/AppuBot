@@ -246,7 +246,7 @@ export class CuaBackend implements ComputerBackend {
       typeAll: (text, at) => this.typeAll(text, at),
       log: opts.log,
     }) : null;
-    this.mac = this.os === 'darwin' && opts.helper ? new MacRoutes({ helper: opts.helper, log: opts.log }) : null;
+    this.mac = this.os === 'darwin' && opts.helper ? new MacRoutes({ helper: opts.helper, shows: (pid, windowId, pt) => this.visibleAt(pid, windowId, pt), log: opts.log }) : null;
   }
 
   /** Linux on X11: quicker, truer routes for a bot's steps on a window (cuaLinux.ts) */

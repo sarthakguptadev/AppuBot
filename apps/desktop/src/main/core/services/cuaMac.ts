@@ -13,7 +13,9 @@
  *  - A key for the window in front on screen is a real keystroke. Otherwise Return in a field that offers to confirm
  *    is that action, and any other key is key events posted to the process.
  *  - A scroll moves the scroll bar of the area at the point, or where it has none to set, is one wheel event posted
- *    to the process.
+ *    to the process. A page behind the person's windows is the exception: a browser stops drawing a page whose window
+ *    is covered (within a second), and a page that isn't drawn doesn't scroll. So its window is brought forward for
+ *    the wheel turn, inside the caller's borrow, and the person's app is put back; the pointer still stays put.
  * A step the bot asks to send with its window in front (`front`, background mode) goes out as real input inside the
  * caller's borrow, the helper watching for the person's own keyboard and mouse meanwhile.
  *
@@ -32,6 +34,8 @@ type Win = { pid: number; windowId: number; key: string };
 export interface MacHost {
   /** one command of the native helper; it rejects with the helper's error code */
   helper(cmd: string, params: Record<string, unknown>, timeoutMs?: number): Promise<Reply>;
+  /** is this window the one on top at a screen point (so what is there is being drawn)? */
+  shows(pid: number, windowId: number, pt: { x: number; y: number }): Promise<boolean>;
   log: Logger;
 }
 
@@ -111,16 +115,16 @@ export class MacRoutes {
   }
 
   /**
-   * Real input for a step the bot asked to send with its window in front, in background mode. Inside the caller's
-   * borrow (it waits for the person to pause, and puts their app and pointer back) the helper brings the window
-   * forward and sends, stopping if the person touches the keyboard or mouse. Undefined, with nothing sent, when the
-   * window did not come forward.
+   * Input that needs the window in front, in background mode: a step the bot asked to send that way, as real input,
+   * or a page's scroll. Inside the caller's borrow (it waits for the person to pause, and puts their app and pointer
+   * back) the helper brings the window forward and sends; real input stops if the person touches the keyboard or
+   * mouse. Undefined, with nothing sent, when the window did not come forward.
    */
   private inFront(o: ActOptions, win: Win, cmd: string, params: Record<string, unknown>, timeoutMs?: number): Promise<Reply | undefined> {
     return o.borrow!(async () => {
       const raised = await this.host.helper('focus_window', { pid: win.pid, window_id: win.windowId }, 3000);
       if (raised.front !== true) return undefined;
-      return this.send(win, cmd, { ...params, yield_to_user: true }, timeoutMs);
+      return this.send(win, cmd, cmd.startsWith('window_') ? params : { ...params, yield_to_user: true }, timeoutMs);
     });
   }
 
@@ -179,7 +183,11 @@ export class MacRoutes {
       const points = lines * LINE_POINTS;
       return (await this.inFront(o, win, 'scroll', { x: o.pt.x, y: o.pt.y, ...(sideways ? { dx: points } : { dy: points }) })) ? DONE : undefined;
     }
-    const r = await this.send(win, 'window_scroll', { pid: win.pid, window_id: win.windowId, x: o.pt.x, y: o.pt.y, ...(sideways ? { dx: lines } : { dy: lines }) });
+    const turn = { pid: win.pid, window_id: win.windowId, x: o.pt.x, y: o.pt.y, ...(sideways ? { dx: lines } : { dy: lines }) };
+    // a page that doesn't show isn't being drawn, and scrolls only once it is
+    const covered = !!o.web && !!o.borrow && !(await this.host.shows(win.pid, win.windowId, o.pt).catch(() => false));
+    const r = covered ? await this.inFront(o, win, 'window_scroll', turn) : await this.send(win, 'window_scroll', turn);
+    if (!r) return undefined;
     return r.at_end === true ? { text: 'Already at the end that way: nothing scrolled.' } : DONE;
   }
 
