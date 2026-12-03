@@ -404,6 +404,17 @@ async function main(): Promise<void> {
           reset();
           await page.wait(from, (e) => e.ev === 'reset', 3000);
           await sleep(60);
+          // Windows: a browser doesn't redraw a page behind other windows, and its list of elements keeps the rows
+          // where they were before the reset (a step would aim at a row that is no longer there). The look waits
+          // until the list has the rows back at the top; a page that stays behind gets shown once for it (the person
+          // takes the front again before the step is measured).
+          for (let i = 0; kind === 'web' && os === 'win32' && i < 15; i++) {
+            const st = await probe<{ screenshot_height?: number; elements?: { label?: string; screenshot_frame?: { y: number; h: number } }[] }>('get_window_state', { pid: at.pid, window_id: at.windowId, tree_format: 'elements', max_elements: 300 });
+            const row = st?.elements?.find((e) => e.label === 'Row 3')?.screenshot_frame;
+            if (row && row.y >= 0 && row.y + row.h <= (st?.screenshot_height ?? 0)) break;
+            if (i === 1) await probe('bring_to_front', { pid: at.pid, window_id: at.windowId });
+            await sleep(200);
+          }
           const r = await look();
           if (!r.ok) throw new Error(`could not look at the ${kind} bench window: ${r.text}`);
         };
@@ -472,7 +483,9 @@ async function main(): Promise<void> {
   } finally {
     for (const stop of stops.reverse()) { try { stop(); } catch { /* ignore */ } }
     await core.stop().catch(() => undefined);
-    rmSync(root, { recursive: true, force: true });
+    // Windows keeps a folder a program just left locked for a moment; a leftover temp folder must not hide a result
+    try { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+    catch (e) { console.log(`could not remove ${root}: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
   const cua = JSON.parse(readFileSync(join(desktop, 'node_modules/@trycua/cua-driver/package.json'), 'utf8')) as { version: string };

@@ -18,7 +18,37 @@ public static class BenchNative {
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr window);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   static readonly object gate = new object();
+  public const byte OwnKey = 0xE8;
+
+  // Windows lets only the process in front pass the foreground on (a plain Activate from behind just flashes the
+  // taskbar): sharing the front window's input queue for a moment counts as being it
+  public static bool TakeFront(IntPtr window) {
+    IntPtr front = GetForegroundWindow();
+    if (front != window) {
+      uint pid = 0;
+      uint theirs = front == IntPtr.Zero ? 0 : GetWindowThreadProcessId(front, out pid);
+      uint mine = GetCurrentThreadId();
+      bool joined = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true);
+      BringWindowToTop(window);
+      SetForegroundWindow(window);
+      if (joined) AttachThreadInput(mine, theirs, false);
+    }
+    if (GetForegroundWindow() != window) return false;
+    // a person at the keyboard: the last real input is theirs, and Windows lets no other app take the foreground from
+    // them. A press of a key that is assigned to nothing is such input, and does nothing (its release alone does
+    // not count).
+    keybd_event(OwnKey, 0, 0, UIntPtr.Zero);
+    keybd_event(OwnKey, 0, 2, UIntPtr.Zero);
+    return true;
+  }
 
   public static double Now() { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
   public static void Say(string json) { lock (gate) { Console.Out.WriteLine(json); Console.Out.Flush(); } }
@@ -127,7 +157,7 @@ if ($Role -eq 'target') {
 } else {
   # the person's window: nothing the bot sends may land here
   $form.Add_MouseDown({ Say 'stray' @{ what = 'click' } })
-  $form.Add_KeyDown({ param($sender, $e) Say 'stray' @{ what = 'key'; key = $e.KeyCode.ToString() } })
+  $form.Add_KeyDown({ param($sender, $e) if ($e.KeyValue -ne [BenchNative]::OwnKey) { Say 'stray' @{ what = 'key'; key = $e.KeyCode.ToString() } } })
   $field.Add_TextChanged({ if ($field.Text) { Say 'stray' @{ what = 'text'; value = $field.Text } } })
   [BenchNative]::WatchPointer()
 }
@@ -143,7 +173,7 @@ $run = [Action[string]] {
       $form.ActiveControl = $null
       Say 'reset'
     }
-    'front' { $form.Activate() }
+    'front' { if (-not [BenchNative]::TakeFront($form.Handle)) { $form.Activate() } }
     'park' { [void][BenchNative]::SetCursorPos([int]$words[1], [int]$words[2]) }
   }
 }
