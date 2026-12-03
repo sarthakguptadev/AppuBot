@@ -1,0 +1,99 @@
+# Builds the Cua driver's library from source (native/cua-driver: the commit and Rust the npm package was built with,
+# plus the patches in native/cua-driver/patches) for every system and arch the app ships for, packages the app with it
+# (electron-builder --dir, unsigned) and checks that the packaged app loads it; then packages again without it and
+# checks that the app keeps and loads the npm package's library. Windows has no build from source: only the second
+# check runs there. Runs when the build, its patches or the packaging hook change.
+name: Cua driver
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: ['bench/**']
+    paths:
+      - native/cua-driver/**
+      - apps/desktop/scripts/cua-driver.mjs
+      - apps/desktop/electron-builder.yml
+      - .github/workflows/cua-driver.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cua-driver-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Cua driver (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac-arm64, runner: macos-15, target: --mac --arm64, source: true }
+          - { name: mac-x64, runner: macos-15-intel, target: --mac --x64, source: true }
+          - { name: win-x64, runner: windows-latest, target: --win --x64, source: false }
+          - { name: win-arm64, runner: windows-11-arm, target: --win --arm64, source: false }
+          - { name: linux-x64, runner: ubuntu-latest, target: --linux --x64, source: true }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm, target: --linux --arm64, source: true }
+    defaults:
+      run:
+        shell: bash
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, show-progress: false }
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --filter @appubot/desktop...
+      - if: matrix.source
+        uses: actions/cache@v4
+        with:
+          path: |
+            native/cua-driver/.build/cargo
+            native/cua-driver/.build/rustup
+            native/cua-driver/.build/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cua-driver-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/cua-driver/*.sh', 'native/cua-driver/patches/**') }}
+          restore-keys: cua-driver-${{ runner.os }}-${{ runner.arch }}-
+      - if: matrix.source
+        name: Build the Cua driver from source
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then native/cua-driver/build-linux.sh; else native/cua-driver/build.sh; fi
+      - run: pnpm -C packages/mcp-bridge build
+      - if: runner.os == 'macOS'
+        working-directory: native/appubot-helper
+        run: |
+          swift build -c release -q > "$RUNNER_TEMP/swift.log" 2>&1 || { cat "$RUNNER_TEMP/swift.log"; exit 1; }
+          codesign --force --sign - .build/release/appubot-helper .build/release/appubot-notify
+      - if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ruby ruby-dev build-essential > /dev/null
+          sudo gem install fpm --no-document --silent
+          echo "USE_SYSTEM_FPM=true" >> "$GITHUB_ENV"
+      - run: |
+          for try in 1 2 3; do
+            pnpm -C apps/desktop exec electron-vite build --logLevel warn && exit 0
+            if [ "$try" -lt 3 ]; then echo "build failed (try $try): again in 40 s"; sleep 40; fi
+          done
+          exit 1
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y -q xvfb > /dev/null
+      - if: matrix.source
+        name: Package with the library built from source, and check the app loads it
+        run: |
+          pnpm -C apps/desktop exec electron-builder ${{ matrix.target }} --dir --publish never
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node native/cua-driver/check-packaged.mjs apps/desktop/release source
+          else node native/cua-driver/check-packaged.mjs apps/desktop/release source; fi
+      - name: Package without a build from source, and check the app keeps the npm library
+        env:
+          CUA_DRIVER_OUT: ${{ runner.temp }}/no-cua-driver-build
+        run: |
+          rm -rf apps/desktop/release
+          pnpm -C apps/desktop exec electron-builder ${{ matrix.target }} --dir --publish never
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node native/cua-driver/check-packaged.mjs apps/desktop/release npm
+          else node native/cua-driver/check-packaged.mjs apps/desktop/release npm; fi

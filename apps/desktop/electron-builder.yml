@@ -19,6 +19,9 @@ files:
 # and @electron/rebuild doesn't recognise its prebuilds' file names, so it would build it from source (and refuses to
 # when packaging another OS). Turn this back on only for a dependency that has to be built against Electron.
 npmRebuild: false
+# the Cua driver's library built from source (native/cua-driver) replaces the npm package's in the packaged app, when
+# there is one for the platform and arch being packaged
+afterPack: ./scripts/cua-driver.mjs
 extraResources:
   - from: ../../packages/mcp-bridge/dist/bridge.mjs
     to: bridge/bridge.mjs
