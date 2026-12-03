@@ -314,3 +314,79 @@ describe('window text and labels', () => {
     expect(findLabel(g, 'Open')).toBeNull();
   });
 });
+
+describe('Cua backend with the native helper (macOS)', () => {
+  /** A helper that records its commands; `on` answers per command, a function may throw the helper's error. */
+  function withHelper(on: Record<string, (params: Record<string, unknown>) => Record<string, unknown>> = {}, cua: Record<string, (args: Record<string, unknown>) => Res> = {}) {
+    const sent: { cmd: string; params: Record<string, unknown> }[] = [];
+    const frames: (number | undefined)[] = [];
+    const made = fakeCua(cua, {
+      helper: async (cmd, params) => { sent.push({ cmd, params }); return on[cmd]?.(params) ?? {}; },
+      streamFrame: async (_id, _dim, settledMs) => { frames.push(settledMs); return { data: 'anBn', width: 400, height: 300 }; },
+    });
+    return { ...made, sent, frames };
+  }
+  const refuse = (code: string) => (): never => { throw Object.assign(new Error(code), { code }); };
+
+  it('asks the app whether its window is in front, not the window list', async () => {
+    const { backend, calls, sent } = withHelper({ window_front: () => ({ front: true }) }, { list_windows: () => ok({ windows: [win(9, 1, 80), win(42, 7, 50)] }) });
+    await backend.init();
+    expect(await backend.isFront(42, 7)).toBe(true);
+    expect(sent).toEqual([{ cmd: 'window_front', params: { pid: 42, window_id: 7 } }]);
+    expect(calls.some((c) => c.name === 'list_windows')).toBe(false);
+  });
+
+  it('reads the window list where the helper cannot say', async () => {
+    const { backend } = withHelper({ window_front: refuse('unknown_command') }, { list_windows: () => ok({ windows: [win(42, 7, 50)] }) });
+    await backend.init();
+    expect(await backend.isFront(42, 7)).toBe(true);
+  });
+
+  it("sends a step on a window through the helper, and none of it through Cua", async () => {
+    const { backend, calls, sent } = withHelper();
+    await backend.init();
+    expect(await backend.act(click, { desktop: false, web: true, pt: { x: 200, y: 150 } })).toEqual({ text: 'Clicked.' });
+    expect(await backend.act({ type: 'type', pid: 42, windowId: 7, text: 'hi' }, { desktop: false })).toEqual({ text: 'Typed.' });
+    expect(sent.map((s) => s.cmd)).toEqual(['window_click', 'window_type']);
+    expect(calls.some((c) => c.name === 'click' || c.name === 'type_text' || c.name === 'list_windows')).toBe(false);
+  });
+
+  it("climbs Cua's ladder for what the helper has no route for", async () => {
+    const { backend, calls, sent } = withHelper({ window_click: refuse('unsupported') });
+    await backend.init();
+    await backend.act(click, { desktop: false, web: false, pt: { x: 200, y: 150 } });
+    expect(sent.map((s) => s.cmd)).toEqual(['window_click']);
+    expect(calls.find((c) => c.name === 'click')?.args).toMatchObject({ pid: 42, window_id: 7, delivery_mode: 'background' });
+  });
+
+  it("leaves the user's own hand on the whole screen to Cua", async () => {
+    const { backend, calls, sent } = withHelper();
+    await backend.init();
+    await backend.act({ type: 'click', x: 10, y: 10 }, { desktop: true });
+    expect(sent).toEqual([]);
+    expect(calls.find((c) => c.name === 'click')?.args).toMatchObject({ scope: 'desktop' });
+  });
+
+  it('watches the window settle after a step of the helper, and takes the stream frame as current after it', async () => {
+    const state = { screenshot_width: 400, screenshot_height: 300, window_bounds: { x: 10, y: 20, width: 200, height: 150 } };
+    const { backend, sent, frames } = withHelper({}, { get_window_state: () => ({ ...ok(state), images: [{ mimeType: 'image/png', dataBase64: 'cG5n' }] }) });
+    await backend.init();
+    await backend.windowShot({ pid: 42, windowId: 7, maxWidth: 2048 });
+    expect(await backend.settle({ pid: 42, windowId: 7, capMs: 250 })).toBe(false);
+    await backend.act(click, { desktop: false, pt: { x: 200, y: 150 } });
+    expect(await backend.settle({ pid: 42, windowId: 7, capMs: 250 })).toBe(true);
+    expect(sent.at(-1)).toMatchObject({ cmd: 'window_settle', params: { window_id: 7, cap_ms: 250 } });
+    await backend.windowShot({ pid: 42, windowId: 7, maxWidth: 2048 });
+    await backend.windowShot({ pid: 42, windowId: 7, maxWidth: 2048 });
+    expect(frames.map((f) => typeof f)).toEqual(['number', 'undefined']);
+  });
+
+  it('has the helper let go of held input when asked, and has nothing to do without it', async () => {
+    const { backend, sent } = withHelper();
+    await backend.release();
+    expect(sent).toEqual([{ cmd: 'release_input', params: {} }]);
+    const plain = fakeCua();
+    await expect(plain.backend.release()).resolves.toBeUndefined();
+    expect(await plain.backend.settle({ pid: 42, windowId: 7, capMs: 250 })).toBe(false);
+  });
+});

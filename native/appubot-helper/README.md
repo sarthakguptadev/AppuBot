@@ -39,6 +39,8 @@ else is ever written to stdout. Logs go to stderr.
   * `capture_failed`, `launch_failed`, `timeout`
   * `ax_error`, `action_unsupported`, `not_settable`
   * `image_error`, `failed`, `internal_error`
+  * `unsupported`, `uncertain`, `covered`, `user_active`, `interrupted`, `no_stream` (see *Input for one window*
+    and *Mouse*)
 
 Bad input never crashes the process.
 
@@ -170,7 +172,8 @@ and `fn`.
 ```jsonc
 cursor_position {}                               → {"x":512.5,"y":300}
 mouse_move {"x":500,"y":300,"duration_ms"?:200}  → {"x":500,"y":300}    // eased interpolation if duration
-click {"x"?:500,"y"?:300,"button"?:"left"|"right"|"middle","count"?:1|2|3,"modifiers"?:["cmd"]}
+click {"x"?:500,"y"?:300,"button"?:"left"|"right"|"middle","count"?:1|2|3,"modifiers"?:["cmd"],
+       "window_id"?:373,"restore"?:false,"yield_to_user"?:false}
       → {"x":500,"y":300,"button":"left","count":2,"modifiers":["cmd"]}   // no x/y = click at cursor
 mouse_down {"x"?,"y"?,"button"?} / mouse_up {"x"?,"y"?,"button"?}   // mouse_move in between emits drag events
 drag {"from":{"x":10,"y":10},"to":{"x":300,"y":200},"button"?:"left","steps"?:20,"duration_ms"?:300,"modifiers"?:[]}
@@ -180,6 +183,16 @@ scroll {"x"?:500,"y"?:400,"dy"?:300,"dx"?:0,"lines"?:false}
 
 Scroll convention: **`dy > 0` scrolls down** (content moves up, as when reading further down a
 page), and `dx > 0` scrolls right. This is independent of the user's "natural scrolling" setting.
+
+`click` with a `window_id` only clicks once that window is the one on top at the point (it waits up to
+0.4 s for it to come forward), else fails with `covered` and has clicked nothing. `restore` puts the
+pointer back where it was after the click.
+
+`yield_to_user` (`click`, `drag`, `scroll`, `type_text`, `key`, `hotkey`): the command watches for the
+person's own keyboard and mouse while it sends, and stops with `user_active` the moment they use
+either; the message says how far it got. The helper tells its own events from the person's by a mark
+it puts on everything it posts. The watch is an event tap: where macOS allows this process none,
+nothing is watched and the command sends as usual.
 
 ### Keyboard
 
@@ -254,14 +267,72 @@ requests from a background process:
 list_windows {"on_screen_only"?:true,"pid"?:123,"app"?:"safari","all_layers"?:false}
   → [{"window_id":373,"pid":11400,"app":"Safari","title":"Apple","bounds":{...},"layer":0,"is_on_screen":true,"alpha":1}]
 focus_window {"window_id"?:373 | "pid"?:123 | "title"?:"substring"}
-  → {"pid":..,"app":..,"title":..,"window_id":..,"bounds":..,"activated":true,"raised":true}
+  → {"pid":..,"app":..,"title":..,"window_id":..,"bounds":..,"activated":true,"raised":true,"front":true}
 focused_window {} → {"pid":..,"app":..,"title":"...","bounds":{...},"window_id":373,"source":"ax"|"cg"}
 ```
 
 * Window titles from CGWindowList need Screen Recording. When it is missing, titles are filled in
   through AX if Accessibility is granted.
+* `focus_window` waits up to 0.15 s for the app to make the window its focused one and says whether
+  it did (`front`, as `window_front` below).
 * AX windows are matched to CG `window_id`s with the long-standing private `_AXUIElementGetWindow`
   call, resolved at runtime. If that call is unavailable, matching falls back to frame and title.
+
+### Input for one window
+
+Input for a window while the person works in another: the pointer stays where it is, no app is
+activated and the person's keyboard stays theirs. Every command takes the window as
+`{"pid":123,"window_id":373}` and points in screen coordinates, picks **one route** before it
+sends anything, and names it in the result. When it has no route it fails with `unsupported` and
+has sent nothing, so the caller may try another way. `uncertain` means the app did not answer in
+time: the input may or may not have landed, so look before sending it again.
+
+```jsonc
+window_front {"pid","window_id"} → {"front":true}
+window_click {"pid","window_id","x","y","button"?:"left","count"?:1,"modifiers"?:[],"hover"?:false}
+  → {"x","y","route":"process_events","transport":"window_server"|"public"}
+window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","delay_ms"?:2}
+  → {"route":"selected_text"|"value","verified":true,"role":"AXTextField"}
+  → {"route":"process_events","transport":..,"typed_chars":12}                     // route "keys"
+window_key {"pid","window_id","key":"enter"|"cmd+a","modifiers"?:[],"confirm"?:true}
+  → {"route":"confirm"|"process_events","key":"enter"}
+window_scroll {"pid","window_id","x","y","dy"?:5,"dx"?:0,"route"?:"auto"|"scroll_bar"|"wheel"}
+  → {"route":"scroll_bar","verified":true,"at_end":false} | {"route":"process_events","transport":..}
+window_settle {"window_id","since_ms"?:0,"cap_ms"?:250,"quiet_ms"?:60} → {"settled":true,"changed":true,"waited_ms":84}
+release_input {} → {"released":1}
+```
+
+* `window_front`: does the keyboard go to this window (its app is in front, and it is the window that
+  app has focused)? The app is asked. The window list's order can't tell: a window whose pictures
+  are being streamed has a small window of its own app above it there, and a window can be on top
+  while another app is the active one.
+* `window_click`: mouse events posted to the window's process. Each carries the window's id and the
+  point inside the window; an app drops a posted pointer event that lacks either. The post itself
+  is the window server's per-process one when this macOS has it (`"transport":"window_server"`),
+  else `CGEvent.postToPid`; both are looked up when first needed. Where a macOS has no way to
+  set the point inside the window, a plain left click goes through accessibility instead (a text
+  field is given the focus: `"route":"focus"`; a control that offers to be pressed is pressed:
+  `"route":"press"`), and any other click is `unsupported`.
+* `window_type`: the text is written into the element at `x`,`y` (given the focus first, like a
+  click on it), else into the window's own focused element: inserted at the caret over the
+  selection, or where the element takes no insert its whole value is rewritten with the text in
+  place. The value is read back: `verified` is false when it did not show the text yet (web content
+  answers late). Return and Tab are keys, not text, outside a text area. `"route":"keys"` sends
+  keystrokes to the process, one character each, for content that takes no such write.
+* `window_key`: Return in a field that offers to confirm is that action. Any other key is key
+  events posted to the process. An app only takes those in a window it believes is its key
+  window, so a window that is not in front is first told it is; the window server's keyboard
+  focus does not move.
+* `window_scroll`: lines (20 points each), `dy > 0` down. The bar of the scroll area at the point is
+  moved when it can be set and the length of the content can be told, else one wheel event of
+  the same distance is posted to the process. `at_end`: the bar was already there.
+* `window_settle`: waits until the window has changed after an input sent `since_ms` ago and then
+  stayed the same for `quiet_ms`, at most until `cap_ms` after that input. It watches the picture
+  stream `window_stream_frame` started for the window and fails with `no_stream` when there is
+  none. `window_stream_frame` takes `since_ms` likewise: the newest frame since then is current.
+* `release_input`: lets go of every key and button the helper holds down, and stops a command that
+  is still sending (it fails with `interrupted`). The helper also lets go of everything when an
+  input command fails, on `quit`, when stdin closes and on SIGTERM, SIGINT and SIGHUP.
 
 ### Accessibility tree
 
