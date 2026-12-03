@@ -26,6 +26,7 @@ describe('a failed turn, as something to act on', () => {
     // a turn of the bot's own (its greeting) has no message to send again
     expect(turnFailure('The requested model is not supported', { botName: 'Olive' }).fixes).toEqual(['model']);
     expect(turnFailure('401 unauthorized', { botName: 'Olive', agentName: 'Claude Code', asked: true })).toMatchObject({ title: 'Claude Code needs you to sign in', fixes: ['agents', 'model', 'retry'], agentsLabel: 'Sign in' });
+    expect(turnFailure('Grok: Authentication required', { botName: 'Tink', agentName: 'Grok', asked: true })).toMatchObject({ kind: 'sign-in', title: 'Grok needs you to sign in', fixes: ['agents', 'model', 'retry'], agentsLabel: 'Sign in' });
     expect(turnFailure('spawn codex ENOENT', { botName: 'Olive', agentName: 'Codex' })).toMatchObject({ title: 'Codex isn’t installed on this computer', fixes: ['agents', 'model'], agentsLabel: 'Install it' });
     expect(turnFailure('prompt is too long', { botName: 'Olive', asked: true }).fixes).toEqual(['new-thread', 'model']);
     expect(turnFailure('fetch failed', { botName: 'Olive', asked: true })).toMatchObject({ title: 'A connection problem stopped Olive', fixes: ['retry', 'model'] });

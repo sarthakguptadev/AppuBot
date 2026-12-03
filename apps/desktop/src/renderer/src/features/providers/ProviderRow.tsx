@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, Globe, KeyRound, LogIn, LogOut, MoreHorizontal, RefreshCw, Terminal } from '../../components/ui/icons';
 import type { AuthMethod, Provider } from '@appubot/protocol';
 import { deviceSignIn, providerLogin, signsInHere } from '@appubot/chat-core';
@@ -7,7 +7,7 @@ import { call, confirm } from '../../lib/actions';
 import { terminalLabel } from '../../lib/platform';
 import { machineParams, t, useT } from '../../lib/i18n';
 import { useThisComputer } from '../cloud/thisComputer';
-import { pushToast, setState } from '../../lib/store';
+import { pushToast, setState, ui } from '../../lib/store';
 
 import { KeysDialog } from './KeysDialog';
 import { refreshCatalog } from './useChoices';
@@ -78,6 +78,12 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     if (r) pushToast({ title: r.ok ? tr('agents.login.title', { name: p.name }) : tr('agents.login.finish'), body: r.message ?? tr('agents.login.complete', { terminal: terminalLabel() }), level: 'info' });
     setBusy(null);
   };
+  // a failed turn's Sign in (`ui.signInToAgent`): the sign-in starts as this row shows (on the cloud computer the row
+  // only lights up: its sign-in runs from there)
+  useEffect(() => {
+    if (!compact && ui.takeAgentSignIn(p.id) && !onCloud) void login();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const logout = () =>
     confirm({
       title: tr('agents.logout.title', { name: p.name }),

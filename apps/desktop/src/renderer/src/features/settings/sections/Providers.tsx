@@ -9,7 +9,7 @@ import { optimisticCall } from '../../../lib/optimistic';
 import { machineParams, t, tn, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { native } from '../../../lib/native';
-import { byId, pushToast, setState, upsertBy, useStore } from '../../../lib/store';
+import { agentRowId, byId, pushToast, setState, upsertBy, useStore } from '../../../lib/store';
 import { ProviderActions, ProviderMark, ProviderStatusBadge, refreshProviders } from '../../providers/ProviderRow';
 import { AddCustomDialog, type AddCustomStep } from '../../providers/AddCustomDialog';
 import { DeleteButton } from '../../../components/rare/DeleteButton';
@@ -146,7 +146,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
   const missing = providerLogin(p).kind === 'not_installed';
   const command = [p.command, ...p.args].join(' ');
   return (
-    <div className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'flex items-start gap-3')}>
+    <div id={agentRowId(p.id)} className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'flex items-start gap-3')}>
       <ProviderMark provider={p} size={p.profile ? 28 : 34} />
       <div className="min-w-0 flex-1">
         {/* wraps rather than truncating: in a narrow window the version and badges go under the name */}

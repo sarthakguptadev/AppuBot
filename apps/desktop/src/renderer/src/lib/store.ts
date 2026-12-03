@@ -196,6 +196,8 @@ export interface AppState {
   appsView: AppsView;
   /** a setting row/group anchor to scroll to once the section shows (settings search) */
   settingsTarget: string | null;
+  /** an agent whose sign-in starts once Settings › Agents shows its row (a failed turn's Sign in: `ui.signInToAgent`) */
+  agentSignIn: string | null;
   modal: Modal | null;
   /** main's "Quit AppuBot?" (its own dialog, so it stacks over an open editor instead of replacing it) */
   quitPrompt: { id: number; working: number } | null;
@@ -226,6 +228,9 @@ function saveUnread(u: Record<string, Unread>): void {
   if (isVoiceBarView()) return;
   try { localStorage.setItem(UNREAD_KEY, JSON.stringify(u)); } catch { /* storage unavailable */ }
 }
+
+/** The element id of an agent's row in Settings › Agents (a settings target). */
+export const agentRowId = (providerId: string): string => `agent-${providerId}`;
 
 /** A bot's current thread: where turns that name no thread go, and what a bot opens on without a pick. */
 export function chatThreadFor(s: Pick<AppState, 'threads'>, botId: string | null): string | null {
@@ -309,7 +314,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -688,7 +693,15 @@ export const ui = {
   openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view }); },
   closeApps(): void { setState({ appsOpen: false }); },
   openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void { setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false }); },
-  closeSettings(): void { setState({ settingsSection: null, settingsTarget: null }); },
+  closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }); },
+  /** Settings › Agents on `providerId`'s row, with its sign-in started there (`takeAgentSignIn`). */
+  signInToAgent(providerId: string): void { setState({ settingsSection: 'providers', settingsTarget: agentRowId(providerId), agentSignIn: providerId, appsOpen: false }); },
+  /** Whether `providerId`'s sign-in was asked for (`signInToAgent`); it is started once, by whoever takes it. */
+  takeAgentSignIn(providerId: string): boolean {
+    if (getState().agentSignIn !== providerId) return false;
+    setState({ agentSignIn: null });
+    return true;
+  },
   openModal(modal: Modal): void { setState({ modal }); },
   closeModal(): void { setState({ modal: null }); },
 };

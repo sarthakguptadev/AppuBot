@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -447,6 +447,22 @@ describe('runtime against fake ACP agent', () => {
     const [status] = await runtime.detectProviders(['fake']);
     expect(status!.authStatus).toBe('needs_auth');
     expect(runtime.listSessions()).toEqual([]);
+  }, 30000);
+
+  it('Grok refusing its login reads signed out, though its auth file looks signed in, until it signs in again', async () => {
+    const home = mkdtempSync(join(dir, 'grok-'));
+    const auth = (refresh: string) => writeFileSync(join(home, 'auth.json'), JSON.stringify({ 'https://auth.x.ai::openid': { key: 'token', email: 'user@x.ai', refresh_token: refresh } }));
+    auth('revoked');
+    runtime = createAgentRuntime({ hooks: { requestPermission: async () => 'allow', onTurnOp: () => {}, onSessionState: () => {}, log: () => {} } });
+    // Grok's own login check, run against the fake agent
+    runtime.setProviders([{ id: 'grok', name: 'Grok', command: process.execPath, args: [FAKE], env: { GROK_HOME: home, FAKE_AUTH_REQUIRED: '1' } }]);
+    expect((await runtime.detectProviders(['grok']))[0]).toMatchObject({ authStatus: 'authenticated', auth: { state: 'logged_in' } });
+    const err = await runtime.createSession({ providerId: 'grok', cwd: dir }).catch((e) => e);
+    expect(err).toBeInstanceOf(AgentAuthError);
+    // the app re-checks after every failed turn: the check no longer says signed in
+    expect((await runtime.detectProviders(['grok']))[0]).toMatchObject({ authStatus: 'needs_auth', auth: { state: 'logged_out' } });
+    auth('fresh');
+    expect((await runtime.detectProviders(['grok']))[0]).toMatchObject({ authStatus: 'authenticated', auth: { state: 'logged_in' } });
   }, 30000);
 
   it('probes an agent for its logins and signs it in through ACP authenticate, with no session', async () => {
