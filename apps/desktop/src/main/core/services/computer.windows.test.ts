@@ -259,7 +259,7 @@ describe('web content in a looked-at window (Windows)', () => {
     const { backend, calls } = await windows(PAGE, { ...COVERED, click: (a) => (a.delivery_mode === 'background' ? refusal('background_occluded') : ok({ route: 'global_input', effect: 'unverifiable' })) }, 'chrome.exe');
     const { borrow, log } = borrowing(calls);
     await backend.act({ type: 'double_click', ...AT, x: 302, y: 82 }, { desktop: false, web: true, borrow });
-    expect(log).toEqual(['wait', 'click foreground', 'back']);
+    expect(log).toEqual(['wait', 'bring_to_front', 'click foreground', 'back']);
     // being covered is of the moment: the next click is posted again
     calls.length = 0;
     await backend.act(click(302, 82), { desktop: false, web: true, borrow });
@@ -286,7 +286,7 @@ describe('web content in a looked-at window (Windows)', () => {
     }, 'chrome.exe');
     const { borrow, log } = borrowing(calls);
     await backend.act({ type: 'type', ...AT, element: 's1:2', text: 'hello' }, { desktop: false, web: true, borrow });
-    expect(log).toEqual(['wait', 'set_value', 'click background', 'type_text foreground', 'back']);
+    expect(log).toEqual(['wait', 'set_value', 'click background', 'bring_to_front', 'type_text foreground', 'back']);
     expect(calls.filter((c) => c.name === 'type_text').pop()!.args).toEqual({ text: 'hello', pid: 42, window_id: 7, delivery_mode: 'foreground', delay_ms: 5 });
   });
 
@@ -296,7 +296,8 @@ describe('web content in a looked-at window (Windows)', () => {
     await backend.act({ type: 'key', key: 'enter', ...AT }, { desktop: false, borrow });
     await backend.act({ type: 'key', key: 'enter', ...AT }, { desktop: false, borrow });
     expect(sent('press_key').map((c) => c.args.delivery_mode)).toEqual(['background', 'foreground', 'foreground']);
-    expect(log).toEqual(['wait', 'press_key foreground', 'back', 'wait', 'press_key foreground', 'back']);
+    // the window comes forward by bring_to_front first: the foreground call's own swap would press a key in the user's window
+    expect(log).toEqual(['wait', 'bring_to_front', 'press_key foreground', 'back', 'wait', 'bring_to_front', 'press_key foreground', 'back']);
   });
 });
 
