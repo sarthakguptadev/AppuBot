@@ -202,18 +202,23 @@ export class ComputerService {
         raise: async (pid, windowId) => {
           const h = this.helper();
           if (!h) throw new Error('no native helper');
-          await h.request('focus_window', { pid, window_id: windowId }, 3000);
+          return (await h.request<{ front?: boolean }>('focus_window', { pid, window_id: windowId }, 3000)).front;
         },
         launch: async ({ name, bundleId, urls, activate }) => {
           const h = this.helper();
           if (!h) throw new Error('no native helper');
           return h.request<{ pid: number }>('open_app', { ...(bundleId ? { bundle_id: bundleId } : { name }), ...(urls ? { urls } : {}), activate }, 15_000);
         },
-        streamFrame: async (windowId, maxDim) => {
+        streamFrame: async (windowId, maxDim, settledMs) => {
           const h = this.helper();
           if (!h) throw new Error('no native helper');
-          const r = await h.request<{ image_base64: string; width: number; height: number }>('window_stream_frame', { window_id: windowId, max_dimension: maxDim, quality: AGENT_QUALITY }, 5000);
+          const r = await h.request<{ image_base64: string; width: number; height: number }>('window_stream_frame', { window_id: windowId, max_dimension: maxDim, quality: AGENT_QUALITY, ...(settledMs === undefined ? {} : { since_ms: settledMs }) }, 5000);
           return { data: r.image_base64, width: r.width, height: r.height };
+        },
+        helper: async (cmd, params, timeoutMs) => {
+          const h = this.helper();
+          if (!h) throw new Error('no native helper');
+          return h.request(cmd, params, timeoutMs ?? 5000);
         },
         frontApp: async () => {
           const h = this.helper();

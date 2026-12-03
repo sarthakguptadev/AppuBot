@@ -40,6 +40,13 @@ let commandTable: [String: CommandHandler] = [
     "focus_window": cmdFocusWindow,
     "frontmost_app": cmdFrontmostApp,
     "focused_window": cmdFocusedWindow,
+    "window_front": cmdWindowFront,
+    "window_click": cmdWindowClick,
+    "window_type": cmdWindowType,
+    "window_key": cmdWindowKey,
+    "window_scroll": cmdWindowScroll,
+    "window_settle": cmdWindowSettle,
+    "release_input": cmdReleaseInput,
     "ax_tree": cmdAXTree,
     "ax_press": cmdAXPress,
     "ax_set_value": cmdAXSetValue,
@@ -66,11 +73,17 @@ func runCommand(id: Any?, cmd: String, params: [String: Any]) -> [String: Any] {
         let result = try handler(Params(params))
         return ["id": id ?? NSNull(), "ok": true, "result": result]
     } catch let e as HelperError {
+        if inputCommands.contains(cmd) { releaseInput() }
         return errorResponse(id, e.code, e.message)
     } catch {
+        if inputCommands.contains(cmd) { releaseInput() }
         return errorResponse(id, "internal_error", String(describing: error))
     }
 }
+
+/// Commands that send input: one that fails or is stopped part-way lets go of whatever is still held down.
+let inputCommands: Set<String> = ["mouse_move", "click", "mouse_down", "mouse_up", "drag", "scroll", "type_text", "key", "hotkey",
+                                  "window_click", "window_type", "window_key", "window_scroll"]
 
 /// Parses one protocol line and returns the response (nil for blank lines).
 func handleLine(_ line: String) -> (response: [String: Any], cmd: String?)? {

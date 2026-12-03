@@ -4,6 +4,7 @@ import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowSnapshot } from './computerBackend';
 import { LinuxRoutes } from './cuaLinux';
+import { MacRoutes } from './cuaMac';
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
 
 /* =================================================================== Cua backend */
@@ -204,12 +205,21 @@ export class CuaBackend implements ComputerBackend {
 
   constructor(private opts: {
     log: Logger; requestPermissions?: () => unknown; defaultDim: () => number; load?: () => Promise<unknown>;
-    /** a quicker way to front a window (the native helper: ~0.1s, where Cua's bring_to_front takes over a second) */
-    raise?: (pid: number, windowId: number) => Promise<void>;
+    /** a quicker way to front a window (the native helper: ~0.1s, where Cua's bring_to_front takes over a second); true once it saw the window in front */
+    raise?: (pid: number, windowId: number) => Promise<boolean | void>;
     /** a quicker way to launch or activate an app, with URLs to open in it (the native helper: 0.06-0.2s and in front when asked, where Cua's launch_app takes 0.9-1.8s and stays in the background) */
     launch?: (o: { name?: string; bundleId?: string; urls?: string[]; activate: boolean }) => Promise<{ pid: number }>;
-    /** the window's newest frame from a persistent capture stream (the native helper: 15-40ms, where Cua's one-shot capture takes ~140ms) */
-    streamFrame?: (windowId: number, maxDim: number) => Promise<{ data: string; width: number; height: number }>;
+    /**
+     * the window's newest frame from a persistent capture stream (the native helper: 15-40ms, where Cua's one-shot
+     * capture takes ~140ms); `settledMs`: the window was watched settling after an input sent that long ago, so the
+     * newest frame is current as it is
+     */
+    streamFrame?: (windowId: number, maxDim: number, settledMs?: number) => Promise<{ data: string; width: number; height: number }>;
+    /**
+     * macOS: one command of the native helper (native/appubot-helper/README.md), rejecting with the helper's error
+     * code. With it a bot's steps on a window take the helper's routes first (cuaMac.ts).
+     */
+    helper?: (cmd: string, params: Record<string, unknown>, timeoutMs?: number) => Promise<Record<string, unknown>>;
     /** the pid of the app in front, and bringing an app back to the front (the native helper; background mode puts the user's app back with them) */
     frontApp?: () => Promise<number | undefined>;
     activate?: (pid: number) => Promise<void>;
@@ -236,10 +246,13 @@ export class CuaBackend implements ComputerBackend {
       typeAll: (text, at) => this.typeAll(text, at),
       log: opts.log,
     }) : null;
+    this.mac = this.os === 'darwin' && opts.helper ? new MacRoutes({ helper: opts.helper, log: opts.log }) : null;
   }
 
   /** Linux on X11: quicker, truer routes for a bot's steps on a window (cuaLinux.ts) */
   private readonly linux: LinuxRoutes | null;
+  /** macOS with the native helper: its routes for a bot's steps on a window (cuaMac.ts) */
+  private readonly mac: MacRoutes | null;
 
   /** where each window was and how big its picture was at Cua's last look (stream frames reuse it: see windowShot) */
   private lastShot = new Map<string, { target: ComputerTarget; width: number; height: number }>();
@@ -369,6 +382,9 @@ export class CuaBackend implements ComputerBackend {
   }
 
   async isFront(pid: number, windowId: number): Promise<boolean> {
+    // macOS: the app itself says (see MacRoutes.isFront); the window list only where the helper can't
+    const front = await this.mac?.isFront(pid, windowId);
+    if (front !== undefined) return front;
     const top = (await this.windowsOnScreen())[0];
     return top?.pid === pid && top.window_id === windowId;
   }
@@ -583,7 +599,7 @@ export class CuaBackend implements ComputerBackend {
     if (this.opts.raise) {
       // the helper can report success without the window coming forward: check, else let Cua do it
       try {
-        await this.opts.raise(pid, windowId);
+        if ((await this.opts.raise(pid, windowId)) === true) return;
         this.onScreen = null;
         if (await this.isFront(pid, windowId)) return;
         await sleep(80);
@@ -602,7 +618,7 @@ export class CuaBackend implements ComputerBackend {
     const last = this.lastShot.get(`${o.pid}:${o.windowId}`);
     if (this.opts.streamFrame && last) {
       try {
-        const f = await this.opts.streamFrame(o.windowId, o.maxWidth);
+        const f = await this.opts.streamFrame(o.windowId, o.maxWidth, this.mac?.settledSince(`${o.pid}:${o.windowId}`));
         if (f.width === last.width && f.height === last.height) return { shot: { data: f.data, mimeType: 'image/jpeg', width: f.width, height: f.height }, target: last.target };
       } catch (e) { this.opts.log.debug('stream frame failed, using Cua', errMsg(e)); }
     }
@@ -641,6 +657,10 @@ export class CuaBackend implements ComputerBackend {
     };
     if (this.linux && onWindow) {
       const done = await this.linux.act(a, o);
+      if (done) return done;
+    }
+    if (this.mac && onWindow) {
+      const done = await this.mac.act(a, o);
       if (done) return done;
     }
     const xy = a.element ? {} : { x: a.x, y: a.y };
@@ -766,6 +786,16 @@ export class CuaBackend implements ComputerBackend {
       default:
         throw new Error(`Unsupported action: ${a.type}`);
     }
+  }
+
+  /** macOS: the native helper watches the window settle after input it sent itself (see MacRoutes.settle). */
+  async settle(o: { pid: number; windowId: number; capMs: number }): Promise<boolean> {
+    if (this.os === 'darwin') return (await this.mac?.settle(o)) ?? false;
+    return false;
+  }
+
+  async release(): Promise<void> {
+    await this.mac?.release();
   }
 
   async shutdown(): Promise<void> {

@@ -56,8 +56,28 @@ func postMouse(_ type: CGEventType, _ pt: CGPoint, _ button: CGMouseButton, clic
         e.setIntegerValueField(.mouseEventDeltaY, value: Int64((pt.y - prev.y).rounded()))
     }
     e.flags = flags
-    e.post(tap: .cghidEventTap)
+    sendEvent(e, to: nil)
     lastPostedMouse = pt
+    let types = mouseTypes(button)
+    let held = "button:\(button.rawValue)"
+    if type == types.down {
+        Held.down(held) {
+            guard let up = CGEvent(mouseEventSource: eventSource, mouseType: types.up, mouseCursorPosition: currentCursor(), mouseButton: button) else { return }
+            sendEvent(up, to: nil)
+        }
+    } else if type == types.up {
+        Held.up(held)
+    }
+}
+
+/// Posts an event of this helper's: to one app's process, else at the system's input, where the app in front gets it.
+func sendEvent(_ e: CGEvent, to pid: pid_t?) {
+    if let pid {
+        ProcessInput.post(e, to: pid)
+    } else {
+        e.setIntegerValueField(.eventSourceUserData, value: ownEventMark)
+        e.post(tap: .cghidEventTap)
+    }
 }
 
 /// Moves the pointer; emits drag events if a button is held via mouse_down.
@@ -77,6 +97,7 @@ func moveMouse(to target: CGPoint, durationMs: Double, flags: CGEventFlags = [])
             let t = Double(i) / Double(steps)
             let e = t * t * (3 - 2 * t)  // smoothstep easing
             let pt = CGPoint(x: start.x + (target.x - start.x) * e, y: start.y + (target.y - start.y) * e)
+            try Interrupt.check()
             try postMouse(type, pt, button, flags: flags)
             sleepMs(stepDelay)
         }
@@ -115,12 +136,26 @@ func cmdClick(_ p: Params) throws -> Any {
     let count = try p.int("count") ?? 1
     guard (1...5).contains(count) else { throw HelperError.invalid("count must be 1..5") }
     let flags = try parseModifiers(try p.stringList("modifiers") ?? [])
-    var pt = currentCursor()
+    let watch = try UserYield(p)
+    defer { watch.end() }
+    // `window_id`: a click meant for one window goes out only once that window is the one on top at the point
+    if let wid = try p.int("window_id"), let target = try p.xy() {
+        var onTop = false
+        for _ in 0..<40 {
+            if let top = topWindow(at: target), Int(top.id) == wid { onTop = true; break }
+            usleep(10_000)
+        }
+        guard onTop else { throw HelperError("covered", "another window is over that point of window \(wid): nothing was clicked") }
+    }
+    let was = currentCursor()
+    var pt = was
     if let target = try p.xy() {
         pt = target
+        try watch.check()
         try moveMouse(to: pt, durationMs: try p.double("move_duration_ms") ?? 0)
         sleepMs(15)
     }
+    try watch.check("the pointer moved, nothing was clicked")
     let types = mouseTypes(button)
     // `click_state`: only the last press of a multi-click (its first already went out, e.g. a phone's double tap whose
     // first tap clicked): one down/up carrying that click count
@@ -131,6 +166,11 @@ func cmdClick(_ p: Params) throws -> Any {
         sleepMs(15)
         try postMouse(types.up, pt, button, clickState: Int64(i), flags: flags)
         if i < (only ?? count) { sleepMs(30) }
+    }
+    // `restore`: the pointer goes back to where the person had it
+    if try p.bool("restore") ?? false, pt != was {
+        sleepMs(10)
+        try moveMouse(to: was, durationMs: 0)
     }
     var r: [String: Any] = ["x": r2(pt.x), "y": r2(pt.y), "button": buttonName(button), "count": count,
                             "modifiers": modifierNames(flags)]
@@ -181,6 +221,8 @@ func cmdDrag(_ p: Params) throws -> Any {
     guard dur >= 0, dur <= 20_000 else { throw HelperError.invalid("duration_ms must be 0..20000") }
     let flags = try parseModifiers(try p.stringList("modifiers") ?? [])
     let types = mouseTypes(button)
+    let watch = try UserYield(p)
+    defer { watch.end() }
 
     heldButtons.removeAll()
     try moveMouse(to: from, durationMs: 0)
@@ -193,6 +235,7 @@ func cmdDrag(_ p: Params) throws -> Any {
     for i in 1...steps {
         let t = Double(i) / Double(steps)
         let pt = CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t)
+        try watch.check("the drag was let go part-way")
         try postMouse(types.drag, pt, button, flags: flags)
         sleepMs(max(stepDelay, 4))
     }
@@ -210,9 +253,12 @@ func cmdScroll(_ p: Params) throws -> Any {
     let dy = try p.double("dy") ?? 0
     let lines = try p.bool("lines") ?? false
     guard abs(dx) <= 100_000, abs(dy) <= 100_000 else { throw HelperError.invalid("dx/dy too large") }
+    let watch = try UserYield(p)
+    defer { watch.end() }
     var pt = currentCursor()
     if let target = try p.xy() {
         pt = target
+        try watch.check()
         try moveMouse(to: pt, durationMs: 0)
         sleepMs(20)
     }
@@ -231,7 +277,8 @@ func cmdScroll(_ p: Params) throws -> Any {
             throw HelperError.failed("could not create scroll event")
         }
         e.location = pt
-        e.post(tap: .cghidEventTap)
+        try watch.check("the scroll stopped part-way")
+        sendEvent(e, to: nil)
         if i < chunks { sleepMs(10) }
     }
     var r: [String: Any] = ["x": r2(pt.x), "y": r2(pt.y), "dx": totalX, "dy": totalY, "units": lines ? "lines" : "pixels",
@@ -242,17 +289,30 @@ func cmdScroll(_ p: Params) throws -> Any {
 
 // MARK: - Keyboard
 
-func postKey(_ code: CGKeyCode, down: Bool, flags: CGEventFlags) throws {
-    guard let e = CGEvent(keyboardEventSource: eventSource, virtualKey: code, keyDown: down) else {
+/// `pid`: the key goes to that app's process alone (see WindowInput.swift) rather than to the app in front.
+func postKey(_ code: CGKeyCode, down: Bool, flags: CGEventFlags, to pid: pid_t? = nil) throws {
+    let source = pid == nil ? eventSource : ProcessInput.source
+    guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else {
         throw HelperError.failed("could not create key event")
     }
     if modifierKeyCodes.contains(code) { e.type = .flagsChanged }
     e.flags = flags
-    e.post(tap: .cghidEventTap)
+    sendEvent(e, to: pid)
+    let held = "key:\(code):\(pid ?? 0)"
+    if down {
+        Held.down(held) {
+            guard let up = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false) else { return }
+            if modifierKeyCodes.contains(code) { up.type = .flagsChanged }
+            up.flags = []
+            sendEvent(up, to: pid)
+        }
+    } else {
+        Held.up(held)
+    }
 }
 
 /// Presses a key with modifiers held: modifier downs, key down, hold, key up, modifier ups.
-func pressKey(_ code: CGKeyCode, flags: CGEventFlags, holdMs: Double = 15) throws {
+func pressKey(_ code: CGKeyCode, flags: CGEventFlags, holdMs: Double = 15, to pid: pid_t? = nil) throws {
     var keyFlags = flags
     if arrowKeyCodes.contains(code) { keyFlags.formUnion([.maskNumericPad, .maskSecondaryFn]) }
     else if fnFlagKeyCodes.contains(code) { keyFlags.insert(.maskSecondaryFn) }
@@ -263,36 +323,36 @@ func pressKey(_ code: CGKeyCode, flags: CGEventFlags, holdMs: Double = 15) throw
     var cur: CGEventFlags = []
     for (f, c) in pressed {
         cur.insert(f)
-        try postKey(c, down: true, flags: cur)
+        try postKey(c, down: true, flags: cur, to: pid)
         sleepMs(4)
     }
     if modifierKeyCodes.contains(code), let own = modifierTable.values.first(where: { $0.1 == code })?.0 {
-        try postKey(code, down: true, flags: cur.union(own))
+        try postKey(code, down: true, flags: cur.union(own), to: pid)
         sleepMs(holdMs)
-        try postKey(code, down: false, flags: cur)
+        try postKey(code, down: false, flags: cur, to: pid)
     } else {
-        try postKey(code, down: true, flags: keyFlags)
+        try postKey(code, down: true, flags: keyFlags, to: pid)
         sleepMs(holdMs)
-        try postKey(code, down: false, flags: keyFlags)
+        try postKey(code, down: false, flags: keyFlags, to: pid)
     }
     for (f, c) in pressed.reversed() {
         sleepMs(4)
         cur.remove(f)
-        try postKey(c, down: false, flags: cur)
+        try postKey(c, down: false, flags: cur, to: pid)
     }
 }
 
-func postUnicode(_ units: [UniChar]) throws {
+func postUnicode(_ units: [UniChar], to pid: pid_t? = nil) throws {
     guard !units.isEmpty else { return }
     for down in [true, false] {
-        guard let e = CGEvent(keyboardEventSource: eventSource, virtualKey: 0, keyDown: down) else {
+        guard let e = CGEvent(keyboardEventSource: pid == nil ? eventSource : ProcessInput.source, virtualKey: 0, keyDown: down) else {
             throw HelperError.failed("could not create key event")
         }
         e.flags = []
         units.withUnsafeBufferPointer { buf in
             e.keyboardSetUnicodeString(stringLength: buf.count, unicodeString: buf.baseAddress!)
         }
-        e.post(tap: .cghidEventTap)
+        sendEvent(e, to: pid)
     }
 }
 
@@ -303,12 +363,20 @@ func cmdTypeText(_ p: Params) throws -> Any {
     var chunkSize = try p.int("chunk_size") ?? 20
     guard chunkSize >= 1 && chunkSize <= 20 else { throw HelperError.invalid("chunk_size must be 1..20") }
     if delay > 0 { chunkSize = 1 }
+    let watch = try UserYield(p)
+    defer { watch.end() }
+    let total = text.count
+    // how much has gone out, for a step that stops part-way: the caller sends only the rest
+    var sent = 0
+    func sentSoFar() -> String { "typed \(sent) of \(total) characters" }
 
     var buffer: [UniChar] = []
     var bufferedChars = 0
     func flush() throws {
         guard !buffer.isEmpty else { return }
+        try watch.check(sentSoFar())
         try postUnicode(buffer)
+        sent += bufferedChars
         buffer.removeAll(keepingCapacity: true)
         bufferedChars = 0
         sleepMs(delay > 0 ? delay : 2)
@@ -318,13 +386,17 @@ func cmdTypeText(_ p: Params) throws -> Any {
         count += 1
         if ch == "\n" || ch == "\r\n" || ch == "\r" {
             try flush()
+            try watch.check(sentSoFar())
             try pressKey(0x24, flags: [], holdMs: 5)
+            sent += 1
             sleepMs(delay > 0 ? delay : 5)
             continue
         }
         if ch == "\t" {
             try flush()
+            try watch.check(sentSoFar())
             try pressKey(0x30, flags: [], holdMs: 5)
+            sent += 1
             sleepMs(delay > 0 ? delay : 5)
             continue
         }
@@ -369,6 +441,9 @@ func cmdKey(_ p: Params) throws -> Any {
     guard hold >= 0, hold <= 10_000 else { throw HelperError.invalid("hold_ms must be 0..10000") }
     let (comboMods, key) = spec.count > 1 ? splitCombo(spec) : ([], spec)
     let mods = (try p.stringList("modifiers") ?? []) + comboMods
+    let watch = try UserYield(p)
+    defer { watch.end() }
+    try watch.check()
     return try performKeyCombo(mods: mods, key: key, holdMs: hold, dryRun: try p.bool("dry_run") ?? false)
 }
 
@@ -384,5 +459,8 @@ func cmdHotkey(_ p: Params) throws -> Any {
     let key = keys.removeLast()
     let hold = try p.double("hold_ms") ?? 15
     guard hold >= 0, hold <= 10_000 else { throw HelperError.invalid("hold_ms must be 0..10000") }
+    let watch = try UserYield(p)
+    defer { watch.end() }
+    try watch.check()
     return try performKeyCombo(mods: keys, key: key, holdMs: hold, dryRun: try p.bool("dry_run") ?? false)
 }

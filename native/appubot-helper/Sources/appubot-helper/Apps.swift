@@ -343,6 +343,11 @@ func windowInfo(_ id: CGWindowID) -> WinInfo? {
     return arr.compactMap(parseWindow).first(where: { $0.id == id })
 }
 
+/// The window on top at a screen point, among ordinary windows (the list runs front to back).
+func topWindow(at point: CGPoint) -> WinInfo? {
+    windowList(onScreenOnly: true).first(where: { $0.layer == 0 && $0.alpha > 0 && $0.bounds.contains(point) })
+}
+
 func cmdListWindows(_ p: Params) throws -> Any {
     let onScreen = try p.bool("on_screen_only") ?? true
     let allLayers = try p.bool("all_layers") ?? false
@@ -421,9 +426,37 @@ func cmdFocusWindow(_ p: Params) throws -> Any {
     let raised = AXUIElementPerformAction(win, kAXRaiseAction as CFString)
     var r: [String: Any] = ["pid": Int(pid), "app": app.localizedName ?? "", "title": axString(axAttr(win, kAXTitleAttribute)) ?? "",
                             "activated": activated, "raised": raised == .success]
-    if let id = axWindowID(win) { r["window_id"] = Int(id) }
+    if let id = axWindowID(win) {
+        r["window_id"] = Int(id)
+        // the app takes a moment to make the window its focused one
+        var front = false
+        for _ in 0..<15 {
+            front = windowIsFront(pid: pid, windowID: id)
+            if front { break }
+            usleep(10_000)
+        }
+        r["front"] = front
+    }
     if let f = axFrame(win) { r["bounds"] = rectDict(f) }
     return r
+}
+
+/// Does the person's keyboard go to this window: its app is in front, and it is the window that app has focused?
+/// The window list's order can't say. A window whose pictures are being streamed has an overlay window of the
+/// system's above it in that list, and a window can be on top while another app is the active one.
+func windowIsFront(pid: pid_t, windowID: CGWindowID) -> Bool {
+    guard frontmostApp()?.processIdentifier == pid else { return false }
+    let appEl = AXUIElementCreateApplication(pid)
+    guard let win = asAXElement(axAttr(appEl, kAXFocusedWindowAttribute)) ?? asAXElement(axAttr(appEl, kAXMainWindowAttribute)) else { return false }
+    return axWindowID(win) == windowID
+}
+
+func cmdWindowFront(_ p: Params) throws -> Any {
+    try requireAX()
+    let pid = pid_t(try p.reqInt("pid"))
+    let wid = try p.reqInt("window_id")
+    guard wid > 0, wid <= Int(UInt32.max) else { throw HelperError.invalid("window_id out of range") }
+    return ["front": windowIsFront(pid: pid, windowID: CGWindowID(wid))]
 }
 
 func cmdFocusedWindow(_ p: Params) throws -> Any {
