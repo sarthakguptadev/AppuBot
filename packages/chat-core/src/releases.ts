@@ -26,6 +26,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Quicker clicks on Linux desktops with a panel',
         description: 'On Linux desktops with a panel or dock (XFCE, KDE) and on AppuBot Cloud computers, a bot\'s clicks, keys and scrolls no longer wait a quarter of a second each for a window that was already in front.',
       },
+      {
+        id: 'computer-use-steadier-steps',
+        title: 'Scrolls and clicks that land where they should',
+        description: 'On Linux desktops and AppuBot Cloud computers, a long scroll now arrives whole instead of stopping short. A click on something by its name finds it when the browser was behind another window, and a click right after a look no longer goes to a window you brought forward in between.',
+      },
     ],
   },
   {
