@@ -86,6 +86,8 @@ const win = {
   shots: [] as number[],
   /** is the window on top, how often it was brought there, and what that sets off */
   front: true, raises: 0, onRaise: undefined as (() => void) | undefined,
+  /** what the backend last read of `front`, kept until a step starts */
+  read: undefined as boolean | undefined,
 };
 const acted: ComputerAction[] = [];
 const size = (maxWidth: number): { k: number; width: number; height: number } => {
@@ -143,8 +145,9 @@ const backend: ComputerBackend = {
     return { shot: { data: win.pic, mimeType: 'image/png', width, height }, target: { pid, windowId, bounds: { x: 0, y: 0, width: win.w, height: win.h } } };
   },
   glance: async () => { win.glances++; return win.pic; },
-  raise: async () => { win.raises++; win.front = true; win.onRaise?.(); },
-  isFront: async () => win.front,
+  raise: async () => { win.raises++; win.front = true; win.read = undefined; win.onRaise?.(); },
+  restacked: () => { win.read = undefined; },
+  isFront: async () => (win.read ??= win.front),
   shutdown: async () => undefined,
 };
 
@@ -185,7 +188,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, shots: [], front: true, raises: 0, onRaise: undefined });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined });
   acted.length = 0;
 });
 
@@ -367,6 +370,14 @@ describe('waiting inside a batch', () => {
     expect(acted.at(-1)).toMatchObject({ x: 700, y: 300 });
     // a label the last look has needs no fresh read, and a window in front is not raised again
     acted.length = 0;
+    expect(await core.services.computer.act({ type: 'click', ...at, label: 'Submit' }, chat)).toMatchObject({ ok: true });
+    expect(win.raises).toBe(1);
+  });
+
+  it('asks again which window is in front for every step (the user may have brought another forward right after a look)', async () => {
+    await look();
+    expect(win.read).toBe(true);
+    win.front = false;
     expect(await core.services.computer.act({ type: 'click', ...at, label: 'Submit' }, chat)).toMatchObject({ ok: true });
     expect(win.raises).toBe(1);
   });

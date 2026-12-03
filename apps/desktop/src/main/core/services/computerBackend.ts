@@ -90,6 +90,11 @@ export interface ComputerBackend {
    * the frontmost window? Background mode only draws the bot's cursor where its window shows.
    */
   visibleAt?(pid: number, windowId: number, pt?: { x: number; y: number }): Promise<boolean>;
+  /**
+   * A step is starting: which window is in front is read again for it, not taken from the step or look before (the
+   * user may have brought another window forward since, and real input goes to whatever is on top).
+   */
+  restacked?(): void;
   /** Note where the user is (pointer, app in front) before a borrowed step, to put them back after it. */
   userPlace?(): Promise<UserPlace>;
   /** The topmost window at a global screen point, named (teach mode says where a click landed). */

@@ -1175,6 +1175,7 @@ export class ComputerService {
     let waited = false;
     try {
       const backend = this.ensureUsable();
+      backend.restacked?.();
       let text: string | undefined;
       let frame: ComputerFrame | undefined;
       const until = d.until && typeof d.until === 'object' ? (d.until as Until) : undefined;

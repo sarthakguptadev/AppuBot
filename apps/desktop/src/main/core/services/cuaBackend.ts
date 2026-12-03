@@ -387,7 +387,7 @@ export class CuaBackend implements ComputerBackend {
     return this.screen;
   }
 
-  /** Layer-0 windows on screen, front first. Reused for a quarter second. */
+  /** Layer-0 windows on screen, front first. Reused for a quarter second within a step (see restacked). */
   private windowsOnScreen(): Promise<CuaWindowInfo[]> {
     if (this.onScreen && Date.now() - this.onScreen.at < 250) return this.onScreen.windows;
     const windows = this.call('list_windows', { on_screen_only: true })
@@ -402,6 +402,11 @@ export class CuaBackend implements ComputerBackend {
     if (this.os === 'win32') void windows.then((ws) => { this.listed = { at: Date.now(), windows: ws }; }, () => undefined);
     this.onScreen = { at: Date.now(), windows };
     return windows;
+  }
+
+  restacked(): void {
+    this.onScreen = null;
+    this.listed = null;
   }
 
   async isFront(pid: number, windowId: number): Promise<boolean> {
