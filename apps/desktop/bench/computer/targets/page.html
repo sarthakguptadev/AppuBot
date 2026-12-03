@@ -29,6 +29,10 @@
   let clicks = 0;
   document.getElementById('press').addEventListener('click', (e) => say('click', { n: ++clicks, trusted: e.isTrusted }));
   field.addEventListener('input', () => say('text', { value: field.value }));
+  field.addEventListener('focus', () => say('field', { on: true }));
+  field.addEventListener('blur', () => say('field', { on: false }));
+  // a page behind other windows gets no focus event: the pointer reaching the field is what a click there shows
+  field.addEventListener('mousedown', () => say('field', { on: true, by: 'pointer' }));
   field.addEventListener('keydown', (e) => { if (e.key === 'Enter') say('enter', { trusted: e.isTrusted }); });
   document.addEventListener('keydown', (e) => say('key', { key: e.key }));
   rows.addEventListener('scroll', () => say('scroll', { pos: Math.round(rows.scrollTop) }));

@@ -86,6 +86,7 @@ $field.Width = 300
 $rows = $null
 $script:clicks = 0
 $script:lastScroll = 0
+$script:fieldFocused = $false
 
 if ($Role -eq 'target') {
   $press = New-Object System.Windows.Forms.Button
@@ -119,6 +120,8 @@ if ($Role -eq 'target') {
   $timer.Add_Tick({
     $pos = -$rows.AutoScrollPosition.Y
     if ($pos -ne $script:lastScroll) { $script:lastScroll = $pos; Say 'scroll' @{ pos = $pos } }
+    $focused = [object]::ReferenceEquals($form.ActiveControl, $field)
+    if ($focused -ne $script:fieldFocused) { $script:fieldFocused = $focused; Say 'field' @{ on = $focused } }
   })
   $timer.Start()
 } else {

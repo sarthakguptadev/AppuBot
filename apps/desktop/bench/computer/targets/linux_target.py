@@ -4,8 +4,8 @@ A window for the computer-use benchmark to work in (Linux, GTK 3).
 
   linux_target.py target|user X Y WIDTH HEIGHT
 
-"target" is the window the bot works in: a magenta band, a "Press" button, a text field named "Field" and a scrolling
-column of "Row N" buttons. "user" stands for the person's own window: it reports when it loses the keyboard focus, when
+"target" is the window the bot works in: a magenta band, a "Press" button, a text field named "Field" (it reports when
+it gets the window's keyboard focus) and a scrolling column of "Row N" buttons. "user" stands for the person's own window: it reports when it loses the keyboard focus, when
 the real pointer moves and any click or key that lands in it by mistake.
 
 Everything that happens is written to stdout, one JSON object per line: {"t": <epoch ms>, "ev": "...", ...}.
@@ -73,6 +73,16 @@ if role == 'target':
     scroller.get_vadjustment().connect('value-changed', lambda a: log('scroll', pos=round(a.get_value())))
     box.pack_start(scroller, True, True, 0)
     win.connect('key-press-event', lambda _w, e: log('key', key=Gdk.keyval_name(e.keyval)))
+    focused = [False]
+
+    def watch_field():
+        now = win.get_focus() is field
+        if now != focused[0]:
+            focused[0] = now
+            log('field', on=now)
+        return True
+
+    GLib.timeout_add(8, watch_field)
 else:
     # the person's window: nothing the bot sends may land here
     box.pack_start(field, False, False, 0)

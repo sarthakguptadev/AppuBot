@@ -36,6 +36,7 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     let scroller = NSScrollView(frame: .zero)
     var clicks = 0
     var lastText = ""
+    var fieldFocused = false
     var lastPointer = CGPoint(x: -1, y: -1)
     var screenHeight: CGFloat { NSScreen.screens.first?.frame.height ?? 0 }
 
@@ -117,7 +118,14 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             lastText = text
             if role == "target" { say("text", ["value": text]) } else if !text.isEmpty { say("stray", ["what": "text", "value": text]) }
         }
-        guard role == "user" else { return }
+        guard role == "user" else {
+            let focused = field.currentEditor() != nil
+            if focused != fieldFocused {
+                fieldFocused = focused
+                say("field", ["on": focused])
+            }
+            return
+        }
         let at = NSEvent.mouseLocation
         let pointer = CGPoint(x: at.x.rounded(), y: (screenHeight - at.y).rounded())
         if pointer != lastPointer {

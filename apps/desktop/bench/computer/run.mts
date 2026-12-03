@@ -102,10 +102,22 @@ function nativeWindow(role: 'target' | 'user'): WindowProcess {
   const place = [role, at.x, at.y, at.w, at.h].map(String);
   if (os === 'linux') return new WindowProcess('python3', [join(here, 'targets/linux_target.py'), ...place]);
   if (os === 'win32') return new WindowProcess('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'targets/win_target.ps1'), ...place]);
+  // an app bundle, as real apps are (macOS treats a bare executable's windows differently when activating them)
   const src = join(here, 'targets/mac_target.swift');
-  const bin = join(here, 'targets/.build/mac_target');
+  const contents = join(here, 'targets/.build/Bench.app/Contents');
+  const bin = join(contents, 'MacOS/Bench');
   if (!existsSync(bin) || statSync(bin).mtimeMs < statSync(src).mtimeMs) {
     mkdirSync(dirname(bin), { recursive: true });
+    writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.appubot.bench</string>
+<key>CFBundleName</key><string>Bench</string>
+<key>CFBundleExecutable</key><string>Bench</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+`);
     const built = spawnSync('swiftc', ['-O', src, '-o', bin], { stdio: 'inherit' });
     if (built.status !== 0) throw new Error('could not build the macOS bench window (swiftc)');
   }
@@ -344,7 +356,7 @@ async function main(): Promise<void> {
         const wanted = (action: string): boolean => !ONLY.length || ONLY.includes(action);
 
         /** One measured call: `run` is the bot's tool call, `arrived` what the bench window must report for it. */
-        const measure = async (into: Row, run: () => Promise<{ ok: boolean; text?: string; frame?: { data: string; mimeType: string } }>, arrived?: (e: Ev) => boolean, also?: (e: Ev) => boolean): Promise<void> => {
+        const measure = async (into: Row, run: () => Promise<{ ok: boolean; text?: string; frame?: { data: string; mimeType: string } }>, arrived?: (e: Ev) => boolean, also?: (e: Ev) => boolean, never?: (e: Ev) => boolean): Promise<void> => {
           if (mode === 'background') await userInFront();
           const fromUser = user.events.length;
           const fromPage = page.events.length;
@@ -360,17 +372,27 @@ async function main(): Promise<void> {
           // the person's window reports on a 4 ms timer: let its last readings in
           await sleep(40);
           const seen = user.events.slice(fromUser);
+          const wrong = never ? page.events.slice(fromPage).find(never) : undefined;
+          const ok = r.ok && (!arrived || !!hit) && (!also || !!second) && !wrong;
           const sample: Sample = {
-            ms, ok: r.ok && (!arrived || !!hit) && (!also || !!second), calls: made,
+            ms, ok, calls: made,
             ...(hit ? { arrivedMs: Math.max(0, Math.round(hit.t - t0)) } : {}),
             pointerMoved: seen.some((e) => e.ev === 'cursor'),
             focusLost: seen.some((e) => e.ev === 'focus' && e.on === false),
             stray: seen.some((e) => e.ev === 'stray'),
-            ...(r.ok && (!arrived || hit) && (!also || second) ? {} : { error: (r.ok ? 'the input never arrived' : r.text ?? 'failed').slice(0, 300) }),
+            ...(ok ? {} : { error: (!r.ok ? r.text ?? 'failed' : wrong ? `it did something else: "${wrong.ev}" reached the window` : 'the input never arrived').slice(0, 300) }),
             ...(into.action === 'look' && r.frame?.mimeType === 'image/png' ? { picture: showsBand(r.frame.data) } : {}),
           };
           into.samples.push(sample);
-          if (verbose) console.log(`  ${into.action} ${Math.round(ms)}ms ${sample.ok ? 'ok' : `FAILED ${sample.error}`}${sample.pointerMoved ? ' pointer-moved' : ''}${sample.focusLost ? ' focus-lost' : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}`).join(', ')}]`);
+          if (verbose) {
+            console.log(`  ${into.action} ${Math.round(ms)}ms ${sample.ok ? 'ok' : `FAILED ${sample.error}`}${sample.pointerMoved ? ' pointer-moved' : ''}${sample.focusLost ? ' focus-lost' : ''}${sample.stray ? ' stray-input' : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}`).join(', ')}]`);
+            // a slow or failed step: which windows were on top when it ended
+            if (!sample.ok || ms > 1500) {
+              const top = ((await probe<{ windows?: (Win & { z_index?: number; layer?: number })[] }>('list_windows', { on_screen_only: true }))?.windows ?? [])
+                .sort((a, b) => (b.z_index ?? 0) - (a.z_index ?? 0)).slice(0, 4);
+              console.log(`    on top: ${top.map((w) => `${w.app_name ?? '?'} "${w.title ?? ''}" pid ${w.pid} layer ${w.layer ?? '?'} z ${w.z_index ?? '?'}`).join(' | ')}`);
+            }
+          }
         };
 
         const look = (): Promise<{ ok: boolean; text?: string; frame?: { data: string; mimeType: string } }> => computer.act({ type: 'window', ...at }, THREAD);
@@ -400,7 +422,8 @@ async function main(): Promise<void> {
           for (let i = 0; i < N; i++) {
             const text = `bench ${i} quick fox`;
             await fresh();
-            await measure(field, act({ type: 'click', label: 'Field' }));
+            // a click on a field gives it the keyboard; it must not act like Enter
+            await measure(field, act({ type: 'click', label: 'Field' }), (e) => e.ev === 'field' && e.on === true, undefined, (e) => e.ev === 'enter');
             await measure(typed, act({ type: 'type', text }), (e) => e.ev === 'text' && e.value === text);
             await measure(key, act({ type: 'key', key: 'enter' }), (e) => e.ev === 'enter');
           }
