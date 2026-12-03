@@ -1015,12 +1015,17 @@ export class ComputerService {
     let perLine: number | undefined;
     /** the stretch of the picture the list's rows were seen moving in */
     let shows: number | undefined;
-    /** the look before the last scroll, how far that scroll was, and whether the window's picture changed with it (if that could be watched) */
-    let last: { places: Map<string, number>; lines: number; drew?: boolean } | undefined;
+    /**
+     * the look before the last scroll, how far that scroll was, whether the window's picture changed with it (if that
+     * could be watched), whether it was meant to go all the way to the row (`far`), and whether the window is a page
+     */
+    let last: { places: Map<string, number>; lines: number; drew?: boolean; far: boolean; web: boolean } | undefined;
     /** when the last scroll went out */
     let scrolledAt = 0;
     let still = 0;
     for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
+      // a page that went the whole way: the read that says where the row is waits for the browser (see WEB_PLACES_MS)
+      if (last?.far && last.web) await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
       let now = await look();
       if (last) {
         let moved = shift(last.places, now.places);
@@ -1059,7 +1064,15 @@ export class ComputerService {
       const same = wantN ? rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n) : [];
       const lo = same[0];
       const hi = same.at(-1);
-      const at = row ? row.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined;
+      // the numbered rows on the picture are where they are listed (one out of sight may be listed where its list
+      // ends): when they are evenly apart, the row's place is counted from the one nearest the middle
+      const onPicture = same.filter((r) => r.at >= 0 && r.at <= size);
+      const apart = onPicture.slice(1).flatMap((r, i) => (r.n === onPicture[i]!.n ? [] : [(r.at - onPicture[i]!.at) / (r.n - onPicture[i]!.n)])).sort((x, y) => x - y);
+      const pitch = apart[apart.length >> 1];
+      const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.every((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch));
+      const nearest = [...onPicture].sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
+      const counted = even && nearest ? nearest.at + (wantN!.n - nearest.n) * pitch : undefined;
+      const at = counted ?? (row ? row.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined);
       const far = at === undefined ? undefined : at - size / 2;
       const back = far === undefined ? d.direction === 'up' || d.direction === 'left' : far < 0;
       // a first short turn to measure by (a longer one when the first moved nothing)
@@ -1086,7 +1099,7 @@ export class ComputerService {
       let drew: boolean | undefined;
       if (glance && before !== undefined) drew = !!(await watchSettle({ before, ms: this.settleMs ?? SCROLL_WATCH_MS, shoot: async () => ({ data: await glance() }), sleep }));
       else await sleep(this.settleMs ?? SETTLE.scroll!);
-      last = { places: now.places, lines, drew };
+      last = { places: now.places, lines, drew, far: !!perLine && far !== undefined, web: isWeb(g) };
     }
     throw new Error(`Scrolled, but "${label}" did not come into view. Scroll yourself and look.`);
   }

@@ -77,6 +77,8 @@ const win = {
   walks: 0, glances: 0,
   /** only what is on the picture is listed (a list that makes the rows it shows) */
   onlyShown: false,
+  /** rows out of sight are listed where their list ends, not where they would be (a browser's page on some systems) */
+  clipped: false,
   /** how far a line of scrolling moves the rows (0: nothing scrolls) */
   perLine: 15,
   shots: [] as number[],
@@ -113,7 +115,7 @@ const backend: ComputerBackend = {
       geometry: {
         target: { pid, windowId, app: 'Notes', title: 'Doc', bounds: { x: 0, y: 0, width: win.w, height: win.h } },
         shotWidth: width, shotHeight: height, snapshotId: walk,
-        elements: new Map(shown.map(({ e, index }) => [`${walk}:${index}`, { px: { x: e.x * k, y: e.y * k }, pt: { x: e.x, y: e.y }, role: e.role, label: e.label }])),
+        elements: new Map(shown.map(({ e, index }) => { const y = win.clipped && e.row ? Math.max(-10, Math.min(win.h + 10, e.y)) : e.y; return [`${walk}:${index}`, { px: { x: e.x * k, y: y * k }, pt: { x: e.x, y }, role: e.role, label: e.label }]; })),
         web: [], browser: false,
       },
       text: `the whole list (${shown.length})`,
@@ -168,7 +170,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, perLine: 15, shots: [] });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, perLine: 15, shots: [] });
   acted.length = 0;
 });
 
@@ -382,6 +384,19 @@ describe('scrolling until a row shows', () => {
     expect(r).toMatchObject({ ok: true, done: 2 });
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
     expect(win.walks).toBeLessThanOrEqual(5);
+  });
+
+  it('counts from the numbered rows on the picture when a row out of sight is listed where its list ends', async () => {
+    win.els = rows();
+    win.clipped = true;
+    await look();
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    expect(win.els[150]).toMatchObject({ y: 400 });
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    // as few looks as in a list that says where every row is
+    expect(win.walks).toBe(4);
   });
 
   it('pages through a list that says nothing of where a row is, the way it is told', async () => {
