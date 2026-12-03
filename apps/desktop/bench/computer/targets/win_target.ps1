@@ -26,6 +26,7 @@ public static class BenchNative {
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   static readonly object gate = new object();
+  public const byte OwnKey = 0xE8;
 
   // Windows lets only the process in front pass the foreground on (a plain Activate from behind just flashes the
   // taskbar): sharing the front window's input queue for a moment counts as being it
@@ -42,8 +43,10 @@ public static class BenchNative {
     }
     if (GetForegroundWindow() != window) return false;
     // a person at the keyboard: the last real input is theirs, and Windows lets no other app take the foreground from
-    // them. The release of a key nobody holds (an unassigned one) is input that does nothing.
-    keybd_event(0xE8, 0, 2, UIntPtr.Zero);
+    // them. A press of a key that is assigned to nothing is such input, and does nothing (its release alone does
+    // not count).
+    keybd_event(OwnKey, 0, 0, UIntPtr.Zero);
+    keybd_event(OwnKey, 0, 2, UIntPtr.Zero);
     return true;
   }
 
@@ -154,7 +157,7 @@ if ($Role -eq 'target') {
 } else {
   # the person's window: nothing the bot sends may land here
   $form.Add_MouseDown({ Say 'stray' @{ what = 'click' } })
-  $form.Add_KeyDown({ param($sender, $e) Say 'stray' @{ what = 'key'; key = $e.KeyCode.ToString() } })
+  $form.Add_KeyDown({ param($sender, $e) if ($e.KeyValue -ne [BenchNative]::OwnKey) { Say 'stray' @{ what = 'key'; key = $e.KeyCode.ToString() } } })
   $field.Add_TextChanged({ if ($field.Text) { Say 'stray' @{ what = 'text'; value = $field.Text } } })
   [BenchNative]::WatchPointer()
 }
