@@ -19,14 +19,14 @@ my $module = slurp("$here/profile.rs") . <<'EOF';
 
 #[macro_export]
 macro_rules! psleep {
-    ($d:expr) => {
+    ($d:expr $(,)?) => {
         $crate::profile::sleep($d, concat!("sleep ", file!(), ":", line!()))
     };
 }
 
 #[macro_export]
 macro_rules! ptsleep {
-    ($d:expr) => {
+    ($d:expr $(,)?) => {
         $crate::profile::tsleep($d, concat!("sleep ", file!(), ":", line!()))
     };
 }
@@ -100,7 +100,8 @@ find({ no_chdir => 1, wanted => sub {
   my $code = sub { my ($pos) = @_; my $start = rindex($src, "\n", $pos) + 1; substr($src, $start, $pos - $start) !~ m{//} };
   $src =~ s{tokio::time::sleep\s*$bal}{ $code->($-[0]) ? $mac . '::ptsleep!' . $1 : $& }ge;
   $src =~ s{std::thread::sleep\s*$bal}{ $code->($-[0]) ? $mac . '::psleep!' . $1 : $& }ge;
-  if ($src =~ s/^use std::thread::sleep;\n//m) {
+  # a bare sleep() is std's where the file or its parent module imports it
+  if ($src =~ /^use std::thread::sleep;$/m || $src =~ /^use super::\*;$/m) {
     $src =~ s{(?<![\w:.!])sleep\s*$bal}{ $code->($-[0]) ? $mac . '::psleep!' . $1 : $& }ge;
   }
   for my $t (@timed) {
