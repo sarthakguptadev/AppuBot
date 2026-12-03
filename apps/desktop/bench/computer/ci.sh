@@ -6,9 +6,11 @@ set -u
 code_paths=(src/main/core/services ../../native/appubot-helper)
 helper() { if [ "$(uname)" = Darwin ]; then (cd ../../native/appubot-helper && swift build -c release -q); fi; }
 bench() { pnpm exec tsx bench/computer/run.mts "$1" --n "$RUNS" $MORE; }
+# the code of one version exactly: files the other one added are gone, not left to build beside it
+code_of() { git ls-files -z -- "${code_paths[@]}" | xargs -0 rm -f && git checkout "$1" -- "${code_paths[@]}"; }
 if [ -z "${BEFORE:-}" ]; then bench "$LABEL"; exit; fi
-git checkout "$BEFORE" -- "${code_paths[@]}" && helper || exit 1
+code_of "$BEFORE" && helper || exit 1
 bench before; first=$?
-git checkout HEAD -- "${code_paths[@]}" && git clean -fdq -- "${code_paths[@]}" && helper || exit 1
+code_of HEAD && helper || exit 1
 bench after; second=$?
 exit $(( first || second ))
