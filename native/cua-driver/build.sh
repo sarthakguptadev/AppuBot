@@ -46,6 +46,9 @@ for p in "$here"/patches/*.patch; do
   echo "applied $(basename "$p")"
 done
 if [ -n "${EXTRA_PATCH_SCRIPT:-}" ]; then perl "$EXTRA_PATCH_SCRIPT" "$src/libs/cua-driver/rust"; fi
+# cargo lists a package's files through git, which cannot read the ignore files of a partial clone for files it does
+# not track: track the files the patches add
+git -C "$src" add -A libs/cua-driver
 
 command -v rustup >/dev/null || { curl -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal --default-toolchain none; export PATH=$HOME/.cargo/bin:$PATH; }
 rustup toolchain install "$RUST_VERSION" --profile minimal --target "$target" >/dev/null
