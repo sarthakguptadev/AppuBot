@@ -9,6 +9,7 @@ on:
       label: { description: 'Name of this run (results/<label>-<platform>.json)', default: 'run' }
       n: { description: 'Times each step is measured', default: '15' }
       args: { description: 'More arguments for run.mts (e.g. --targets native --verbose)', default: '' }
+      before: { description: 'A git ref to compare with on the same machine (results/before-… and after-…)', default: '' }
   push:
     branches: ['bench/**']
 
@@ -23,6 +24,7 @@ env:
   LABEL: ${{ inputs.label || 'run' }}
   RUNS: ${{ inputs.n || '15' }}
   MORE: ${{ inputs.args || '--verbose' }}
+  BEFORE: ${{ inputs.before || '' }}
 
 jobs:
   bench:
@@ -38,6 +40,7 @@ jobs:
           - { name: windows, runner: windows-latest }
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm }
@@ -60,9 +63,9 @@ jobs:
             # a compositing window manager, as desktops have: a covered window keeps its picture, and a browser
             # keeps drawing a covered page (without one it stops, and nothing the bench does to the page shows)
             xfwm4 --compositor=on & sleep 2
-            ffmpeg -loglevel error -f x11grab -framerate 10 -video_size 1440x900 -i :99 -t 1500 -pix_fmt yuv420p -preset veryfast -crf 30 bench/computer/results-recording.mp4 &
+            ffmpeg -loglevel error -f x11grab -framerate 10 -video_size 1440x900 -i :99 -t 3300 -pix_fmt yuv420p -preset veryfast -crf 30 bench/computer/results-recording.mp4 &
             recorder=$!
-            pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE
+            bash bench/computer/ci.sh
             code=$?
             kill -INT $recorder; wait $recorder
             exit $code'
@@ -70,7 +73,7 @@ jobs:
         if: runner.os != 'Linux'
         working-directory: apps/desktop
         shell: bash
-        run: pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE
+        run: bash bench/computer/ci.sh
       - if: always()
         uses: actions/upload-artifact@v7
         with:
