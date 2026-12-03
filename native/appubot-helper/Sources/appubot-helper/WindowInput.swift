@@ -360,8 +360,9 @@ func cmdWindowType(_ p: Params) throws -> Any {
 
 // MARK: - window_key
 
-/// window_key {pid, window_id, key, modifiers?, confirm?}: a key for one window. Return in a field that offers to
-/// confirm goes through that action (`confirm`, on by default); anything else is key events posted to the process.
+/// window_key {pid, window_id, key, modifiers?, confirm?}: a key for one window, as key events posted to its process.
+/// `confirm`: Return in a field that offers to confirm goes through that action instead. It is off unless asked for:
+/// a text field ends its editing and sends its action on it, but hears no Return, which some apps wait for.
 func cmdWindowKey(_ p: Params) throws -> Any {
     let win = try targetWindow(p)
     let spec = try p.reqString("key")
@@ -370,7 +371,7 @@ func cmdWindowKey(_ p: Params) throws -> Any {
     var flags = try parseModifiers((try p.stringList("modifiers") ?? []) + comboMods)
     guard let key = resolveKey(name) else { throw HelperError.invalid("unknown key '\(name)'") }
     flags.formUnion(key.extraFlags)
-    let confirm = try p.bool("confirm") ?? true
+    let confirm = try p.bool("confirm") ?? false
     if confirm, flags.isEmpty, key.code == 0x24 || key.code == 0x4C, let el = windowFocusedElement(win), axActions(el).contains(kAXConfirmAction) {
         let err = AXUIElementPerformAction(el, kAXConfirmAction as CFString)
         if err == .success { return ["route": "confirm", "key": key.name] as [String: Any] }

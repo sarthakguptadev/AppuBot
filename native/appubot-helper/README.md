@@ -294,7 +294,7 @@ window_click {"pid","window_id","x","y","button"?:"left","count"?:1,"modifiers"?
 window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","delay_ms"?:2}
   → {"route":"selected_text"|"value","verified":true,"role":"AXTextField"}
   → {"route":"process_events","transport":..,"typed_chars":12}                     // route "keys"
-window_key {"pid","window_id","key":"enter"|"cmd+a","modifiers"?:[],"confirm"?:true}
+window_key {"pid","window_id","key":"enter"|"cmd+a","modifiers"?:[],"confirm"?:false}
   → {"route":"confirm"|"process_events","key":"enter"}
 window_scroll {"pid","window_id","x","y","dy"?:5,"dx"?:0,"route"?:"auto"|"scroll_bar"|"wheel"}
   → {"route":"scroll_bar","verified":true,"at_end":false} | {"route":"process_events","transport":..}
@@ -319,10 +319,11 @@ release_input {} → {"released":1}
   place. The value is read back: `verified` is false when it did not show the text yet (web content
   answers late). Return and Tab are keys, not text, outside a text area. `"route":"keys"` sends
   keystrokes to the process, one character each, for content that takes no such write.
-* `window_key`: Return in a field that offers to confirm is that action. Any other key is key
-  events posted to the process. An app only takes those in a window it believes is its key
-  window, so a window that is not in front is first told it is; the window server's keyboard
-  focus does not move.
+* `window_key`: key events posted to the process. An app only takes those in a window it believes
+  is its key window, so a window that is not in front is first told it is; the window server's
+  keyboard focus does not move. With `confirm`, Return in a field that offers to confirm is that
+  action instead (`"route":"confirm"`): the field ends its editing and sends its action, but hears no
+  Return, which some apps wait for.
 * `window_scroll`: lines (20 points each), `dy > 0` down. The bar of the scroll area at the point is
   moved when it can be set and the length of the content can be told, else one wheel event of
   the same distance is posted to the process. `at_end`: the bar was already there.
