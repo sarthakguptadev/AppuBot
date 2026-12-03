@@ -30,6 +30,10 @@ export class WindowsWindow {
   private ownPicture = false;
   /** Cua tools this window refused in the background (its kind of surface drops them): not asked again */
   readonly refused = new Set<string>();
+  /** the newest picture of the window that went to the bot, and the size it was asked for at */
+  picture?: { data: string; maxWidth: number };
+  /** the picture a wait for the window to settle ended on, with what came with it */
+  settled?: { at: number; maxWidth: number; shot: unknown };
 
   /** A look at the window: its elements replace the ones known. */
   looked(elements: WalkedElement[]): void {
@@ -124,6 +128,38 @@ export class WindowsWindows {
   /** A picture of the whole screen went to the bot: no window's elements are its newest view any more. */
   staleAll(): void {
     for (const w of this.windows.values()) w.stale();
+  }
+}
+
+/** Two pictures count as one that stayed the same when they were taken at least this far apart (ms). */
+export const SETTLE_GAP_MS = 50;
+
+/**
+ * The wait before a step's picture, ended by the window instead of the clock: done as soon as two pictures in a row
+ * are the same and differ from the one the bot had before the step (`before`), so what the step changed is drawn and
+ * has stopped moving. A window that shows no change, or never stops changing, gets the whole `ms`, as without the
+ * watch; so does one with no picture to compare with. Returns the picture it settled on, if it did.
+ */
+export async function watchSettle<P extends { data: string }>(o: {
+  before: string | undefined; ms: number; shoot: () => Promise<P>;
+  sleep: (ms: number) => Promise<void>; now?: () => number;
+}): Promise<P | undefined> {
+  const now = o.now ?? Date.now;
+  const until = now() + o.ms;
+  const rest = async (): Promise<undefined> => { const left = until - now(); if (left > 0) await o.sleep(left); return undefined; };
+  if (o.before === undefined) return rest();
+  let prev: string | undefined;
+  for (;;) {
+    const started = now();
+    let p: P;
+    try { p = await o.shoot(); } catch { return rest(); }
+    if (p.data === prev && p.data !== o.before) return p;
+    prev = p.data;
+    const took = now() - started;
+    const next = Math.max(now(), started + SETTLE_GAP_MS);
+    // no time for another picture: the rest is plain waiting, never longer than the fixed time
+    if (next + took > until) return rest();
+    if (next > now()) await o.sleep(next - now());
   }
 }
 

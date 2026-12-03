@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComputerAction } from '@appubot/protocol';
 import { silentLogger } from '../util';
 import { CuaBackend, type Borrow } from './computer';
-import { WindowsWindow, coveredInBackground, staleToken } from './cuaWindows';
+import { WindowsWindow, coveredInBackground, staleToken, watchSettle } from './cuaWindows';
 
 /* Computer use on Windows: the quick routes a look at a window opens, and what stays in the background. */
 
@@ -287,7 +287,7 @@ describe('web content in a looked-at window (Windows)', () => {
     const { borrow, log } = borrowing(calls);
     await backend.act({ type: 'type', ...AT, element: 's1:2', text: 'hello' }, { desktop: false, web: true, borrow });
     expect(log).toEqual(['wait', 'set_value', 'click background', 'type_text foreground', 'back']);
-    expect(calls.findLast((c) => c.name === 'type_text')!.args).toEqual({ text: 'hello', pid: 42, window_id: 7, delivery_mode: 'foreground', delay_ms: 5 });
+    expect(calls.filter((c) => c.name === 'type_text').pop()!.args).toEqual({ text: 'hello', pid: 42, window_id: 7, delivery_mode: 'foreground', delay_ms: 5 });
   });
 
   it('does not ask a page again for keys it refused in the background', async () => {
@@ -318,7 +318,200 @@ describe('typing behind the user (Windows, background mode)', () => {
   });
 });
 
+describe('waiting for a window to settle (Windows)', () => {
+  /** a clock that only moves when something waits or a picture is taken (30 ms each) */
+  const watch = (before: string | undefined, pictures: (string | Error)[], ms = 250) => {
+    let t = 0;
+    const taken: number[] = [];
+    const shoot = async (): Promise<{ data: string }> => {
+      taken.push(t);
+      t += 30;
+      const p = pictures[Math.min(taken.length - 1, pictures.length - 1)]!;
+      if (p instanceof Error) throw p;
+      return { data: p };
+    };
+    return { taken, time: () => t, done: watchSettle({ before, ms, shoot, now: () => t, sleep: async (w) => { t += w; } }) };
+  };
+
+  it('ends once two pictures in a row are the same and differ from the one before the step', async () => {
+    const w = watch('old', ['old', 'new', 'new']);
+    expect(await w.done).toEqual({ data: 'new' });
+    expect(w.taken).toEqual([0, 50, 100]);
+    expect(w.time()).toBe(130);
+  });
+
+  it('does not take the first changed picture for the settled one', async () => {
+    const w = watch('old', ['half', 'new', 'new']);
+    expect(await w.done).toEqual({ data: 'new' });
+    expect(w.taken).toHaveLength(3);
+  });
+
+  it('gives a window that shows no change the whole time, and never more', async () => {
+    const w = watch('old', ['old']);
+    expect(await w.done).toBeUndefined();
+    expect(w.time()).toBe(250);
+    expect(w.taken).toEqual([0, 50, 100, 150, 200]);
+  });
+
+  it('gives a window that never stops changing the whole time', async () => {
+    const w = watch('old', ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(await w.done).toBeUndefined();
+    expect(w.time()).toBe(250);
+  });
+
+  it('just waits when there is no picture from before the step, or none can be taken', async () => {
+    const none = watch(undefined, ['new']);
+    expect(await none.done).toBeUndefined();
+    expect(none.taken).toEqual([]);
+    expect(none.time()).toBe(250);
+    const broken = watch('old', [new Error('no picture')]);
+    expect(await broken.done).toBeUndefined();
+    expect(broken.taken).toEqual([0]);
+    expect(broken.time()).toBe(250);
+  });
+
+  const pic = (i: number): string => Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.from([i])]).toString('base64');
+  const state = (elements: unknown[], i: number): Res => ({
+    ...ok({ app_name: 'bench.exe', snapshot_id: 's1', window_bounds: { x: 68, y: 91, width: 604, height: 451 }, screenshot_width: 604, screenshot_height: 451, elements }),
+    images: [{ mimeType: 'image/png', dataBase64: pic(i) }],
+  });
+  /** the window shows picture 0 at the look, then these, the last one for good */
+  const showing = (after: number[]) => {
+    let i = 0;
+    return { get_window_state: (a: Record<string, unknown>) => (a.include_accessibility_tree === false ? state([], after[Math.min(i++, after.length - 1)]!) : state(NATIVE, 0)) };
+  };
+
+  it("ends the wait when the window's picture changed and stayed, and that picture is the step's own", async () => {
+    const { backend, sent } = await windows(NATIVE, showing([1, 2, 2, 3]));
+    const from = Date.now();
+    expect(await backend.settle({ ...AT, capMs: 3000 })).toBe(true);
+    expect(Date.now() - from).toBeLessThan(1500);
+    expect(sent('get_window_state')).toHaveLength(3);
+    expect(sent('get_window_state')[0]!.args).toEqual({ pid: 42, window_id: 7, include_accessibility_tree: false, display_only: true, max_image_dimension: 2048 });
+    expect((await backend.windowShot({ ...AT, maxWidth: 2048 })).shot.data).toBe(pic(2));
+    expect(sent('get_window_state')).toHaveLength(3);
+    // only the step's own picture: the next one is taken anew
+    expect((await backend.windowShot({ ...AT, maxWidth: 2048 })).shot.data).toBe(pic(3));
+  });
+
+  it('compares with the picture the step before ended on', async () => {
+    const { backend, sent } = await windows(NATIVE, showing([1, 1, 1, 1, 1, 2, 2]));
+    await backend.settle({ ...AT, capMs: 3000 });
+    await backend.windowShot({ ...AT, maxWidth: 2048 });
+    expect(sent('get_window_state')).toHaveLength(2);
+    // nothing changed yet after the next step: it keeps watching until something does
+    await backend.settle({ ...AT, capMs: 3000 });
+    expect((await backend.windowShot({ ...AT, maxWidth: 2048 })).shot.data).toBe(pic(2));
+  });
+
+  it('waits the fixed time for a window whose picture stays as it was, then takes its picture as before', async () => {
+    const { backend, sent } = await windows(NATIVE, showing([0]));
+    const from = Date.now();
+    expect(await backend.settle({ ...AT, capMs: 120 })).toBe(true);
+    expect(Date.now() - from).toBeGreaterThanOrEqual(110);
+    const polls = sent('get_window_state').length;
+    await backend.windowShot({ ...AT, maxWidth: 2048 });
+    expect(sent('get_window_state')).toHaveLength(polls + 1);
+  });
+
+  it('leaves the wait to the caller for a window the bot has not looked at', async () => {
+    const { backend, sent } = await windows(NATIVE);
+    const from = Date.now();
+    expect(await backend.settle({ pid: 1, windowId: 2, capMs: 500 })).toBe(false);
+    expect(Date.now() - from).toBeLessThan(200);
+    expect(sent('get_window_state')).toEqual([]);
+  });
+
+  it('keeps the quick routes of a look through the pictures it watches by', async () => {
+    const { backend, sent } = await windows(NATIVE, showing([1, 1]));
+    await backend.settle({ ...AT, capMs: 3000 });
+    await backend.act(click(20, 70), { desktop: false });
+    expect(sent('click')[0]!.args).toEqual({ element_token: 's1:0', delivery_mode: 'background' });
+  });
+});
+
 describe('putting the user back (Windows)', () => {
+  const FRONT_AFTER_CLICK = () => {
+    let clicked = false;
+    return {
+      list_windows: () => ok({ windows: clicked ? [win(42, 7, 90), win(9, 1, 50)] : [win(9, 1, 90), win(42, 7, 50)] }),
+      click: () => { clicked = true; return ok({ route: 'accessibility', effect: 'unverifiable' }); },
+    };
+  };
+
+  it('gives the user the front back when a posted click made the browser bring itself forward', async () => {
+    const { backend, calls, sent } = await windows(PAGE, FRONT_AFTER_CLICK(), 'chrome.exe');
+    const { borrow, log } = borrowing(calls);
+    expect(await backend.visibleAt(42, 7, { x: 100, y: 100 })).toBe(false);
+    await backend.act(click(302, 82), { desktop: false, web: true, borrow });
+    expect(sent('click').map((c) => c.args.delivery_mode)).toEqual(['background']);
+    expect(sent('bring_to_front').map((c) => c.args)).toEqual([{ pid: 9, window_id: 1 }]);
+    expect(log).toEqual([]);
+  });
+
+  it('leaves the windows alone after a posted click that kept the page behind', async () => {
+    const { backend, calls, sent } = await windows(PAGE, COVERED, 'chrome.exe');
+    const { borrow } = borrowing(calls);
+    await backend.visibleAt(42, 7, { x: 100, y: 100 });
+    await backend.act(click(302, 82), { desktop: false, web: true, borrow });
+    expect(sent('bring_to_front')).toEqual([]);
+    expect(sent('list_windows')).toHaveLength(2);
+  });
+
+  it('does not look at the windows again after a click on a window that was in front already', async () => {
+    const { backend, sent } = await windows(PAGE, { list_windows: () => ok({ windows: [win(42, 7, 90), win(9, 1, 50)] }) }, 'chrome.exe');
+    await backend.visibleAt(42, 7, { x: 100, y: 100 });
+    await backend.act(click(302, 82), { desktop: false, web: true, front: true });
+    expect(sent('list_windows')).toHaveLength(1);
+    expect(sent('bring_to_front')).toEqual([]);
+  });
+
+  it('knows from the list the step just read whether a wheel turn needs the window brought forward', async () => {
+    const { backend, calls, sent } = await windows(PAGE, COVERED, 'chrome.exe');
+    const { borrow, log } = borrowing(calls);
+    await backend.visibleAt(42, 7, { x: 100, y: 100 });
+    await backend.act(scroll(300, 300), { desktop: false, web: true, borrow });
+    expect(log).toEqual(['wait', 'bring_to_front', 'scroll foreground', 'back']);
+    expect(sent('list_windows')).toHaveLength(1);
+  });
+
+  it("puts the user's window and pointer back after a borrowed step that failed half way", async () => {
+    let order = [win(9, 1, 90), win(42, 7, 50)];
+    let pointer = { x: 860, y: 620 };
+    const { backend, sent } = await windows(PAGE, {
+      list_windows: () => ok({ windows: order }),
+      get_cursor_position: () => ok(pointer),
+      bring_to_front: (a) => { order = a.pid === 42 ? [win(42, 7, 90), win(9, 1, 50)] : [win(9, 1, 90), win(42, 7, 50)]; return ok({}); },
+      scroll: () => { pointer = { x: 300, y: 300 }; return { text: 'the wheel never turned', images: [], isError: true }; },
+      move_cursor: (a) => { pointer = { x: Number(a.x), y: Number(a.y) }; return ok({}); },
+    }, 'chrome.exe');
+    // the service's borrow: note where the user is, send, put them back whatever happened
+    const borrow: Borrow = async (send) => {
+      const place = await backend.userPlace();
+      try { return await send(); } finally { await place.restore(); }
+    };
+    await expect(backend.act(scroll(300, 300), { desktop: false, web: true, borrow })).rejects.toThrow();
+    expect(sent('bring_to_front').map((c) => c.args.pid)).toEqual([42, 9]);
+    expect(order[0]!.pid).toBe(9);
+    expect(pointer).toEqual({ x: 860, y: 620 });
+  });
+
+  it('sends every kind of input as one whole call, so no button or key is down between two calls', async () => {
+    const { backend, calls } = await windows(PAGE, COVERED, 'chrome.exe');
+    const { borrow } = borrowing(calls);
+    const steps: ComputerAction[] = [
+      click(302, 82), { type: 'double_click', ...AT, x: 302, y: 82 }, { type: 'right_click', ...AT, x: 302, y: 82 },
+      { type: 'drag', ...AT, x: 20, y: 80, toX: 200, toY: 120 }, { type: 'type', ...AT, text: 'hi' }, { type: 'key', ...AT, key: 'enter' },
+      { type: 'hotkey', ...AT, key: 'ctrl+a' }, scroll(300, 300),
+    ];
+    for (const front of [false, true]) {
+      for (const a of steps) await backend.act(a, { desktop: false, web: true, ...(front ? { front: true } : { borrow }) });
+    }
+    const names = new Set(calls.map((c) => c.name));
+    expect([...names].filter((name) => /down|up$|hold|release/.test(name))).toEqual([]);
+    expect(names.has('click') && names.has('drag') && names.has('scroll')).toBe(true);
+  });
+
   it('takes the window in front from the list the step just read, and reads it again only to put the user back', async () => {
     const { backend, sent } = await windows(NATIVE, COVERED);
     expect(await backend.visibleAt(42, 7, { x: 100, y: 100 })).toBe(false);
