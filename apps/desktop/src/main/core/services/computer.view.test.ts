@@ -115,7 +115,7 @@ const backend: ComputerBackend = {
       geometry: {
         target: { pid, windowId, app: 'Notes', title: 'Doc', bounds: { x: 0, y: 0, width: win.w, height: win.h } },
         shotWidth: width, shotHeight: height, snapshotId: walk,
-        elements: new Map(shown.map(({ e, index }) => { const y = win.clipped && e.row ? Math.max(-10, Math.min(win.h + 10, e.y)) : e.y; return [`${walk}:${index}`, { px: { x: e.x * k, y: y * k }, pt: { x: e.x, y }, role: e.role, label: e.label }]; })),
+        elements: new Map(shown.map(({ e, index }) => { const y = win.clipped && e.row ? Math.max(5, Math.min(win.h - 5, e.y)) : e.y; return [`${walk}:${index}`, { px: { x: e.x * k, y: y * k }, pt: { x: e.x, y }, role: e.role, label: e.label }]; })),
         web: [], browser: false,
       },
       text: `the whole list (${shown.length})`,

@@ -1064,9 +1064,11 @@ export class ComputerService {
       const same = wantN ? rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n) : [];
       const lo = same[0];
       const hi = same.at(-1);
-      // the numbered rows on the picture are where they are listed (one out of sight may be listed where its list
-      // ends): when they are evenly apart, the row's place is counted from the one nearest the middle
-      const onPicture = same.filter((r) => r.at >= 0 && r.at <= size);
+      // the numbered rows on the picture are where they are listed. One out of sight may be listed where its list
+      // ends, with all the others out of sight: rows that share their place with the next number are left out.
+      // When the rest are evenly apart, the row's place is counted from the one nearest the middle
+      const apiece = same.filter((r, i) => (i === 0 || Math.abs(r.at - same[i - 1]!.at) > 0.5) && (i === same.length - 1 || Math.abs(same[i + 1]!.at - r.at) > 0.5));
+      const onPicture = apiece.filter((r) => r.at >= 0 && r.at <= size);
       const apart = onPicture.slice(1).flatMap((r, i) => (r.n === onPicture[i]!.n ? [] : [(r.at - onPicture[i]!.at) / (r.n - onPicture[i]!.n)])).sort((x, y) => x - y);
       const pitch = apart[apart.length >> 1];
       const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.every((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch));
@@ -1082,7 +1084,7 @@ export class ComputerService {
       // picture's middle the other way; else the picture's middle
       const mid = { x: 0.5 * g.shotWidth, y: 0.5 * g.shotHeight };
       const wide = sideways ? g.shotHeight : g.shotWidth;
-      const inList = (same.length ? same : row ? rows.filter((r) => Math.abs(r.across - row.across) <= 4) : [])
+      const inList = (same.length ? apiece : row ? rows.filter((r) => Math.abs(r.across - row.across) <= 4) : [])
         .filter((r) => shown(r.at) && r.across >= 0 && r.across <= wide).sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
       const across = row?.across ?? lo?.across;
       const aim = inList ? (sideways ? { x: inList.at, y: inList.across } : { x: inList.across, y: inList.at })
