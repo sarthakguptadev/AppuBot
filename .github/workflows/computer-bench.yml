@@ -22,7 +22,7 @@ concurrency:
 env:
   LABEL: ${{ inputs.label || 'run' }}
   RUNS: ${{ inputs.n || '15' }}
-  MORE: ${{ inputs.args || '' }}
+  MORE: ${{ inputs.args || '--verbose' }}
 
 jobs:
   bench:
@@ -58,8 +58,12 @@ jobs:
           sleep 2
           dbus-run-session -- bash -c '
             xfwm4 --compositor=off & sleep 2
-            ffmpeg -loglevel error -f x11grab -framerate 12 -video_size 1440x900 -i :99 -t 45 -pix_fmt yuv420p bench/computer/results-recording.mp4 &
-            pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE'
+            ffmpeg -loglevel error -f x11grab -framerate 10 -video_size 1440x900 -i :99 -t 1500 -pix_fmt yuv420p -preset veryfast -crf 30 bench/computer/results-recording.mp4 &
+            recorder=$!
+            pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE
+            code=$?
+            kill -INT $recorder; wait $recorder
+            exit $code'
       - name: Bench
         if: runner.os != 'Linux'
         working-directory: apps/desktop
