@@ -18,7 +18,28 @@ public static class BenchNative {
   [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+  [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr window);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
   static readonly object gate = new object();
+
+  // Windows lets only the process in front pass the foreground on (a plain Activate from behind just flashes the
+  // taskbar): sharing the front window's input queue for a moment counts as being it
+  public static bool TakeFront(IntPtr window) {
+    IntPtr front = GetForegroundWindow();
+    if (front == window) return true;
+    uint pid = 0;
+    uint theirs = front == IntPtr.Zero ? 0 : GetWindowThreadProcessId(front, out pid);
+    uint mine = GetCurrentThreadId();
+    bool joined = theirs != 0 && theirs != mine && AttachThreadInput(mine, theirs, true);
+    BringWindowToTop(window);
+    SetForegroundWindow(window);
+    if (joined) AttachThreadInput(mine, theirs, false);
+    return GetForegroundWindow() == window;
+  }
 
   public static double Now() { return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalMilliseconds; }
   public static void Say(string json) { lock (gate) { Console.Out.WriteLine(json); Console.Out.Flush(); } }
@@ -143,7 +164,7 @@ $run = [Action[string]] {
       $form.ActiveControl = $null
       Say 'reset'
     }
-    'front' { $form.Activate() }
+    'front' { if (-not [BenchNative]::TakeFront($form.Handle)) { $form.Activate() } }
     'park' { [void][BenchNative]::SetCursorPos([int]$words[1], [int]$words[2]) }
   }
 }
