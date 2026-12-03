@@ -1,5 +1,6 @@
 # Measures computer use on real desktops (apps/desktop/bench/computer): one step's time, how often the input arrives,
-# and whether the person's pointer or focus was touched, on Linux, macOS and Windows runners. Run it by hand
+# whether the person's pointer or focus was touched, and what whole tasks cost (tool calls, time, what goes back to the
+# model), on Linux, macOS and Windows runners. Run it by hand
 # (Actions → Computer-use bench → Run workflow), or push a branch named bench/…; the results are the run's artifacts.
 name: Computer-use bench
 
@@ -30,7 +31,7 @@ jobs:
   bench:
     name: Bench (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -57,18 +58,23 @@ jobs:
         working-directory: apps/desktop
         run: |
           export DISPLAY=:99 XDG_SESSION_TYPE=x11 GTK_MODULES=gail:atk-bridge
-          Xvfb :99 -screen 0 1440x900x24 -nolisten tcp &
+          Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
           sleep 2
           dbus-run-session -- bash -c '
             # a compositing window manager, as desktops have: a covered window keeps its picture, and a browser
             # keeps drawing a covered page (without one it stops, and nothing the bench does to the page shows)
             xfwm4 --compositor=on & sleep 2
-            ffmpeg -loglevel error -f x11grab -framerate 10 -video_size 1440x900 -i :99 -t 3300 -pix_fmt yuv420p -preset veryfast -crf 30 bench/computer/results-recording.mp4 &
+            ffmpeg -loglevel error -f x11grab -framerate 5 -video_size 1920x1080 -i :99 -t 8400 -pix_fmt yuv420p -preset veryfast -crf 32 bench/computer/results-recording.mp4 &
             recorder=$!
             bash bench/computer/ci.sh
             code=$?
             kill -INT $recorder; wait $recorder
             exit $code'
+      # a screen with room for a window as big as people work in (the tasks page's): the runner's own is 1024x768
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Bench
         if: runner.os != 'Linux'
         working-directory: apps/desktop

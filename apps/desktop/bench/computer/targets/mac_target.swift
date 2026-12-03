@@ -34,6 +34,7 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
     var window: NSWindow!
     let field = NSTextField(frame: .zero)
     let scroller = NSScrollView(frame: .zero)
+    let count = NSTextField(labelWithString: "Pressed 0")
     var clicks = 0
     var lastText = ""
     var fieldFocused = false
@@ -66,9 +67,13 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             let press = NSButton(title: "Press", target: self, action: #selector(pressed))
             press.frame = NSRect(x: 16, y: 38, width: 120, height: 30)
             content.addSubview(press)
+            // the count shows: a window that reacts to a click changes, as real ones do
+            count.frame = NSRect(x: 150, y: 44, width: 160, height: 18)
+            content.addSubview(count)
             let rows = TopDown(frame: NSRect(x: 0, y: 0, width: width - 48, height: 200 * 28))
             for index in 0..<200 {
-                let row = NSButton(title: "Row \(index)", target: self, action: #selector(rowPressed))
+                let row = NSButton(title: "Row \(index)", target: self, action: #selector(rowPressed(_:)))
+                row.tag = index
                 row.frame = NSRect(x: 8, y: CGFloat(index) * 28, width: 200, height: 26)
                 rows.addSubview(row)
             }
@@ -159,13 +164,17 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
 
     @objc func pressed() {
         clicks += 1
+        count.stringValue = "Pressed \(clicks)"
         say("click", ["n": clicks])
     }
 
-    @objc func rowPressed() {}
+    @objc func rowPressed(_ sender: NSButton) {
+        say("row", ["n": sender.tag])
+    }
 
     @objc func scrolled() {
-        say("scroll", ["pos": Int(scroller.contentView.bounds.origin.y.rounded())])
+        // with how much of the list shows and how long it is: where a row is can be worked out from them
+        say("scroll", ["pos": Int(scroller.contentView.bounds.origin.y.rounded()), "view": Int(scroller.contentView.bounds.height.rounded()), "total": 200 * 28])
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

@@ -123,7 +123,13 @@ if ($Role -eq 'target') {
   $press.Text = 'Press'
   $press.Location = New-Object System.Drawing.Point(16, 38)
   $press.Size = New-Object System.Drawing.Size(120, 30)
-  $press.Add_Click({ $script:clicks++; Say 'click' @{ n = $script:clicks } })
+  # the count shows: a window that reacts to a click changes, as real ones do
+  $count = New-Object System.Windows.Forms.Label
+  $count.Text = 'Pressed 0'
+  $count.Location = New-Object System.Drawing.Point(150, 45)
+  $count.Size = New-Object System.Drawing.Size(160, 18)
+  $form.Controls.Add($count)
+  $press.Add_Click({ $script:clicks++; $count.Text = "Pressed $($script:clicks)"; Say 'click' @{ n = $script:clicks } })
   $form.Controls.Add($press)
 
   $field.Add_TextChanged({ Say 'text' @{ value = $field.Text } })
@@ -140,6 +146,8 @@ if ($Role -eq 'target') {
     $row.Text = "Row $i"
     $row.Location = New-Object System.Drawing.Point(8, ($i * 28))
     $row.Size = New-Object System.Drawing.Size(200, 26)
+    $row.Tag = $i
+    $row.Add_Click({ param($sender, $e) Say 'row' @{ n = $sender.Tag } })
     $rows.Controls.Add($row)
   }
   $form.Controls.Add($rows)
@@ -149,7 +157,8 @@ if ($Role -eq 'target') {
   $timer.Interval = 15
   $timer.Add_Tick({
     $pos = -$rows.AutoScrollPosition.Y
-    if ($pos -ne $script:lastScroll) { $script:lastScroll = $pos; Say 'scroll' @{ pos = $pos } }
+    # with how much of the list shows and how long it is: where a row is can be worked out from them
+    if ($pos -ne $script:lastScroll) { $script:lastScroll = $pos; Say 'scroll' @{ pos = $pos; view = $rows.ClientSize.Height; total = 200 * 28 } }
     $focused = [object]::ReferenceEquals($form.ActiveControl, $field)
     if ($focused -ne $script:fieldFocused) { $script:fieldFocused = $focused; Say 'field' @{ on = $focused } }
   })

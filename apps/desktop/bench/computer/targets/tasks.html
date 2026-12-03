@@ -1,0 +1,92 @@
+<!doctype html>
+<!--
+  The page the computer-use benchmark's whole tasks run on (run.mts, "task: ..."): a form that saves a moment after
+  Submit, a search whose results take a while to come, and a long list of files. What happens is posted to /ev as
+  JSON ({t: epoch ms, ev, ...}); "reset" arrives over /cmd (server-sent events), as on page.html.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Tasks</title>
+<style>
+  body { margin: 0; font: 14px system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+  #band { background: #ff00ff; height: 28px; flex: none; }
+  #work { flex: 1; min-height: 0; display: flex; }
+  #left { flex: 1; min-width: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  #left input { font: inherit; padding: 4px 6px; }
+  #left button { font: inherit; padding: 4px 10px; align-self: flex-start; }
+  #results { display: flex; flex-direction: column; gap: 2px; }
+  #results button { align-self: stretch; text-align: left; }
+  #files { width: 230px; flex: none; overflow-y: scroll; border-left: 1px solid #999; }
+  #files button { display: block; width: 100%; height: 28px; box-sizing: border-box; font: inherit; text-align: left; margin: 0; }
+</style>
+</head>
+<body>
+<div id="band"></div>
+<div id="work">
+  <div id="left">
+    <input id="name" aria-label="Name" autocomplete="off" spellcheck="false">
+    <input id="email" aria-label="Email" autocomplete="off" spellcheck="false">
+    <input id="city" aria-label="City" autocomplete="off" spellcheck="false">
+    <button id="submit">Submit</button>
+    <div id="status" role="status"></div>
+    <input id="search" aria-label="Search" autocomplete="off" spellcheck="false">
+    <div id="results"></div>
+  </div>
+  <div id="files"></div>
+</div>
+<script>
+  const say = (ev, more = {}) => fetch('/ev', { method: 'POST', keepalive: true, body: JSON.stringify({ t: performance.timeOrigin + performance.now(), ev, ...more }) });
+  const $ = (id) => document.getElementById(id);
+  const files = $('files');
+  const name = (i) => 'report-' + String(i).padStart(3, '0') + '.pdf';
+  for (let i = 0; i < 150; i++) {
+    const b = document.createElement('button');
+    b.textContent = name(i);
+    b.addEventListener('click', (e) => say('open', { n: i, trusted: e.isTrusted }));
+    files.append(b);
+  }
+  files.addEventListener('scroll', () => say('scroll', { pos: Math.round(files.scrollTop), view: files.clientHeight }));
+
+  // the form: saved a moment after Submit, as a page that asks its server is
+  const SAVE_MS = 450;
+  $('submit').addEventListener('click', () => {
+    const values = { name: $('name').value, email: $('email').value, city: $('city').value };
+    $('status').textContent = 'Saving…';
+    setTimeout(() => { $('status').textContent = 'Saved ' + values.name; say('saved', values); }, SAVE_MS);
+  });
+
+  // the search: its results come after a while that differs from one search to the next, as a network's answers do
+  // (by the number in the query, so the same search always takes as long)
+  const WAITS = [300, 700, 1100, 1500, 1900];
+  $('search').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const query = $('search').value;
+    const wait = WAITS[Number((query.match(/\d+/) || [0])[0]) % WAITS.length];
+    $('results').textContent = '';
+    say('search', { query, wait });
+    setTimeout(() => {
+      for (let n = 1; n <= 4; n++) {
+        const b = document.createElement('button');
+        b.textContent = 'Result ' + n + ' for ' + query;
+        b.addEventListener('click', (ev) => say('result', { n, query, trusted: ev.isTrusted }));
+        $('results').append(b);
+      }
+      say('results', { query });
+    }, wait);
+  });
+
+  new EventSource('/cmd').addEventListener('message', (m) => {
+    if (m.data !== 'reset') return;
+    for (const id of ['name', 'email', 'city', 'search']) $(id).value = '';
+    $('status').textContent = '';
+    $('results').textContent = '';
+    files.scrollTop = 0;
+    document.activeElement?.blur();
+    // after the scroll event of the scroll back up, if there was one
+    setTimeout(() => say('reset'), 30);
+  });
+  say('ready', { row: 28, view: files.clientHeight });
+</script>
+</body>
+</html>
