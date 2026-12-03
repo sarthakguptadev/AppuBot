@@ -84,6 +84,8 @@ const win = {
   /** how far a line of scrolling moves the rows (0: nothing scrolls) */
   perLine: 15,
   shots: [] as number[],
+  /** is the window on top, how often it was brought there, and what that sets off */
+  front: true, raises: 0, onRaise: undefined as (() => void) | undefined,
 };
 const acted: ComputerAction[] = [];
 const size = (maxWidth: number): { k: number; width: number; height: number } => {
@@ -141,8 +143,8 @@ const backend: ComputerBackend = {
     return { shot: { data: win.pic, mimeType: 'image/png', width, height }, target: { pid, windowId, bounds: { x: 0, y: 0, width: win.w, height: win.h } } };
   },
   glance: async () => { win.glances++; return win.pic; },
-  raise: async () => undefined,
-  isFront: async () => true,
+  raise: async () => { win.raises++; win.front = true; win.onRaise?.(); },
+  isFront: async () => win.front,
   shutdown: async () => undefined,
 };
 
@@ -183,7 +185,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, shots: [] });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, shots: [], front: true, raises: 0, onRaise: undefined });
   acted.length = 0;
 });
 
@@ -352,6 +354,21 @@ describe('waiting inside a batch', () => {
     const alone = await core.services.computer.act({ type: 'click', ...at, label: 'Export' }, chat);
     expect(alone).toMatchObject({ ok: false, text: expect.stringContaining('Nothing labelled "Export"') });
     await new Promise((done) => setTimeout(done, 300));
+  });
+
+  it('brings a window that is behind forward before it reads it for a label, and gives it a moment (a covered page lists what is new only once it shows again)', async () => {
+    await look();
+    win.front = false;
+    win.onRaise = () => { setTimeout(() => { win.els = [...form(), { role: 'menu item', label: 'Export', x: 700, y: 300 }]; win.pic = `shown ${Date.now()}`; }, 250); };
+    acted.length = 0;
+    const alone = await core.services.computer.act({ type: 'click', ...at, label: 'Export' }, chat);
+    expect(alone).toMatchObject({ ok: true });
+    expect(win.raises).toBe(1);
+    expect(acted.at(-1)).toMatchObject({ x: 700, y: 300 });
+    // a label the last look has needs no fresh read, and a window in front is not raised again
+    acted.length = 0;
+    expect(await core.services.computer.act({ type: 'click', ...at, label: 'Submit' }, chat)).toMatchObject({ ok: true });
+    expect(win.raises).toBe(1);
   });
 
   it('takes a wait for something to show as a single step too (computer_wait with a label or text)', async () => {

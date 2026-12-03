@@ -485,16 +485,18 @@ export class ComputerService {
    * react. Input still goes straight to the app (their pointer stays put, except for a click on a web page). Background
    * mode skips this: the window stays where it is and only a step that needs it in front borrows the screen (borrowScreen).
    */
-  private async raiseFor(action: ComputerAction): Promise<void> {
-    if (this.background || action.pid === undefined || action.windowId === undefined || !this.backend?.raise) return;
+  private async raiseFor(action: ComputerAction): Promise<boolean> {
+    if (this.background || action.pid === undefined || action.windowId === undefined || !this.backend?.raise) return false;
     try {
       // raising takes Cua about a second even for the window already in front: ask first (a few ms)
-      if (this.backend.isFront && (await this.backend.isFront(action.pid, action.windowId).catch(() => false))) return;
+      if (this.backend.isFront && (await this.backend.isFront(action.pid, action.windowId).catch(() => false))) return false;
       await this.backend.raise(action.pid, action.windowId);
       // give the raised window a moment to come forward before acting / capturing it
       await sleep(120);
+      return true;
     } catch (e) {
       this.ctx.log.debug('raise window failed', errMsg(e));
+      return false;
     }
   }
 
@@ -1144,9 +1146,12 @@ export class ComputerService {
     let hit = g ? findLabel(g, a.label, process.platform) : null;
     if (!hit && this.backend?.windowSnapshot) {
       // not in the last look: in the window as it is now, and in a batch, where the step before may still be
-      // bringing it up, for a moment longer
+      // bringing it up, for a moment longer. On screen the window comes forward first (the step brings it there
+      // anyway): a browser brings the list of a covered page's elements up to date only once the page shows again,
+      // so a window that was behind gets that moment too
       const label = a.label;
-      const seen = await this.watch(a.pid, a.windowId, {}, patient ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
+      const raised = threadId ? await this.raiseFor(a) : false;
+      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
       g = seen.snap.geometry;
       hit = seen.hit ?? null;
     }
