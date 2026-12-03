@@ -195,6 +195,13 @@ func textEntry(around el: AXUIElement) -> AXUIElement {
 
 // MARK: - window_click
 
+/// Does a field have the keyboard focus of its app: by its own word, or as the element the app names as focused.
+func hasFocus(_ field: AXUIElement, pid: pid_t) -> Bool {
+    if axBool(axAttr(field, kAXFocusedAttribute)) == true { return true }
+    guard let el = asAXElement(axAttr(AXUIElementCreateApplication(pid), kAXFocusedUIElementAttribute)) else { return false }
+    return CFEqual(el, field)
+}
+
 /// window_click {pid, window_id, x, y, button?, count?, modifiers?, hover?}: a click on one window at a screen point,
 /// as mouse events posted to its process. Where this macOS can't aim those (`ProcessInput.canAim`), a plain click
 /// goes through accessibility instead: a text field is given the focus, a control that offers to be pressed is pressed.
@@ -210,6 +217,12 @@ func cmdWindowClick(_ p: Params) throws -> Any {
     var r: [String: Any] = ["x": r2(pt.x), "y": r2(pt.y)]
 
     if ProcessInput.canAim {
+        // a text field under a plain click is found before the click, to see afterwards that it took the focus
+        var field: AXUIElement?
+        if button == .left, count == 1, flags.isEmpty, let hit = windowElement(win, at: pt) {
+            let entry = textEntry(around: hit)
+            if textEntryRoles.contains(axString(axAttr(entry, kAXRoleAttribute)) ?? "") { field = entry }
+        }
         if hover {
             try ProcessInput.mouse(.mouseMoved, pid: win.pid, window: win.id, at: pt, bounds: win.bounds, button: button, clickState: 0, flags: flags)
             sleepMs(8)
@@ -217,6 +230,21 @@ func cmdWindowClick(_ p: Params) throws -> Any {
         try ProcessInput.click(pid: win.pid, window: win.id, at: pt, bounds: win.bounds, button: button, count: count, flags: flags)
         r["route"] = "process_events"
         r["transport"] = ProcessInput.transport
+        // An app now and then lets a posted click on a field go by, and the typing after it would have nowhere to go:
+        // a field that still lacks the focus a moment later is given it through accessibility, which is what the click meant.
+        if let field {
+            var focused = hasFocus(field, pid: win.pid)
+            var tries = 0
+            while !focused, tries < 6 {
+                sleepMs(10)
+                focused = hasFocus(field, pid: win.pid)
+                tries += 1
+            }
+            if !focused, axSettable(field, kAXFocusedAttribute),
+               AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success {
+                r["focus"] = "accessibility"
+            }
+        }
         return r
     }
     guard button == .left, count == 1, flags.isEmpty, let hit = windowElement(win, at: pt) else {

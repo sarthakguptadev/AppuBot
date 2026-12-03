@@ -293,7 +293,7 @@ time: the input may or may not have landed, so look before sending it again.
 ```jsonc
 window_front {"pid","window_id"} → {"front":true}
 window_click {"pid","window_id","x","y","button"?:"left","count"?:1,"modifiers"?:[],"hover"?:false}
-  → {"x","y","route":"process_events","transport":"window_server"|"public"}
+  → {"x","y","route":"process_events","transport":"window_server"|"public","focus"?:"accessibility"}
 window_type {"pid","window_id","text","x"?,"y"?,"focus"?:true,"route"?:"accessibility"|"keys","delay_ms"?:2}
   → {"route":"selected_text"|"value","verified":true,"role":"AXTextField"}
   → {"route":"process_events","transport":..,"typed_chars":12}                     // route "keys"
@@ -312,7 +312,10 @@ release_input {} → {"released":1}
 * `window_click`: mouse events posted to the window's process. Each carries the window's id and the
   point inside the window; an app drops a posted pointer event that lacks either. The post itself
   is the window server's per-process one when this macOS has it (`"transport":"window_server"`),
-  else `CGEvent.postToPid`; both are looked up when first needed. Where a macOS has no way to
+  else `CGEvent.postToPid`; both are looked up when first needed. A plain left click on a text field
+  checks for up to 60 ms that the field took the focus, and gives it through accessibility when it
+  did not (`"focus":"accessibility"`): an app now and then lets a posted click go by, and the typing
+  after it would have nowhere to go. Where a macOS has no way to
   set the point inside the window, a plain left click goes through accessibility instead (a text
   field is given the focus: `"route":"focus"`; a control that offers to be pressed is pressed:
   `"route":"press"`), and any other click is `unsupported`.
