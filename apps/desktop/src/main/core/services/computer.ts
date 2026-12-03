@@ -13,7 +13,7 @@ import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
 import { CuaBackend, findLabel, isWeb, someLabels } from './cuaBackend';
 import { watchSettle } from './cuaWindows';
-import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
+import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
 export type { Perms, ScreenInfo, Shot, Rect, WindowGeometry, WindowSnapshot, ActOptions, Borrow, UserPlace, Opened, ComputerBackend } from './computerBackend';
@@ -104,8 +104,8 @@ export class ComputerService {
   private views = new Map<string, Map<string, WindowView>>();
   /** each window's newest snapshot, until a step goes to the window: a look right after a wait for something to show is that wait's last one */
   private recent = new Map<string, { snap: WindowSnapshot; maxElements: number; maxWidth: number; at: number }>();
-  /** windows whose content a step has moved since their last snapshot (a scroll, a drag, a paging key): its elements are no longer where it has them, so a label or number is looked up in a fresh one */
-  private moved = new Set<string>();
+  /** windows whose content a step has moved since their last snapshot (a scroll, a drag, a paging key): its elements are no longer where it has them, so a label or number is looked up in a fresh one. With the time of that step. */
+  private moved = new Map<string, number>();
   /** how big each window's picture is at full size (a look's), to tell whether the one after a step should be smaller */
   private fullSize = new Map<string, number>();
   /** overrides FOLLOW_DIM and LABEL_WAIT_MS (tests, the bench) */
@@ -992,14 +992,19 @@ export class ComputerService {
     const wantN = numbered(want);
     /** the window's labelled elements, and each label's place where only one of them has it */
     const look = async () => {
+      const at = Date.now();
       const g = (await this.snapshot(pid, windowId)).geometry;
       const rows = [...g.elements.values()].filter((e) => e.label !== undefined).map((e) => ({ label: norm(e.label!), at: sideways ? e.px.x : e.px.y, across: sideways ? e.px.y : e.px.x }));
       const places = new Map<string, number>();
       const twice = new Set<string>();
       for (const r of rows) { if (places.has(r.label)) twice.add(r.label); places.set(r.label, r.at); }
       for (const l of twice) places.delete(l);
-      return { g, rows, places, size: sideways ? g.shotWidth : g.shotHeight };
+      return { g, rows, places, size: sideways ? g.shotWidth : g.shotHeight, at };
     };
+    type Seen = Awaited<ReturnType<typeof look>>;
+    const find = (s: Seen) => s.rows.find((r) => r.label === want) ?? s.rows.find((r) => r.label.includes(want));
+    /** well inside the picture, not at its edge */
+    const inView = (s: Seen, at: number): boolean => { const edge = Math.min(40, s.size / 6); return at >= edge && at <= s.size - edge; };
     /** the rows that are in two looks, and the ones of them that are somewhere else now */
     const shift = (was: Map<string, number>, now: Map<string, number>) => {
       const both = [...now].flatMap(([l, at]) => { const before = was.get(l); return before === undefined ? [] : [{ at, by: Math.abs(at - before) }]; });
@@ -1012,6 +1017,8 @@ export class ComputerService {
     let shows: number | undefined;
     /** the look before the last scroll, how far that scroll was, and whether the window's picture changed with it (if that could be watched) */
     let last: { places: Map<string, number>; lines: number; drew?: boolean } | undefined;
+    /** when the last scroll went out */
+    let scrolledAt = 0;
     let still = 0;
     for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
       let now = await look();
@@ -1037,10 +1044,16 @@ export class ComputerService {
           break;
         }
       }
+      // a page's row is where a read says only once the browser has caught up with the scroll (see WEB_PLACES_MS):
+      // a read that has the row in view sooner than that is taken again
+      const soon = find(now);
+      if (soon && inView(now, soon.at) && isWeb(now.g) && now.at < scrolledAt + WEB_PLACES_MS) {
+        await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
+        now = await look();
+      }
       const { g, rows, size } = now;
-      const edge = Math.min(40, size / 6);
-      const shown = (at: number): boolean => at >= edge && at <= size - edge;
-      const row = rows.find((r) => r.label === want) ?? rows.find((r) => r.label.includes(want));
+      const shown = (at: number): boolean => inView(now, at);
+      const row = find(now);
       if (row && shown(row.at)) return turn ? `"${label}" shows now.` : `"${label}" already shows.`;
       // where the row is: where the app lists it, else worked out from the numbered rows that show
       const same = wantN ? rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n) : [];
@@ -1068,6 +1081,7 @@ export class ComputerService {
         const r = await this.step({ type: 'scroll', pid, windowId, ...point, front: a.front, detail: JSON.stringify({ direction: sideways ? (back ? 'left' : 'right') : back ? 'up' : 'down', amount: Math.min(50, left) }) }, threadId, false, call, { placed: true });
         if (!r.ok) throw new Error(r.text ?? 'the scroll failed');
       }
+      scrolledAt = Date.now();
       // the list is read again once the window has stopped moving (its picture, watched), not after a fixed time
       let drew: boolean | undefined;
       if (glance && before !== undefined) drew = !!(await watchSettle({ before, ms: this.settleMs ?? SCROLL_WATCH_MS, shoot: async () => ({ data: await glance() }), sleep }));
@@ -1085,7 +1099,10 @@ export class ComputerService {
   private async resolveElement(a: ComputerAction, key: string | undefined, threadId: string | undefined, patient: boolean): Promise<ComputerAction> {
     if (a.pid === undefined || a.windowId === undefined || !key) throw new Error('Aiming by label or element number needs the window: give pid and window_id.');
     // after a scroll the window's elements are somewhere else than its last snapshot has them
-    const known = this.moved.has(key) ? undefined : this.windows.get(key);
+    const movedAt = this.moved.get(key);
+    const known = movedAt === undefined ? this.windows.get(key) : undefined;
+    // a page that was just scrolled: the browser needs a moment before it has the new places (see WEB_PLACES_MS)
+    if (movedAt !== undefined && isWeb(this.windows.get(key))) await sleep(Math.max(0, movedAt + WEB_PLACES_MS - Date.now()));
     if (a.label === undefined) {
       const g = known ?? (await this.snapshot(a.pid, a.windowId)).geometry;
       // the number as this bot read it: its row may carry another one in the driver's newest walk
@@ -1208,7 +1225,7 @@ export class ComputerService {
           acted = true;
         } finally { this.cursor.after(action, threadId, acted); }
         // what a scroll, a drag or a paging key moved is no longer where the window's last snapshot has it
-        if (key && (action.type === 'scroll' || action.type === 'drag' || (action.type === 'key' && /(^|\+)(page_?up|page_?down|home|end|space)$/i.test(action.key ?? '')))) this.moved.add(key);
+        if (key && (action.type === 'scroll' || action.type === 'drag' || (action.type === 'key' && /(^|\+)(page_?up|page_?down|home|end|space)$/i.test(action.key ?? '')))) this.moved.set(key, Date.now());
         if (opened?.windowId !== undefined) {
           // the app's window, ready to act on: saves the agent a computer_window call
           ev = { ...action, pid: opened.pid, windowId: opened.windowId };

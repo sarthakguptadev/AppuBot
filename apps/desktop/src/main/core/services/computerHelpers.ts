@@ -132,6 +132,12 @@ export const SCROLL_WATCH_MS = 700;
 /** ... and how long its elements are read again for, a fifth of a second apart, when the picture moved and they have not yet */
 export const SCROLL_LAG_MS = 1500;
 export const SCROLL_LAG_STEP_MS = 200;
+/**
+ * A browser tells where a page's elements are from a copy it keeps of the page, brought up to date a while after the
+ * page has moved (half a second and more, measured). So in a window with web content, an element's place is only
+ * taken from a read begun this long after AppuBot's own last scroll of the window.
+ */
+export const WEB_PLACES_MS = 800;
 /** JPEG quality when a backend only gives JPEG (the native helper) */
 export const AGENT_JPEG = 0.95;
 /** JPEG quality of the pictures the bot gets from Cua (lossless PNG there): small text stays sharp */

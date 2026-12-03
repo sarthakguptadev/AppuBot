@@ -2,7 +2,7 @@
  * Computer-use benchmark: what one step of a bot costs on this computer, what a whole task costs, and how often
  * either goes wrong.
  *
- *   pnpm exec tsx bench/computer/run.mts <label> [--n 15] [--targets native,web] [--modes onscreen,background] [--only click,scroll,tasks]
+ *   pnpm exec tsx bench/computer/run.mts <label> [--n 15] [--targets native,web] [--modes onscreen,background] [--only click,scroll,tasks] [--think 1000]
  *
  * It starts the app's core with the real computer-use backend and drives ComputerService the way a bot's tool calls
  * do (a look at a window, a click, typing, a key, a scroll, a batch), against bench windows that report what really
@@ -51,6 +51,8 @@ const TARGETS = flag('targets', 'native,web').split(',').filter(Boolean) as ('na
 const MODES = flag('modes', 'onscreen,background').split(',').filter(Boolean) as ('onscreen' | 'background')[];
 const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
+/** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
+const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 
 /* ------------------------------------------------------------------ bench windows */
 
@@ -592,6 +594,8 @@ async function main(): Promise<void> {
             /** when its newest call came back: what happened in the window before that is on the picture it got */
             let back = 0;
             const call = async (tool: string, run: () => Promise<Result>): Promise<Result> => {
+              // the bot's own turn between two calls (not counted as time in tools)
+              if (trips.length) await sleep(THINK);
               if (mode === 'background') await userInFront();
               calls.length = 0;
               const p0 = performance.now();

@@ -47,7 +47,9 @@ bench window) are played by a scripted bot from its first look to the result on 
 go about it: one tool call per action, batched, and batched with the waiting inside the batch. Per task: the tool
 calls it took (each is a turn of the model), their time, the driver's share of it, and what went back to the model
 (characters of text, bytes and pixels of pictures). `report.mjs` adds a start-to-end time for a model that takes
-`--turn` seconds a call; that part is worked out, not measured. `tokens.mjs` counts the model tokens of a run's first
+`--turn` seconds a call; that part is worked out, not measured. Between two calls of a task the scripted bot waits
+`--think` ms (1000 unless told): a model's turn takes seconds, and the apps get that time with a real bot too. It is
+not counted as time in tools. `tokens.mjs` counts the model tokens of a run's first
 play of each task with the provider's own counter.
 
 The Computer-use bench workflow runs it on Linux, macOS and Windows runners (by hand, with `before` set to a git ref to
