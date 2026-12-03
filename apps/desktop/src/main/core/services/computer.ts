@@ -209,10 +209,10 @@ export class ComputerService {
           if (!h) throw new Error('no native helper');
           return h.request<{ pid: number }>('open_app', { ...(bundleId ? { bundle_id: bundleId } : { name }), ...(urls ? { urls } : {}), activate }, 15_000);
         },
-        streamFrame: async (windowId, maxDim, settledMs) => {
+        streamFrame: async (windowId, maxDim, settled) => {
           const h = this.helper();
           if (!h) throw new Error('no native helper');
-          const r = await h.request<{ image_base64: string; width: number; height: number }>('window_stream_frame', { window_id: windowId, max_dimension: maxDim, quality: AGENT_QUALITY, ...(settledMs === undefined ? {} : { since_ms: settledMs }) }, 5000);
+          const r = await h.request<{ image_base64: string; width: number; height: number }>('window_stream_frame', { window_id: windowId, max_dimension: maxDim, quality: AGENT_QUALITY, ...(settled ? { settled: true } : {}) }, 5000);
           return { data: r.image_base64, width: r.width, height: r.height };
         },
         helper: async (cmd, params, timeoutMs) => {

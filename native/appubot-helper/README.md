@@ -327,10 +327,11 @@ release_input {} → {"released":1}
 * `window_scroll`: lines (20 points each), `dy > 0` down. The bar of the scroll area at the point is
   moved when it can be set and the length of the content can be told, else one wheel event of
   the same distance is posted to the process. `at_end`: the bar was already there.
-* `window_settle`: waits until the window has changed after an input sent `since_ms` ago and then
-  stayed the same for `quiet_ms`, at most until `cap_ms` after that input. It watches the picture
-  stream `window_stream_frame` started for the window and fails with `no_stream` when there is
-  none. `window_stream_frame` takes `since_ms` likewise: the newest frame since then is current.
+* `window_settle`: waits until the window has changed after an input that began `since_ms` ago and
+  then stayed the same for `quiet_ms`, at most `cap_ms` from now. It watches the picture stream
+  `window_stream_frame` started for the window and fails with `no_stream` when there is none. After
+  it, `window_stream_frame` with `"settled":true` hands out the newest frame as it is, without waiting
+  for the stream to report again (an unchanged window reports only every so often).
 * `release_input`: lets go of every key and button the helper holds down, and stops a command that
   is still sending (it fails with `interrupted`). The helper also lets go of everything when an
   input command fails, on `quit`, when stdin closes and on SIGTERM, SIGINT and SIGHUP.

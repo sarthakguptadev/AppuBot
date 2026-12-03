@@ -319,10 +319,10 @@ describe('Cua backend with the native helper (macOS)', () => {
   /** A helper that records its commands; `on` answers per command, a function may throw the helper's error. */
   function withHelper(on: Record<string, (params: Record<string, unknown>) => Record<string, unknown>> = {}, cua: Record<string, (args: Record<string, unknown>) => Res> = {}) {
     const sent: { cmd: string; params: Record<string, unknown> }[] = [];
-    const frames: (number | undefined)[] = [];
+    const frames: (boolean | undefined)[] = [];
     const made = fakeCua(cua, {
       helper: async (cmd, params) => { sent.push({ cmd, params }); return on[cmd]?.(params) ?? {}; },
-      streamFrame: async (_id, _dim, settledMs) => { frames.push(settledMs); return { data: 'anBn', width: 400, height: 300 }; },
+      streamFrame: async (_id, _dim, settled) => { frames.push(settled); return { data: 'anBn', width: 400, height: 300 }; },
     });
     return { ...made, sent, frames };
   }
@@ -375,10 +375,10 @@ describe('Cua backend with the native helper (macOS)', () => {
     expect(await backend.settle({ pid: 42, windowId: 7, capMs: 250 })).toBe(false);
     await backend.act(click, { desktop: false, pt: { x: 200, y: 150 } });
     expect(await backend.settle({ pid: 42, windowId: 7, capMs: 250 })).toBe(true);
-    expect(sent.at(-1)).toMatchObject({ cmd: 'window_settle', params: { window_id: 7, cap_ms: 250 } });
+    expect(sent.at(-1)).toMatchObject({ cmd: 'window_settle', params: { window_id: 7 } });
     await backend.windowShot({ pid: 42, windowId: 7, maxWidth: 2048 });
     await backend.windowShot({ pid: 42, windowId: 7, maxWidth: 2048 });
-    expect(frames.map((f) => typeof f)).toEqual(['number', 'undefined']);
+    expect(frames).toEqual([true, false]);
   });
 
   it('has the helper let go of held input when asked, and has nothing to do without it', async () => {

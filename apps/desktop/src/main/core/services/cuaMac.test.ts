@@ -201,12 +201,16 @@ describe('macOS routes: the front, the settle and the stop', () => {
     expect(await m.routes.settle({ ...AT, capMs: 250 })).toBe(false);
     await m.routes.act(act({ type: 'click', x: 1, y: 1 }), m.behind);
     expect(await m.routes.settle({ pid: 42, windowId: 8, capMs: 250 })).toBe(false);
-    expect(m.routes.settledSince('42:7')).toBeUndefined();
+    expect(m.routes.watched('42:7')).toBe(false);
     expect(await m.routes.settle({ ...AT, capMs: 250 })).toBe(true);
-    expect(m.calls.at(-1)).toMatchObject({ cmd: 'window_settle', params: { window_id: 7, cap_ms: 250, quiet_ms: 80 } });
-    expect(m.calls.at(-1)!.params.since_ms).toBeGreaterThanOrEqual(0);
-    expect(m.routes.settledSince('42:7')).toBeGreaterThanOrEqual(0);
-    expect(m.routes.settledSince('42:7')).toBeUndefined();
+    const asked = m.calls.at(-1)!;
+    expect(asked).toMatchObject({ cmd: 'window_settle', params: { window_id: 7, quiet_ms: 80 } });
+    expect(asked.params.since_ms).toBeGreaterThanOrEqual(0);
+    expect(asked.params.cap_ms).toBeLessThanOrEqual(250);
+    expect(asked.params.cap_ms).toBeGreaterThan(200);
+    expect(m.routes.watched('42:8')).toBe(false);
+    expect(m.routes.watched('42:7')).toBe(true);
+    expect(m.routes.watched('42:7')).toBe(false);
     expect(await m.routes.settle({ ...AT, capMs: 250 })).toBe(false);
   });
 

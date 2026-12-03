@@ -51,8 +51,8 @@ const QUIET_MS = 80;
 export class MacRoutes {
   /** an older helper without these commands: every step is Cua's */
   private old = false;
-  /** the window the helper last sent input to and when, and whether it was then watched until it settled */
-  private sent: { key: string; at: number; settled?: boolean } | null = null;
+  /** the window the helper last sent input to, when that began and ended, and whether the window was then watched until it settled */
+  private sent: { key: string; from: number; to: number; settled?: boolean } | null = null;
   constructor(private host: MacHost) {}
 
   /**
@@ -103,10 +103,10 @@ export class MacRoutes {
 
   /** One helper command that sends input to a window; when it went out is kept for the settle after it. */
   private async send(win: Win, cmd: string, params: Record<string, unknown>, timeoutMs = 5000): Promise<Reply> {
-    const at = Date.now();
+    const from = Date.now();
     this.sent = null;
     const r = await this.host.helper(cmd, params, timeoutMs);
-    this.sent = { key: win.key, at };
+    this.sent = { key: win.key, from, to: Date.now() };
     return r;
   }
 
@@ -185,14 +185,15 @@ export class MacRoutes {
 
   /**
    * After input the helper sent (it is known when that went out): the helper watches the window's picture stream
-   * until the window has changed and then stopped changing, at most `capMs` after the input. False when nothing was
-   * watched: the input went through Cua, or the window has no stream yet.
+   * until the window has changed since the input began and then stopped changing, at most `capMs` after the input
+   * ended. False when nothing was watched: the input went through Cua, or the window has no stream yet.
    */
   async settle(o: { pid: number; windowId: number; capMs: number }): Promise<boolean> {
     const sent = this.sent;
     if (!sent || sent.key !== `${o.pid}:${o.windowId}`) return false;
     try {
-      await this.host.helper('window_settle', { window_id: o.windowId, since_ms: Date.now() - sent.at, cap_ms: o.capMs, quiet_ms: QUIET_MS }, o.capMs + 2000);
+      const now = Date.now();
+      await this.host.helper('window_settle', { window_id: o.windowId, since_ms: now - sent.from, cap_ms: Math.max(0, o.capMs - (now - sent.to)), quiet_ms: QUIET_MS }, o.capMs + 2000);
       sent.settled = true;
       return true;
     } catch (e) {
@@ -202,14 +203,14 @@ export class MacRoutes {
   }
 
   /**
-   * How long ago the input went out after which this window was watched settling (ms), once: the stream's newest
-   * frame is then the window as it is now, with no need to wait for another. Undefined when it wasn't watched.
+   * Was this window just watched until it settled? Then the stream's newest frame is the window as it is, with no
+   * need to wait for the stream to report again. It answers yes once: the next picture is on its own.
    */
-  settledSince(key: string): number | undefined {
+  watched(key: string): boolean {
     const sent = this.sent;
-    if (!sent?.settled || sent.key !== key) return undefined;
+    if (!sent?.settled || sent.key !== key) return false;
     this.sent = null;
-    return Date.now() - sent.at;
+    return true;
   }
 
   /** The helper stops input that is still going out and lets go of every key and button it holds. */

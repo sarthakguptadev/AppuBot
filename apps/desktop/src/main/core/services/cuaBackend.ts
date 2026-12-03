@@ -211,10 +211,10 @@ export class CuaBackend implements ComputerBackend {
     launch?: (o: { name?: string; bundleId?: string; urls?: string[]; activate: boolean }) => Promise<{ pid: number }>;
     /**
      * the window's newest frame from a persistent capture stream (the native helper: 15-40ms, where Cua's one-shot
-     * capture takes ~140ms); `settledMs`: the window was watched settling after an input sent that long ago, so the
-     * newest frame is current as it is
+     * capture takes ~140ms); `settled`: the window was just watched until it settled, so the newest frame is the
+     * window as it is
      */
-    streamFrame?: (windowId: number, maxDim: number, settledMs?: number) => Promise<{ data: string; width: number; height: number }>;
+    streamFrame?: (windowId: number, maxDim: number, settled?: boolean) => Promise<{ data: string; width: number; height: number }>;
     /**
      * macOS: one command of the native helper (native/appubot-helper/README.md), rejecting with the helper's error
      * code. With it a bot's steps on a window take the helper's routes first (cuaMac.ts).
@@ -618,7 +618,7 @@ export class CuaBackend implements ComputerBackend {
     const last = this.lastShot.get(`${o.pid}:${o.windowId}`);
     if (this.opts.streamFrame && last) {
       try {
-        const f = await this.opts.streamFrame(o.windowId, o.maxWidth, this.mac?.settledSince(`${o.pid}:${o.windowId}`));
+        const f = await this.opts.streamFrame(o.windowId, o.maxWidth, this.mac?.watched(`${o.pid}:${o.windowId}`));
         if (f.width === last.width && f.height === last.height) return { shot: { data: f.data, mimeType: 'image/jpeg', width: f.width, height: f.height }, target: last.target };
       } catch (e) { this.opts.log.debug('stream frame failed, using Cua', errMsg(e)); }
     }
