@@ -456,7 +456,9 @@ async function main(): Promise<void> {
   } finally {
     for (const stop of stops.reverse()) { try { stop(); } catch { /* ignore */ } }
     await core.stop().catch(() => undefined);
-    rmSync(root, { recursive: true, force: true });
+    // Windows keeps a folder a program just left locked for a moment; a leftover temp folder must not hide a result
+    try { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+    catch (e) { console.log(`could not remove ${root}: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
   const cua = JSON.parse(readFileSync(join(desktop, 'node_modules/@trycua/cua-driver/package.json'), 'utf8')) as { version: string };
