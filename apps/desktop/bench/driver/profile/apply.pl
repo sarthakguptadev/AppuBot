@@ -11,7 +11,7 @@ my $rust = shift or die "usage: apply.pl <libs/cua-driver/rust>\n";
 my $here = dirname(__FILE__);
 my $core = "$rust/crates/cua-driver-core/src";
 
-sub slurp { local $/; open my $f, '<', $_[0] or die "$_[0]: $!"; my $s = <$f>; close $f; $s }
+sub slurp { local $/; open my $f, '<', $_[0] or die "$_[0]: $!"; my $s = <$f>; close $f; $s =~ s/\r\n/\n/g; $s }
 sub spit { open my $f, '>', $_[0] or die "$_[0]: $!"; print $f $_[1]; close $f }
 
 # the profile module and its macros
