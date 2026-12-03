@@ -207,6 +207,7 @@ async function main(): Promise<void> {
   const user = nativeWindow('user');
   const stops: (() => void)[] = [() => user.stop()];
   const rows: Row[] = [];
+  const outputs: { target: string; text: string; structured?: string }[] = [];
   try {
     if (!(await user.wait(0, (e) => e.ev === 'ready', 30_000))) throw new Error("the person's bench window did not start");
     const userWin = await findWindow(user.proc.pid, 'Bench User');
@@ -238,6 +239,9 @@ async function main(): Promise<void> {
       console.log(kind + ': pid ' + at.pid + ', window ' + at.window_id);
       // a first full read, so a browser has its accessibility tree up before anything is timed
       for (let i = 0; i < 3; i++) await raw('get_window_state', { ...at, max_elements: 300, full_output: true });
+      // what a tree read returns, so builds can be checked to return the same
+      const shown = await raw('get_window_state', { ...at, max_elements: 300, include_screenshot: false, full_output: true });
+      outputs.push({ target: kind, text: shown.text, structured: shown.structuredJson });
 
       for (const mode of MODES) {
         const toFront = async (): Promise<void> => {
@@ -367,6 +371,7 @@ async function main(): Promise<void> {
       const ok = r.samples.filter((s) => s.ok);
       return { target: r.target, mode: r.mode, call: r.call, args: r.args, n: r.samples.length, failed: r.samples.length - ok.length, ...stats(ok.map((s) => s.ms)), errors: [...new Set(r.samples.filter((s) => !s.ok).map((s) => s.error))], samples: r.samples };
     }),
+    outputs,
   };
   mkdirSync(join(here, 'results'), { recursive: true });
   const file = join(here, 'results', label + '-' + os + '.json');

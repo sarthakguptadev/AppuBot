@@ -1,0 +1,710 @@
+Linux: the accessibility walk reads the next node and its siblings further down the stack together, so their
+AT-SPI round trips overlap instead of queuing one behind another. Nodes are visited in the same order and handled
+as before; a node whose read timed out beside others is read again on its own, and toplevels are read on their own.
+
+diff --git a/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs b/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs
+index 36451e533..2898de0c5 100644
+--- a/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs
++++ b/libs/cua-driver/rust/crates/platform-linux/src/atspi/native.rs
+@@ -13,6 +13,7 @@
+ //! ordered set.
+ 
+ use std::collections::HashSet;
++use std::sync::atomic::{AtomicBool, Ordering};
+ use std::sync::{Mutex, OnceLock};
+ use std::time::Duration;
+ 
+@@ -1453,6 +1454,12 @@ async fn collect_visited_bounded_opts<'a>(
+     let child_cap = max_elements
+         .map(|cap| cap.max(CHILD_ENUMERATION_CAP))
+         .unwrap_or(CHILD_ENUMERATION_CAP);
++    // Nodes read ahead of their turn, by bus name and path, with whether the
++    // read can stand (see PREFETCH_NODES).
++    let mut prefetched: std::collections::HashMap<
++        (String, String),
++        (Option<RawObjectRef>, NodeFetch<'a>, bool),
++    > = std::collections::HashMap::new();
+ 
+     while let Some((oref, depth, inherited_web_doc, frame_ordinal)) = stack.pop() {
+         if budget == 0 {
+@@ -1473,60 +1480,73 @@ async fn collect_visited_bounded_opts<'a>(
+         // role-based AT-SPI discovery cannot identify one.
+         let in_web_doc = inherited_web_doc || is_web_process_bus(&oref.name);
+ 
+-        // accessible_for builds a proxy whose first use round-trips to the
+-        // target app. On a modal-grabbed (AT-SPI-unresponsive) app this is the
+-        // await that actually hangs, so it MUST carry the per-call timeout —
+-        // otherwise the loop never returns to the deadline check at the top and
+-        // the walk stalls past OP_TIMEOUT for callers without an outer guard
+-        // (snapshot bounds, insert_text). That was the residual #1936 hang.
+-        let object_identity = identity_ref(conn, &oref, &mut identity_owners).await;
+-        let frame_identity = identity_ref(conn, &seeds[frame_ordinal], &mut identity_owners).await;
+-        let acc = match call(accessible_for(
+-            conn,
+-            object_identity.as_ref().unwrap_or(&oref),
+-        ))
+-        .await
+-        {
+-            Some(Ok(a)) => a,
+-            Some(Err(error)) => {
+-                dlog!("  accessible_for failed: {error:#}");
+-                continue;
+-            }
+-            None => {
+-                if tokio::time::Instant::now() >= deadline {
+-                    truncation = Some("timeout");
+-                    stack.push((oref, depth, inherited_web_doc, frame_ordinal));
+-                    break;
+-                }
+-                consecutive_timeouts += 1;
+-                if consecutive_timeouts >= 3 {
+-                    dlog!(
+-                        "{} consecutive AT-SPI timeouts (accessible_for); app unresponsive, bailing walk",
+-                        consecutive_timeouts
+-                    );
+-                    truncation = Some("app_unresponsive");
+-                    stack.push((oref, depth, inherited_web_doc, frame_ordinal));
+-                    break;
++        // The node visited next and its siblings further down the stack are
++        // read together, so their round trips to the application overlap
++        // instead of queuing one behind another. Each node is still visited in
++        // the same order and handled as when it was read on its own; a node
++        // whose read timed out while others were read beside it is read again
++        // on its own (unless every read timed out, so the application is not
++        // answering at all). Toplevels are read on their own (tooltip check).
++        let key = (oref.name.clone(), oref.path.clone());
++        if !prefetched.contains_key(&key) {
++            let ahead: Vec<(RawObjectRef, usize)> = if depth == 0 {
++                vec![(oref.clone(), depth)]
++            } else {
++                std::iter::once((oref.clone(), depth))
++                    .chain(
++                        stack
++                            .iter()
++                            .rev()
++                            .filter(|(_, d, _, _)| *d > 0)
++                            .map(|(r, d, _, _)| (r.clone(), *d)),
++                    )
++                    .take(PREFETCH_NODES)
++                    .collect()
++            };
++            let mut reads = Vec::new();
++            for (raw, node_depth) in ahead {
++                let node_key = (raw.name.clone(), raw.path.clone());
++                if prefetched.contains_key(&node_key) || reads.iter().any(|(k, _, _, _)| *k == node_key) {
++                    continue;
+                 }
+-                continue;
++                let identity = identity_ref(conn, &raw, &mut identity_owners).await;
++                reads.push((node_key, identity, raw, node_depth));
++            }
++            let fetched = futures_util::future::join_all(reads.iter().map(|(_, identity, raw, node_depth)| {
++                fetch_node(conn, zconn, identity.as_ref().unwrap_or(raw), raw, *node_depth, child_cap)
++            }))
++            .await;
++            let alone = reads.len() == 1;
++            let all_timed_out = fetched.iter().all(|node| matches!(node, NodeFetch::TimedOut));
++            for ((node_key, identity, _, _), node) in reads.into_iter().zip(fetched) {
++                let trusted = alone || all_timed_out || node.complete();
++                prefetched.insert(node_key, (identity, node, trusted));
+             }
++        }
++        let (object_identity, fetched, trusted) = prefetched
++            .remove(&key)
++            .expect("the node on top of the stack was just read");
++        let frame_identity = identity_ref(conn, &seeds[frame_ordinal], &mut identity_owners).await;
++        let fetched = if trusted {
++            fetched
++        } else {
++            fetch_node(
++                conn,
++                zconn,
++                object_identity.as_ref().unwrap_or(&oref),
++                &oref,
++                depth,
++                child_cap,
++            )
++            .await
+         };
+-
+-        // Interfaces gate every other query; if even this times out the node is
+-        // unreachable, so skip it rather than stall.
+-        let ifaces = match call(acc.get_interfaces()).await {
+-            Some(Ok(i)) => {
++        let node = match fetched {
++            NodeFetch::Unreadable => continue,
++            NodeFetch::Skipped => {
+                 consecutive_timeouts = 0;
+-                i
+-            }
+-            // A completed-but-errored call is node-specific; keep walking.
+-            Some(Err(error)) => {
+-                dlog!("  get_interfaces failed: {error:#}");
+                 continue;
+             }
+-            // A timeout means the app didn't answer in CALL_TIMEOUT. A run of
+-            // these means the whole app is wedged — bail so callers fall back.
+-            None => {
++            NodeFetch::TimedOut => {
+                 if tokio::time::Instant::now() >= deadline {
+                     truncation = Some("timeout");
+                     stack.push((oref, depth, inherited_web_doc, frame_ordinal));
+@@ -1544,192 +1564,38 @@ async fn collect_visited_bounded_opts<'a>(
+                 }
+                 continue;
+             }
+-        };
+-        let has_action = ifaces.contains(Interface::Action);
+-        let has_editable = ifaces.contains(Interface::EditableText);
+-        let has_value = ifaces.contains(Interface::Value);
+-        let has_component = ifaces.contains(Interface::Component);
+-        let has_text = ifaces.contains(Interface::Text);
+-
+-        // A toplevel transient of role `tool tip` is never read or entered:
+-        // gail (GTK2, e.g. GIMP 2.10) answers `name` on a tooltip-role popup
+-        // whose child is not a plain label with a `g_message` ("ATK_ROLE_TOOLTIP
+-        // object found, but doesn't look like a tooltip"), which GIMP shows as
+-        // a "GIMP Message" dialog. Such a popup exists only after the real
+-        // pointer hovered a widget (foreground delivery); it carries no
+-        // actionable element, so skipping it changes nothing else. One extra
+-        // round-trip per toplevel, not per node.
+-        if depth == 0 {
+-            if let Some(Ok(role)) = call(acc.get_role_name()).await {
+-                if is_tooltip_role(&role) {
+-                    dlog!("skipping tooltip toplevel {}", oref.path);
+-                    continue;
+-                }
+-            }
+-        }
+-        // These four are independent — issue them concurrently to cut the
+-        // per-node round-trip cost (large trees like Chromium's have hundreds
+-        // of nodes, so sequential reads dominate the walk time).
+-        let (role_r, name_r, state_r, count_r) = tokio::join!(
+-            call(acc.get_role_name()),
+-            call(acc.name()),
+-            call(acc.get_state()),
+-            call(raw_child_count(zconn, &oref)),
+-        );
+-        // Fetch the child list only for real containers within the cap: leaves
+-        // (the majority of nodes) save a round-trip, and a huge container is
+-        // never enumerated (see CHILD_ENUMERATION_CAP).
+-        let children_r: Option<Result<Vec<RawObjectRef>>> = match count_r {
+-            Some(Ok(count)) if count <= 0 => Some(Ok(Vec::new())),
+-            Some(Ok(count)) if count as usize > child_cap => {
+-                huge_containers.push((count as usize, visited.len()));
+-                Some(Ok(Vec::new()))
++            NodeFetch::Read(node) => {
++                consecutive_timeouts = 0;
++                *node
+             }
+-            Some(Ok(_)) => call(raw_children(zconn, &oref)).await,
+-            // Count unavailable (older bridges, error): fall back to the
+-            // historical unconditional fetch.
+-            Some(Err(_)) => call(raw_children(zconn, &oref)).await,
+-            None => None,
+         };
+-        let role = match role_r {
+-            Some(Ok(r)) => r,
+-            _ => String::new(),
+-        };
+-        let mut name = match name_r {
+-            Some(Ok(n)) => n,
+-            _ => String::new(),
+-        };
+-        let focused = matches!(state_r.as_ref(), Some(Ok(s)) if s.contains(State::Focused));
+-        let role_lower = role.to_ascii_lowercase();
+-        let checked = if role_lower.contains("check") {
+-            state_r
+-                .as_ref()
+-                .and_then(|state| state.as_ref().ok())
+-                .map(|state| state.contains(State::Checked))
+-        } else {
+-            None
+-        };
+-        let enabled = state_r
+-            .as_ref()
+-            .and_then(|state| state.as_ref().ok())
+-            .map(is_enabled_state);
+-        let selectable = state_r
+-            .as_ref()
+-            .and_then(|state| state.as_ref().ok())
+-            .is_some_and(|state| state.contains(State::Selectable));
+-        let (showing, offscreen) = state_r
+-            .as_ref()
+-            .and_then(|state| state.as_ref().ok())
+-            .map_or((true, false), |state| listing_state(&role_lower, state));
+-        let expanded = state_r
+-            .as_ref()
+-            .and_then(|state| state.as_ref().ok())
+-            .is_some_and(|state| state.contains(State::Expanded));
+-        let under_menubar = menubar_children.remove(&(oref.name.clone(), oref.path.clone()));
+-        let selected = if role_lower.contains("check") {
+-            checked
+-        } else if role_lower.contains("radio")
+-            || role_lower.contains("list item")
+-            || role_lower.contains("menu item")
+-            || matches!(role_lower.as_str(), "tab" | "page tab" | "tab item")
+-        {
+-            state_r
+-                .as_ref()
+-                .and_then(|state| state.as_ref().ok())
+-                .map(|state| state.contains(State::Selected) || state.contains(State::Checked))
+-        } else {
+-            None
+-        };
+-
+-        // Collect action names, numeric value, and (crucially) Text-interface
+-        // content. Only touch `proxies` when an interface is actually present,
+-        // and drop the borrow before `acc` moves into `visited`.
+-        let mut actions: Vec<String> = Vec::new();
+-        let mut value: Option<String> = None;
+-        let mut text_content = String::new();
+-        if has_action || has_value || has_text {
+-            if let Some(Ok(proxies)) = call(acc.proxies()).await {
+-                if has_action {
+-                    if let Some(Ok(ap)) = call(proxies.action()).await {
+-                        let n = call(ap.n_actions()).await.and_then(|r| r.ok()).unwrap_or(0);
+-                        for i in 0..n {
+-                            // Preserve the AT-SPI action index even when an
+-                            // individual name lookup fails. `do_action` takes
+-                            // this original index, so compacting the vector
+-                            // could otherwise actuate a different action than
+-                            // the name we selected.
+-                            actions.push(
+-                                call(ap.get_name(i))
+-                                    .await
+-                                    .and_then(|result| result.ok())
+-                                    .unwrap_or_default(),
+-                            );
+-                        }
+-                    }
+-                }
+-                if has_value {
+-                    if let Some(Ok(vp)) = call(proxies.value()).await {
+-                        value = call(vp.current_value())
+-                            .await
+-                            .and_then(|r| r.ok())
+-                            .map(format_value);
+-                    }
+-                }
+-                // Text content is where editable/entry text (the typed string)
+-                // lives; `name` is usually empty for such widgets.
+-                if has_text {
+-                    if let Some(Ok(tp)) = call(proxies.text()).await {
+-                        let count = call(tp.character_count())
+-                            .await
+-                            .and_then(|r| r.ok())
+-                            .unwrap_or(0);
+-                        if count > 0 {
+-                            let end = count.min(4096);
+-                            if let Some(Ok(t)) = call(tp.get_text(0, end)).await {
+-                                text_content = t;
+-                            }
+-                        }
+-                    }
+-                }
+-            }
+-        }
+-
+-        // An editable text widget's typed content is its value, reported
+-        // separately from its name (parity with macOS AXValue and the Windows
+-        // ValuePattern). Without it a named entry ("Note") hides what it holds
+-        // from `elements[].value` and `verify_state`.
+-        // A password field's content is never surfaced.
+-        let editable_text = has_editable && !role_lower.contains("password");
+-        value = editable_text_value(editable_text, has_value, value, &text_content);
+-
+-        // Surface Text content as the display name when the widget has no
+-        // name — for text widgets. A value control (GtkSpinButton implements
+-        // AtkText with its formatted number) would otherwise be named after
+-        // its own value, and four spin buttons then all read "0.0".
+-        if name.trim().is_empty() && !text_content.trim().is_empty() && !has_value {
+-            name = text_content;
+-        }
+-
+-        // AT-SPI `Description` for controls (one `Get` per actionable node,
+-        // never for passive containers/labels): Qt reports tooltips there.
+-        let is_control = has_action
+-            || has_value
+-            || has_editable
+-            || (has_component && is_control_role(&role_lower));
+-        let mut description = String::new();
+-        if is_control {
+-            if let Some(Ok(text)) = call(acc.description()).await {
+-                description = text.trim().to_owned();
+-            }
+-        }
+-        // An unnamed value/editable control: its `LABELLED_BY` relation names
+-        // it (GTK grids, Qt forms with buddies). One relation read plus one
+-        // name read, only for the controls that need it.
+-        if name.trim().is_empty() && (has_value || has_editable || is_control_role(&role_lower)) {
+-            if let Some(label) = labelled_by_name(conn, &acc).await {
+-                name = label;
+-            }
++        let NodeRead {
++            acc,
++            role,
++            role_lower,
++            name,
++            description,
++            value,
++            focused,
++            checked,
++            enabled,
++            selectable,
++            showing,
++            offscreen,
++            expanded,
++            selected,
++            actions,
++            has_editable,
++            has_value,
++            has_component,
++            child_count,
++            children_r,
++            ..
++        } = node;
++        if let Some(count) = child_count.filter(|count| *count > child_cap) {
++            huge_containers.push((count, visited.len()));
+         }
++        let under_menubar = menubar_children.remove(&(oref.name.clone(), oref.path.clone()));
+ 
+         // Children inherit web-document context, plus this node's own role.
+         let child_in_web_doc = in_web_doc || is_document_role(&role);
+@@ -1946,11 +1812,322 @@ fn is_value_control_role(role_lower: &str) -> bool {
+ }
+ 
+ /// The name of the first `LABELLED_BY` target of `acc`, when it has one.
++/// How many nodes the walk reads at once: the node it visits next and its
++/// siblings after it on the stack.
++const PREFETCH_NODES: usize = 16;
++
++/// What one node's reads came to (see fetch_node).
++enum NodeFetch<'a> {
++    /// A read failed for this node alone: it is left out.
++    Unreadable,
++    /// A toplevel tooltip, never read or entered.
++    Skipped,
++    /// The application did not answer in time.
++    TimedOut,
++    Read(Box<NodeRead<'a>>),
++}
++
++impl NodeFetch<'_> {
++    /// Whether every read for the node was answered in time.
++    fn complete(&self) -> bool {
++        match self {
++            NodeFetch::Unreadable | NodeFetch::Skipped => true,
++            NodeFetch::TimedOut => false,
++            NodeFetch::Read(node) => !node.incomplete,
++        }
++    }
++}
++
++/// Everything the walk reads from the application for one node.
++struct NodeRead<'a> {
++    acc: AccessibleProxy<'a>,
++    role: String,
++    role_lower: String,
++    name: String,
++    description: String,
++    value: Option<String>,
++    focused: bool,
++    checked: Option<bool>,
++    enabled: Option<bool>,
++    selectable: bool,
++    showing: bool,
++    offscreen: bool,
++    expanded: bool,
++    selected: Option<bool>,
++    actions: Vec<String>,
++    has_editable: bool,
++    has_value: bool,
++    has_component: bool,
++    /// The child count, when the application reported a positive one.
++    child_count: Option<usize>,
++    children_r: Option<Result<Vec<RawObjectRef>>>,
++    /// Some read other than the first two timed out, so a field may be
++    /// missing.
++    incomplete: bool,
++}
++
++/// call, recording in timed_out when the call did not finish in time.
++async fn call_noting_timeout<T>(
++    timed_out: &AtomicBool,
++    fut: impl std::future::Future<Output = T>,
++) -> Option<T> {
++    let result = call(fut).await;
++    if result.is_none() {
++        timed_out.store(true, Ordering::Relaxed);
++    }
++    result
++}
++
++/// Read one node of the walk: its interfaces, role, name, state, children
++/// and, for controls, actions, value, text, description and label. target
++/// is the node's identity (its well-known bus name pinned to the owner),
++/// oref the reference its parent listed.
++async fn fetch_node<'a>(
++    conn: &'a AccessibilityConnection,
++    zconn: &atspi::zbus::Connection,
++    target: &RawObjectRef,
++    oref: &RawObjectRef,
++    depth: usize,
++    child_cap: usize,
++) -> NodeFetch<'a> {
++    let timed_out = AtomicBool::new(false);
++    // accessible_for builds a proxy whose first use round-trips to the target
++    // app; on a modal-grabbed app this is the await that hangs, so it carries
++    // the per-call timeout like every read here.
++    let acc = match call(accessible_for(conn, target)).await {
++        Some(Ok(a)) => a,
++        Some(Err(error)) => {
++            dlog!("  accessible_for failed: {error:#}");
++            return NodeFetch::Unreadable;
++        }
++        None => return NodeFetch::TimedOut,
++    };
++    // Interfaces gate every other query; if even this times out the node is
++    // unreachable. A completed-but-errored call is node-specific.
++    let ifaces = match call(acc.get_interfaces()).await {
++        Some(Ok(i)) => i,
++        Some(Err(error)) => {
++            dlog!("  get_interfaces failed: {error:#}");
++            return NodeFetch::Unreadable;
++        }
++        None => return NodeFetch::TimedOut,
++    };
++    let has_action = ifaces.contains(Interface::Action);
++    let has_editable = ifaces.contains(Interface::EditableText);
++    let has_value = ifaces.contains(Interface::Value);
++    let has_component = ifaces.contains(Interface::Component);
++    let has_text = ifaces.contains(Interface::Text);
++
++    // A toplevel transient of role `tool tip` is never read or entered:
++    // gail (GTK2, e.g. GIMP 2.10) answers `name` on a tooltip-role popup
++    // whose child is not a plain label with a `g_message` ("ATK_ROLE_TOOLTIP
++    // object found, but doesn't look like a tooltip"), which GIMP shows as
++    // a "GIMP Message" dialog. Such a popup exists only after the real
++    // pointer hovered a widget (foreground delivery); it carries no
++    // actionable element, so skipping it changes nothing else. One extra
++    // round-trip per toplevel, not per node.
++    if depth == 0 {
++        if let Some(Ok(role)) = call_noting_timeout(&timed_out, acc.get_role_name()).await {
++            if is_tooltip_role(&role) {
++                dlog!("skipping tooltip toplevel {}", oref.path);
++                return NodeFetch::Skipped;
++            }
++        }
++    }
++    // These four are independent — issue them concurrently to cut the
++    // per-node round-trip cost (large trees like Chromium's have hundreds
++    // of nodes, so sequential reads dominate the walk time).
++    let (role_r, name_r, state_r, count_r) = tokio::join!(
++        call_noting_timeout(&timed_out, acc.get_role_name()),
++        call_noting_timeout(&timed_out, acc.name()),
++        call_noting_timeout(&timed_out, acc.get_state()),
++        call_noting_timeout(&timed_out, raw_child_count(zconn, oref)),
++    );
++    // Fetch the child list only for real containers within the cap: leaves
++    // (the majority of nodes) save a round-trip, and a huge container is
++    // never enumerated (see CHILD_ENUMERATION_CAP).
++    let children_r: Option<Result<Vec<RawObjectRef>>> = match count_r {
++        Some(Ok(count)) if count <= 0 => Some(Ok(Vec::new())),
++        Some(Ok(count)) if count as usize > child_cap => Some(Ok(Vec::new())),
++        Some(Ok(_)) => call_noting_timeout(&timed_out, raw_children(zconn, oref)).await,
++        // Count unavailable (older bridges, error): fall back to the
++        // historical unconditional fetch.
++        Some(Err(_)) => call_noting_timeout(&timed_out, raw_children(zconn, oref)).await,
++        None => None,
++    };
++    let role = match role_r {
++        Some(Ok(r)) => r,
++        _ => String::new(),
++    };
++    let mut name = match name_r {
++        Some(Ok(n)) => n,
++        _ => String::new(),
++    };
++    let focused = matches!(state_r.as_ref(), Some(Ok(s)) if s.contains(State::Focused));
++    let role_lower = role.to_ascii_lowercase();
++    let checked = if role_lower.contains("check") {
++        state_r
++            .as_ref()
++            .and_then(|state| state.as_ref().ok())
++            .map(|state| state.contains(State::Checked))
++    } else {
++        None
++    };
++    let enabled = state_r
++        .as_ref()
++        .and_then(|state| state.as_ref().ok())
++        .map(is_enabled_state);
++    let selectable = state_r
++        .as_ref()
++        .and_then(|state| state.as_ref().ok())
++        .is_some_and(|state| state.contains(State::Selectable));
++    let (showing, offscreen) = state_r
++        .as_ref()
++        .and_then(|state| state.as_ref().ok())
++        .map_or((true, false), |state| listing_state(&role_lower, state));
++    let expanded = state_r
++        .as_ref()
++        .and_then(|state| state.as_ref().ok())
++        .is_some_and(|state| state.contains(State::Expanded));
++    let selected = if role_lower.contains("check") {
++        checked
++    } else if role_lower.contains("radio")
++        || role_lower.contains("list item")
++        || role_lower.contains("menu item")
++        || matches!(role_lower.as_str(), "tab" | "page tab" | "tab item")
++    {
++        state_r
++            .as_ref()
++            .and_then(|state| state.as_ref().ok())
++            .map(|state| state.contains(State::Selected) || state.contains(State::Checked))
++    } else {
++        None
++    };
++
++    // Collect action names, numeric value, and (crucially) Text-interface
++    // content. Only touch `proxies` when an interface is actually present,
++    // and drop the borrow before `acc` moves into `visited`.
++    let mut actions: Vec<String> = Vec::new();
++    let mut value: Option<String> = None;
++    let mut text_content = String::new();
++    if has_action || has_value || has_text {
++        if let Some(Ok(proxies)) = call_noting_timeout(&timed_out, acc.proxies()).await {
++            if has_action {
++                if let Some(Ok(ap)) = call_noting_timeout(&timed_out, proxies.action()).await {
++                    let n = call_noting_timeout(&timed_out, ap.n_actions()).await.and_then(|r| r.ok()).unwrap_or(0);
++                    for i in 0..n {
++                        // Preserve the AT-SPI action index even when an
++                        // individual name lookup fails. `do_action` takes
++                        // this original index, so compacting the vector
++                        // could otherwise actuate a different action than
++                        // the name we selected.
++                        actions.push(
++                            call_noting_timeout(&timed_out, ap.get_name(i))
++                                .await
++                                .and_then(|result| result.ok())
++                                .unwrap_or_default(),
++                        );
++                    }
++                }
++            }
++            if has_value {
++                if let Some(Ok(vp)) = call_noting_timeout(&timed_out, proxies.value()).await {
++                    value = call_noting_timeout(&timed_out, vp.current_value())
++                        .await
++                        .and_then(|r| r.ok())
++                        .map(format_value);
++                }
++            }
++            // Text content is where editable/entry text (the typed string)
++            // lives; `name` is usually empty for such widgets.
++            if has_text {
++                if let Some(Ok(tp)) = call_noting_timeout(&timed_out, proxies.text()).await {
++                    let count = call_noting_timeout(&timed_out, tp.character_count())
++                        .await
++                        .and_then(|r| r.ok())
++                        .unwrap_or(0);
++                    if count > 0 {
++                        let end = count.min(4096);
++                        if let Some(Ok(t)) = call_noting_timeout(&timed_out, tp.get_text(0, end)).await {
++                            text_content = t;
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    // An editable text widget's typed content is its value, reported
++    // separately from its name (parity with macOS AXValue and the Windows
++    // ValuePattern). Without it a named entry ("Note") hides what it holds
++    // from `elements[].value` and `verify_state`.
++    // A password field's content is never surfaced.
++    let editable_text = has_editable && !role_lower.contains("password");
++    value = editable_text_value(editable_text, has_value, value, &text_content);
++
++    // Surface Text content as the display name when the widget has no
++    // name — for text widgets. A value control (GtkSpinButton implements
++    // AtkText with its formatted number) would otherwise be named after
++    // its own value, and four spin buttons then all read "0.0".
++    if name.trim().is_empty() && !text_content.trim().is_empty() && !has_value {
++        name = text_content;
++    }
++
++    // AT-SPI `Description` for controls (one `Get` per actionable node,
++    // never for passive containers/labels): Qt reports tooltips there.
++    let is_control = has_action
++        || has_value
++        || has_editable
++        || (has_component && is_control_role(&role_lower));
++    let mut description = String::new();
++    if is_control {
++        if let Some(Ok(text)) = call_noting_timeout(&timed_out, acc.description()).await {
++            description = text.trim().to_owned();
++        }
++    }
++    // An unnamed value/editable control: its `LABELLED_BY` relation names
++    // it (GTK grids, Qt forms with buddies). One relation read plus one
++    // name read, only for the controls that need it.
++    if name.trim().is_empty() && (has_value || has_editable || is_control_role(&role_lower)) {
++        if let Some(label) = labelled_by_name(conn, &acc, &timed_out).await {
++            name = label;
++        }
++    }
++    let child_count = match count_r {
++        Some(Ok(count)) if count > 0 => Some(count as usize),
++        _ => None,
++    };
++    NodeFetch::Read(Box::new(NodeRead {
++        acc,
++        role,
++        role_lower,
++        name,
++        description,
++        value,
++        focused,
++        checked,
++        enabled,
++        selectable,
++        showing,
++        offscreen,
++        expanded,
++        selected,
++        actions,
++        has_editable,
++        has_value,
++        has_component,
++        child_count,
++        children_r,
++        incomplete: timed_out.load(Ordering::Relaxed),
++    }))
++}
++
+ async fn labelled_by_name(
+     conn: &AccessibilityConnection,
+     acc: &AccessibleProxy<'_>,
++    timed_out: &AtomicBool,
+ ) -> Option<String> {
+-    let relations = call(acc.get_relation_set()).await?.ok()?;
++    let relations = call_noting_timeout(timed_out, acc.get_relation_set()).await?.ok()?;
+     for (kind, targets) in relations {
+         if kind != atspi::RelationType::LabelledBy {
+             continue;
+@@ -1959,10 +2136,10 @@ async fn labelled_by_name(
+             let Some(raw) = RawObjectRef::from_atspi(&target) else {
+                 continue;
+             };
+-            let Some(Ok(label)) = call(accessible_for(conn, &raw)).await else {
++            let Some(Ok(label)) = call_noting_timeout(timed_out, accessible_for(conn, &raw)).await else {
+                 continue;
+             };
+-            if let Some(Ok(text)) = call(label.name()).await {
++            if let Some(Ok(text)) = call_noting_timeout(timed_out, label.name()).await {
+                 let text = text.trim();
+                 if !text.is_empty() {
+                     return Some(text.to_owned());
