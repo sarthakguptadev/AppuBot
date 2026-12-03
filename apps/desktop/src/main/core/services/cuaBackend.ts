@@ -192,7 +192,7 @@ const BACKGROUND_REFUSED = 'background_unavailable';
 /** Inside a borrowed step, where the user has already paused: what the app refuses climbs to the foreground at once. */
 const HELD: Borrow = (send) => send();
 /** Windows: what a window that was just brought forward gets before a wheel turn goes to it (ms) */
-const WAKE_MS = 60;
+const WAKE_MS = 40;
 
 export class CuaBackend implements ComputerBackend {
   readonly name = 'cua-driver' as const;
@@ -471,8 +471,8 @@ export class CuaBackend implements ComputerBackend {
   /**
    * Windows: a window that is behind others comes forward for a real wheel turn, which goes to whatever is under the
    * pointer (Cua's foreground scroll leaves a covered window covered). Whether it is behind comes from the list the
-   * step just read, else a fresh one. A window that was just raised gets a moment: a browser dropped a wheel turn sent
-   * 7 ms after it came forward, and took the ones sent 13 ms or more after.
+   * step just read, else a fresh one. A window that was just raised gets a moment: a browser dropped wheel turns sent
+   * right after it came forward (1 of 3), and took all 12 sent 10 ms or more after.
    */
   private async forward(pid: unknown, windowId: unknown): Promise<void> {
     if (typeof pid !== 'number' || typeof windowId !== 'number') return;
