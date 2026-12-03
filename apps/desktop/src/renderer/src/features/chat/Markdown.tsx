@@ -9,6 +9,7 @@ import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldAlert, WrapText, type IconComponent } from '../../components/ui/icons';
 import { CachedImg, Icon, cn } from '../../components/ui';
+import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { MENTION_HREF, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
@@ -130,9 +131,10 @@ function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: R
   const t = useT();
   const kind = (rest['data-github-alert'] ?? node?.properties?.['data-github-alert'] ?? node?.properties?.dataGithubAlert) as AlertKind | undefined;
   const alert = kind ? ALERTS[kind] : undefined;
-  if (!alert) return <blockquote>{children}</blockquote>;
+  const dir = rest.dir as "ltr" | "rtl" | undefined;
+  if (!alert) return <blockquote dir={dir}>{children}</blockquote>;
   return (
-    <blockquote data-github-alert={kind}>
+    <blockquote dir={dir} data-github-alert={kind}>
       <p className="markdown-alert-title"><Icon icon={alert.icon} size={15} />{t(alert.label)}</p>
       {children}
     </blockquote>
@@ -151,8 +153,17 @@ const components: Components = {
     </a>
   )),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
-  blockquote: ({ node, children, ...rest }) => <Blockquote node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
+  blockquote: ({ node, children, ...rest }) => <Blockquote dir={blockDirection(node)} node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
   table: ({ children }) => <div className="chat-markdown-table"><table>{children}</table></div>,
+  p: ({ node, children }) => <p dir={blockDirection(node)}>{children}</p>,
+  h1: ({ node, children }) => <h1 dir={blockDirection(node)}>{children}</h1>,
+  h2: ({ node, children }) => <h2 dir={blockDirection(node)}>{children}</h2>,
+  h3: ({ node, children }) => <h3 dir={blockDirection(node)}>{children}</h3>,
+  h4: ({ node, children }) => <h4 dir={blockDirection(node)}>{children}</h4>,
+  h5: ({ node, children }) => <h5 dir={blockDirection(node)}>{children}</h5>,
+  h6: ({ node, children }) => <h6 dir={blockDirection(node)}>{children}</h6>,
+  ul: ({ node, children }) => <ul dir={blockDirection(node)}>{children}</ul>,
+  ol: ({ node, children }) => <ol dir={blockDirection(node)}>{children}</ol>,
   input: ({ type, checked }) => (type === 'checkbox' ? <input type="checkbox" checked={!!checked} readOnly disabled className="chat-markdown-task-checkbox" /> : null),
   // opens the message's image gallery (one inside a link opens the link instead)
   img: ({ src, alt, title }) => (typeof src === 'string' && /^(https?:|data:image\/)/.test(src)
@@ -240,7 +251,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   // a finished text's tree is parsed once a run (`markdownTree`)
   const tree = useMemo(() => (isStreaming ? null : markdownTree(normalized, math)), [isStreaming, normalized, math, mathLoaded]);
   return (
-    <div dir="auto" className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
+    <div className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
       <StreamingCtx.Provider value={isStreaming}>
         {isStreaming ? (
           typeset && mathPlugins ? (

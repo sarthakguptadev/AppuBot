@@ -10,11 +10,14 @@
  *   email and ChatGPT plan; just that file when there is no codex to ask. A custom model provider: unknown.
  * - Cursor: `cursor-agent status` ("Logged in as …" / "Not logged in").
  * - Grok: XAI_API_KEY in the agent's env, else `$GROK_HOME/auth.json` (a cached login with a key, not expired or
- *   refreshable). Grok has no status command.
+ *   refreshable). Grok has no status command, and the file can't tell a revoked login from a good one: once Grok
+ *   itself asked for a login (`noteLoginRefused`), the check says logged out until that login changes.
  * - GitHub Copilot: COPILOT_GITHUB_TOKEN/GH_TOKEN/GITHUB_TOKEN, else the users in `$COPILOT_HOME/config.json`, else the
  *   GitHub CLI's user in its hosts.yml (Copilot falls back to `gh auth token`).
  * - OpenCode: `opencode auth list` (any stored or environment credential counts).
  */
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -436,9 +439,15 @@ export async function checkLogin(providerId: string, cli: CliInvocation | undefi
       return parseCursorStatus(await run(cli, ['status'], env, TIMEOUT.cursor, { NO_OPEN_BROWSER: '1', NO_BROWSER: 'true' }));
     }
     case 'grok': {
-      if (str(env.XAI_API_KEY) || str(env.GROK_CODE_XAI_API_KEY)) return { state: 'logged_in', plan: 'API key' };
-      const path = env.GROK_AUTH_PATH || join(env.GROK_HOME || join(home(env), '.grok'), 'auth.json');
-      return grokLoginFromAuthFile(await readText(path));
+      const path = grokAuthPath(env);
+      const text = await readText(path);
+      const refused = grokRefused.get(path);
+      if (refused !== undefined) {
+        if (refused === grokLoginDigest(text, env)) return LOGGED_OUT;
+        grokRefused.delete(path);
+      }
+      if (grokApiKey(env)) return { state: 'logged_in', plan: 'API key' };
+      return grokLoginFromAuthFile(text);
     }
     case 'copilot': {
       if (str(env.COPILOT_GITHUB_TOKEN) || str(env.GH_TOKEN) || str(env.GITHUB_TOKEN)) return { state: 'logged_in', plan: 'Token' };
@@ -458,6 +467,45 @@ export async function checkLogin(providerId: string, cli: CliInvocation | undefi
     default:
       return undefined;
   }
+}
+
+/**
+ * Grok logins its agent refused (ACP auth_required: a revoked sign-in, a refresh that no longer works, a dead API key),
+ * by auth file: a digest of that file and the API key at the time. Its check believes the agent over the file until
+ * either changes (a new `grok login`, Grok's own refresh, another key).
+ */
+const grokRefused = new Map<string, string>();
+
+function grokAuthPath(env: NodeJS.ProcessEnv): string {
+  return env.GROK_AUTH_PATH || join(env.GROK_HOME || join(home(env), '.grok'), 'auth.json');
+}
+
+function grokApiKey(env: NodeJS.ProcessEnv): string | undefined {
+  return str(env.XAI_API_KEY) ?? str(env.GROK_CODE_XAI_API_KEY);
+}
+
+function grokLoginDigest(authFile: string | undefined, env: NodeJS.ProcessEnv): string {
+  return createHash('sha256').update(`${authFile ?? ''}\0${grokApiKey(env) ?? ''}`).digest('hex');
+}
+
+function readTextSync(path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
+/** The agent, run with `env`, asked for a login: its check says logged out until that login changes (Grok's only). */
+export function noteLoginRefused(providerId: string, env: NodeJS.ProcessEnv): void {
+  if (providerId !== 'grok') return;
+  const path = grokAuthPath(env);
+  grokRefused.set(path, grokLoginDigest(readTextSync(path), env));
+}
+
+/** A session of the agent, run with `env`, started: its login works after all. */
+export function noteLoginWorked(providerId: string, env: NodeJS.ProcessEnv): void {
+  if (providerId === 'grok') grokRefused.delete(grokAuthPath(env));
 }
 
 /** Sign the CLI out (LOGOUT_ARGS). */

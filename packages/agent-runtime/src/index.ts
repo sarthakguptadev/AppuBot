@@ -8,7 +8,7 @@ import { AgentAuthError, ProviderNotInstalledError, SessionNotFoundError, errorM
 import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from './path';
 import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
 import { applyLoginHome, mergeEnv, withPath, withoutEnv } from './spawn';
-import { LOGOUT_ARGS, checkLogin, logoutCli } from './login';
+import { LOGOUT_ARGS, checkLogin, logoutCli, noteLoginRefused, noteLoginWorked } from './login';
 import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
 import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins, withStartEffort } from './providers';
 import { captureBrowser, clearScratch, quirkCtx, quirksFor } from './quirks';
@@ -194,6 +194,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       const session = new AgentSession(spec, spawnSpec, { ...o, cwd }, hooks, {
         onInitialized: (init) => onInitialized(spec.id, init),
         onAuthRequired: (methods, message) => {
+          // what the agent says wins over its login check's file until that login changes
+          noteLoginRefused(providerBase(spec.id), spawnSpec.env);
           markLoggedOut(spec.id);
           patchStatus(spec.id, { authMethods: withBuiltinLogins(spec.id, methods), lastError: message });
         },
@@ -205,6 +207,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       try {
         const info = await session.start();
         sessions.set(info.id, session);
+        noteLoginWorked(providerBase(spec.id), spawnSpec.env);
         const auth = statuses.get(spec.id)?.auth;
         patchStatus(spec.id, {
           installed: true, authStatus: 'authenticated', lastError: undefined,

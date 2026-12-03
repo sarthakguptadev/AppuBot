@@ -1,9 +1,9 @@
 // A turn that failed, as a card with what fixes it (2026-11-17, the owner's "for model errors and other stuff make
 // cards instead of a red error, with the ability to fix, like a model pick"; rules and words in chat-core
 // `turnFailure.ts`): what went wrong in plain words, then the fixes for it right there: the chat's own model picker,
-// Try again (the same message once more), Sign in / Install (Settings › Agents), New thread. The agent's own words
-// sit under them, small, to read or copy. Only the chat's latest message offers the fixes: a failure further up is
-// history, and gets the words alone.
+// Try again (the same message once more), Sign in (the agent's sign-in, started on its row in Settings › Agents) /
+// Install (Settings › Agents), New thread. The agent's own words sit under them, small, to read or copy. Only the
+// chat's latest message offers the fixes: a failure further up is history, and gets the words alone.
 import { useState } from 'react';
 import type { Message } from '@appubot/protocol';
 import { agentDisplayName, turnFailure, type FailureFix } from '@appubot/chat-core';
@@ -67,7 +67,8 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
             {buttons.map((fix, i) => {
               const variant = i === 0 ? 'primary' : 'secondary';
               if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('chat.failure.retry')}</Button>;
-              if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => ui.openSettings('providers')}>{f.agentsLabel}</Button>;
+              // Sign in starts the agent's sign-in on its row in Settings › Agents; Install opens the page
+              if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => (f.kind === 'sign-in' && provider ? ui.signInToAgent(provider.id) : ui.openSettings('providers'))}>{f.agentsLabel}</Button>;
               return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>{t('chat.failure.newThread')}</Button>;
             })}
           </div>

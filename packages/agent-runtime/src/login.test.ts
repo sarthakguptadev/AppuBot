@@ -1,6 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  codexCustomProvider, codexLoginFromAuthFile, copilotLoginFromConfig, grokLoginFromAuthFile, maskEmail, parseClaudeAuthStatus,
+  checkLogin, codexCustomProvider, codexLoginFromAuthFile, copilotLoginFromConfig, grokLoginFromAuthFile, maskEmail, noteLoginRefused, noteLoginWorked, parseClaudeAuthStatus,
   parseCodexLoginStatus, parseCursorStatus, ghUserFromHosts, parseOpenCodeAuthList, claudeSoftLoggedOut, type CliResult,
 } from './login';
 import { BUILTIN_PROVIDERS, NODE_COMMAND, RETIRED_PROVIDER_IDS, emptyStatus, mergeBuiltin, withLogin } from './providers';
@@ -136,6 +139,59 @@ describe('grok auth.json', () => {
     expect(grokLoginFromAuthFile(JSON.stringify({}), now).state).toBe('logged_out');
     expect(grokLoginFromAuthFile(undefined, now).state).toBe('logged_out');
     expect(grokLoginFromAuthFile('not json', now).state).toBe('unknown');
+  });
+});
+
+describe('a Grok login its agent refused', () => {
+  const login = (refresh: string) => JSON.stringify({ 'https://auth.x.ai::openid': { key: 'token', email: 'user@x.ai', expires_at: '2026-01-01T00:00:00Z', refresh_token: refresh } });
+  const state = async (env: NodeJS.ProcessEnv) => (await checkLogin('grok', undefined, env))?.state;
+  const home = () => mkdtempSync(join(tmpdir(), 'appubot-grok-'));
+
+  it('reads logged out, though the file still looks signed in, until the login changes', async () => {
+    const dir = home();
+    const env = { GROK_HOME: dir };
+    try {
+      writeFileSync(join(dir, 'auth.json'), login('revoked'));
+      expect(await state(env)).toBe('logged_in');
+      noteLoginRefused('grok', env);
+      expect(await state(env)).toBe('logged_out');
+      expect(await state(env)).toBe('logged_out');
+      // `grok login` (or Grok's own refresh) writes a new one
+      writeFileSync(join(dir, 'auth.json'), login('fresh'));
+      expect(await state(env)).toBe('logged_in');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('a refused API key reads logged out until the key changes', async () => {
+    const dir = home();
+    try {
+      noteLoginRefused('grok', { GROK_HOME: dir, XAI_API_KEY: 'xai-dead' });
+      expect(await state({ GROK_HOME: dir, XAI_API_KEY: 'xai-dead' })).toBe('logged_out');
+      expect(await checkLogin('grok', undefined, { GROK_HOME: dir, XAI_API_KEY: 'xai-new' })).toEqual({ state: 'logged_in', plan: 'API key' });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('is forgotten once a session starts with it; another home and other agents are untouched', async () => {
+    const dir = home();
+    const other = home();
+    const env = { GROK_HOME: dir };
+    try {
+      writeFileSync(join(dir, 'auth.json'), login('r'));
+      writeFileSync(join(other, 'auth.json'), login('r'));
+      noteLoginRefused('grok', env);
+      noteLoginRefused('cursor', env);
+      expect(await state(env)).toBe('logged_out');
+      expect(await state({ GROK_HOME: other })).toBe('logged_in');
+      noteLoginWorked('grok', env);
+      expect(await state(env)).toBe('logged_in');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(other, { recursive: true, force: true });
+    }
   });
 });
 

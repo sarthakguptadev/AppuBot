@@ -139,7 +139,9 @@ html[dir='rtl'] .app-shell, html[dir='rtl'] .app-main { direction: ltr; }
 html[dir='rtl'] .app-shell > *, html[dir='rtl'] .app-main > * { direction: rtl; }
 /* an arrow that points the way the text reads (Continue →, Back ←) turns round with it */
 html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
-/* what people and bots wrote takes the direction of its own words (dir="auto" on it); code reads left to right */
+/* what people and bots wrote takes the direction of its own words (dir set per block); code reads left to right */
+.chat-markdown :where(p, h1, h2, h3, h4, h5, h6, li, blockquote) { unicode-bidi: plaintext; }
+.chat-markdown :where(p, h1, h2, h3, h4, h5, h6, li, blockquote):where([dir="ltr"], [dir="rtl"]) { unicode-bidi: isolate; }
 .chat-markdown pre, .chat-markdown code, .chat-markdown .chat-markdown-table { direction: ltr; unicode-bidi: isolate; }
 .app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
 .app-header { box-shadow: none; }
