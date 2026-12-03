@@ -21,6 +21,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'The right row after a scroll',
         description: 'After scrolling a list, a bot that clicks a row by its name now clicks where the row is, not where it was before the scroll. On Windows and Linux, Enter after typing into a named field goes to that field.',
       },
+      {
+        id: 'computer-use-linux-panel',
+        title: 'Quicker clicks on Linux desktops with a panel',
+        description: 'On Linux desktops with a panel or dock (XFCE, KDE) and on AppuBot Cloud computers, a bot\'s clicks, keys and scrolls no longer wait a quarter of a second each for a window that was already in front.',
+      },
     ],
   },
   {
