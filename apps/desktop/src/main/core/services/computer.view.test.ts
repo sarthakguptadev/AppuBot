@@ -79,6 +79,8 @@ const win = {
   onlyShown: false,
   /** rows out of sight are listed where their list ends, not where they would be (a browser's page on some systems) */
   clipped: false,
+  /** a scroll glides to its end over this long (ms), a twentieth of the way at a time; 0: it is there at once */
+  glide: 0,
   /** how far a line of scrolling moves the rows (0: nothing scrolls) */
   perLine: 15,
   shots: [] as number[],
@@ -108,8 +110,12 @@ const backend: ComputerBackend = {
     if (a.type === 'scroll') {
       const d = parseDetail(a.detail);
       const by = Number(d.amount ?? 5) * win.perLine * (d.direction === 'up' ? -1 : 1);
-      for (const e of win.els) if (e.row) e.y -= by;
-      if (by) win.pic = `scrolled ${win.els.find((e) => e.row)?.y}`;
+      const move = (part: number): void => {
+        for (const e of win.els) if (e.row) e.y -= part;
+        if (part) win.pic = `scrolled ${win.els.find((e) => e.row)?.y}`;
+      };
+      if (!win.glide) move(by);
+      else for (let i = 0; i < 20; i++) setTimeout(() => move(by / 20), (i * win.glide) / 20);
     }
     return { text: 'ok' };
   },
@@ -177,7 +183,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, perLine: 15, shots: [] });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, shots: [] });
   acted.length = 0;
 });
 
@@ -407,6 +413,23 @@ describe('scrolling until a row shows', () => {
     // as few looks as in a list that says where every row is
     expect(win.walks).toBe(4);
   });
+
+  it('reads a list that glides to its place only once it has come to rest', async () => {
+    win.els = rows();
+    win.glide = 1200;
+    await look();
+    acted.length = 0;
+    // with the waits as they are outside the tests
+    const settle = core.services.computer.settleMs;
+    core.services.computer.settleMs = null;
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat).finally(() => { core.services.computer.settleMs = settle; });
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    // one short turn to measure by and the way there (a line more or less to end on the row), none of it gone twice
+    expect(Math.abs(lines() - 280)).toBeLessThanOrEqual(1);
+    expect(acted.filter((a) => a.type === 'scroll').reduce((sum, a) => sum + Number(parseDetail(a.detail).amount), 0)).toBeLessThanOrEqual(282);
+    expect(win.walks).toBeLessThanOrEqual(5);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: Math.round(win.els[150]!.y) });
+  }, 20_000);
 
   it('pages through a list that says nothing of where a row is, the way it is told', async () => {
     win.els = Array.from({ length: 80 }, (_, i) => ({ role: 'button', label: ['pear', 'fig', 'plum', 'kiwi'][i % 4] + ' ' + 'abcdefghijklmnopqrstuvwxyz'[i % 26] + String.fromCharCode(97 + Math.floor(i / 26)), x: 300, y: 100 + i * 30, row: true }));

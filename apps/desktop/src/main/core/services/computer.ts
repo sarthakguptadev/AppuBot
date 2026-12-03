@@ -12,8 +12,7 @@ import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
 import { CuaBackend, findLabel, isWeb, someLabels } from './cuaBackend';
-import { watchSettle } from './cuaWindows';
-import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
+import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
 export type { Perms, ScreenInfo, Shot, Rect, WindowGeometry, WindowSnapshot, ActOptions, Borrow, UserPlace, Opened, ComputerBackend } from './computerBackend';
@@ -1099,9 +1098,23 @@ export class ComputerService {
       }
       scrolledAt = Date.now();
       // the list is read again once the window has stopped moving (its picture, watched), not after a fixed time
+      // (a list that is still gliding when it is read looks nearer or further than it will be, and the next scroll
+      // goes too far: so the wait is for a picture that has stayed the same a moment, for as long as a glide may take)
       let drew: boolean | undefined;
-      if (glance && before !== undefined) drew = !!(await watchSettle({ before, ms: this.settleMs ?? SCROLL_WATCH_MS, shoot: async () => ({ data: await glance() }), sleep }));
-      else await sleep(this.settleMs ?? SETTLE.scroll!);
+      if (glance && before !== undefined) {
+        drew = false;
+        let prev = before;
+        let changedAt = 0;
+        for (const from = Date.now(); ;) {
+          if (Date.now() - from >= (this.settleMs ?? (drew ? SCROLL_REST_MS : SCROLL_WATCH_MS))) break;
+          await sleep(Math.min(SCROLL_GAP_MS, this.settleMs ?? SCROLL_GAP_MS));
+          const now = await glance().catch(() => undefined);
+          if (now === undefined) break;
+          if (now !== prev) { drew = true; changedAt = Date.now(); }
+          else if (drew && Date.now() - changedAt >= SCROLL_STILL_MS) break;
+          prev = now;
+        }
+      } else await sleep(this.settleMs ?? SETTLE.scroll!);
       last = { places: now.places, lines, drew, far: !!perLine && far !== undefined, web: isWeb(g) };
     }
     throw new Error(`Scrolled, but "${label}" did not come into view. Scroll yourself and look.`);

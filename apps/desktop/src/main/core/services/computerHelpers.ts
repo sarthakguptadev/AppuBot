@@ -127,8 +127,13 @@ export const WAIT_FOR_MAX_MS = 15_000;
 export const WAIT_POLL_MS = 80;
 /** a window that is being waited on has its elements read again at least this often, though its picture has not changed */
 export const WAIT_WALK_MS = 1000;
-/** A scroll towards a row (scroll_to): how long the window's picture is watched for the scroll to show and stop */
+/** A scroll towards a row (scroll_to): how long the window's picture is watched for the scroll to show */
 export const SCROLL_WATCH_MS = 700;
+/** ... and, once it shows, for the window to come to rest (a long scroll may glide on for a while) */
+export const SCROLL_REST_MS = 3000;
+/** between two pictures of that watch, and how long the picture has to stay the same to count as at rest */
+export const SCROLL_GAP_MS = 50;
+export const SCROLL_STILL_MS = 150;
 /** ... and how long its elements are read again for, a fifth of a second apart, when the picture moved and they have not yet */
 export const SCROLL_LAG_MS = 1500;
 export const SCROLL_LAG_STEP_MS = 200;
