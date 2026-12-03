@@ -346,6 +346,12 @@ describe('waiting for a window to settle (Windows)', () => {
     expect(w.taken).toHaveLength(3);
   });
 
+  it('ends on a window that changed and came back to how it was (a button that lit up for the press)', async () => {
+    const w = watch('old', ['lit', 'old', 'old']);
+    expect(await w.done).toEqual({ data: 'old' });
+    expect(w.taken).toHaveLength(3);
+  });
+
   it('gives a window that shows no change the whole time, and never more', async () => {
     const w = watch('old', ['old']);
     expect(await w.done).toBeUndefined();

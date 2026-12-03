@@ -105,6 +105,34 @@ describe('a window in front (on-screen mode)', () => {
     expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'cats' }), d.onScreen)).toBeUndefined();
     expect(d.calls).toEqual([]);
   });
+
+  it("makes a named field of an app the one the keys that follow go to: Enter after typing into it gets the field's click first", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    // the text is written straight into the field (the backend's own), which leaves the keyboard where it was
+    expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'cats' }), d.onScreen)).toBeUndefined();
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.onScreen)).toEqual({ text: 'ok' });
+    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'press_key desktop']);
+    expect(d.calls[1]!.args).toMatchObject({ x: 240, y: 110 });
+    expect(d.calls[3]!.args).toMatchObject({ key: 'enter' });
+    // it has the keyboard now: the next key is the backend's own again
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'key', key: 'tab' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
+
+  it('knows a page field it typed into has the keyboard: the keys that follow go out as they are', async () => {
+    const d = desk({ front: true });
+    const page: SeenElement = { token: 's1:0', role: 'document web', box: { x: 0, y: 0, w: 800, h: 600 } };
+    const search: SeenElement = { token: 's1:5', role: 'entry', label: 'Search', box: { x: 100, y: 100, w: 200, h: 30 } };
+    d.routes.looked(KEY, [page, search, FIELD]);
+    // another field was typed into before
+    await d.routes.act(act({ type: 'type', element: 's1:2', text: 'Ada' }), d.onScreen);
+    await d.routes.act(act({ type: 'type', element: 's1:5', text: 'cats' }), d.onScreen);
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
 });
 
 describe("a window behind the user's (background mode)", () => {
@@ -119,6 +147,15 @@ describe("a window behind the user's (background mode)", () => {
     expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.behind)).toEqual({ text: 'ok' });
     expect(d.calls).toEqual([{ name: 'click', args: { x: 140, y: 60, button: 'left', count: 1, pid: 7, window_id: 9, delivery_mode: 'background' } }]);
     // nothing came to the front for any of it
+    expect(d.order).toEqual([]);
+  });
+
+  it("presses Enter in a field of an app it typed into by name as the field's own action", async () => {
+    const d = desk({ on: { click: () => ({ text: 'hit: text "Name" action=activate' }) } });
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'hi' }), d.behind)).toBeUndefined();
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.behind)).toEqual({ text: 'ok' });
+    expect(d.calls).toEqual([{ name: 'click', args: { x: 140, y: 60, button: 'left', count: 1, pid: 7, window_id: 9, delivery_mode: 'background' } }]);
     expect(d.order).toEqual([]);
   });
 

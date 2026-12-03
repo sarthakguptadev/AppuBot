@@ -9,6 +9,21 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1203.3',
+    features: [
+      {
+        id: 'computer-use-fewer-turns',
+        title: 'Bots finish tasks in your apps in fewer steps',
+        description: 'A bot can now fill in a whole form, wait for a page to load and scroll a long list to the row it wants in one go, instead of stopping to look after every click. After each go it is told only what changed in the window, so there is less for it to read.',
+      },
+      {
+        id: 'computer-use-after-scroll',
+        title: 'The right row after a scroll',
+        description: 'After scrolling a list, a bot that clicks a row by its name now clicks where the row is, not where it was before the scroll. On Linux, Enter after typing into a named field goes to that field.',
+      },
+    ],
+  },
+  {
     version: '2026.1203.2',
     features: [
       {
