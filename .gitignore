@@ -21,3 +21,6 @@ apps/desktop/release/
 apps/desktop/bench/computer/results/
 apps/desktop/bench/computer/results-recording.*
 apps/desktop/bench/computer/targets/.build/
+
+# the Cua driver built from source (native/cua-driver/build.sh)
+native/cua-driver/.build/
