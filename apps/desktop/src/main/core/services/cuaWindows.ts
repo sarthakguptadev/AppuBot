@@ -136,9 +136,10 @@ export const SETTLE_GAP_MS = 50;
 
 /**
  * The wait before a step's picture, ended by the window instead of the clock: done as soon as two pictures in a row
- * are the same and differ from the one the bot had before the step (`before`), so what the step changed is drawn and
- * has stopped moving. A window that shows no change, or never stops changing, gets the whole `ms`, as without the
- * watch; so does one with no picture to compare with. Returns the picture it settled on, if it did.
+ * are the same after the window was seen to differ from the picture the bot had before the step (`before`), so what
+ * the step changed is drawn and has stopped moving. That covers a window that changed and came back to how it was (a
+ * button that lit up for the press). A window that shows no change, or never stops changing, gets the whole `ms`, as
+ * without the watch; so does one with no picture to compare with. Returns the picture it settled on, if it did.
  */
 export async function watchSettle<P extends { data: string }>(o: {
   before: string | undefined; ms: number; shoot: () => Promise<P>;
@@ -149,11 +150,13 @@ export async function watchSettle<P extends { data: string }>(o: {
   const rest = async (): Promise<undefined> => { const left = until - now(); if (left > 0) await o.sleep(left); return undefined; };
   if (o.before === undefined) return rest();
   let prev: string | undefined;
+  let changed = false;
   for (;;) {
     const started = now();
     let p: P;
     try { p = await o.shoot(); } catch { return rest(); }
-    if (p.data === prev && p.data !== o.before) return p;
+    changed ||= p.data !== o.before;
+    if (changed && p.data === prev) return p;
     prev = p.data;
     const took = now() - started;
     const next = Math.max(now(), started + SETTLE_GAP_MS);

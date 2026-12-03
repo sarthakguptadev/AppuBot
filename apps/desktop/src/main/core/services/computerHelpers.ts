@@ -111,6 +111,22 @@ const inEnglish = (key: MessageKey, params?: MessageParams): string => interpola
  * (gateway, liveFrames.ts).
  */
 export const AGENT_DIM = 2048;
+/**
+ * Long edge of the picture a bot gets back after a step in a window it has already looked at, when the window's own
+ * picture is bigger: such a picture shows what the step did, and the bot has the full one from its look. A third of
+ * the pixels of a full one, so a third of what the model reads for it; x/y in it are scaled back exactly (see
+ * ComputerService.step).
+ */
+export const FOLLOW_DIM = 1280;
+/** A step of a batch aimed at a label that isn't in the window yet waits this long for it (the step before may still be drawing it) */
+export const LABEL_WAIT_MS = 2000;
+/** How long a wait for something to show (or go) lasts at most unless the bot says, and at the very most */
+export const WAIT_FOR_MS = 5000;
+export const WAIT_FOR_MAX_MS = 15_000;
+/** between two pictures of a window that is being waited on (each takes its own time on top) */
+export const WAIT_POLL_MS = 80;
+/** a window that is being waited on has its elements read again at least this often, though its picture has not changed */
+export const WAIT_WALK_MS = 1000;
 /** JPEG quality when a backend only gives JPEG (the native helper) */
 export const AGENT_JPEG = 0.95;
 /** JPEG quality of the pictures the bot gets from Cua (lossless PNG there): small text stays sharp */

@@ -332,7 +332,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'computer.status': (_p, cx) => (cx.agent ? s.computer.status() : s.computer.refreshPermissions()),
     'computer.screenshot': (p) => s.computer.screenshot(p.maxWidth, p.quality),
     // a bot's steps go to its own screen where it has one (your AppuBot computer: `botScreens.ts`)
-    'computer.act': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t); },
+    'computer.act': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t, p.look); },
     'computer.batch': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
     'computer.pause': () => s.computer.pause(),
     'computer.resume': () => s.computer.resume(),

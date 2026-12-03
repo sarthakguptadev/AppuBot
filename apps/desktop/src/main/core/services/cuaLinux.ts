@@ -271,9 +271,15 @@ export class LinuxRoutes {
   private async typeInto(a: ComputerAction, o: ActOptions, win: { pid: number; windowId: number; key: string }): Promise<{ text: string } | undefined> {
     const seen = this.seen.get(win.key) ?? [];
     const el = seen.find((e) => e.token === a.element);
-    if (!el?.box || a.front) return undefined;
+    if (!el?.box) return undefined;
     const mid = centre(el);
-    if (!seen.some((e) => e.role === 'document web' && elementAt([e], mid))) return undefined;
+    if (!seen.some((e) => e.role === 'document web' && elementAt([e], mid))) {
+      // An app's own field: the text is written straight into it (the common route), which leaves the keyboard where
+      // it was. It is the field the bot is working in now, so a key that follows (Enter) is its: see focusField.
+      this.fields.set(win.key, { ...el, focused: false });
+      return undefined;
+    }
+    if (a.front) return undefined;
     const pt = this.host.screenPoint(win.key, mid);
     const at = pt ? this.host.desktopPx(pt) : null;
     if (!pt || !at) return undefined;
@@ -281,8 +287,8 @@ export class LinuxRoutes {
     const send = async (): Promise<void> => {
       if (!(await this.host.visibleAt(win.pid, win.windowId, pt).catch(() => false))) return;
       await this.pointer(o, () => this.host.call('click', { ...at, button: 'left', count: 1, scope: 'desktop' }));
-      const field = this.fields.get(win.key);
-      if (field) this.fields.set(win.key, { ...field, focused: false });
+      // the click gave this field the keyboard: it is the one the bot works in now
+      this.fields.set(win.key, { ...el, focused: true });
       await this.host.typeAll(a.text ?? '', { scope: 'desktop' });
       sent = true;
     };

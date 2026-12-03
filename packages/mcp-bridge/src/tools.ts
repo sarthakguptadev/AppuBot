@@ -12,8 +12,10 @@ import { BOT_COLORS, BOT_COLOR_NAMES, BotShape, machineName, SpeechLanguage, VOI
  * that needs it in front waits until they pause; `front` asks for that when a step did nothing in the background.
  * The fast loop is computer_open_app (returns the app's window:
  * picture + labelled elements) → computer_batch (many steps in one call, aimed by label, element number or x/y pixels
- * of the latest picture; one look back at the end). Single-step tools are there for one-offs. Each element of a
- * snapshot can be aimed at by its label ("Save"), its number [N], its token, or the pixels where it is drawn.
+ * of the latest picture; one look back at the end: the picture and the elements that changed). A batch waits for what
+ * it needs by itself (wait_for, scroll_to, a label that is still coming up), so a bot rarely has to look in between.
+ * Single-step tools are there for one-offs. Each element of a snapshot can be aimed at by its label ("Save"), its
+ * number [N], its token, or the pixels where it is drawn.
  */
 /** macOS's words and examples stay as they are; Windows and Linux get their own (Ctrl shortcuts, their apps). */
 const MAC = process.platform === 'darwin';
@@ -39,16 +41,20 @@ const target = {
 /** Background mode's escalation: send this one step with the window in front for a moment. */
 const front = z.boolean().optional().describe('Background mode only (AppuBot says when it is on): this same step did nothing behind the user\'s windows, so send it with the window briefly in front, once they pause');
 
+/** What comes back after a single step (the batch has its own). */
+const look = z.enum(['picture', 'changes', 'elements', 'none']).optional().describe('What comes back: picture (default) = the window\'s picture; changes = the picture plus the elements that changed since you last read them (saves a computer_window call when you need the new element numbers); elements = those changes without a picture; none = nothing');
+
 const STEP = z.object({
-  do: z.enum(['click', 'double_click', 'right_click', 'type', 'key', 'scroll', 'drag', 'wait', 'open_app']),
+  do: z.enum(['click', 'double_click', 'right_click', 'type', 'key', 'scroll', 'drag', 'wait', 'open_app', 'wait_for', 'scroll_to']),
   ...target,
-  text: z.string().optional().describe('type: the text (into the element aimed at, else the focused field)'),
+  text: z.string().optional().describe('type: the text (into the element aimed at, else the focused field). wait_for: text that must show anywhere in the window (a status line, a heading, a value), instead of label'),
+  gone: z.boolean().optional().describe('wait_for: wait until it is no longer there (a spinner, "Loading…", a dialog closing)'),
   key: z.string().optional().describe(`key: a key or combo, e.g. "enter", "tab", "${CMD}+s", "${CMD}+shift+n"`),
   direction: z.enum(['up', 'down', 'left', 'right']).optional().describe('scroll'),
   amount: z.number().int().min(1).max(50).optional().describe('scroll: lines (default 5)'),
   to_x: z.number().optional().describe('drag: end X (x/y is the start)'),
   to_y: z.number().optional().describe('drag: end Y'),
-  ms: z.number().int().min(50).max(15000).optional().describe('wait: how long (default 1000). Only for slow things (a page or file loading): the batch already lets the app draw after each step and before its final look'),
+  ms: z.number().int().min(50).max(15000).optional().describe('wait: how long (default 1000); prefer wait_for, which ends as soon as the thing is there. wait_for: how long at most (default 5000); it fails when the time runs out'),
   app: z.string().optional().describe(MAC ? 'open_app: the app name or bundle id; later steps work in its window' : 'open_app: the app name; later steps work in its window'),
   modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).optional().describe('click: modifier keys held'),
   front,
@@ -58,28 +64,33 @@ export type BatchStep = z.infer<typeof STEP>;
 export const computerTools = {
   computer_batch: {
     description:
-      'The fast way to use an app: several steps in ONE call (click, type, key, scroll, drag, wait, open_app), done back to back, then one look at the window at the end (its picture, elements and the text it shows). ' +
-      'Put every step you can already plan into one batch, e.g. a whole form or a sequence of button presses, instead of one tool call per action. ' +
-      'Aim steps by label (e.g. {do:"click", label:"Save"}), by element number from the latest snapshot, or by x/y pixels of the latest picture. ' +
-      `Steps go to pid/window_id (or the window an open_app step opened). Prefer keys for text work (${CMD}+a, shift+down, ${CMD}+b): they are instant and exact.` + ' No wait steps after ordinary actions. The first failing step stops the batch and says why.',
-    input: z.object({ ...optWin, steps: z.array(STEP).min(1).max(60), look: z.enum(['window', 'picture', 'none']).default('window').describe('What comes back at the end: window = picture + elements (default), picture = picture only, none = nothing') }),
+      'The fast way to use an app, and the default for every action, even a single one: several steps in ONE call (click, type, key, scroll, drag, wait_for, scroll_to, wait, open_app), done back to back, then one look at the window at the end: its picture and what changed in its elements since you last read them. ' +
+      'Each call costs you a whole turn, so put everything you can already plan into one batch (a whole form with its Submit, a search with the click on its result, a menu path) and keep going past steps whose result you can name in advance: ' +
+      'a step aimed at a label that is not there yet waits up to 2 s for it to come up; {do:"wait_for", label:"Results"} or {do:"wait_for", text:"Saved"} waits for a slow thing (a page loading, a save) exactly as long as it takes, and gone:true waits for a spinner or dialog to leave; ' +
+      '{do:"scroll_to", label:"Row 150"} scrolls a list until that row shows (x/y: a point inside the list, when it is not under the window\'s middle). ' +
+      'Aim steps by label (e.g. {do:"click", label:"Save"}), by element number from the latest element list, or by x/y pixels of the latest picture. ' +
+      `Steps go to pid/window_id (or the window an open_app step opened). Prefer keys for text work (${CMD}+a, shift+down, ${CMD}+b): they are instant and exact.` + ' No fixed wait steps after ordinary actions. The first failing step stops the batch and says why, so a wrong guess costs one call, not a wrong click.',
+    input: z.object({ ...optWin, steps: z.array(STEP).min(1).max(60), look: z.enum(['auto', 'window', 'elements', 'picture', 'none']).default('auto').describe('What comes back at the end: auto (default) = the picture + only the elements that changed since you last read them (the whole list on a first look, the picture left out when it is the one you have); window = picture + the whole element list again; elements = the changed elements without a picture (enough for forms and dialogs whose controls are all labelled); picture = picture only; none = nothing') }),
   },
   computer_open_app: { description: `Launch or activate an application by name (e.g. ${APP_EXAMPLES}; optionally open a URL/file in it.` + ' Returns its pid, window_id and a snapshot of its window (picture + labelled elements), ready for computer_batch.', input: z.object({ name: z.string().optional(), bundle_id: z.string().optional(), url: z.string().optional() }) },
   computer_window: {
-    description: 'Look at one app window: its picture, a numbered list of its UI elements (role, label, value) and the text it shows. Call it when you start on a window you did not open with computer_open_app, or to refresh the element list (each snapshot replaces the previous one). Works on windows behind others.',
+    description: 'Look at one app window: its picture, a numbered list of its UI elements (role, label, value) and the text it shows. Call it when you start on a window you did not open with computer_open_app, or when you need the whole element list again; after acting, computer_batch already tells you what changed. Works on windows behind others.',
     input: z.object({ ...win, max_elements: z.number().int().min(20).max(1500).default(300).describe('Cap on listed elements') }),
   },
   computer_click: {
-    description: 'Click once in an app window, aimed by label, element number or x/y pixels of its latest picture. Returns a fresh picture. For several steps in a row use computer_batch. On web pages AppuBot clicks for real, so page buttons always react.',
-    input: z.object({ ...win, ...target, button: z.enum(['left', 'right', 'middle']).default('left'), count: z.number().int().min(1).max(3).default(1).describe('1=click, 2=double, 3=triple'), modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).default([]).describe('Modifier keys (briefly brings the window to the front)'), front }),
+    description: 'Click once in an app window, aimed by label, element number or x/y pixels of its latest picture. Returns a fresh picture. For several steps in a row, or to also see which elements changed, use computer_batch. On web pages AppuBot clicks for real, so page buttons always react.',
+    input: z.object({ ...win, ...target, button: z.enum(['left', 'right', 'middle']).default('left'), count: z.number().int().min(1).max(3).default(1).describe('1=click, 2=double, 3=triple'), modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).default([]).describe('Modifier keys (briefly brings the window to the front)'), front, look }),
   },
-  computer_type: { description: 'Type text into an app: into the element aimed at by label/element, else the window\'s focused field (pid/window_id), else the frontmost app. For typing plus Enter/Tab and more, use computer_batch.', input: z.object({ text: z.string(), ...optWin, label: target.label, element: target.element, front }) },
-  computer_key: { description: `Press a key with optional modifiers in an app window, e.g. {key:"enter"} or {key:"s", modifiers:["${CMD}"]}. Keys: enter, tab, escape, space, backspace, delete, up/down/left/right, home, end, pageup, pagedown, f1-f12, a-z, 0-9, punctuation. Without pid/window_id it goes to the frontmost app.`, input: z.object({ key: z.string(), modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl', 'fn'])).default([]), ...optWin, front }) },
-  computer_scroll: { description: 'Scroll inside an app window at a label, element or x/y pixels of its latest picture. direction down scrolls content up (like a user flicking down).', input: z.object({ ...win, ...target, direction: z.enum(['up', 'down', 'left', 'right']).default('down'), amount: z.number().int().min(1).max(50).default(5).describe('lines'), front }) },
+  computer_type: { description: 'Type text into an app: into the element aimed at by label/element, else the window\'s focused field (pid/window_id), else the frontmost app. For typing plus Enter/Tab and more, use computer_batch.', input: z.object({ text: z.string(), ...optWin, label: target.label, element: target.element, front, look }) },
+  computer_key: { description: `Press a key with optional modifiers in an app window, e.g. {key:"enter"} or {key:"s", modifiers:["${CMD}"]}. Keys: enter, tab, escape, space, backspace, delete, up/down/left/right, home, end, pageup, pagedown, f1-f12, a-z, 0-9, punctuation. Without pid/window_id it goes to the frontmost app.`, input: z.object({ key: z.string(), modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl', 'fn'])).default([]), ...optWin, front, look }) },
+  computer_scroll: { description: 'Scroll inside an app window at a label, element or x/y pixels of its latest picture. direction down scrolls content up (like a user flicking down).', input: z.object({ ...win, ...target, direction: z.enum(['up', 'down', 'left', 'right']).default('down'), amount: z.number().int().min(1).max(50).default(5).describe('lines'), front, look }) },
   computer_drag: { description: MAC
     ? "Drag inside an app window with the left button; from/to are pixels of its latest picture. macOS can only drag with the user's real mouse pointer, so this briefly brings the window to the front, moves their pointer along the path and then switches back to the app they were in: use it when keys, menus or clicks can't do the job."
     : "Drag inside an app window with the left button; from/to are pixels of its latest picture. It drags with the user's real mouse pointer: the window comes to the front and their pointer moves along the path. Use it when keys, menus or clicks can't do the job.", input: z.object({ ...win, from_x: z.number(), from_y: z.number(), to_x: z.number(), to_y: z.number(), duration_ms: z.number().int().default(400) }) },
-  computer_wait: { description: 'Wait for something slow (a page loading, a download), then return a fresh view of the window (pid/window_id) or the whole screen. Not needed after an ordinary click or keypress.', input: z.object({ ms: z.number().int().min(100).max(15000).default(1000), ...optWin }) },
+  computer_wait: {
+    description: 'Wait for something slow (a page loading, a download), then return a fresh view of the window (pid/window_id) or the whole screen. With label or text it waits until that shows in the window (or, with gone, until it has left) and returns as soon as it does, with what changed; ms is then the longest it waits. Not needed after an ordinary click or keypress.',
+    input: z.object({ ms: z.number().int().min(100).max(15000).optional().describe('How long (default 1000), or with label/text how long at most (default 5000)'), ...optWin, label: z.string().optional().describe('Wait until an element with this label is in the window'), text: z.string().optional().describe('Wait until this text shows anywhere in the window'), gone: z.boolean().optional().describe('Wait until it is no longer there') }),
+  },
   computer_screenshot: {
     description: 'See the whole screen (overview only). To act on an app, use computer_open_app or computer_list_windows, then work in its window.',
     input: z.object({ max_width: z.number().int().min(320).max(2560).optional().describe('Downscale width, default 2048') }),
