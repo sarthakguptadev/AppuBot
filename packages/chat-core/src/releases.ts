@@ -9,6 +9,26 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1203.2',
+    features: [
+      {
+        id: 'faster-computer-use',
+        title: 'Faster computer use on Mac, Windows and Linux',
+        description: 'A bot’s clicks, typing, keys and scrolling in your apps are much quicker, and more of them land, web pages included. On a Mac, a click on screen now takes a fraction of a second instead of about three.',
+      },
+      {
+        id: 'background-no-pointer',
+        title: 'Working behind your windows without taking your pointer',
+        description: 'With Work in the background on, a bot’s clicks, typing and scrolling on a Mac, and its clicks on web pages and scrolls in lists on Windows, no longer move your pointer or take focus. A few steps, like scrolling a web page that is fully covered, still bring the bot’s window forward for a moment once you pause, then put you back.',
+      },
+      {
+        id: 'linux-computer-use',
+        title: 'Steadier computer use on Linux',
+        description: 'Typing after a click on a field now lands in that field, and lists scroll behind your windows without taking your mouse.',
+      },
+    ],
+  },
+  {
     version: '2026.1203.1',
     features: [
       {
