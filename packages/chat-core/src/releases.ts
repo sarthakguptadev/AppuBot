@@ -9,6 +9,156 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1203.1',
+    features: [
+      {
+        id: 'web-apps',
+        title: 'Manage your cloud computer’s apps from the web',
+        description: 'See, connect and disconnect your cloud computer’s apps from your web account.',
+      },
+      {
+        id: 'grok-sign-in-lost',
+        title: 'Grok tells you when its sign-in stops working',
+        description: 'When Grok stops accepting your sign-in, Agents now shows it as not logged in, and Sign in on the chat’s error card starts signing in to it right away.',
+      },
+      {
+        id: 'mixed-directions',
+        title: 'Right-to-left and left-to-right in one message',
+        description: 'Messages that mix right-to-left and left-to-right languages now show each paragraph in the right direction.',
+      },
+    ],
+  },
+  {
+    version: '2026.1202.3',
+    features: [
+      {
+        id: 'picker-stays-open',
+        title: 'The model picker stays open on your pick',
+        description: 'Picking a model keeps the picker open on that model’s own options, so you can set its level and switches right away. Each model remembers the level and switches you picked for it.',
+      },
+      {
+        id: 'opencode-levels',
+        title: 'OpenCode models show their real levels',
+        description: 'OpenCode’s models now list the reasoning levels they really have, instead of “Set by the model”.',
+      },
+    ],
+  },
+  {
+    version: '2026.1202.2',
+    features: [
+      {
+        id: 'quiet-loading',
+        title: 'No more “Couldn’t load” while a screen opens',
+        description: 'Panels and settings no longer flash “Couldn’t load” or “No files yet” while they open. They show a quiet placeholder until the content is there.',
+      },
+      {
+        id: 'faster-start',
+        title: 'A faster start',
+        description: 'The desktop app starts faster and does less work while a reply streams in.',
+      },
+      {
+        id: 'lighter-titles',
+        title: 'Lighter titles in chat',
+        description: 'Titles in chat now use a lighter, cleaner font.',
+      },
+    ],
+  },
+  {
+    version: '2026.1202.1',
+    features: [
+      {
+        id: 'model-own-options',
+        title: 'Each model shows its own options',
+        description: 'The model picker now shows every model’s real effort levels and default, and its switches (Thinking, Fast mode, Ultracode) only where the model has them.',
+      },
+      {
+        id: 'older-models-search',
+        title: 'Older models fold away, search finds more',
+        description: 'Older models sit under Show more, and the search finds a model by any words of its name.',
+      },
+      {
+        id: 'ended-credit',
+        title: 'An ended credit stops promising a return',
+        description: 'The included Claude limit no longer says when a credit comes back if that credit has ended for good.',
+      },
+    ],
+  },
+  {
+    version: '2026.1201.4',
+    features: [
+      {
+        id: 'levels-follow-model',
+        title: 'Effort levels always belong to your model',
+        description: 'The effort levels in the model picker now always belong to the model you chose, not to another one.',
+      },
+      {
+        id: 'refresh-models',
+        title: 'Refresh an agent’s models',
+        description: 'More agents now show their own models in the picker, and a refresh button beside the search reads an agent’s models again.',
+      },
+    ],
+  },
+  {
+    version: '2026.1201.3',
+    features: [
+      {
+        id: 'thread-status',
+        title: 'See each chat’s status in the sidebar',
+        description: 'Under an open bot, each chat shows how long ago it was active, and beside it whether it has something unread, is waiting on you, or is being worked on.',
+      },
+      {
+        id: 'memory-no-rename',
+        title: 'Memory no longer renames your chats',
+        description: 'A chat is no longer renamed after the bot’s memory, and chats that were get their name back.',
+      },
+      {
+        id: 'grok-models-listed',
+        title: 'Grok always lists its models',
+        description: 'A signed-in Grok always lists its models in the model picker, and the effort column no longer shows another agent’s model.',
+      },
+    ],
+  },
+  {
+    version: '2026.1201.2',
+    features: [
+      {
+        id: 'bot-face-turns',
+        title: 'Bot faces that turn like a solid',
+        description: 'Bot avatars move smoothly now: their heads turn like a real solid, with taller eyes, calm motion and natural blinks. It looks the same on the bot’s cursor and as its Telegram picture.',
+      },
+      {
+        id: 'sonnet-5-5-name',
+        title: 'Sonnet 5.5 by its name',
+        description: 'AppuBot AI’s Sonnet row in the model picker is now named Sonnet 5.5.',
+      },
+    ],
+  },
+  {
+    version: '2026.1201.1',
+    features: [
+      {
+        id: 'all-languages',
+        title: 'AppuBot in all 20 of its languages',
+        description: 'The desktop app now speaks all 20 of its languages everywhere, from onboarding and Settings to Billing, menus, notifications and errors. Arabic reads right to left.',
+      },
+      {
+        id: 'picker-real-models',
+        title: 'A model picker with every agent’s real models',
+        description: 'The model picker shows each agent’s real models and each model’s own effort levels, with the agents down the side, a search across all of them and the levels beside the list. Each agent lists one Default, and one that isn’t signed in shows no usage.',
+      },
+      {
+        id: 'memory-in-background',
+        title: 'Memory updates quietly',
+        description: 'Bots now keep their memory up to date in the background, and nothing about it shows in your chats. The weekly tidy-up merges repeated facts and drops outdated ones by itself, and you can still see and edit what a bot knows in its Memory tab.',
+      },
+      {
+        id: 'claude-included-name',
+        title: '“Claude included”',
+        description: 'Billing, the AppuBot AI agent and usage limits now call the Claude your plan includes “Claude included”, in every language.',
+      },
+    ],
+  },
+  {
     version: '2026.1130.4',
     features: [
       {

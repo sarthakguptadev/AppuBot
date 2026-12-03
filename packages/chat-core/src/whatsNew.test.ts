@@ -30,6 +30,19 @@ describe('whatsNew', () => {
     for (let i = 1; i < RELEASES.length; i++) expect(compareVersions(RELEASES[i - 1]!.version, RELEASES[i]!.version)).toBe(1);
   });
 
+  it('gives every release a date version and unique, filled-in features', () => {
+    for (const r of RELEASES) {
+      expect(versionDay(r.version), r.version).toBeDefined();
+      expect(r.features.length, r.version).toBeGreaterThan(0);
+      expect(new Set(r.features.map((f) => f.id)).size, r.version).toBe(r.features.length);
+      for (const f of r.features) {
+        expect(f.id.trim(), r.version).not.toBe('');
+        expect(f.title.trim(), `${r.version} ${f.id}`).not.toBe('');
+        expect(f.description.trim(), `${r.version} ${f.id}`).not.toBe('');
+      }
+    }
+  });
+
   it('takes the newest notes at or below the installed version', () => {
     expect(notesFor(ALL, '2026.10.27')?.version).toBe('2026.10.27');
     // notes written on the 27th, released on the 29th
