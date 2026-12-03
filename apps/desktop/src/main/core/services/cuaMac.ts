@@ -23,7 +23,7 @@
  * the step is left to Cua's ladder. Any other failure is the step's own: it is never sent a second way.
  */
 import type { ComputerAction } from '@appubot/protocol';
-import { errMsg, type Logger } from '../util';
+import { errMsg, sleep, type Logger } from '../util';
 import type { ActOptions } from './computerBackend';
 import { parseDetail } from './computerHelpers';
 
@@ -49,6 +49,9 @@ const DONE = { text: 'ok' };
 const KEY_GAP_MS = 3;
 /** how far one line of a real wheel turn scrolls, in points (the helper's own distance for a window's scroll) */
 const LINE_POINTS = 20;
+/** a page brought forward starts drawing again, and takes this long to (ms); and to draw what it was sent before it is covered again */
+const PAGE_WAKES_MS = 60;
+const PAGE_DRAWS_MS = 90;
 /** a window has settled once it stayed the same this long after changing (ms) */
 const QUIET_MS = 80;
 
@@ -118,13 +121,17 @@ export class MacRoutes {
    * Input that needs the window in front, in background mode: a step the bot asked to send that way, as real input,
    * or a page's scroll. Inside the caller's borrow (it waits for the person to pause, and puts their app and pointer
    * back) the helper brings the window forward and sends; real input stops if the person touches the keyboard or
-   * mouse. Undefined, with nothing sent, when the window did not come forward.
+   * mouse. Undefined, with nothing sent, when the window did not come forward. `page`: the input is for a page that
+   * was not being drawn, which gets a moment to start again before it and to draw its effect after it.
    */
-  private inFront(o: ActOptions, win: Win, cmd: string, params: Record<string, unknown>, timeoutMs?: number): Promise<Reply | undefined> {
+  private inFront(o: ActOptions, win: Win, cmd: string, params: Record<string, unknown>, timeoutMs?: number, page = false): Promise<Reply | undefined> {
     return o.borrow!(async () => {
       const raised = await this.host.helper('focus_window', { pid: win.pid, window_id: win.windowId }, 3000);
       if (raised.front !== true) return undefined;
-      return this.send(win, cmd, cmd.startsWith('window_') ? params : { ...params, yield_to_user: true }, timeoutMs);
+      if (page) await sleep(PAGE_WAKES_MS);
+      const r = await this.send(win, cmd, cmd.startsWith('window_') ? params : { ...params, yield_to_user: true }, timeoutMs);
+      if (page) await sleep(PAGE_DRAWS_MS);
+      return r;
     });
   }
 
@@ -186,7 +193,7 @@ export class MacRoutes {
     const turn = { pid: win.pid, window_id: win.windowId, x: o.pt.x, y: o.pt.y, ...(sideways ? { dx: lines } : { dy: lines }) };
     // a page that doesn't show isn't being drawn, and scrolls only once it is
     const covered = !!o.web && !!o.borrow && !(await this.host.shows(win.pid, win.windowId, o.pt).catch(() => false));
-    const r = covered ? await this.inFront(o, win, 'window_scroll', turn) : await this.send(win, 'window_scroll', turn);
+    const r = covered ? await this.inFront(o, win, 'window_scroll', turn, undefined, true) : await this.send(win, 'window_scroll', turn);
     if (!r) return undefined;
     return r.at_end === true ? { text: 'Already at the end that way: nothing scrolled.' } : DONE;
   }

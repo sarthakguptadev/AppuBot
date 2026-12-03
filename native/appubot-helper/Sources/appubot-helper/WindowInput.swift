@@ -339,9 +339,16 @@ func cmdWindowType(_ p: Params) throws -> Any {
         }
         el = textEntry(around: hit)
     } else {
-        guard let focused = windowFocusedElement(win) else {
-            throw HelperError("unsupported", "window \(win.id) has no focused element to type into")
+        // a click a moment ago may not have reached the app's accessibility focus yet: a text field gets a little time to show up
+        func isField(_ el: AXUIElement?) -> Bool { el.map { textEntryRoles.contains(axString(axAttr($0, kAXRoleAttribute)) ?? "") } ?? false }
+        var found = windowFocusedElement(win)
+        var tries = 0
+        while !isField(found), tries < 10 {
+            sleepMs(20)
+            found = windowFocusedElement(win)
+            tries += 1
         }
+        guard let focused = found else { throw HelperError("unsupported", "window \(win.id) has no focused element to type into") }
         el = focused
     }
     let role = axString(axAttr(el, kAXRoleAttribute)) ?? ""
