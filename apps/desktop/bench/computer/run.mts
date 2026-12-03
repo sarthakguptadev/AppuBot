@@ -278,6 +278,8 @@ interface Sample {
   ms: number; ok: boolean; arrivedMs?: number; pointerMoved: boolean; focusLost: boolean; stray: boolean; calls: Call[]; error?: string;
   /** a look only: does the picture show the bot's own window? */
   picture?: boolean;
+  /** a click on a field that sent nothing until there was something to type, which then went into that field */
+  held?: boolean;
 }
 interface Row { target: string; mode: string; action: string; samples: Sample[] }
 
@@ -425,6 +427,15 @@ async function main(): Promise<void> {
             // a click on a field gives it the keyboard; it must not act like Enter
             await measure(field, act({ type: 'click', label: 'Field' }), (e) => e.ev === 'field' && e.on === true, undefined, (e) => e.ev === 'enter');
             await measure(typed, act({ type: 'type', text }), (e) => e.ev === 'text' && e.value === text);
+            // Behind the person's windows a field can't be handed the keyboard without taking it from them, so a
+            // backend may hold the click back until there is something to type: it counts by where the typing went.
+            const clicked = field.samples.at(-1)!;
+            if (mode === 'background' && !clicked.ok && clicked.error === 'the input never arrived' && typed.samples.at(-1)!.ok) {
+              clicked.ok = true;
+              clicked.held = true;
+              delete clicked.error;
+              if (verbose) console.log('  click a field: held until the typing, which went into the field');
+            }
             await measure(key, act({ type: 'key', key: 'enter' }), (e) => e.ev === 'enter');
           }
         }
@@ -438,7 +449,12 @@ async function main(): Promise<void> {
         }
         if (wanted('scroll')) {
           const r = row('scroll');
-          for (let i = 0; i < N; i++) { await fresh(); await measure(r, act({ type: 'scroll', label: 'Row 3', detail: JSON.stringify({ direction: 'down', amount: 5 }) }), (e) => e.ev === 'scroll' && Number(e.pos) > 0); }
+          for (let i = 0; i < N; i++) {
+            await fresh();
+            await measure(r, act({ type: 'scroll', label: 'Row 3', detail: JSON.stringify({ direction: 'down', amount: 5 }) }), (e) => e.ev === 'scroll' && Number(e.pos) > 0);
+            // as a bot does next: a look at what it scrolled to
+            await look().catch(() => undefined);
+          }
         }
         if (wanted('batch')) {
           const r = row('batch: click, type, Enter, look');
@@ -477,6 +493,7 @@ async function main(): Promise<void> {
         pointerMoved: r.samples.filter((s) => s.pointerMoved).length,
         focusLost: r.samples.filter((s) => s.focusLost).length,
         stray: r.samples.filter((s) => s.stray).length,
+        ...(r.samples.some((s) => s.held) ? { held: r.samples.filter((s) => s.held).length } : {}),
         ...(pictures.length ? { wrongPicture: pictures.filter((s) => s.picture === false).length } : {}),
         callsPerStep: Math.round((10 * r.samples.reduce((sum, s) => sum + s.calls.length, 0)) / (n || 1)) / 10,
         calls: Object.fromEntries(names.map((name) => {
