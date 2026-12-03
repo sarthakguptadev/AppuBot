@@ -22,7 +22,7 @@ concurrency:
 env:
   LABEL: ${{ inputs.label || 'run' }}
   RUNS: ${{ inputs.n || '15' }}
-  MORE: ${{ inputs.args || '' }}
+  MORE: ${{ inputs.args || '--verbose' }}
 
 jobs:
   bench:
@@ -57,9 +57,15 @@ jobs:
           Xvfb :99 -screen 0 1440x900x24 -nolisten tcp &
           sleep 2
           dbus-run-session -- bash -c '
-            xfwm4 --compositor=off & sleep 2
-            ffmpeg -loglevel error -f x11grab -framerate 12 -video_size 1440x900 -i :99 -t 45 -pix_fmt yuv420p bench/computer/results-recording.mp4 &
-            pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE'
+            # a compositing window manager, as desktops have: a covered window keeps its picture, and a browser
+            # keeps drawing a covered page (without one it stops, and nothing the bench does to the page shows)
+            xfwm4 --compositor=on & sleep 2
+            ffmpeg -loglevel error -f x11grab -framerate 10 -video_size 1440x900 -i :99 -t 1500 -pix_fmt yuv420p -preset veryfast -crf 30 bench/computer/results-recording.mp4 &
+            recorder=$!
+            pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE
+            code=$?
+            kill -INT $recorder; wait $recorder
+            exit $code'
       - name: Bench
         if: runner.os != 'Linux'
         working-directory: apps/desktop
