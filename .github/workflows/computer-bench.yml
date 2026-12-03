@@ -1,0 +1,75 @@
+# Measures computer use on real desktops (apps/desktop/bench/computer): one step's time, how often the input arrives,
+# and whether the person's pointer or focus was touched, on Linux, macOS and Windows runners. Run it by hand
+# (Actions → Computer-use bench → Run workflow), or push a branch named bench/…; the results are the run's artifacts.
+name: Computer-use bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      label: { description: 'Name of this run (results/<label>-<platform>.json)', default: 'run' }
+      n: { description: 'Times each step is measured', default: '15' }
+      args: { description: 'More arguments for run.mts (e.g. --targets native --verbose)', default: '' }
+  push:
+    branches: ['bench/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: computer-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LABEL: ${{ inputs.label || 'run' }}
+  RUNS: ${{ inputs.n || '15' }}
+  MORE: ${{ inputs.args || '' }}
+
+jobs:
+  bench:
+    name: Bench (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, runner: ubuntu-latest }
+          - { name: mac, runner: macos-15 }
+          - { name: windows, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - if: runner.os == 'macOS'
+        working-directory: native/appubot-helper
+        run: swift build -c release -q
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb xfwm4 dbus-x11 at-spi2-core python3-gi gir1.2-gtk-3.0 libgtk-3-0 ffmpeg
+      - name: Bench (Linux, on a virtual X11 desktop)
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: |
+          export DISPLAY=:99 XDG_SESSION_TYPE=x11 GTK_MODULES=gail:atk-bridge
+          Xvfb :99 -screen 0 1440x900x24 -nolisten tcp &
+          sleep 2
+          dbus-run-session -- bash -c '
+            xfwm4 --compositor=off & sleep 2
+            ffmpeg -loglevel error -f x11grab -framerate 12 -video_size 1440x900 -i :99 -t 45 -pix_fmt yuv420p bench/computer/results-recording.mp4 &
+            pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE'
+      - name: Bench
+        if: runner.os != 'Linux'
+        working-directory: apps/desktop
+        shell: bash
+        run: pnpm exec tsx bench/computer/run.mts "$LABEL" --n "$RUNS" $MORE
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: computer-bench-${{ matrix.name }}
+          path: |
+            apps/desktop/bench/computer/results/
+            apps/desktop/bench/computer/results-recording.mp4
+          if-no-files-found: warn

@@ -1,0 +1,48 @@
+<!doctype html>
+<!--
+  The web page of the computer-use benchmark: the same controls as the native bench window (a magenta band, a "Press"
+  button, a text field named "Field", a scrolling column of "Row N" buttons). What happens is posted to /ev as JSON
+  ({t: epoch ms, ev, ...}); "reset" arrives over /cmd (server-sent events).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bench Page</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; display: flex; flex-direction: column; height: 100vh; }
+  #band { background: #ff00ff; height: 28px; flex: none; }
+  button, input { font: inherit; margin: 6px 12px; padding: 6px 10px; }
+  #rows { flex: 1; overflow-y: scroll; display: flex; flex-direction: column; }
+  #rows button { margin: 1px 12px; text-align: left; }
+</style>
+</head>
+<body>
+<div id="band"></div>
+<button id="press">Press</button>
+<input id="field" aria-label="Field" autocomplete="off" spellcheck="false">
+<div id="rows"></div>
+<script>
+  const say = (ev, more = {}) => fetch('/ev', { method: 'POST', keepalive: true, body: JSON.stringify({ t: performance.timeOrigin + performance.now(), ev, ...more }) });
+  const rows = document.getElementById('rows');
+  for (let i = 0; i < 200; i++) { const b = document.createElement('button'); b.textContent = 'Row ' + i; rows.append(b); }
+  const field = document.getElementById('field');
+  let clicks = 0;
+  document.getElementById('press').addEventListener('click', (e) => say('click', { n: ++clicks, trusted: e.isTrusted }));
+  field.addEventListener('input', () => say('text', { value: field.value }));
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter') say('enter', { trusted: e.isTrusted }); });
+  document.addEventListener('keydown', (e) => say('key', { key: e.key }));
+  rows.addEventListener('scroll', () => say('scroll', { pos: Math.round(rows.scrollTop) }));
+  window.addEventListener('focus', () => say('focus', { on: true }));
+  window.addEventListener('blur', () => say('focus', { on: false }));
+  new EventSource('/cmd').addEventListener('message', (m) => {
+    if (m.data !== 'reset') return;
+    field.value = '';
+    rows.scrollTop = 0;
+    document.activeElement?.blur();
+    // after the scroll event of the scroll back up, if there was one
+    setTimeout(() => say('reset'), 30);
+  });
+  say('ready');
+</script>
+</body>
+</html>

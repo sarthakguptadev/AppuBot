@@ -16,3 +16,8 @@ native/**/bin/
 apps/desktop/release/
 
 .play-assets/
+
+# computer-use bench output
+apps/desktop/bench/computer/results/
+apps/desktop/bench/computer/results-recording.*
+apps/desktop/bench/computer/targets/.build/
