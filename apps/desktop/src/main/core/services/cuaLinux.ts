@@ -30,6 +30,13 @@ export interface SeenElement { token: string; role?: string; label?: string; val
 interface Said { text: string; isError?: boolean; structuredJson?: string }
 type Px = { x: number; y: number };
 
+/**
+ * How long the pointer stays where a real wheel turn was sent before it goes back to where the user had it. An app
+ * takes a turn in a moment after it is sent, and what it has not taken in by the time the pointer leaves is lost
+ * (of 50 lines sent to a GTK list on a slow desktop, as few as 4 arrived with the pointer put back at once).
+ */
+const WHEEL_HOLD_MS = 80;
+
 /** What the routes need of the backend they belong to. */
 export interface RouteHost {
   call(name: string, args: Record<string, unknown>): Promise<Said>;
@@ -121,6 +128,10 @@ export class LinuxRoutes {
   private perTick = new Map<string, number>();
   /** a real wheel turn whose effect on its scroll bar the next look will show */
   private turned = new Map<string, { bar: string; from: number; ticks: number } | null>();
+  /** the user's pointer, held after a wheel turn: where it goes back to, `cancel` to take that over, `gone` once it is back */
+  private held: { to: Px; cancel: () => void; gone: Promise<void> } | undefined;
+  /** overrides WHEEL_HOLD_MS (tests) */
+  wheelHoldMs: number | null = null;
   constructor(private host: RouteHost) {}
 
   /** A fresh snapshot of a window: its elements replace the old ones, and what was remembered is found again in them. */
@@ -197,17 +208,39 @@ export class LinuxRoutes {
 
   /** A step that needs the front: in background mode inside the caller's borrow, which puts the user back after it. */
   private async fronted(o: ActOptions, win: { pid: number; windowId: number }, keyboard: boolean, send: () => Promise<unknown>): Promise<boolean> {
+    // a borrow notes where the pointer is: the user's place, once a wheel turn has let go of it
+    await this.held?.gone;
     if (!(await this.host.ordered().catch(() => false))) return false;
     const go = (): Promise<boolean> => this.inFront(win, keyboard, send);
     return o.borrow ? o.borrow(go) : go();
   }
 
-  /** Real input from the pointer at a screen point, the user's pointer put back after it (a borrow does that itself). */
-  private async pointer(o: ActOptions, send: () => Promise<unknown>): Promise<void> {
-    const was = o.borrow ? undefined : this.parse<Px>(await this.host.call('get_cursor_position', {}).catch(() => undefined));
-    await send();
-    const back = was?.x !== undefined && was.y !== undefined ? this.host.desktopPx(was) : null;
-    if (back) await this.host.call('move_cursor', { ...back, scope: 'desktop' }).catch(() => undefined);
+  /**
+   * Real input from the pointer at a screen point, the user's pointer put back after it (a borrow does that itself).
+   * `holdMs`: the pointer goes back only that long after the input, without the step waiting for it (a wheel turn, see
+   * WHEEL_HOLD_MS). Input that follows sooner goes out from where the pointer is, and the user's place is still the
+   * one it goes back to.
+   */
+  private async pointer(o: ActOptions, send: () => Promise<unknown>, holdMs = 0): Promise<void> {
+    if (o.borrow) await this.held?.gone;
+    const held = this.held;
+    held?.cancel();
+    const was = o.borrow || held ? undefined : this.parse<Px>(await this.host.call('get_cursor_position', {}).catch(() => undefined));
+    const to = o.borrow ? null : held?.to ?? (was?.x !== undefined && was.y !== undefined ? this.host.desktopPx(was) : null);
+    const put = async (): Promise<void> => { if (to) await this.host.call('move_cursor', { ...to, scope: 'desktop' }).catch(() => undefined); };
+    try {
+      await send();
+    } catch (e) {
+      await put();
+      throw e;
+    }
+    if (!to || !holdMs) return put();
+    const mine = { to, cancel: (): void => undefined, gone: Promise.resolve() };
+    mine.gone = new Promise<void>((done) => {
+      const timer = setTimeout(() => { if (this.held === mine) this.held = undefined; void put().then(done); }, holdMs);
+      mine.cancel = () => { clearTimeout(timer); if (this.held === mine) this.held = undefined; done(); };
+    });
+    this.held = mine;
   }
 
   private parse<T>(r: Said | undefined): T | undefined {
@@ -360,7 +393,7 @@ export class LinuxRoutes {
     const bar = o.web ? undefined : scrollBarFor(this.seen.get(win.key) ?? [], px, direction === 'left' || direction === 'right' ? 'x' : 'y');
     const id = bar ? `${win.key}:${boxKey(bar)}` : '';
     const real = async (): Promise<void> => {
-      await this.pointer(o, () => this.host.call('scroll', { ...at, direction, amount, scope: 'desktop' }));
+      await this.pointer(o, () => this.host.call('scroll', { ...at, direction, amount, scope: 'desktop' }), this.wheelHoldMs ?? WHEEL_HOLD_MS);
       // one turn of one bar since the last look tells how far a tick moves it; anything more is left unlearned
       const from = Number(bar?.value);
       this.turned.set(win.key, bar && !this.turned.has(win.key) && Number.isFinite(from) ? { bar: boxKey(bar), from, ticks } : null);

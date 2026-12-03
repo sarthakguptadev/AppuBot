@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ComputerAction } from '@appubot/protocol';
-import { silentLogger } from '../util';
+import { silentLogger, sleep } from '../util';
 import type { ActOptions, Borrow } from './computerBackend';
 import { LinuxRoutes, elementAt, frontPastPanels, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
 
@@ -78,9 +78,47 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls[1]!.args).toMatchObject({ ...pt(BUTTON), button: 'left', count: 1 });
     expect(d.calls[2]!.args).toMatchObject({ x: 5, y: 6 });
     d.calls.length = 0;
+    d.routes.wheelHoldMs = 0;
     expect(await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'up', amount: 2 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } })).toEqual({ text: 'ok' });
     expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
     expect(d.calls[1]!.args).toMatchObject({ x: 200, y: 250, direction: 'up', amount: 2 });
+  });
+
+  it('leaves the pointer on the list a moment after a wheel turn (an app drops what it has not taken in when the pointer leaves), without the step waiting', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 30;
+    const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) });
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop']);
+    // a turn that follows at once goes out from where the pointer is: nothing is read or put back in between
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'scroll desktop']);
+    await sleep(80);
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
+  });
+
+  it("puts the pointer back where the user had it after a click that follows a wheel turn at once, not where the turn left it", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 30;
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } });
+    await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.onScreen, pt: pt(BUTTON) });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'click desktop', 'move_cursor desktop']);
+    expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
+    await sleep(80);
+    expect(d.names()).toHaveLength(4);
+  });
+
+  it("lets a wheel turn's pointer go back before a step that borrows the front", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 30;
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } });
+    d.toBack();
+    await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.behind, web: true, pt: pt(BUTTON) });
+    expect(d.names().slice(0, 4)).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop', 'bring_to_front']);
   });
 
   it("leaves typing and keys to the backend's own real keystrokes", async () => {
