@@ -158,6 +158,15 @@ export function staticTextRoles(os: string): Set<string> {
   return new Set(os === 'darwin' ? ['AXStaticText'] : os === 'win32' ? ['Text'] : ['label', 'static']);
 }
 
+/**
+ * Is this the role of a field that takes typed text? (Linux: AT-SPI's names.) A click there asks for the keyboard,
+ * which an accessibility press does not give.
+ */
+export function isTextField(os: string, role: string | undefined): boolean {
+  if (os === 'linux') return role === 'text' || role === 'entry' || role === 'password text' || role === 'editbar';
+  return false;
+}
+
 /** The menu bar's role (its menus, hundreds of items in some apps, crowd the element list). */
 export const menuBarRole = (os: string): string => (os === 'darwin' ? 'AXMenuBar' : os === 'win32' ? 'MenuBar' : 'menu bar');
 

@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import type { ComputerAction } from '@appubot/protocol';
+import { silentLogger } from '../util';
+import type { ActOptions, Borrow } from './computerBackend';
+import { LinuxRoutes, elementAt, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
+
+/* The Linux (X11) routes: what goes out for a bot's step on a window in front, and on one behind the user's. */
+
+type Call = { name: string; args: Record<string, unknown> };
+type Said = { text: string; isError?: boolean; structuredJson?: string };
+
+const KEY = '7:9';
+const AT = { pid: 7, windowId: 9 };
+const BUTTON: SeenElement = { token: 's1:1', role: 'push button', label: 'Go', actions: ['click'], box: { x: 40, y: 10, w: 60, h: 20 } };
+const FIELD: SeenElement = { token: 's1:2', role: 'text', label: 'Name', actions: ['activate'], box: { x: 40, y: 50, w: 200, h: 20 } };
+const BAR: SeenElement = { token: 's1:9', role: 'scroll bar', value: '0.0', box: { x: 300, y: 100, w: 6, h: 300 } };
+
+/** The routes over a pretend desktop: `front` is whether the bot's window is on top (bring_to_front puts it there). */
+function desk(o: { front?: boolean; ordered?: boolean; on?: Record<string, (args: Record<string, unknown>) => Said> } = {}) {
+  const calls: Call[] = [];
+  const order: string[] = [];
+  let front = !!o.front;
+  const host: RouteHost = {
+    call: async (name, args) => {
+      calls.push({ name, args });
+      if (name === 'bring_to_front') front = true;
+      if (o.on?.[name]) return o.on[name]!(args);
+      return name === 'get_cursor_position' ? { text: 'ok', structuredJson: JSON.stringify({ x: 5, y: 6 }) } : { text: 'ok' };
+    },
+    refused: (r) => /refused/.test(r instanceof Error ? r.message : (r as Said | undefined)?.text ?? ''),
+    ordered: async () => o.ordered !== false,
+    isFront: async () => front,
+    visibleAt: async () => front,
+    restacked: () => undefined,
+    desktopPx: (pt) => pt,
+    screenPoint: (_key, px) => ({ x: px.x + 100, y: px.y + 50 }),
+    typeAll: async (text, at) => { calls.push({ name: 'type_text', args: { text, ...at } }); return { text: 'ok' }; },
+    log: silentLogger,
+  };
+  // background mode's borrow: the user's window is back on top after it
+  const borrow: Borrow = async (send) => {
+    order.push('wait');
+    try { return await send(); } finally { front = false; order.push('back'); }
+  };
+  const routes = new LinuxRoutes(host);
+  const names = (): string[] => calls.map((c) => (c.args.scope === 'desktop' ? `${c.name} desktop` : c.args.delivery_mode ? `${c.name} ${String(c.args.delivery_mode)}` : c.name));
+  return { routes, calls, order, names, toBack: () => { front = false; }, behind: { desktop: false, borrow } as ActOptions, onScreen: { desktop: false, front: true } as ActOptions };
+}
+const act = (a: Partial<ComputerAction> & { type: ComputerAction['type'] }): ComputerAction => ({ ...AT, ...a }) as ComputerAction;
+const at = (el: SeenElement): { x: number; y: number } => ({ x: el.box!.x + 10, y: el.box!.y + 10 });
+const pt = (el: SeenElement): { x: number; y: number } => ({ x: at(el).x + 100, y: at(el).y + 50 });
+
+describe('finding elements in a window snapshot', () => {
+  it('takes the smallest element around a point', () => {
+    const pane: SeenElement = { token: 's1:0', role: 'panel', box: { x: 0, y: 0, w: 400, h: 400 } };
+    expect(elementAt([pane, FIELD, BUTTON], { x: 50, y: 60 })).toBe(FIELD);
+    expect(elementAt([pane, FIELD, BUTTON], { x: 350, y: 350 })).toBe(pane);
+    expect(elementAt([FIELD, BUTTON], { x: 350, y: 350 })).toBeUndefined();
+  });
+
+  it('takes the nearest scroll bar past the point that runs along the turn', () => {
+    const far: SeenElement = { ...BAR, token: 's1:8', box: { x: 600, y: 0, w: 6, h: 500 } };
+    const flat: SeenElement = { ...BAR, token: 's1:7', box: { x: 0, y: 400, w: 300, h: 6 } };
+    expect(scrollBarFor([far, flat, BAR], { x: 100, y: 200 }, 'y')).toBe(BAR);
+    expect(scrollBarFor([far, flat, BAR], { x: 100, y: 200 }, 'x')).toBe(flat);
+    // beside no bar: above the nearer one, the one that spans the point is the far one
+    expect(scrollBarFor([far, BAR], { x: 100, y: 50 }, 'y')).toBe(far);
+    expect(scrollBarFor([{ ...BAR, value: undefined }], { x: 100, y: 200 }, 'y')).toBeUndefined();
+  });
+});
+
+describe('a window in front (on-screen mode)', () => {
+  it('clicks and scrolls with real input, and puts the pointer back', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    expect(await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.onScreen, pt: pt(BUTTON) })).toEqual({ text: 'Clicked.' });
+    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop']);
+    expect(d.calls[1]!.args).toMatchObject({ ...pt(BUTTON), button: 'left', count: 1 });
+    expect(d.calls[2]!.args).toMatchObject({ x: 5, y: 6 });
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'up', amount: 2 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } })).toEqual({ text: 'ok' });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.calls[1]!.args).toMatchObject({ x: 200, y: 250, direction: 'up', amount: 2 });
+  });
+
+  it("leaves typing and keys to the backend's own real keystrokes", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    expect(await d.routes.act(act({ type: 'type', text: 'hi' }), d.onScreen)).toBeUndefined();
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
+
+  it('types into a named field of a page by clicking it for real first', async () => {
+    const d = desk({ front: true });
+    const page: SeenElement = { token: 's1:0', role: 'document web', box: { x: 0, y: 0, w: 800, h: 600 } };
+    const search: SeenElement = { token: 's1:5', role: 'entry', label: 'Search', box: { x: 100, y: 100, w: 200, h: 30 } };
+    d.routes.looked(KEY, [page, search, { ...FIELD, box: { x: 0, y: 700, w: 200, h: 20 } }]);
+    expect(await d.routes.act(act({ type: 'type', element: 's1:5', text: 'cats' }), d.onScreen)).toEqual({ text: 'Typed.' });
+    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'type_text desktop']);
+    expect(d.calls[1]!.args).toMatchObject({ x: 300, y: 165 });
+    expect(d.calls[3]!.args).toMatchObject({ text: 'cats' });
+    // a native field takes text through accessibility: the backend's own
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'cats' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
+});
+
+describe("a window behind the user's (background mode)", () => {
+  it('holds a click on a text field: the typing goes into that field, and Enter is its own action', async () => {
+    const d = desk({ on: { click: () => ({ text: 'hit: text "Name" action=activate' }) } });
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    expect(await d.routes.act(act({ type: 'click', ...at(FIELD) }), { ...d.behind, pt: pt(FIELD) })).toEqual({ text: 'Clicked.' });
+    expect(d.calls).toEqual([]);
+    expect(await d.routes.act(act({ type: 'type', text: 'hi' }), d.behind)).toEqual({ text: 'Typed.' });
+    expect(d.calls).toEqual([{ name: 'type_text', args: { text: 'hi', element_token: 's1:2', delivery_mode: 'background' } }]);
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.behind)).toEqual({ text: 'ok' });
+    expect(d.calls).toEqual([{ name: 'click', args: { x: 140, y: 60, button: 'left', count: 1, pid: 7, window_id: 9, delivery_mode: 'background' } }]);
+    // nothing came to the front for any of it
+    expect(d.order).toEqual([]);
+  });
+
+  it('finds the picked field again in the next snapshot, by its role, name and place', async () => {
+    const d = desk();
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    await d.routes.act(act({ type: 'click', ...at(FIELD) }), { ...d.behind, pt: pt(FIELD) });
+    d.routes.looked(KEY, [{ ...FIELD, token: 's2:4', box: { x: 40, y: 54, w: 200, h: 20 } }, { ...FIELD, token: 's2:6', box: { x: 40, y: 300, w: 200, h: 20 } }]);
+    await d.routes.act(act({ type: 'type', text: 'hi' }), d.behind);
+    expect(d.calls.at(-1)!.args).toMatchObject({ element_token: 's2:4' });
+  });
+
+  it('gives a field picked behind its real click before a key that must go out for real', async () => {
+    const d = desk();
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    await d.routes.act(act({ type: 'click', ...at(FIELD) }), { ...d.behind, pt: pt(FIELD) });
+    expect(await d.routes.act(act({ type: 'key', key: 'cmd+a' }), d.behind)).toEqual({ text: 'ok' });
+    expect(d.names()).toEqual(['bring_to_front', 'click desktop', 'hotkey desktop']);
+    expect(d.calls[1]!.args).toMatchObject({ x: 240, y: 110 });
+    expect(d.calls[2]!.args).toMatchObject({ keys: ['ctrl', 'a'] });
+    expect(d.order).toEqual(['wait', 'back']);
+  });
+
+  it("presses a native control through accessibility, and for real inside the borrow when that is refused", async () => {
+    const d = desk();
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    expect(await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.behind, pt: pt(BUTTON) })).toEqual({ text: 'Clicked.' });
+    expect(d.names()).toEqual(['click background']);
+    expect(d.order).toEqual([]);
+
+    const no = desk({ on: { click: (a) => (a.delivery_mode === 'background' ? { text: 'refused in the background' } : { text: 'ok' }) } });
+    no.routes.looked(KEY, [BUTTON, FIELD]);
+    expect(await no.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...no.behind, pt: pt(BUTTON) })).toEqual({ text: 'Clicked.' });
+    expect(no.names()).toEqual(['click background', 'bring_to_front', 'click desktop']);
+    expect(no.order).toEqual(['wait', 'back']);
+  });
+
+  it('clicks a page for real inside the borrow, once the window shows on top', async () => {
+    const d = desk();
+    d.routes.looked(KEY, [BUTTON]);
+    expect(await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.behind, web: true, pt: pt(BUTTON) })).toEqual({ text: 'Clicked.' });
+    expect(d.names()).toEqual(['bring_to_front', 'click desktop']);
+    expect(d.order).toEqual(['wait', 'back']);
+  });
+
+  it("sends nothing where the windows' order can't be read", async () => {
+    const d = desk({ ordered: false });
+    d.routes.looked(KEY, [BUTTON]);
+    expect(await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.behind, web: true, pt: pt(BUTTON) })).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
+
+  it("scrolls a list by its scroll bar once a real turn has shown how far a tick moves it", async () => {
+    const d = desk({ on: { set_value: () => ({ text: "set the value, read back '500.0'" }) } });
+    const down = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) });
+    const o = { ...d.behind, pt: { x: 200, y: 250 } };
+    d.routes.looked(KEY, [BUTTON, BAR]);
+    // the first turn of this bar goes out for real, inside the borrow
+    expect(await d.routes.act(down, o)).toEqual({ text: 'ok' });
+    expect(d.names()).toEqual(['bring_to_front', 'scroll desktop']);
+    expect(d.order).toEqual(['wait', 'back']);
+    // the next look shows the bar 250 further: 50 a tick
+    d.routes.looked(KEY, [BUTTON, { ...BAR, token: 's2:9', value: '250.0' }]);
+    d.calls.length = 0;
+    expect(await d.routes.act(down, o)).toEqual({ text: 'ok' });
+    expect(d.calls).toEqual([{ name: 'set_value', args: { element_token: 's2:9', value: '500' } }]);
+    // and again from where the bar said it is now, without another look
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'up', amount: 2 }) }), o);
+    expect(d.calls.at(-1)).toEqual({ name: 'set_value', args: { element_token: 's2:9', value: '400' } });
+    expect(d.order).toEqual(['wait', 'back']);
+  });
+
+  it('keeps the longest turn seen as the size of a tick (a turn into the end of a list is shorter)', async () => {
+    const d = desk({ front: true });
+    const turn = (direction: string, amount: number): ComputerAction => act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction, amount }) });
+    const where = { x: 200, y: 250 };
+    d.routes.looked(KEY, [BAR]);
+    await d.routes.act(turn('down', 5), { ...d.onScreen, pt: where });
+    d.routes.looked(KEY, [{ ...BAR, value: '250.0' }]);
+    // this one runs into the end of the list
+    await d.routes.act(turn('down', 5), { ...d.onScreen, pt: where });
+    d.routes.looked(KEY, [{ ...BAR, value: '260.0' }]);
+    d.toBack();
+    d.calls.length = 0;
+    await d.routes.act(turn('up', 2), { ...d.behind, pt: where });
+    expect(d.calls).toEqual([{ name: 'set_value', args: { element_token: 's1:9', value: '160' } }]);
+  });
+});

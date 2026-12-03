@@ -3,12 +3,13 @@ import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowSnapshot } from './computerBackend';
+import { LinuxRoutes } from './cuaLinux';
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
 
 /* =================================================================== Cua backend */
 
 type CuaElement = {
-  element_index?: number; element_token?: string; role?: string; label?: string; value?: unknown; parent_index?: number;
+  element_index?: number; element_token?: string; role?: string; label?: string; value?: unknown; parent_index?: number; actions?: string[];
   frame?: Rect; screenshot_frame?: Rect; in_web_content?: boolean;
 };
 interface CuaWindowState {
@@ -218,7 +219,27 @@ export class CuaBackend implements ComputerBackend {
     os?: string;
   }) {
     this.os = opts.os ?? process.platform;
+    // X11 only: on Wayland (where the pointer can't be put back either) Cua's own ladder stays
+    this.linux = this.os === 'linux' && opts.restorePointer !== false ? new LinuxRoutes({
+      call: (name, args) => this.call(name, args),
+      refused: (r) => this.refusedInBackground(r),
+      ordered: async () => (await this.windowsOnScreen()).length > 0,
+      isFront: (pid, windowId) => this.isFront(pid, windowId),
+      visibleAt: (pid, windowId, pt) => this.visibleAt(pid, windowId, pt),
+      restacked: () => { this.onScreen = null; },
+      desktopPx: (pt) => this.desktopPx(pt),
+      screenPoint: (key, px) => {
+        const last = this.lastShot.get(key);
+        const b = last?.target.bounds;
+        return b && last.width && last.height ? { x: b.x + (px.x * b.width) / last.width, y: b.y + (px.y * b.height) / last.height } : null;
+      },
+      typeAll: (text, at) => this.typeAll(text, at),
+      log: opts.log,
+    }) : null;
   }
+
+  /** Linux on X11: quicker, truer routes for a bot's steps on a window (cuaLinux.ts) */
+  private readonly linux: LinuxRoutes | null;
 
   /** where each window was and how big its picture was at Cua's last look (stream frames reuse it: see windowShot) */
   private lastShot = new Map<string, { target: ComputerTarget; width: number; height: number }>();
@@ -542,6 +563,8 @@ export class CuaBackend implements ComputerBackend {
     if (!img) throw new Error(this.os === 'darwin' ? 'get_window_state returned no screenshot (is the window minimised or on another Space?)' : noWindowPicture(this.os, r.text));
     const geometry = toGeometry(o, st, img.dataBase64, this.os);
     this.lastShot.set(`${o.pid}:${o.windowId}`, { target: geometry.target, width: geometry.shotWidth, height: geometry.shotHeight });
+    this.linux?.looked(`${o.pid}:${o.windowId}`, (st.elements ?? []).flatMap((e) => (e.element_token
+      ? [{ token: e.element_token, role: e.role, label: e.label, value: e.value === undefined ? undefined : String(e.value), actions: e.actions, box: e.screenshot_frame, web: e.in_web_content }] : [])));
     const snap = st.snapshot_id ? `Elements: [N] is element_token "${st.snapshot_id}:N" (or just element "N"); or aim by label.\n` : '';
     const menus = menuItems(st, this.os);
     const listed = (st.elements ?? []).filter((e) => e.element_token && !menus.has(e.element_index ?? -1)).slice(0, o.maxElements)
@@ -616,6 +639,10 @@ export class CuaBackend implements ComputerBackend {
       if (!onWindow && !o.desktop) throw new Error(NEEDS_WINDOW_HINT);
       return onWindow ? { ...where, delivery_mode: bg ? 'background' : 'foreground' } : where;
     };
+    if (this.linux && onWindow) {
+      const done = await this.linux.act(a, o);
+      if (done) return done;
+    }
     const xy = a.element ? {} : { x: a.x, y: a.y };
     // web content only reacts to real pointer input (see realClick)
     const real = onWindow && !a.element && o.web && a.x !== undefined && a.y !== undefined;
