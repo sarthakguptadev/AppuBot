@@ -4,7 +4,7 @@ import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
-import { LinuxRoutes } from './cuaLinux';
+import { LinuxRoutes, frontPastPanels } from './cuaLinux';
 import { MacRoutes } from './cuaMac';
 import { listText } from './computerView';
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
@@ -408,8 +408,12 @@ export class CuaBackend implements ComputerBackend {
     // macOS: the app itself says (see MacRoutes.isFront); the window list only where the helper can't
     const front = await this.mac?.isFront(pid, windowId);
     if (front !== undefined) return front;
-    const top = (await this.windowsOnScreen())[0];
-    return top?.pid === pid && top.window_id === windowId;
+    const windows = await this.windowsOnScreen();
+    const at = windows.findIndex((w) => w.pid === pid && w.window_id === windowId);
+    if (this.os !== 'linux' || at <= 0) return at === 0;
+    // Linux: a panel or dock above the window does not stand in front of it (see frontPastPanels)
+    if (!this.screen) await this.screenSize().catch(() => undefined);
+    return frontPastPanels(windows, at, this.screen);
   }
 
   /** The topmost window at a global screen point. */

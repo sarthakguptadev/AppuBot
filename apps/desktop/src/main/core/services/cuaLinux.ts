@@ -86,6 +86,30 @@ const CLICKED = { text: 'Clicked.' };
 const RAISE_MS = 250;
 const KEYBOARD_MS = 40;
 
+type Bounds = { x: number; y: number; width: number; height: number };
+
+/**
+ * Is the window at `at` of a front-first list of the windows on screen the one in front? A desktop's panel or dock
+ * (XFCE's, KDE's, the one of an AppuBot Cloud computer) stays above every window, so the top of the stack is never
+ * an app's window there. Such a window does not count: one above the window that covers none of it and is a strip
+ * along an edge of the screen, no thicker than a panel (64 px, or 8% of the screen's shorter side). Any other window
+ * above it does: it may cover the window or hold the keyboard.
+ */
+export function frontPastPanels(windows: { bounds?: Bounds }[], at: number, screen: { width: number; height: number } | null): boolean {
+  const b = windows[at]?.bounds;
+  if (at < 0 || !b) return false;
+  if (at === 0) return true;
+  if (!screen?.width || !screen.height) return false;
+  const thin = Math.max(64, 0.08 * Math.min(screen.width, screen.height));
+  return windows.slice(0, at).every((w) => {
+    const o = w.bounds;
+    if (!o) return false;
+    const apart = o.x >= b.x + b.width || o.x + o.width <= b.x || o.y >= b.y + b.height || o.y + o.height <= b.y;
+    const strip = (o.height <= thin && (o.y <= 1 || o.y + o.height >= screen.height - 1)) || (o.width <= thin && (o.x <= 1 || o.x + o.width >= screen.width - 1));
+    return apart && strip;
+  });
+}
+
 export class LinuxRoutes {
   /** each window's elements at its latest snapshot */
   private seen = new Map<string, SeenElement[]>();

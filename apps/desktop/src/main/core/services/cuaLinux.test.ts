@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ComputerAction } from '@appubot/protocol';
 import { silentLogger } from '../util';
 import type { ActOptions, Borrow } from './computerBackend';
-import { LinuxRoutes, elementAt, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
+import { LinuxRoutes, elementAt, frontPastPanels, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
 
 /* The Linux (X11) routes: what goes out for a bot's step on a window in front, and on one behind the user's. */
 
@@ -242,5 +242,35 @@ describe("a window behind the user's (background mode)", () => {
     d.calls.length = 0;
     await d.routes.act(turn('up', 2), { ...d.behind, pt: where });
     expect(d.calls).toEqual([{ name: 'set_value', args: { element_token: 's1:9', value: '160' } }]);
+  });
+});
+
+describe('which window is in front on Linux', () => {
+  const screen = { width: 1440, height: 900 };
+  const app = { bounds: { x: 100, y: 80, width: 900, height: 600 } };
+  const panel = { bounds: { x: 0, y: 840, width: 1440, height: 60 } };
+  const other = { bounds: { x: 1010, y: 80, width: 400, height: 600 } };
+
+  it('is the top of the stack', () => {
+    expect(frontPastPanels([app, other], 0, screen)).toBe(true);
+    expect(frontPastPanels([other, app], 1, screen)).toBe(false);
+    expect(frontPastPanels([other], -1, screen)).toBe(false);
+  });
+
+  it("looks past a desktop's panel or dock: a strip along an edge of the screen that covers none of the window", () => {
+    expect(frontPastPanels([panel, app, other], 1, screen)).toBe(true);
+    expect(frontPastPanels([{ bounds: { x: 0, y: 0, width: 1440, height: 28 } }, { bounds: { x: 1380, y: 28, width: 60, height: 812 } }, panel, app], 3, screen)).toBe(true);
+    // a window that fills the screen down to the panel
+    expect(frontPastPanels([panel, { bounds: { x: 0, y: 0, width: 1440, height: 840 } }], 1, screen)).toBe(true);
+  });
+
+  it('does not look past another window above it, though it covers none of it (it may hold the keyboard)', () => {
+    expect(frontPastPanels([other, app], 1, screen)).toBe(false);
+    expect(frontPastPanels([panel, other, app], 2, screen)).toBe(false);
+  });
+
+  it('does not look past a strip that covers part of the window, nor past anything while the screen is not known', () => {
+    expect(frontPastPanels([panel, { bounds: { x: 100, y: 300, width: 900, height: 600 } }], 1, screen)).toBe(false);
+    expect(frontPastPanels([panel, app], 1, null)).toBe(false);
   });
 });
