@@ -89,6 +89,13 @@ const size = (maxWidth: number): { k: number; width: number; height: number } =>
   return { k, width: Math.round(win.w * k), height: Math.round(win.h * k) };
 };
 
+/** A row 30 high as a list that clips gives it: the middle of the part that shows, or the list's end when none of it does. */
+const clip = (y: number): number => {
+  const top = Math.max(0, y - 15);
+  const bottom = Math.min(win.h, y + 15);
+  return bottom > top ? (top + bottom) / 2 : y < 0 ? 0 : win.h;
+};
+
 const backend: ComputerBackend = {
   name: 'native',
   init: async () => undefined,
@@ -115,7 +122,7 @@ const backend: ComputerBackend = {
       geometry: {
         target: { pid, windowId, app: 'Notes', title: 'Doc', bounds: { x: 0, y: 0, width: win.w, height: win.h } },
         shotWidth: width, shotHeight: height, snapshotId: walk,
-        elements: new Map(shown.map(({ e, index }) => { const y = win.clipped && e.row ? Math.max(5, Math.min(win.h - 5, e.y)) : e.y; return [`${walk}:${index}`, { px: { x: e.x * k, y: y * k }, pt: { x: e.x, y }, role: e.role, label: e.label }]; })),
+        elements: new Map(shown.map(({ e, index }) => { const y = win.clipped && e.row ? clip(e.y) : e.y; return [`${walk}:${index}`, { px: { x: e.x * k, y: y * k }, pt: { x: e.x, y }, role: e.role, label: e.label }]; })),
         web: [], browser: false,
       },
       text: `the whole list (${shown.length})`,
@@ -387,14 +394,16 @@ describe('scrolling until a row shows', () => {
   });
 
   it('counts from the numbered rows on the picture when a row out of sight is listed where its list ends', async () => {
-    win.els = rows();
+    // (a list scrolled part of the way, so that a row at its top or bottom edge is half out of sight in every look:
+    // such a row is listed by the part of it that shows)
+    win.els = rows().map((e) => ({ ...e, y: e.y - 593 }));
     win.clipped = true;
     await look();
     acted.length = 0;
     const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
     expect(r).toMatchObject({ ok: true, done: 2 });
-    expect(win.els[150]).toMatchObject({ y: 400 });
-    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    expect(Math.abs(win.els[150]!.y - 400)).toBeLessThanOrEqual(8);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
     // as few looks as in a list that says where every row is
     expect(win.walks).toBe(4);
   });

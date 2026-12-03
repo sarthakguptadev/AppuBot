@@ -1071,7 +1071,8 @@ export class ComputerService {
       const onPicture = apiece.filter((r) => r.at >= 0 && r.at <= size);
       const apart = onPicture.slice(1).flatMap((r, i) => (r.n === onPicture[i]!.n ? [] : [(r.at - onPicture[i]!.at) / (r.n - onPicture[i]!.n)])).sort((x, y) => x - y);
       const pitch = apart[apart.length >> 1];
-      const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.every((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch));
+      // (a row half out of sight is listed by the part of it that shows: most of the rows count, not every one)
+      const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.filter((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch)).length >= Math.max(2, 0.6 * apart.length);
       const nearest = [...onPicture].sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
       const counted = even && nearest ? nearest.at + (wantN!.n - nearest.n) * pitch : undefined;
       const at = counted ?? (row ? row.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined);
