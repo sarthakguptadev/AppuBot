@@ -191,10 +191,8 @@ const WINDOW_INPUT = new Set<ComputerAction['type']>(['click', 'double_click', '
 const BACKGROUND_REFUSED = 'background_unavailable';
 /** Inside a borrowed step, where the user has already paused: what the app refuses climbs to the foreground at once. */
 const HELD: Borrow = (send) => send();
-/** Windows: what a window that was just brought forward gets before input aimed at a point of it (ms) */
+/** Windows: what a window that was just brought forward gets before a wheel turn goes to it (ms) */
 const WAKE_MS = 60;
-/** Cua tools whose input is aimed at a point of the window */
-const AIMED = new Set(['click', 'double_click', 'right_click', 'scroll', 'drag']);
 
 export class CuaBackend implements ComputerBackend {
   readonly name = 'cua-driver' as const;
@@ -313,7 +311,7 @@ export class CuaBackend implements ComputerBackend {
     const known = this.os === 'win32' ? this.windows.get(args.pid, args.window_id) : undefined;
     if (known?.refused.has(name)) {
       this.onScreen = null;
-      const front = async () => { if (borrow) await this.forward(args.pid, args.window_id, AIMED.has(name)); return this.call(name, { ...args, delivery_mode: 'foreground' }); };
+      const front = () => this.call(name, { ...args, delivery_mode: 'foreground' });
       return borrow ? borrow(front) : front();
     }
     try {
@@ -325,8 +323,7 @@ export class CuaBackend implements ComputerBackend {
     this.opts.log.debug(`${name}: refused in the background, sending it in the foreground`);
     if (name !== 'click') known?.refused.add(name);
     this.onScreen = null;
-    // (a window the bot has looked at: the others keep Cua's own swap)
-    const again = async () => { if (borrow && known) await this.forward(args.pid, args.window_id, AIMED.has(name)); return this.call(name, { ...args, delivery_mode: 'foreground' }); };
+    const again = () => this.call(name, { ...args, delivery_mode: 'foreground' });
     return borrow ? borrow(again) : again();
   }
 
@@ -472,20 +469,19 @@ export class CuaBackend implements ComputerBackend {
   }
 
   /**
-   * Windows: a window that is behind others comes forward for real input through Cua's bring_to_front, before the
-   * foreground call. Left to itself, a foreground call swaps the window in on its own, and when Windows refuses that
-   * (the user's app had the last input) it first presses a key that means nothing (VK_NONAME): the user's window sees
-   * a key press. bring_to_front needs none. `wake`: input aimed at a point (a wheel turn, a click) waits a moment
-   * more, because a window that was just raised drops it for the first few ms.
+   * Windows: a window that is behind others comes forward for a real wheel turn, which goes to whatever is under the
+   * pointer (Cua's foreground scroll leaves a covered window covered). Whether it is behind comes from the list the
+   * step just read, else a fresh one. A window that was just raised gets a moment: a browser dropped a wheel turn sent
+   * 7 ms after it came forward, and took the ones sent 13 ms or more after.
    */
-  private async forward(pid: unknown, windowId: unknown, wake: boolean): Promise<void> {
-    if (this.os !== 'win32' || typeof pid !== 'number' || typeof windowId !== 'number') return;
+  private async forward(pid: unknown, windowId: unknown): Promise<void> {
+    if (typeof pid !== 'number' || typeof windowId !== 'number') return;
     const top = this.listedTop();
     if (top ? top.pid === pid && top.window_id === windowId : await this.isFront(pid, windowId).catch(() => false)) return;
     await this.call('bring_to_front', { pid, window_id: windowId });
     this.listed = null;
     this.onScreen = null;
-    if (wake) await sleep(WAKE_MS);
+    await sleep(WAKE_MS);
   }
 
   /** Windows: the window on top in a list read within the last quarter second, if there is one. */
@@ -622,7 +618,6 @@ export class CuaBackend implements ComputerBackend {
         if (staleToken(e)) throw e;
         this.opts.log.debug('no value to set on that element, typing into it', errMsg(e));
         await this.call('click', { element_token: a.element, delivery_mode: 'background' });
-        await this.forward(a.pid, a.windowId, false);
         return this.typeAll(text, { pid: a.pid, window_id: a.windowId, delivery_mode: 'foreground', delay_ms: 5 });
       }
     });
@@ -648,7 +643,7 @@ export class CuaBackend implements ComputerBackend {
       win?.refused.add('scroll');
     }
     return this.inFront(o, async () => {
-      await this.forward(a.pid, a.windowId, true);
+      await this.forward(a.pid, a.windowId);
       return this.call('scroll', { ...args, delivery_mode: 'foreground' });
     });
   }
