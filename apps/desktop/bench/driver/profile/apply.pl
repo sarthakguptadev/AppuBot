@@ -96,8 +96,14 @@ find({ no_chdir => 1, wanted => sub {
   return if $file =~ m{/profile\.rs$};
   our $src = slurp($file);
   my $orig = $src;
-  # leave comments alone: a match on a line that is a comment up to it stays as it is
-  my $code = sub { my ($pos) = @_; my $start = rindex($src, "\n", $pos) + 1; substr($src, $start, $pos - $start) !~ m{//} };
+  # leave comments and strings alone: a match on a line that is a comment up to it, or inside a string, stays as it is
+  my $code = sub {
+    my ($pos) = @_;
+    my $start = rindex($src, "\n", $pos) + 1;
+    my $before = substr($src, $start, $pos - $start);
+    (my $quotes = $before) =~ s/\\.//g;
+    $before !~ m{//} && ($quotes =~ tr/"//) % 2 == 0;
+  };
   $src =~ s{tokio::time::sleep\s*$bal}{ $code->($-[0]) ? $mac . '::ptsleep!' . $1 : $& }ge;
   $src =~ s{std::thread::sleep\s*$bal}{ $code->($-[0]) ? $mac . '::psleep!' . $1 : $& }ge;
   # a bare sleep() is std's where the file or its parent module imports it
