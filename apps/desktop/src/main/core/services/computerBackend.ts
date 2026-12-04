@@ -26,7 +26,7 @@ export interface ElementRow { index: number; token: string; role: string; label:
 export interface WindowList { title: string; app: string; rows: ElementRow[]; /** the text the window shows */ shown: string }
 export interface WindowSnapshot {
   shot: Shot; geometry: WindowGeometry; text: string; list?: WindowList;
-  /** the window has more elements than this snapshot lists (it was cut short at the number asked for) */
+  /** the window has more elements than this snapshot lists (the read was cut short: at the number asked for, or by its time) */
   capped?: boolean;
 }
 
@@ -91,7 +91,7 @@ export interface ComputerBackend {
    */
   act(a: ComputerAction, o?: ActOptions): Promise<{ text?: string; opened?: Opened; lines?: number }>;
   /** App window snapshot for the agent: screenshot + element tokens (replaces that window's previous tokens). */
-  windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number }): Promise<WindowSnapshot>;
+  windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number; timeoutMs?: number }): Promise<WindowSnapshot>;
   /** Picture of an app window for the live view; leaves the agent's element tokens alone. */
   windowShot?(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }>;
   /** Bring an app window to the front (so the user can watch the bot work in it). */

@@ -20,6 +20,8 @@ interface CuaWindowState {
   window_bounds?: { x: number; y: number; width: number; height: number };
   screenshot_width?: number; screenshot_height?: number;
   elements?: CuaElement[];
+  /** the walk stopped before the window's last element: at `max_elements` nodes, or when its time ran out */
+  truncated?: boolean;
 }
 
 /**
@@ -778,10 +780,10 @@ export class CuaBackend implements ComputerBackend {
    * The picture is part of every walk, also one whose picture the bot is not sent: Cua places a step's x/y in the
    * picture of its newest walk of the window, and refuses them after a walk without one.
    */
-  async windowSnapshot(o: { pid: number; windowId: number; maxElements: number; maxWidth: number }): Promise<WindowSnapshot> {
+  async windowSnapshot(o: { pid: number; windowId: number; maxElements: number; maxWidth: number; timeoutMs?: number }): Promise<WindowSnapshot> {
     const key = `${o.pid}:${o.windowId}`;
     // full_output: Cua 0.35+ returns only the markdown tree otherwise, without the elements we place and aim by
-    const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, max_elements: o.maxElements, max_image_dimension: o.maxWidth, full_output: true });
+    const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, max_elements: o.maxElements, max_image_dimension: o.maxWidth, full_output: true, ...(o.timeoutMs ? { timeout_ms: o.timeoutMs } : {}) });
     const st = this.structured<CuaWindowState>(r) ?? {};
     const img = r.images[0];
     if (!img) throw new Error(this.os === 'darwin' ? 'get_window_state returned no screenshot (is the window minimised or on another Space?)' : noWindowPicture(this.os, r.text));
@@ -808,8 +810,9 @@ export class CuaBackend implements ComputerBackend {
       shot: { data: img.dataBase64, mimeType: img.mimeType || 'image/png', width: geometry.shotWidth, height: geometry.shotHeight },
       geometry,
       text: clampText(`${head}\n${snap}${listed || st.tree_markdown || r.text || ''}${said ? `\nText shown: ${said}` : ''}`),
-      // (the driver gives as many elements as were asked for at most: a full count is a list that was cut short)
-      capped: (st.elements ?? []).length >= o.maxElements,
+      // (the driver says when its walk stopped short. It counts every node it walks, so a list that was cut short
+      // has fewer elements than were asked for)
+      capped: st.truncated === true || (st.elements ?? []).length >= o.maxElements,
       // a walk that gave no elements (only Cua's own tree as text) has no list to compare a later one with
       ...(listed ? { list } : {}),
     };

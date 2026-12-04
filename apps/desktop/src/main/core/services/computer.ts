@@ -38,8 +38,12 @@ export const QUIET_MS = 1500;
 const PRESSES = new Set<ComputerAction['type']>(['click', 'double_click']);
 /** How far (in the snapshot's pixels) from a labelled control a click at a point still counts as pressing it */
 const PRESS_REACH = 32;
-/** the most elements a read of a window lists: what a label is looked for in when the usual read was cut short */
-const MOST_ELEMENTS = 1500;
+/**
+ * The most elements a read of a window lists, and the longest it may take: what a label is looked for in when the
+ * usual read was cut short (a folder of hundreds of files; a read stops after a second by itself).
+ */
+const MOST_ELEMENTS = 4000;
+const MOST_ELEMENTS_MS = 8000;
 /**
  * How long one call (a step, or a whole batch) may wait for that in all. Then its step fails rather than interrupt the
  * user, and the bot hears why (the bridge gives a call 60s).
@@ -927,12 +931,12 @@ export class ComputerService {
    * read the window's list keeps its numbers: they follow their rows into this walk (see computerView.ts). It lists
    * as many elements as the longest of those reads, unless told (`maxElements`).
    */
-  private async snapshot(pid: number, windowId: number, o: { maxElements?: number; maxWidth?: number } = {}): Promise<WindowSnapshot> {
+  private async snapshot(pid: number, windowId: number, o: { maxElements?: number; maxWidth?: number; timeoutMs?: number } = {}): Promise<WindowSnapshot> {
     const key = `${pid}:${windowId}`;
     const views = [...(this.views.get(key)?.values() ?? [])];
     const maxElements = o.maxElements ?? Math.max(300, ...views.map((v) => (v.rows ? v.maxElements : 0)));
     const maxWidth = o.maxWidth ?? AGENT_DIM;
-    const read = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth });
+    const read = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth, ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}) });
     // a window that lists nothing of what it shows: the bot is told with the list, before it aims at a label
     const snap = listsNothing(read.geometry) ? { ...read, text: `${read.text}\n${NOTHING_LISTED}` } : read;
     this.windows.set(key, snap.geometry);
@@ -1074,19 +1078,17 @@ export class ComputerService {
     const sideways = d.direction === 'left' || d.direction === 'right';
     const wantN = numbered(want);
     const like = numberedLike(want);
-    /** how many elements a read lists, once the usual read was cut short without the row in it (see below) */
-    let most: number | undefined;
-    /** the window's labelled elements, and each label's place where only one of them has it */
+    /** the window is read whole from here on: its usual read was cut short without the row in it (see below) */
+    let whole = false;
+    /**
+     * The window's labelled elements, and each label's place where only one of them has it; of those, the rows
+     * numbered like the wanted one (`same`), and the ones of them that have a place of their own (`apiece`): a list
+     * that only places the rows it shows lists the others where it ends, one on the other (`piled`).
+     */
     const look = async (first = false) => {
       const at = Date.now();
       // the first: the window's newest snapshot, when nothing can have moved its elements since
-      let snap = (first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId, most ? { maxElements: most } : {});
-      // a window with more elements than a read lists (a folder of hundreds of rows): the row may be among the rest,
-      // on the picture or not, so the window is read whole from here on
-      if (!most && snap.capped && ![...snap.geometry.elements.values()].some((e) => e.label !== undefined && norm(e.label).includes(want))) {
-        most = MOST_ELEMENTS;
-        snap = await this.snapshot(pid, windowId, { maxElements: most });
-      }
+      const snap = (first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId, whole ? { maxElements: MOST_ELEMENTS, timeoutMs: MOST_ELEMENTS_MS } : {});
       const g = snap.geometry;
       // places in the window's own points, so looks taken at different picture sizes compare (`k`: points a pixel)
       const b = g.target.bounds;
@@ -1097,7 +1099,16 @@ export class ComputerService {
       const twice = new Set<string>();
       for (const r of rows) { if (places.has(r.label)) twice.add(r.label); places.set(r.label, r.at); }
       for (const l of twice) places.delete(l);
-      return { g, rows, places, size: sideways ? b.width : b.height, wide: sideways ? b.height : b.width, k: sideways ? kx : ky, kAcross: sideways ? ky : kx, kx, ky, at };
+      const same = like ? rows.flatMap((r) => { const n = like(r.label); return n === undefined ? [] : [{ n, at: r.at, across: r.across, label: r.label }]; }).sort((x, y) => x.n - y.n) : [];
+      const spot = (r: { at: number; across: number }): string => `${Math.round(r.at)}:${Math.round(r.across)}`;
+      const spots = new Map<string, Set<number>>();
+      for (const r of same) spots.set(spot(r), (spots.get(spot(r)) ?? new Set<number>()).add(r.n));
+      /** in one place with a row of another number: none of them is there (`n`: the row's own number) */
+      const piled = (r: { at: number; across: number }, n?: number): boolean => [...(spots.get(spot(r)) ?? [])].some((m) => m !== n);
+      const apiece = same.filter((r) => !piled(r, r.n));
+      // (a row in such a pile moves with the pile, not with the list: it is not one to measure a scroll by)
+      for (const r of same) if (piled(r, r.n)) places.delete(r.label);
+      return { g, rows, places, same, apiece, piled, capped: !!snap.capped, size: sideways ? b.width : b.height, wide: sideways ? b.height : b.width, k: sideways ? kx : ky, kAcross: sideways ? ky : kx, kx, ky, at };
     };
     type Seen = Awaited<ReturnType<typeof look>>;
     const find = (s: Seen) => s.rows.find((r) => r.label === want) ?? s.rows.find((r) => r.label.includes(want));
@@ -1121,6 +1132,28 @@ export class ComputerService {
     /** when the last scroll went out */
     let scrolledAt = 0;
     let still = 0;
+    /** how often the row was not listed where the rows around it say it is */
+    let missing = 0;
+    /** where the row is in a look: where the app lists it, else worked out from the numbered rows that show */
+    const placed = (s: Seen) => {
+      const { apiece, size } = s;
+      const found = find(s);
+      // (listed in a pile where its list ends: out of sight, wherever that is on the picture)
+      const row = found && !s.piled(found, wantN?.n) ? found : undefined;
+      const lo = apiece[0];
+      const hi = apiece.at(-1);
+      // the numbered rows on the picture are where they are listed. When they are evenly apart, the row's place is
+      // counted from the one nearest the middle
+      const onPicture = apiece.filter((r) => r.at >= 0 && r.at <= size);
+      const apart = onPicture.slice(1).flatMap((r, i) => (r.n === onPicture[i]!.n ? [] : [(r.at - onPicture[i]!.at) / (r.n - onPicture[i]!.n)])).sort((x, y) => x - y);
+      const pitch = apart[apart.length >> 1];
+      // (a row half out of sight is listed by the part of it that shows: most of the rows count, not every one)
+      const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.filter((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch)).length >= Math.max(2, 0.6 * apart.length);
+      const nearest = [...onPicture].sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
+      const counted = even && nearest ? nearest.at + (wantN!.n - nearest.n) * pitch : undefined;
+      const at = counted ?? (row ? row.at : found ? found.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined);
+      return { row, found, lo, at, blind: !!like && !onPicture.length };
+    };
     for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
       // a page that went the whole way: the read that says where the row is waits for the browser (see WEB_PLACES_MS)
       if (last?.far && last.web) await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
@@ -1157,28 +1190,24 @@ export class ComputerService {
         await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
         now = await look();
       }
-      const { g, rows, size } = now;
+      let its = placed(now);
+      // a window with more elements than a read lists (a folder of hundreds of files): the row is among the rest. Its
+      // numbered neighbours say where it is, and the list goes there by the usual reads. Once they say it shows, or
+      // none of them is on the picture (the part of the list that shows is among the rest too), or nothing says
+      // where the row is, the window is read whole, from here on
+      if (now.capped && !whole && !its.row && (its.blind || (!its.found && (its.at === undefined || inView(now, its.at))))) {
+        whole = true;
+        now = await look();
+        its = placed(now);
+      }
+      const { g, rows, size, same, apiece } = now;
       const shown = (at: number): boolean => inView(now, at);
-      const row = find(now);
+      const { row, lo, at } = its;
       if (row && shown(row.at)) return turn ? `"${label}" shows now.` : `"${label}" already shows.`;
       // nothing to find the row by, however far the window is scrolled
-      if (!row && listsNothing(g)) throw new Error(NOTHING_LISTED);
-      // where the row is: where the app lists it, else worked out from the numbered rows that show
-      const same = like ? rows.flatMap((r) => { const n = like(r.label); return n === undefined ? [] : [{ n, at: r.at, across: r.across }]; }).sort((x, y) => x.n - y.n) : [];
-      const lo = same[0];
-      const hi = same.at(-1);
-      // the numbered rows on the picture are where they are listed. One out of sight may be listed where its list
-      // ends, with all the others out of sight: rows that share their place with the next number are left out.
-      // When the rest are evenly apart, the row's place is counted from the one nearest the middle
-      const apiece = same.filter((r, i) => (i === 0 || Math.abs(r.at - same[i - 1]!.at) > 0.5) && (i === same.length - 1 || Math.abs(same[i + 1]!.at - r.at) > 0.5));
-      const onPicture = apiece.filter((r) => r.at >= 0 && r.at <= size);
-      const apart = onPicture.slice(1).flatMap((r, i) => (r.n === onPicture[i]!.n ? [] : [(r.at - onPicture[i]!.at) / (r.n - onPicture[i]!.n)])).sort((x, y) => x - y);
-      const pitch = apart[apart.length >> 1];
-      // (a row half out of sight is listed by the part of it that shows: most of the rows count, not every one)
-      const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.filter((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch)).length >= Math.max(2, 0.6 * apart.length);
-      const nearest = [...onPicture].sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
-      const counted = even && nearest ? nearest.at + (wantN!.n - nearest.n) * pitch : undefined;
-      const at = counted ?? (row ? row.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined);
+      if (!its.found && listsNothing(g)) throw new Error(NOTHING_LISTED);
+      // the rows around it show and it is not among them, twice: there is no such row
+      if (!its.found && at !== undefined && shown(at) && ++missing > 1) break;
       const far = at === undefined ? undefined : at - size / 2;
       const back = far === undefined ? d.direction === 'up' || d.direction === 'left' : far < 0;
       // a first short turn to measure by (a longer one when the first moved nothing)
@@ -1281,7 +1310,7 @@ export class ComputerService {
       let seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, found);
       // a window with more elements than a read lists: the label may be among the rest, so it is read whole
       if (seen.hit === undefined && seen.snap.capped) {
-        const snap = await this.snapshot(a.pid, a.windowId, { maxElements: MOST_ELEMENTS });
+        const snap = await this.snapshot(a.pid, a.windowId, { maxElements: MOST_ELEMENTS, timeoutMs: MOST_ELEMENTS_MS });
         seen = { snap, hit: found(snap) };
       }
       g = seen.snap.geometry;
