@@ -71,6 +71,21 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Let people in from Settings',
         description: 'When someone who isn’t on a bot’s list writes to it on Telegram, Slack or Discord, they wait in Settings › Channels and you get a notification. Let them in, or turn them away, with one click.',
       },
+      {
+        id: 'approval-levels',
+        title: 'Four approval levels for each bot',
+        description: 'Pick Ask, Edits, Auto or Full access for a bot, on any agent, and change it even while it works. Approvals waiting for you are answered as soon as the new level allows them.',
+      },
+      {
+        id: 'never-allowed',
+        title: 'Commands no level allows',
+        description: 'Wiping a disk, deleting your home folder or the whole disk, fork bombs and the like are refused at every level, Full access included.',
+      },
+      {
+        id: 'confirm-purchase',
+        title: 'Confirm purchase',
+        description: 'When a bot using your computer is about to press Pay, Place order, Book or the like, it waits for your Confirm purchase on your Mac, your phone or Telegram.',
+      },
     ],
   },
   {

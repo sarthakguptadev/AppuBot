@@ -35,10 +35,15 @@ export const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
  */
 export const MENU_ITEM =
   'squircle flex h-9 w-full items-center gap-2.5 rounded-control-sm px-2.5 text-start text-copy outline-none disabled:opacity-40';
+/** A row with a second line under its name (a picker's option and what it does): the menu row's shape, as tall as it needs. */
+export const MENU_ITEM_TALL = 'squircle flex w-full items-start gap-1.5 rounded-menu-row px-2.5 py-2 text-start outline-none disabled:opacity-40';
 export const MENU_ITEM_IDLE = cn('text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]', ROW_HOVER, ROW_PRESS);
 export const MENU_ITEM_DANGER = 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft';
 /** A separator between groups of a menu: the Settings cards' row hairline. */
 export const MENU_SEPARATOR = 'mx-2 my-1 h-px bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]';
+/** A menu row's icon: 16px with a 1.25px line (24-unit stroke), a touch lighter than elsewhere at that size. */
+export const MENU_ICON_SIZE = 16;
+export const MENU_ICON_STROKE = 1.875;
 
 /** A menu's items that can take focus, in order. */
 function menuItems(root: HTMLElement | null): HTMLElement[] {

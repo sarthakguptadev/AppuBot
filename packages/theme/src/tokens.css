@@ -75,6 +75,8 @@
    */
   --radius-control-sm:8px; --radius-control:10px; --radius-control-lg:12px; --radius-row:10px;
   --radius-pop:14px; --radius-card:16px; --radius-sheet:22px;
+  /* every menu, picker and popover: an 18px panel, and its rows 13px (18 less the panel's 5px inset), never pills */
+  --radius-menu:18px; --radius-menu-row:13px;
   /* type roles (sizes only, so a role drops in wherever a size was without moving a line height): a note under
      something, dense chrome, body, a chat's text, a card's title, a page's heading */
   --text-note:12px; --text-ui:13px; --text-copy:14px; --text-lead:15px; --text-title:16px; --text-heading:22px;

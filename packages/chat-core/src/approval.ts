@@ -7,7 +7,9 @@ import { rawPath } from './toolText';
 const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 /** The end of "<bot> wants to …": "run a command", "edit invoice.ts", "use your computer (click …)". */
-export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput'>): string {
+export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput' | 'purchase'>): string {
+  // a press that spends money (the purchase gate): "press “Place order”"
+  if (req.purchase) return t('shared.approval.purchase', { label: purchaseLabel(req) });
   const diff = req.content.find((c) => c.type === 'diff');
   const path = rawPath(req.rawInput) ?? (diff?.type === 'diff' ? diff.path : undefined);
   // "create invoice.ts" (`key`), or "create a file" (`key` + "File") when it names none
@@ -22,6 +24,12 @@ export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content
     case 'computer': return t('shared.approval.computer', { action: lowerFirst(req.title) });
     default: return req.title === 'Ask you' ? t('shared.approval.ask') : lowerFirst(req.title) || t('shared.approval.something');
   }
+}
+
+/** The control a purchase request would press ("Place order"): its `label`, else the request's title. */
+export function purchaseLabel(req: Pick<PermissionRequest, 'title' | 'rawInput'>): string {
+  const label = (req.rawInput as { label?: unknown } | undefined)?.label;
+  return typeof label === 'string' && label.trim() ? label.trim() : req.title;
 }
 
 /** One argument value as text (lists of plain values joined, anything else as JSON). */

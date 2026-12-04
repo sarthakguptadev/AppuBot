@@ -69,8 +69,10 @@ describe('agent profiles and permission modes', () => {
     expect(agentDisplayName(all[2]!, all)).toBe('Codex');
   });
 
-  it('shows a saved mode as the agent\'s own mode of the same kind', () => {
-    const codex = [{ id: 'agent' }, { id: 'agent-full-access' }];
+  it('shows a saved mode as the agent\'s own mode of the same level', () => {
+    const codex = [{ id: 'read-only' }, { id: 'workspace-write' }, { id: 'agent' }, { id: 'agent-full-access' }];
+    expect(shownMode(codex, 'default')).toBe('read-only');
+    expect(shownMode(codex, 'acceptEdits')).toBe('workspace-write');
     expect(shownMode(codex, 'auto')).toBe('agent');
     expect(shownMode(codex, 'bypassPermissions')).toBe('agent-full-access');
     expect(shownMode(codex, 'agent')).toBe('agent');
@@ -80,10 +82,13 @@ describe('agent profiles and permission modes', () => {
 
   it('stores modes as Claude Code ids', () => {
     expect(genericModeId('agent')).toBe('auto');
+    expect(genericModeId('read-only')).toBe('default');
+    expect(genericModeId('workspace-write')).toBe('acceptEdits');
     expect(genericModeId('agent-full-access')).toBe('bypassPermissions');
     expect(genericModeId('bypassPermissions')).toBe('bypassPermissions');
     expect(genericModeId('plan')).toBe('plan');
-    expect(permissionModeKind('agent-full-access')).toBe('bypass');
+    expect(permissionModeKind('agent-full-access')).toBe('full');
+    expect(permissionModeKind('acceptEdits')).toBe('edits');
     expect(permissionModeKind('plan')).toBeUndefined();
   });
 });
@@ -128,8 +133,10 @@ describe('modeText and effortText', () => {
   it('translates AppuBot’s own mode wording and effort levels, and keeps an agent’s own', () => {
     addTranslations({ de: TRANSLATIONS.de });
     setLocale('de');
-    expect(modeText({ id: 'bypassPermissions', name: 'Full access', description: 'Runs every action without asking, with full access to your computer' }))
-      .toEqual({ id: 'bypassPermissions', name: 'Voller Zugriff', description: 'Führt jede Aktion ohne Rückfrage aus, mit vollem Zugriff auf deinen Computer' });
+    expect(modeText({ id: 'bypassPermissions', name: 'Full access', description: 'Never asks' }))
+      .toEqual({ id: 'bypassPermissions', name: 'Voller Zugriff', description: 'Fragt nie' });
+    expect(modeText({ id: 'acceptEdits', name: 'Edits', description: 'Edits files, asks before the rest' }))
+      .toEqual({ id: 'acceptEdits', name: 'Bearbeiten', description: 'Bearbeitet Dateien, fragt beim Rest' });
     expect(modeText({ id: 'plan', name: 'Plan', description: 'Plans first' })).toEqual({ id: 'plan', name: 'Plan', description: 'Plans first' });
     expect(effortText({ id: 'medium', name: 'Medium' }).name).toBe('Mittel');
     expect(effortText({ id: 'turbo', name: 'Turbo' }).name).toBe('Turbo');

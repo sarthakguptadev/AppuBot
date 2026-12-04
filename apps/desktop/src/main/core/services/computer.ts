@@ -2,7 +2,7 @@
  * Computer use: a ComputerService that serializes actions, enforces pause, emits frames/actions,
  * on top of a pluggable backend - Cua Driver (in-process) or the Swift native helper.
  */
-import { computerUseSupported, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+import { computerUseSupported, isPurchaseLabel, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps, ImageCodec } from '../context';
 import { errMsg, Mutex, RpcError, sleep, truncate } from '../util';
 import { machineParams, t } from '../i18n';
@@ -33,6 +33,11 @@ const SETTINGS_URLS = {
  * this long, so it doesn't land in the middle of their typing or pointing.
  */
 export const QUIET_MS = 1500;
+
+/** Steps that press what they land on: the purchase gate looks at these */
+const PRESSES = new Set<ComputerAction['type']>(['click', 'double_click']);
+/** How far (in the snapshot's pixels) from a labelled control a click at a point still counts as pressing it */
+const PRESS_REACH = 32;
 /**
  * How long one call (a step, or a whole batch) may wait for that in all. Then its step fails rather than interrupt the
  * user, and the bot hears why (the bridge gives a call 60s).
@@ -732,6 +737,8 @@ export class ComputerService {
   async act(action: ComputerAction, threadId?: string, look?: Look): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
+    const refused = await this.purchaseGate([action], threadId);
+    if (refused) return { ok: false, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
@@ -743,6 +750,43 @@ export class ComputerService {
         this.setBusy(false);
       }
     });
+  }
+
+  /**
+   * The purchase gate (protocol `isPurchaseLabel`): a click on Pay, Place order, Book and the like waits for the
+   * person's "Confirm purchase" in the bot's chat, at every approval level, before the computer is taken. A step names
+   * its control by label or element, or by a point, which is read as the labelled control within reach of it in the
+   * window's last snapshot (the one the bot aimed with). Returns what the bot is told when the person says no.
+   */
+  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined): Promise<string | undefined> {
+    let at: { pid: number; windowId: number } | undefined;
+    for (const s of steps) {
+      if (s.pid !== undefined && s.windowId !== undefined) at = { pid: s.pid, windowId: s.windowId };
+      const label = PRESSES.has(s.type) ? this.pressedLabel(s, at) : undefined;
+      if (!label || !isPurchaseLabel(label)) continue;
+      if (threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
+      return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
+    }
+    return undefined;
+  }
+
+  /** The label of the control a click lands on, as far as the window's last snapshot tells. */
+  private pressedLabel(a: ComputerAction, at: { pid: number; windowId: number } | undefined): string | undefined {
+    const g = at ? this.windows.get(`${at.pid}:${at.windowId}`) : undefined;
+    if (a.label !== undefined) {
+      const hit = g ? findLabel(g, a.label, process.platform) : null;
+      return (hit && g?.elements.get(hit.token)?.label) || a.label;
+    }
+    if (!g) return undefined;
+    if (a.element !== undefined) return (g.elements.get(a.element) ?? g.elements.get(`${g.snapshotId ?? ''}:${a.element}`))?.label;
+    if (a.x === undefined || a.y === undefined) return undefined;
+    let best: { label: string; d: number } | undefined;
+    for (const e of g.elements.values()) {
+      if (!e.label) continue;
+      const d = Math.hypot(e.px.x - a.x, e.px.y - a.y);
+      if (d <= PRESS_REACH && (!best || d < best.d)) best = { label: e.label, d };
+    }
+    return best?.label;
   }
 
   /**
@@ -802,6 +846,8 @@ export class ComputerService {
   async batch(steps: ComputerAction[], look: Look, threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
+    const refused = await this.purchaseGate(steps, threadId);
+    if (refused) return { ok: false, done: 0, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);

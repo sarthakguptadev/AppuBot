@@ -688,6 +688,12 @@ export const PermissionRequestSchema = z.object({
   createdAt: Timestamp,
   resolvedAt: Timestamp.optional(),
   selectedOptionId: z.string().optional(),
+  /**
+   * A press that spends the person's money (Pay, Place order, Book…) during computer use: its allow option is
+   * "Confirm purchase", shown as such. Absent from a computer from before, and ignored by clients from before, which
+   * show the option as an ordinary allow.
+   */
+  purchase: z.boolean().optional(),
 });
 export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
 

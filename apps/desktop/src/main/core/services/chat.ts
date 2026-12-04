@@ -12,8 +12,10 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -27,7 +29,7 @@ import { errMsg, RpcError, notFound, type Logger } from '../util';
 import { t } from '../i18n';
 import { agentKind } from './analytics';
 import { readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderCleanupPrompt, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
-import { buildBridgeServer } from './bridgeEnv';
+import { buildBridgeServer, defaultBridgeLauncher, floorHookCommand } from './bridgeEnv';
 import { actsInAccounts, isOwnTool, isSetupTool, pickAllowOnce, pickReject } from './policy';
 import { inputCard } from './agentInput';
 import { autoTitle, isDefaultTitle } from './threads';
@@ -95,6 +97,8 @@ export function backupCarryNote(from: string, done: string): string {
 
 interface ThreadRun {
   threadId: string;
+  /** tool calls the floor refused this turn (by id): each is told once, and never stops the turn twice */
+  floorRefused?: Set<string>;
   sessionId?: string;
   agentToken?: string;
   /** whether the bridge offered the apps tools when the session started ('apps'; '' without them) */
@@ -147,7 +151,12 @@ interface ThreadRun {
   termThrottle: Map<string, { last: number; timer: ReturnType<typeof setTimeout> | null; msg: Message; idx: number }>;
 }
 
-interface PendingPermission { req: PermissionRequest; resolve: (optionId: string | null) => void }
+interface PendingPermission {
+  req: PermissionRequest;
+  resolve: (optionId: string | null) => void;
+  /** the AppuBot bridge tool it is for, if any (`PermissionAsk.bridgeTool`): a level's answer depends on it */
+  bridgeTool?: string;
+}
 
 export interface TurnCompleted { threadId: string; message: Message; via: Via; status: 'complete' | 'cancelled' | 'error' }
 
@@ -167,6 +176,24 @@ const CLIENT_SEND_TTL_MS = 24 * 60 * 60_000;
 const CLIENT_SEND_MAX = 500;
 /** What Approve for me lets an agent on AppuBot's approvals do without asking: looking, never changing. */
 const APPROVED_KINDS: ReadonlySet<string> = new Set(['read', 'search', 'think']);
+/** File changes: Edits lets them through, and Auto on an agent on AppuBot's own approvals */
+const EDIT_KINDS: ReadonlySet<string> = new Set(['edit', 'move']);
+
+/**
+ * Whether `level` answers yes to an action without asking. On an agent on AppuBot's own approvals (`generic`) every
+ * action reaches AppuBot: Ask lets reads, searches and thinking through; Edits file edits too; Auto AppuBot's own
+ * tools too, but not running app tools (`actsInAccounts`), and deleting files; Full access everything. Claude Code
+ * and Codex ask only what their own mode asks: there a level answers only once the person moves it mid-turn (a file
+ * edit at Edits or above, anything at Full access).
+ */
+export function levelAllows(level: ApprovalLevel, kind: string, bridgeTool: string | undefined, generic: boolean): boolean {
+  if (level === 'full') return true;
+  if (!generic) return levelAtLeast(level, 'edits') && EDIT_KINDS.has(kind);
+  if (APPROVED_KINDS.has(kind)) return true;
+  if (levelAtLeast(level, 'edits') && EDIT_KINDS.has(kind)) return true;
+  if (level !== 'auto') return false;
+  return kind === 'delete' || (!!bridgeTool && !actsInAccounts(bridgeTool));
+}
 /** A hidden "what to remember?" turn is given up after this long. */
 const HIDDEN_TURN_MS = 120_000;
 /** A thread quiet this long has its idle agent asked what to remember (`CoreDeps.memoryIdleSaveMs` in tests)... */
@@ -1252,6 +1279,8 @@ export class ChatService {
       providerId: thread.providerId,
       cwd: thread.cwd || bot.workspace,
       mcpServers: [mcp],
+      // AppuBot's floor before each of Claude Code's shell commands, at every mode (`floorHook.ts` in the bridge)
+      floorHook: floorHookCommand(this.ctx.deps.bridgeLauncher ?? defaultBridgeLauncher(), this.ctx.paths.bridgePath),
       env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,
@@ -1336,7 +1365,7 @@ export class ChatService {
       ...(info.fastAvailable ? { fast: info.fastEnabled } : {}),
     }, false);
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
-    this.bypassIfNoAuto(thread.id, info.id, info.currentModeId);
+    this.bypassIfNoAuto(thread.id, info.id, info.currentModeId, thread.modeId);
     return info.id;
   }
 
@@ -1399,13 +1428,14 @@ export class ChatService {
   }
 
   /**
-   * Permissions are Auto or Bypass only. Claude Code's adapter puts a session whose model can't do Auto on Accept edits
-   * instead (AppuBot never offers that mode, so seeing it means that fallback): the chat goes to Bypass, and Auto
+   * Claude Code's adapter puts a session whose model can't do Auto on Accept edits instead (seen after asking for Auto,
+   * that is the fallback, not the Edits level): the chat goes to Bypass, and Auto
    * leaves its picker (the bot keeps Auto, for chats on a model that has it).
    */
-  private bypassIfNoAuto(threadId: string, sessionId: string, currentModeId: string | undefined): void {
+  private bypassIfNoAuto(threadId: string, sessionId: string, currentModeId: string | undefined, wanted: string | undefined): void {
     const t = this.ctx.s.threads.get(threadId);
-    if (!t || currentModeId !== 'acceptEdits' || providerBase(t.providerId) !== 'claude-code') return;
+    // Edits is a level of its own: only Auto landing on it means the fallback
+    if (!t || wanted !== 'auto' || currentModeId !== 'acceptEdits' || providerBase(t.providerId) !== 'claude-code') return;
     this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; running it in Bypass permissions`);
     this.ctx.s.threads.update(threadId, { modeId: 'bypassPermissions', modes: t.modes.filter((m) => m.id !== 'auto') });
     void this.ctx.runtime.setMode(sessionId, 'bypassPermissions').catch((e) => this.ctx.log.warn(`switching ${threadId} to Bypass permissions failed`, errMsg(e)));
@@ -1564,7 +1594,7 @@ export class ChatService {
         return;
       case 'mode_changed':
         threads.update(threadId, { modeId: op.modeId }, false);
-        this.bypassIfNoAuto(threadId, sessionId, op.modeId);
+        this.bypassIfNoAuto(threadId, sessionId, op.modeId, thread.modeId);
         return;
       case 'title':
         if (op.title.trim() && !thread.memoryTurns) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
@@ -1612,6 +1642,7 @@ export class ChatService {
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
       threads.touchMessage(threadId);
+      this.backstopFloor(threadId, part);
       if (part.type === 'tool_call' && msg === run.agentMsg) this.armOpeningNote(run, msg, idx);
     } else if (op.op === 'terminal_output') {
       const owner = [run.agentMsg, ...(run.earlier ?? []).map((e) => e.msg)].find((m) => hasTerminal(m, op.terminalId)) ?? run.agentMsg;
@@ -2090,7 +2121,9 @@ export class ChatService {
     if (sid) {
       try {
         const info = await this.ctx.runtime.setMode(sid, modeId);
-        return this.ctx.s.threads.update(threadId, { modeId: info.currentModeId ?? modeId, modes: info.modes.length ? info.modes : this.ctx.s.threads.require(threadId).modes });
+        const updated = this.ctx.s.threads.update(threadId, { modeId: info.currentModeId ?? modeId, modes: info.modes.length ? info.modes : this.ctx.s.threads.require(threadId).modes });
+        this.answerByLevel(threadId);
+        return updated;
       } catch (e) { return this.keepForRestart(threadId, 'mode', e, { modeId }); }
     }
     return this.ctx.s.threads.update(threadId, { modeId });
@@ -2253,29 +2286,105 @@ export class ChatService {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
-    // An agent with no Auto or Bypass mode of its own (Cursor, the ACP registry's) is on AppuBot's approvals: Full
-    // access says yes to everything; Approve for me to reads, searches and AppuBot's own tools (the bot was given
-    // those, but running app tools acts in the user's accounts), and asks you about the rest
-    if (!hasPermissionModes(thread.providerId) && (thread.modeId !== 'auto' || (ask.bridgeTool && !actsInAccounts(ask.bridgeTool)) || APPROVED_KINDS.has(ask.kind))) {
+    // the floor: a few commands no level allows, Full access included
+    const floor = this.floorOf(ask.rawInput);
+    if (floor) {
+      this.refuseFloor(thread, bot.name, floor, ask.toolCallId);
+      return Promise.resolve(pickReject(ask.options) ?? null);
+    }
+    // An agent with no permission levels of its own (Cursor, the ACP registry's) is on AppuBot's approvals: its level
+    // answers (`levelAllows`), and what it doesn't let through waits for you
+    if (!hasPermissionModes(thread.providerId) && levelAllows(approvalLevel(thread.modeId) ?? 'full', ask.kind, ask.bridgeTool, true)) {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
-    // No approval rules of AppuBot's own: the agent's permission mode (Auto or Bypass permissions)
-    // decides what it asks about, and whatever it asks waits for you, like in its own CLI.
+    // Claude Code's and Codex's own mode decides what they ask about, and whatever they ask waits for you, like in
+    // their own CLI.
     const kind = ToolKind.safeParse(ask.kind).success ? (ask.kind as PermissionRequest['kind']) : 'other';
     const req: PermissionRequest = {
       id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: ask.title || t('main.chat.toolCall'), kind,
       content: ask.content ?? [], rawInput: ask.rawInput, options: ask.options, createdAt: Date.now(),
     };
+    return this.waitForAnswer(req, bot, ask.bridgeTool);
+  }
+
+  /** An approval card on every client (and Telegram, for a turn it started), answered by the person; no timeout. */
+  private waitForAnswer(req: PermissionRequest, bot: Bot, bridgeTool?: string): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
-      this.pending.set(req.id, { req, resolve });
-      this.ctx.s.threads.update(thread.id, { status: 'waiting' });
+      this.pending.set(req.id, { req, resolve, ...(bridgeTool ? { bridgeTool } : {}) });
+      this.ctx.s.threads.update(req.threadId, { status: 'waiting' });
       this.ctx.bus.emit('permission.requested', structuredClone(req));
       this.ctx.s.notifications.notify({
-        title: t('notify.chat.approval', { title: req.title }), body: bot.name, threadId: thread.id, level: 'warning', kind: 'approval',
+        title: t('notify.chat.approval', { title: req.title }), body: bot.name, threadId: req.threadId, level: 'warning', kind: 'approval',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: t('notify.chat.approval', { title: req.title }) },
       });
     });
+  }
+
+  /**
+   * The purchase gate: a bot about to press a control that spends money (Pay, Place order, Book…, protocol
+   * `isPurchaseLabel`) during computer use waits for the person's "Confirm purchase", at every approval level. True
+   * once they confirm; false when they don't, the turn ends, or the thread is gone.
+   */
+  async confirmPurchase(threadId: string, label: string): Promise<boolean> {
+    const thread = this.ctx.s.threads.get(threadId);
+    const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
+    if (!thread || !bot || !this.runs.get(threadId)?.inflight) return false;
+    const req: PermissionRequest = {
+      id: newId('perm'), threadId, botId: bot.id, title: label, kind: 'computer', content: [], rawInput: { label }, createdAt: Date.now(), purchase: true,
+      options: [{ optionId: 'confirm', name: t('shared.approval.confirmPurchase'), kind: 'allow_once' }, { optionId: 'cancel', name: t('telegram.approval.deny'), kind: 'reject_once' }],
+    };
+    return (await this.waitForAnswer(req, bot)) === 'confirm';
+  }
+
+  /** Why a tool call's command is one no level allows (protocol `neverAllowed`), if it is. */
+  private floorOf(rawInput: unknown): string | undefined {
+    const command = commandOfInput(rawInput);
+    const reason = command ? neverAllowed(command, homedir()) : undefined;
+    return reason ? FLOOR_TEXT[reason] : undefined;
+  }
+
+  /** A command the floor refused: the person hears of it once per tool call. */
+  private refuseFloor(thread: Thread, botName: string, why: string, toolCallId: string | undefined): void {
+    const run = this.runs.get(thread.id);
+    if (run && toolCallId) {
+      if (run.floorRefused?.has(toolCallId)) return;
+      (run.floorRefused ??= new Set()).add(toolCallId);
+    }
+    this.ctx.log.warn(`thread ${thread.id}: refused a command that ${why}`);
+    this.ctx.s.notifications.notify({ title: t('notify.chat.blocked'), body: botName, threadId: thread.id, level: 'warning', kind: 'approval' });
+  }
+
+  /**
+   * A command no level allows, seen as the agent starts it without having asked (Codex on Auto or Full access, an
+   * agent whose own settings let it run commands): the turn stops before it can do more. Claude Code's commands meet
+   * the floor in its own hook first, which tells it why, so its turn goes on.
+   */
+  private backstopFloor(threadId: string, part: Part): void {
+    if (part.type !== 'tool_call' || part.kind !== 'execute' || part.status === 'completed' || part.status === 'failed') return;
+    const thread = this.ctx.s.threads.get(threadId);
+    const run = this.runs.get(threadId);
+    if (!thread || !run || providerBase(thread.providerId) === 'claude-code' || run.floorRefused?.has(part.toolCallId)) return;
+    const why = this.floorOf(part.rawInput);
+    if (!why) return;
+    this.refuseFloor(thread, this.ctx.s.bots.get(thread.botId)?.name ?? '', why, part.toolCallId);
+    this.interrupt(run);
+  }
+
+  /**
+   * The level moved while approvals wait (`setMode` mid-turn): what the new level lets through is answered at once,
+   * the rest keeps waiting. A purchase always waits for the person.
+   */
+  private answerByLevel(threadId: string): void {
+    const thread = this.ctx.s.threads.get(threadId);
+    const level = approvalLevel(thread?.modeId);
+    if (!thread || !level) return;
+    const generic = !hasPermissionModes(thread.providerId);
+    for (const [id, p] of [...this.pending]) {
+      if (p.req.threadId !== threadId || p.req.purchase || !levelAllows(level, p.req.kind, p.bridgeTool, generic)) continue;
+      const allow = pickAllowOnce(p.req.options);
+      if (allow) this.resolvePermission(id, allow, 'level');
+    }
   }
 
   respondPermission(id: string, optionId: string, by?: string): { ok: true } {

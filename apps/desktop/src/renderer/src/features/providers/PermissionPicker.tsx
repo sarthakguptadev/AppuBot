@@ -1,39 +1,27 @@
 /**
- * The permission mode as a menu: a row per option with its icon, title and a two-line description, the
- * current one in the accent with a ✓. AppuBot offers only Auto ("Approve for me") and Bypass ("Full access"); their
- * names and descriptions are the agent runtime's (`PROVIDER_MODES`, through the modes a session or
- * `providers.choices` reports), only the icons are chosen here. Used by the composer (the running thread), the bot
- * editor and Settings' default.
+ * The approval level as a menu: the shared two-line menu row per level (its icon, title and a short line), the
+ * current one with a ✓. AppuBot offers four (Ask, Edits, Auto, Full access); their names and lines are the agent runtime's
+ * (`PROVIDER_MODES`, through the modes a session or `providers.choices` reports), only the icons are chosen here.
+ * Used by the composer (the running thread, changeable mid-turn), the bot editor and Settings' default.
  */
 import { useRef, useState, type KeyboardEvent } from 'react';
-import type { SessionMode } from '@appubot/protocol';
-import { modeText } from '@appubot/chat-core';
-import { Check, ChevronDown, ShieldAlert, ShieldCheck, type IconComponent } from '../../components/ui/icons';
-import { Icon, Popover, ROW_HOVER, ROW_PRESS, cn } from '../../components/ui';
+import type { ApprovalLevel, SessionMode } from '@appubot/protocol';
+import { genericModeId, modeText, permissionModeKind, shownMode } from '@appubot/chat-core';
+import { Check, ChevronDown, Pencil, ShieldQuestion, Sparkles, Zap, type IconComponent } from '../../components/ui/icons';
+import { Icon, MENU_ICON_SIZE, MENU_ICON_STROKE, MENU_ITEM_IDLE, MENU_ITEM_TALL, Popover, cn } from '../../components/ui';
 import { CHROME_TRIGGER, FIELD_TRIGGER } from './ModelPicker';
 import { useChoices } from './useChoices';
 import { t, useT } from '../../lib/i18n';
 
-/** Each agent's Auto and Bypass ids (Settings' default is stored as Claude Code's: `auto`, `bypassPermissions`). */
-const MODE_KIND: Record<string, 'auto' | 'bypass'> = { auto: 'auto', agent: 'auto', bypassPermissions: 'bypass', 'agent-full-access': 'bypass' };
-const KIND_ICON: Record<'auto' | 'bypass', IconComponent> = { auto: ShieldCheck, bypass: ShieldAlert };
-const GENERIC_ID: Record<string, string> = { auto: 'auto', bypass: 'bypassPermissions' };
+const LEVEL_ICON: Record<ApprovalLevel, IconComponent> = { ask: ShieldQuestion, edits: Pencil, auto: Sparkles, full: Zap };
 /** before the agent has said which modes it has */
-const KIND_FALLBACK: Record<'auto' | 'bypass', string> = { auto: 'agents.mode.auto', bypass: 'agents.mode.bypass' };
+const LEVEL_FALLBACK = { ask: 'shared.mode.ask', edits: 'shared.mode.edits', auto: 'shared.mode.auto', full: 'shared.mode.bypass' } as const;
 
-const iconOf = (id: string): IconComponent => KIND_ICON[MODE_KIND[id] ?? 'auto'];
+const iconOf = (id: string): IconComponent => LEVEL_ICON[permissionModeKind(id) ?? 'auto'];
 
-/** A mode as AppuBot's own choice, stored as Claude Code's id (`auto`, `bypassPermissions`); '' when it is neither. */
+/** A mode as AppuBot's own level, stored as Claude Code's id (`default`, `acceptEdits`, `auto`, `bypassPermissions`); '' when it is none. */
 export function genericMode(id: string): string {
-  const kind = MODE_KIND[id];
-  return kind ? GENERIC_ID[kind]! : '';
-}
-
-/** `value` as one of `modes`: itself, else the mode of the same kind (Claude Code's `auto` is Codex's `agent`). */
-export function shownMode(modes: readonly SessionMode[], value: string): string {
-  if (modes.some((m) => m.id === value)) return value;
-  const kind = MODE_KIND[value];
-  return (kind && modes.find((m) => MODE_KIND[m.id] === kind)?.id) || value;
+  return permissionModeKind(id) ? genericModeId(id) : '';
 }
 
 export function PermissionPicker({ providerId, value, onChange, modes: own, generic, variant = 'field', side = 'bottom', align = 'start', label = t('bots.panel.permissions'), className }: {
@@ -42,7 +30,7 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
   onChange: (modeId: string) => void;
   /** the thread's own modes (the composer); otherwise read with `useChoices` */
   modes?: SessionMode[];
-  /** store the pick as Claude Code's id (`auto`, `bypassPermissions`), as Settings' default is */
+  /** store the pick as Claude Code's id (`default`, `acceptEdits`, `auto`, `bypassPermissions`), as Settings' default is */
   generic?: boolean;
   variant?: 'chrome' | 'field';
   side?: 'top' | 'bottom';
@@ -59,9 +47,9 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
 
   const shown = shownMode(modes, value);
   const current = modes.find((m) => m.id === shown);
-  const kind = MODE_KIND[shown];
-  // while the agent's own list is read, a known kind already has its name: the label doesn't change under the pointer
-  const name = current?.name ?? (kind ? tr(KIND_FALLBACK[kind]) : read.loading && !own ? tr('groups.loading') : value || tr('agents.mode.default'));
+  const kind = permissionModeKind(shown);
+  // while the agent's own list is read, a known level already has its name: the label doesn't change under the pointer
+  const name = current?.name ?? (kind ? tr(LEVEL_FALLBACK[kind]) : read.loading && !own ? tr('groups.loading') : value || tr('agents.mode.default'));
   const pickable = modes.length > 1 || (modes.length === 1 && !current);
 
   const content = (
@@ -94,14 +82,14 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className={variant === 'chrome' ? cn(CHROME_TRIGGER, kind === 'bypass' && 'text-accent hover:text-accent aria-expanded:text-accent') : FIELD_TRIGGER}
+          className={variant === 'chrome' ? cn(CHROME_TRIGGER, kind === 'full' && 'text-accent hover:text-accent aria-expanded:text-accent') : FIELD_TRIGGER}
         >
           {content}
           <Icon icon={ChevronDown} size={variant === 'chrome' ? 12 : 14} className={cn('shrink-0 text-muted', variant === 'chrome' ? 'opacity-70' : 'ms-auto')} />
         </button>
       </span>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side={side} align={align} label={label} className="squircle w-[300px] rounded-card">
-        <div ref={panel} role="menu" aria-label={label} onKeyDown={onKey} className="flex flex-col gap-0.5 p-1.5">
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side={side} align={align} label={label} className="squircle w-[300px] rounded-menu">
+        <div ref={panel} role="menu" aria-label={label} onKeyDown={onKey} className="flex flex-col gap-0.5 p-[5px]">
           {modes.map((m, i) => {
             const on = m.id === shown;
             return (
@@ -111,18 +99,15 @@ export function PermissionPicker({ providerId, value, onChange, modes: own, gene
                 role="menuitemradio"
                 aria-checked={on}
                 autoFocus={on || (!current && i === 0)}
-                onClick={() => { setOpen(false); if (!on) onChange(generic ? GENERIC_ID[MODE_KIND[m.id] ?? ''] ?? m.id : m.id); }}
-                className={cn(
-                  'squircle flex w-full items-start gap-2.5 rounded-control px-2.5 py-2.5 text-start outline-none',
-                  on ? 'bg-accent-soft' : cn(ROW_HOVER, ROW_PRESS, 'focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]'),
-                )}
+                onClick={() => { setOpen(false); if (!on) onChange(generic ? genericModeId(m.id) : m.id); }}
+                className={cn(MENU_ITEM_TALL, MENU_ITEM_IDLE)}
               >
-                <Icon icon={iconOf(m.id)} size={16} className={cn('mt-px shrink-0', on ? 'text-accent' : 'text-fg-2')} />
+                <Icon icon={iconOf(m.id)} size={MENU_ICON_SIZE} strokeWidth={MENU_ICON_STROKE} className="mt-0.5 text-muted" />
                 <span className="min-w-0 flex-1">
-                  <span className={cn('block text-copy font-medium', on ? 'text-accent' : 'text-fg')}>{m.name}</span>
-                  {m.description ? <span className={cn('mt-0.5 line-clamp-2 block text-note leading-snug', on ? 'text-accent/80' : 'text-muted')}>{m.description}</span> : null}
+                  <span className="block truncate text-copy">{m.name}</span>
+                  {m.description ? <span className="block truncate text-note text-muted">{m.description}</span> : null}
                 </span>
-                {on ? <Icon icon={Check} size={14} className="mt-0.5 shrink-0 text-accent" /> : <span className="size-3.5 shrink-0" />}
+                {on ? <Icon icon={Check} size={14} className="mt-[3px] -me-0.5 text-fg" /> : null}
               </button>
             );
           })}

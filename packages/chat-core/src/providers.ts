@@ -5,7 +5,7 @@
  * Marks: Claude's starburst keeps Anthropic's clay; the others are monochrome and drawn in the text colour, so they
  * flip with the theme. Paths from Synara's Icons.tsx (MIT) and Simple Icons (CC0).
  */
-import { FREE_MODELS_ACCOUNT, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, providerBase, type Provider } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, LEVEL_MODE_ID, PROMO_AGENT_NAME, PROMO_PROFILE_NAME, approvalLevel, providerBase, type ApprovalLevel, type Provider } from '@appubot/protocol';
 import { en, t, type MessageKey } from './i18n';
 
 export interface ProviderMarkPath {
@@ -132,34 +132,32 @@ export function agentDisplayName(a: AgentLike, all: readonly AgentLike[]): strin
 /* ---------- permission modes ---------- */
 
 /**
- * AppuBot offers each permission-level agent's Auto ("Approve for me") and Bypass ("Full access") only. Their ids per
- * agent: Claude Code's `auto`/`bypassPermissions`, Codex's `agent`/`agent-full-access`. Settings' default is stored as
- * Claude Code's.
+ * AppuBot offers four approval levels on every agent (protocol `APPROVAL_LEVELS`): Ask, Edits, Auto and Full access.
+ * Claude Code's ids are `default`/`acceptEdits`/`auto`/`bypassPermissions`, Codex's
+ * `read-only`/`workspace-write`/`agent`/`agent-full-access`; Settings' default is stored as Claude Code's.
  */
-const MODE_KIND: Readonly<Record<string, 'auto' | 'bypass'>> = { auto: 'auto', agent: 'auto', bypassPermissions: 'bypass', 'agent-full-access': 'bypass' };
-const GENERIC_MODE: Readonly<Record<'auto' | 'bypass', string>> = { auto: 'auto', bypass: 'bypassPermissions' };
 
-/** Whether a mode id is an Auto or a Bypass mode (undefined for any other). */
-export function permissionModeKind(id: string): 'auto' | 'bypass' | undefined {
-  return MODE_KIND[id];
+/** The level a mode id stands for (undefined for any other id). */
+export function permissionModeKind(id: string): ApprovalLevel | undefined {
+  return approvalLevel(id);
 }
 
-/** `value` as one of `modes`: itself, else that agent's mode of the same kind (Claude Code's `auto` is Codex's `agent`). */
+/** `value` as one of `modes`: itself, else that agent's mode of the same level (Claude Code's `auto` is Codex's `agent`). */
 export function shownMode(modes: readonly { id: string }[], value: string): string {
   if (modes.some((m) => m.id === value)) return value;
-  const kind = MODE_KIND[value];
-  return (kind && modes.find((m) => MODE_KIND[m.id] === kind)?.id) || value;
+  const level = approvalLevel(value);
+  return (level && modes.find((m) => approvalLevel(m.id) === level)?.id) || value;
 }
 
 /** A mode as Claude Code's id (how Settings' `defaultModeId` is stored); other ids unchanged. */
 export function genericModeId(id: string): string {
-  const kind = MODE_KIND[id];
-  return kind ? GENERIC_MODE[kind] : id;
+  const level = approvalLevel(id);
+  return level ? LEVEL_MODE_ID[level] : id;
 }
 
-/** AppuBot's own names and lines for the modes it offers (agent-runtime's `APPROVAL_MODES` and `PROVIDER_MODES`), by their English. */
+/** AppuBot's own names and lines for the levels it offers (agent-runtime's `APPROVAL_MODES` and `PROVIDER_MODES`), by their English. */
 const MODE_TEXT: ReadonlyMap<string, MessageKey> = new Map(
-  (['shared.mode.auto', 'shared.mode.bypass', 'shared.mode.approvalDesc', 'shared.mode.claudeAutoDesc', 'shared.mode.codexAutoDesc', 'shared.mode.bypassDesc'] as const).map((k) => [en[k], k]),
+  (['shared.mode.ask', 'shared.mode.edits', 'shared.mode.auto', 'shared.mode.bypass', 'shared.mode.askDesc', 'shared.mode.editsDesc', 'shared.mode.autoDesc', 'shared.mode.approvalDesc', 'shared.mode.bypassDesc'] as const).map((k) => [en[k], k]),
 );
 
 /** A permission mode in the app's language: AppuBot's own name and description translated, an agent's own kept as it is. */

@@ -21,7 +21,7 @@ export const ModePicker = memo(function ModePicker({ thread: reported, variant =
   useT();
   const thread = useThreadChoices(reported);
   const modes = thread?.modes ?? [];
-  // Approve for me and Full access: the agent's own (Claude Code, Codex) or AppuBot's (every other agent)
+  // the approval levels: the agent's own (Claude Code, Codex) or AppuBot's (every other agent); changeable mid-turn
   if (!thread || modes.length < 2) return null;
   return (
     <PermissionPicker

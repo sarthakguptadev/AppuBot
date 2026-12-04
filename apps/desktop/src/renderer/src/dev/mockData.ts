@@ -30,6 +30,8 @@ export interface MockOptions {
   /** `?bot=bot_ledger` opens another bot than Appu */
   bot?: string;
   approval: boolean;
+  /** `?approval=purchase`: the waiting approval is the purchase gate's ("Place your order") */
+  purchase: boolean;
   /** `?working=1`: Appu is mid-turn in its main thread, on a tool step (the working row's status line) */
   working: boolean;
   /** `?forms=1`: Appu's main thread ends with a form card and a Vault card waiting to be filled in */
@@ -123,6 +125,7 @@ export function readOptions(): MockOptions {
     page: q.get('page') === 'apps' ? 'apps' : q.get('page') === 'connected' ? 'connected' : undefined,
     bot: q.get('bot') ?? undefined,
     approval: q.get('approval') !== '0' && q.get('working') !== '1',
+    purchase: q.get('approval') === 'purchase',
     working: q.get('working') === '1',
     forms: q.get('forms') === '1',
     groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
@@ -426,7 +429,14 @@ export const seedMemory: Record<string, string> = {
   [IDS.ledger]: '# Memory\n\n- Financial year runs April → March.\n- GST returns (GSTR-1) are due on the 11th.\n',
 };
 
-export function permissionRequest(): PermissionRequest {
+export function permissionRequest(purchase = false): PermissionRequest {
+  if (purchase) {
+    return {
+      id: IDS.permission, threadId: IDS.main, botId: IDS.appu, title: 'Place your order', kind: 'computer', content: [], rawInput: { label: 'Place your order' }, purchase: true,
+      options: [{ optionId: 'confirm', name: 'Confirm purchase', kind: 'allow_once' }, { optionId: 'cancel', name: 'Deny', kind: 'reject_once' }],
+      createdAt: ago(20_000),
+    };
+  }
   const command = 'rm -rf build && npm run build';
   return {
     id: IDS.permission, threadId: IDS.main, botId: IDS.appu, toolCallId: IDS.permissionToolCall,
@@ -559,7 +569,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : { ...b })),
       threads,
       providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
-      pendingPermissions: opts.approval ? [permissionRequest()] : [],
+      pendingPermissions: opts.approval ? [permissionRequest(opts.purchase)] : [],
       computer,
       settings,
       system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },

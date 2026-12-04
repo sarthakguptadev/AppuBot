@@ -336,7 +336,7 @@ export const botTools = {
       model_id: z.string().optional().describe('One of the model ids get_bot lists for that bot'),
       effort: z.string().optional().describe('One of the reasoning efforts get_bot lists (e.g. low, medium, high)'),
       fast: z.boolean().optional().describe('Fast mode: faster replies, on models that offer it (get_bot\'s fastAvailable; Claude Code only)'),
-      mode_id: z.string().optional().describe('One of the permission modes get_bot lists (e.g. default = ask permissions, auto, bypassPermissions)'),
+      mode_id: z.string().optional().describe('One of the approval levels get_bot lists (Claude Code\'s: default = Ask, acceptEdits = Edits, auto = Auto, bypassPermissions = Full access). Raising it waits for the user\'s Allow'),
       computer_use: z.boolean().optional().describe(`Let the bot use the ${MACHINE}'s apps (screen, mouse, keyboard)`),
       apps_on: z.array(z.string()).optional().describe('App slugs (from get_bot\'s apps) to let the bot use'),
       apps_off: z.array(z.string()).optional().describe('App slugs to stop the bot using'),

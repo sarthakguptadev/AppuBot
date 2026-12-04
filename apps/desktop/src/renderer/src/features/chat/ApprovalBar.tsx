@@ -4,7 +4,7 @@
 import { motion } from 'motion/react';
 import type { PermissionRequest } from '@appubot/protocol';
 import { argumentRows, rawCommand, rawPath, wantsTo } from '@appubot/chat-core';
-import { ShieldQuestion } from '../../components/ui/icons';
+import { CreditCard, ShieldQuestion } from '../../components/ui/icons';
 import { Button, Icon, Kbd, cn, isDialogOpen } from '../../components/ui';
 import { optimisticCall } from '../../lib/optimistic';
 import { useHotkey } from '../../lib/hooks';
@@ -62,18 +62,18 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
       className="chat-approval squircle mb-1 w-full rounded-t-card rounded-b-md border border-b-transparent border-[color:var(--ab-surface-border)] bg-[var(--ab-composer)] px-4 pt-3 pb-2.5"
     >
       <div className="flex min-w-0 items-center gap-2 text-ui">
-        <Icon icon={ShieldQuestion} size={15} className="text-muted" />
+        <Icon icon={req.purchase ? CreditCard : ShieldQuestion} size={15} className="text-muted" />
         <p className="min-w-0 flex-1 truncate text-fg-2"><Trans k="chat.approval.wantsTo" params={{ name: <span className="font-medium text-fg">{botName}</span>, action: wantsTo(req) }} /></p>
         {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">{t('chat.approval.position', { count: requests.length })}</span> : null}
       </div>
-      <div className="mt-2"><Preview req={req} /></div>
+      {req.purchase ? null : <div className="mt-2"><Preview req={req} /></div>}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {allowOnce ? (
           <Button size="sm" variant="primary" onClick={() => void respond(allowOnce.optionId)}>
-            {t('chat.approval.allowOnce')}<Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
+            {req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce')}<Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
           </Button>
         ) : null}
-        {allowAlways ? (
+        {allowAlways && !req.purchase ? (
           <Button size="sm" variant="secondary" onClick={() => void respond(allowAlways.optionId)}>{t('chat.approval.alwaysAllow')}</Button>
         ) : null}
         {reject ? (

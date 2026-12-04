@@ -423,7 +423,7 @@ export class AgentSession {
       const mcpServers = toAcpMcpServers(this.opts.mcpServers ?? [], init.agentCapabilities?.mcpCapabilities, (msg) => this.hooks.log('warn', `[${this.spec.id}] ${msg}`));
 
       // what this agent's sessions start with beyond plain ACP (Claude Code: its model catalog)
-      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings);
+      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings, this.opts.floorHook);
       const meta = sessionMeta ? { _meta: sessionMeta } : {};
       let modes: SessionModeState | null | undefined;
       let configOptions: SessionConfigOption[] | null | undefined;
@@ -1080,9 +1080,9 @@ export class AgentSession {
     this.tellConfigWaiters();
   }
 
-  /** The agent's own mode for the user's choice (`agentModeFor`): its no-questions mode for Full access, and back. */
+  /** The agent's own mode for the user's level (`agentModeFor`): always one that asks, so AppuBot sees every action. */
   private async applyApproval(): Promise<void> {
-    const target = agentModeFor(this.info.currentModeId, this.agentModes, this.agentModeId, this.agentStartModeId);
+    const target = agentModeFor(this.agentModes, this.agentModeId, this.agentStartModeId);
     if (!target || target === this.agentModeId) return;
     await this.switchMode(target, this.agentModes);
     this.agentModeId = target;

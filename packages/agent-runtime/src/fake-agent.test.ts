@@ -132,8 +132,8 @@ describe('runtime against fake ACP agent', () => {
     const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
     expect(info.id).toMatch(/^fake-/);
     expect(info.state).toBe('ready');
-    // an agent without permission levels of its own is on AppuBot's two choices: none saved is Full access
-    expect(info.modes.map((m) => m.id)).toEqual(['auto', 'bypassPermissions']);
+    // an agent without permission levels of its own is on AppuBot's four levels: none saved is Full access
+    expect(info.modes.map((m) => m.id)).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
     expect(info.currentModeId).toBe('bypassPermissions');
     expect(info.models).toEqual([{ id: 'fast', name: 'Fast model' }, { id: 'smart', name: 'Smart model', description: 'slower' }]);
     expect(info.currentModelId).toBe('fast');
@@ -286,7 +286,7 @@ describe('runtime against fake ACP agent', () => {
     expect(m.currentEffortId).toBeUndefined();
   }, 30000);
 
-  it("puts an agent on AppuBot's approvals on its own no-questions mode for Full access, and back for Approve for me", async () => {
+  it("keeps an agent on AppuBot's approvals on a mode that asks at every level, Full access too", async () => {
     runtime = makeRuntime();
     const said = async (id: string) => {
       ops = [];
@@ -294,7 +294,8 @@ describe('runtime against fake ACP agent', () => {
       return ops.filter((o) => o.op.op === 'delta').map((o) => (o.op as { delta: string }).delta).join('');
     };
     const full = await runtime.createSession({ providerId: 'fake', cwd: dir });
-    expect(await said(full.id)).toBe('yolo');
+    expect(runtime.getSession(full.id)!.currentModeId).toBe('bypassPermissions');
+    expect(await said(full.id)).toBe('default');
     // its own mode changes never reach the chat: the user's choice stays what it shows
     expect(ops.some((o) => o.op.op === 'mode_changed' || o.op.op === 'modes')).toBe(false);
     await runtime.setMode(full.id, 'auto');

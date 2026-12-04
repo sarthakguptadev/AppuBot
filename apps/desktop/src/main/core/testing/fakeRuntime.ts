@@ -42,6 +42,10 @@ export class FakeRuntime implements AgentRuntime {
   effortsSet: { sessionId: string; effortId: string }[] = [];
   /** the kind of tool the scripted turn asks permission for */
   askKind: 'execute' | 'read' | 'edit' | 'question' = 'execute';
+  /** the command the scripted turn's tool runs */
+  askCommand = 'ls';
+  /** the tool call itself carries its command (as it streams in, before the permission request) */
+  toolInput = false;
   /** what the last permission request was answered with */
   lastChoice: string | null | undefined;
   /** a scripted reply: when it returns text for a prompt, the agent answers just that (no tool, no permission) */
@@ -155,13 +159,13 @@ export class FakeRuntime implements AgentRuntime {
     op({ op: 'delta', partIndex: 0, partType: 'text', delta: 'Hello ' });
     op({ op: 'delta', partIndex: 0, partType: 'text', delta: 'world' });
     op({ op: 'title', title: 'Fake title' });
-    const tool = { type: 'tool_call' as const, toolCallId: 't1', title: 'Run ls', kind: 'execute' as const, status: 'pending' as const, content: [{ type: 'terminal' as const, terminalId: 'term1' }], locations: [] };
+    const tool = { type: 'tool_call' as const, toolCallId: 't1', title: 'Run ls', kind: 'execute' as const, status: 'pending' as const, content: [{ type: 'terminal' as const, terminalId: 'term1' }], locations: [], ...(this.toolInput ? { rawInput: { command: this.askCommand } } : {}) };
     op({ op: 'part', partIndex: 1, part: tool });
     const choice = await this.hooks.requestPermission(this.askKind === 'question'
       // Antigravity's way of asking: a permission request whose options are the answers
       ? { sessionId, toolCallId: 'interaction_1', title: 'Which colour?', kind: 'other', content: [], question: true, options: [{ optionId: '1', name: 'Red', kind: 'allow_once' }, { optionId: '2', name: 'Blue', kind: 'allow_once' }] }
       : {
-          sessionId, toolCallId: 't1', title: 'Run ls', kind: this.askKind, content: [], rawInput: { command: 'ls' },
+          sessionId, toolCallId: 't1', title: 'Run ls', kind: this.askKind, content: [], rawInput: { command: this.askCommand },
           options: [{ optionId: 'allow', name: 'Allow', kind: 'allow_once' }, { optionId: 'reject', name: 'Reject', kind: 'reject_once' }],
         });
     this.lastChoice = choice;

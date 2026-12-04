@@ -383,6 +383,8 @@ export const en = {
 
   // An approval request (approval.ts): the end of "<bot> wants to …", so it reads after "wants to". {name}: a file's name
   'shared.approval.run': 'run a command',
+  'shared.approval.purchase': 'press “{label}”',
+  'shared.approval.confirmPurchase': 'Confirm purchase',
   'shared.approval.create': 'create {name}',
   'shared.approval.createFile': 'create a file',
   'shared.approval.edit': 'edit {name}',
@@ -1338,12 +1340,15 @@ export const en = {
   'shared.routine.nothingNew': '{label}, nothing new',
   'shared.routine.nothingNewReply': '{label}, nothing new ({reply})',
   // AppuBot's names for an agent's permission modes (the pickers' rows), and the line under each
-  'shared.mode.auto': 'Approve for me',
+  'shared.mode.ask': 'Ask',
+  'shared.mode.edits': 'Edits',
+  'shared.mode.auto': 'Auto',
   'shared.mode.bypass': 'Full access',
-  'shared.mode.approvalDesc': 'Looks around on its own and asks you before it changes files or runs commands',
-  'shared.mode.claudeAutoDesc': 'Claude Code\'s auto mode: a classifier approves or blocks each action and asks you when unsure',
-  'shared.mode.codexAutoDesc': 'Codex reviews each action and asks you only for ones it finds unsafe',
-  'shared.mode.bypassDesc': 'Runs every action without asking, with full access to your computer',
+  'shared.mode.askDesc': 'Asks before it changes anything',
+  'shared.mode.editsDesc': 'Edits files, asks before the rest',
+  'shared.mode.autoDesc': 'Asks only when unsure',
+  'shared.mode.approvalDesc': 'Asks before running commands',
+  'shared.mode.bypassDesc': 'Never asks',
   // a reasoning-effort level, named the same on every agent ("Opus · Medium")
   'shared.effort.none': 'None',
   'shared.effort.off': 'Off',

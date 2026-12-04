@@ -15,6 +15,10 @@ import { GatewayClient } from '@appubot/client';
 import { MEMORY_LOAD_MAX, type ComputerAction, type MethodResult } from '@appubot/protocol';
 import { appsTools, botTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
+import { runFloorHook } from './floorHook';
+
+// Claude Code's pre-tool hook (floorHook.ts), not the MCP server
+if (process.argv.includes('--floor-hook')) await runFloorHook();
 
 const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';

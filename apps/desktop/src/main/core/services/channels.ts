@@ -46,7 +46,7 @@ export class ChannelsService {
         if (t) void this.runners.get(t.runnerId)?.forwardQuestion(t.chatId, q);
       }
       if (ev.event === 'permission.requested') {
-        const p = ev.payload as { id: string; threadId: string; title: string; options: { optionId: string; kind: string; name: string }[] };
+        const p = ev.payload as { id: string; threadId: string; title: string; options: { optionId: string; kind: string; name: string }[]; purchase?: boolean };
         const t = this.askingIn(p.threadId);
         if (t) void this.runners.get(t.runnerId)?.forwardPermission(t.chatId, p);
       }

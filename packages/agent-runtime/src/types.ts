@@ -88,6 +88,11 @@ export interface CreateSessionOptions extends LoginEnv {
    * Only Claude Code takes them; other agents start as they are.
    */
   sessionSettings?: Record<string, boolean>;
+  /**
+   * The command line of AppuBot's floor hook (the MCP bridge's `--floor-hook`): Claude Code runs it before each shell
+   * command at every permission mode and refuses what it refuses. Other agents' actions reach AppuBot's approvals.
+   */
+  floorHook?: string;
 }
 
 export interface SessionInfo {

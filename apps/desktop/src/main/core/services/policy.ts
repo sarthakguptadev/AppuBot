@@ -1,6 +1,7 @@
 /**
- * Picking an answer among a permission request's options. AppuBot has no approval rules of its own for what a bot does
- * on the Mac: the agent's permission mode decides what it asks, and every ask waits for the user. The exceptions are
+ * Picking an answer among a permission request's options. The bot's approval level decides what is asked (ChatService
+ * `levelAllows`; the floor, protocol `neverAllowed`, refuses a few commands at every level), and every ask waits for the
+ * user. The exceptions are
  * AppuBot's own tools for talking with the user and managing bots (`OWN_TOOLS`: an approval for "Ask you" or a 👍
  * would only get in the way; what gives a bot more power waits for the user's "Allow" inside update_bot/create_bot),
  * finding app tools and reading their inputs (`apps_search`, `apps_tool_schemas`: running them, `apps_execute`, asks

@@ -24,6 +24,16 @@ export function defaultBridgeLauncher(): { command: string; env: Record<string, 
   return { command: process.execPath, env: process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {} };
 }
 
+/**
+ * The command line Claude Code runs as AppuBot's floor hook: the bridge with `--floor-hook` (floorHook.ts). Claude
+ * Code runs hooks in a POSIX shell (Git Bash on Windows), so the launcher's env goes in front of the command.
+ */
+export function floorHookCommand(launcher: { command: string; env: Record<string, string> }, bridgePath: string): string {
+  const q = (s: string) => `"${s.replace(/(["\\$`])/g, '\\$1')}"`;
+  const env = Object.entries(launcher.env).map(([k, v]) => `${k}=${q(v)} `).join('');
+  return `${env}${q(launcher.command)} ${q(bridgePath)} --floor-hook`;
+}
+
 export function buildBridgeServer(o: BridgeOptions): McpServerStdio {
   const launcher = o.launcher ?? defaultBridgeLauncher();
   return {

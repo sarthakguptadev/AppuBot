@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { extname } from 'node:path';
-import { appOn, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill } from '@appubot/protocol';
+import { appOn, approvalLevel, levelAtLeast, type ApprovalLevel, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill } from '@appubot/protocol';
 import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
 import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
@@ -25,6 +25,9 @@ const STEER_MAX = { job: 300, instructions: 4000 } as const;
 /** the biggest file `transcribe_audio` reads (a video's sound included) */
 const HEAR_MAX_BYTES = 100 * 1024 * 1024;
 const OGG_EXT = new Set(['ogg', 'oga', 'opus']);
+/** a level's name, as the pickers show it */
+const LEVEL_NAME = { ask: 'shared.mode.ask', edits: 'shared.mode.edits', auto: 'shared.mode.auto', full: 'shared.mode.bypass' } as const satisfies Record<ApprovalLevel, string>;
+
 /** what the bot is told when a voice model is missing: something only the user can fix */
 const NOT_READY = {
   stt: "The speech model isn't downloaded on this computer yet: ask the user to download it in Settings › Voice.",
@@ -562,8 +565,8 @@ export class AgentBridgeService {
 
   /**
    * Through \`bots.update\`, so its CLAUDE.md, the UIs and its session follow (its agent picks the rest up next turn).
-   * The user says yes first, in the caller's chat, to what grants abilities (computer use or apps turned on, Bypass
-   * permissions, another agent) and to another bot's name, job or instructions (that bot's orders); looks, models,
+   * The user says yes first, in the caller's chat, to what grants abilities (computer use or apps turned on, a higher
+   * approval level, another agent) and to another bot's name, job or instructions (that bot's orders); looks, models,
    * efforts, fast mode, modes and turning things off apply at once.
    */
   async updateBot(a: AgentContext, id: string | undefined, patch: MethodParams<'agent.bots.update'>['patch']): Promise<MethodResult<'agent.bots.update'>> {
@@ -628,8 +631,11 @@ export class AgentBridgeService {
     if (p.computerUse === true && !bot.computerUse) changes.push({ label: t('main.agentBridge.label.computerUse'), value: t('main.agentBridge.computerUseOn', machineParams()), was: t('main.agentBridge.off'), grants: true });
     const appsOn = appsTurnOn.filter((slug) => !appOn(bot, slug));
     if (appsOn.length) changes.push({ label: t('main.agentBridge.label.apps'), value: appsOn.map((slug) => this.ctx.s.composio.appName(slug)).join(', '), grants: true });
-    if (p.modeId !== undefined && permissionChoice(bot.providerId, p.modeId) === 'bypassPermissions' && permissionChoice(bot.providerId, bot.modeId) !== 'bypassPermissions') {
-      changes.push({ label: t('main.agentBridge.label.permissions'), value: t('main.agentBridge.fullAccess'), was: t('main.agentBridge.approveForMe'), grants: true });
+    // a higher approval level (Ask → Edits → Auto → Full access) waits for the user's Allow; a lower one applies at once
+    const toLevel = p.modeId !== undefined ? approvalLevel(permissionChoice(bot.providerId, p.modeId)) : undefined;
+    const fromLevel = approvalLevel(permissionChoice(bot.providerId, bot.modeId)) ?? 'auto';
+    if (toLevel && toLevel !== fromLevel && levelAtLeast(toLevel, fromLevel)) {
+      changes.push({ label: t('main.agentBridge.label.permissions'), value: t(LEVEL_NAME[toLevel]), was: t(LEVEL_NAME[fromLevel]), grants: true });
     }
     if (p.providerId !== undefined && p.providerId !== bot.providerId) changes.push({ label: t('main.agentBridge.label.runsOn'), value: this.agentName(p.providerId), was: this.agentName(bot.providerId), grants: true });
     if (p.chief === true && !bot.chief) changes.push({ label: t('main.agentBridge.label.chief'), value: t('main.agentBridge.chiefYes'), was: t('main.agentBridge.no'), grants: true });

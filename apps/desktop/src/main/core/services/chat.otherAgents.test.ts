@@ -1,7 +1,7 @@
 /**
  * Agents other than Claude Code and Codex (Cursor, the ACP registry's). Without permission levels of their own they
- * are on AppuBot's approvals: Full access says yes to everything they ask, Approve for me lets reads through and asks
- * the user about the rest. One that doesn't read the bot's CLAUDE.md/AGENTS.md gets its instructions in the first
+ * are on AppuBot's approvals: their approval level answers what they ask (Full access everything, Ask only reads),
+ * the user the rest, and the floor refuses a few commands at every level. One that doesn't read the bot's CLAUDE.md/AGENTS.md gets its instructions in the first
  * message of a session.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -51,10 +51,50 @@ async function turn(bot: Bot): Promise<'asked' | 'done'> {
 }
 
 describe("AppuBot's approvals", () => {
-  it('offers every agent Approve for me and Full access', async () => {
+  it('offers every agent the four levels', async () => {
     const bot = botOn('auto');
     expect(bot.modeId).toBe('auto');
-    expect((await core.services.providers.choices('other')).modes.map((m) => m.id)).toEqual(['auto', 'bypassPermissions']);
+    expect((await core.services.providers.choices('other')).modes.map((m) => m.id)).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
+  });
+
+  it('asks before an edit on Ask, and lets it through on Edits, where a command still asks', async () => {
+    runtime.askKind = 'edit';
+    expect(await turn(botOn('default'))).toBe('asked');
+    const edits = botOn('acceptEdits');
+    expect(await turn(edits)).toBe('done');
+    runtime.askKind = 'execute';
+    expect(await turn(edits)).toBe('asked');
+  });
+
+  it('answers a waiting approval once the level moves up mid-turn', async () => {
+    runtime.askKind = 'execute';
+    const bot = botOn('auto');
+    const thread = core.services.threads.chatFor(bot.id);
+    core.services.chat.send({ botId: bot.id, text: 'hi', attachments: [], images: [] });
+    await vi.waitFor(() => expect(core.services.chat.listPermissions().some((p) => p.threadId === thread.id)).toBe(true));
+    await core.services.chat.setMode(thread.id, 'bypassPermissions');
+    await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
+    expect(runtime.lastChoice).toBe('allow');
+  });
+
+  it('refuses a command no level allows, even on Full access, asked or seen as it starts', async () => {
+    runtime.askKind = 'execute';
+    runtime.askCommand = 'rm -rf ~';
+    try {
+      for (const toolInput of [false, true]) {
+        runtime.toolInput = toolInput;
+        runtime.lastChoice = undefined;
+        const bot = botOn('bypassPermissions');
+        const thread = core.services.threads.chatFor(bot.id);
+        core.services.chat.send({ botId: bot.id, text: 'hi', attachments: [], images: [] });
+        await vi.waitFor(() => expect(core.services.threads.require(thread.id).status).toBe('idle'));
+        expect(runtime.lastChoice).not.toBe('allow');
+        expect(core.services.chat.listPermissions().some((p) => p.threadId === thread.id)).toBe(false);
+      }
+    } finally {
+      runtime.askCommand = 'ls';
+      runtime.toolInput = false;
+    }
   });
 
   it('runs everything without asking on Full access', async () => {
@@ -62,7 +102,7 @@ describe("AppuBot's approvals", () => {
     expect(await turn(botOn('bypassPermissions'))).toBe('done');
   });
 
-  it('asks before a command on Approve for me, and lets a read through', async () => {
+  it('asks before a command on Auto, and lets a read through', async () => {
     runtime.askKind = 'execute';
     const bot = botOn('auto');
     expect(await turn(bot)).toBe('asked');

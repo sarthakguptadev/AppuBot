@@ -121,7 +121,15 @@ function mainThread(opts: MockOptions): Message[] {
   };
   const agentEnd = t0 + 62_000;
 
-  const final: Part[] = opts.approval
+  const final: Part[] = opts.approval && opts.purchase
+    ? [
+        text('Found the toner on Amazon - same one as last time, ₹2,499. Checking out now.'),
+        {
+          type: 'tool_call', toolCallId: IDS.permissionToolCall, title: 'Click “Place your order”', kind: 'computer', status: 'pending',
+          content: [], locations: [], rawInput: { label: 'Place your order' }, startedAt: ago(90_000),
+        },
+      ]
+    : opts.approval
     ? [
         text('On it - the templates live in `templates/` and `npm run build` regenerates all of them. The old output has to be cleared first so the new GST line isn\'t cached.'),
         {

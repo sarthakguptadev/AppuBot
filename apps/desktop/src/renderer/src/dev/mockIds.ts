@@ -52,10 +52,12 @@ export const TS_DNS = 'sarthaks-mbp.tail1234.ts.net';
 export const LAN_IP = '192.168.1.24';
 export const PORT = 7890;
 
-/** Claude Code's modes as the Mac sends them (agent-runtime `providerModes`: Auto and Bypass only, with AppuBot's wording) */
+/** Claude Code's modes as the Mac sends them (agent-runtime `providerModes`: the four levels, with AppuBot's wording) */
 export const MODES: SessionMode[] = [
-  { id: 'auto', name: 'Approve for me', description: "Claude Code's auto mode: a classifier approves or blocks each action and asks you when unsure" },
-  { id: 'bypassPermissions', name: 'Full access', description: 'Runs every action without asking, with full access to your computer' },
+  { id: 'default', name: 'Ask', description: 'Asks before it changes anything' },
+  { id: 'acceptEdits', name: 'Edits', description: 'Edits files, asks before the rest' },
+  { id: 'auto', name: 'Auto', description: 'Asks only when unsure' },
+  { id: 'bypassPermissions', name: 'Full access', description: 'Never asks' },
 ];
 export const MODELS: SessionModel[] = [{ id: 'sonnet', name: 'Sonnet' }, { id: 'opus', name: 'Opus' }];
 export const EFFORTS: SessionModel[] = [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }, { id: 'xhigh', name: 'Xhigh' }, { id: 'max', name: 'Max' }];

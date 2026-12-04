@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,6 +44,7 @@ const backend: ComputerBackend = {
         ['s1:2', { px: { x: -5, y: -5 }, pt: { x: 0, y: 0 }, role: 'AXMenuItem', label: 'Save' }],
         ['s1:3', { px: { x: 300, y: 200 }, pt: { x: 250, y: 150 }, role: 'AXButton', label: 'Save' }],
         ['s1:5', { px: { x: 600, y: 400 }, pt: { x: 400, y: 250 }, role: 'AXButton', label: '7' }],
+        ['s1:6', { px: { x: 800, y: 700 }, pt: { x: 500, y: 400 }, role: 'AXButton', label: 'Place your order' }],
       ]),
       web: pid === 42 ? [{ x: 0, y: 100, w: 1000, h: 700 }] : [], browser: pid === 42,
     },
@@ -135,6 +136,32 @@ describe('computer use', () => {
     const miss = await core.services.computer.batch([{ type: 'click', pid: 43, windowId: 8, label: 'Delete' }], 'none', 'thr_bot');
     expect(miss.text).toContain('Nothing labelled "Delete"');
     expect(miss.text).toContain('"Save"');
+  });
+
+  it('waits for Confirm purchase before pressing a control that spends money, however the bot aims at it', async () => {
+    const confirm = vi.spyOn(core.services.chat, 'confirmPurchase');
+    try {
+      await core.services.computer.batch([{ type: 'click', pid: 43, windowId: 8, label: 'save' }], 'window', 'thr_bot');
+      acted.length = 0;
+      confirm.mockResolvedValue(false);
+      for (const step of [{ label: 'Place your order' }, { label: 'order' }, { element: '6' }, { x: 790, y: 712 }]) {
+        const r = await core.services.computer.batch([{ type: 'click', pid: 43, windowId: 8, ...step }], 'none', 'thr_bot');
+        expect(r).toMatchObject({ ok: false, done: 0 });
+        expect(r.text).toContain('did not confirm the purchase');
+      }
+      expect(confirm).toHaveBeenLastCalledWith('thr_bot', 'Place your order');
+      expect((await core.services.computer.act({ type: 'click', pid: 43, windowId: 8, label: 'Place your order' }, 'thr_bot')).ok).toBe(false);
+      expect(acted).toEqual([]);
+      confirm.mockResolvedValue(true);
+      expect((await core.services.computer.batch([{ type: 'click', pid: 43, windowId: 8, element: '6' }], 'none', 'thr_bot')).ok).toBe(true);
+      expect(acted.map((a) => [a.type, a.x, a.y])).toEqual([['click', 800, 700]]);
+      // an ordinary control never asks
+      confirm.mockClear();
+      await core.services.computer.batch([{ type: 'click', pid: 43, windowId: 8, x: 300, y: 205 }], 'none', 'thr_bot');
+      expect(confirm).not.toHaveBeenCalled();
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it('works in the window an open_app step opened', async () => {

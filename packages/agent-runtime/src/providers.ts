@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { LOGOUT_ARGS, checkLogin, type CliInvocation, type Login } from './login';
 import { getPathString, resolveExecutable } from './path';
 import { cmdShimTarget, directExecutable, killTree, mergeEnv, processGroup, spawnCommand, withPath } from './spawn';
-import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, providerBase, type SessionMode } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, LEVEL_MODE_ID, PROFILE_HOME_ENV, approvalLevel, claudeSessionSettings, creditModelAllowed, providerBase, type ApprovalLevel, type SessionMode } from '@appubot/protocol';
 import type { ProviderSpec, ProviderStatus } from './types';
 
 export const NODE_COMMAND = '$node';
@@ -129,67 +129,65 @@ export function resendsModel(spec: Pick<ProviderSpec, 'id' | 'command'>): boolea
 }
 
 /**
- * The permission modes AppuBot offers per agent, in picker order, with its own wording: Auto as "Approve for
- * me" (the agent approves safe actions itself and asks about the rest) and Bypass as "Full access" (runs everything
- * without asking), nothing else. The app's pickers show these names and descriptions as they are. Claude Code's ask,
- * plan and accept-edits are hidden, as are Codex's read-only. Every other agent gets `APPROVAL_MODES`, which AppuBot
- * applies itself (`AgentSession`, ChatService's approvals). Saved chats and bots on a hidden mode move to Auto
- * (`toOfferedMode`).
+ * The approval levels AppuBot offers per agent, in picker order (protocol `APPROVAL_LEVELS`), with its own wording:
+ * Ask, Edits, Auto and Full access. Claude Code's own modes are these levels (`default`, `acceptEdits`, `auto`,
+ * `bypassPermissions`; its plan stays hidden), and so are Codex's (`read-only`, `workspace-write`, `agent`, its
+ * "Auto review", and `agent-full-access`). Every other agent gets `APPROVAL_MODES`, which AppuBot applies itself
+ * (`AgentSession`, ChatService's approvals). Whatever the level, AppuBot's floor (protocol `neverAllowed`) refuses the
+ * few commands no level allows. Saved chats and bots on a hidden mode move to Auto (`toOfferedMode`).
  */
-const FULL_ACCESS = 'Runs every action without asking, with full access to your computer';
+const ASK = { id: 'default', name: 'Ask', description: 'Asks before it changes anything' };
+const EDITS = { id: 'acceptEdits', name: 'Edits', description: 'Edits files, asks before the rest' };
+const AUTO = { id: 'auto', name: 'Auto', description: 'Asks only when unsure' };
+const FULL = { id: 'bypassPermissions', name: 'Full access', description: 'Never asks' };
 /**
- * The two choices of an agent whose own modes aren't permission levels (Cursor's Agent / Plan / Ask, Gemini's
- * default / yolo…). Full access switches the agent to its own no-questions mode when it has one (`isNoAskMode`) and
- * AppuBot says yes to whatever it still asks; Approve for me keeps it on a mode that asks, and AppuBot lets reads,
- * searches and its own tools through and asks you about the rest. Stored as Claude Code's ids, like Settings' default.
+ * The levels of an agent whose own modes aren't permission levels (Cursor's Agent / Plan / Ask, Gemini's default /
+ * yolo…). The agent stays on a mode that asks (`agentModeFor`), so every action reaches AppuBot, which answers by the
+ * level: Ask lets reads, searches and its own conversational tools through; Edits file edits too; Auto AppuBot's
+ * other tools too (computer use, but not running app tools, which acts in the user's accounts), so it still asks
+ * before commands; Full access everything. Stored as Claude Code's ids, like Settings' default.
  */
-export const APPROVAL_MODES: readonly SessionMode[] = [
-  { id: 'auto', name: 'Approve for me', description: 'Looks around on its own and asks you before it changes files or runs commands' },
-  { id: 'bypassPermissions', name: 'Full access', description: FULL_ACCESS },
-];
+export const APPROVAL_MODES: readonly SessionMode[] = [ASK, EDITS, { ...AUTO, description: 'Asks before running commands' }, FULL];
 const PROVIDER_MODES: Record<string, SessionMode[]> = {
-  'claude-code': [
-    { id: 'auto', name: 'Approve for me', description: "Claude Code's auto mode: a classifier approves or blocks each action and asks you when unsure" },
-    { id: 'bypassPermissions', name: 'Full access', description: FULL_ACCESS },
-  ],
-  // codex-acp's own modes: `agent` is its "Auto review" (asks only for actions it finds unsafe), `agent-full-access`
-  // its "Full access"; read-only and workspace-write stay hidden
-  codex: [
-    { id: 'agent', name: 'Approve for me', description: 'Codex reviews each action and asks you only for ones it finds unsafe' },
-    { id: 'agent-full-access', name: 'Full access', description: FULL_ACCESS },
-  ],
+  'claude-code': [ASK, EDITS, AUTO, FULL],
+  // codex-acp's own modes: read-only (asks to edit files or go online), workspace-write (edits its folder, asks
+  // before anything outside it or online), `agent` its "Auto review" (asks only for actions it finds unsafe) and
+  // `agent-full-access`
+  codex: [{ ...ASK, id: 'read-only' }, { ...EDITS, id: 'workspace-write' }, { ...AUTO, id: 'agent' }, { ...FULL, id: 'agent-full-access' }],
 };
 
-/** Each agent's own ids for Auto and Bypass (Settings' default is stored as Claude Code's: `auto`, `bypassPermissions`). */
-const AUTO_MODE: Record<string, string> = { 'claude-code': 'auto', codex: 'agent' };
-const BYPASS_MODE: Record<string, string> = { 'claude-code': 'bypassPermissions', codex: 'agent-full-access' };
+/** Each agent's own id for a level (Settings' default is stored as Claude Code's, `LEVEL_MODE_ID`). */
+const LEVEL_IDS: Record<string, Record<ApprovalLevel, string>> = {
+  'claude-code': LEVEL_MODE_ID,
+  codex: { ask: 'read-only', edits: 'workspace-write', auto: 'agent', full: 'agent-full-access' },
+};
 
 /**
- * A mode on an agent with an offered list: kept when offered, else that agent's Auto (an older Ask permissions, a
- * plan, or the generic `auto` of Settings' default on Codex, whose Auto is `agent`). On the other agents only `auto`
- * means Approve for me: anything else, none included (their own mode ids, or none, from before they had these
- * choices), is Full access, as they ran then.
+ * A mode as one `providerId` offers: kept when offered, else that agent's mode of the same level (Claude Code's
+ * `acceptEdits` is Codex's `workspace-write`), else its Auto (a plan). On the other agents a level's Claude Code id
+ * stays; anything else, none included (their own mode ids, or none, from before they had these choices), is Full
+ * access, as they ran then.
  */
 export function toOfferedMode(providerId: string, modeId: string | undefined): string | undefined {
   const base = providerBase(providerId);
-  const allowed = PROVIDER_MODES[base];
-  if (!allowed) return modeId === 'auto' ? 'auto' : 'bypassPermissions';
-  if (!modeId || allowed.some((m) => m.id === modeId)) return modeId;
-  if (modeId === 'bypassPermissions' || modeId === 'agent-full-access') return BYPASS_MODE[base] ?? modeId;
-  return AUTO_MODE[base] ?? modeId;
+  const level = approvalLevel(modeId);
+  const ids = LEVEL_IDS[base];
+  if (!ids) return level ? LEVEL_MODE_ID[level] : 'bypassPermissions';
+  if (!modeId || PROVIDER_MODES[base]!.some((m) => m.id === modeId)) return modeId;
+  return ids[level ?? 'auto'];
 }
 
 /**
- * `modeId` of `providerId` as AppuBot's own choice, `auto` (Approve for me) or `bypassPermissions` (Full access): what
- * a bot keeps when it moves to another agent (`toOfferedMode` then makes it that agent's own).
+ * `modeId` of `providerId` as AppuBot's own level, stored as Claude Code's id (`default`, `acceptEdits`, `auto`,
+ * `bypassPermissions`): what a bot keeps when it moves to another agent (`toOfferedMode` then makes it that agent's own).
  */
-export function permissionChoice(providerId: string, modeId: string | undefined): 'auto' | 'bypassPermissions' | undefined {
+export function permissionChoice(providerId: string, modeId: string | undefined): string | undefined {
   const offered = toOfferedMode(providerId, modeId);
-  if (!offered) return undefined;
-  return offered === BYPASS_MODE[providerBase(providerId)] || offered === 'bypassPermissions' ? 'bypassPermissions' : 'auto';
+  const level = approvalLevel(offered);
+  return offered ? LEVEL_MODE_ID[level ?? 'auto'] : undefined;
 }
 
-/** The modes to show for `providerId`: its allowlist (only those the agent reports), else AppuBot's `APPROVAL_MODES`. */
+/** The modes to show for `providerId`: its own levels (only those the agent reports), else AppuBot's `APPROVAL_MODES`. */
 export function providerModes(providerId: string, modes: SessionMode[]): SessionMode[] {
   const allowed = PROVIDER_MODES[providerBase(providerId)];
   if (!allowed) return APPROVAL_MODES.map((m) => ({ ...m }));
@@ -207,19 +205,16 @@ function isSideMode(m: SessionMode): boolean {
 }
 
 /**
- * The agent's own mode to put it on for AppuBot's choice (`APPROVAL_MODES`), or undefined to leave it where it is.
- * Full access: its no-questions mode, if it has one. Approve for me: off such a mode, back to the one it started on
- * (else its first plain one); any other mode stays (a mode that asks).
+ * The agent's own mode to put it on for AppuBot's level (`APPROVAL_MODES`), or undefined to leave it where it is.
+ * Every level keeps it on a mode that asks, Full access too: whatever it does then reaches AppuBot, whose floor no
+ * level lifts, and Full access answers yes to the rest. Off a no-questions mode it goes back to the one it started
+ * on (else its first plain one); any other mode stays.
  */
-export function agentModeFor(choice: string | undefined, modes: SessionMode[], currentId: string | undefined, startId: string | undefined): string | undefined {
+export function agentModeFor(modes: SessionMode[], currentId: string | undefined, startId: string | undefined): string | undefined {
   const current = modes.find((m) => m.id === currentId);
-  if (choice === 'auto') {
-    if (!current || !isNoAskMode(current)) return undefined;
-    const start = modes.find((m) => m.id === startId);
-    return (start && !isNoAskMode(start) ? start : modes.find((m) => !isNoAskMode(m) && !isSideMode(m)))?.id;
-  }
-  if (current && isNoAskMode(current)) return undefined;
-  return modes.find(isNoAskMode)?.id;
+  if (!current || !isNoAskMode(current)) return undefined;
+  const start = modes.find((m) => m.id === startId);
+  return (start && !isNoAskMode(start) ? start : modes.find((m) => !isNoAskMode(m) && !isSideMode(m)))?.id;
 }
 
 /**
@@ -309,14 +304,16 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
  * gets the built-in model catalog as extra picker rows (protocol `claudeSessionSettings`), so it lists the older versions
  * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones). `sessionSettings` are switches of
  * Claude Code's own settings the caller starts the session with (`CreateSessionOptions.sessionSettings`); what AppuBot
- * sets itself wins over them.
+ * sets itself wins over them. `floorHook`: the command line of AppuBot's floor hook (the bridge's `--floor-hook`).
  */
-export function providerSessionMeta(spec: ProviderSpec, sessionSettings?: Record<string, boolean>): Record<string, unknown> | undefined {
+export function providerSessionMeta(spec: ProviderSpec, sessionSettings?: Record<string, boolean>, floorHook?: string): Record<string, unknown> | undefined {
   if (providerBase(spec.id) !== 'claude-code') return undefined;
   // AppuBot AI (the launch bonus) pays for Sonnet and Haiku only, each at its own context window: the older Fable and
   // Opus rows aren't added, nor a model's row for a wider window
   const settings = spec.id === APPUBOT_AI_PROVIDER_ID ? claudeSessionSettings((model) => creditModelAllowed(model) && !model.endsWith(']')) : claudeSessionSettings();
-  return { claudeCode: { options: { settings: { ...sessionSettings, ...settings } } } };
+  // AppuBot's floor as a pre-tool hook: Claude Code runs it before every shell command, in Auto and Bypass too
+  const hooks = floorHook ? { hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: floorHook, timeout: 10 }] }] } } : {};
+  return { claudeCode: { options: { settings: { ...sessionSettings, ...settings, ...hooks } } } };
 }
 
 /** Default interactive login command per provider (used when the agent did not advertise terminal auth). */

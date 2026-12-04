@@ -149,8 +149,8 @@ describe('session options against the fake ACP agent', () => {
     expect(await said(info.id, 'which-mode')).toBe('plan');
     expect(await sent(0)).toEqual([]);
 
-    // the descriptor follows the mode AppuBot's own choice puts the agent on
-    expect(current(await runtime.setMode(info.id, 'bypassPermissions'), ACP_SESSION_MODE_OPTION_ID)).toBe('yolo');
+    // AppuBot's level never puts the agent on its no-questions mode: Full access answers its asks instead
+    expect(current(await runtime.setMode(info.id, 'bypassPermissions'), ACP_SESSION_MODE_OPTION_ID)).toBe('plan');
   }, 30000);
 
   it('reports a mode the agent left itself so picking it again is sent', async () => {
