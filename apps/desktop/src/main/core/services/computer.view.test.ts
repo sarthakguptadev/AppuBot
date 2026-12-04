@@ -145,6 +145,7 @@ const backend: ComputerBackend = {
     return { shot: { data: win.pic, mimeType: 'image/png', width, height }, target: { pid, windowId, bounds: { x: 0, y: 0, width: win.w, height: win.h } } };
   },
   glance: async () => { win.glances++; return win.pic; },
+  unchanged: async ({ picture, bounds }) => { win.glances++; return picture === win.pic && bounds.width === win.w && bounds.height === win.h; },
   raise: async () => { win.raises++; win.front = true; win.read = undefined; win.onRaise?.(); },
   restacked: () => { win.read = undefined; },
   isFront: async () => (win.read ??= win.front),
@@ -411,7 +412,8 @@ describe('scrolling until a row shows', () => {
     expect(parseDetail(scrolls[0]!.detail).amount).toBe(3);
     expect(scrolls.every((a) => a.x === 300 && Number(parseDetail(a.detail).amount) <= 50)).toBe(true);
     expect(lines()).toBe(280);
-    expect(win.walks).toBe(4);
+    // the bot's look, then one read after each of the two turns (the look is where the list starts from)
+    expect(win.walks).toBe(3);
     // the row is in the middle of the picture now, and that is where the click went
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
   });
@@ -439,7 +441,7 @@ describe('scrolling until a row shows', () => {
     expect(Math.abs(win.els[150]!.y - 400)).toBeLessThanOrEqual(8);
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
     // as few looks as in a list that says where every row is
-    expect(win.walks).toBe(4);
+    expect(win.walks).toBe(3);
   });
 
   it('reads a list that glides to its place only once it has come to rest', async () => {
@@ -496,6 +498,76 @@ describe('scrolling until a row shows', () => {
     expect(r).toMatchObject({ ok: false, done: 0 });
     expect(r.text).toContain('did not come into view');
     expect(acted.some((a) => a.type === 'click')).toBe(false);
+  });
+});
+
+describe('reading a window less', () => {
+  const scrollTo = (label: string): ComputerAction => ({ type: 'scroll', detail: JSON.stringify({ until: { label } }) });
+
+  it("starts a scroll to a row from the bot's own look when the window is as it was then, and reads it again when it is not", async () => {
+    win.els = rows();
+    await look();
+    expect((await core.services.computer.batch([{ ...scrollTo('Row 5'), ...at }], 'none', chat)).text).toContain('already shows');
+    expect(win.walks).toBe(1);
+    // another picture (the user scrolled, new content came): read again
+    win.pic = 'moved by someone else';
+    expect((await core.services.computer.batch([{ ...scrollTo('Row 5'), ...at }], 'none', chat)).text).toContain('already shows');
+    expect(win.walks).toBe(2);
+    // the same picture somewhere else on the screen: read again too (points on the screen moved)
+    Object.assign(win, { w: 1000, h: 790 });
+    await core.services.computer.batch([{ ...scrollTo('Row 5'), ...at }], 'none', chat);
+    expect(win.walks).toBe(3);
+    // and never after a step went to the window
+    Object.assign(win, { w: 1000, h: 800 });
+    await look();
+    await core.services.computer.act({ type: 'key', ...at, key: 'shift' }, chat, 'none');
+    await core.services.computer.batch([{ ...scrollTo('Row 5'), ...at }], 'none', chat);
+    expect(win.walks).toBe(5);
+  });
+
+  it('looks at the end of a batch that ends on a scroll to a row with the read that found it', async () => {
+    win.els = rows();
+    await look();
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }], 'auto', chat);
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain('"Row 150" shows now.');
+    expect(r.text).toContain('Its elements are as you last read them.');
+    expect(r.frame).toBeDefined();
+    // the look, then a read after each of the two turns, the last of them the look at the end
+    expect(win.walks).toBe(3);
+  });
+
+  it('waits for nothing after a batch that stopped on a label it read the window for: that read is the look', async () => {
+    await look();
+    const settle = core.services.computer.settleMs;
+    core.services.computer.settleMs = null;
+    core.services.computer.labelWaitMs = 100;
+    const t = Date.now();
+    const r = await core.services.computer.batch([{ type: 'key', ...at, key: 'shift' }, { type: 'click', label: 'Missing' }], 'auto', chat)
+      .finally(() => { core.services.computer.settleMs = settle; core.services.computer.labelWaitMs = 1500; });
+    expect(r).toMatchObject({ ok: false, done: 1 });
+    expect(r.text).toContain('Its elements are as you last read them.');
+    // (a click's wait for the window to settle is a quarter second)
+    expect(Date.now() - t).toBeLessThan(330);
+    // the look, and two reads while the label was waited for, the last of them the look at the end
+    expect(win.walks).toBe(3);
+  });
+
+  it('gives computer_window only what changed when asked (changes: true), the whole list the first time and as before otherwise', async () => {
+    const window = (changes?: boolean) => core.services.computer.act({ type: 'window', ...at, detail: JSON.stringify({ max_elements: 300, ...(changes ? { changes } : {}) }) }, chat);
+    const first = await window(true);
+    expect(first.text).toContain('the whole list (4)');
+    expect(first.frame).toBeDefined();
+    win.els = [...form(), { role: 'button', label: 'Undo', x: 600, y: 200 }];
+    win.pic = 'with undo';
+    const again = await window(true);
+    expect(again.text).toContain('+ [4] button "Undo"');
+    expect(again.text).not.toContain('whole list');
+    expect([again.frame?.width, again.frame?.height]).toEqual([1000, 800]);
+    const same = await window(true);
+    expect(same.frame).toBeUndefined();
+    expect(same.text).toContain('Its elements are as you last read them.');
+    expect((await window()).text).toContain('the whole list (5)');
   });
 });
 

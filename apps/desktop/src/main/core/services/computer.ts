@@ -101,10 +101,17 @@ export class ComputerService {
   private windows = new Map<string, WindowGeometry>();
   /** what each bot has read of a window ("pid:windowId", then the chat): the list a later look is compared with, and the picture it has */
   private views = new Map<string, Map<string, WindowView>>();
-  /** each window's newest snapshot, until a step goes to the window: a look right after a wait for something to show is that wait's last one */
-  private recent = new Map<string, { snap: WindowSnapshot; maxElements: number; maxWidth: number; at: number }>();
+  /**
+   * each window's newest snapshot, until a step goes to the window, with the tool call it was taken in: a look at the
+   * end of a call whose last step read the window (a wait for something to show) is that read
+   */
+  private recent = new Map<string, { snap: WindowSnapshot; maxElements: number; maxWidth: number; call: number }>();
+  /** the tool calls (act, batch) so far: the number of the one going on */
+  private call = 0;
   /** windows whose content a step has moved since their last snapshot (a scroll, a drag, a paging key): its elements are no longer where it has them, so a label or number is looked up in a fresh one. With the time of that step. */
   private moved = new Map<string, number>();
+  /** what last went to each window: a read of its elements (a snapshot) or input. After a read, nothing a step sent can still be on its way to the picture. */
+  private touched = new Map<string, 'read' | 'input'>();
   /** how big each window's picture is at full size (a look's), to tell whether the one after a step should be smaller */
   private fullSize = new Map<string, number>();
   /** overrides FOLLOW_DIM and LABEL_WAIT_MS (tests, the bench) */
@@ -734,6 +741,7 @@ export class ComputerService {
     this.ensureUsable();
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
+      this.call++;
       this.setBusy(true, threadId);
       try {
         const { ok, frame, text } = await this.step(action, threadId, look === 'none' ? false : look === 'auto' ? 'changes' : look ?? 'picture', { waited: 0 });
@@ -780,6 +788,7 @@ export class ComputerService {
     this.ensureUsable();
     await this.gate(threadId);
     return this.mutex.run(async () => {
+      this.call++;
       this.setBusy(true, threadId);
       try {
         const r = await this.step({ ...action, type: 'type', secret: true }, threadId, false, { waited: 0 });
@@ -804,6 +813,7 @@ export class ComputerService {
     this.ensureUsable();
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
+      this.call++;
       this.setBusy(true, threadId);
       const log: string[] = [];
       let done = 0;
@@ -836,7 +846,9 @@ export class ComputerService {
         let frame: ComputerFrame | undefined;
         let text: string | undefined;
         if (look !== 'none' && this.backend) {
-          const settle = last ? SETTLE[last.type] : undefined;
+          // a last step that ended on a read of the window (a wait for something to show, a scroll until a row shows, a
+          // label it could not find) has seen the window after everything the batch sent: that read is the look
+          const settle = last && !(at && this.touched.get(`${at.pid}:${at.windowId}`) === 'read') ? SETTLE[last.type] : undefined;
           if (settle !== undefined) await this.settled(at, this.settleMs ?? settle);
           try {
             ({ frame, text } = await this.lookBack(look === 'auto' ? 'changes' : look, at, threadId, last));
@@ -873,11 +885,26 @@ export class ComputerService {
     const snap = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth });
     this.windows.set(key, snap.geometry);
     this.moved.delete(key);
+    this.touched.set(key, 'read');
     if (this.recent.size > 8) this.recent.clear();
-    this.recent.set(key, { snap, maxElements, maxWidth, at: Date.now() });
+    this.recent.set(key, { snap, maxElements, maxWidth, call: this.call });
     if (maxWidth === AGENT_DIM) this.fullSize.set(key, Math.max(snap.geometry.shotWidth, snap.geometry.shotHeight));
     if (snap.list) for (const v of views) follow(v, snap.list);
     return snap;
+  }
+
+  /**
+   * The window's newest snapshot, when nothing can have moved its elements since it was taken: no step went to the
+   * window (a step ends it as the newest, see `recent`), and its picture and place are still the same (one picture of
+   * the window, a small part of what a read of its elements costs). Else undefined: read it again.
+   */
+  private async kept(pid: number, windowId: number): Promise<WindowSnapshot | undefined> {
+    const key = `${pid}:${windowId}`;
+    const had = this.recent.get(key);
+    if (!had || this.moved.has(key) || !this.backend?.unchanged) return undefined;
+    const { snap } = had;
+    const same = await this.backend.unchanged({ pid, windowId, maxWidth: had.maxWidth, picture: snap.shot.data, bounds: snap.geometry.target.bounds }).catch(() => false);
+    return same ? snap : undefined;
   }
 
   /** A whole look at a window goes to the bot: the list it has read is this one, and its picture this one. */
@@ -892,18 +919,19 @@ export class ComputerService {
    * What goes back to the bot after it acted (see Look), for the window it worked in, else a picture of the screen.
    * A backend without window snapshots only has pictures to give.
    */
-  private async lookBack(mode: Exclude<Look, 'none' | 'auto'>, at: { pid: number; windowId: number } | undefined, threadId: string | undefined, action: ComputerAction | undefined): Promise<{ frame?: ComputerFrame; text?: string }> {
+  private async lookBack(mode: Exclude<Look, 'none' | 'auto'>, at: { pid: number; windowId: number } | undefined, threadId: string | undefined, action: ComputerAction | undefined, full = false): Promise<{ frame?: ComputerFrame; text?: string }> {
     if (!at) return mode === 'elements' ? {} : { frame: await this.capture(undefined, threadId, action) };
     if (mode === 'picture' || !this.backend?.windowSnapshot) return { frame: await this.captureWindow(at.pid, at.windowId, threadId, action) };
     const key = `${at.pid}:${at.windowId}`;
     const v = this.view(threadId, key);
     // a first look, or the whole list asked for: at full size; a look at what changed: no bigger than the picture after a step
     const whole = mode === 'window' || !v.rows;
-    const o = this.lookSize(v, key, whole);
+    // `full`: at full size whatever is asked for (computer_window's own look)
+    const o = full ? { ...this.lookSize(v, key, whole), maxWidth: AGENT_DIM } : this.lookSize(v, key, whole);
     // the walk a wait for something to show just ended on is this look (nothing went to the window since)
+    // (in this same call, and not for computer_window's own look, which is asked for because the bot wants a new one)
     const had0 = this.recent.get(key);
-    this.recent.delete(key);
-    const snap = had0 && had0.maxElements === o.maxElements && had0.maxWidth === o.maxWidth && Date.now() - had0.at < 500 ? had0.snap : await this.snapshot(at.pid, at.windowId, o);
+    const snap = had0 && !full && had0.call === this.call && had0.maxElements === o.maxElements && had0.maxWidth === o.maxWidth ? had0.snap : await this.snapshot(at.pid, at.windowId, o);
     const had = v.picture;
     const ev: ComputerAction = { type: 'window', pid: at.pid, windowId: at.windowId, app: snap.geometry.target.app };
     const frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
@@ -992,9 +1020,13 @@ export class ComputerService {
     const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
     const wantN = numbered(want);
     /** the window's labelled elements, and each label's place where only one of them has it */
-    const look = async () => {
+    // read at the size of the look that may follow (see lookBack), so that look can be the last of these reads
+    const v = this.view(threadId, `${pid}:${windowId}`);
+    const size = { maxWidth: this.lookSize(v, `${pid}:${windowId}`, !v.rows).maxWidth };
+    const look = async (first = false) => {
       const at = Date.now();
-      const g = (await this.snapshot(pid, windowId)).geometry;
+      // the first: the window's newest snapshot, when nothing can have moved its elements since
+      const g = ((first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId, size)).geometry;
       const rows = [...g.elements.values()].filter((e) => e.label !== undefined).map((e) => ({ label: norm(e.label!), at: sideways ? e.px.x : e.px.y, across: sideways ? e.px.y : e.px.x }));
       const places = new Map<string, number>();
       const twice = new Set<string>();
@@ -1027,7 +1059,7 @@ export class ComputerService {
     for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
       // a page that went the whole way: the read that says where the row is waits for the browser (see WEB_PLACES_MS)
       if (last?.far && last.web) await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
-      let now = await look();
+      let now = await look(turn === 0);
       if (last) {
         let moved = shift(last.places, now.places);
         // the picture moved and no row has: the app's list of its elements is behind what it shows, so it is read again
@@ -1151,7 +1183,9 @@ export class ComputerService {
       // so a window that was behind gets that moment too
       const label = a.label;
       const raised = threadId ? await this.raiseFor(a) : false;
-      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
+      // at the size of a look that may follow (see lookBack): a batch that stops here has its look in this read
+      const v = this.view(threadId, key);
+      const seen = await this.watch(a.pid, a.windowId, { maxWidth: this.lookSize(v, key, !v.rows).maxWidth }, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
       g = seen.snap.geometry;
       hit = seen.hit ?? null;
     }
@@ -1189,11 +1223,18 @@ export class ComputerService {
         if (threadId) await this.raiseFor(action);
         this.cursor.look(action, threadId);
         const maxElements = Math.min(1500, Math.max(20, Number(d.max_elements ?? 300) || 300));
-        const snap = await this.snapshot(action.pid, action.windowId, { maxElements });
-        this.readAll(threadId, key!, snap, maxElements);
-        ev = { ...action, app: snap.geometry.target.app };
-        frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
-        text = snap.text;
+        // asked for only what changed since this bot last read the window (as long a list as then): the whole list the first time
+        const v = this.view(threadId, key!);
+        if (d.changes === true && v.rows && v.maxElements === maxElements) {
+          ({ frame, text } = await this.lookBack('changes', { pid: action.pid, windowId: action.windowId }, threadId, action, true));
+          ev = { ...action, app: this.windows.get(key!)?.target.app };
+        } else {
+          const snap = await this.snapshot(action.pid, action.windowId, { maxElements });
+          this.readAll(threadId, key!, snap, maxElements);
+          ev = { ...action, app: snap.geometry.target.app };
+          frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
+          text = snap.text;
+        }
       } else if (action.type === 'wait' && until) {
         // a wait for something to show in the window, instead of a guessed time
         if (!key) throw new Error('Waiting for something to show needs the window: give pid and window_id.');
@@ -1203,6 +1244,8 @@ export class ComputerService {
         waited = true;
         if (look) ({ frame, text } = await this.lookBack(look === 'picture' ? 'changes' : look, { pid: action.pid!, windowId: action.windowId! }, threadId, action).then((r) => ({ frame: r.frame, text: r.text ? `${text}\n${r.text}` : text })));
       } else if (action.type === 'wait') {
+        // the window may change meanwhile: its snapshot before the wait is not what a look after it shows
+        if (key) this.recent.delete(key);
         await sleep(Math.min(15_000, Math.max(0, Number(d.value ?? d.ms ?? 1000) || 1000)));
         if (look) frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, action) : await this.capture(undefined, threadId, action);
       } else if (action.type === 'scroll' && until?.label !== undefined) {
@@ -1254,6 +1297,7 @@ export class ComputerService {
         let acted = false;
         try {
           const borrow: Borrow | undefined = bg ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId!, g?.target.app ?? action.app, send, call) : undefined;
+          if (key) this.touched.set(key, 'input');
           const r = await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}) });
           text = r.text || undefined;
           opened = r.opened;
@@ -1308,6 +1352,7 @@ export class ComputerService {
     this.views.clear();
     this.fullSize.clear();
     this.moved.clear();
+    this.touched.clear();
     this.recent.clear();
     this.emitStatus();
   }

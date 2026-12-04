@@ -110,6 +110,12 @@ export interface ComputerBackend {
    * picture has changed.
    */
   glance?(o: { pid: number; windowId: number; maxWidth: number }): Promise<string>;
+  /**
+   * Is the window still as it was in this picture of it (taken at `maxWidth`), in the same place on the screen? One
+   * picture of the window, as a glance: whatever could have moved its elements (a scroll, a resize, a move, new
+   * content) shows in one or the other.
+   */
+  unchanged?(o: { pid: number; windowId: number; maxWidth: number; picture: string; bounds: { x: number; y: number; width: number; height: number } }): Promise<boolean>;
   /** Let go of any key or button still held down and stop input that is still going out (macOS: the native helper). */
   release?(): Promise<void>;
   shutdown(): Promise<void>;
