@@ -1203,7 +1203,7 @@ export class ComputerService {
       g = seen.snap.geometry;
       hit = seen.hit ?? null;
     }
-    if (!hit || !g) throw new Error(`Nothing labelled "${a.label}" in this window.${g ? ` Labels there: ${someLabels(g, a.label)}` : ''}`);
+    if (!hit || !g) throw new Error(`Nothing labelled "${a.label}" in this window.${g ? ` Labels there: ${someLabels(g, a.label)}` : ''} If it is further down a list or a page, {do:"scroll_to", label:"${a.label}"} in a batch brings it into view.`);
     return { ...a, label: undefined, element: hit.token };
   }
 

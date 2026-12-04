@@ -54,7 +54,7 @@ const STEP = z.object({
   amount: z.number().int().min(1).max(50).optional().describe('scroll: lines (default 5)'),
   to_x: z.number().optional().describe('drag: end X (x/y is the start)'),
   to_y: z.number().optional().describe('drag: end Y'),
-  ms: z.number().int().min(50).max(15000).optional().describe('wait: how long (default 1000); prefer wait_for, which ends as soon as the thing is there. wait_for: how long at most (default 5000); it fails when the time runs out'),
+  ms: z.number().int().min(50).max(15000).optional().describe('wait: a fixed pause (default 1000), rarely needed: a batch settles by itself before it looks, and wait_for ends as soon as the thing is there. wait_for: how long at most (default 5000); it fails when the time runs out'),
   app: z.string().optional().describe(MAC ? 'open_app: the app name or bundle id; later steps work in its window' : 'open_app: the app name; later steps work in its window'),
   modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).optional().describe('click: modifier keys held'),
   front,
@@ -64,13 +64,14 @@ export type BatchStep = z.infer<typeof STEP>;
 export const computerTools = {
   computer_batch: {
     description:
-      'The fast way to use an app, and the default for every action, even a single one: several steps in ONE call (click, type, key, scroll, drag, wait_for, scroll_to, wait, open_app), done back to back, then one look at the window at the end: its picture and what changed in its elements since you last read them. ' +
+      'The fast way to use an app, and the default for every action, even a single one: several steps in ONE call (click, type, key, scroll, drag, wait_for, scroll_to, wait, open_app), done back to back, then one look at the window at the end: its picture and what changed in its elements since you last read them, so there is no computer_window call after it. ' +
       'Each call costs you a whole turn, so put everything you can already plan into one batch (a whole form with its Submit, a search with the click on its result, a menu path) and keep going past steps whose result you can name in advance: ' +
       'a step aimed at a label that is not there yet waits up to 2 s for it to come up; {do:"wait_for", label:"Results"} or {do:"wait_for", text:"Saved"} waits for a slow thing (a page loading, a save) exactly as long as it takes, and gone:true waits for a spinner or dialog to leave; ' +
-      '{do:"scroll_to", label:"Row 150"} scrolls a list until that row shows (x/y: a point inside the list, when it is not under the window\'s middle). ' +
+      '{do:"scroll_to", label:"Row 150"} scrolls a list until that row shows, however far down it is (x/y: a point inside the list, when it is not under the window\'s middle): use it before a step on anything in a list that the element list does not show yet. ' +
+      'To fill a field, {do:"type", label:"Email", text:"…"} is enough, with no click on it first. End the batch with its last real step: it waits for the window to settle before it looks, so a {do:"wait"} at the end only costs time. ' +
       'Aim steps by label (e.g. {do:"click", label:"Save"}), by element number from the latest element list, or by x/y pixels of the latest picture. ' +
-      `Steps go to pid/window_id (or the window an open_app step opened). Prefer keys for text work (${CMD}+a, shift+down, ${CMD}+b): they are instant and exact.` + ' No fixed wait steps after ordinary actions. The first failing step stops the batch and says why, so a wrong guess costs one call, not a wrong click.',
-    input: z.object({ ...optWin, steps: z.array(STEP).min(1).max(60), look: z.enum(['auto', 'window', 'elements', 'picture', 'none']).default('auto').describe('What comes back at the end: auto (default) = the picture + only the elements that changed since you last read them (the whole list on a first look, the picture left out when it is the one you have); window = picture + the whole element list again; elements = the changed elements without a picture (enough for forms and dialogs whose controls are all labelled); picture = picture only; none = nothing') }),
+      `Steps go to pid/window_id (or the window an open_app step opened). Prefer keys for text work (${CMD}+a, shift+down, ${CMD}+b): they are instant and exact.` + ' The first failing step stops the batch and says why, so a wrong guess costs one call, not a wrong click.',
+    input: z.object({ ...optWin, steps: z.array(STEP).min(1).max(60), look: z.enum(['auto', 'window', 'elements', 'picture', 'none']).default('auto').describe('Leave this out unless you need something else. What comes back at the end: auto (default) = the picture + only the elements that changed since you last read them (the whole list on a first look, the picture left out when it is the one you have); window = picture + the whole element list again; elements = the changed elements without a picture (enough for forms and dialogs whose controls are all labelled); picture = picture only; none = nothing') }),
   },
   computer_open_app: { description: `Launch or activate an application by name (e.g. ${APP_EXAMPLES}; optionally open a URL/file in it.` + ' Returns its pid, window_id and a snapshot of its window (picture + labelled elements), ready for computer_batch.', input: z.object({ name: z.string().optional(), bundle_id: z.string().optional(), url: z.string().optional() }) },
   computer_window: {
