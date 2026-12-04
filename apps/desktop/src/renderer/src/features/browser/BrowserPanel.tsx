@@ -113,7 +113,7 @@ function BotBrowser({ bot }: { bot: Bot }) {
 export function Doing({ text }: { text: string }) {
   return (
     <span className="pointer-events-none absolute inset-x-0 top-2 flex justify-center px-2">
-      <span className="squircle flex max-w-full items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur" role="status">
+      <span className="ab-pill squircle flex max-w-full items-center gap-1.5 rounded-control-sm bg-black/65 px-2.5 py-1 text-note text-white/85 backdrop-blur" role="status">
         <Spinner size={11} /> <span className="truncate">{text}</span>
       </span>
     </span>

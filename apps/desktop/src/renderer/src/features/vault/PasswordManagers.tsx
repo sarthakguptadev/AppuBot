@@ -105,7 +105,7 @@ function ConnectDialog({ id, onClose, onDone }: { id: PasswordManagerId; onClose
         <Field label={id === 'onepassword' ? t('prefs.vault.managers.token') : t('prefs.vault.managers.session')}>
           <Input
             type="password" autoComplete="off" spellCheck={false} autoFocus
-            value={token} onChange={(e) => setToken(e.target.value)} placeholder={PLACEHOLDER[id]} className="rounded-control! font-mono text-copy"
+            value={token} onChange={(e) => setToken(e.target.value)} placeholder={PLACEHOLDER[id]} className="font-mono text-copy"
           />
         </Field>
         <button type="submit" hidden />

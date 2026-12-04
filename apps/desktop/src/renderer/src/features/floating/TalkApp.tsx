@@ -103,7 +103,7 @@ function BotTrigger({ bot, mood, menu, onRoom }: {
       disabled={!bot}
       onClick={onClick}
       className={cn(
-        'ab-press squircle flex min-w-0 items-center gap-2 rounded-[12px] py-1 pe-2 ps-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
+        'ab-press ab-pill squircle flex min-w-0 items-center gap-2 rounded-control py-1 pe-2 ps-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
         open ? ROW_ON : cn(ROW_HOVER, ROW_PRESS),
       )}
     >

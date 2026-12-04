@@ -16,8 +16,6 @@ import { useT } from '../../lib/i18n';
 import { AgentGlyph, ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { refreshCatalog } from '../providers/useChoices';
 
-const ICON_BUTTON = 'squircle inline-flex size-7 shrink-0 items-center justify-center rounded-control-sm text-muted outline-none hover:bg-fg/5 hover:text-fg active:bg-fg/10 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-35';
-
 /** a backup as a pick changes it: another agent starts on its own default model and effort */
 function picked(b: BackupModel, n: ModelPick): BackupModel {
   if (n.providerId && n.providerId !== b.providerId) return { providerId: n.providerId, ...(n.modelId ? { modelId: n.modelId } : {}) };
@@ -112,15 +110,9 @@ export function BackupList({ list, own: ownModel, save, title, settings }: {
                 onChange={(n) => save(list.map((x, j) => (j === i ? picked(x, n) : x)))}
               />
             </span>
-            <button type="button" className={ICON_BUTTON} disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('bots.backups.moveUp')} title={t('bots.backups.moveUp')}>
-              <Icon icon={ArrowUp} size={14} />
-            </button>
-            <button type="button" className={ICON_BUTTON} disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={t('bots.backups.moveDown')} title={t('bots.backups.moveDown')}>
-              <Icon icon={ArrowDown} size={14} />
-            </button>
-            <button type="button" className={ICON_BUTTON} onClick={() => save(list.filter((_, j) => j !== i))} aria-label={t('bots.backups.remove')} title={t('bots.backups.remove')}>
-              <Icon icon={X} size={14} />
-            </button>
+            <Button size="icon-xs" variant="ghost" icon={ArrowUp} disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('bots.backups.moveUp')} title={t('bots.backups.moveUp')} />
+            <Button size="icon-xs" variant="ghost" icon={ArrowDown} disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={t('bots.backups.moveDown')} title={t('bots.backups.moveDown')} />
+            <Button size="icon-xs" variant="ghost" icon={X} onClick={() => save(list.filter((_, j) => j !== i))} aria-label={t('bots.backups.remove')} title={t('bots.backups.remove')} />
           </div>
         ))}
         <button

@@ -275,7 +275,7 @@ function TelegramChannel({ bot, channel, first, open, onToggle }: { bot: Bot; ch
           {channel.pairingCode ? (
             <div className="flex items-center gap-3">
               <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1')}>{t('prefs.channels.pair')}</h3>
-              <span className="selectable squircle rounded-control-sm bg-surface-2 px-2.5 py-1 font-mono text-copy text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">/pair {channel.pairingCode}</span>
+              <span className="selectable ab-pill squircle rounded-control-sm bg-surface-2 px-2.5 py-1 font-mono text-copy text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">/pair {channel.pairingCode}</span>
               <Button size="icon-sm" variant="ghost" icon={Copy} aria-label={t('chat.markdown.copy')} onClick={() => void navigator.clipboard.writeText(`/pair ${channel.pairingCode}`)} />
             </div>
           ) : null}
@@ -470,7 +470,7 @@ function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
     <section className="flex flex-col items-start gap-2.5">
       <h3 className={SETTINGS_ROW_TITLE}>{m.pairingCode ? t('prefs.channels.whatsapp.enterCode') : t('prefs.channels.whatsapp.phone')}</h3>
       {m.pairingCode ? (
-        <span className="selectable squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-[18px] tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+        <span className="selectable ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-[18px] tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
           {m.pairingCode.length === 8 ? `${m.pairingCode.slice(0, 4)}-${m.pairingCode.slice(4)}` : m.pairingCode}
         </span>
       ) : (

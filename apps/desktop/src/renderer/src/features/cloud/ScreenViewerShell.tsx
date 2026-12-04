@@ -120,7 +120,7 @@ export function ScreenViewerBody({ onClose, fb, onFit, roomProps, boxRef, boxCla
               role="group"
               aria-label={t('cloud.screen.controlAria')}
               title={control.note}
-              className="squircle flex h-10 max-w-full items-center gap-1 rounded-control-lg border border-white/[0.08] bg-[#1f1f1f] py-1 pe-1 ps-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pe-1 ps-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
             >
               <span className={cn('flex min-w-0 items-center gap-2 pe-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
                 <Icon icon={pill.mode === 'mine' ? Hand : Eye} size={16} className="shrink-0" />
@@ -131,7 +131,7 @@ export function ScreenViewerBody({ onClose, fb, onFit, roomProps, boxRef, boxCla
                   type="button"
                   disabled={pill.action.disabled || control.disabled}
                   onClick={control.onAction}
-                  className="squircle h-8 shrink-0 rounded-control-sm bg-white/[0.10] px-3 text-copy font-medium text-white hover:bg-white/[0.16] active:bg-white/[0.22] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:bg-white/[0.06] disabled:text-white/40"
+                  className="ab-pill squircle h-8 shrink-0 rounded-control bg-[#f4f4f4] px-3.5 text-copy font-medium text-[#111] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:bg-white/10 disabled:text-white/40"
                 >
                   {pill.action.label}
                 </button>

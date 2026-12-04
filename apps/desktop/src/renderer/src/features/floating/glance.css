@@ -174,13 +174,13 @@
 .glance-ask-name { font-weight: 550; color: var(--g-ink); }
 .glance-sent { display: inline-flex; align-items: center; gap: 4px; vertical-align: top; color: var(--g-ok); }
 .glance-choices { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
-/* rounded rectangles (never pills): a light fill at rest, lighter under the pointer, stronger pressed */
+/* pills: a light fill at rest, lighter under the pointer, stronger pressed */
 .glance-choice {
   display: inline-flex;
   height: 28px;
   align-items: center;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--g-hover);
   color: var(--g-ink);
   font-size: 12px;
@@ -202,7 +202,7 @@
   gap: 6px;
   margin-top: 8px;
   padding: 3px 3px 3px 12px;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--g-raised);
 }
 .glance-field input {
@@ -222,7 +222,7 @@
   height: 26px;
   flex: none;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 999px;
   transition: filter 100ms, opacity 100ms;
 }
 .glance-send:hover { filter: brightness(0.9); }

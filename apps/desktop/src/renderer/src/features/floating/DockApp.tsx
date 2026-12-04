@@ -29,7 +29,7 @@ const STRIP_MAX = 8;
 /** the chat's newest messages */
 const SHOWN = 30;
 /** the strip's radius and the inset of its items: an item's highlight is the strip's corner, inset (concentric) */
-const STRIP_RADIUS = 20;
+const STRIP_RADIUS = 28;
 const STRIP_INSET = 6;
 /** a pinned tile's fills (Sidebar.tsx): a light wash under the pointer, the open one's deeper with a hairline */
 const TILE_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
