@@ -1171,7 +1171,11 @@ export class ComputerService {
         }
         if (moved.moved.length) {
           const by = moved.moved.map((m) => m.by).sort((x, y) => x - y);
-          perLine = by[by.length >> 1]! / last.lines;
+          const each = by[by.length >> 1]! / last.lines;
+          // a long turn that came up short lost lines on the way (see WEB_WHEEL_LINES in cuaLinux.ts) or ended where
+          // the list does: a line still moves the list as far as the turns before showed, and the next turn goes by
+          // that (by less, it went past the row and back, turn after turn)
+          perLine = last.far && perLine ? Math.max(perLine, each) : each;
           const on = moved.moved.map((m) => m.at).filter((at) => at >= 0 && at <= now.size);
           if (on.length > 1) shows = Math.max(shows ?? 0, Math.max(...on) - Math.min(...on));
           still = 0;

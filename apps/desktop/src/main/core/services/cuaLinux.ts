@@ -37,6 +37,14 @@ type Px = { x: number; y: number };
  * (see RouteHost.turnWatch); where it can't be watched, the pointer stays this long.
  */
 const WHEEL_HOLD_MS = 80;
+/**
+ * A wheel turn to a page goes out this many lines at a time, a moment apart. A browser that gets many lines at once
+ * takes them as one page of the list under the pointer, now and then, and drops the rest (of 50 lines sent to a list
+ * 709 pixels high, 709 pixels arrived in about half the turns, and all 6000 in the others): a few lines are less
+ * than a page of any list but a very short one, so they all arrive either way.
+ */
+export const WEB_WHEEL_LINES = 3;
+const WEB_WHEEL_GAP_MS = 25;
 /** The watch for a window to take a wheel turn in ends after this at the latest: its picture showed no change (a list at its end), or never stopped changing. */
 export const WHEEL_REST_MS = 300;
 
@@ -142,6 +150,8 @@ export class LinuxRoutes {
   private held: { to: Px; cancel: () => void; gone: Promise<void> } | undefined;
   /** a fixed hold after a wheel turn instead of the watch for the window to take it in (tests) */
   wheelHoldMs: number | null = null;
+  /** the moment between the parts of a wheel turn to a page (tests) */
+  wheelGapMs: number | null = null;
   constructor(private host: RouteHost) {}
 
   /** A fresh snapshot of a window: its elements replace the old ones, and what was remembered is found again in them. */
@@ -421,7 +431,15 @@ export class LinuxRoutes {
       (rested ? () => rested : undefined)
       ?? (this.wheelHoldMs === null ? await this.host.turnWatch?.(win.pid, win.windowId) : undefined) ?? (fixed ? () => sleep(fixed) : undefined);
     const real = async (): Promise<void> => {
-      await this.pointer(o, () => this.host.call('scroll', { ...at, direction, amount, scope: 'desktop' }), hold);
+      const send = (lines: number): Promise<Said> => this.host.call('scroll', { ...at, direction, amount: lines, scope: 'desktop' });
+      // (a page: a few lines at a time, see WEB_WHEEL_LINES)
+      const turn = async (): Promise<void> => {
+        for (let left = amount; left > 0; left -= WEB_WHEEL_LINES) {
+          if (left < amount) await sleep(this.wheelGapMs ?? WEB_WHEEL_GAP_MS);
+          await send(Math.min(WEB_WHEEL_LINES, left));
+        }
+      };
+      await this.pointer(o, o.web ? turn : () => send(amount), hold);
       // one turn of one bar since the last look tells how far a tick moves it; anything more is left unlearned
       const from = Number(bar?.value);
       this.turned.set(win.key, bar && !this.turned.has(win.key) && Number.isFinite(from) ? { bar: boxKey(bar), from, ticks } : null);

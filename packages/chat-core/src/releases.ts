@@ -169,7 +169,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'computer-use-rows-further-down',
         title: 'Rows further down a list, in one go',
-        description: 'A bot that clicks a row by its name now scrolls to it by itself when the row is further down the list, instead of failing first and looking again. Finding a row in a long list also reads the window fewer times on the way.',
+        description: 'A bot that clicks a row by its name now scrolls to it by itself when the row is further down the list, instead of failing first and looking again. Finding a row in a long list also reads the window fewer times on the way. And a file far down a folder of hundreds in a web page is found, where the scroll used to reach it and still fail.',
       },
       {
         id: 'computer-use-windows-steps',

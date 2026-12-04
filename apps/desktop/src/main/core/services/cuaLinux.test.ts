@@ -99,6 +99,22 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
   });
 
+  it('sends a wheel turn to a page a few lines at a time (a browser takes many at once as one page, now and then), and to an app at once', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 0;
+    d.routes.wheelGapMs = 0;
+    const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 10 }) });
+    await d.routes.act(turn, { ...d.onScreen, web: true, pt: { x: 200, y: 250 } });
+    const sent = (): unknown[] => d.calls.filter((c) => c.name === 'scroll').map((c) => c.args.amount);
+    expect(sent()).toEqual([3, 3, 3, 1]);
+    // (one pointer for the whole turn: read before its first part, put back after its last)
+    expect(d.names().filter((n) => n !== 'scroll desktop')).toEqual(['get_cursor_position', 'move_cursor desktop']);
+    d.calls.length = 0;
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(sent()).toEqual([10]);
+  });
+
   it('puts the pointer back once the window has taken a wheel turn in, read from the window before the turn', async () => {
     const d = desk({ front: true });
     d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
