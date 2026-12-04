@@ -132,6 +132,22 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls.at(-1)!.args).toMatchObject({ x: 5, y: 6 });
   });
 
+  it('leaves the pointer on the list until a caller that watches the window itself has seen it at rest', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    let watched = false;
+    (d.routes as unknown as { host: RouteHost }).host.turnWatch = async () => { watched = true; return () => Promise.resolve(); };
+    let rest = (): void => undefined;
+    const rested = new Promise<void>((done) => { rest = done; });
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) }), { ...d.onScreen, pt: { x: 200, y: 250 }, rested });
+    await sleep(120);
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop']);
+    expect(watched).toBe(false);
+    rest();
+    await sleep(5);
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
+  });
+
   it("puts the pointer back where the user had it after a click that follows a wheel turn at once, not where the turn left it", async () => {
     const d = desk({ front: true });
     d.routes.looked(KEY, [BUTTON, FIELD, BAR]);

@@ -77,7 +77,7 @@ export const computerTools = {
   computer_open_app: { description: `Launch or activate an application by name (e.g. ${APP_EXAMPLES}; optionally open a URL/file in it.` + ' Returns its pid, window_id and a snapshot of its window (picture + labelled elements), ready for computer_batch.', input: z.object({ name: z.string().optional(), bundle_id: z.string().optional(), url: z.string().optional() }) },
   computer_window: {
     description: 'Look at one app window: its picture, a numbered list of its UI elements (role, label, value) and the text it shows. Call it when you start on a window you did not open with computer_open_app, or when you need the whole element list again; after acting, computer_batch already tells you what changed. Works on windows behind others.',
-    input: z.object({ ...win, max_elements: z.number().int().min(20).max(1500).default(300).describe('Cap on listed elements') }),
+    input: z.object({ ...win, max_elements: z.number().int().min(20).max(1500).default(300).describe('Cap on listed elements'), changes: z.boolean().optional().describe('true: only the elements that changed since you last read this window (the whole list the first time), and no picture when it looks the same') }),
   },
   computer_click: {
     description: 'Click once in an app window, aimed by label, element number or x/y pixels of its latest picture. Returns a fresh picture. For several steps in a row, or to also see which elements changed, use computer_batch. On web pages AppuBot clicks for real, so page buttons always react.',

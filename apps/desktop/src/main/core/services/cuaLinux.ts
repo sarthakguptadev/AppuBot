@@ -415,8 +415,11 @@ export class LinuxRoutes {
     const bar = o.web ? undefined : scrollBarFor(this.seen.get(win.key) ?? [], px, direction === 'left' || direction === 'right' ? 'x' : 'y');
     const id = bar ? `${win.key}:${boxKey(bar)}` : '';
     const fixed = this.wheelHoldMs ?? WHEEL_HOLD_MS;
+    // (a caller that watches the window come to rest itself says when: nothing more is watched for it here)
+    const rested = o.rested;
     const hold = async (): Promise<((stopped: () => boolean) => Promise<unknown>) | undefined> =>
-      (this.wheelHoldMs === null ? await this.host.turnWatch?.(win.pid, win.windowId) : undefined) ?? (fixed ? () => sleep(fixed) : undefined);
+      (rested ? () => rested : undefined)
+      ?? (this.wheelHoldMs === null ? await this.host.turnWatch?.(win.pid, win.windowId) : undefined) ?? (fixed ? () => sleep(fixed) : undefined);
     const real = async (): Promise<void> => {
       await this.pointer(o, () => this.host.call('scroll', { ...at, direction, amount, scope: 'desktop' }), hold);
       // one turn of one bar since the last look tells how far a tick moves it; anything more is left unlearned

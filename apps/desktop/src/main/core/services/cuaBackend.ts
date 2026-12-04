@@ -832,6 +832,12 @@ export class CuaBackend implements ComputerBackend {
     return (await this.pictureOf(o)).shot.data;
   }
 
+  async unchanged(o: { pid: number; windowId: number; maxWidth: number; picture: string; bounds: { x: number; y: number; width: number; height: number } }): Promise<boolean> {
+    const { shot, target } = await this.pictureOf(o);
+    const b = target.bounds;
+    return shot.data === o.picture && !!b && b.x === o.bounds.x && b.y === o.bounds.y && b.width === o.bounds.width && b.height === o.bounds.height;
+  }
+
   private async pictureOf(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }> {
     const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, include_accessibility_tree: false, display_only: true, max_image_dimension: o.maxWidth });
     const st = this.structured<CuaWindowState>(r) ?? {};
