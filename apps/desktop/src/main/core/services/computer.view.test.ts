@@ -342,6 +342,23 @@ describe('waiting inside a batch', () => {
     expect(win.walks).toBe(3);
   });
 
+  it("reads the window afresh for a bot's first step aimed by label when it has not looked at it this turn: the snapshot at hand shows the window as it was", async () => {
+    win.els = rows();
+    await look();
+    // the list moves on without the bot (the person scrolls it, the app reloads it)
+    win.els = rows().map((e) => ({ ...e, y: e.y - 60 }));
+    acted.length = 0;
+    const walks = win.walks;
+    const other = `${chat}_other`;
+    expect(await core.services.computer.act({ type: 'click', ...at, label: 'Row 5' }, other, 'none')).toMatchObject({ ok: true });
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 190 });
+    expect(win.walks).toBe(walks + 1);
+    // from here on it goes by that look, like any bot by its own
+    expect(await core.services.computer.act({ type: 'click', ...at, label: 'Row 6' }, other, 'none')).toMatchObject({ ok: true });
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 220 });
+    expect(win.walks).toBe(walks + 1);
+  });
+
   it('says what a fixed pause at the end of a batch cost, and what waits only as long as needed', async () => {
     await look();
     const r = await core.services.computer.batch([{ type: 'click', ...at, label: 'Submit' }, { type: 'wait', detail: '500' }], 'none', chat);

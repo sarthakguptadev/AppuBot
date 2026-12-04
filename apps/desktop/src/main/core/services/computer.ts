@@ -1182,7 +1182,11 @@ export class ComputerService {
     if (a.pid === undefined || a.windowId === undefined || !key) throw new Error('Aiming by label or element number needs the window: give pid and window_id.');
     // after a scroll the window's elements are somewhere else than its last snapshot has them
     const movedAt = this.moved.get(key);
-    const known = movedAt === undefined ? this.windows.get(key) : undefined;
+    // a bot goes by its own looks at the window this turn: with none (a first step aimed by label, a new turn), the
+    // snapshot at hand is an earlier turn's or another bot's, of a window that may have moved on since
+    const mine = !threadId || !!this.views.get(key)?.has(threadId);
+    if (!mine) this.view(threadId, key);
+    const known = movedAt === undefined && mine ? this.windows.get(key) : undefined;
     // a page that was just scrolled: the browser needs a moment before it has the new places (see WEB_PLACES_MS)
     if (movedAt !== undefined && isWeb(this.windows.get(key))) await sleep(Math.max(0, movedAt + WEB_PLACES_MS - Date.now()));
     if (a.label === undefined) {

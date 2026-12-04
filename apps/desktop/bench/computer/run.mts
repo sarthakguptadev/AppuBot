@@ -813,6 +813,10 @@ async function main(): Promise<void> {
                   if (way !== 'model') await t.script(bot, way, from);
                   else {
                     if (verbose) console.log(`    asked: ${t.ask}`);
+                    // a run of the model is a turn of its own: what the bot had read of the windows went with the
+                    // last one, as when the chat ends a turn (else it would hear "as you last read them" of lists it never saw)
+                    const views = (computer as unknown as { views: Map<string, Map<string, unknown>> }).views;
+                    for (const [key, v] of views) if (v.delete(THREAD) && !v.size) views.delete(key);
                     const run = await play({
                       model: MODEL, system: instructions, tools: bridge!.tools, prompt: t.ask, turns: MODEL_TURNS, log: verbose ? (line) => console.log(line) : undefined,
                       call: (name, args) => {
