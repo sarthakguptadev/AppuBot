@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
 } from './entities';
@@ -87,6 +87,8 @@ export const SnapshotSchema = z.object({
   devices: z.array(DeviceSchema),
   routines: z.array(RoutineSchema),
   channels: z.array(ChannelSchema),
+  /** the bots' Slack and Discord accounts (absent from computers that predate them) */
+  messengers: z.array(MessengerSchema).optional(),
   skills: z.array(SkillSchema),
   /** speech on this computer: which models are downloaded (absent from servers that predate it) */
   voice: VoiceStatusSchema.optional(),
@@ -740,6 +742,23 @@ export const Methods = {
   'channels.add': { params: z.object({ botId: Id.optional() }), result: ChannelSchema },
   /** stops it and forgets its token; its chats stay as threads */
   'channels.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
+  /** someone who wrote without being allowed: let in (added to the allowed users and told) or turned away */
+  'channels.answer': { params: z.object({ id: z.string().min(1), userId: z.string().min(1), allow: z.boolean() }), result: ChannelSchema },
+
+  /* the bots' Slack and Discord accounts (one of each kind per bot) */
+  'messengers.list': { params: Empty, result: z.array(MessengerSchema) },
+  'messengers.add': { params: z.object({ kind: z.enum(MESSENGER_KINDS), botId: Id }), result: MessengerSchema },
+  /**
+   * `tokens`: the service's sign-in, by name (Slack: `bot` xoxb- and `app` xapp-; Discord: `bot`); an empty one is
+   * forgotten. Saving them connects it.
+   */
+  'messengers.configure': {
+    params: z.object({ id: z.string().min(1), enabled: z.boolean().optional(), tokens: z.record(z.string(), z.string()).optional(), allowed: z.array(ChannelPersonSchema).optional() }),
+    result: MessengerSchema,
+  },
+  /** disconnects it and forgets its tokens; its chats stay in the bot's threads */
+  'messengers.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
+  'messengers.answer': { params: z.object({ id: z.string().min(1), userId: z.string().min(1), allow: z.boolean() }), result: MessengerSchema },
 
   /*
    * apps (the user's own Composio account, signed in with OAuth): connected once for the whole computer; each bot gets
@@ -1188,6 +1207,8 @@ export const Events = {
   'group.message': GroupMessageSchema,
   'channel.updated': ChannelSchema,
   'channel.removed': z.object({ id: z.string() }),
+  'messenger.updated': MessengerSchema,
+  'messenger.removed': z.object({ id: z.string() }),
   /** the key, a connection or a pending sign-in changed (refetch `apps.connections`) */
   'apps.updated': AppsStatusSchema,
   /** a custom connector was added, changed, reached or removed: all of them */

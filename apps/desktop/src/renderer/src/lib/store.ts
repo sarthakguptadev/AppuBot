@@ -1,7 +1,7 @@
 import { loadMacRemembered, type RememberedMap } from './rememberedData';
 import { create } from 'zustand';
 import type {
-  AppsStatus, Bot, Channel, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
+  AppsStatus, Bot, Channel, Messenger, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
   PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, ProviderLimits, Group, GroupMessage, AgentCatalog,
 } from '@appubot/protocol';
 import { currentChat, currentGroupChat } from '@appubot/protocol';
@@ -139,6 +139,8 @@ export interface AppState {
   groupMessages: Record<string, GroupMessage[]>;
   groupLoaded: Record<string, boolean>;
   channels: Channel[];
+  /** the bots' Slack and Discord accounts (none from a computer that predates them) */
+  messengers: Messenger[];
   system: SystemInfo | null;
   pendingPermissions: PermissionRequest[];
   pairing: PairingInfo | null;
@@ -308,7 +310,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 
 const initial: AppState = {
   conn: 'idle', hydrated: false,
-  bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [],
+  bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [], messengers: [],
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
@@ -368,7 +370,7 @@ export function hydrate(snap: Snapshot): void {
       ...panelFor(s, selectedBotId, selectedGroupId),
       hydrated: true,
       bots, threads, providers: snap.providers, devices: snap.devices, settings: snap.settings,
-      computer: snap.computer, skills: snap.skills, routines: snap.routines, channels: snap.channels, system: snap.system,
+      computer: snap.computer, skills: snap.skills, routines: snap.routines, channels: snap.channels, messengers: snap.messengers ?? [], system: snap.system,
       groups: snap.groups ?? [], groupsSupported: snap.groups !== undefined,
       // a (re)connect reads every room again: what was posted while away (the computer restarted, a goal went on)
       groupLoaded: {},

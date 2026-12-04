@@ -476,13 +476,18 @@ export class TelegramRunner {
     if (!c.allowedUsers.includes(userId)) {
       const pm = /^\/pair\s+(\d{6})$/.exec(text);
       if (pm && c.pairingCode && pm[1] === c.pairingCode) {
-        this.save({ allowedUsers: [...c.allowedUsers, userId], pairingCode: newCode() });
+        this.save({ allowedUsers: [...c.allowedUsers, userId], pairingCode: newCode(), pending: c.pending?.filter((r) => r.id !== userId) });
         await cx.reply(t('telegram.pair.done'));
         const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
         const who = cx.from.first_name ?? t('telegram.pair.someone');
         this.ctx.s.notifications.notify({ title: t('notify.telegram.pairedTitle'), body: c.botUsername ? t('notify.telegram.pairedHandle', { who, name, handle: `@${c.botUsername}` }) : t('notify.telegram.paired', { who, name }), level: 'success' });
-      } else {
+      } else if (!c.pending?.some((r) => r.id === userId)) {
+        // they wait for the owner (Settings → Channels), who hears of it once; the pairing code still works
+        const who = [cx.from.first_name, cx.from.last_name].filter(Boolean).join(' ') || (cx.from.username ? `@${cx.from.username}` : userId);
+        this.save({ pending: [...(c.pending ?? []), { id: userId, name: who, ...(text ? { text: text.slice(0, 300) } : {}), at: Date.now(), chatId }].slice(-20) });
         await cx.reply(t('telegram.pair.private', machineParams()));
+        const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
+        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info' });
       }
       return;
     }

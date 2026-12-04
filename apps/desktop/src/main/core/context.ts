@@ -22,6 +22,7 @@ import type { GroupsService } from './services/groups';
 import type { HandoffService } from './services/handoffs';
 import type { GoalsService } from './services/goals';
 import type { ChannelsService } from './services/channels';
+import type { MessengersService } from './services/messengers';
 import type { ComposioService } from './services/composio';
 import type { ComposioConnect } from './services/composioConnect';
 import type { RemoteMcp } from './services/mcpRemote';
@@ -347,6 +348,8 @@ export interface Services {
   /** goals bots work toward on their own (`services/goals.ts`) */
   goals: GoalsService;
   channels: ChannelsService;
+  /** the bots' Slack and Discord accounts (`services/messengers.ts`); started and stopped with `channels` */
+  messengers: MessengersService;
   composio: ComposioService;
   /** the connected apps of a login scope (a team member's own on a team's computer; `''` is `composio`) */
   composioFor(scope: LoginScope): ComposioService;

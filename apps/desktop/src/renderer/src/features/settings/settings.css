@@ -24,12 +24,12 @@
   padding-block: 8px; -electron-corner-smoothing: 0%;
 }
 .settings-sheet .settings-card > * { border-width: 0; }
-/* rows: 48px with a 15px label in the text colour, 13px in from the card's edge; a description under it in grey */
-.settings-sheet .settings-row { padding: 14px 13px; }
-.settings-sheet .settings-row-title { font-size: 15px; line-height: 20px; font-weight: 400; letter-spacing: normal; }
-.settings-sheet .settings-row-desc { font-size: 15px; line-height: 20px; color: var(--ab-muted); }
+/* rows: 38px with a 14px label in the text colour, 13px in from the card's edge; a description under it in grey */
+.settings-sheet .settings-row { padding: 9px 13px; }
+.settings-sheet .settings-row-title { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: normal; }
+.settings-sheet .settings-row-desc { font-size: 14px; line-height: 20px; color: var(--ab-muted); }
 /* the small grey label over a card */
-.settings-sheet .settings-section-title { min-height: 16px; font-size: 13px; line-height: 16px; font-weight: 400; letter-spacing: normal; color: var(--st-label); }
+.settings-sheet .settings-section-title { min-height: 16px; font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: normal; color: var(--st-label); }
 
 /* switches: 32×20, blue when on, grey when off, a white 16px knob */
 .settings-sheet [data-slot="switch"] { width: 32px; height: 20px; background: var(--st-off); transition: none; }
@@ -42,20 +42,20 @@
 
 /* selects and the model and permission pickers: a 28px pill with a hairline round it on the card's own fill, a small chevron */
 .settings-sheet select[data-slot="select"] {
-  height: 28px; border-radius: 9999px; padding: 0 28px 0 11px; font-size: 15px; line-height: 20px;
+  height: 28px; border-radius: 9999px; padding: 0 28px 0 11px; font-size: 14px; line-height: 20px;
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet .field-trigger {
-  height: 28px; border-radius: 9999px; padding-inline: 11px 9px; font-size: 15px;
+  height: 28px; border-radius: 9999px; padding-inline: 11px 9px; font-size: 14px;
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
 .settings-sheet :is(select[data-slot="select"], .field-trigger):hover { background: var(--st-card-hover); }
 .settings-sheet select[data-slot="select"] + svg { inset-inline-end: 10px; width: 12px; height: 12px; color: var(--ab-fg); }
 
-/* buttons on a page: 32px pills, a grey fill with a hairline, a 15px label */
+/* buttons on a page: 32px pills, a grey fill with a hairline, a 14px label */
 .settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]) {
   height: 32px; padding-inline: 12px; border-radius: 9999px; background: var(--st-button);
-  box-shadow: inset 0 0 0 .5px var(--st-button-edge); font-size: 15px; font-weight: 400; letter-spacing: normal;
+  box-shadow: inset 0 0 0 .5px var(--st-button-edge); font-size: 14px; font-weight: 400; letter-spacing: normal;
   -electron-corner-smoothing: 0%;
 }
 .settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]):hover {

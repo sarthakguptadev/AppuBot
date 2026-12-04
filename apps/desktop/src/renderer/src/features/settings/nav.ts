@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
-  SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
+  SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -19,7 +19,7 @@ import { machineParams, t } from '../../lib/i18n';
  *
  * The groups are named for what is in them (the owner's ask 2026-11-14, after You / AppuBot / Bots / This Mac read
  * as arbitrary): Account (the person, the money, the team), AI (what bots think and speak with), Connections (what
- * they reach and what reaches them: apps, Telegram, phones, another computer's bots), Computer (how the computer
+ * they reach and what reaches them: apps, chat channels, phones, another computer's bots), Computer (how the computer
  * picked in Settings' switcher behaves) and App (how AppuBot looks and which version it is).
  */
 
@@ -78,7 +78,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('apps', AppsAdd),
   page('vault', SettingsVault),
   page('voice', SettingsMic),
-  page('channels', SettingsSend),
+  page('channels', SettingsChannels),
   page('transfer', SettingsUpload),
   page('import', SettingsDownload),
   page('general', SettingsGear),
@@ -360,6 +360,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('transfer', () => TRANSFER_VAULT_TITLE, 'prefs.kw.transferVault'),
   entry('transfer', () => TRANSFER_GIT_TITLE, 'prefs.kw.transferGit'),
   entry('transfer', () => TRANSFER_FILES_TITLE, 'prefs.kw.transferFiles'),
+  entry('channels', key('settings.page.channels'), 'prefs.kw.channels'),
   entry('channels', key('prefs.channels.telegramBot'), 'prefs.kw.telegramBot'),
   entry('channels', key('prefs.channels.botToken'), 'prefs.kw.botToken'),
   entry('channels', key('prefs.channels.allowedUsers'), 'prefs.kw.allowedUsers'),

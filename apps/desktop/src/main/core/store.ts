@@ -10,7 +10,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Bot, Channel, FileAttachment, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
+import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptions } from '@appubot/chat-core';
@@ -136,7 +136,9 @@ export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; remov
  * its name, its description and a key of the avatar its photo was drawn from.
  */
 export interface TelegramProfileSync { tgId: number; name?: string; about?: string; photo?: string }
-export interface StoredChannel extends Channel { token?: string; profile?: TelegramProfileSync }
+export interface StoredChannel extends Channel { token?: string; profile?: TelegramProfileSync; pending?: (ChannelRequest & { chatId?: string })[] }
+/** A bot's Slack or Discord account (messengers.json, owner-only): its tokens by name, and where each waiting person wrote from. */
+export interface StoredMessenger extends Omit<Messenger, 'signedIn' | 'pending'> { tokens?: Record<string, string>; pending: (ChannelRequest & { conv?: string })[] }
 /** The Composio sign-in: the OAuth client it was made with and its tokens (owner-only file; never sent anywhere). */
 export interface StoredComposioAuth { clientId: string; accessToken: string; refreshToken?: string; expiresAt: number; account?: string }
 /**
@@ -473,6 +475,7 @@ export class Store {
   groups: JsonFile<Group[]>;
   providers: JsonFile<ProviderSpec[]>;
   channels: JsonFile<StoredChannel[]>;
+  messengers: JsonFile<StoredMessenger[]>;
   apps: JsonFile<StoredApps>;
   files: JsonFile<FileRecord[]>;
   threads: ThreadStore;
@@ -511,6 +514,7 @@ export class Store {
     }));
     this.providers = new JsonFile<ProviderSpec[]>(f('providers.json'), () => [], 150, log);
     this.channels = new JsonFile<StoredChannel[]>(f('channels.json'), () => [], 150, log);
+    this.messengers = new JsonFile<StoredMessenger[]>(f('messengers.json'), () => [], 150, log, undefined, 0o600);
     this.apps = new JsonFile<StoredApps>(f('apps.json'), () => ({}), 150, log, undefined, 0o600);
     this.files = new JsonFile<FileRecord[]>(f('files.json'), () => [], 150, log);
     this.threads = new ThreadStore(dataDir, log);

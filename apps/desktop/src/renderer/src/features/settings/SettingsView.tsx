@@ -43,9 +43,9 @@ import { useCloud } from '../cloud/cloudAccount';
 /*
  * Settings is a centred overlay over the dimmed app, about 898×700 (the owner's call
  * 2026-11-27; settings.css holds its colours): Esc, ✕ or a click outside closes it, and
- * it opens and closes in one frame. A 197px nav down its left (search with "/", 32px rows, 15px labels, Lucide's
- * icons) and the section's page beside it: a 20px title, then small grey labels over rounded cards of 48px rows; ✕ at
- * the top right.
+ * it opens and closes in one frame. A 197px nav down its left (search with "/", 32px rows, 14px labels, Lucide's
+ * 16px icons at a 1.5px line) and the section's page beside it: an 18px title, then small grey labels over rounded cards
+ * of 38px rows; ✕ at the top right.
  */
 
 const PAGES: Record<SettingsSection, ComponentType> = {
@@ -73,11 +73,11 @@ const PAGES: Record<SettingsSection, ComponentType> = {
 };
 
 /*
- * The nav's rows: 32px, 2px apart, a 16px icon and a 15px label in the text colour, 10px corners; a light
+ * The nav's rows: 32px, 2px apart, a 16px icon and a 14px label in the text colour, 10px corners; a light
  * fill under the pointer, and the chosen or pressed one the darker fill, in place.
  */
 const NAV_ROW =
-  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-[15px] leading-5 text-fg select-none outline-none ' +
+  'no-drag relative flex h-8 w-full min-w-0 items-center gap-2 rounded-[10px] px-[9px] text-start text-[14px] leading-5 text-fg select-none outline-none ' +
   'focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] focus-visible:ring-inset';
 const NAV_ROW_IDLE = 'hover:bg-[var(--st-hover)] active:bg-[var(--st-selected)]';
 const NAV_ROW_ACTIVE = 'bg-[var(--st-selected)]';
@@ -140,7 +140,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
       {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), a nav
           row's size and shape with a hairline round it */}
       <div className="shrink-0 px-3 pt-[17px] pb-2">
-        <label className="no-drag flex h-8 w-full items-center gap-2 rounded-[10px] px-[9px] text-[15px] text-muted shadow-[inset_0_0_0_1px_var(--st-field-edge)] hover:bg-[var(--st-hover)] focus-within:bg-[var(--st-hover)]">
+        <label className="no-drag flex h-8 w-full items-center gap-2 rounded-[10px] px-[9px] text-[14px] text-muted shadow-[inset_0_0_0_1px_var(--st-field-edge)] hover:bg-[var(--st-hover)] focus-within:bg-[var(--st-hover)]">
           <Icon icon={SettingsSearch} size={16} className="shrink-0" />
           <input
             ref={input}
@@ -157,7 +157,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
             aria-expanded={searching}
             aria-controls={RESULTS_ID}
             aria-autocomplete="list"
-            className="min-w-0 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
+            className="min-w-0 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
           />
           {searching ? (
             <button type="button" aria-label={t('settings.search.clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); input.current?.focus(); }} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded text-muted hover:text-fg">
@@ -253,10 +253,10 @@ function SettingsContent() {
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
       {/* a header row above the scroller, so ✕ never sits on the scrollbar or a card: the page's title and line on the
           content's left edge (the same gutter as the scroller below, so they line up), ✕ level with the title */}
-      <div className="relative me-1.5 shrink-0 overflow-hidden pt-8 [scrollbar-gutter:stable]">
+      <div className="relative me-1.5 shrink-0 overflow-clip pt-8 [scrollbar-gutter:stable]">
         <header className="mx-auto flex w-full max-w-4xl flex-col pe-14 ps-[45px]">
           {/* the title alone (each page's line stays its tooltip and the search's) */}
-          <h1 title={section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description} className="text-[20px] leading-6 font-medium text-fg">{title}</h1>
+          <h1 title={section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description} className="text-[18px] leading-6 font-medium text-fg">{title}</h1>
         </header>
       </div>
       {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
@@ -357,7 +357,7 @@ export function SettingsModal() {
         aria-label={t('common.settings')}
         tabIndex={-1}
         onKeyDown={onKey}
-        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-48px))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-hidden rounded-[16px] outline-none')}
+        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-48px))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
       >
         <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
         {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}

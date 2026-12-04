@@ -3,7 +3,7 @@ import type { IconComponent } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { radioTarget } from './menuKeys';
-import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from './Tabs';
+import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from './Tabs';
 
 /*
  * The Settings window's building blocks, in AppuBot colours, shared
@@ -97,7 +97,7 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
       ref={groupRef}
       role="radiogroup"
       aria-label={label}
-      className={cn(SEGMENT_TRACK, 'flex w-full sm:inline-flex sm:w-auto')}
+      className={cn(SEGMENT_TRACK_RECT, 'flex w-full sm:inline-flex sm:w-auto')}
       onKeyDown={onSegmentKey}
     >
       {options.map((o) => {
@@ -109,10 +109,10 @@ export function SettingsSegmented<T extends string>({ value, onChange, options, 
             role="radio"
             aria-checked={active}
             tabIndex={active ? 0 : -1}
-            className={cn(SEGMENT, SEGMENT_SIZE.md, 'flex-1 sm:flex-none', active ? 'text-fg' : 'text-muted hover:text-fg')}
+            className={cn(SEGMENT_RECT, SEGMENT_SIZE.md, 'flex-1 sm:flex-none', active ? 'text-fg' : 'text-muted hover:text-fg')}
             onClick={() => onChange(o.value)}
           >
-            {active ? <SegmentChip /> : null}
+            {active ? <SegmentChip rect /> : null}
             <span className="relative">{o.label}</span>
           </button>
         );

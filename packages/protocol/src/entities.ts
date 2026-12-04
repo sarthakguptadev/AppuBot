@@ -1031,12 +1031,54 @@ export type Routine = z.infer<typeof RoutineSchema>;
  * its own handle; the first one made before that existed keeps the id `telegram`. Its chats are threads with
  * `channel: "<channel id>:<telegram chat id>"`.
  */
+/** Someone on a chat service who may talk to a bot there: their id on that service and the name they go by. */
+export const ChannelPersonSchema = z.object({ id: z.string().min(1), name: z.string().optional() });
+export type ChannelPerson = z.infer<typeof ChannelPersonSchema>;
+/** Someone not on the list yet who wrote to the bot: they wait until the owner lets them in or turns them away. */
+export const ChannelRequestSchema = ChannelPersonSchema.extend({ text: z.string().optional(), at: Timestamp });
+export type ChannelRequest = z.infer<typeof ChannelRequestSchema>;
+
 export const ChannelSchema = z.object({
   id: z.string().min(1), enabled: z.boolean().default(false), botId: Id.optional(),
   status: z.enum(['stopped', 'running', 'error']).default('stopped'), error: z.string().optional(),
   allowedUsers: z.array(z.string()).default([]), pairingCode: z.string().optional(), botUsername: z.string().optional(),
+  /** people who wrote without being allowed (absent from computers that predate it) */
+  pending: z.array(ChannelRequestSchema).optional(),
 });
 export type Channel = z.infer<typeof ChannelSchema>;
+
+/**
+ * The chat services a bot can have accounts on besides Telegram (Telegram keeps `ChannelSchema`, which apps from before
+ * read). An app shows only the kinds it knows.
+ */
+export const MESSENGER_KINDS = ['slack', 'discord'] as const;
+export type MessengerKind = (typeof MESSENGER_KINDS)[number];
+export const MESSENGER_STATUSES = ['stopped', 'connecting', 'connected', 'needs-sign-in', 'error'] as const;
+export type MessengerStatus = (typeof MESSENGER_STATUSES)[number];
+
+/**
+ * One bot's account on a chat service (a Slack app, a Discord bot): its own sign-in, who may talk to it and who asked
+ * to. Its messages go to the bot's current chat, the same as Telegram's. The tokens stay on the computer: `signedIn`
+ * says whether they are there.
+ */
+export const MessengerSchema = z.object({
+  id: z.string().min(1),
+  kind: z.string().min(1),
+  botId: Id.optional(),
+  enabled: z.boolean().default(false),
+  status: z.enum(MESSENGER_STATUSES).catch('error'),
+  error: z.string().optional(),
+  signedIn: z.boolean().default(false),
+  /** the bot's own name on the service ("Ledger" on Slack, "ledger" on Discord) */
+  handle: z.string().optional(),
+  /** where it is (a Slack workspace) */
+  place: z.string().optional(),
+  /** a link that opens the bot there (Slack), or adds it to a server (Discord) */
+  link: z.string().optional(),
+  allowed: z.array(ChannelPersonSchema).default([]),
+  pending: z.array(ChannelRequestSchema).default([]),
+});
+export type Messenger = z.infer<typeof MessengerSchema>;
 
 /* ---------- apps (the user's own Composio account) ---------- */
 /**

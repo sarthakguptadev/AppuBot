@@ -35,6 +35,7 @@ export * from './botRig';
 export * from './characters';
 export * from './reactions';
 export * from './telegram';
+export * from './messengers';
 export * from './speech';
 export * from './voiceModels';
 export * from './whatsNew';

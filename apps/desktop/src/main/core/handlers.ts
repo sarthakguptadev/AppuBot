@@ -50,7 +50,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
-  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView',
+  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
@@ -425,6 +425,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return channel;
     },
     'channels.remove': (p) => s.channels.remove(p.id),
+    'channels.answer': (p) => s.channels.answer(p),
+
+    'messengers.list': () => s.messengers.list(),
+    'messengers.add': (p) => {
+      const m = s.messengers.add(p);
+      s.analytics.capture('messenger_added', { kind: p.kind });
+      return m;
+    },
+    'messengers.configure': (p) => s.messengers.configure(p),
+    'messengers.remove': (p) => s.messengers.remove(p.id),
+    'messengers.answer': (p) => s.messengers.answer(p),
 
     'apps.status': (_p, cx) => appsOf(cx).status(),
     'apps.signIn': (p, cx) => appsOf(cx).signIn(p.redirectUri),
@@ -628,6 +639,7 @@ export function buildSnapshot(ctx: CoreCtx, role: Role): Snapshot {
     routines: s.routines.list(),
     groups: s.groups.list(),
     channels: s.channels.list(),
+    messengers: s.messengers.list(),
     skills: s.skills.list(),
     voice: s.voice.status(),
     characters: s.characters.list(),

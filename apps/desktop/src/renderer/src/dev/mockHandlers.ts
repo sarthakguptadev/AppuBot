@@ -5,7 +5,7 @@
 import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify,
-  type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
+  type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
@@ -709,6 +709,47 @@ export function createHandlers(g: MockGateway): Handlers {
       g.db.channels = g.db.channels.filter((c) => c.id !== p.id);
       g.emit('channel.removed', { id: p.id });
       return { ok: true as const };
+    },
+    'channels.answer': (p) => {
+      const c = g.db.channels.find((x) => x.id === p.id)!;
+      const next: Channel = { ...c, pending: (c.pending ?? []).filter((r) => r.id !== p.userId), allowedUsers: p.allow ? [...c.allowedUsers, p.userId] : c.allowedUsers };
+      g.db.channels = g.db.channels.map((x) => (x.id === p.id ? next : x));
+      g.emit('channel.updated', next);
+      return next;
+    },
+
+    'messengers.list': () => g.db.messengers ?? [],
+    'messengers.add': (p) => {
+      const next: Messenger = { id: `${p.kind}_${Date.now().toString(36)}`, kind: p.kind, botId: p.botId, enabled: false, status: 'needs-sign-in', signedIn: false, allowed: [], pending: [] };
+      g.db.messengers = [...(g.db.messengers ?? []), next];
+      g.emit('messenger.updated', next);
+      return next;
+    },
+    'messengers.configure': (p) => {
+      const prev = (g.db.messengers ?? []).find((m) => m.id === p.id)!;
+      const signedIn = prev.signedIn || !!p.tokens;
+      const enabled = p.enabled ?? (p.tokens ? true : prev.enabled);
+      const next: Messenger = {
+        ...prev, signedIn, enabled, allowed: p.allowed ?? prev.allowed, error: undefined,
+        status: !signedIn ? 'needs-sign-in' : enabled ? 'connected' : 'stopped',
+        ...(p.tokens && prev.kind === 'slack' ? { handle: 'appu', place: 'Sarthak Labs' } : p.tokens ? { handle: 'ledger', link: 'https://discord.com/oauth2/authorize?client_id=1&scope=bot' } : {}),
+      };
+      g.db.messengers = (g.db.messengers ?? []).map((m) => (m.id === p.id ? next : m));
+      g.emit('messenger.updated', next);
+      return next;
+    },
+    'messengers.remove': (p) => {
+      g.db.messengers = (g.db.messengers ?? []).filter((m) => m.id !== p.id);
+      g.emit('messenger.removed', { id: p.id });
+      return { ok: true as const };
+    },
+    'messengers.answer': (p) => {
+      const m = (g.db.messengers ?? []).find((x) => x.id === p.id)!;
+      const req = m.pending.find((r) => r.id === p.userId);
+      const next: Messenger = { ...m, pending: m.pending.filter((r) => r.id !== p.userId), allowed: p.allow && req ? [...m.allowed, { id: req.id, name: req.name }] : m.allowed };
+      g.db.messengers = (g.db.messengers ?? []).map((x) => (x.id === p.id ? next : x));
+      g.emit('messenger.updated', next);
+      return next;
     },
 
     /* ---------- apps (Composio) ---------- */

@@ -11,7 +11,8 @@ import { keepAwakeTitle, settingAnchorId } from './nav';
 
 const DOWNLOAD = 'https://tailscale.com/download';
 
-function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
+/** One numbered step of a setup guide: its number (a tick once done), title, what to do and any controls. */
+export function GuideStep({ n, title, done, children }: { n: number; title: ReactNode; done?: boolean; children?: ReactNode }) {
   const t = useT();
   return (
     <li className="flex gap-3">
@@ -29,7 +30,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done?: b
           {title}
           {done ? <Badge tone="success">{t('prefs.tailscale.stepDone')}</Badge> : null}
         </div>
-        <div className="text-ui leading-relaxed text-muted">{children}</div>
+        {children ? <div className="text-ui leading-relaxed text-muted">{children}</div> : null}
       </div>
     </li>
   );
@@ -44,31 +45,31 @@ export function TailscaleGuideSteps({ onPair }: { onPair?: () => void }) {
   return (
     <div className="space-y-4">
       <ol className="space-y-3.5">
-        <Step n={1} title={t('prefs.tailscale.step1', m)} done={ts?.installed}>
+        <GuideStep n={1} title={t('prefs.tailscale.step1', m)} done={ts?.installed}>
           {IS_MAC ? t('prefs.tailscale.step1.body.mac') : t('prefs.tailscale.step1.body')}
           {!ts?.installed ? (
             <div className="mt-1.5">
               <Button size="xs" variant="secondary" icon={ExternalLink} onClick={() => void native().openExternal(DOWNLOAD)}>{t('prefs.tailscale.get')}</Button>
             </div>
           ) : null}
-        </Step>
-        <Step n={2} title={t('prefs.tailscale.step2', m)} done={signedIn}>
+        </GuideStep>
+        <GuideStep n={2} title={t('prefs.tailscale.step2', m)} done={signedIn}>
           {IS_MAC ? t('prefs.tailscale.step2.body.mac') : PLATFORM === 'win32' ? t('prefs.tailscale.step2.body.win') : t('prefs.tailscale.step2.body.linux')}
           {ts?.loginName ? <> <Trans k="prefs.tailscale.signedIn" params={{ login: <span className="selectable font-mono text-fg-2">{ts.loginName}</span> }} /></> : null}
-        </Step>
-        <Step n={3} title={t('prefs.tailscale.step3')}>
+        </GuideStep>
+        <GuideStep n={3} title={t('prefs.tailscale.step3')}>
           <Trans k="prefs.tailscale.step3.body" params={{ ...m, same: <span className="text-fg-2">{t('prefs.tailscale.sameAccount')}</span> }} />
-        </Step>
-        <Step n={4} title={t('prefs.tailscale.step4')} done={ts?.running}>
+        </GuideStep>
+        <GuideStep n={4} title={t('prefs.tailscale.step4')} done={ts?.running}>
           {t('prefs.tailscale.step4.body')}
           {ts?.running && ts.dnsName ? <> <Trans k="prefs.tailscale.step4.name" params={{ ...m, name: <span className="selectable font-mono text-fg-2">{ts.dnsName}</span> }} /></> : null}
-        </Step>
-        <Step n={5} title={t('prefs.tailscale.step5')}>
+        </GuideStep>
+        <GuideStep n={5} title={t('prefs.tailscale.step5')}>
           {onPair ? (
             <Trans k="prefs.tailscale.step5.pair" params={{ pair: <button type="button" className="text-fg-2 underline decoration-[var(--ab-hairline)] underline-offset-2 hover:text-fg" onClick={onPair}>{t('prefs.pair.title')}</button> }} />
           ) : t('prefs.tailscale.step5.scan')}{' '}
           {t('prefs.tailscale.step5.body')}
-        </Step>
+        </GuideStep>
       </ol>
 
       <div className="flex items-start gap-2.5 rounded-card bg-surface-2 px-3.5 py-2.5 text-ui leading-snug text-fg-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">

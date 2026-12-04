@@ -304,6 +304,16 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       setState((s) => ({ channels: s.channels.filter((c) => c.id !== id) }));
       return;
     }
+    case 'messenger.updated': {
+      const m = payload as P<'messenger.updated'>;
+      setState((s) => ({ messengers: upsertBy(s.messengers, m, (x) => x.id) }));
+      return;
+    }
+    case 'messenger.removed': {
+      const { id } = payload as P<'messenger.removed'>;
+      setState((s) => ({ messengers: s.messengers.filter((m) => m.id !== id) }));
+      return;
+    }
     case 'apps.updated':
       setState({ apps: payload as P<'apps.updated'> });
       return;

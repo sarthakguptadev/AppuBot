@@ -5,7 +5,7 @@ import { mockRosterMany, rosterExtras } from './mockRoster';
 import {
   SettingsSchema,
   messagePreview,
-  type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
+  type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
   type Provider, type Routine, type Skill, type Snapshot, type SystemInfo, type Thread,
   type Group, type GroupMessage,
 } from '@appubot/protocol';
@@ -334,7 +334,21 @@ const routines: Routine[] = [
 ];
 
 const channels: Channel[] = [
-  { id: 'telegram', enabled: true, botId: IDS.appu, status: 'running', allowedUsers: ['sarthak'], pairingCode: '481920', botUsername: 'appu_desk_bot' },
+  {
+    id: 'telegram', enabled: true, botId: IDS.appu, status: 'running', allowedUsers: ['sarthak'], pairingCode: '481920', botUsername: 'appu_desk_bot',
+    pending: [{ id: '5521907', name: 'Meera Iyer', text: 'Hi! Sarthak said I could ask you about the invoices', at: ago(40 * 60_000) }],
+  },
+];
+
+const messengers: Messenger[] = [
+  {
+    id: 'sl_appu', kind: 'slack', botId: IDS.appu, enabled: true, status: 'connected', signedIn: true, handle: 'appu', place: 'Sarthak Labs',
+    link: 'https://slack.com/app_redirect?app=A07APPU&team=T01LABS', allowed: [{ id: 'U01SARTHAK', name: 'Sarthak' }, { id: 'U02RIYA', name: 'Riya Shah' }],
+    pending: [{ id: 'U03KABIR', name: 'Kabir Mehta', text: 'can you pull last week\'s numbers?', at: ago(12 * 60_000) }],
+  },
+  {
+    id: 'dc_ledger', kind: 'discord', botId: IDS.ledger, enabled: false, status: 'needs-sign-in', signedIn: false, allowed: [], pending: [],
+  },
 ];
 
 const skills: Skill[] = [
@@ -544,6 +558,7 @@ export function buildSeed(opts: MockOptions): Seed {
       routines: routines.map((r) => ({ ...r })),
       groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],
       channels: channels.map((c) => ({ ...c })),
+      messengers: messengers.map((m) => ({ ...m })),
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),

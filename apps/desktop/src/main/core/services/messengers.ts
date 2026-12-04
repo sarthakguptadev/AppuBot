@@ -1,0 +1,522 @@
+/**
+ * The bots' Slack and Discord accounts (Telegram has its own, \`channels.ts\`). Each is one service's sign-in for one bot,
+ * kept in messengers.json (owner-only: it holds tokens), and connects out to the service over a websocket (Slack's
+ * Socket Mode, Discord's gateway), so it works on a computer with no public address, a laptop or a cloud computer.
+ *
+ * A service is a \`MessengerTransport\` (\`slackClient.ts\`, \`discordClient.ts\`): it signs in, keeps its socket up,
+ * hands over what people write and the buttons they press, and sends what the bot says. Everything else is here and
+ * the same for every service: only people on the allowed list are heard (anyone else waits in \`pending\` until the
+ * owner lets them in, and is told so); a message goes to the bot's current chat (\`threads.chatFor\`), like a message
+ * from the app or Telegram, and only the turns a service started answer there; questions and approvals go there as
+ * buttons; files come in and go out.
+ */
+import { readFile } from 'node:fs/promises';
+import { MessengerSchema, newId, type ChannelPerson, type FileAttachment, type Messenger, type MessengerKind, type MethodParams, type Part, type QuestionForm } from '@appubot/protocol';
+import type { CoreCtx } from '../context';
+import type { StoredMessenger } from '../store';
+import { errMsg, RpcError } from '../util';
+import { machineParams, t } from '../i18n';
+import type { TurnCompleted } from './chat';
+import { DiscordClient } from './discordClient';
+import { SlackClient } from './slackClient';
+
+/** Where a turn answers: a conversation, a Slack thread in it, and the message it answers. */
+export interface Place { conv: string; thread?: string; replyTo?: string }
+
+/** A file someone sent, fetched only when it goes to the bot. */
+export interface RemoteFile { name: string; mime?: string; size?: number; fetch(): Promise<Uint8Array> }
+
+export interface Inbound { place: Place; user: ChannelPerson; text: string; files: RemoteFile[] }
+
+export interface Button { label: string; data: string; style?: 'primary' | 'danger' }
+
+/** A file going out: where it is on disk and what it's called. */
+export interface OutFile { path: string; name: string; mime: string; size: number; caption?: string }
+
+/** What the service learned at sign-in: the bot's name there, where it is, a link to it. */
+export interface MessengerFace { handle?: string; place?: string; link?: string }
+
+/** The token was refused: the user has to sign in again (no retry). */
+export class SignInError extends Error {}
+
+export interface TransportEvents {
+  status(status: 'connecting' | 'connected'): void;
+  /** the connection is lost for good: refused tokens (\`SignInError\`) or a setting only the user can change */
+  failed(e: unknown): void;
+  message(m: Inbound): void;
+  button(b: { place: Place; user: ChannelPerson; data: string; ref: string }): void;
+  log(msg: string): void;
+}
+
+export interface TransportDeps { fetch: typeof fetch; events: TransportEvents }
+
+export interface MessengerTransport {
+  /** signs in and connects; throws \`SignInError\` for tokens the service refuses */
+  start(): Promise<MessengerFace>;
+  stop(): Promise<void>;
+  sendText(p: Place, md: string): Promise<void>;
+  sendFile(p: Place, f: OutFile): Promise<void>;
+  /** a message with buttons; its id, to change it once answered */
+  sendButtons(p: Place, md: string, buttons: Button[]): Promise<string | undefined>;
+  /** the buttons' message becomes \`md\` (what was answered) */
+  finishButtons(p: Place, ref: string, md: string): Promise<void>;
+  /** shows the bot is working on a message (a reaction, typing), or stops */
+  working(p: Place, on: boolean): void;
+  /** the conversation with one person (to tell them they were let in) */
+  openDm(userId: string): Promise<string>;
+  /** the largest file the service takes from a bot */
+  readonly uploadMax: number;
+}
+
+export type TransportFactory = (tokens: Record<string, string>, deps: TransportDeps) => MessengerTransport;
+
+/** each service's name, as the app shows it */
+export const MESSENGER_NAMES: Record<MessengerKind, string> = { slack: 'Slack', discord: 'Discord' };
+/** the tokens each service needs before it can connect */
+const NEEDS: Record<MessengerKind, string[]> = { slack: ['bot', 'app'], discord: ['bot'] };
+/** at most this many people wait to be let in; the oldest go first */
+const PENDING_MAX = 20;
+/** the waits between a connection lost for a passing reason and the next try (then every last one) */
+export const MESSENGER_RETRY_MS = [5_000, 30_000, 120_000, 600_000];
+
+/** A turn a service started: where its reply (and what it asks on the way) goes. */
+interface Turn { runnerId: string; place: Place; threadId: string; sentFiles?: Set<string>; sending?: Promise<void> }
+
+export class MessengersService {
+  /** each service's client (tests put fakes here) */
+  transports: Record<MessengerKind, TransportFactory> = {
+    slack: (tokens, deps) => new SlackClient({ bot: tokens.bot ?? '', app: tokens.app ?? '' }, deps),
+    discord: (tokens, deps) => new DiscordClient(tokens.bot ?? '', deps),
+  };
+  retryDelays = MESSENGER_RETRY_MS;
+  private live = new Map<string, { tr: MessengerTransport; gen: number }>();
+  private gen = 0;
+  private retries = new Map<string, { n: number; timer: ReturnType<typeof setTimeout> | null }>();
+  private turns = new Map<string, Turn>();
+  /** \`<id>|<conv>\` → the question waiting there, and the message with its buttons */
+  private questions = new Map<string, { id: string; options: string[]; ref?: string; place: Place }>();
+  private permissions = new Map<string, { id: string; title: string; allow?: string; deny?: string; ref?: string; place: Place }>();
+
+  constructor(private ctx: CoreCtx) {
+    ctx.s.chat.onTurnCompleted((e) => {
+      const turn = this.turns.get(e.message.id);
+      if (!turn) return;
+      this.turns.delete(e.message.id);
+      void this.completed(turn, e).catch((err) => this.ctx.log.warn('messenger reply failed', errMsg(err)));
+    });
+    ctx.bus.on((ev) => {
+      if (ev.event === 'question.asked') {
+        const q = ev.payload as { threadId: string; questionId: string; question: string; options: string[]; form?: QuestionForm };
+        const turn = this.askingIn(q.threadId);
+        if (turn) void this.forwardQuestion(turn, q).catch((e) => this.ctx.log.warn('messenger question failed', errMsg(e)));
+      }
+      if (ev.event === 'permission.requested') {
+        const p = ev.payload as { id: string; threadId: string; title: string; options: { optionId: string; kind: string }[] };
+        const turn = this.askingIn(p.threadId);
+        if (turn) void this.forwardPermission(turn, p).catch((e) => this.ctx.log.warn('messenger approval failed', errMsg(e)));
+      }
+      if (ev.event === 'permission.resolved') this.permissionResolved((ev.payload as { id: string }).id);
+    });
+  }
+
+  /* ------------------------------------------------------------ the list */
+
+  all(): StoredMessenger[] { return this.ctx.store.messengers.get(); }
+  stored(id: string): StoredMessenger | undefined { return this.all().find((m) => m.id === id); }
+
+  private wire(m: StoredMessenger): Messenger {
+    const { tokens, ...rest } = m;
+    return MessengerSchema.parse({ ...rest, signedIn: this.signedIn(m) });
+  }
+
+  private signedIn(m: StoredMessenger): boolean {
+    const need = NEEDS[m.kind as MessengerKind] ?? [];
+    return need.length > 0 && need.every((k) => !!m.tokens?.[k]);
+  }
+
+  list(): Messenger[] { return this.all().map((m) => this.wire(m)); }
+
+  private save(id: string, patch: Partial<StoredMessenger>): StoredMessenger {
+    const prev = this.stored(id);
+    if (!prev) throw new RpcError('not_found', t('main.messengers.notFound'));
+    const next: StoredMessenger = { ...prev, ...patch, id };
+    this.ctx.store.messengers.update((l) => l.map((m) => (m.id === id ? next : m)));
+    this.ctx.bus.emit('messenger.updated', this.wire(next));
+    return next;
+  }
+
+  private require(id: string): StoredMessenger {
+    const m = this.stored(id);
+    if (!m) throw new RpcError('not_found', t('main.messengers.notFound'));
+    return m;
+  }
+
+  add(p: MethodParams<'messengers.add'>): Messenger {
+    this.ctx.s.bots.require(p.botId);
+    if (this.all().some((m) => m.kind === p.kind && m.botId === p.botId)) throw new RpcError('conflict', t('main.messengers.already', { service: MESSENGER_NAMES[p.kind] }));
+    const m: StoredMessenger = { id: newId(p.kind === 'slack' ? 'sl' : 'dc'), kind: p.kind, botId: p.botId, enabled: false, status: 'needs-sign-in', allowed: [], pending: [] };
+    this.ctx.store.messengers.update((l) => [...l, m]);
+    const out = this.wire(m);
+    this.ctx.bus.emit('messenger.updated', out);
+    return out;
+  }
+
+  async configure(p: MethodParams<'messengers.configure'>): Promise<Messenger> {
+    const prev = this.require(p.id);
+    const patch: Partial<StoredMessenger> = {};
+    if (p.tokens) {
+      const tokens = { ...prev.tokens };
+      for (const [k, v] of Object.entries(p.tokens)) {
+        const token = v.trim();
+        if (!token) { delete tokens[k]; continue; }
+        // two accounts on one token would each take the other's messages
+        if (this.all().some((m) => m.id !== p.id && Object.values(m.tokens ?? {}).includes(token))) throw new RpcError('invalid_params', t('main.channels.tokenInUse'));
+        tokens[k] = token;
+      }
+      patch.tokens = tokens;
+      // new tokens are for connecting: that is what saving them is for
+      if (p.enabled === undefined && Object.values(p.tokens).some((v) => v.trim())) patch.enabled = true;
+    }
+    if (p.enabled !== undefined) patch.enabled = p.enabled;
+    if (p.allowed !== undefined) {
+      const seen = new Set<string>();
+      patch.allowed = p.allowed.filter((x) => !seen.has(x.id) && seen.add(x.id));
+      patch.pending = prev.pending.filter((r) => !seen.has(r.id));
+    }
+    this.save(p.id, patch);
+    if (p.tokens || p.enabled !== undefined) await this.restart(p.id);
+    return this.wire(this.require(p.id));
+  }
+
+  async remove(id: string): Promise<{ ok: true }> {
+    this.require(id);
+    await this.disconnect(id);
+    this.ctx.store.messengers.update((l) => l.filter((m) => m.id !== id));
+    this.ctx.bus.emit('messenger.removed', { id });
+    return { ok: true };
+  }
+
+  /** someone waiting: let in (and told, in a direct message) or turned away (silently) */
+  async answer(p: MethodParams<'messengers.answer'>): Promise<Messenger> {
+    const m = this.require(p.id);
+    const req = m.pending.find((r) => r.id === p.userId);
+    if (!req) throw new RpcError('not_found', t('main.messengers.noRequest'));
+    const pending = m.pending.filter((r) => r.id !== p.userId);
+    if (!p.allow) return this.wire(this.save(p.id, { pending }));
+    const { conv: _conv, text: _text, at: _at, ...person } = req;
+    const next = this.save(p.id, { pending, allowed: [...m.allowed.filter((a) => a.id !== person.id), person] });
+    const tr = this.live.get(p.id)?.tr;
+    const bot = this.ctx.s.bots.get(m.botId ?? '');
+    if (tr) {
+      void (async () => {
+        const conv = req.conv ?? await tr.openDm(person.id);
+        await tr.sendText({ conv }, t('messengers.welcome', { name: bot?.name ?? t('telegram.pair.yourBot') }));
+      })().catch((e) => this.ctx.log.warn('messenger: telling someone they were let in failed', errMsg(e)));
+    }
+    return this.wire(next);
+  }
+
+  /* --------------------------------------------------------- connecting */
+
+  /** every account that is on and signed in (none while "Only in the cloud" holds) */
+  async start(): Promise<void> {
+    if (this.paused()) return;
+    await Promise.all(this.all().filter((m) => m.enabled && this.signedIn(m)).map((m) => this.restart(m.id)));
+  }
+
+  async stop(markStopped = true): Promise<void> {
+    await Promise.all([...this.live.keys()].map((id) => this.disconnect(id, markStopped)));
+  }
+
+  /** "Only in the cloud" holds on this computer: its channels don't listen here */
+  private paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
+
+  /** after a wake or a restore from sleep the sockets are dead: every account connects again */
+  async afterWake(): Promise<void> {
+    if (this.paused()) return;
+    await Promise.all(this.all().filter((m) => m.enabled && this.signedIn(m)).map((m) => this.restart(m.id)));
+  }
+
+  /** the accounts that are connected now */
+  listening(): string[] { return this.all().filter((m) => m.status === 'connected' && this.live.has(m.id)).map((m) => m.id); }
+
+  private async disconnect(id: string, markStopped = true): Promise<void> {
+    const r = this.retries.get(id);
+    if (r?.timer) clearTimeout(r.timer);
+    this.retries.delete(id);
+    const l = this.live.get(id);
+    this.live.delete(id);
+    if (l) {
+      for (const k of [...this.questions.keys()]) if (k.startsWith(`${id}|`)) this.questions.delete(k);
+      for (const k of [...this.permissions.keys()]) if (k.startsWith(`${id}|`)) this.permissions.delete(k);
+      await l.tr.stop().catch(() => undefined);
+    }
+    const m = this.stored(id);
+    if (markStopped && m) this.save(id, { status: this.signedIn(m) ? 'stopped' : 'needs-sign-in', error: undefined });
+  }
+
+  /** (re)connects one account as it is set now: on and signed in, or not at all */
+  private async restart(id: string, retry = false): Promise<void> {
+    await this.disconnect(id, false);
+    const m = this.stored(id);
+    if (!m) return;
+    if (!this.signedIn(m)) { this.save(id, { status: 'needs-sign-in', error: undefined }); return; }
+    if (!m.enabled || this.paused()) { this.save(id, { status: 'stopped', error: undefined }); return; }
+    if (!retry) this.retries.delete(id);
+    const factory = this.transports[m.kind as MessengerKind];
+    if (!factory) return;
+    const gen = ++this.gen;
+    const mine = () => this.live.get(id)?.gen === gen;
+    const tr = factory({ ...m.tokens }, {
+      fetch: this.ctx.deps.fetch ?? fetch,
+      events: {
+        status: (s) => { if (mine()) { this.save(id, { status: s, error: undefined }); if (s === 'connected') this.retries.delete(id); } },
+        failed: (e) => { if (mine()) void this.lost(id, e); },
+        message: (msg) => { if (mine()) void this.onMessage(id, msg).catch((e) => this.ctx.log.warn(`${m.kind}: a message failed`, errMsg(e))); },
+        button: (b) => { if (mine()) void this.onButton(id, b).catch((e) => this.ctx.log.warn(`${m.kind}: a button failed`, errMsg(e))); },
+        log: (msg) => this.ctx.log.info(`${m.kind} ${id}: ${msg}`),
+      },
+    });
+    this.live.set(id, { tr, gen });
+    this.save(id, { status: 'connecting', error: undefined });
+    try {
+      const face = await tr.start();
+      if (!mine()) return;
+      this.save(id, { ...face });
+    } catch (e) {
+      if (mine()) await this.lost(id, e);
+    }
+  }
+
+  /** the connection failed: refused tokens wait for new ones; anything else is tried again after a while */
+  private async lost(id: string, e: unknown): Promise<void> {
+    const m = this.stored(id);
+    const l = this.live.get(id);
+    this.live.delete(id);
+    await l?.tr.stop().catch(() => undefined);
+    if (!m) return;
+    this.ctx.log.warn(`${m.kind} ${id}: disconnected`, errMsg(e));
+    if (e instanceof SignInError) { this.save(id, { status: 'needs-sign-in', error: e.message }); return; }
+    const r = this.retries.get(id) ?? { n: 0, timer: null };
+    const ms = this.retryDelays[Math.min(r.n, this.retryDelays.length - 1)];
+    this.save(id, { status: 'error', error: ms === undefined ? errMsg(e) : t('telegram.error.tryAgain', { error: errMsg(e) }) });
+    if (ms === undefined) return;
+    r.n += 1;
+    r.timer = setTimeout(() => {
+      r.timer = null;
+      const now = this.stored(id);
+      if (now?.enabled && !this.live.has(id)) void this.restart(id, true);
+    }, ms);
+    r.timer.unref?.();
+    this.retries.set(id, r);
+  }
+
+  /* --------------------------------------------------------- messages in */
+
+  private async onMessage(id: string, msg: Inbound): Promise<void> {
+    const m = this.require(id);
+    const tr = this.live.get(id)?.tr;
+    if (!tr) return;
+    if (!m.allowed.some((a) => a.id === msg.user.id)) { await this.ask(m, tr, msg); return; }
+    const key = `${id}|${msg.place.conv}`;
+    const words = msg.text.trim();
+    const perm = this.permissions.get(key);
+    if (perm && /^(allow|deny)$/i.test(words)) { await this.answerPermission(key, words.toLowerCase() === 'allow'); return; }
+    const q = this.questions.get(key);
+    if (q && words && !msg.files.length) {
+      this.questions.delete(key);
+      if (q.ref) await tr.finishButtons(q.place, q.ref, `❓ ${words}`).catch(() => undefined);
+      try { this.ctx.s.agentBridge.answer(q.id, words); return; } catch { /* expired: a new message */ }
+    }
+    const botId = this.botIdOf(m);
+    if (!botId) return;
+    const threadId = this.ctx.s.threads.chatFor(botId).id;
+    const notes: string[] = [];
+    const attachments: string[] = [];
+    for (const f of msg.files) {
+      try {
+        attachments.push(this.ctx.s.files.upload(await f.fetch(), f.name, f.mime, threadId).id);
+      } catch (e) {
+        notes.push(t('messengers.file.fetchFailed', { name: f.name, error: errMsg(e) }));
+      }
+    }
+    if (notes.length) await tr.sendText(msg.place, notes.map((n) => `⚠️ ${n}`).join('\n')).catch(() => undefined);
+    if (!words && !attachments.length) return;
+    let agentMessageId: string;
+    try {
+      ({ agentMessageId } = this.ctx.s.chat.send({ threadId, text: words, attachments: attachments.map((a) => ({ id: a })), images: [] }, 'channel'));
+    } catch (e) {
+      // this version was stopped (the version policy): said there rather than going quiet
+      if (!(e instanceof RpcError) || e.code !== 'update_required') throw e;
+      await tr.sendText(msg.place, `⚠️ ${e.message}`);
+      return;
+    }
+    this.turns.set(agentMessageId, { runnerId: id, place: msg.place, threadId });
+    tr.working(msg.place, true);
+  }
+
+  /** someone not on the list wrote: they wait for the owner, who hears of it once */
+  private async ask(m: StoredMessenger, tr: MessengerTransport, msg: Inbound): Promise<void> {
+    if (m.pending.some((r) => r.id === msg.user.id)) return;
+    const req = { ...msg.user, text: msg.text.trim().slice(0, 300) || undefined, at: Date.now(), conv: msg.place.conv };
+    this.save(m.id, { pending: [...m.pending, req].slice(-PENDING_MAX) });
+    await tr.sendText(msg.place, t('messengers.private')).catch(() => undefined);
+    const bot = this.ctx.s.bots.get(this.botIdOf(m) ?? '');
+    this.ctx.s.notifications.notify({
+      title: t('notify.messengers.requestTitle', { name: bot?.name ?? t('telegram.pair.yourBot') }),
+      body: t('notify.messengers.request', { who: msg.user.name ?? msg.user.id, service: MESSENGER_NAMES[m.kind as MessengerKind] ?? m.kind }),
+      level: 'info',
+    });
+  }
+
+  private botIdOf(m: StoredMessenger): string | undefined {
+    return m.botId && this.ctx.s.bots.get(m.botId) ? m.botId : undefined;
+  }
+
+  /* -------------------------------------------------------- replies out */
+
+  private async completed(turn: Turn, e: TurnCompleted): Promise<void> {
+    const tr = this.live.get(turn.runnerId)?.tr;
+    if (!tr) return;
+    tr.working(turn.place, false);
+    if (e.status === 'error') { await tr.sendText(turn.place, `⚠️ ${e.message.error ?? t('telegram.error.generic')}`); return; }
+    if (e.status !== 'complete') return;
+    await turn.sending;
+    const text = e.message.parts.filter((p): p is Extract<Part, { type: 'text' }> => p.type === 'text' && !p.said).map((p) => p.text).join('\n\n').trim();
+    if (text) await tr.sendText(turn.place, text);
+    for (const p of e.message.parts) {
+      if (p.type !== 'file' || turn.sentFiles?.has(p.file.id)) continue;
+      await this.sendFile(tr, turn.place, p.file).catch((err) => this.ctx.log.warn('messenger file failed', errMsg(err)));
+    }
+  }
+
+  private async sendFile(tr: MessengerTransport, place: Place, file: FileAttachment): Promise<void> {
+    const rec = this.ctx.s.files.getRecord(file.id);
+    if (!rec) return;
+    if (rec.size > tr.uploadMax) {
+      await tr.sendText(place, `📎 ${t('messengers.file.tooBig', { name: rec.name, size: Math.ceil(rec.size / 1024 / 1024), ...machineParams() })}`);
+      return;
+    }
+    await readFile(rec.storedPath, { flag: 'r' }).then(() => undefined);
+    await tr.sendFile(place, { path: rec.storedPath, name: rec.name, mime: rec.mimeType, size: rec.size, ...(file.caption ? { caption: file.caption } : {}) });
+  }
+
+  /** a message the bot sent on its own mid-turn (\`send_message\`): there at once */
+  said(agentMessageId: string, text: string): void {
+    const turn = this.turns.get(agentMessageId);
+    const tr = turn && this.live.get(turn.runnerId)?.tr;
+    if (!turn || !tr) return;
+    turn.sending = (turn.sending ?? Promise.resolve()).then(() => tr.sendText(turn.place, text)).catch((e) => this.ctx.log.warn('messenger message failed', errMsg(e)));
+  }
+
+  /** a file (or a voice message) the bot sent mid-turn: there at once, and not again with the reply */
+  fileSent(agentMessageId: string, file: FileAttachment): void {
+    const turn = this.turns.get(agentMessageId);
+    const tr = turn && this.live.get(turn.runnerId)?.tr;
+    if (!turn || !tr) return;
+    (turn.sentFiles ??= new Set()).add(file.id);
+    turn.sending = (turn.sending ?? Promise.resolve()).then(() => this.sendFile(tr, turn.place, file)).catch((e) => this.ctx.log.warn('messenger file failed', errMsg(e)));
+  }
+
+  /* -------------------------------------------- questions and approvals */
+
+  /** the turn waiting in this thread (the latest one, if several) */
+  private askingIn(threadId: string): Turn | undefined {
+    let found: Turn | undefined;
+    for (const turn of this.turns.values()) if (turn.threadId === threadId) found = turn;
+    return found;
+  }
+
+  private async forwardQuestion(turn: Turn, q: { questionId: string; question: string; options: string[]; form?: QuestionForm }): Promise<void> {
+    const tr = this.live.get(turn.runnerId)?.tr;
+    if (!tr) return;
+    tr.working(turn.place, false);
+    const key = `${turn.runnerId}|${turn.place.conv}`;
+    const form = q.form;
+    // secrets and tokens are typed into AppuBot itself, never into a chat with another company's servers in it
+    if (form?.kind === 'vault') { await tr.sendText(turn.place, `🔐 ${q.question}${form.vault?.reason ? `\n${form.vault.reason}` : ''}\n\n${t('telegram.ask.vault')}`); return; }
+    if (form?.kind === 'telegram') { await tr.sendText(turn.place, `🤖 ${q.question}\n\n${t('telegram.ask.token')}`); return; }
+    if (form?.kind === 'app' && form.app) {
+      const where = t(form.app.state === 'turn-on' ? 'telegram.ask.appTurnOn' : 'telegram.ask.appConnect', { app: form.app.name });
+      await tr.sendText(turn.place, `🔌 ${q.question}${form.app.reason ? `\n${form.app.reason}` : ''}\n\n${where}`);
+      return;
+    }
+    if (form && form.kind !== 'routine' && form.kind !== 'bot') {
+      const fields = form.fields.map((f) => `• ${f.label}${f.required ? ` ${t('telegram.ask.required')}` : ''}${f.options.length ? `: ${f.options.join(' / ')}` : ''}`);
+      this.questions.set(key, { id: q.questionId, options: [], place: turn.place });
+      await tr.sendText(turn.place, `📝 ${q.question}\n\n${fields.join('\n')}\n\n${t('telegram.ask.form')}`);
+      return;
+    }
+    const options = q.options.slice(0, 10);
+    const tail = form?.kind === 'bot' ? t(form.bot?.action === 'create' ? 'telegram.ask.botCreate' : 'telegram.ask.bot')
+      : form?.kind === 'routine' ? t(form.routine?.action === 'update' ? 'telegram.ask.routineUpdate' : 'telegram.ask.routine')
+        : t(options.length ? 'telegram.ask.tapOrReply' : 'telegram.ask.reply');
+    this.questions.set(key, { id: q.questionId, options, place: turn.place });
+    const text = `${form?.kind === 'routine' ? '⏰' : form?.kind === 'bot' ? '🤖' : '❓'} ${q.question}\n\n${tail}`;
+    const ref = options.length ? await tr.sendButtons(turn.place, text, options.map((o, i) => ({ label: o, data: `q:${i}` }))) : (await tr.sendText(turn.place, text), undefined);
+    const cur = this.questions.get(key);
+    if (ref && cur?.id === q.questionId) cur.ref = ref;
+  }
+
+  private async forwardPermission(turn: Turn, p: { id: string; title: string; options: { optionId: string; kind: string }[] }): Promise<void> {
+    const tr = this.live.get(turn.runnerId)?.tr;
+    if (!tr) return;
+    tr.working(turn.place, false);
+    const allow = p.options.find((o) => o.kind === 'allow_once')?.optionId ?? p.options.find((o) => o.kind.startsWith('allow'))?.optionId;
+    const deny = p.options.find((o) => o.kind === 'reject_once')?.optionId ?? p.options.find((o) => o.kind.startsWith('reject'))?.optionId;
+    const key = `${turn.runnerId}|${turn.place.conv}`;
+    this.permissions.set(key, { id: p.id, title: p.title, allow, deny, place: turn.place });
+    const buttons: Button[] = [];
+    if (allow) buttons.push({ label: `✅ ${t('telegram.approval.allow')}`, data: 'p:allow', style: 'primary' });
+    if (deny) buttons.push({ label: `🚫 ${t('telegram.approval.deny')}`, data: 'p:deny', style: 'danger' });
+    const ref = await tr.sendButtons(turn.place, `🔐 ${t('telegram.approval.needed', { title: p.title })}\n${t('messengers.approval.how')}`, buttons);
+    const cur = this.permissions.get(key);
+    if (ref && cur?.id === p.id) cur.ref = ref;
+  }
+
+  private async onButton(id: string, b: { place: Place; user: ChannelPerson; data: string; ref: string }): Promise<void> {
+    const m = this.require(id);
+    const tr = this.live.get(id)?.tr;
+    if (!tr || !m.allowed.some((a) => a.id === b.user.id)) return;
+    const key = `${id}|${b.place.conv}`;
+    if (b.data.startsWith('p:')) {
+      const perm = this.permissions.get(key);
+      if (!perm || perm.ref !== b.ref) { await tr.finishButtons(b.place, b.ref, t('telegram.answer.answeredAlready')).catch(() => undefined); return; }
+      await this.answerPermission(key, b.data === 'p:allow');
+      return;
+    }
+    const q = this.questions.get(key);
+    const pick = q && q.ref === b.ref && b.data.startsWith('q:') ? q.options[Number(b.data.slice(2))] : undefined;
+    if (!q || pick === undefined) { await tr.finishButtons(b.place, b.ref, t('telegram.answer.already')).catch(() => undefined); return; }
+    this.questions.delete(key);
+    let answered = true;
+    try { this.ctx.s.agentBridge.answer(q.id, pick); } catch { answered = false; }
+    await tr.finishButtons(b.place, b.ref, answered ? `✅ ${pick}` : t('telegram.answer.expired')).catch(() => undefined);
+    if (answered) tr.working(b.place, true);
+  }
+
+  private async answerPermission(key: string, allow: boolean): Promise<void> {
+    const perm = this.permissions.get(key);
+    if (!perm) return;
+    this.permissions.delete(key);
+    const tr = this.live.get(key.slice(0, key.indexOf('|')))?.tr;
+    const opt = allow ? perm.allow : perm.deny;
+    let ok = false;
+    if (opt) { try { this.ctx.s.chat.respondPermission(perm.id, opt, 'channel'); ok = true; } catch { /* answered already */ } }
+    if (tr && perm.ref) {
+      const said = ok ? (allow ? `✅ ${t('telegram.answer.allowed')}` : `🚫 ${t('telegram.answer.denied')}`) : t('telegram.answer.answeredAlready');
+      await tr.finishButtons(perm.place, perm.ref, `🔐 ${perm.title}\n${said}`).catch(() => undefined);
+    }
+    if (tr && ok && allow) tr.working(perm.place, true);
+  }
+
+  /** an approval answered somewhere else (the app): its buttons here go */
+  private permissionResolved(id: string): void {
+    for (const [key, p] of this.permissions) {
+      if (p.id !== id) continue;
+      this.permissions.delete(key);
+      const tr = this.live.get(key.slice(0, key.indexOf('|')))?.tr;
+      if (tr && p.ref) void tr.finishButtons(p.place, p.ref, `🔐 ${p.title}\n${t('telegram.answer.inApp')}`).catch(() => undefined);
+    }
+  }
+}

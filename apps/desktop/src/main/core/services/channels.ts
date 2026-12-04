@@ -84,12 +84,14 @@ export class ChannelsService {
 
   /** A message the bot sent on its own mid-turn (`send_message`): a turn Telegram started gets it there at once. */
   said(agentMessageId: string, text: string): void {
+    this.ctx.s.messengers.said(agentMessageId, text);
     const t = this.telegramTurns.get(agentMessageId);
     if (t) void this.runners.get(t.runnerId)?.sendText(t.chatId, text).catch((e) => this.ctx.log.warn('telegram message failed', errMsg(e)));
   }
 
   /** A file the bot sent mid-turn (`send_file`): a turn Telegram started gets it there at once. */
   fileSent(agentMessageId: string, file: FileAttachment): void {
+    this.ctx.s.messengers.fileSent(agentMessageId, file);
     const t = this.telegramTurns.get(agentMessageId);
     if (!t) return;
     (t.sentFiles ??= new Set()).add(file.id);
@@ -101,6 +103,7 @@ export class ChannelsService {
    * gets it there at once as a voice note, `caption` under it, and no reading of its own reply at the end.
    */
   voiceSent(agentMessageId: string, file: FileAttachment, caption?: string): void {
+    this.ctx.s.messengers.fileSent(agentMessageId, caption ? { ...file, caption } : file);
     const t = this.telegramTurns.get(agentMessageId);
     if (!t) return;
     t.spoken = true;
@@ -170,6 +173,21 @@ export class ChannelsService {
     return ChannelSchema.parse(this.stored(p.id));
   }
 
+  /** someone who wrote without being allowed: let in (and told, on Telegram) or turned away (silently) */
+  async answer(p: MethodParams<'channels.answer'>): Promise<Channel> {
+    const c = this.stored(p.id);
+    if (!c) throw new RpcError('not_found', 'No such Telegram bot');
+    const req = c.pending?.find((r) => r.id === p.userId);
+    if (!req) throw new RpcError('not_found', t('main.messengers.noRequest'));
+    const pending = (c.pending ?? []).filter((r) => r.id !== p.userId);
+    const next = this.save(p.id, { pending, ...(p.allow && !c.allowedUsers.includes(req.id) ? { allowedUsers: [...c.allowedUsers, req.id] } : {}) });
+    if (p.allow && req.chatId) {
+      const name = this.ctx.s.bots.get(this.botIdOf(c) ?? '')?.name ?? t('telegram.pair.yourBot');
+      void this.runners.get(p.id)?.sendText(req.chatId, t('messengers.welcome', { name })).catch((e) => this.ctx.log.warn('telegram: telling someone they were let in failed', errMsg(e)));
+    }
+    return ChannelSchema.parse(next);
+  }
+
   /**
    * A bot asks the user to connect a Telegram bot to it, on a card in its chat (`telegram_request`): the token is typed
    * in on the computer (the window, or an owner device; never a phone that may not, never the chat) into the bot's own
@@ -210,7 +228,11 @@ export class ChannelsService {
       void (on ? this.stop() : this.start()).catch((e) => this.ctx.log.warn('telegram: following "only in the cloud" failed', errMsg(e)));
     }) ?? null;
     if (this.paused()) return;
-    await Promise.all(this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()));
+    // the bots' Slack and Discord accounts start and stop with Telegram's (here and on the cloud)
+    await Promise.all([
+      ...this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()),
+      this.ctx.s.messengers.start().catch((e) => this.ctx.log.warn('messengers start failed', errMsg(e))),
+    ]);
   }
 
   private offCloudOnly: (() => void) | null = null;
@@ -219,7 +241,7 @@ export class ChannelsService {
   paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
-    await Promise.all([...this.runners.values()].map((r) => r.stop(markStopped)));
+    await Promise.all([...[...this.runners.values()].map((r) => r.stop(markStopped)), this.ctx.s.messengers.stop(markStopped)]);
   }
 
   /** push the linked bot's face to one Telegram bot (all of them without an id) */
@@ -275,6 +297,7 @@ export class ChannelsService {
    */
   async afterWake(why: string): Promise<void> {
     telegramAgent.destroy();
+    void this.ctx.s.messengers.afterWake().catch((e) => this.ctx.log.warn(`messengers: after ${why}`, errMsg(e)));
     await Promise.all(this.all().filter((c) => c.enabled && c.token).map(async (c) => {
       const r = this.runner(c.id);
       try {

@@ -56,6 +56,16 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'One place for a failed turn',
         description: 'A turn that fails now shows its error card in the chat only, without a second red line in the chat’s header.',
       },
+      {
+        id: 'channels-slack-discord',
+        title: 'Talk to your bots from Slack and Discord',
+        description: 'Settings › Telegram is now Channels. Each bot can have its own Slack app and Discord bot as well as its Telegram bot. Slack opens with the app already filled in from the bot. Messages there go to the bot’s current chat, and replies, approvals and files come back the same way.',
+      },
+      {
+        id: 'channels-waiting',
+        title: 'Let people in from Settings',
+        description: 'When someone who isn’t on a bot’s list writes to it on Telegram, Slack or Discord, they wait in Settings › Channels and you get a notification. Let them in, or turn them away, with one click.',
+      },
     ],
   },
   {
