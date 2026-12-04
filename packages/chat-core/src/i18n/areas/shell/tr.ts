@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Grubu düzenle',
   'nav.group.delete': 'Grubu sil',
   'nav.botThreads': '{name} konuşmaları',
+  'nav.botThreads.main': 'Ana',
   'nav.botThreads.more_one': '{count} tane daha göster',
   'nav.botThreads.more_other': '{count} tane daha göster',
   'nav.account.upgrade': 'Planı yükselt',

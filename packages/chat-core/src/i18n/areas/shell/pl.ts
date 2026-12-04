@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Edytuj grupę',
   'nav.group.delete': 'Usuń grupę',
   'nav.botThreads': 'Wątki: {name}',
+  'nav.botThreads.main': 'Główny',
   'nav.botThreads.more_one': 'Pokaż jeszcze {count}',
   'nav.botThreads.more_few': 'Pokaż jeszcze {count}',
   'nav.botThreads.more_many': 'Pokaż jeszcze {count}',

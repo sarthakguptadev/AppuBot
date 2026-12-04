@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Изменить группу',
   'nav.group.delete': 'Удалить группу',
   'nav.botThreads': 'Треды {name}',
+  'nav.botThreads.main': 'Основной',
   'nav.botThreads.more_one': 'Показать ещё {count}',
   'nav.botThreads.more_few': 'Показать ещё {count}',
   'nav.botThreads.more_many': 'Показать ещё {count}',

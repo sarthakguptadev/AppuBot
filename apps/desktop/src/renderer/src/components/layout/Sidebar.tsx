@@ -1,10 +1,10 @@
 import { useT } from '../../lib/i18n';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
-import { call, deleteBot, openBot, openBotDetails, setPinned } from '../../lib/actions';
+import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, setState, ui, useStore } from '../../lib/store';
@@ -21,6 +21,7 @@ import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { BotThreads } from './ThreadList';
+import { loadOpenBots, saveOpenBots } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 
@@ -47,6 +48,8 @@ const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracki
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
+/** the chevron at the end of a bot's name line: shows or hides its threads; a small rounded square, never a circle */
+const CHEVRON = 'ab-press squircle no-drag absolute top-[9px] end-1 grid size-[22px] place-items-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** The chosen row's wash, in place (nothing slides between rows). */
@@ -167,11 +170,15 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
   );
 }
 
-/** A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. */
-function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }: {
-  bot: Bot; latest: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
-  /** its threads are listed under it; clicking the bot that is already open shows or hides them */
-  expanded: boolean; onToggle: () => void;
+/**
+ * A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. Clicking it
+ * opens its main thread (its current one, where Telegram and turns that name no thread go); the chevron shows or
+ * hides its threads under it. While they show, the open thread's row carries the wash instead of the bot's.
+ */
+function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle }: {
+  bot: Bot; latest: Thread | undefined; main: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
+  /** its threads are listed under it (undefined: it has none to list, so no chevron) */
+  expanded: boolean | undefined; onToggle: () => void;
 }) {
   const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
@@ -184,12 +191,11 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
         !selected && ROW_HOVER,
       )}
     >
-      {selected ? <RowWash /> : null}
+      {selected && !expanded ? <RowWash /> : null}
       <button
         type="button"
         aria-current={selected || undefined}
-        aria-expanded={selected ? expanded : undefined}
-        onClick={() => (selected ? onToggle() : openBot(bot.id))}
+        onClick={() => (main ? void openThread(main.id) : openBot(bot.id))}
         className={ROW_BUTTON}
       >
         <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
@@ -198,12 +204,18 @@ function BotRow({ bot, latest, selected, unread, presence, expanded, onToggle }:
             <span dir="auto" className={ROW_NAME}>{bot.name}</span>
             <span className="min-w-1 flex-1" />
             {unread ? <span role="img" aria-label={t('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
+            {expanded === undefined ? null : <span aria-hidden className="w-4 shrink-0" />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {rosterPreview(bot, latest, presence)}
           </span>
         </span>
       </button>
+      {expanded === undefined ? null : (
+        <button type="button" aria-label={t('nav.botThreads', { name: bot.name })} aria-expanded={expanded} onClick={onToggle} className={CHEVRON}>
+          <Icon icon={ChevronDown} size={14} className={cn('transition-transform duration-200 motion-reduce:transition-none', !expanded && '-rotate-90 rtl:rotate-90')} />
+        </button>
+      )}
       <BotRowMenu bot={bot} />
     </div>
   );
@@ -369,13 +381,22 @@ export function Sidebar() {
   // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the account's dot shows
   // only once the connection has been down a while, or at once for a refusal that waiting can't fix
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
-  /** bots whose threads are listed under them */
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const toggle = (id: string) => setExpanded((prev) => {
+  /** bots whose threads are listed under them, kept across restarts */
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadOpenBots);
+  const setOpen = (id: string, open: boolean) => setExpanded((prev) => {
+    if (prev.has(id) === open) return prev;
     const next = new Set(prev);
-    if (!next.delete(id)) next.add(id);
+    if (open) next.add(id);
+    else next.delete(id);
+    saveOpenBots(next);
     return next;
   });
+  // opening a thread opens its bot's list, so the thread shows where it sits; closing it after that sticks
+  const onScreenThreadId = useStore((s) => (s.selectedGroupId === null ? s.selectedThreadId : null));
+  const onScreenBotId = threads.find((x) => x.id === onScreenThreadId)?.botId;
+  useEffect(() => { if (onScreenBotId) setOpen(onScreenBotId, true); }, [onScreenThreadId, onScreenBotId]);
+  /** bots with threads to list: the others get no chevron */
+  const withThreads = useMemo(() => new Set(threads.filter((x) => x.source !== 'group').map((x) => x.botId)), [threads]);
 
   const rows = useMemo(
     () => buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),
@@ -431,10 +452,10 @@ export function Sidebar() {
             {listed.map((r) => (
               <li key={r.bot.id}>
                 <BotRow
-                  bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
-                  expanded={expanded.has(r.bot.id)} onToggle={() => toggle(r.bot.id)}
+                  bot={r.bot} latest={r.latest} main={r.chat} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
+                  expanded={withThreads.has(r.bot.id) ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
                 />
-                <AnimatePresence initial={false}>{expanded.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
+                <AnimatePresence initial={false}>{expanded.has(r.bot.id) && withThreads.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} mainId={r.chat?.id} /> : null}</AnimatePresence>
               </li>
             ))}
             {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}

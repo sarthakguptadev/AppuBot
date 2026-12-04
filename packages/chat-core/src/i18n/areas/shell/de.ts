@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Gruppe bearbeiten',
   'nav.group.delete': 'Gruppe löschen',
   'nav.botThreads': 'Threads von {name}',
+  'nav.botThreads.main': 'Haupt',
   'nav.botThreads.more_one': '{count} weiteren zeigen',
   'nav.botThreads.more_other': '{count} weitere zeigen',
   'nav.account.upgrade': 'Tarif upgraden',

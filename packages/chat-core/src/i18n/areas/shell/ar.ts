@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'تعديل المجموعة',
   'nav.group.delete': 'حذف المجموعة',
   'nav.botThreads': 'محادثات {name}',
+  'nav.botThreads.main': 'الرئيسية',
   'nav.botThreads.more_zero': 'عرض المزيد',
   'nav.botThreads.more_one': 'عرض {count} أخرى',
   'nav.botThreads.more_two': 'عرض {count} أخريين',

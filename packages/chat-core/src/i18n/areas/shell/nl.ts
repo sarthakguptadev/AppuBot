@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Groep bewerken',
   'nav.group.delete': 'Groep verwijderen',
   'nav.botThreads': 'Gesprekken van {name}',
+  'nav.botThreads.main': 'Hoofd',
   'nav.botThreads.more_one': 'Nog {count} tonen',
   'nav.botThreads.more_other': 'Nog {count} tonen',
   'nav.account.upgrade': 'Abonnement upgraden',

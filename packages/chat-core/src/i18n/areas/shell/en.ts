@@ -85,6 +85,7 @@ export const en = {
   'nav.group.edit': 'Edit group',
   'nav.group.delete': 'Delete group',
   'nav.botThreads': '{name}\'s threads',
+  'nav.botThreads.main': 'Main',
   'nav.botThreads.more_one': 'Show {count} more',
   'nav.botThreads.more_other': 'Show {count} more',
   'nav.account.upgrade': 'Upgrade plan',

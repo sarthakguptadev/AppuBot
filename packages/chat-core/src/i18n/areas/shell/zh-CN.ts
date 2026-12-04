@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': '编辑群组',
   'nav.group.delete': '删除群组',
   'nav.botThreads': '{name} 的对话',
+  'nav.botThreads.main': '主线',
   'nav.botThreads.more_other': '再显示 {count} 个',
   'nav.account.upgrade': '升级套餐',
   'nav.account.invite': '邀请队友',

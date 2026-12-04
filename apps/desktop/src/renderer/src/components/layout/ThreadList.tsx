@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { botThreads, threadActiveAt, type Bot, type Thread } from '@appubot/protocol';
 import { threadTitle, timeAgo } from '@appubot/chat-core';
-import { MoreHorizontal, Pencil, SquarePen, Trash2 } from '../ui/icons';
-import { Button, Menu, Spinner, cn } from '../ui';
+import { MoreHorizontal, Pencil, SquarePen, Star, Trash2 } from '../ui/icons';
+import { Button, Icon, Menu, Spinner, cn } from '../ui';
 import { deleteThread, openThread, renameThread, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { upsertThreads, useStore } from '../../lib/store';
@@ -31,11 +31,12 @@ const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 type RowState = { onScreen: boolean; unread: boolean; waiting: boolean; working: boolean };
 
 /**
- * A bot's threads, opening under its row: the latest activity first, each with when it was last active and, on the
- * rail beside it, where it stands (working, waiting on you, unread); then "Show more" while there are more. Opening it
- * brings the bot's whole list in (the snapshot carries 200 threads in all).
+ * A bot's threads, opening under its row: the latest activity first, each with when it was last active (its main
+ * thread, `mainId`, marked Main instead) and, on the rail beside it, where it stands (working, waiting on you, unread);
+ * then "Show more" while there are more. The open thread always shows, however far down it is. Opening it brings the
+ * bot's whole list in (the snapshot carries 200 threads in all).
  */
-export function BotThreads({ bot }: { bot: Bot }) {
+export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefined }) {
   const tr = useT();
   const reduced = !!useReducedMotion();
   const all = useStore((s) => s.threads);
@@ -47,6 +48,7 @@ export function BotThreads({ bot }: { bot: Bot }) {
   /** rows from here on came with the last "Show more": they come in one after another */
   const [arrivedFrom, setArrivedFrom] = useState(0);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const visible = Math.max(shown, threads.findIndex((t) => t.id === onScreenId) + 1);
 
   useEffect(() => {
     void rpc('threads.list', { botId: bot.id, limit: 200 }).then((l) => upsertThreads(l)).catch(() => undefined);
@@ -63,7 +65,7 @@ export function BotThreads({ bot }: { bot: Bot }) {
       <ul className="relative mt-0.5 mb-2 ms-[26px] flex flex-col" aria-label={tr('nav.botThreads', { name: bot.name })}>
         <span aria-hidden className="pointer-events-none absolute inset-y-0 start-0 w-px bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" />
         <AnimatePresence>
-          {threads.slice(0, shown).map((t, i) => {
+          {threads.slice(0, visible).map((t, i) => {
             const delay = Math.max(0, Math.min(i - arrivedFrom, 9)) * 0.028;
             return (
               <motion.li
@@ -77,7 +79,7 @@ export function BotThreads({ bot }: { bot: Bot }) {
                 className="relative"
               >
                 <ThreadRow
-                  t={t} botId={bot.id} reduced={reduced}
+                  t={t} botId={bot.id} reduced={reduced} main={t.id === mainId}
                   state={{
                     onScreen: t.id === onScreenId,
                     unread: !!unread[t.id],
@@ -90,14 +92,14 @@ export function BotThreads({ bot }: { bot: Bot }) {
             );
           })}
         </AnimatePresence>
-        {threads.length > shown ? (
+        {threads.length > visible ? (
           <motion.li layout={reduced ? false : 'position'} transition={reduced ? STILL : SPRING}>
             <button
               type="button"
-              onClick={() => { setArrivedFrom(shown); setShown((n) => n + THREADS_MORE); }}
+              onClick={() => { setArrivedFrom(visible); setShown(visible + THREADS_MORE); }}
               className={cn(ROW, ROW_HOVER, 'h-7 text-muted/80 hover:text-fg-2')}
             >
-              {tn('nav.botThreads.more', Math.min(THREADS_MORE, threads.length - shown))}
+              {tn('nav.botThreads.more', Math.min(THREADS_MORE, threads.length - visible))}
             </button>
           </motion.li>
         ) : null}
@@ -137,9 +139,12 @@ function Node({ state, botId, reduced }: { state: RowState; botId: string; reduc
   );
 }
 
-/** A thread under its bot: opens on click; its actions under the pointer and on right-click; Rename edits the title in place. */
-function ThreadRow({ t, state, botId, reduced, renaming, onRename, onRenamed }: {
-  t: Thread; state: RowState; botId: string; reduced: boolean;
+/**
+ * A thread under its bot: opens on click; its actions under the pointer and on right-click; Rename edits the title in
+ * place. The bot's main thread says Main, with a star, where the others say when they were last active.
+ */
+function ThreadRow({ t, state, botId, reduced, main, renaming, onRename, onRenamed }: {
+  t: Thread; state: RowState; botId: string; reduced: boolean; main: boolean;
   renaming: boolean; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
@@ -201,8 +206,8 @@ function ThreadRow({ t, state, botId, reduced, renaming, onRename, onRenamed }: 
         >
           {title}
         </span>
-        <span className="shrink-0 text-note tabular-nums text-muted/80 transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0">
-          {timeAgo(threadActiveAt(t))}
+        <span className={cn('flex shrink-0 items-center gap-1 text-note transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0', main ? (state.onScreen ? 'text-fg-2' : 'text-muted') : 'tabular-nums text-muted/80')}>
+          {main ? <><Icon icon={Star} size={12} className="[&_path]:fill-current" />{tr('nav.botThreads.main')}</> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">

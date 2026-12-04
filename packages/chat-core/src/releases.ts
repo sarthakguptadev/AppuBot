@@ -9,6 +9,16 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1204.1',
+    features: [
+      {
+        id: 'bot-threads-in-sidebar',
+        title: 'A bot’s threads right under it in the sidebar',
+        description: 'The arrow beside a bot shows or hides its threads, newest first, and each bot stays open or closed the way you left it. The thread you’re in opens its bot’s list. The bot’s main thread, where Telegram and routines talk, is marked with a star, and clicking the bot opens it.',
+      },
+    ],
+  },
+  {
     version: '2026.1203.2',
     features: [
       {

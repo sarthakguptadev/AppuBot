@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'গ্রুপ সম্পাদনা',
   'nav.group.delete': 'গ্রুপ মুছুন',
   'nav.botThreads': '{name}-এর থ্রেড',
+  'nav.botThreads.main': 'প্রধান',
   'nav.botThreads.more_one': 'আরও {count}টি দেখান',
   'nav.botThreads.more_other': 'আরও {count}টি দেখান',
   'nav.account.upgrade': 'প্ল্যান আপগ্রেড করুন',

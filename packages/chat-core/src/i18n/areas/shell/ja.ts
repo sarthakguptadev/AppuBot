@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'グループを編集',
   'nav.group.delete': 'グループを削除',
   'nav.botThreads': '{name}のスレッド',
+  'nav.botThreads.main': 'メイン',
   'nav.botThreads.more_other': 'さらに{count}件表示',
   'nav.account.upgrade': 'プランをアップグレード',
   'nav.account.invite': 'チームメイトを招待',

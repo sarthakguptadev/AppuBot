@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'ग्रुप बदलें',
   'nav.group.delete': 'ग्रुप हटाएँ',
   'nav.botThreads': '{name} के थ्रेड',
+  'nav.botThreads.main': 'मुख्य',
   'nav.botThreads.more_one': '{count} और दिखाएँ',
   'nav.botThreads.more_other': '{count} और दिखाएँ',
   'nav.account.upgrade': 'प्लान अपग्रेड करें',

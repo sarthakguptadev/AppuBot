@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Editar grupo',
   'nav.group.delete': 'Eliminar grupo',
   'nav.botThreads': 'Hilos de {name}',
+  'nav.botThreads.main': 'Principal',
   'nav.botThreads.more_one': 'Mostrar {count} más',
   'nav.botThreads.more_other': 'Mostrar {count} más',
   'nav.account.upgrade': 'Mejorar plan',

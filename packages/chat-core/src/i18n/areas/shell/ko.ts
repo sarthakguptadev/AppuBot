@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': '그룹 편집',
   'nav.group.delete': '그룹 삭제',
   'nav.botThreads': '{name}의 스레드',
+  'nav.botThreads.main': '메인',
   'nav.botThreads.more_other': '{count}개 더 보기',
   'nav.account.upgrade': '요금제 업그레이드',
   'nav.account.invite': '팀원 초대',

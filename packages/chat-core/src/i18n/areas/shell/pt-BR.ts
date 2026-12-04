@@ -78,6 +78,7 @@ export default {
   'nav.group.edit': 'Editar grupo',
   'nav.group.delete': 'Excluir grupo',
   'nav.botThreads': 'Conversas de {name}',
+  'nav.botThreads.main': 'Principal',
   'nav.botThreads.more_one': 'Mostrar mais {count}',
   'nav.botThreads.more_other': 'Mostrar mais {count}',
   'nav.account.upgrade': 'Fazer upgrade',
