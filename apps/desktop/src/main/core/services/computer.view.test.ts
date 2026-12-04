@@ -423,6 +423,25 @@ describe('waiting inside a batch', () => {
     expect(win.raises).toBe(1);
   });
 
+  it('asks again which window is in front for every step of a batch (the user may bring another forward between two steps)', async () => {
+    await look();
+    const act = backend.act;
+    backend.act = async (a, o) => {
+      const r = await act(a, o);
+      if (acted.length === 1) win.front = false;
+      return r;
+    };
+    acted.length = 0;
+    try {
+      const r = await core.services.computer.batch([{ type: 'click', ...at, label: 'Submit' }, { type: 'click', label: 'Cancel' }], 'none', chat);
+      expect(r).toMatchObject({ ok: true, done: 2 });
+    } finally {
+      backend.act = act;
+    }
+    expect(win.raises).toBe(1);
+    expect(acted).toHaveLength(2);
+  });
+
   it('takes a wait for something to show as a single step too (computer_wait with a label or text)', async () => {
     await look();
     setTimeout(() => { win.shown = 'Saved'; win.pic = 'saved'; }, 200);
