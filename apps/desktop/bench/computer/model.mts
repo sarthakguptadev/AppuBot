@@ -145,7 +145,8 @@ export async function play(o: {
       run.calls.push({ tool: use.name, args: use.input ?? {}, ok: back.ok, ms: Math.round(ms) });
       results.push({
         type: 'tool_result', tool_use_id: use.id, ...(back.ok ? {} : { is_error: true }),
-        content: back.content.length ? back.content.map((c) => (c.type === 'text' ? c : { type: 'image', source: { type: 'base64', media_type: c.mimeType, data: c.data } })) : [{ type: 'text', text: back.ok ? 'ok' : 'failed' }],
+        // a failed call's result may only be text for the API: its picture is left out
+        content: ((c) => (c.length ? c : [{ type: 'text', text: back.ok ? 'ok' : 'failed' }]))(back.content.filter((c) => back.ok || c.type === 'text').map((c) => (c.type === 'text' ? c : { type: 'image', source: { type: 'base64', media_type: c.mimeType, data: c.data } }))),
       });
     }
     messages.push({ role: 'user', content: results });

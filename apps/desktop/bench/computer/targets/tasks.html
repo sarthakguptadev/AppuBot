@@ -43,7 +43,8 @@
   for (let i = 0; i < 150; i++) {
     const b = document.createElement('button');
     b.textContent = name(i);
-    b.addEventListener('click', (e) => say('open', { n: i, trusted: e.isTrusted }));
+    // what was opened shows, as it does in an app: a bot can tell that its click did something
+    b.addEventListener('click', (e) => { $('status').textContent = 'Opened ' + name(i); say('open', { n: i, trusted: e.isTrusted }); });
     files.append(b);
   }
   files.addEventListener('scroll', () => say('scroll', { pos: Math.round(files.scrollTop), view: files.clientHeight }));
@@ -69,7 +70,7 @@
       for (let n = 1; n <= 4; n++) {
         const b = document.createElement('button');
         b.textContent = 'Result ' + n + ' for ' + query;
-        b.addEventListener('click', (ev) => say('result', { n, query, trusted: ev.isTrusted }));
+        b.addEventListener('click', (ev) => { $('status').textContent = 'Opened ' + b.textContent; say('result', { n, query, trusted: ev.isTrusted }); });
         $('results').append(b);
       }
       say('results', { query });
