@@ -13,8 +13,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
     features: [
       {
         id: 'bot-threads-in-sidebar',
-        title: 'A bot’s threads right under it in the sidebar',
-        description: 'The arrow beside a bot shows or hides its threads, newest first, and each bot stays open or closed the way you left it. The thread you’re in opens its bot’s list, and each thread shows at a glance whether it needs you, is working or has something new.',
+        title: 'Threads under each bot',
+        description: 'Open them from the arrow beside a bot.',
       },
     ],
   },
