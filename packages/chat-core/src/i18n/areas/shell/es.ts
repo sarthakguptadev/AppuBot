@@ -275,6 +275,8 @@ export default {
   'bots.panel.chief.aria': 'Jefe: puede escribir a todos los bots y dirige sus grupos',
   'bots.panel.voice': 'Voz',
   'bots.panel.voice.default': 'Predeterminada',
+  'bots.panel.vaults': 'Cajas fuertes',
+  'bots.panel.vaults.none': 'Ninguna',
   'bots.panel.logins': 'Inicios de sesión',
   'bots.panel.whoseLogins': 'De quién son',
   'bots.panel.noOne': 'Nadie aún',

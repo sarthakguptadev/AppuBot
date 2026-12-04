@@ -296,7 +296,7 @@ if (browser) {
 const V = vaultTools;
 const vaultLine = (i: MethodResult<'agent.vault.list'>['items'][number]): string => {
   const c = i.contact;
-  const facts = i.kind === 'login' ? [i.site && `site ${i.site}`, i.username && `username ${i.username}`, i.secrets.includes('password') && 'password saved']
+  const facts = i.kind === 'login' ? [i.from && `in ${i.from}`, i.site && `site ${i.site}`, i.username && `username ${i.username}`, i.secrets.includes('password') && 'password saved', i.otp && 'one-time code (otp)']
     : i.kind === 'card' ? [i.brand, i.hint && `ending ${i.hint}`, i.expiry && `expires ${i.expiry}`, i.cardholder && `cardholder ${i.cardholder}`, i.secrets.includes('cvc') && 'security code saved']
     : i.kind === 'apiKey' ? [i.envName && `variable ${i.envName}`, i.hint && `ends …${i.hint}`]
     : c ? Object.entries(c).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`) : [];

@@ -275,6 +275,8 @@ export const BotSchema = z.object({
    * leave it out.
    */
   backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /** password manager vaults whose logins this bot may use (`passwordVaultRef`); absent or empty: none */
+  passwordVaults: z.array(z.string()).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

@@ -58,6 +58,10 @@ export const VaultItemFieldsSchema = z.object({
 export const VaultItemSchema = VaultItemFieldsSchema.extend({
   id: Id,
   kind: VaultKind,
+  /** a login kept in a password manager (`PasswordManagerId`), not in the Vault itself: which one and which of its vaults */
+  from: z.string().optional(),
+  /** a password manager's login that has a one-time code (`agent.vault.fill` field `otp`) */
+  otp: z.boolean().optional(),
   /** which secret fields are saved */
   secrets: z.array(VaultSecretField),
   /** card: its last four digits; apiKey: its last four characters (enough to tell keys apart) */
@@ -86,4 +90,42 @@ export function cardBrand(number: string): string | undefined {
   if (/^35/.test(n)) return 'JCB';
   if (/^3(0[0-5]|[68])/.test(n)) return 'Diners Club';
   return undefined;
+}
+
+/**
+ * Password managers the person connects (Settings › Vault): 1Password with a service account token, Bitwarden with
+ * the session key its CLI prints (`bw unlock --raw`). Each bot may use the vaults picked for it (`Bot.passwordVaults`);
+ * their logins show up in `agent.vault.list` and are typed by `agent.vault.fill` as the Vault's own are. The token
+ * stays on the computer, sealed like the Vault's secrets.
+ */
+export const PasswordManagerId = z.enum(['onepassword', 'bitwarden']);
+export type PasswordManagerId = z.infer<typeof PasswordManagerId>;
+export const PASSWORD_MANAGER_NAMES: Record<PasswordManagerId, string> = { onepassword: '1Password', bitwarden: 'Bitwarden' };
+
+export const PasswordManagerVaultSchema = z.object({
+  /** `<manager>:<its vault id>` (`passwordVaultRef`): what `Bot.passwordVaults` lists */
+  ref: z.string(),
+  name: z.string(),
+});
+export type PasswordManagerVault = z.infer<typeof PasswordManagerVaultSchema>;
+
+export const PasswordManagerStateSchema = z.object({
+  id: PasswordManagerId,
+  connected: z.boolean(),
+  /** who it is signed in as, when the manager says */
+  account: z.string().optional(),
+  vaults: z.array(PasswordManagerVaultSchema).default([]),
+  /** connected, but it can't be read right now (locked, the token revoked, offline): in words */
+  error: z.string().optional(),
+});
+export type PasswordManagerState = z.infer<typeof PasswordManagerStateSchema>;
+
+/** A password manager's vault as `Bot.passwordVaults` names it. */
+export const passwordVaultRef = (manager: PasswordManagerId, vaultId: string): string => `${manager}:${vaultId}`;
+
+/** A vault ref's (or a password manager login id's, `<manager>:<vault>:<item>`) parts; undefined when it is neither. */
+export function parsePasswordRef(ref: string): { manager: PasswordManagerId; vaultId: string; itemId?: string } | undefined {
+  const [manager, vaultId, itemId, ...rest] = ref.split(':');
+  if (rest.length || !vaultId || !PasswordManagerId.safeParse(manager).success) return undefined;
+  return { manager: manager as PasswordManagerId, vaultId, ...(itemId ? { itemId } : {}) };
 }

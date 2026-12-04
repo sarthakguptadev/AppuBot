@@ -272,6 +272,8 @@ export default {
   'bots.panel.chief.aria': '主管：可以给任何机器人发消息，并带领它的群组',
   'bots.panel.voice': '声音',
   'bots.panel.voice.default': '默认',
+  'bots.panel.vaults': '密码库',
+  'bots.panel.vaults.none': '无',
   'bots.panel.logins': '登录',
   'bots.panel.whoseLogins': '谁的登录',
   'bots.panel.noOne': '暂无',

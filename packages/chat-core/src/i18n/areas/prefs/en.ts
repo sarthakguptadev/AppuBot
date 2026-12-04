@@ -570,6 +570,18 @@ export const en = {
   'prefs.vault.key': 'Key',
   'prefs.vault.notes': 'Notes (optional)',
   'prefs.vault.notes.hint': 'Bots can read these: never put a secret here.',
+  'prefs.vault.managers': 'Password managers',
+  'prefs.vault.managers.connect': 'Connect',
+  'prefs.vault.managers.disconnect': 'Disconnect',
+  'prefs.vault.managers.connectTitle': 'Connect {name}',
+  'prefs.vault.managers.token': 'Service account token',
+  'prefs.vault.managers.session': 'Session key',
+  'prefs.vault.managers.connected': 'Connected {name}',
+  'prefs.vault.managers.disconnected': 'Disconnected {name}',
+  'prefs.vault.managers.connectFailed': 'Could not connect {name}',
+  'prefs.vault.managers.disconnectFailed': 'Could not disconnect {name}',
+  'prefs.vault.managers.disconnectTitle': 'Disconnect {name}?',
+  'prefs.vault.managers.disconnectBody': 'Bots stop using its logins.',
 
   // Settings › Transfer: {mac} is the Mac's name, {target} the AppuBot computer's
   'prefs.transfer.n.skill_one': '{count} skill',

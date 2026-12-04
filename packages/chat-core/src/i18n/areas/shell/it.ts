@@ -275,6 +275,8 @@ export default {
   'bots.panel.chief.aria': 'Capo: può scrivere a ogni bot e guida i suoi gruppi',
   'bots.panel.voice': 'Voce',
   'bots.panel.voice.default': 'Predefinita',
+  'bots.panel.vaults': 'Casseforti',
+  'bots.panel.vaults.none': 'Nessuna',
   'bots.panel.logins': 'Accessi',
   'bots.panel.whoseLogins': 'Accessi di chi',
   'bots.panel.noOne': 'Ancora nessuno',

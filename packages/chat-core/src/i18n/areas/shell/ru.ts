@@ -281,6 +281,8 @@ export default {
   'bots.panel.chief.aria': 'Шеф: может писать любому боту и ведёт его группы',
   'bots.panel.voice': 'Голос',
   'bots.panel.voice.default': 'По умолчанию',
+  'bots.panel.vaults': 'Хранилища',
+  'bots.panel.vaults.none': 'Нет',
   'bots.panel.logins': 'Входы',
   'bots.panel.whoseLogins': 'Чьи входы',
   'bots.panel.noOne': 'Пока никто',

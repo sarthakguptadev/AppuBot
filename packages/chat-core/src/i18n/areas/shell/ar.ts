@@ -287,6 +287,8 @@ export default {
   'bots.panel.chief.aria': 'الرئيس: يمكنه مراسلة أي روبوت ويقود مجموعاته',
   'bots.panel.voice': 'الصوت',
   'bots.panel.voice.default': 'افتراضي',
+  'bots.panel.vaults': 'الخزائن',
+  'bots.panel.vaults.none': 'لا شيء',
   'bots.panel.logins': 'تسجيلات الدخول',
   'bots.panel.whoseLogins': 'تسجيلات دخول مَن',
   'bots.panel.noOne': 'لا أحد بعد',

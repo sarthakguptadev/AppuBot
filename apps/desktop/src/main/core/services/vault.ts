@@ -9,7 +9,7 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  ENV_NAME, VAULT_SECRETS, VaultContactSchema, cardBrand, computerUseSupported, newId,
+  ENV_NAME, VAULT_SECRETS, VaultContactSchema, cardBrand, computerUseSupported, newId, parsePasswordRef,
   type MethodParams, type MethodResult, type QuestionForm, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField,
 } from '@appubot/protocol';
 import { VAULT_CONTACT_FIELDS, cleanFormValues, formEyebrow, formProblems, vaultAnswerText, vaultFormFields } from '@appubot/chat-core';
@@ -30,7 +30,7 @@ interface StoredItem extends Omit<VaultItem, 'secrets'> {
 const FIELD_NAME: Record<string, string> = {
   username: 'username', password: 'password', number: 'card number', cvc: 'security code', expiry: 'expiry date', cardholder: 'cardholder name',
   fullName: 'name', email: 'email', phone: 'phone number', company: 'company', address1: 'address', address2: 'address (line 2)',
-  city: 'city', region: 'state or region', postalCode: 'postal code', country: 'country',
+  city: 'city', region: 'state or region', postalCode: 'postal code', country: 'country', otp: 'one-time code',
 };
 
 type FillField = MethodParams<'agent.vault.fill'>['field'];
@@ -174,6 +174,13 @@ export class VaultService {
   agentList(a: AgentContext, kind?: VaultKind): MethodResult<'agent.vault.list'> {
     return { items: this.read(this.scopeOfBot(a)).filter((i) => !kind || i.kind === kind).map((i) => this.toWire(i)) };
   }
+
+  /** `agentList` and the logins of the password manager vaults picked for this bot (`agent.vault.list`) */
+  async agentListAll(a: AgentContext, kind?: VaultKind): Promise<MethodResult<'agent.vault.list'>> {
+    const own = this.agentList(a, kind).items;
+    if (kind && kind !== 'login') return { items: own };
+    return { items: [...own, ...(await this.ctx.s.passwordManagers.agentLogins(this.scopeOfBot(a), this.ctx.s.bots.require(a.botId)))] };
+  }
   private scopeOfBot(a: AgentContext): string { return this.ctx.s.logins.scopeOfBotId(a.botId); }
 
   /** Type a field of an item into a window, asking first (once per chat and item) for a secret. */
@@ -182,6 +189,7 @@ export class VaultService {
     if (!bot.computerUse || !this.ctx.s.settings.get().computer.enabled || !computerUseSupported(process.platform)) {
       throw new RpcError('forbidden', `${bot.name} can't use the computer, so it can't type Vault items. The user can turn computer use on in the bot's settings.`);
     }
+    if (parsePasswordRef(p.id)?.itemId) return this.fillManaged(a, p);
     const item = this.require(p.id, this.scopeOfBot(a));
     let got: { value: string; secret: boolean } | undefined;
     try { got = fieldValue(item, p.field, (s) => this.open(s)); } catch (e) { throw new RpcError('unavailable', `Couldn't unlock “${item.name}”: ${errMsg(e)}`); }
@@ -199,6 +207,35 @@ export class VaultService {
     const r = await computer.typeSecret({ type: 'type', text: got.value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId);
     if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
     return { ok: true, text: `Typed the ${what} of “${item.name}”${got.secret ? ' (hidden from you)' : ''}. Look at the window if you need to check where it went.` };
+  }
+
+  /**
+   * A password manager's login (`<manager>:<vault>:<item>`, of a vault picked for this bot): its username, password or
+   * current one-time code, typed as the Vault's own are. A secret is read after the Allow, so a code is still fresh.
+   */
+  private async fillManaged(a: AgentContext, p: MethodParams<'agent.vault.fill'>): Promise<MethodResult<'agent.vault.fill'>> {
+    const bot = this.ctx.s.bots.require(a.botId);
+    const scope = this.scopeOfBot(a);
+    const what = FIELD_NAME[p.field] ?? p.field;
+    if (p.field !== 'username' && p.field !== 'password' && p.field !== 'otp') throw new RpcError('invalid_params', `A password manager login has a username, password and one-time code, not a ${what}.`);
+    const managers = this.ctx.s.passwordManagers;
+    const login = await managers.agentLogin(scope, bot, p.id);
+    const computer = await this.ctx.s.screens.forThread(a.threadId);
+    const secret = p.field !== 'username';
+    if (secret) {
+      const where = computer.windowName(p.pid, p.windowId) ?? t('main.vault.theWindow');
+      const field = t(`main.vault.field.${p.field}`);
+      const question = login.site
+        ? t('main.vault.allowTypeSite', { bot: bot.name, item: login.name, field, site: login.site, where })
+        : t('main.vault.allowType', { bot: bot.name, item: login.name, field, where });
+      await this.allowOnce(a, { id: p.id, name: login.name }, question);
+    }
+    let value: string | undefined;
+    try { value = await managers.agentField(scope, bot, p.id, p.field); } catch (e) { throw new RpcError('unavailable', `Couldn't read “${login.name}”: ${errMsg(e)}`); }
+    if (!value) throw new RpcError('not_found', `“${login.name}” has no ${what} saved.`);
+    const r = await computer.typeSecret({ type: 'type', text: value, pid: p.pid, windowId: p.windowId, label: p.label, element: p.element }, a.threadId);
+    if (!r.ok) return { ok: false, text: `Couldn't type the ${what}: ${r.text ?? 'it failed'}` };
+    return { ok: true, text: `Typed the ${what} of “${login.name}”${secret ? ' (hidden from you)' : ''}. Look at the window if you need to check where it went.` };
   }
 
   /** Put an API key in this bot's keys file, after the user's "Allow" (once per chat), and say where it is. */
@@ -273,7 +310,7 @@ export class VaultService {
     set.add(itemId);
   }
 
-  private async allowOnce(a: AgentContext, item: StoredItem, question: string): Promise<void> {
+  private async allowOnce(a: AgentContext, item: { id: string; name: string }, question: string): Promise<void> {
     if (this.allowed.get(a.threadId)?.has(item.id)) return;
     const allow = t('main.vault.allow');
     const { answer } = await this.ctx.s.agentBridge.ask(a, question, [t('main.vault.dontAllow'), allow], 600);

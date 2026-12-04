@@ -272,6 +272,8 @@ export default {
   'bots.panel.chief.aria': 'Kepala: bisa mengirim pesan ke semua bot dan memimpin grupnya',
   'bots.panel.voice': 'Suara',
   'bots.panel.voice.default': 'Default',
+  'bots.panel.vaults': 'Brankas',
+  'bots.panel.vaults.none': 'Tidak ada',
   'bots.panel.logins': 'Login',
   'bots.panel.whoseLogins': 'Login milik siapa',
   'bots.panel.noOne': 'Belum ada',

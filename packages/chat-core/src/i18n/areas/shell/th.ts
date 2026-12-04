@@ -272,6 +272,8 @@ export default {
   'bots.panel.chief.aria': 'หัวหน้า: ส่งข้อความถึงบอททุกตัวได้และนำกลุ่มของตัวเอง',
   'bots.panel.voice': 'เสียง',
   'bots.panel.voice.default': 'ค่าเริ่มต้น',
+  'bots.panel.vaults': 'ห้องนิรภัย',
+  'bots.panel.vaults.none': 'ไม่มี',
   'bots.panel.logins': 'การลงชื่อเข้าใช้',
   'bots.panel.whoseLogins': 'ใช้บัญชีของใคร',
   'bots.panel.noOne': 'ยังไม่มีใคร',

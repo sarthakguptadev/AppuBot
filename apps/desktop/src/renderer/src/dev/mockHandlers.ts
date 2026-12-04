@@ -8,7 +8,7 @@ import {
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
@@ -984,6 +984,13 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.mac.put': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'vault.delete': (p) => { mockVault = mockVault.filter((i) => i.id !== p.id); return OK; },
     'vault.reveal': (p) => ({ value: mockVault.find((i) => i.id === p.id)?.secretValues[p.field] ?? '' }),
+    'vault.managers': () => ({ managers: mockManagers }),
+    'vault.managers.connect': (p) => {
+      const next = { id: p.id, connected: true, ...(p.id === 'bitwarden' ? { account: 'sam@example.com' } : {}), vaults: MOCK_MANAGER_VAULTS[p.id] };
+      mockManagers = mockManagers.map((m) => (m.id === p.id ? next : m));
+      return next;
+    },
+    'vault.managers.disconnect': (p) => { mockManagers = mockManagers.map((m) => (m.id === p.id ? { id: m.id, connected: false, vaults: [] } : m)); return OK; },
     'agent.transcribe': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.speak': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'chat.react': (p) => {
@@ -1080,6 +1087,16 @@ function mockNotificationAccess(): NotificationAccess {
 }
 
 /** `vault.save` in the mock (also each item of `vault.saveMany`) */
+/** Settings › Vault's password managers: 1Password connected with two vaults, Bitwarden not yet */
+const MOCK_MANAGER_VAULTS: Record<PasswordManagerId, PasswordManagerState['vaults']> = {
+  onepassword: [{ ref: 'onepassword:personal', name: 'Personal' }, { ref: 'onepassword:work', name: 'Work' }],
+  bitwarden: [{ ref: 'bitwarden:personal', name: 'My vault' }, { ref: 'bitwarden:org-acme', name: 'Acme' }],
+};
+let mockManagers: PasswordManagerState[] = [
+  { id: 'onepassword', connected: true, vaults: MOCK_MANAGER_VAULTS.onepassword },
+  { id: 'bitwarden', connected: false, vaults: [] },
+];
+
 function mockVaultSave(p: MethodParams<'vault.save'>): VaultItem {
   const prev = mockVault.find((i) => i.id === p.id);
   const secretValues = { ...prev?.secretValues };

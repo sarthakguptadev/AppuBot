@@ -275,6 +275,8 @@ export default {
   'bots.panel.chief.aria': 'প্রধান: যেকোনো বটকে বার্তা পাঠাতে পারে এবং নিজের গ্রুপগুলো চালায়',
   'bots.panel.voice': 'ভয়েস',
   'bots.panel.voice.default': 'ডিফল্ট',
+  'bots.panel.vaults': 'ভল্টগুলি',
+  'bots.panel.vaults.none': 'কোনোটি নয়',
   'bots.panel.logins': 'লগইন',
   'bots.panel.whoseLogins': 'কার লগইন',
   'bots.panel.noOne': 'এখনো কেউ নেই',

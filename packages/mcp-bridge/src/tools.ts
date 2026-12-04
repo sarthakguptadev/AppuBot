@@ -278,14 +278,14 @@ export const userTools = {
 /** The user's Vault: saved logins, cards, contact info and API keys a bot uses without seeing the secrets. */
 export const vaultTools = {
   vault_list: {
-    description: 'List what the user saved in their Vault: logins (site, username), cards (name, last 4 digits, expiry), contact info (in full) and API keys (variable name). Secrets never show here. Look here before asking the user for a login, a card, their address or an API key, and never ask them to type a password or card number into the chat.',
+    description: 'List what the user saved in their Vault: logins (site, username), cards (name, last 4 digits, expiry), contact info (in full) and API keys (variable name), plus the logins of the user\'s password manager vaults (1Password, Bitwarden) picked for you. Secrets never show here. Look here before asking the user for a login, a card, their address or an API key, and never ask them to type a password or card number into the chat.',
     input: z.object({ kind: z.enum(['login', 'card', 'contact', 'apiKey']).optional().describe('Only this kind') }),
   },
   vault_fill: {
-    description: 'Type a field of a Vault item into an app window, as computer_type would, without you seeing it: a login\'s password or username, a card\'s number, security code (cvc), expiry or cardholder, or a contact field. Aim at the field by label or element (else the window\'s focused field). The first time an item\'s secret is used in a chat, the user is asked to allow it. Nothing of the window comes back: look at it afterwards if you need to.',
+    description: 'Type a field of a Vault item into an app window, as computer_type would, without you seeing it: a login\'s password or username, a card\'s number, security code (cvc), expiry or cardholder, a contact field, or a password manager login\'s current one-time code (otp, for a two-step sign-in). Aim at the field by label or element (else the window\'s focused field). The first time an item\'s secret is used in a chat, the user is asked to allow it. Nothing of the window comes back: look at it afterwards if you need to.',
     input: z.object({
       id: z.string().describe('Item id from vault_list'),
-      field: z.enum(['username', 'password', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country']),
+      field: z.enum(['username', 'password', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country', 'otp']),
       pid: z.number().int().describe('Process id of the app'),
       window_id: z.number().int().describe('Window id'),
       label: z.string().optional().describe('The field\'s accessibility label in the window'),

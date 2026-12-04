@@ -28,6 +28,8 @@ import { thisMachineName, useT } from '../../lib/i18n';
 import { BackupModels } from './BackupModels';
 import { useCloudVoices } from '../voice/cloudVoices';
 import { VoiceWithMark } from '../voice/voiceServiceLogos';
+import { usePasswordManagers } from '../vault/PasswordManagers';
+import { PasswordManagerMark } from '../settings/brandLogos';
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
@@ -168,6 +170,42 @@ function LoginsRow({ bot }: { bot: Bot }) {
 }
 
 /**
+ * The password manager vaults this bot may use (Settings › Vault connects them): a menu of every connected one's
+ * vaults, each picked or not with a click. Shown once one is connected.
+ */
+function VaultsRow({ bot }: { bot: Bot }) {
+  const t = useT();
+  const [managers] = usePasswordManagers();
+  const vaults = (managers ?? []).filter((m) => m.connected).flatMap((m) => m.vaults.map((v) => ({ ...v, manager: m.id })));
+  if (!vaults.length) return null;
+  const picked = bot.passwordVaults ?? [];
+  const names = vaults.filter((v) => picked.includes(v.ref)).map((v) => v.name);
+  const toggle = (ref: string) => void updateBot(bot, { passwordVaults: picked.includes(ref) ? picked.filter((r) => r !== ref) : [...picked, ref] }, { errorTitle: t('bots.saveFailed') });
+  return (
+    <Row label={t('bots.panel.vaults')}>
+      <Menu
+        align="end"
+        anchorClassName={cn(ROW_PICKER, 'min-w-0')}
+        trigger={(p) => (
+          // the same trigger as the Model and Permissions rows' pickers
+          <button type="button" {...p} className={CHROME_TRIGGER}>
+            <span className="min-w-0 truncate">{names.join(', ') || t('bots.panel.vaults.none')}</span>
+            <Icon icon={ChevronDown} size={12} className="shrink-0 text-muted opacity-70" />
+          </button>
+        )}
+        items={vaults.map((v) => ({
+          label: v.name,
+          leading: <PasswordManagerMark id={v.manager} size={16} tile={false} />,
+          hint: picked.includes(v.ref) ? <Icon icon={Check} size={14} /> : null,
+          current: picked.includes(v.ref),
+          onSelect: () => toggle(v.ref),
+        }))}
+      />
+    </Row>
+  );
+}
+
+/**
  * How the bot should work, in its own words: the view behind Details' Instructions row. The code view's card fills the
  * tab under a way back; edits save by themselves a moment after typing stops (`useAutoSave`; ⌘S and going back save
  * now), so there is no Save button.
@@ -286,6 +324,7 @@ export function BotPanel() {
         </Row>
         <LoginsRow bot={bot} />
         <BotVoiceRow bot={bot} onSave={save} />
+        <VaultsRow bot={bot} />
         <button
           type="button"
           onClick={() => ui.openApps('connected')}

@@ -53,6 +53,7 @@ import { UsageService } from './services/usage';
 import { LimitsService } from './services/limits';
 import { ModelEndpointsService } from './services/modelEndpoints';
 import { VaultService } from './services/vault';
+import { PasswordManagersService } from './services/passwordManagers';
 import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
 import { CharactersService } from './services/characters';
@@ -118,6 +119,7 @@ export function createCore(deps: CoreDeps): Core {
   s.providers = new ProvidersService(ctx);
   s.endpoints = new ModelEndpointsService(ctx);
   s.vault = new VaultService(ctx);
+  s.passwordManagers = new PasswordManagersService(ctx);
   s.connectors = new ConnectorsService(ctx);
   s.acpRegistry = new AcpRegistryService(ctx);
   s.providerUpdates = new ProviderUpdatesService(ctx);

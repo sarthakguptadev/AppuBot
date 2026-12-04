@@ -9,6 +9,7 @@ import { VAULT_TITLE } from '../nav';
 import { t, useT } from '../../../lib/i18n';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { ImportPasswordsDialog } from '../../vault/ImportPasswordsDialog';
+import { PasswordManagersGroup } from '../../vault/PasswordManagers';
 import { unsealedVaultText } from '../../vault/unsealedText';
 import { DeleteButton } from '../../../components/rare/DeleteButton';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup, SectionLoading } from './shared';
@@ -135,6 +136,7 @@ export function VaultSection() {
           ) : null}
         </div>
       </SettingsGroup>
+      <PasswordManagersGroup />
       {editing ? <ItemDialog kind={editing.kind} item={editing.item} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
       {importing && items ? <ImportPasswordsDialog items={items} where={computer.name} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void load(); }} /> : null}
     </div>

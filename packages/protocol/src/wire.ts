@@ -12,7 +12,7 @@ import { AgentCatalogSchema } from './modelCatalog';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
-import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
+import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
 import {
@@ -588,6 +588,11 @@ export const Methods = {
   'vault.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** a saved secret, for the owner's editor (Show) */
   'vault.reveal': { params: z.object({ id: Id, field: VaultSecretField }), result: z.object({ value: z.string() }) },
+  /** the password managers and the vaults of each one connected (see vault.ts) */
+  'vault.managers': { params: Empty, result: z.object({ managers: z.array(PasswordManagerStateSchema) }) },
+  /** connects one with its token (1Password's service account token, Bitwarden's session key): the computer's own window only */
+  'vault.managers.connect': { params: z.object({ id: PasswordManagerId, token: z.string().trim().min(1).max(4096) }), result: PasswordManagerStateSchema },
+  'vault.managers.disconnect': { params: z.object({ id: PasswordManagerId }), result: z.object({ ok: z.literal(true) }) },
 
   /* custom connectors: MCP servers the person adds (see connectors.ts); the computer's own window only */
   /** `encrypted`: the saved values are sealed with the computer's keychain */
@@ -1006,7 +1011,8 @@ export const Methods = {
   'agent.vault.fill': {
     params: z.object({
       id: Id,
-      field: z.enum(['username', 'password', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country']),
+      /** `otp`: a password manager login's current one-time code */
+      field: z.enum(['username', 'password', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country', 'otp']),
       pid: z.number().int(), windowId: z.number().int(), label: z.string().optional(), element: z.string().optional(),
     }),
     result: z.object({ ok: z.boolean(), text: z.string() }),

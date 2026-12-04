@@ -52,6 +52,7 @@ import type { LimitsService } from './services/limits';
 import type { LimitsFetch } from './services/limits/probes';
 import type { ModelEndpointsService } from './services/modelEndpoints';
 import type { VaultService } from './services/vault';
+import type { ManagerBackend, PasswordManagersService } from './services/passwordManagers';
 import type { ConnectorsService } from './services/connectors';
 import type { GitHubService, GitIo } from './services/github';
 import type { MacLinkService } from './services/macLink';
@@ -311,6 +312,8 @@ export interface CoreDeps {
    * are kept as they are in a file only this user can read.
    */
   secretBox?: { encrypt(plain: string): string; decrypt(sealed: string): string };
+  /** override how a password manager is reached (tests); default 1Password's SDK and Bitwarden's CLI */
+  passwordManagers?: Partial<Record<'onepassword' | 'bitwarden', ManagerBackend>>;
   /** skip starting background things like provider detection/channels (tests) */
   quiet?: boolean;
   /** this is an AppuBot Cloud computer (see `CloudDeps`); absent everywhere else */
@@ -397,6 +400,8 @@ export interface Services {
   limits: LimitsService;
   endpoints: ModelEndpointsService;
   vault: VaultService;
+  /** 1Password and Bitwarden, connected in Settings › Vault, for the vaults each bot may use (`services/passwordManagers.ts`) */
+  passwordManagers: PasswordManagersService;
   /** MCP servers the person added (Settings › Apps › Custom connectors), offered to the bots through the bridge */
   connectors: ConnectorsService;
   storage: StorageService;

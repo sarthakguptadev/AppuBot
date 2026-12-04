@@ -281,6 +281,8 @@ export default {
   'bots.panel.chief.aria': 'Szef: może pisać do każdego bota i prowadzi jego grupy',
   'bots.panel.voice': 'Głos',
   'bots.panel.voice.default': 'Domyślny',
+  'bots.panel.vaults': 'Sejfy',
+  'bots.panel.vaults.none': 'Brak',
   'bots.panel.logins': 'Logowania',
   'bots.panel.whoseLogins': 'Czyje logowania',
   'bots.panel.noOne': 'Jeszcze nikt',

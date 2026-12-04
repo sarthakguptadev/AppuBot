@@ -281,6 +281,8 @@ export default {
   'bots.panel.chief.aria': 'Шеф: може писати будь-якому боту й керує його групами',
   'bots.panel.voice': 'Голос',
   'bots.panel.voice.default': 'Типовий',
+  'bots.panel.vaults': 'Сховища',
+  'bots.panel.vaults.none': 'Немає',
   'bots.panel.logins': 'Входи',
   'bots.panel.whoseLogins': 'Чиї входи',
   'bots.panel.noOne': 'Поки нікого',

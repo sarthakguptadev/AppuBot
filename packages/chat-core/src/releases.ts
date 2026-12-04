@@ -141,6 +141,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Reach your bots from scripts and MCP clients',
         description: 'Give a bot its own key in Settings › API, and any script on your computer can send it a message and get the reply, at once or as it’s written. Turn on MCP server, and Claude Desktop, Cursor or Codex can list your bots, send them work, wait for replies, read chats, stop a turn and switch a bot’s model. It stays on your computer unless you allow Tailscale.',
       },
+      {
+        id: 'password-managers',
+        title: 'Logins from 1Password and Bitwarden',
+        description: 'Connect 1Password or Bitwarden in Settings › Vault, then pick which of their vaults each bot may use in its Details. Bots sign in with those logins and their one-time codes, typed by AppuBot, so they never see the password.',
+      },
     ],
   },
   {

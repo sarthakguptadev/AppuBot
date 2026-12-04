@@ -275,6 +275,8 @@ export default {
   'bots.panel.chief.aria': 'Chef: kann jedem Bot schreiben und leitet seine Gruppen',
   'bots.panel.voice': 'Stimme',
   'bots.panel.voice.default': 'Standard',
+  'bots.panel.vaults': 'Tresore',
+  'bots.panel.vaults.none': 'Keine',
   'bots.panel.logins': 'Anmeldungen',
   'bots.panel.whoseLogins': 'Wessen Anmeldungen',
   'bots.panel.noOne': 'Noch niemand',

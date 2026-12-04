@@ -113,6 +113,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // so do the Vault's secrets and a model server's key: typed in and shown only on the computer (clearing one, or
       // anything else about an item or a server, works from a phone too)
       if (method === 'vault.reveal' || (method === 'vault.save' && carriesSecret(params, 'secrets'))) deny();
+      // a password manager's token too
+      if (method === 'vault.managers.connect') deny();
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
@@ -300,6 +302,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'vault.saveMany': (p, cx) => s.vault.saveMany(p.items, scopeOf(cx)),
     'vault.delete': (p, cx) => s.vault.delete(p.id, scopeOf(cx)),
     'vault.reveal': (p, cx) => s.vault.reveal(p.id, p.field, scopeOf(cx)),
+    'vault.managers': (_p, cx) => s.passwordManagers.list(scopeOf(cx)),
+    'vault.managers.connect': (p, cx) => s.passwordManagers.connect(p.id, p.token, scopeOf(cx)),
+    'vault.managers.disconnect': (p, cx) => s.passwordManagers.disconnect(p.id, scopeOf(cx)),
     'connectors.list': () => s.connectors.list(),
     'connectors.save': (p) => s.connectors.save(p),
     'connectors.remove': (p) => s.connectors.remove(p.id),
@@ -551,7 +556,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.goal.start': (p, cx) => s.agentBridge.startGoal(agentCtx(cx), p),
     'agent.goal.finish': (p, cx) => s.agentBridge.finishGoal(agentCtx(cx), p),
     'agent.groups.create': (p, cx) => s.agentBridge.createGroup(agentCtx(cx), p),
-    'agent.vault.list': (p, cx) => s.vault.agentList(agentCtx(cx), p.kind),
+    'agent.vault.list': (p, cx) => s.vault.agentListAll(agentCtx(cx), p.kind),
     'agent.vault.fill': (p, cx) => s.vault.fill(agentCtx(cx), p),
     'agent.vault.key': (p, cx) => s.vault.key(agentCtx(cx), p.id),
     'agent.connectors.tools': (_p, cx) => ({ tools: s.connectors.toolsFor(agentCtx(cx).botId) }),
