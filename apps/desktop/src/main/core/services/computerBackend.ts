@@ -76,7 +76,11 @@ export interface ComputerBackend {
   screenSize(): Promise<ScreenInfo>;
   /** Screenshot whose pixel space is the coordinate space for subsequent actions. */
   screenshot(o: { maxWidth: number; quality: number }): Promise<Shot>;
-  act(a: ComputerAction, o?: ActOptions): Promise<{ text?: string; opened?: Opened }>;
+  /**
+   * `lines`: a scroll that went by other units than the wheel lines asked for (Windows: a list's own pages), as the
+   * lines of a wheel it came to.
+   */
+  act(a: ComputerAction, o?: ActOptions): Promise<{ text?: string; opened?: Opened; lines?: number }>;
   /** App window snapshot for the agent: screenshot + element tokens (replaces that window's previous tokens). */
   windowSnapshot?(o: { pid: number; windowId: number; maxElements: number; maxWidth: number }): Promise<WindowSnapshot>;
   /** Picture of an app window for the live view; leaves the agent's element tokens alone. */

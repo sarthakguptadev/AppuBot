@@ -846,7 +846,7 @@ export class CuaBackend implements ComputerBackend {
     return findRunningApp(s?.apps ?? [], name, this.os)?.pid || undefined;
   }
 
-  async act(a: ComputerAction, o: ActOptions = { desktop: false }): Promise<{ text?: string; opened?: Opened }> {
+  async act(a: ComputerAction, o: ActOptions = { desktop: false }): Promise<{ text?: string; opened?: Opened; lines?: number }> {
     const d = parseDetail(a.detail);
     const out = (r: CuaToolResult) => ({ text: clampText(r.text || r.structuredJson || '') });
     // say plainly how a click went out, so the bot knows what to check
@@ -952,10 +952,10 @@ export class CuaBackend implements ComputerBackend {
           const turn = { direction: (d.direction as string) ?? 'down', amount: Number(d.amount ?? 5) || 5 };
           // the list's own scroll through UI Automation, by whole pages: no pointer, no focus
           if (quick?.scroll) {
-            const { token, pages } = quick.scroll;
+            const { token, pages, moved } = quick.scroll;
             try {
               await this.call('scroll', { element_token: token, direction: turn.direction, amount: pages, by: 'page', delivery_mode: 'background' });
-              return { text: `Scrolled ${turn.direction} ${pages} page${pages === 1 ? '' : 's'}.` };
+              return { text: `Scrolled ${turn.direction} ${pages} page${pages === 1 ? '' : 's'}.`, lines: moved };
             } catch (e) {
               win?.stale();
               if (!staleToken(e)) throw e;
