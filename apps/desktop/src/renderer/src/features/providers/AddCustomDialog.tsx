@@ -300,7 +300,7 @@ export function AddCustomDialog({ start, onClose }: { start?: Step; onClose: () 
       ? { title: tr('agents.custom.title'), description: tr('agents.custom.desc') }
       : { title: tr('agents.custom.acp'), description: tr('agents.custom.acpLong') };
   const back = step.kind !== 'menu' && !start;
-  // the forms put their buttons in the footer, under its hairline, like every other dialog's
+  // the forms put their buttons in the footer, like every other dialog's
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const actions: Actions = { at: footer, formId: useId(), onCancel: onClose };
   return (

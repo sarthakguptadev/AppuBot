@@ -169,7 +169,7 @@ function ThreadRow({ t, state, renaming, onRename, onRenamed }: {
         aria-current={state.onScreen || undefined}
         onClick={() => void openThread(t.id)}
         title={title}
-        className={cn(ROW, state.onScreen ? ROW_ON : ROW_HOVER)}
+        className={cn(ROW, state.onScreen ? ROW_ON : 'group-hover/thread:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]')}
       >
         <span
           dir="auto"
@@ -181,13 +181,13 @@ function ThreadRow({ t, state, renaming, onRename, onRenamed }: {
         >
           {title}
         </span>
-        <span className="flex shrink-0 items-center text-note tabular-nums text-muted/80 transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0">
+        <span className="flex shrink-0 items-center text-note tabular-nums text-muted/80 transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0 group-has-[[aria-expanded=true]]/thread:opacity-0">
           {markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
-      <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+      <span className="pointer-events-none absolute top-1/2 end-1 flex -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
         <Menu
-          trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions />}
+          trigger={(p) => <Button {...p} size="icon-row" variant="ghost" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions className="aria-expanded:bg-surface-3" />}
           items={[
             { label: tr('common.rename'), icon: Pencil, onSelect: onRename },
             { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void startThread(t.botId) },

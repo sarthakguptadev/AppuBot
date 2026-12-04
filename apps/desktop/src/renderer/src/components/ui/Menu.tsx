@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronRight, type LucideIcon } from './icons';
+import { Check, ChevronRight, type LucideIcon } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { menuTarget } from './menuKeys';
@@ -16,6 +16,8 @@ export interface MenuItem {
   hint?: ReactNode;
   /** the picker's current choice: a long list opens scrolled to it */
   current?: boolean;
+  /** a check at the row's end (a select's chosen option) */
+  checked?: boolean;
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
   items?: Omit<MenuItem, 'items'>[];
 }
@@ -29,30 +31,47 @@ export const ROW_PRESS = 'active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transpar
 export const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
 /**
- * A menu row (Rare UI's menu shell: `p-1.5`, rows of 36px, 14px, the icon muted). A rounded rectangle in both looks,
- * its corners the menu's own less the 6px between them (14 − 6 = 8), never a pill: a pill only sits in a pill.
- * Shared by the app's other lists that read as menus.
+ * Every floating list's panel (menus, submenus, pickers, the composer's / and @ lists): the raised surface with its
+ * hairline edge, 18px continuous corners and 5px around the rows. Popovers take the same surface and corners.
+ */
+export const MENU_PANEL = 'glass-popover squircle rounded-menu p-[5px]';
+/**
+ * A menu row: 34px, 14px text, a 16px muted icon 6px before it. A rounded rectangle in both looks, its corners the
+ * panel's own less the 5px between them (18 − 5 = 13), never a pill. Shared by the app's other lists that read as menus.
  */
 export const MENU_ITEM =
-  'squircle flex h-9 w-full items-center gap-2.5 rounded-control-sm px-2.5 text-start text-copy outline-none disabled:opacity-40';
+  'squircle flex h-[34px] w-full items-center gap-1.5 rounded-menu-row px-2.5 text-start text-copy outline-none disabled:opacity-40';
 /** A row with a second line under its name (a picker's option and what it does): the menu row's shape, as tall as it needs. */
 export const MENU_ITEM_TALL = 'squircle flex w-full items-start gap-1.5 rounded-menu-row px-2.5 py-2 text-start outline-none disabled:opacity-40';
 export const MENU_ITEM_IDLE = cn('text-fg focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]', ROW_HOVER, ROW_PRESS);
 export const MENU_ITEM_DANGER = 'text-danger hover:bg-danger-soft focus-visible:bg-danger-soft';
-/** A separator between groups of a menu: the Settings cards' row hairline. */
-export const MENU_SEPARATOR = 'mx-2 my-1 h-px bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]';
+/** A separator between groups of a menu: a half-pixel hairline 9px in from the rows' edges, with 5px above and below. */
+export const MENU_SEPARATOR = 'mx-[9px] my-[5px] h-[.5px] bg-[var(--ab-hairline)]';
 /** A menu row's icon: 16px with a 1.25px line (24-unit stroke), a touch lighter than elsewhere at that size. */
 export const MENU_ICON_SIZE = 16;
 export const MENU_ICON_STROKE = 1.875;
+
+/** A row's insides: its icon (or what stands in for one), label, hint, then a submenu's chevron or a check. */
+function itemBody(it: MenuItem) {
+  return (
+    <>
+      {it.leading ?? (it.icon ? <Icon icon={it.icon} size={MENU_ICON_SIZE} strokeWidth={MENU_ICON_STROKE} className={it.danger ? '' : 'text-muted'} /> : null)}
+      <span className="min-w-0 flex-1 truncate">{it.label}</span>
+      {it.hint}
+      {it.items ? <Icon icon={ChevronRight} size={18} strokeWidth={1.667} className="-me-1 text-muted" /> : null}
+      {it.checked ? <Icon icon={Check} size={14} className="-me-0.5 text-fg" /> : null}
+    </>
+  );
+}
 
 /** A menu's items that can take focus, in order. */
 function menuItems(root: HTMLElement | null): HTMLElement[] {
   return root ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')) : [];
 }
 
-/** Item height (h-9) and the menu's padding (p-1.5, both sides), in px. */
-const ITEM_H = 36;
-const MENU_PAD = 12;
+/** Item height and the menu's padding (both sides), in px. */
+const ITEM_H = 34;
+const MENU_PAD = 10;
 
 /**
  * Dropdown menu anchored to its trigger (rendered in a portal, closes on outside click / Esc). Past `scrollAfter`
@@ -60,7 +79,7 @@ const MENU_PAD = 12;
  * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
  * Esc or a pick hands focus back to where it was.
  */
-export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8 }: {
+export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, matchWidth = false }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
   items: (MenuItem | 'separator')[];
   align?: 'start' | 'end';
@@ -69,11 +88,13 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   anchorClassName?: string;
   /** how many items show before the list scrolls */
   scrollAfter?: number;
+  /** at least as wide as its trigger (a select's list under its field) */
+  matchWidth?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; minWidth?: number } | null>(null);
   /** what had focus when the menu opened (its trigger, usually), given it back when the menu closes from the keyboard */
   const returnTo = useRef<HTMLElement | null>(null);
   /** the item whose submenu is open, where it is, and whether its first item takes the focus (a key opened it) */
@@ -88,13 +109,13 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   useLayoutEffect(() => {
     if (!open || !anchor.current) return;
     const r = anchor.current.getBoundingClientRect();
-    const w = menu.current?.offsetWidth ?? 200;
+    const w = Math.max(menu.current?.offsetWidth ?? 220, matchWidth ? r.width : 0);
     const h = menu.current?.offsetHeight ?? 0;
     let top = r.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
     const left = align === 'end' ? Math.max(8, r.right - w) : Math.min(r.left, window.innerWidth - w - 8);
-    setPos({ top, left });
-  }, [open, align]);
+    setPos({ top, left, minWidth: matchWidth ? Math.max(r.width, 220) : undefined });
+  }, [open, align, matchWidth]);
 
   // a long list opens on the item that is checked (a picker's current choice), if there is one
   useLayoutEffect(() => {
@@ -186,8 +207,8 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
               ref={menu}
               role="menu"
               onKeyDown={onMenuKey}
-              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight }}
-              className={cn('glass-popover no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] min-w-[200px] overflow-y-auto overscroll-contain rounded-pop p-1.5', className)}
+              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, minWidth: pos?.minWidth, maxHeight }}
+              className={cn(MENU_PANEL, 'no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] max-w-[calc(100vw-16px)] min-w-[220px] overflow-y-auto overscroll-contain', className)}
             >
               {items.map((it, i) =>
                 it === 'separator' ? (
@@ -210,10 +231,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                     }}
                     className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, sub?.index === i && ROW_ON)}
                   >
-                    {it.leading ?? (it.icon ? <Icon icon={it.icon} size={16} className={it.danger ? '' : 'text-muted'} /> : null)}
-                    <span className="flex-1">{it.label}</span>
-                    {it.hint}
-                    {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted" /> : null}
+                    {itemBody(it)}
                   </button>
                 ),
               )}
@@ -229,7 +247,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
               aria-label={(items[sub.index] as MenuItem).label}
               onKeyDown={onSubKey}
               style={{ top: subPos?.top ?? -9999, left: subPos?.left ?? -9999 }}
-              className="glass-popover no-drag fixed z-[61] min-w-[180px] rounded-pop p-1.5"
+              className={cn(MENU_PANEL, 'no-drag fixed z-[61] min-w-[180px]')}
             >
               {((items[sub.index] as MenuItem).items ?? []).map((s) => (
                 <button
@@ -240,9 +258,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                   onClick={() => { close(true); s.onSelect(); }}
                   className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
                 >
-                  {s.leading ?? (s.icon ? <Icon icon={s.icon} size={16} className={s.danger ? '' : 'text-muted'} /> : null)}
-                  <span className="flex-1">{s.label}</span>
-                  {s.hint}
+                  {itemBody(s)}
                 </button>
               ))}
             </div>,

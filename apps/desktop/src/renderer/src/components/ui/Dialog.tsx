@@ -124,7 +124,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
           </div>
         ) : null}
         <div className={cn('min-h-0 flex-1 overflow-y-auto px-6 py-4', bodyClassName)}>{children}</div>
-        {footer ? <div className="flex items-center justify-end gap-2 border-t border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-6 py-3.5">{footer}</div> : null}
+        {footer ? <div className="flex items-center justify-end gap-2 px-6 pt-1 pb-5">{footer}</div> : null}
       </div>
     </div>
   );

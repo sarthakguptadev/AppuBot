@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import type { SlashCommand } from '@appubot/protocol';
-import { ROW_ON, ROW_PRESS, cn } from '../../components/ui';
+import { MENU_ITEM, MENU_PANEL, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
 const NONE: SlashCommand[] = [];
@@ -18,7 +18,7 @@ export const SlashMenu = memo(function SlashMenu({ items, active, onPick, onHove
   if (!items.length) return null;
   return (
     // past 8 commands it scrolls (half of the 9th shows), following the one picked with the arrow keys
-    <div role="listbox" aria-label={t('chat.commands')} className="glass-popover absolute end-0 bottom-full start-0 z-20 mb-2 max-h-[280px] overflow-y-auto overscroll-contain rounded-pop p-1.5">
+    <div role="listbox" aria-label={t('chat.commands')} className={cn(MENU_PANEL, 'absolute end-0 bottom-full start-0 z-20 mb-2 max-h-[282px] overflow-y-auto overscroll-contain')}>
       {items.map((c, i) => (
         <button
           key={c.name}
@@ -28,7 +28,7 @@ export const SlashMenu = memo(function SlashMenu({ items, active, onPick, onHove
           ref={i === active ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
           onMouseEnter={() => onHover(i)}
           onMouseDown={(e) => { e.preventDefault(); onPick(c); }}
-          className={cn('squircle flex h-9 w-full items-center gap-3 rounded-control-sm px-3 text-start', ROW_PRESS, i === active && ROW_ON)}
+          className={cn(MENU_ITEM, 'gap-3', ROW_PRESS, i === active && ROW_ON)}
         >
           <span className="font-mono text-ui text-fg">/{c.name}</span>
           {c.hint ? <span className="font-mono text-note text-muted">{c.hint}</span> : null}

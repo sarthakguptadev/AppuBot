@@ -37,7 +37,7 @@ export function Marked({ text, ranges }: { text: string; ranges?: SearchRange[] 
 export function PaletteFooter({ verb, escKeys, escLabel }: { verb?: string; escKeys: string[]; escLabel: string }) {
   const t = useT();
   return (
-    <div className="flex shrink-0 items-center gap-3 border-t border-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-4 py-2.5 text-note font-medium text-muted">
+    <div className="flex shrink-0 items-center gap-3 bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-4 py-2.5 text-note font-medium text-muted">
       <span className="flex items-center gap-1.5">
         <Kbd className={FOOTER_KEY}><Icon icon={ArrowUp} size={11} /></Kbd>
         <Kbd className={FOOTER_KEY}><Icon icon={ArrowDown} size={11} /></Kbd>

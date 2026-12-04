@@ -9,7 +9,7 @@ const merge = extendTailwindMerge({
     theme: {
       text: ['label', 'caption', 'body', 'body-lg', 'card', 'h1', 'h2', 'metric', 'hero', 'note', 'ui', 'copy', 'lead', 'title', 'heading'],
       tracking: ['display', 'heading', 'ui'],
-      radius: ['control-sm', 'control', 'control-lg', 'row', 'pop', 'card', 'sheet', 'pill'],
+      radius: ['control-sm', 'control', 'control-lg', 'row', 'pop', 'menu', 'menu-row', 'card', 'sheet', 'pill'],
       shadow: ['field', 'raised', 'raised-hover', 'lift', 'edge', 'card', 'card-hover', 'btn-filled', 'btn-outline', 'focus'],
       ease: ['rare', 'rare-in', 'rare-in-out', 'spring', 'spring-soft', 'spring-bouncy', 'reveal', 'ui', 'out-quint', 'emphasized'],
     },

@@ -174,7 +174,7 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
       {voices.length ? (
         <Row label={t('voice.call.voice')}>
           <div className="flex items-center gap-1.5">
-            <Select className="min-w-0 flex-1" aria-label={t('voice.call.voice')} value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
+            <Select native className="min-w-0 flex-1" aria-label={t('voice.call.voice')} value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
               {voices.map((v) => (
                 <option key={v.id} value={v.id}>{v.about ? `${v.name} · ${v.about}` : v.name}</option>
               ))}
@@ -201,14 +201,14 @@ function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
       ) : null}
       {languages.length ? (
         <Row label={t('voice.call.language')}>
-          <Select aria-label={t('voice.call.language')} value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
+          <Select native aria-label={t('voice.call.language')} value={shownLanguage(voice)} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
             {languages.map((l) => <option key={l} value={l}>{languageLabel(l)}</option>)}
           </Select>
         </Row>
       ) : null}
       {mics.length ? (
         <Row label={t('voice.call.microphone')}>
-          <Select aria-label={t('voice.call.microphone')} value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
+          <Select native aria-label={t('voice.call.microphone')} value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
             {mics.map((m) => <option key={m.id} value={m.id}>{m.id === 'default' ? t('voice.call.systemDefault') : m.name || t('voice.call.micN', { n: m.n })}</option>)}
           </Select>
         </Row>

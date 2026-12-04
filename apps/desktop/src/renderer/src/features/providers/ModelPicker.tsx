@@ -148,7 +148,7 @@ function useFavorites(): string[] {
 /* ---------- the options column ---------- */
 
 const COLUMN_ROW = cn(
-  'squircle flex h-8 w-full shrink-0 cursor-default items-center gap-2 rounded-control px-2.5 text-start text-copy text-fg outline-none',
+  'squircle flex h-[34px] w-full shrink-0 cursor-default items-center gap-2 rounded-menu-row px-2.5 text-start text-copy text-fg outline-none',
   'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]',
   ROW_PRESS, 'disabled:pointer-events-none disabled:opacity-50',
 );
@@ -367,7 +367,7 @@ export function OptionsColumn({ traits, onSelect, onToggle, modelName, onLeave, 
           {modelName ? <span className="ms-auto min-w-0 truncate text-note text-muted">{modelName}</span> : null}
         </div>
       </div>
-      <div onKeyDownCapture={moveBetweenRows} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-1.5 pt-2 pb-1.5">
+      <div onKeyDownCapture={moveBetweenRows} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-[5px] pt-2 pb-[5px]">
         {!selection ? null : selection.modelIsUnavailable ? selection.descriptors.map((descriptor) => {
           // a model its agent no longer lists: what was picked for it, to read
           const value = selection.currentLabel(descriptor);
@@ -1222,7 +1222,7 @@ export function ModelPicker({
           />
         ) : null}
       </span>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side={side} align={align} label={label} className="squircle rounded-card">
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side={side} align={align} label={label}>
         {/* one fixed height, whatever the agent, the search or the options: the panel never jumps under the pointer */}
         <div ref={body} data-model-picker onKeyDown={onPanelKey} className="flex h-[346px] max-h-[calc(100vh-16px)] w-[520px] max-w-[calc(100vw-16px)] min-w-0 flex-col">
          <div className="flex min-h-0 min-w-0 flex-1">
@@ -1265,7 +1265,7 @@ export function ModelPicker({
               </div>
             </div>
 
-            <div ref={listBox} id={listId} role="listbox" aria-label={tr('agents.custom.models')} onMouseLeave={leaveRows} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-1.5 pt-2 pb-1.5">
+            <div ref={listBox} id={listId} role="listbox" aria-label={tr('agents.custom.models')} onMouseLeave={leaveRows} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-[5px] pt-2 pb-[5px]">
               {rows.map((r, i) => {
                 const rowProps = {
                   id: `${listId}-${i}`,
@@ -1281,7 +1281,7 @@ export function ModelPicker({
                     if (r.kind === 'legacy' || r.kind === 'subProvider') { hoveredRow.current = -1; dropHighlight(); }
                   },
                 } as const;
-                const rowClass = cn('group/row squircle flex h-8 shrink-0 cursor-default items-center gap-2 rounded-control pe-1 ps-2 text-copy', ROW_PRESS, i === activeRow && ROW_ON);
+                const rowClass = cn('group/row squircle flex h-[34px] shrink-0 cursor-default items-center gap-2 rounded-menu-row pe-1 ps-2.5 text-copy', ROW_PRESS, i === activeRow && ROW_ON);
                 // a fold: an agent's older models ("Show more"), or one of its backends
                 if (r.kind === 'legacy' || r.kind === 'subProvider') {
                   const name = r.kind === 'legacy' ? (r.isExpanded ? tr('chat.turn.showLess') : tr('apps.view.more')) : r.name;

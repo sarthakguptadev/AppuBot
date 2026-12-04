@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, User, UserPlus, Users } from '../ui/icons';
 import { useTodayItems } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -310,8 +310,8 @@ function ConnectApps() {
 }
 
 /**
- * Who is using AppuBot, at the foot's left: their picture (or initials) and name, signed in; else the Settings gear and
- * its word. Only a lost connection puts a dot on it. It opens the account menu, in three groups: the plan (Upgrade plan,
+ * Who is using AppuBot, at the foot's left: their picture (or initials) and name, signed in; else a person on the same
+ * round fill, and the word Settings. Only a lost connection puts a dot on it. It opens the account menu, in three groups: the plan (Upgrade plan,
  * not on the top plan; Invite teammates, on a Work plan you run; how much is used lives in Settings › Usage, not here:
  * the owner's call, 2026-11-28), then AppuBot on your phone (a code to scan and the stores' badges), Support (a chat
  * with us or an email) and Settings, then Log out. The row has no fill of its own, under the pointer, pressed or open (the owner's call, 2026-11-27: "rm
@@ -348,7 +348,7 @@ function AccountButton({ down }: { down: boolean }) {
     <Menu
       align="start"
       anchorClassName="min-w-0 flex-1"
-      className="mb-1 min-w-[248px]"
+      className="mb-1 min-w-[228px]"
       items={items}
       trigger={(p) => (
         <Tooltip label={down ? t('common.reconnecting') : null} side="top">
@@ -360,7 +360,7 @@ function AccountButton({ down }: { down: boolean }) {
           >
             <span className="relative grid size-[35px] shrink-0 place-items-center">
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
-                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={Settings} size={16} /></span>}
+                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={User} size={18} /></span>}
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
               {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>

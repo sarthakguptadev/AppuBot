@@ -5,7 +5,7 @@
 import { memo } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { Users } from '../../components/ui/icons';
-import { BotAvatar, Icon, MENU_ITEM, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
+import { BotAvatar, Icon, MENU_ICON_SIZE, MENU_ICON_STROKE, MENU_ITEM, MENU_PANEL, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
 /** one row: a bot, or everyone in a group room */
@@ -22,7 +22,7 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
       role="listbox"
       aria-label={t('chat.mention.label')}
       style={{ left: at.left, bottom: at.bottom }}
-      className="glass-popover absolute z-20 max-h-[min(318px,50vh)] w-max max-w-[280px] min-w-[200px] overflow-y-auto overscroll-contain rounded-pop p-1.5"
+      className={cn(MENU_PANEL, 'absolute z-20 max-h-[min(299px,50vh)] w-max max-w-[280px] min-w-[220px] overflow-y-auto overscroll-contain')}
     >
       {items.map((it, i) => (
         <button
@@ -35,7 +35,7 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
           onMouseDown={(e) => { e.preventDefault(); onPick(it); }}
           className={cn(MENU_ITEM, 'text-fg', ROW_PRESS, i === active && ROW_ON)}
         >
-          {it.kind === 'bot' ? <BotAvatar bot={it.bot} size={16} still /> : <Icon icon={Users} size={16} className="text-muted" />}
+          {it.kind === 'bot' ? <BotAvatar bot={it.bot} size={16} still /> : <Icon icon={Users} size={MENU_ICON_SIZE} strokeWidth={MENU_ICON_STROKE} className="text-muted" />}
           <span className="flex-1 truncate">{it.kind === 'bot' ? t('chat.mention.ask', { name: it.bot.name }) : t('chat.mention.askEveryone')}</span>
         </button>
       ))}

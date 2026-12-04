@@ -156,6 +156,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Documents and dashboards',
         description: 'Ask a bot for a PDF, Word document, Excel workbook or PowerPoint deck, and it makes a real file, shows it in the chat and saves it in its folder. Give it a CSV or Excel file and it can answer questions about the data and show you a dashboard of charts and tables.',
       },
+      {
+        id: 'menus-one-look',
+        title: 'Every menu in one look',
+        description: 'Menus, pickers and lists open in the same rounded panel, with even rows and finer lines between groups. Choices in Settings open this list too, instead of the system’s.',
+      },
     ],
   },
   {

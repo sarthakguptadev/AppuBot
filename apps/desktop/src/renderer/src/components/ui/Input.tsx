@@ -1,7 +1,8 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { Children, forwardRef, isValidElement, type InputHTMLAttributes, type OptionHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { ChevronDown } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
+import { Menu } from './Menu';
 
 /*
  * Rare UI's fields: a filled squircle with no border; the pointer deepens the fill, focus is a quiet ink ring (never a
@@ -36,15 +37,66 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   },
 );
 
-/** `fit`: as wide as the chosen option (no gap before the arrow), instead of filling its box. */
-export function Select({ className, children, fit, ...rest }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode; fit?: boolean }) {
+/**
+ * A choice from a list, written like a native select (`<option>` children, `onChange` reading `e.target.value`) but
+ * opening the app's own menu under the field, so its list looks like every other menu on every platform.
+ * `fit`: as wide as the chosen option, instead of filling its box. `native`: the system's own list, for a window sized
+ * to its content (the call bar), where a menu would be cut off at the window's edge.
+ */
+export function Select({ className, children, fit, native, value, onChange, disabled, id, ...aria }: {
+  children: ReactNode;
+  value?: string | number;
+  onChange?: (e: { target: { value: string } }) => void;
+  disabled?: boolean;
+  id?: string;
+  className?: string;
+  fit?: boolean;
+  native?: boolean;
+  'aria-label'?: string;
+}) {
+  if (native) {
+    return (
+      <div className={cn('relative', fit && 'inline-flex', className)}>
+        <select data-slot="select" id={id} value={value} disabled={disabled} onChange={onChange} {...aria} className={cn(FIELD_CLASS, FIELD_SHAPE, 'appearance-none pe-8', fit && 'w-auto [field-sizing:content]')}>
+          {children}
+        </select>
+        <Icon icon={ChevronDown} size={14} className="pointer-events-none absolute top-1/2 end-3 -translate-y-1/2 text-muted" />
+      </div>
+    );
+  }
+  const options = Children.toArray(children).flatMap((c) =>
+    isValidElement<OptionHTMLAttributes<HTMLOptionElement>>(c) && c.type === 'option'
+      ? [{ value: String(c.props.value ?? ''), label: Children.toArray(c.props.children).join(''), disabled: !!c.props.disabled }]
+      : [],
+  );
+  const chosen = String(value ?? '');
   return (
-    <div className={cn('relative', fit && 'inline-flex', className)}>
-      <select data-slot="select" className={cn(FIELD_CLASS, FIELD_SHAPE, 'appearance-none pe-8', fit && 'w-auto [field-sizing:content]')} {...rest}>
-        {children}
-      </select>
-      <Icon icon={ChevronDown} size={14} className="pointer-events-none absolute top-1/2 end-3 -translate-y-1/2 text-muted" />
-    </div>
+    <Menu
+      align="start"
+      matchWidth
+      anchorClassName={cn(fit ? 'inline-flex max-w-full' : 'flex w-full', className)}
+      items={options.map((o) => ({
+        label: o.label,
+        disabled: o.disabled,
+        current: o.value === chosen,
+        checked: o.value === chosen,
+        onSelect: () => { if (o.value !== chosen) onChange?.({ target: { value: o.value } }); },
+      }))}
+      trigger={(p) => (
+        <button
+          {...p}
+          {...aria}
+          type="button"
+          id={id}
+          disabled={disabled}
+          data-slot="select"
+          className={cn(FIELD_CLASS, FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start', fit && 'w-auto')}
+        >
+          <span className="min-w-0 flex-1 truncate">{options.find((o) => o.value === chosen)?.label}</span>
+          <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />
+        </button>
+      )}
+    />
   );
 }
 

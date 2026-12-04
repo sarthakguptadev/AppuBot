@@ -6,7 +6,7 @@ const GAP = 6;
 const EDGE = 8;
 
 /**
- * A panel anchored to its trigger (the pickers'): in a portal, on its preferred side of the anchor unless the other
+ * A panel anchored to its trigger (the pickers'), with a menu's surface and corners: in a portal, on its preferred side of the anchor unless the other
  * side has more room, shifted to stay inside the window and placed again as it grows or the page scrolls. Closes on a
  * click outside or Esc (which then goes no further, so a dialog behind it stays open; focus returns to the trigger).
  */
@@ -79,7 +79,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       aria-label={label}
       // placed off-screen until measured (not hidden: its search field takes focus as it opens)
       style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}
-      className={cn('glass-popover no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden', className)}
+      className={cn('glass-popover squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', className)}
     >
       {children}
     </div>,

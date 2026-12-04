@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { Spinner } from './Spinner';
 
 export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'outline';
-export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon' | 'icon-sm' | 'icon-xs';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon' | 'icon-sm' | 'icon-xs' | 'icon-row';
 
 /*
  * Rare UI's controls at desktop density (the 2026-11-14 overhaul): filled, no border, a semibold label, and a
@@ -31,8 +31,10 @@ const sizes: Record<ButtonSize, string> = {
   icon: 'size-9 justify-center rounded-control',
   'icon-sm': 'size-8 justify-center rounded-[9px]',
   'icon-xs': 'size-7 justify-center rounded-control-sm',
+  // inside a 30px row with 10px corners: 4px in on every side, its corners the row's less those 4px, never a circle
+  'icon-row': 'size-[22px] justify-center rounded-[6px]',
 };
-const iconSizes: Record<ButtonSize, number> = { xs: 13, sm: 15, md: 16, lg: 17, xl: 18, icon: 18, 'icon-sm': 16, 'icon-xs': 14 };
+const iconSizes: Record<ButtonSize, number> = { xs: 13, sm: 15, md: 16, lg: 17, xl: 18, icon: 18, 'icon-sm': 16, 'icon-xs': 14, 'icon-row': 14 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -57,7 +59,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       data-size={size}
       disabled={disabled || loading}
       className={cn(
-        'group/btn ab-press ab-pill squircle no-drag inline-flex shrink-0 items-center justify-center font-semibold leading-none tracking-ui whitespace-nowrap select-none',
+        'group/btn ab-press squircle no-drag inline-flex shrink-0 items-center justify-center font-semibold leading-none tracking-ui whitespace-nowrap select-none',
+        size !== 'icon-row' && 'ab-pill',
         'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
         'disabled:pointer-events-none disabled:opacity-40',
         variants[variant], sizes[size], className,

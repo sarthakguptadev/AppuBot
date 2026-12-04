@@ -11,7 +11,7 @@ export { BotAvatar, type BotPresence } from './BotAvatar';
 export { Logo, LogoMark } from './Logo';
 export { Dialog, isDialogOpen, useDialogOpen, useModalPresence, MODAL_BACKDROP, MODAL_SURFACE, type DialogProps } from './Dialog';
 export {
-  Menu, MENU_ITEM, MENU_ITEM_TALL, MENU_ITEM_IDLE, MENU_ITEM_DANGER, MENU_SEPARATOR, MENU_ICON_SIZE, MENU_ICON_STROKE, ROW_HOVER, ROW_ON, ROW_PRESS,
+  Menu, MENU_PANEL, MENU_ITEM, MENU_ITEM_TALL, MENU_ITEM_IDLE, MENU_ITEM_DANGER, MENU_SEPARATOR, MENU_ICON_SIZE, MENU_ICON_STROKE, ROW_HOVER, ROW_ON, ROW_PRESS,
   type MenuItem,
 } from './Menu';
 export { Popover } from './Popover';

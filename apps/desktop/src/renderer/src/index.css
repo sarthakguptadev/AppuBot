@@ -148,13 +148,13 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 /* find in chat (ThreadSearch): every match, and the current one */
 ::highlight(ab-find) { background-color: color-mix(in srgb, #ffd43b 38%, transparent); color: inherit; }
 ::highlight(ab-find-current) { background-color: #ffb020; color: #111; }
-/* frosted floating surfaces: menus, popovers, tooltips, dialogs */
+/* frosted floating surfaces: menus, popovers, tooltips, dialogs. The edge is a true half-pixel line (a ring: a border
+   that thin is drawn a whole pixel wide), outside the panel so its rows and scrolling never cover it */
 .glass-popover {
   background: var(--ab-popover);
   -webkit-backdrop-filter: blur(28px) saturate(170%);
   backdrop-filter: blur(28px) saturate(170%);
-  border: .5px solid var(--ab-hairline);
-  box-shadow: var(--ab-shadow-pop);
+  box-shadow: 0 0 0 .5px var(--ab-pop-edge), var(--ab-shadow-pop);
 }
 /* a raised card (question, form and approval cards, the composer's notices): Rare UI's card, the raised tone with a
    soft shadow for its edge and no border (the name is from when it was glass) */
