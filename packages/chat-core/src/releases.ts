@@ -174,7 +174,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'computer-use-windows-steps',
         title: 'Quicker steps on Windows',
-        description: 'On Windows, a bot\'s clicks, keys and scrolls are quicker: checking which window is in front no longer asks every open app.',
+        description: 'On Windows, a bot\'s clicks, keys and scrolls are quicker: checking which window is in front no longer asks every open app. And a bot scrolling to a row in a browser page that is behind your windows now lands on the row, where it used to give up or go past it.',
       },
       {
         id: 'computer-use-right-place',
