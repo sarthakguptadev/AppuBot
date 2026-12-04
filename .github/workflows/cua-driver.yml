@@ -1,8 +1,8 @@
 # Builds the Cua driver's library from source (native/cua-driver: the commit and Rust the npm package was built with,
 # plus the patches in native/cua-driver/patches) for every system and arch the app ships for, packages the app with it
 # (electron-builder --dir, unsigned) and checks that the packaged app loads it; then packages again without it and
-# checks that the app keeps and loads the npm package's library. Windows has no build from source: only the second
-# check runs there. Runs when the build, its patches or the packaging hook change.
+# checks that the app keeps and loads the npm package's library. Runs when the build, its patches or the packaging
+# hook change.
 name: Cua driver
 
 on:
@@ -33,8 +33,8 @@ jobs:
         include:
           - { name: mac-arm64, runner: macos-15, target: --mac --arm64, source: true }
           - { name: mac-x64, runner: macos-15-intel, target: --mac --x64, source: true }
-          - { name: win-x64, runner: windows-latest, target: --win --x64, source: false }
-          - { name: win-arm64, runner: windows-11-arm, target: --win --arm64, source: false }
+          - { name: win-x64, runner: windows-latest, target: --win --x64, source: true }
+          - { name: win-arm64, runner: windows-11-arm, target: --win --arm64, source: true }
           - { name: linux-x64, runner: ubuntu-latest, target: --linux --x64, source: true }
           - { name: linux-arm64, runner: ubuntu-24.04-arm, target: --linux --arm64, source: true }
     defaults:
