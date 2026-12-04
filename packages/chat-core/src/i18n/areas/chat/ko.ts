@@ -23,7 +23,6 @@ export default {
   'chat.changes.andMore': '외 {count}개',
   'chat.header.unreadElsewhere': '다른 스레드에 읽지 않은 메시지',
   'chat.header.needsYou': '확인 필요',
-  'chat.header.error': '문제가 발생했습니다',
   'chat.header.hideDetails': '세부 정보 숨기기',
   'chat.header.botDetails': '봇 세부 정보',
   'chat.header.detailsOf': '{name} 세부 정보',
@@ -321,4 +320,7 @@ export default {
   'computer.notWorking': '작동하지 않음',
   'computer.requestFailed': '권한을 요청할 수 없습니다',
   'computer.optional': '선택 사항',
+  'chat.backup.why.limit': '원래 모델이 사용 한도에 도달했습니다',
+  'chat.backup.why.signIn': '원래 모델에서 로그아웃되었습니다',
+  'chat.backup.why.down': '원래 모델이 응답하지 않습니다',
 } satisfies Translation<typeof en>;

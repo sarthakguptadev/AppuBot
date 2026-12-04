@@ -846,4 +846,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'Bot lain sudah memakai token Telegram ini',
   'main.groups.hasMessages': '{name} sudah punya pesan di sini',
+  // backup models: which model answered a turn
+  'main.backup.answered': 'Dijawab oleh {model}',
+  'main.backup.back': 'Kembali ke {model}',
+  'main.backup.none': 'Tidak ada model yang bisa menjawab. {list}',
+  'main.backup.why.limit': '{model}: batas penggunaan tercapai',
+  'main.backup.why.signIn': '{model}: sudah keluar',
+  'main.backup.why.down': '{model}: tidak merespons',
 } satisfies Translation<typeof en>;

@@ -23,7 +23,6 @@ export default {
   'chat.changes.andMore': 'và {count} tệp khác',
   'chat.header.unreadElsewhere': 'Chưa đọc trong một cuộc trò chuyện khác',
   'chat.header.needsYou': 'Cần bạn',
-  'chat.header.error': 'Đã xảy ra lỗi',
   'chat.header.hideDetails': 'Ẩn chi tiết',
   'chat.header.botDetails': 'Chi tiết bot',
   'chat.header.detailsOf': 'Chi tiết về {name}',
@@ -321,4 +320,7 @@ export default {
   'computer.notWorking': 'Không hoạt động',
   'computer.requestFailed': 'Không xin được quyền',
   'computer.optional': 'Không bắt buộc',
+  'chat.backup.why.limit': 'Mô hình riêng đã chạm giới hạn sử dụng',
+  'chat.backup.why.signIn': 'Mô hình riêng đã đăng xuất',
+  'chat.backup.why.down': 'Mô hình riêng không phản hồi',
 } satisfies Translation<typeof en>;

@@ -853,4 +853,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'Bu Telegram token’ını zaten başka bir bot kullanıyor',
   'main.groups.hasMessages': '{name} burada zaten mesajlara sahip',
+  // backup models: which model answered a turn
+  'main.backup.answered': '{model} yanıtladı',
+  'main.backup.back': 'Yeniden {model} ile',
+  'main.backup.none': 'Hiçbir model yanıt veremedi. {list}',
+  'main.backup.why.limit': '{model}: kullanım sınırına ulaşıldı',
+  'main.backup.why.signIn': '{model}: oturum kapalı',
+  'main.backup.why.down': '{model}: yanıt vermiyor',
 } satisfies Translation<typeof en>;

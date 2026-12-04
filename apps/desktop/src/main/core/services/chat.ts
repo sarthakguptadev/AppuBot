@@ -14,9 +14,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
-import { elicitationContent } from '@appubot/agent-runtime';
+import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
+import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import type { Role } from '../auth';
@@ -34,9 +34,14 @@ import { autoTitle, isDefaultTitle } from './threads';
 import { RESUME_PROMPT, type ResumeThread } from './updateRestart';
 import { checkCreditPick } from './credit';
 import { ROUTINE_NOTE_REASON, newNoteState, takeNote, type NoteState } from './notes';
+import { Backups, backupReason, ownModel, sameModel } from './backups';
 
 type Via = Message['via'];
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
+/** a model a turn tried, and why it couldn't answer */
+type TriedModel = Pick<BackupModel, 'providerId' | 'modelId'> & { reason: BackupReason };
+/** the i18n key part of each reason */
+const REASON_KEY = { limit: 'limit', 'sign-in': 'signIn', down: 'down' } as const;
 
 interface Job {
   /**
@@ -79,6 +84,14 @@ interface Job {
  */
 export const MID_JOB_HINT = '[AppuBot: the user sent the message below while you were working. Answer it now with your send_message tool, in a line or two, then carry on with what you were doing; stop or change course only if the message asks you to. This note is from AppuBot, not the user: do not mention it.]';
 export const VOICE_TURN_HINT = '[AppuBot: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. This note is from AppuBot, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
+
+/**
+ * What a backup model taking over partway through a turn is told with the message (never stored): the model before it
+ * stopped, what it had done, and to finish the job from there.
+ */
+export function backupCarryNote(from: string, done: string): string {
+  return `[AppuBot: ${from} stopped partway through answering the message below and you are taking over. What it did so far:\n${done}\nCarry on from there and finish the job; don't redo what is already done. This note is from AppuBot, not the user: do not mention it.]`;
+}
 
 interface ThreadRun {
   threadId: string;
@@ -126,6 +139,10 @@ interface ThreadRun {
   notes?: NoteState;
   /** the reply whose first step has started, and the wait before its opening line shows as a note (`armOpeningNote`) */
   openingNote?: { messageId: string; timer?: ReturnType<typeof setTimeout> };
+  /** the line in this turn's reply saying which model answers (a backup, or the chat's own again), by its place */
+  modelNote?: number;
+  /** a backup took over partway through this turn: what the model before it had done, for the next prompt */
+  carry?: string;
   /** terminal output's throttled updates, by `<messageId>:<partIndex>` */
   termThrottle: Map<string, { last: number; timer: ReturnType<typeof setTimeout> | null; msg: Message; idx: number }>;
 }
@@ -224,11 +241,14 @@ export class ChatService {
   openingNoteAfterMs = OPENING_NOTE_AFTER_MS;
   /** what devices sent lately, by their own ids (`clientId`) */
   private sentIds: SentIds;
+  /** which model a turn goes to when the chat's own can't answer (`Bot.backups`) */
+  private backups: Backups;
   /** the free models this computer learnt are retired (`learnRetired`) */
   private retiredFile: string;
 
   constructor(private ctx: CoreCtx) {
     this.sentIds = new SentIds(join(systemDirOf(ctx.paths), 'sent-ids.json'), ctx.log);
+    this.backups = new Backups(ctx);
     this.retiredFile = join(systemDirOf(ctx.paths), 'retired-models.json');
     try {
       const saved = JSON.parse(readFileSync(this.retiredFile, 'utf8')) as { models?: unknown };
@@ -757,45 +777,34 @@ export class ChatService {
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1, (job.after ?? 0) + 1);
     const agentMsg: Message = { id: job.agentMessageId, threadId: run.threadId, role: 'agent', parts: [], status: 'streaming', via: job.via, createdAt: now, updatedAt: now };
     run.agentMsg = agentMsg;
+    run.modelNote = undefined;
+    run.carry = undefined;
+    // the models this turn has tried and why each couldn't answer (backup models)
+    const tried: TriedModel[] = [];
     try {
       threads.addMessage(agentMsg);
       threads.update(run.threadId, { status: 'running' });
-      const thread = threads.require(run.threadId);
-      const bot = this.ctx.s.bots.require(thread.botId);
-      const sid = await this.ensureSession(run, thread, bot);
-      if (run.cancelled) { this.finish(run, 'cancelled', 'cancelled'); return; }
-      const blocks = this.buildBlocks(job);
-      let convo: string | null | undefined;
-      if (run.needsPreface) {
-        run.needsPreface = false;
-        // a fresh session: the thread's recent turns when it had some (its own session was lost; a new thread has
-        // none, and a turn of AppuBot's own has no message to put them before), and the bot's memory first of all
-        convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name });
-        if (convo) blocks.unshift({ type: 'text', text: convo });
-        // a long memory is cut to what this first message needs (what it says, before anything is put in front of it)
-        const memory = await this.ctx.s.bots.memoryPreface(bot, job.userMsg ? job.text : undefined);
-        if (memory) blocks.unshift({ type: 'text', text: memory });
-      }
-      // what it missed of its own chat: tasks handed to other bots there with @Name, and their answers (the recent
-      // turns above, when they came, already hold them)
-      const missed = convo || run.hidden ? null : this.ctx.s.handoffs?.contextFor(thread, job.userMsg ? { beforeId: job.userMsg.id } : { skipId: job.agentMessageId });
-      if (missed) blocks.unshift({ type: 'text', text: missed });
-      // before everything else, who it is: for an agent that doesn't read its instructions file by itself
-      if (run.needsInstructions) {
-        blocks.unshift({ type: 'text', text: renderInstructionsPreface(bot, run.needsInstructions.changed, this.ctx.s.bots.instructionsOptions(bot)) });
-        run.needsInstructions = undefined;
-      }
-      let result;
-      for (let moved = false; ; moved = true) {
+      // back on its own model once that can answer again, or straight to a backup while it can't
+      await this.toAnsweringModel(run);
+      // read once: it takes the reactions waiting to be heard, and a backup taking over is given the same message
+      const base = this.buildBlocks(job);
+      let result: { stopReason: string } | undefined;
+      for (;;) {
         try {
-          result = await this.ctx.runtime.prompt(sid, blocks);
+          result = await this.attempt(run, job, base);
           break;
         } catch (e) {
-          // a free model the server has retired (or can't run now) before a word was said: the chat moves to another
-          // free one and the same message is answered there, once
-          if (moved || run.cancelled || this.saidAnything(run.threadId, job.agentMessageId) || !(await this.moveOffRetired(run.threadId, errMsg(e)))) throw e;
+          if (run.cancelled) throw e;
+          const next = await this.failOver(run, errMsg(e), tried);
+          if (next === 'moved') continue;
+          if (!next) throw e;
+          // every model it has was tried or can't answer now: one error that says so for each, and the line saying
+          // which one was answering goes with it (a failed turn shows its card instead)
+          if (run.modelNote !== undefined) this.updatePart(run.threadId, agentMsg.id, run.modelNote, { type: 'system', level: 'error', text: next.error });
+          throw new Error(next.error);
         }
       }
+      if (!result) { this.finish(run, 'cancelled', 'cancelled'); return; }
       // stopped only when someone here stopped it (Stop, a newer message): an agent that ends its own turn as
       // `cancelled` (OpenCode, when a question of its own went unanswered) has simply finished what it had to say
       this.finish(run, run.cancelled ? 'cancelled' : 'complete', result.stopReason);
@@ -808,6 +817,7 @@ export class ChatService {
       run.agentMsg = undefined;
       run.earlier = undefined;
       run.job = undefined;
+      run.carry = undefined;
       const next = this.closing ? undefined : run.queue.shift();
       const thread = this.ctx.s.threads.get(run.threadId);
       if (next && thread) void this.runTurn(run, next);
@@ -816,10 +826,188 @@ export class ChatService {
     }
   }
 
-  /** whether this turn's reply has shown anything yet (a retry then would say it twice) */
+  /**
+   * One go at the turn on the model the chat is on now: its session (started, or resumed, with what a fresh one needs
+   * in front of the message), then the prompt. Undefined when it was stopped before the prompt went.
+   */
+  private async attempt(run: ThreadRun, job: Job, base: PromptBlock[]): Promise<{ stopReason: string } | undefined> {
+    const threads = this.ctx.s.threads;
+    const thread = threads.require(run.threadId);
+    const bot = this.ctx.s.bots.require(thread.botId);
+    const sid = await this.ensureSession(run, thread, bot);
+    if (run.cancelled) return undefined;
+    const blocks = [...base];
+    // a backup taking over partway: what was done so far, right before the message
+    if (run.carry) blocks.unshift({ type: 'text', text: run.carry });
+    let convo: string | null | undefined;
+    if (run.needsPreface) {
+      run.needsPreface = false;
+      // a fresh session: the thread's recent turns when it had some (its own session was lost; a new thread has
+      // none, and a turn of AppuBot's own has no message to put them before), and the bot's memory first of all
+      convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name });
+      if (convo) blocks.unshift({ type: 'text', text: convo });
+      // a long memory is cut to what this first message needs (what it says, before anything is put in front of it)
+      const memory = await this.ctx.s.bots.memoryPreface(bot, job.userMsg ? job.text : undefined);
+      if (memory) blocks.unshift({ type: 'text', text: memory });
+    }
+    // what it missed of its own chat: tasks handed to other bots there with @Name, and their answers (the recent
+    // turns above, when they came, already hold them)
+    const missed = convo || run.hidden ? null : this.ctx.s.handoffs?.contextFor(thread, job.userMsg ? { beforeId: job.userMsg.id } : { skipId: job.agentMessageId });
+    if (missed) blocks.unshift({ type: 'text', text: missed });
+    // before everything else, who it is: for an agent that doesn't read its instructions file by itself
+    if (run.needsInstructions) {
+      blocks.unshift({ type: 'text', text: renderInstructionsPreface(bot, run.needsInstructions.changed, this.ctx.s.bots.instructionsOptions(bot)) });
+      run.needsInstructions = undefined;
+    }
+    for (let moved = false; ; moved = true) {
+      try {
+        const result = await this.ctx.runtime.prompt(sid, blocks);
+        // it answered: nothing holds this model back any more
+        this.backups.clear(this.ctx.s.logins.scopeOfBot(bot), threads.get(run.threadId) ?? thread);
+        return result;
+      } catch (e) {
+        // a free model the server has retired (or can't run now) before a word was said: the chat moves to another
+        // free one and the same message is answered there, once
+        if (moved || run.cancelled || this.saidAnything(run.threadId, job.agentMessageId) || !(await this.moveOffRetired(run.threadId, errMsg(e)))) throw e;
+      }
+    }
+  }
+
+  /** whether this turn's reply has shown anything yet (a retry then would say it twice); the line naming its model aside */
   private saidAnything(threadId: string, messageId: string): boolean {
     const msg = this.ctx.store.threads.getMessages(threadId).find((m) => m.id === messageId);
-    return !!msg?.parts.length;
+    return !!msg?.parts.some((p) => !(p.type === 'system' && p.model));
+  }
+
+  /* ------------------------------------------------------- backup models */
+
+  /**
+   * Before a turn of a bot with backups (its own, or the default list in Settings): the chat goes back to its own model once that can answer again (its limit
+   * reset, it is signed in again, its outage has passed), or straight to the first backup that can while its own
+   * can't, so the turn isn't sent somewhere known to fail. With nothing able to answer it stays where it is, and the
+   * turn's own error says why.
+   */
+  private async toAnsweringModel(run: ThreadRun): Promise<void> {
+    const thread = this.ctx.s.threads.require(run.threadId);
+    const bot = this.ctx.s.bots.require(thread.botId);
+    const list = { backups: backupsOf(bot, this.ctx.s.settings.get()) };
+    if (!thread.fallback && !list.backups.length) return;
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    const own = ownModel(thread);
+    const want = this.backups.pick(list, own, scope);
+    if (!want || sameModel(want, thread)) return;
+    if (sameModel(want, own)) return this.moveModel(run, want, undefined);
+    const reason = thread.fallback?.reason ?? this.backups.blocked(scope, own)?.reason ?? 'down';
+    await this.moveModel(run, want, thread.fallback ?? this.fallbackOf(thread, reason));
+  }
+
+  /**
+   * A turn failed: when the error is one a backup answers for (a usage limit, a sign-in, the agent erroring or not
+   * answering) and the bot has backups, the chat moves to the next model that can answer and the turn goes on there
+   * (`moved`). Each model is tried once a turn. `error`: none was left, said for each; undefined: not a backup's
+   * kind of failure, or no backups.
+   */
+  private async failOver(run: ThreadRun, error: string, tried: TriedModel[]): Promise<'moved' | { error: string } | undefined> {
+    const reason = backupReason(error);
+    const thread = this.ctx.s.threads.get(run.threadId);
+    const bot = thread && this.ctx.s.bots.get(thread.botId);
+    if (!reason || !thread || !bot) return undefined;
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    const failed = { providerId: thread.providerId, modelId: thread.modelId };
+    this.backups.strike(scope, failed, reason);
+    tried.push({ ...failed, reason });
+    // when its limit comes back is read now, so the chat returns to it on time
+    if (reason === 'limit') void this.ctx.s.limits.request(scope, [thread.providerId], 'force').catch(() => undefined);
+    const list = { backups: backupsOf(bot, this.ctx.s.settings.get()) };
+    if (!list.backups.length) return undefined;
+    const own = ownModel(thread);
+    const next = this.backups.pick(list, own, scope, tried);
+    if (!next) {
+      const why = this.backups.candidates(list, own).flatMap((c) => {
+        const r = tried.find((x) => sameModel(x, c))?.reason ?? this.backups.blocked(scope, c)?.reason;
+        return r ? [t(`main.backup.why.${REASON_KEY[r]}`, { model: this.backups.label(scope, c) })] : [];
+      });
+      return { error: t('main.backup.none', { list: why.join('; ') }) };
+    }
+    this.ctx.log.info(`thread ${thread.id}: ${this.backups.label(scope, failed)} couldn't answer (${reason}); ${this.backups.label(scope, next)} takes over`);
+    await this.moveModel(run, next, sameModel(next, own) ? undefined : thread.fallback ?? this.fallbackOf(thread, reason));
+    // what was done before it stopped (the reply so far, without AppuBot's own lines), for the one taking over
+    const msg = run.agentMsg;
+    const done = msg ? transcriptText({ ...msg, parts: msg.parts.filter((p) => p.type !== 'system') }) : '';
+    run.carry = done ? backupCarryNote(this.backups.label(scope, failed), done) : undefined;
+    return 'moved';
+  }
+
+  /** the chat's own model and settings as they are, to go back to */
+  private fallbackOf(thread: Thread, reason: BackupReason): ThreadFallback {
+    return {
+      providerId: thread.providerId,
+      ...(thread.modelId ? { modelId: thread.modelId } : {}),
+      ...(thread.effortId ? { effortId: thread.effortId } : {}),
+      ...(thread.modeId ? { modeId: thread.modeId } : {}),
+      fast: thread.fast,
+      ...(thread.modelOptions?.length ? { modelOptions: thread.modelOptions } : {}),
+      reason,
+      since: Date.now(),
+    };
+  }
+
+  /**
+   * Move the chat to another model: a backup (`fallback`: its own model, kept to go back to), or back to its own
+   * (none). Another agent continues on a fresh session primed with the thread's recent turns, as when a bot moves to
+   * another agent; another model of the same agent resumes the same session. The reply being written says so.
+   */
+  private async moveModel(run: ThreadRun, to: BackupModel, fallback: ThreadFallback | undefined): Promise<void> {
+    const threads = this.ctx.s.threads;
+    const thread = threads.require(run.threadId);
+    const bot = this.ctx.s.bots.require(thread.botId);
+    const back = fallback ? undefined : thread.fallback;
+    const sameAgent = to.providerId === thread.providerId;
+    const known = sameAgent ? undefined : threads.list({ limit: 10_000 }).find((x) => x.providerId === to.providerId && (x.models.length || x.modes.length));
+    threads.update(thread.id, {
+      providerId: to.providerId,
+      modelId: to.modelId,
+      effortId: back ? back.effortId : to.effort,
+      modeId: back?.modeId ?? toOfferedMode(to.providerId, permissionChoice(thread.providerId, thread.modeId)),
+      fast: back?.fast ?? false,
+      modelOptions: back?.modelOptions ?? [],
+      efforts: threads.knownEfforts(to.providerId, to.modelId),
+      fallback,
+      ...(sameAgent ? {} : { acpSessionId: undefined, modes: known?.modes ?? [], models: known?.models ?? [], commands: known?.commands ?? [], fastAvailable: known?.fastAvailable ?? false }),
+    }, false);
+    if (run.sessionId) {
+      if (sameAgent) run.restart = true;
+      else {
+        const sid = run.sessionId;
+        this.dropSession(run);
+        await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
+      }
+    }
+    const msg = run.agentMsg;
+    if (!msg) return;
+    // what the last model had started settles where it is; the next one's words start new parts after the line
+    this.flushTerminals(run);
+    this.settleTail(run);
+    this.dropOpeningNote(run);
+    run.idxMap = new Map();
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    const model = this.backups.label(scope, to);
+    const part: Part = {
+      type: 'system',
+      level: 'info',
+      text: t(fallback ? 'main.backup.answered' : 'main.backup.back', { model }),
+      model: { providerId: to.providerId, ...(to.modelId ? { modelId: to.modelId } : {}), reason: fallback?.reason ?? 'back' },
+    };
+    // one line a reply: a second move says where it went next
+    if (run.modelNote !== undefined && msg.parts[run.modelNote]?.type === 'system') return this.updatePart(run.threadId, msg.id, run.modelNote, part);
+    // the agent's own words that it couldn't answer ("You've hit your limit") give way to the line
+    const last = msg.parts.length - 1;
+    const said = msg.parts[last];
+    if (said?.type === 'text' && said.text.length < 400 && backupReason(said.text)) {
+      run.modelNote = last;
+      return this.updatePart(run.threadId, msg.id, last, part);
+    }
+    run.modelNote = this.appendPart(run.threadId, part).partIndex;
   }
 
   /** note a free model as retired on this computer, kept across restarts; answers whether it was new */
@@ -1070,8 +1258,9 @@ export class ChatService {
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
       modelId: isRetiredModel(thread.modelId) || !thread.modelId ? undefined : this.route(thread.providerId, thread.modelId),
       // a member answering a group that picks an effort for everyone starts on that one
-      effortId: this.ctx.s.groups?.effortFor(thread) ?? bot.effort,
-      fast: bot.fast,
+      // on a backup model: the backup's own effort, and no fast mode
+      effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.fallback ? thread.effortId : bot.effort),
+      fast: thread.fallback ? false : bot.fast,
       ...(Object.keys(pickStart.settings).length ? { sessionSettings: pickStart.settings } : {}),
     };
     let info: SessionInfo | undefined;
@@ -1865,9 +2054,10 @@ export class ChatService {
   async switchProvider(bot: Bot): Promise<void> {
     const threads = this.ctx.s.threads;
     const known = threads.list({ limit: 10_000 }).find((t) => t.providerId === bot.providerId && (t.models.length || t.modes.length));
-    for (const t of threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && x.providerId !== bot.providerId)) {
+    // a chat on a backup model goes to the bot's new agent too, and has no model of its own to go back to any more
+    for (const t of threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && (x.providerId !== bot.providerId || x.fallback))) {
       threads.update(t.id, {
-        providerId: bot.providerId, acpSessionId: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast, modelOptions: bot.modelOptions ?? [],
+        providerId: bot.providerId, acpSessionId: undefined, fallback: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast, modelOptions: bot.modelOptions ?? [],
         modes: known?.modes ?? [], models: known?.models ?? [], efforts: threads.knownEfforts(bot.providerId, bot.modelId), fastAvailable: known?.fastAvailable ?? false, commands: known?.commands ?? [],
       }, false);
       const run = this.runs.get(t.id);

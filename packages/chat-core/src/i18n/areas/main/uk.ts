@@ -867,4 +867,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'Цей токен Telegram уже використовує інший бот',
   'main.groups.hasMessages': '{name} уже має тут повідомлення',
+  // backup models: which model answered a turn
+  'main.backup.answered': 'Відповіла {model}',
+  'main.backup.back': 'Знову на {model}',
+  'main.backup.none': 'Жодна модель не змогла відповісти. {list}',
+  'main.backup.why.limit': '{model}: досягнуто ліміту використання',
+  'main.backup.why.signIn': '{model}: вихід з облікового запису',
+  'main.backup.why.down': '{model}: не відповідає',
 } satisfies Translation<typeof en>;

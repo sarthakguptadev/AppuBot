@@ -65,5 +65,6 @@ export * from './agentUpdates';
 export * from './efforts';
 export * from './i18n';
 export * from './turnFailure';
+export * from './backups';
 export * from './fileKinds';
 export * from './model';

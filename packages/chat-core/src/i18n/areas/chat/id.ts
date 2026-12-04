@@ -23,7 +23,6 @@ export default {
   'chat.changes.andMore': 'dan {count} lainnya',
   'chat.header.unreadElsewhere': 'Belum dibaca di percakapan lain',
   'chat.header.needsYou': 'Membutuhkan Anda',
-  'chat.header.error': 'Terjadi kesalahan',
   'chat.header.hideDetails': 'Sembunyikan detail',
   'chat.header.botDetails': 'Detail bot',
   'chat.header.detailsOf': 'Detail {name}',
@@ -321,4 +320,7 @@ export default {
   'computer.notWorking': 'Tidak berfungsi',
   'computer.requestFailed': 'Tidak dapat meminta izin',
   'computer.optional': 'Opsional',
+  'chat.backup.why.limit': 'Modelnya sendiri mencapai batas penggunaan',
+  'chat.backup.why.signIn': 'Modelnya sendiri sudah keluar',
+  'chat.backup.why.down': 'Modelnya sendiri tidak merespons',
 } satisfies Translation<typeof en>;

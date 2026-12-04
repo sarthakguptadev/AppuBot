@@ -846,4 +846,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'มีบอตอื่นใช้โทเค็น Telegram นี้อยู่แล้ว',
   'main.groups.hasMessages': '{name} มีข้อความอยู่ที่นี่แล้ว',
+  // backup models: which model answered a turn
+  'main.backup.answered': '{model} ตอบแทน',
+  'main.backup.back': 'กลับมาใช้ {model} แล้ว',
+  'main.backup.none': 'ไม่มีโมเดลใดตอบได้ {list}',
+  'main.backup.why.limit': '{model}: ใช้งานถึงขีดจำกัดแล้ว',
+  'main.backup.why.signIn': '{model}: ออกจากระบบอยู่',
+  'main.backup.why.down': '{model}: ไม่ตอบสนอง',
 } satisfies Translation<typeof en>;

@@ -451,7 +451,9 @@ export class BotsService {
       void this.ctx.s.chat.switchProvider(next).catch((e) => this.ctx.log.warn(`switching ${next.name} to ${next.providerId} failed`, String(e)));
     } else {
       const chat = currentChat(this.ctx.s.threads.list({ limit: 10_000 }), id);
-      if (chat && next.modelId && next.modelId !== prev.modelId && next.modelId !== chat.modelId) {
+      // a chat on a backup model goes back to the bot's new model once that can answer
+      if (chat?.fallback && next.modelId !== prev.modelId) this.ctx.s.threads.update(chat.id, { fallback: { ...chat.fallback, modelId: next.modelId } }, false);
+      else if (chat && next.modelId && next.modelId !== prev.modelId && next.modelId !== chat.modelId) {
         void this.ctx.s.chat.setModel(chat.id, next.modelId).catch((e) => this.ctx.log.warn(`setting the model of ${next.name} failed`, String(e)));
       }
       if (chat && next.effort !== prev.effort && next.effort !== chat.effortId) {

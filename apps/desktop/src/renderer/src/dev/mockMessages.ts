@@ -625,6 +625,21 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? { [IDS.appuMidJob]: midJobThread(IDS.appuMidJob, opts.thread) } : {}),
+    ...(opts.thread === 'backup' ? {
+      [IDS.appuBackup]: [
+        msg('m_backup_1', IDS.appuBackup, 'user', ago(3 * HOUR), [text('Pull the Q3 numbers from the sales sheet and write a short summary for the board.')]),
+        msg('m_backup_2', IDS.appuBackup, 'agent', ago(3 * HOUR) + 2_000, [
+          { type: 'system', level: 'info', text: 'Answered by GPT-6.2', model: { providerId: 'copilot', modelId: 'gpt-6.2', reason: 'limit' } },
+          { type: 'tool_call', toolCallId: 'tc_backup', title: 'Read Sales 2026.xlsx', kind: 'read', status: 'completed', content: [], locations: [], startedAt: ago(3 * HOUR) + 4_000, endedAt: ago(3 * HOUR) + 9_000 },
+          text('**Q3 at a glance**\n\n- Revenue ₹1.84 Cr, up 22% on Q2\n- 41 new customers, 3 lost\n- Gross margin 68%, flat\n\nThe summary is in `board/q3-summary.md`.'),
+        ], { updatedAt: ago(3 * HOUR) + 40_000 }),
+        msg('m_backup_3', IDS.appuBackup, 'user', ago(2 * MIN), [text('Thanks. Now draft the email to the board with it.')]),
+        msg('m_backup_4', IDS.appuBackup, 'agent', ago(2 * MIN) + 2_000, [
+          { type: 'system', level: 'info', text: 'Back on Sonnet 5.5', model: { providerId: 'claude-code', modelId: 'sonnet', reason: 'back' } },
+          text('Here is a draft:\n\n> **Subject:** Q3 update\n>\n> Hi all, Q3 closed at ₹1.84 Cr, 22% up on Q2, with 41 new customers. The one-page summary is attached. Happy to take questions on Thursday.\n\nShall I send it from your Mail?'),
+        ], { updatedAt: ago(2 * MIN) + 30_000 }),
+      ],
+    } : {}),
     ...(opts.thread === 'failed' ? {
       [IDS.appuFailed]: [
         msg('m_failed_1', IDS.appuFailed, 'user', ago(2 * MIN), [text('Plan a two-day offsite for 40 people near Goa in early December.')]),

@@ -4,7 +4,7 @@
  * card of one-line rows, the name at the left and its value or control at the end: the model with its effort, the
  * permission mode, computer use (and the way to allow it on a Mac that hasn't), chief, whose logins it uses on a team's
  * computer, its apps, its instructions (a row with a right arrow: it opens their editor in the tab, which saves by
- * itself) and how full the chat's context is. A model or mode picked here is the chat's at once and becomes the bot's
+ * itself), its backup models (the same, onto their list: BackupModels.tsx) and how full the chat's context is. A model or mode picked here is the chat's at once and becomes the bot's
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -25,6 +25,7 @@ import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker, genericMode } from '../providers/PermissionPicker';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { useT } from '../../lib/i18n';
+import { BackupModels } from './BackupModels';
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
@@ -165,6 +166,10 @@ export function BotPanel() {
   const accessMissing = useComputerAccessMissing();
   /** the bot whose instructions are open (the row's right arrow) */
   const [instructionsFor, setInstructionsFor] = useState<string | null>(null);
+  /** the bot whose backup models are open */
+  const [backupsFor, setBackupsFor] = useState<string | null>(null);
+  const backupModels = useStore((s) => !!s.system?.backupModels);
+  const defaultBackups = useStore((s) => s.settings?.defaultBackups?.length ?? 0);
   if (!bot) return <EmptyState title={t('bots.panel.none')} body={t('bots.panel.none.body')} />;
   // the chat on screen, when it is this bot's
   const chat = thread?.botId === bot.id ? thread : undefined;
@@ -173,6 +178,7 @@ export function BotPanel() {
   const save = (patch: Parameters<typeof updateBot>[1]) => void updateBot(bot, patch, { errorTitle: t('bots.saveFailed') });
   // the Instructions row's own view (keyed by the bot, so another bot on screen starts on the list with its own text)
   if (instructionsFor === bot.id) return <Instructions key={bot.id} bot={bot} onBack={() => setInstructionsFor(null)} />;
+  if (backupModels && backupsFor === bot.id) return <BackupModels key={bot.id} bot={bot} onBack={() => setBackupsFor(null)} />;
 
   return (
     // room under the last row for the support bubble in the window's corner
@@ -240,6 +246,18 @@ export function BotPanel() {
           <span className="min-w-0 flex-1 truncate text-end text-ui text-muted">{bot.instructions?.trim() ? '' : t('bots.instructions.none')}</span>
           <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
         </button>
+        {/* a computer from before backup models keeps none */}
+        {backupModels ? (
+          <button
+            type="button"
+            onClick={() => setBackupsFor(bot.id)}
+            className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+          >
+            <span className={ROW_LABEL}>{t('bots.panel.backups')}</span>
+            <span className="min-w-0 flex-1 truncate text-end text-ui tabular-nums text-muted">{bot.backups?.length ? bot.backups.length : defaultBackups ? t('bots.panel.backups.default', { count: defaultBackups }) : t('bots.panel.backups.none')}</span>
+            <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+          </button>
+        ) : null}
         {ctx ? (
           <Row label={t('bots.panel.context')}>
             <span className="text-ui tabular-nums text-muted">{t('bots.panel.contextFull', { percent: pct })}</span>

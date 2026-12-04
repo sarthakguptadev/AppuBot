@@ -23,7 +23,6 @@ export default {
   'chat.changes.andMore': 'และอีก {count} รายการ',
   'chat.header.unreadElsewhere': 'มีข้อความที่ยังไม่อ่านในบทสนทนาอื่น',
   'chat.header.needsYou': 'ต้องการคุณ',
-  'chat.header.error': 'เกิดข้อผิดพลาด',
   'chat.header.hideDetails': 'ซ่อนรายละเอียด',
   'chat.header.botDetails': 'รายละเอียดบอท',
   'chat.header.detailsOf': 'รายละเอียดของ {name}',
@@ -321,4 +320,7 @@ export default {
   'computer.notWorking': 'ใช้งานไม่ได้',
   'computer.requestFailed': 'ขอสิทธิ์ไม่ได้',
   'computer.optional': 'ไม่บังคับ',
+  'chat.backup.why.limit': 'โมเดลของตัวเองใช้งานถึงขีดจำกัดแล้ว',
+  'chat.backup.why.signIn': 'โมเดลของตัวเองออกจากระบบอยู่',
+  'chat.backup.why.down': 'โมเดลของตัวเองไม่ตอบสนอง',
 } satisfies Translation<typeof en>;

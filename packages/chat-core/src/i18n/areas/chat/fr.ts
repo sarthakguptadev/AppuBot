@@ -25,7 +25,6 @@ export default {
   'chat.changes.andMore': 'et {count} de plus',
   'chat.header.unreadElsewhere': 'Non lu dans un autre fil',
   'chat.header.needsYou': 'Vous attend',
-  'chat.header.error': 'Un problème est survenu',
   'chat.header.hideDetails': 'Masquer les détails',
   'chat.header.botDetails': 'Détails du bot',
   'chat.header.detailsOf': 'Détails de {name}',
@@ -326,4 +325,7 @@ export default {
   'computer.notWorking': 'Ne fonctionne pas',
   'computer.requestFailed': 'Impossible de demander l’autorisation',
   'computer.optional': 'Facultatif',
+  'chat.backup.why.limit': 'Son modèle a atteint sa limite d’utilisation',
+  'chat.backup.why.signIn': 'Son modèle est déconnecté',
+  'chat.backup.why.down': 'Son modèle ne répond pas',
 } satisfies Translation<typeof en>;

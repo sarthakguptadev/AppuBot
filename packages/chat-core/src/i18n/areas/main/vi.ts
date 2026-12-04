@@ -846,4 +846,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'Một bot khác đã dùng token Telegram này',
   'main.groups.hasMessages': '{name} đã có tin nhắn ở đây',
+  // backup models: which model answered a turn
+  'main.backup.answered': '{model} đã trả lời',
+  'main.backup.back': 'Đã quay lại {model}',
+  'main.backup.none': 'Không mô hình nào trả lời được. {list}',
+  'main.backup.why.limit': '{model}: đã chạm giới hạn sử dụng',
+  'main.backup.why.signIn': '{model}: đã đăng xuất',
+  'main.backup.why.down': '{model}: không phản hồi',
 } satisfies Translation<typeof en>;

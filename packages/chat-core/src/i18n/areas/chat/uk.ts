@@ -29,7 +29,6 @@ export default {
   'chat.changes.andMore': 'і ще {count}',
   'chat.header.unreadElsewhere': 'Непрочитане в іншій розмові',
   'chat.header.needsYou': 'Потрібні ви',
-  'chat.header.error': 'Щось пішло не так',
   'chat.header.hideDetails': 'Сховати подробиці',
   'chat.header.botDetails': 'Про бота',
   'chat.header.detailsOf': 'Подробиці: {name}',
@@ -336,4 +335,7 @@ export default {
   'computer.notWorking': 'Не працює',
   'computer.requestFailed': 'Не вдалося запитати дозвіл',
   'computer.optional': 'Необов’язково',
+  'chat.backup.why.limit': 'Його модель досягла ліміту використання',
+  'chat.backup.why.signIn': 'Його модель не в обліковому записі',
+  'chat.backup.why.down': 'Його модель не відповідає',
 } satisfies Translation<typeof en>;

@@ -25,7 +25,6 @@ export default {
   'chat.changes.andMore': 'und {count} weitere',
   'chat.header.unreadElsewhere': 'Ungelesen in einem anderen Thread',
   'chat.header.needsYou': 'Braucht dich',
-  'chat.header.error': 'Etwas ist schiefgelaufen',
   'chat.header.hideDetails': 'Details ausblenden',
   'chat.header.botDetails': 'Bot-Details',
   'chat.header.detailsOf': 'Details zu {name}',
@@ -326,4 +325,7 @@ export default {
   'computer.notWorking': 'Funktioniert nicht',
   'computer.requestFailed': 'Berechtigung konnte nicht angefragt werden',
   'computer.optional': 'Optional',
+  'chat.backup.why.limit': 'Sein Modell hat das Nutzungslimit erreicht',
+  'chat.backup.why.signIn': 'Sein Modell ist abgemeldet',
+  'chat.backup.why.down': 'Sein Modell antwortet nicht',
 } satisfies Translation<typeof en>;

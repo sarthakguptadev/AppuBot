@@ -74,7 +74,11 @@ export interface MockOptions {
    * tasks were handed to Ledger with @Ledger, its answers in its name; `?thread=note` a job in hand with the bot's notes
    * on the way, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
    * message sent to a bot whose agent can't take it mid-job (it waits, and says so) */
-  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits';
+  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'backup';
+  /** `?backups=1`: Appu has backup models; `?backups=none`: it has none (Details offers some); `?backups=default`: it has none, and Settings has a default list; `?backups=nothing`: none, and no other agent to offer */
+  backups?: 'some' | 'none' | 'default' | 'nothing';
+  /** `?defaults=1`: Settings has a default list of backup models too */
+  defaults?: boolean;
   /** `?longname=1`: Appu has a very long name (truncation in the header, roster and composer) */
   longName: boolean;
   /**
@@ -136,7 +140,9 @@ export function readOptions(): MockOptions {
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
-    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits'] as const).find((x) => x === q.get('thread')),
+    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', 'backup'] as const).find((x) => x === q.get('thread')),
+    backups: q.get('backups') === '1' ? 'some' : q.get('backups') === 'none' ? 'none' : q.get('backups') === 'default' ? 'default' : q.get('backups') === 'nothing' ? 'nothing' : undefined,
+    defaults: q.get('defaults') === '1',
     longName: q.get('longname') === '1',
     followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
@@ -370,6 +376,7 @@ export const computerStatus: ComputerStatus = {
 };
 
 const system: SystemInfo = {
+  backupModels: true,
   groupPins: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/AppuBot',
@@ -479,6 +486,8 @@ export function buildSeed(opts: MockOptions): Seed {
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=failed`: a chat whose latest turn failed on its model (the failure card with its fixes)
     ...(opts.thread === 'failed' ? [thread({ id: IDS.appuFailed, botId: IDS.appu, title: 'Plan the offsite', status: 'error', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
+    // `?thread=backup`: a chat answered by a backup model while Appu's own was at its limit, then by its own again
+    ...(opts.thread === 'backup' ? [thread({ id: IDS.appuBackup, botId: IDS.appu, title: 'Q3 numbers for the board', createdAt: ago(3 * HOUR), lastActiveAt: ago(MIN) })] : []),
     // `?thread=handoff`: a chat where Appu and the user handed Ledger tasks with @Ledger
     ...(opts.thread === 'handoff' ? [thread({ id: IDS.appuHandoff, botId: IDS.appu, title: 'Acme’s October invoice', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     thread({ id: IDS.appuMedia, botId: IDS.appu, title: 'Photos, voice notes and a chart of this month’s spending, with a very long title that has to truncate', createdAt: ago(5 * DAY), lastActiveAt: ago(5 * DAY) }),
@@ -509,6 +518,7 @@ export function buildSeed(opts: MockOptions): Seed {
   const settings = SettingsSchema.parse({
     onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { background }, cloudOnly: !!opts.cloudOnly,
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
+    ...(opts.backups === 'default' || opts.defaults ? { defaultBackups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'codex', modelId: 'gpt-6.2-sol', effort: 'medium' }] } : {}),
   });
   const computer: ComputerStatus = !opts.computer ? { ...computerStatus } : {
     ...computerStatus, busy: true, activeThreadId: IDS.main, background,
@@ -521,9 +531,11 @@ export function buildSeed(opts: MockOptions): Seed {
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
         : opts.threadList && b.id === IDS.appu ? { ...b, pinned: false }
-        : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
+        : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' }
+        : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
+        : { ...b })),
       threads,
-      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
+      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
       pendingPermissions: opts.approval ? [permissionRequest()] : [],
       computer,
       settings,

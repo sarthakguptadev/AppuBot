@@ -846,4 +846,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'このTelegramトークンはすでに別のボットが使っています',
   'main.groups.hasMessages': '{name}にはすでにここにメッセージがあります',
+  // backup models: which model answered a turn
+  'main.backup.answered': '{model} が回答',
+  'main.backup.back': '{model} に戻りました',
+  'main.backup.none': '回答できるモデルがありませんでした。{list}',
+  'main.backup.why.limit': '{model}：使用上限に到達',
+  'main.backup.why.signIn': '{model}：サインアウト中',
+  'main.backup.why.down': '{model}：応答なし',
 } satisfies Translation<typeof en>;

@@ -25,7 +25,6 @@ export default {
   'chat.changes.andMore': 'en nog {count}',
   'chat.header.unreadElsewhere': 'Ongelezen in een ander gesprek',
   'chat.header.needsYou': 'Heeft je nodig',
-  'chat.header.error': 'Er ging iets mis',
   'chat.header.hideDetails': 'Details verbergen',
   'chat.header.botDetails': 'Botdetails',
   'chat.header.detailsOf': 'Details van {name}',
@@ -326,4 +325,7 @@ export default {
   'computer.notWorking': 'Werkt niet',
   'computer.requestFailed': 'Kon de toestemming niet aanvragen',
   'computer.optional': 'Optioneel',
+  'chat.backup.why.limit': 'Het eigen model heeft zijn gebruikslimiet bereikt',
+  'chat.backup.why.signIn': 'Het eigen model is afgemeld',
+  'chat.backup.why.down': 'Het eigen model antwoordt niet',
 } satisfies Translation<typeof en>;

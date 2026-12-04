@@ -25,7 +25,6 @@ export default {
   'chat.changes.andMore': 'और {count}',
   'chat.header.unreadElsewhere': 'किसी दूसरे थ्रेड में अनपढ़ा',
   'chat.header.needsYou': 'आपकी ज़रूरत है',
-  'chat.header.error': 'कुछ गड़बड़ हो गई',
   'chat.header.hideDetails': 'विवरण छिपाएँ',
   'chat.header.botDetails': 'बॉट का विवरण',
   'chat.header.detailsOf': '{name} का विवरण',
@@ -326,4 +325,7 @@ export default {
   'computer.notWorking': 'काम नहीं कर रहा',
   'computer.requestFailed': 'अनुमति नहीं माँगी जा सकी',
   'computer.optional': 'वैकल्पिक',
+  'chat.backup.why.limit': 'इसका अपना मॉडल उपयोग सीमा पर पहुँच गया',
+  'chat.backup.why.signIn': 'इसके अपने मॉडल से साइन आउट है',
+  'chat.backup.why.down': 'इसका अपना मॉडल जवाब नहीं दे रहा',
 } satisfies Translation<typeof en>;

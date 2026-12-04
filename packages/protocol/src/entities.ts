@@ -205,6 +205,18 @@ export const BOT_COLORS = ['#FF4A5A', '#E87031', '#FFA826', '#16C47A', '#1FBFAE'
 /** The palette's names, in order (what a bot calls its colours; any #RRGGBB works too). */
 export const BOT_COLOR_NAMES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'grey'] as const;
 
+/** the most backup models a bot keeps */
+export const BACKUP_MODELS_MAX = 8;
+/**
+ * A backup model: an agent (a profile is an agent of its own, so another account of the same agent is another
+ * `providerId`), one of its models (absent: the agent's own default) and an effort (absent: the model's default).
+ */
+export const BackupModelSchema = z.object({ providerId: Id, modelId: z.string().optional(), effort: z.string().optional() });
+export type BackupModel = z.infer<typeof BackupModelSchema>;
+/** why a chat left its own model for a backup: its plan's usage limit, a sign-in that's gone, or the agent not answering */
+export const BackupReason = z.enum(['limit', 'sign-in', 'down']);
+export type BackupReason = z.infer<typeof BackupReason>;
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -254,6 +266,13 @@ export const BotSchema = z.object({
    * runs on the team's shared logins.
    */
   memberId: z.string().optional(),
+  /**
+   * Backup models, in order: when the bot's own model can't answer a turn (its plan's usage limit, signed out, the
+   * agent erroring or down), the turn goes to the first of these that can, and the chat goes back to its own model
+   * once that can answer again (`Thread.fallback`). Absent or empty: Settings' `defaultBackups`. Older computers
+   * leave it out.
+   */
+  backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
@@ -292,6 +311,22 @@ export const GOAL_TURNS_MAX = 100;
 /** the longest a goal may run, in hours */
 export const GOAL_HOURS_MAX = 24;
 
+/**
+ * A chat on one of its bot's backup models (`Bot.backups`): its own agent, model and settings as they were, to go
+ * back to once they can answer again, and why it left them.
+ */
+export const ThreadFallbackSchema = z.object({
+  providerId: Id,
+  modelId: z.string().optional(),
+  effortId: z.string().optional(),
+  modeId: z.string().optional(),
+  fast: z.boolean().optional(),
+  modelOptions: z.array(ProviderOptionSelection).optional(),
+  reason: BackupReason,
+  since: Timestamp,
+});
+export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
+
 export const ThreadSchema = z.object({
   id: Id,
   botId: Id,
@@ -327,6 +362,8 @@ export const ThreadSchema = z.object({
   groupChatId: Id.optional(),
   /** a goal it works toward on its own (`start_goal`) */
   goal: GoalSchema.optional(),
+  /** on a backup model, and what it goes back to (absent: on its own model) */
+  fallback: ThreadFallbackSchema.optional(),
   /**
    * AppuBot has asked its agent about the bot's memory here, in turns nobody sees. The agent titles a session from
    * everything said in it, those prompts too, so its titles for this thread are no longer taken.
@@ -562,6 +599,11 @@ export const PartSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'),
     memory: z.object({ changeId: Id, undone: z.boolean().optional() }).optional(),
+    /**
+     * A line saying which model answers from here on: a backup (`reason`: why the chat's own model couldn't), or the
+     * chat's own model again (`back`). `text` says it in words for apps that don't read this.
+     */
+    model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
   }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
@@ -1083,6 +1125,8 @@ export const SettingsSchema = z.object({
   defaultFast: z.boolean().default(false),
   /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it, e.g. Claude Code's Bypass, "Full access") */
   defaultModeId: z.string().default('bypassPermissions'),
+  /** backup models for every bot without its own list (`Bot.backups`); absent: none. Older computers leave it out. */
+  defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   /**
    * Who may reach the gateway. bind `tailscale`: tailnet peers (checked with `tailscale whois` when
    * requireTailscalePeer) and, with allowLan, peers on the local network (private addresses), so a paired phone on
@@ -1398,5 +1442,7 @@ export const SystemInfoSchema = z.object({
   groupPins: z.boolean().optional(),
   /** the bot shapes it takes (absent from computers that predate it: only `BOT_SHAPES_V1`) */
   botShapes: z.array(z.string()).optional(),
+  /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */
+  backupModels: z.boolean().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;

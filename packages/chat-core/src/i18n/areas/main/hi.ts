@@ -853,4 +853,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'यह Telegram टोकन पहले से कोई दूसरा बॉट इस्तेमाल कर रहा है',
   'main.groups.hasMessages': '{name} में यहाँ पहले से संदेश हैं',
+  // backup models: which model answered a turn
+  'main.backup.answered': '{model} ने जवाब दिया',
+  'main.backup.back': 'फिर से {model} पर',
+  'main.backup.none': 'कोई भी मॉडल जवाब नहीं दे सका। {list}',
+  'main.backup.why.limit': '{model}: उपयोग सीमा पूरी',
+  'main.backup.why.signIn': '{model}: साइन आउट',
+  'main.backup.why.down': '{model}: जवाब नहीं दे रहा',
 } satisfies Translation<typeof en>;

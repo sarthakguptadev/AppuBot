@@ -25,7 +25,6 @@ export default {
   'chat.changes.andMore': 've {count} tane daha',
   'chat.header.unreadElsewhere': 'Başka bir konuşmada okunmamış',
   'chat.header.needsYou': 'Size ihtiyacı var',
-  'chat.header.error': 'Bir şeyler ters gitti',
   'chat.header.hideDetails': 'Ayrıntıları gizle',
   'chat.header.botDetails': 'Bot ayrıntıları',
   'chat.header.detailsOf': '{name} ayrıntıları',
@@ -326,4 +325,7 @@ export default {
   'computer.notWorking': 'Çalışmıyor',
   'computer.requestFailed': 'İzin istenemedi',
   'computer.optional': 'İsteğe bağlı',
+  'chat.backup.why.limit': 'Kendi modeli kullanım sınırına ulaştı',
+  'chat.backup.why.signIn': 'Kendi modelinin oturumu kapalı',
+  'chat.backup.why.down': 'Kendi modeli yanıt vermiyor',
 } satisfies Translation<typeof en>;

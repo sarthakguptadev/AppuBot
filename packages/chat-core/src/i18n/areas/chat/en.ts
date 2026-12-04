@@ -26,7 +26,6 @@ export const en = {
   'chat.changes.andMore': 'and {count} more',
   'chat.header.unreadElsewhere': 'Unread in another thread',
   'chat.header.needsYou': 'Needs you',
-  'chat.header.error': 'Something went wrong',
   'chat.header.hideDetails': 'Hide details',
   'chat.header.botDetails': 'Bot details',
   'chat.header.detailsOf': '{name} details',
@@ -327,4 +326,7 @@ export const en = {
   'computer.notWorking': 'Not working',
   'computer.requestFailed': 'Could not request permission',
   'computer.optional': 'Optional',
+  'chat.backup.why.limit': 'Its own model hit its usage limit',
+  'chat.backup.why.signIn': 'Its own model is signed out',
+  'chat.backup.why.down': 'Its own model isn’t answering',
 } as const;

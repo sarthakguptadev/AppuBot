@@ -881,4 +881,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'بوت آخر يستخدم رمز Telegram هذا بالفعل',
   'main.groups.hasMessages': 'لدى {name} رسائل هنا بالفعل',
+  // backup models: which model answered a turn
+  'main.backup.answered': 'أجاب {model}',
+  'main.backup.back': 'العودة إلى {model}',
+  'main.backup.none': 'لم يتمكن أي نموذج من الإجابة. {list}',
+  'main.backup.why.limit': '{model}: تم بلوغ حد الاستخدام',
+  'main.backup.why.signIn': '{model}: غير مسجّل الدخول',
+  'main.backup.why.down': '{model}: لا يستجيب',
 } satisfies Translation<typeof en>;

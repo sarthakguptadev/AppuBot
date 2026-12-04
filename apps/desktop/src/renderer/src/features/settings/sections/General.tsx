@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { type PowerStatus, type Settings, offersFastMode } from '@appubot/protocol';
 import { Button, Select, Switch } from '../../../components/ui';
+import { ChevronLeft, ChevronRight } from '../../../components/ui/icons';
 import { call } from '../../../lib/actions';
 import { getState, macSettingsOf, setState, useStore } from '../../../lib/store';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { IS_MAC, PLATFORM } from '../../../lib/platform';
 import { LOCALES, localeInfo, machineParams, setLanguage, systemLocale, useLanguageSetting, useT, type LanguageSetting } from '../../../lib/i18n';
 import { ModelPicker } from '../../providers/ModelPicker';
+import { BackupList } from '../../bots/BackupModels';
 import { PermissionPicker } from '../../providers/PermissionPicker';
 import { keepAwakeTitle, openAtLoginTitle } from '../nav';
 import { useNotificationAccess } from '../../notifications/access';
@@ -59,6 +61,25 @@ const LID_STATUS: Partial<Record<PowerStatus['lidClosed'], string>> = {
  * systemd-logind lock while AppuBot runs.
  */
 const OS_KEY = IS_MAC ? 'mac' : PLATFORM === 'win32' ? 'win' : 'linux';
+
+/** Backup models for every bot without its own list (`Settings.defaultBackups`): the page's own view, as Voice's model lists are */
+function DefaultBackups({ settings, onBack }: { settings: Settings; onBack: () => void }) {
+  const t = useT();
+  return (
+    <div className="space-y-4">
+      <div className="-ms-2 flex items-center gap-1">
+        <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={t('common.back')} onClick={onBack} />
+        <h2 className="text-title font-semibold text-fg">{t('bots.panel.backups')}</h2>
+      </div>
+      <BackupList
+        settings
+        list={settings.defaultBackups ?? []}
+        own={{ providerId: settings.defaultProviderId, modelId: settings.defaultModelId }}
+        save={(defaultBackups) => void updateSettings({ defaultBackups })}
+      />
+    </div>
+  );
+}
 
 function PowerGroup({ settings }: { settings: Settings }) {
   const t = useT();
@@ -118,7 +139,10 @@ export function GeneralSection() {
   const settings = useStore((s) => s.settings);
   const lacks = useCloudLacks();
   const computer = useThisComputer();
+  const backupModels = useStore((s) => !!s.system?.backupModels);
+  const [backups, setBackups] = useState(false);
   if (!settings) return <SectionLoading />;
+  if (backupModels && backups) return <DefaultBackups settings={settings} onBack={() => setBackups(false)} />;
 
   return (
     <div className="space-y-6">
@@ -164,6 +188,14 @@ export function GeneralSection() {
             onChange={(defaultModeId) => void updateSettings({ defaultModeId })}
           />
         </SettingRow>
+        {/* a computer from before backup models keeps none */}
+        {backupModels ? (
+          <SettingRow title={t('bots.panel.backups')} controlClassName={AGENT_CONTROL}>
+            <Button size="sm" variant="secondary" iconRight={ChevronRight} className="tabular-nums" onClick={() => setBackups(true)}>
+              {settings.defaultBackups?.length || t('bots.panel.backups.none')}
+            </Button>
+          </SettingRow>
+        ) : null}
       </SettingsGroup>
 
       {/* the cloud computer never sleeps on its own terms: no power or lid settings there */}

@@ -170,6 +170,7 @@ export class SystemService {
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
       groupPins: true,
       botShapes: [...BotShape.options],
+      backupModels: true,
     };
   }
 

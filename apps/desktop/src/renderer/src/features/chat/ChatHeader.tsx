@@ -37,10 +37,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 
   // no "Working…" up here (the owner's call, 2026-11-17): the working row under the last message and the avatar's
-  // motion already say it
-  const status = needsYou ? <span className="text-warning">{t('chat.header.needsYou')}</span>
-    : thread?.status === 'error' ? <span className="text-danger">{t('chat.header.error')}</span>
-        : null;
+  // motion already say it; nor a failed turn: its card in the chat is the one place that says so
+  const status = needsYou ? <span className="text-warning">{t('chat.header.needsYou')}</span> : null;
 
   return (
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>

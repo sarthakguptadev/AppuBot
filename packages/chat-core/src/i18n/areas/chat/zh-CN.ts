@@ -23,7 +23,6 @@ export default {
   'chat.changes.andMore': '另外 {count} 个',
   'chat.header.unreadElsewhere': '其他对话中有未读消息',
   'chat.header.needsYou': '需要你',
-  'chat.header.error': '出了点问题',
   'chat.header.hideDetails': '隐藏详情',
   'chat.header.botDetails': '机器人详情',
   'chat.header.detailsOf': '{name} 的详情',
@@ -321,4 +320,7 @@ export default {
   'computer.notWorking': '无法使用',
   'computer.requestFailed': '无法请求权限',
   'computer.optional': '可选',
+  'chat.backup.why.limit': '原模型已达到用量上限',
+  'chat.backup.why.signIn': '原模型已退出登录',
+  'chat.backup.why.down': '原模型没有响应',
 } satisfies Translation<typeof en>;

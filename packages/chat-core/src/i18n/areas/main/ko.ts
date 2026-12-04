@@ -846,4 +846,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': '다른 봇이 이미 이 Telegram 토큰을 사용하고 있습니다',
   'main.groups.hasMessages': '{name}에는 이미 여기에 메시지가 있습니다',
+  // backup models: which model answered a turn
+  'main.backup.answered': '{model}이(가) 답함',
+  'main.backup.back': '다시 {model}(으)로',
+  'main.backup.none': '답할 수 있는 모델이 없습니다. {list}',
+  'main.backup.why.limit': '{model}: 사용 한도 도달',
+  'main.backup.why.signIn': '{model}: 로그아웃됨',
+  'main.backup.why.down': '{model}: 응답 없음',
 } satisfies Translation<typeof en>;

@@ -3,6 +3,8 @@ import { AlertCircle, AlertTriangle, Info } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { TaskCheck, TaskLabel } from '../../components/rare/TaskCheck';
 import { useT } from '../../lib/i18n';
+import { useStore } from '../../lib/store';
+import { AgentGlyph } from '../providers/ModelPicker';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -28,8 +30,24 @@ export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }
   );
 }
 
-/** A one-line system notice; warnings and errors carry a tinted icon. */
+const WHY_KEY = { limit: 'chat.backup.why.limit', 'sign-in': 'chat.backup.why.signIn', down: 'chat.backup.why.down' } as const;
+
+/**
+ * A one-line system notice; warnings and errors carry a tinted icon. One naming the model that answers (a backup, or
+ * the chat's own again) carries that agent's mark, and why its own model couldn't answer only on hover.
+ */
 export function Notice({ part }: { part: P<'system'> }) {
+  const t = useT();
+  const agent = useStore((s) => (part.model ? s.providers.find((p) => p.id === part.model!.providerId) : undefined));
+  if (agent && part.level === 'info') {
+    const why = part.model && part.model.reason !== 'back' ? t(WHY_KEY[part.model.reason]) : undefined;
+    return (
+      <p className="flex items-start gap-2 text-ui leading-5 text-muted" title={why}>
+        <span className="mt-[3px] inline-flex shrink-0 opacity-70"><AgentGlyph agent={agent} size={14} /></span>
+        <span className="selectable min-w-0 break-words">{part.text}</span>
+      </p>
+    );
+  }
   const tone = { info: { icon: Info, cls: 'text-muted' }, warning: { icon: AlertTriangle, cls: 'text-warning' }, error: { icon: AlertCircle, cls: 'text-danger' } }[part.level];
   return (
     <p className="flex items-start gap-2 text-ui leading-5 text-muted">

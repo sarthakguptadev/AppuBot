@@ -29,7 +29,6 @@ export default {
   'chat.changes.andMore': 'и ещё {count}',
   'chat.header.unreadElsewhere': 'Непрочитанное в другом треде',
   'chat.header.needsYou': 'Нужны вы',
-  'chat.header.error': 'Что-то пошло не так',
   'chat.header.hideDetails': 'Скрыть подробности',
   'chat.header.botDetails': 'О боте',
   'chat.header.detailsOf': 'Подробнее: {name}',
@@ -336,4 +335,7 @@ export default {
   'computer.notWorking': 'Не работает',
   'computer.requestFailed': 'Не удалось запросить разрешение',
   'computer.optional': 'Необязательно',
+  'chat.backup.why.limit': 'Его модель исчерпала лимит использования',
+  'chat.backup.why.signIn': 'Его модель не в аккаунте',
+  'chat.backup.why.down': 'Его модель не отвечает',
 } satisfies Translation<typeof en>;

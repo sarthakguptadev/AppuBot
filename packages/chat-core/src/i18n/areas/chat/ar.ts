@@ -33,7 +33,6 @@ export default {
   'chat.changes.andMore': 'و{count} غيرها',
   'chat.header.unreadElsewhere': 'غير مقروء في محادثة أخرى',
   'chat.header.needsYou': 'يحتاج إليك',
-  'chat.header.error': 'حدث خطأ ما',
   'chat.header.hideDetails': 'إخفاء التفاصيل',
   'chat.header.botDetails': 'تفاصيل الروبوت',
   'chat.header.detailsOf': 'تفاصيل {name}',
@@ -346,4 +345,7 @@ export default {
   'computer.notWorking': 'لا يعمل',
   'computer.requestFailed': 'تعذّر طلب الإذن',
   'computer.optional': 'اختياري',
+  'chat.backup.why.limit': 'بلغ نموذجه حد الاستخدام',
+  'chat.backup.why.signIn': 'نموذجه غير مسجّل الدخول',
+  'chat.backup.why.down': 'نموذجه لا يستجيب',
 } satisfies Translation<typeof en>;

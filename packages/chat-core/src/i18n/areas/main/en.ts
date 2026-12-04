@@ -854,4 +854,11 @@ export const en = {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'Another bot already uses this Telegram token',
   'main.groups.hasMessages': '{name} already has messages here',
+  // backup models: which model answered a turn
+  'main.backup.answered': 'Answered by {model}',
+  'main.backup.back': 'Back on {model}',
+  'main.backup.none': 'No model could answer. {list}',
+  'main.backup.why.limit': '{model}: usage limit reached',
+  'main.backup.why.signIn': '{model}: signed out',
+  'main.backup.why.down': '{model}: not answering',
 } as const;

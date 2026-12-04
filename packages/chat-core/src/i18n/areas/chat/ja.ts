@@ -23,7 +23,6 @@ export default {
   'chat.changes.andMore': 'ほか {count} 件',
   'chat.header.unreadElsewhere': '別のスレッドに未読があります',
   'chat.header.needsYou': '対応が必要',
-  'chat.header.error': '問題が発生しました',
   'chat.header.hideDetails': '詳細を隠す',
   'chat.header.botDetails': 'ボットの詳細',
   'chat.header.detailsOf': '{name} の詳細',
@@ -321,4 +320,7 @@ export default {
   'computer.notWorking': '動作していません',
   'computer.requestFailed': '権限を要求できませんでした',
   'computer.optional': '任意',
+  'chat.backup.why.limit': '元のモデルが使用上限に達しました',
+  'chat.backup.why.signIn': '元のモデルがサインアウトしています',
+  'chat.backup.why.down': '元のモデルが応答していません',
 } satisfies Translation<typeof en>;

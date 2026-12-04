@@ -29,7 +29,6 @@ export default {
   'chat.changes.andMore': 'i jeszcze {count}',
   'chat.header.unreadElsewhere': 'Nieprzeczytane w innym wątku',
   'chat.header.needsYou': 'Potrzebuje ciebie',
-  'chat.header.error': 'Coś poszło nie tak',
   'chat.header.hideDetails': 'Ukryj szczegóły',
   'chat.header.botDetails': 'Szczegóły bota',
   'chat.header.detailsOf': 'Szczegóły: {name}',
@@ -336,4 +335,7 @@ export default {
   'computer.notWorking': 'Nie działa',
   'computer.requestFailed': 'Nie udało się poprosić o uprawnienie',
   'computer.optional': 'Opcjonalne',
+  'chat.backup.why.limit': 'Jego model osiągnął limit użycia',
+  'chat.backup.why.signIn': 'Jego model jest wylogowany',
+  'chat.backup.why.down': 'Jego model nie odpowiada',
 } satisfies Translation<typeof en>;

@@ -25,7 +25,6 @@ export default {
   'chat.changes.andMore': 'এবং আরও {count}টি',
   'chat.header.unreadElsewhere': 'অন্য একটি থ্রেডে না-পড়া',
   'chat.header.needsYou': 'আপনাকে দরকার',
-  'chat.header.error': 'কিছু একটা গোলমাল হয়েছে',
   'chat.header.hideDetails': 'বিস্তারিত লুকান',
   'chat.header.botDetails': 'বটের বিস্তারিত',
   'chat.header.detailsOf': '{name}-এর বিস্তারিত',
@@ -326,4 +325,7 @@ export default {
   'computer.notWorking': 'কাজ করছে না',
   'computer.requestFailed': 'অনুমতি চাওয়া যায়নি',
   'computer.optional': 'ঐচ্ছিক',
+  'chat.backup.why.limit': 'নিজের মডেল ব্যবহারের সীমায় পৌঁছেছে',
+  'chat.backup.why.signIn': 'নিজের মডেল থেকে সাইন আউট করা আছে',
+  'chat.backup.why.down': 'নিজের মডেল সাড়া দিচ্ছে না',
 } satisfies Translation<typeof en>;

@@ -836,4 +836,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': 'Ein anderer Bot verwendet dieses Telegram-Token bereits',
   'main.groups.hasMessages': '{name} hat hier bereits Nachrichten',
+  // backup models: which model answered a turn
+  'main.backup.answered': 'Geantwortet hat {model}',
+  'main.backup.back': 'Wieder auf {model}',
+  'main.backup.none': 'Kein Modell konnte antworten. {list}',
+  'main.backup.why.limit': '{model}: Nutzungslimit erreicht',
+  'main.backup.why.signIn': '{model}: abgemeldet',
+  'main.backup.why.down': '{model}: antwortet nicht',
 } satisfies Translation<typeof en>;

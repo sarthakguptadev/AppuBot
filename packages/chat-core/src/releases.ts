@@ -41,6 +41,21 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Bots read your windows faster on Mac and Linux',
         description: 'Before a bot clicks in an app it reads the window: its buttons, fields and text. That read now takes a half to a third of the time on macOS and Linux, so every step that starts with a look is quicker.',
       },
+      {
+        id: 'backup-models',
+        title: 'Backup models when a plan runs out',
+        description: 'Give a bot up to eight backup models in Details › Backup models. When its model hits its usage limit, is signed out or stops answering, the next backup answers, and the bot goes back to its own model once that works again.',
+      },
+      {
+        id: 'default-backup-models',
+        title: 'Backup models for every bot',
+        description: 'Set backup models once in Settings › General, and every bot without its own list uses them.',
+      },
+      {
+        id: 'one-error-per-failed-turn',
+        title: 'One place for a failed turn',
+        description: 'A turn that fails now shows its error card in the chat only, without a second red line in the chat’s header.',
+      },
     ],
   },
   {

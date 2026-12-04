@@ -846,4 +846,11 @@ export default {
   // Telegram settings and groups
   'main.channels.tokenInUse': '另一个机器人已在使用这个 Telegram 令牌',
   'main.groups.hasMessages': '{name} 在这里已经有消息了',
+  // backup models: which model answered a turn
+  'main.backup.answered': '由 {model} 回答',
+  'main.backup.back': '已回到 {model}',
+  'main.backup.none': '没有模型能够回答。{list}',
+  'main.backup.why.limit': '{model}：已达到用量上限',
+  'main.backup.why.signIn': '{model}：已退出登录',
+  'main.backup.why.down': '{model}：没有响应',
 } satisfies Translation<typeof en>;
