@@ -12,6 +12,8 @@ on:
       n: { description: 'Times each step is measured', default: '15' }
       args: { description: 'More arguments for run.mts (e.g. --targets native --verbose; --only tasks --ways model --model claude-haiku-5-5 has a real model play the tasks)', default: '' }
       before: { description: 'A git ref to compare with on the same machine (results/before-… and after-…)', default: '' }
+      systems: { description: 'The systems to bench (linux, mac, windows)', default: 'linux mac windows' }
+      driver: { description: 'npm: both passes use the npm package''s Cua driver; source: this commit''s run uses the driver built from native/cua-driver, the before run the npm one', default: 'npm' }
   push:
     branches: ['bench/**']
 
@@ -29,17 +31,26 @@ env:
   BEFORE: ${{ inputs.before || '' }}
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env: { SYSTEMS: '${{ inputs.systems || ''linux mac windows'' }}' }
+        run: |
+          all='[{"name":"linux","runner":"ubuntu-latest"},{"name":"mac","runner":"macos-15"},{"name":"windows","runner":"windows-latest"}]'
+          echo "include=$(echo "$all" | jq -c --arg s "$SYSTEMS" 'map(select(.name as $x | $s | split(" ") | index($x)))')" >> "$GITHUB_OUTPUT"
+
   bench:
+    needs: plan
     name: Bench (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: linux, runner: ubuntu-latest }
-          - { name: mac, runner: macos-15 }
-          - { name: windows, runner: windows-latest }
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -50,6 +61,23 @@ jobs:
       - if: runner.os == 'macOS'
         working-directory: native/appubot-helper
         run: swift build -c release -q
+      - if: inputs.driver == 'source'
+        uses: actions/cache@v4
+        with:
+          path: |
+            native/cua-driver/.build/cargo
+            native/cua-driver/.build/rustup
+            native/cua-driver/.build/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cua-driver-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/cua-driver/*.sh', 'native/cua-driver/patches/**') }}
+          restore-keys: cua-driver-${{ runner.os }}-${{ runner.arch }}-
+      - if: inputs.driver == 'source'
+        name: Build the Cua driver from source (for this commit's run)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then native/cua-driver/build-linux.sh; else native/cua-driver/build.sh; fi
+          echo "DRIVER_LIBS=$PWD/native/cua-driver/.build/out" >> "$GITHUB_ENV"
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
