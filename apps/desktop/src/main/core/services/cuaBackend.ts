@@ -175,6 +175,23 @@ export function findLabel(g: WindowGeometry, label: string, os = 'darwin'): { to
   return hit ? { token: hit[0], px: hit[1].px } : null;
 }
 
+/** A label's last number, and the text around it: the rows of one numbered list have the same text ("Row 150", "report-137.pdf"). */
+export const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
+
+/**
+ * Whether a label that is not on a window's picture is known to be further along something that scrolls: the app
+ * lists an element with it out of sight, or (unless `listed` only) it is one of a numbered run whose other numbers
+ * are in the window.
+ */
+export function labelBeyond(g: WindowGeometry, label: string, listed = false): boolean {
+  const want = norm(label);
+  if (!want) return false;
+  const labels = [...g.elements.values()].flatMap((e) => (e.label ? [{ label: norm(e.label), seen: inPicture(g, e.px) }] : []));
+  if (labels.some((e) => !e.seen && e.label === want)) return true;
+  const k = numbered(want);
+  return !listed && !!k && labels.some((e) => { const o = numbered(e.label); return !!o && o.around === k.around && o.n !== k.n; });
+}
+
 /** Labels to suggest when one wasn't found. */
 export function someLabels(g: WindowGeometry, label: string): string {
   const want = norm(label);

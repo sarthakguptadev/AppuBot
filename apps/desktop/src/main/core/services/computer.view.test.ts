@@ -342,6 +342,17 @@ describe('waiting inside a batch', () => {
     expect(win.walks).toBe(3);
   });
 
+  it('says what a fixed pause at the end of a batch cost, and what waits only as long as needed', async () => {
+    await look();
+    const r = await core.services.computer.batch([{ type: 'click', ...at, label: 'Submit' }, { type: 'wait', detail: '500' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    expect(r.text).toContain('The pause at the end took 0.5 s.');
+    expect(r.text).toContain('wait_for');
+    // a short one, or one in the middle, is not worth a line
+    const short = await core.services.computer.batch([{ type: 'wait', ...at, detail: '500' }, { type: 'click', label: 'Submit' }, { type: 'wait', detail: '100' }], 'none', chat);
+    expect(short.text).not.toContain('pause at the end');
+  });
+
   it('waits a moment for a label the step before is still bringing up, in a batch only', async () => {
     await look();
     const open = (): void => { setTimeout(() => { win.els = [...form(), { role: 'menu item', label: 'Export', x: 700, y: 300 }]; win.pic = `menu ${Date.now()}`; }, 250); };
@@ -414,6 +425,30 @@ describe('scrolling until a row shows', () => {
     expect(win.walks).toBe(4);
     // the row is in the middle of the picture now, and that is where the click went
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+  });
+
+  it('scrolls by itself for a step aimed at a row the app lists out of sight, or one of a numbered run that shows, and says so', async () => {
+    win.els = rows();
+    await look();
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ type: 'click', ...at, label: 'Row 150' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 1 });
+    expect(r.text).toContain('Scrolled until "Row 150" showed.');
+    expect(lines()).toBe(280);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    // a list that only makes the rows it shows: the numbers that show say the row is further down
+    win.els = rows();
+    win.onlyShown = true;
+    await look();
+    acted.length = 0;
+    const one = await core.services.computer.act({ type: 'click', ...at, label: 'Row 120' }, chat, 'none');
+    expect(one).toMatchObject({ ok: true });
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    // nothing says a label that isn't there is further along: no scroll goes out for it
+    acted.length = 0;
+    const miss = await core.services.computer.act({ type: 'click', ...at, label: 'Export' }, chat, 'none');
+    expect(miss).toMatchObject({ ok: false, text: expect.stringContaining('Nothing labelled "Export"') });
+    expect(acted).toEqual([]);
   });
 
   it('works out where a numbered row is from the numbers that show, in a list that only makes the rows it shows', async () => {

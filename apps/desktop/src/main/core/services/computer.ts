@@ -11,7 +11,7 @@ import { AgentCursorController } from './agentCursor';
 import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
-import { CuaBackend, findLabel, isWeb, someLabels } from './cuaBackend';
+import { CuaBackend, findLabel, isWeb, labelBeyond, numbered, someLabels } from './cuaBackend';
 import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
@@ -892,6 +892,10 @@ export class ComputerService {
             log.push(`(could not look at the result: ${this.screenshotHint(errMsg(e))})`);
           }
         }
+        // a fixed pause at the end is time the bot gave away: it hears what it cost and what waits only as long as needed
+        const end = ok ? steps.at(-1) : undefined;
+        const pause = end?.type === 'wait' && !parseDetail(end.detail).until ? Math.min(15_000, Number(parseDetail(end.detail).value ?? parseDetail(end.detail).ms ?? 1000) || 1000) : 0;
+        if (pause >= 500) log.push(`(The pause at the end took ${(pause / 1000).toFixed(1)} s. A batch waits for the window to settle before it looks; for something slow, {do:"wait_for", text:"…"} (or label) ends as soon as it shows.)`);
         const head = ok ? `Did all ${done} steps.` : `Did ${done} of ${steps.length} steps; the rest were skipped.`;
         return { ok, done, frame, text: ComputerService.withLine(this.withNote([head, ...log, ...(text ? ['', text] : [])].join('\n'), threadId), waited) };
       } finally {
@@ -1036,8 +1040,6 @@ export class ComputerService {
     const norm = (s: string): string => s.replace(/[\u200e\u200f]/g, '').trim().toLowerCase();
     const want = norm(label);
     const sideways = d.direction === 'left' || d.direction === 'right';
-    /** a label's last number, and the text around it: rows of one numbered list have the same text */
-    const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
     const wantN = numbered(want);
     /** the window's labelled elements, and each label's place where only one of them has it */
     const look = async () => {
@@ -1173,9 +1175,10 @@ export class ComputerService {
   /**
    * An element given by its accessibility label, or by its number in the window's snapshot, as a token of that
    * snapshot. A label comes from the latest snapshot, or a fresh one when it isn't there (none yet, or the window has
-   * changed since).
+   * changed since). A label that is further along a list or a page (see labelBeyond) is scrolled into view first, the
+   * way a scroll_to step would (`scrolled` hears of it).
    */
-  private async resolveElement(a: ComputerAction, key: string | undefined, threadId: string | undefined, patient: boolean): Promise<ComputerAction> {
+  private async resolveElement(a: ComputerAction, key: string | undefined, threadId: string | undefined, patient: boolean, call: { waited: number }, scrolled: () => void): Promise<ComputerAction> {
     if (a.pid === undefined || a.windowId === undefined || !key) throw new Error('Aiming by label or element number needs the window: give pid and window_id.');
     // after a scroll the window's elements are somewhere else than its last snapshot has them
     const movedAt = this.moved.get(key);
@@ -1199,9 +1202,16 @@ export class ComputerService {
       // so a window that was behind gets that moment too
       const label = a.label;
       const raised = threadId ? await this.raiseFor(a) : false;
-      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
+      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? (labelBeyond(s.geometry, label, true) ? ('beyond' as const) : undefined));
       g = seen.snap.geometry;
-      hit = seen.hit ?? null;
+      // listed out of sight: scrolled to at once. One of a numbered run that shows: once the wait for it to come up
+      // by itself is over (the step before may be bringing it up beside the others)
+      if (seen.hit === 'beyond' || (!seen.hit && labelBeyond(g, label))) {
+        await this.scrollTo({ type: 'scroll', pid: a.pid, windowId: a.windowId, front: a.front }, {}, label, undefined, threadId, call);
+        scrolled();
+        g = this.windows.get(key) ?? g;
+        hit = findLabel(g, label, process.platform);
+      } else hit = seen.hit ?? null;
     }
     if (!hit || !g) throw new Error(`Nothing labelled "${a.label}" in this window.${g ? ` Labels there: ${someLabels(g, a.label)}` : ''} If it is further down a list or a page, {do:"scroll_to", label:"${a.label}"} in a batch brings it into view.`);
     return { ...a, label: undefined, element: hit.token };
@@ -1278,7 +1288,10 @@ export class ComputerService {
             ...(action.toX !== undefined ? { toX: Math.round(action.toX * kx) } : {}), ...(action.toY !== undefined ? { toY: Math.round(action.toY * ky) } : {}),
           };
         }
-        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key, threadId, !!o.patient);
+        // a label further along a list was scrolled into view for this step: the bot hears of it
+        let broughtUp = false;
+        const aimed = action.label;
+        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key, threadId, !!o.patient, call, () => { broughtUp = true; });
         // bots act on app windows only; whole-screen pointer events would move the user's own mouse
         if (threadId && NEEDS_WINDOW.has(action.type) && !key && !action.element) throw new Error(NEEDS_WINDOW_HINT);
         // typing and keys with no window go to the app in front, which is the user's own in background mode
@@ -1303,7 +1316,7 @@ export class ComputerService {
         try {
           const borrow: Borrow | undefined = bg ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId!, g?.target.app ?? action.app, send, call) : undefined;
           const r = await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}) });
-          text = r.text || undefined;
+          text = broughtUp ? `Scrolled until "${aimed}" showed. ${r.text ?? ''}`.trim() : r.text || undefined;
           opened = r.opened;
           acted = true;
         } finally { this.cursor.after(action, threadId, acted); }

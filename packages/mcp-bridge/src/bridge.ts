@@ -92,7 +92,7 @@ function stepAction(st: BatchStep, pid: number | undefined, windowId: number | u
   }
 }
 
-async function batch(a: { pid?: number; window_id?: number; steps: BatchStep[]; look: 'auto' | 'window' | 'elements' | 'picture' | 'none' }): Promise<ToolResult> {
+async function batch(a: { pid?: number; window_id?: number; steps: BatchStep[]; look: 'auto' | 'changes' | 'window' | 'elements' | 'picture' | 'none' }): Promise<ToolResult> {
   await waitConnected();
   const steps = a.steps.map((st) => stepAction(st, st.do === 'open_app' ? undefined : a.pid, st.do === 'open_app' ? undefined : a.window_id));
   const r = await client.call('computer.batch', { steps, look: a.look, threadId: threadId || undefined });
