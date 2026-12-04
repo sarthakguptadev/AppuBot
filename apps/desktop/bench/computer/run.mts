@@ -51,6 +51,8 @@ const TARGETS = flag('targets', 'native,web').split(',').filter(Boolean) as ('na
 const MODES = flag('modes', 'onscreen,background').split(',').filter(Boolean) as ('onscreen' | 'background')[];
 const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
+/** smaller pictures after a step to try clicks by point on (--follow-dims 1024,800,640; none by default) */
+const FOLLOW_DIMS = flag('follow-dims', '').split(',').map(Number).filter((n) => n >= 200);
 /** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
 const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 
@@ -308,9 +310,13 @@ interface Result { ok: boolean; text?: string; frame?: { data: string; mimeType:
 /** One tool call of a task: a turn of the model. */
 interface Trip { tool: string; ms: number; driverMs: number; ok: boolean; chars: number; imageBytes: number; pixels: number; calls: Call[]; error?: string }
 interface TaskSample { ok: boolean; error?: string; trips: Trip[]; pointerMoved: boolean; focusLost: boolean; stray: boolean }
-/** How a bot goes about a task: a tool call per action, its actions batched, or batched with the waiting in the batch. */
-type Way = 'steps' | 'batch' | 'waits';
-const WAYS: Record<Way, string> = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch' };
+/**
+ * How a bot goes about a task: a tool call per action, its actions batched, or batched with the waiting in the batch;
+ * `looks`: a call per action, with a look at the window's elements after each scroll (computer_window with changes:
+ * true, which code without that option answers with the whole list).
+ */
+type Way = 'steps' | 'batch' | 'waits' | 'looks';
+const WAYS: Record<Way, string> = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch', looks: 'one call per action, looking again after each scroll' };
 interface TaskRow { target: string; mode: string; task: string; way: Way; samples: TaskSample[] }
 /** A step as a bot's tool call names it (the window is added when it is sent). */
 type Step = Partial<ComputerAction> & { type: ComputerAction['type'] };
@@ -534,6 +540,14 @@ async function main(): Promise<void> {
             await look().catch(() => undefined);
           }
         }
+        if (wanted('scroll') && waitsInBatch) {
+          // a batch of one scroll to a row, with nothing after it: the read that found the row is the look at the end
+          const r = row('batch: scroll to a row, look');
+          for (let i = 0; i < N; i++) {
+            await fresh();
+            await measure(r, () => computer.batch([{ type: 'scroll', ...at, detail: JSON.stringify({ until: { label: 'Row 150' } }) }], 'auto', THREAD), (e) => e.ev === 'scroll' && Number(e.pos) > 0);
+          }
+        }
         if (wanted('batch')) {
           const r = row('batch: click, type, Enter, look');
           for (let i = 0; i < N; i++) {
@@ -571,6 +585,13 @@ async function main(): Promise<void> {
           const other = (e: Ev): boolean => e.ev === 'open' && e.n !== 5;
           const r = row('click a point of the picture a step gave');
           for (let i = 0; i < N; i++) await clickInPicture(r, fileName(5), act({ type: 'click', label: 'Name' }), opened, other);
+          // the same with the picture after a step made smaller still: where x/y read off it stop landing on the row
+          for (const dim of FOLLOW_DIMS) {
+            const s = row(`click a point of the picture a step gave, ${dim} px`);
+            (computer as unknown as { followDim: number | null }).followDim = dim;
+            try { for (let i = 0; i < N; i++) await clickInPicture(s, fileName(5), act({ type: 'click', label: 'Name' }), opened, other); }
+            finally { (computer as unknown as { followDim: number | null }).followDim = null; }
+          }
           if (waitsInBatch) {
             const b = row('click a point of the picture a batch gave');
             for (let i = 0; i < N; i++) await clickInPicture(b, fileName(5), () => (computer.batch as unknown as (s: ComputerAction[], l: string, t: string) => Promise<Result>)([{ type: 'click', ...at, label: 'Name' }], 'auto', THREAD), opened, other);
@@ -618,7 +639,7 @@ async function main(): Promise<void> {
               trips, sent,
               /** one tool call for one action (computer_click, computer_type, ...) */
               one: (s: Step): Promise<Result> => call(`computer_${s.type}`, () => computer.act({ ...at, ...s } as ComputerAction, THREAD)),
-              window: (): Promise<Result> => call('computer_window', () => computer.act({ type: 'window', ...at, detail: JSON.stringify({ max_elements: 300 }) }, THREAD)),
+              window: (changes = false): Promise<Result> => call('computer_window', () => computer.act({ type: 'window', ...at, detail: JSON.stringify({ max_elements: 300, ...(changes ? { changes } : {}) }) }, THREAD)),
               batch: (steps: Step[], back: 'window' | 'auto'): Promise<Result> => call('computer_batch', () => (computer.batch as unknown as (s: ComputerAction[], l: string, t: string) => Promise<Result>)(steps.map((s) => ({ ...at, ...s }) as ComputerAction), back, THREAD)),
               /** has the bot seen this happen (was it there before its newest call came back)? */
               saw: (happened: (events: Ev[]) => boolean): boolean => happened(since(from).filter((e) => e.t <= back)),
@@ -637,7 +658,7 @@ async function main(): Promise<void> {
            * A bot scrolling a list to row n one call at a time: a first short scroll shows how far a line moves the
            * list, the next ones cover what is left (50 lines a call at most), until the row shows whole.
            */
-          const scrollTo = async (bot: Bot, from: number, n: number, name: (n: number) => string): Promise<void> => {
+          const scrollTo = async (bot: Bot, from: number, n: number, name: (n: number) => string, looking = false): Promise<void> => {
             let lines = 10;
             let stuck = 0;
             for (let turn = 0; turn < 12 && stuck < 3; turn++) {
@@ -648,6 +669,8 @@ async function main(): Promise<void> {
               // at a row in the middle of what shows
               const r = await bot.one(S.scroll(name(p.view && p.pitch ? Math.round((p.pos + p.view / 2) / p.pitch) : 3), down ? 'down' : 'up', lines));
               await quiet();
+              // a bot that reads the rows it scrolled to
+              if (looking) await bot.window(true);
               const q = list(from);
               const perLine = Math.abs(q.pos - p.pos) / lines;
               stuck = r.ok && perLine > 0 ? 0 : stuck + 1;
@@ -708,7 +731,7 @@ async function main(): Promise<void> {
             },
             'find a file in a long list and open it': {
               // nothing to batch without scrolling inside the batch: a bot has to see where each scroll got it
-              ways: ['steps', 'waits'],
+              ways: ['steps', 'waits', 'looks'],
               make: () => {
                 const n = 137;
                 const hit = (e: Ev): boolean => e.ev === 'open' && e.n === n;
@@ -716,7 +739,7 @@ async function main(): Promise<void> {
                   done: (events) => events.some(hit), wrong: (e) => (e.ev === 'open' && !hit(e)) || e.ev === 'result' || e.ev === 'saved',
                   script: async (bot, way, from) => {
                     await bot.window();
-                    if (way === 'steps') { await scrollTo(bot, from, n, fileName); await bot.one(S.click(fileName(n))); }
+                    if (way === 'steps' || way === 'looks') { await scrollTo(bot, from, n, fileName, way === 'looks'); await bot.one(S.click(fileName(n))); }
                     else await bot.batch([S.scrollTo(fileName(n)), S.click(fileName(n))], 'auto');
                   },
                 };

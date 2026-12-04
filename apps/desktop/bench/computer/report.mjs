@@ -17,7 +17,7 @@ const TURN = at >= 0 ? Number(args[at + 1]) : 3;
 const files = args.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
 if (!files.length) { console.error('usage: report.mjs <results.json> [<after.json>] [--turn seconds]'); process.exit(1); }
 const [a, b] = files.map((f) => JSON.parse(readFileSync(f, 'utf8')));
-const WAYS = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch' };
+const WAYS = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch', looks: 'one call per action, looking again after each scroll' };
 const pc = (x, n) => (n ? Math.round((100 * x) / n) + '%' : '-');
 const times = (x, y) => (x && y ? ' (' + (x / y).toFixed(1) + 'x)' : '');
 const secs = (ms) => (ms / 1000).toFixed(1) + ' s';
