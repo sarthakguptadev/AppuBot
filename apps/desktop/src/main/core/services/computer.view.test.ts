@@ -212,6 +212,7 @@ describe('what comes back after acting', () => {
     const r = await core.services.computer.act({ type: 'click', ...at, label: 'Submit' }, chat, 'changes');
     expect(r.frame).toBeDefined();
     expect(r.text).toContain('What changed in its elements since you last read them');
+    expect(r.text).toContain('That is the window as it is now');
     expect(r.text).toContain('+ [4] label "Saved"');
     expect(r.text).toContain('~ [0] entry "Name" = "Ada"');
     expect(r.text).toContain('Text shown now: Saved');
@@ -357,17 +358,6 @@ describe('waiting inside a batch', () => {
     expect(await core.services.computer.act({ type: 'click', ...at, label: 'Row 6' }, other, 'none')).toMatchObject({ ok: true });
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 220 });
     expect(win.walks).toBe(walks + 1);
-  });
-
-  it('says what a fixed pause at the end of a batch cost, and what waits only as long as needed', async () => {
-    await look();
-    const r = await core.services.computer.batch([{ type: 'click', ...at, label: 'Submit' }, { type: 'wait', detail: '500' }], 'none', chat);
-    expect(r).toMatchObject({ ok: true, done: 2 });
-    expect(r.text).toContain('The pause at the end took 0.5 s.');
-    expect(r.text).toContain('wait_for');
-    // a short one, or one in the middle, is not worth a line
-    const short = await core.services.computer.batch([{ type: 'wait', ...at, detail: '500' }, { type: 'click', label: 'Submit' }, { type: 'wait', detail: '100' }], 'none', chat);
-    expect(short.text).not.toContain('pause at the end');
   });
 
   it('waits a moment for a label the step before is still bringing up, in a batch only', async () => {

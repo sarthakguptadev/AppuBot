@@ -892,10 +892,6 @@ export class ComputerService {
             log.push(`(could not look at the result: ${this.screenshotHint(errMsg(e))})`);
           }
         }
-        // a fixed pause at the end is time the bot gave away: it hears what it cost and what waits only as long as needed
-        const end = ok ? steps.at(-1) : undefined;
-        const pause = end?.type === 'wait' && !parseDetail(end.detail).until ? Math.min(15_000, Number(parseDetail(end.detail).value ?? parseDetail(end.detail).ms ?? 1000) || 1000) : 0;
-        if (pause >= 500) log.push(`(The pause at the end took ${(pause / 1000).toFixed(1)} s. A batch waits for the window to settle before it looks; for something slow, {do:"wait_for", text:"…"} (or label) ends as soon as it shows.)`);
         const head = ok ? `Did all ${done} steps.` : `Did ${done} of ${steps.length} steps; the rest were skipped.`;
         return { ok, done, frame, text: ComputerService.withLine(this.withNote([head, ...log, ...(text ? ['', text] : [])].join('\n'), threadId), waited) };
       } finally {
@@ -971,7 +967,7 @@ export class ComputerService {
     const t = snap.geometry.target;
     const head = `Window "${t.title ?? ''}" of ${t.app ?? 'app'} (pid ${at.pid}, window_id ${at.windowId})${sent ? ` · image ${snap.shot.width}x${snap.shot.height}px` : ''}`;
     const body = lines.length
-      ? ['What changed in its elements since you last read them (+ new, ~ changed, - gone; the others and their numbers are as before):', ...lines]
+      ? ['What changed in its elements since you last read them (+ new, ~ changed, - gone; the others and their numbers are as before):', ...lines, 'That is the window as it is now: go on from it (computer_window would list the same).']
       : ['Its elements are as you last read them.'];
     if (mode !== 'elements' && same) body.push('It looks the same as in your last picture of it.');
     return { frame: sent ? frame : undefined, text: [head, ...body].join('\n') };
