@@ -1147,14 +1147,13 @@ export class ComputerService {
       const point = where ? { x: Math.round(where.x * g.shotWidth), y: Math.round(where.y * g.shotHeight) } : { x: Math.round(aim.x), y: Math.round(aim.y) };
       const before = glance ? await glance().catch(() => undefined) : undefined;
       // a step scrolls 50 lines at most: a longer way goes as several, back to back. A list scrolled by whole pages
-      // moves by pages, not lines: the way left, and what the list is measured against, is the lines they came to
+      // moves by the pages nearest each step's lines: what the list is measured against is the lines they came to
       let went = 0;
-      for (let left = lines; left >= 0.5;) {
-        const amount = Math.min(50, Math.round(left));
+      for (let left = lines; left > 0; left -= 50) {
+        const amount = Math.min(50, left);
         const r = await this.step({ type: 'scroll', pid, windowId, ...point, front: a.front, detail: JSON.stringify({ direction: sideways ? (back ? 'left' : 'right') : back ? 'up' : 'down', amount }) }, threadId, false, call, { placed: true });
         if (!r.ok) throw new Error(r.text ?? 'the scroll failed');
         went += r.lines ?? amount;
-        left -= r.lines ?? amount;
       }
       scrolledAt = Date.now();
       // the list is read again once the window has stopped moving (its picture, watched), not after a fixed time

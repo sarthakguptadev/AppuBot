@@ -525,13 +525,16 @@ describe('scrolling until a row shows', () => {
   it('goes the whole way in one more turn in a list that scrolls by whole pages (measured by the lines the pages came to)', async () => {
     win.els = rows();
     win.page = 292;
+    // a page shorter than the 3 lines of the turn that measures (Windows reckons a wheel line as 120 px)
+    win.perLine = 120;
     await look();
     acted.length = 0;
     const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
     expect(r).toMatchObject({ ok: true, done: 2 });
     expect(r.text).toContain('"Row 150" shows now.');
-    // one turn to measure by, one the whole way: no third turn back
+    // one turn to measure by, one the whole way: no third turn back, and no page more than each turn asked for
     expect(win.walks).toBe(3);
+    expect(acted.filter((a) => a.type === 'scroll')).toHaveLength(2);
     expect(Math.abs(win.els[150]!.y - 400)).toBeLessThanOrEqual(292);
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
   });
