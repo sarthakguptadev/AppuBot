@@ -45,6 +45,7 @@ import { FilesService } from './services/files';
 import { AgentBridgeService } from './services/agentBridge';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
+import { LiveCallService } from './services/liveCall';
 import { MemorySearchService } from './services/memorySearch';
 import { MessageSearchService } from './services/messageSearch';
 import { TodayDigestService } from './services/todayDigest';
@@ -105,6 +106,7 @@ export function createCore(deps: CoreDeps): Core {
   s.threads = new ThreadsService(ctx);
   s.files = new FilesService(ctx);
   s.voice = new VoiceService(ctx);
+  s.liveCall = new LiveCallService(ctx);
   s.memory = new MemorySearchService(ctx);
   s.search = new MessageSearchService(ctx);
   s.usage = new UsageService(ctx);
@@ -275,6 +277,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('bot screens', () => s.screens.shutdown());
       await step('bot browsers', () => s.browsers.shutdown());
       await step('computer', () => s.computer.shutdown());
+      s.liveCall.shutdown();
       await step('voice', () => s.voice.shutdown());
       await step('memory', () => s.memory.shutdown());
       await step('search', () => s.search.shutdown());

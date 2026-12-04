@@ -1198,6 +1198,9 @@ export type ChatView = z.infer<typeof ChatView>;
 /** `settings.globalInstructions` at most: Telegram-sized, not a novel, so every bot's file stays readable for the agent. */
 export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 
+/** A voice of a live call (`settings.voice.liveVoice`): a plain name on the wire (Codex lists its own); '' is Codex's own. */
+export const LiveVoice = z.string().regex(/^[a-z0-9_-]{0,40}$/);
+
 export const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   defaultProviderId: Id.default('claude-code'),
@@ -1265,6 +1268,8 @@ export const SettingsSchema = z.object({
    * models that take one, `VoiceModelInfo.languages`), which model reads replies aloud (`ttsModel`) and in which of
    * its voices (`voice`, one of `VoiceModelInfo.voices`), and whether a Telegram voice message is answered with a
    * voice note too (`telegramVoiceReplies`; the text always goes). Absent `ttsModel`: Supertonic, from before.
+   * `live` (absent: on): voice mode talks in real time through the Codex CLI's own sign-in where it can (`liveCall.*`), else on this
+   * computer as above; `liveVoice` is the voice it speaks in (one of `LiveCallStatus.voices`; unsent: Codex's own).
    */
   voice: z.object({
     sttModel: VoiceSttModelId.default(DEFAULT_VOICE_STT_MODEL),
@@ -1272,6 +1277,8 @@ export const SettingsSchema = z.object({
     ttsModel: VoiceTtsModelId.default(DEFAULT_VOICE_TTS_MODEL),
     voice: SpeechVoice.default('F1'),
     telegramVoiceReplies: z.boolean().default(true),
+    live: z.boolean().optional(),
+    liveVoice: LiveVoice.optional(),
   }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel: DEFAULT_VOICE_TTS_MODEL, voice: 'F1', telegramVoiceReplies: true }),
   /**
    * Clearing out what AppuBot keeps (Settings › Storage, `StorageService`): files in chats (attachments, files bots
@@ -1410,6 +1417,35 @@ export const VoiceStatusSchema = z.object({
   busy: z.object({ stt: z.boolean(), tts: z.boolean() }),
 });
 export type VoiceStatus = z.infer<typeof VoiceStatusSchema>;
+
+/**
+ * A live call (`liveCall.*`): voice mode in real time, through the Codex CLI on the computer the bot is on and that
+ * CLI's own sign-in (a ChatGPT plan). Codex's app-server connects the caller's audio straight to OpenAI's realtime
+ * voice; what you say goes to the bot as a message, and the bot's reply is spoken by that voice. Needs Codex
+ * `LIVE_CALL_MIN_CODEX` or newer.
+ */
+export const LIVE_CALL_MIN_CODEX = '0.142.0';
+/** The longest WebRTC offer or answer a live call passes along. */
+export const LIVE_CALL_SDP_MAX = 64 * 1024;
+export const LiveCallStatusSchema = z.object({
+  /** a live call can start now */
+  available: z.boolean(),
+  /** why it can't (voice mode then runs on this computer's own speech, and says why) */
+  reason: z.string().optional(),
+  /** the Codex CLI's version, when one was found */
+  codexVersion: z.string().optional(),
+  /** the voices it can speak in */
+  voices: z.array(z.string()).default([]),
+});
+export type LiveCallStatus = z.infer<typeof LiveCallStatusSchema>;
+/** What a live call says as it goes: your words (`heard`), its voice's (`said`), live (`final` false) or whole; its end. */
+export const LiveCallEventSchema = z.object({
+  callId: z.string(),
+  kind: z.enum(['heard', 'said', 'closed', 'error']),
+  text: z.string().optional(),
+  final: z.boolean().optional(),
+});
+export type LiveCallEvent = z.infer<typeof LiveCallEventSchema>;
 
 /** What `voice.transcribe` hears at: 16 kHz mono 16-bit little-endian PCM. */
 export const VOICE_PCM_RATE = 16_000;

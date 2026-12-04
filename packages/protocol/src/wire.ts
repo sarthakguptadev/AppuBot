@@ -3,7 +3,7 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
+  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
@@ -1109,6 +1109,20 @@ export const Methods = {
    * player that can't take the original (iPhones: Ogg, WebM). Fails with `unsupported` where it can't be decoded.
    */
   'voice.convert': { params: z.object({ fileId: Id, format: z.enum(['wav']).default('wav') }), result: FileAttachmentSchema },
+  /**
+   * Live calls (`LIVE_CALL_MIN_CODEX`): whether voice mode can talk in real time through this computer's Codex CLI
+   * (`refresh`: look again now rather than answer from the last minute's look).
+   */
+  'liveCall.status': { params: z.object({ refresh: z.boolean().default(false) }).default({ refresh: false }), result: LiveCallStatusSchema },
+  /**
+   * Starts a live call with a bot: `sdp` is the caller's WebRTC offer (its microphone and an `oai-events` data channel),
+   * the answer comes back as `sdp` and the audio then flows between the caller and the realtime voice directly.
+   * `liveCall.event`s follow; one call at a time on a computer (a new one ends the last).
+   */
+  'liveCall.start': { params: z.object({ botId: Id, sdp: z.string().min(1).max(LIVE_CALL_SDP_MAX) }), result: z.object({ callId: z.string(), sdp: z.string() }) },
+  /** has the call's voice say this (the bot's reply, as words) */
+  'liveCall.speak': { params: z.object({ callId: z.string(), text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS) }), result: z.object({ ok: z.literal(true) }) },
+  'liveCall.stop': { params: z.object({ callId: z.string() }), result: z.object({ ok: z.literal(true) }) },
 
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },
@@ -1236,6 +1250,8 @@ export const Events = {
   'system.updated': SystemInfoSchema,
   /** a speech model's download moved, finished or failed; a transcription or reading started or ended */
   'voice.status': VoiceStatusSchema,
+  /** a live call's words as they come, and its end (`liveCall.start`) */
+  'liveCall.event': LiveCallEventSchema,
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */

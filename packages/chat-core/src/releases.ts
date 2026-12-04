@@ -116,6 +116,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Search every chat',
         description: 'Search in ⌘K now looks through every chat of every bot, older ones included. All results lists every match by bot and chat, and opens the chat at that message.',
       },
+      {
+        id: 'live-calls',
+        title: 'Live voice calls on your ChatGPT plan',
+        description: 'With Codex signed in to your ChatGPT account, voice mode now talks with you in real time: you can speak over it, and your bot still does the work and answers. Turn it off or pick its voice in Settings › Voice. Without Codex, voice mode runs on your computer’s own speech as before.',
+      },
     ],
   },
   {

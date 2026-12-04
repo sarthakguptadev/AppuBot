@@ -39,6 +39,7 @@ import { joinSegments } from './segmenter';
 import { TurnDetector } from './turnDetector';
 import { VadFeed, VoiceActivity } from './vad';
 import { voiceLog } from './voiceLog';
+import { LiveSession, LiveUnavailable } from './liveCall';
 import { t } from '../../lib/i18n';
 
 /** how often the speech models' lease is renewed while voice mode is open (it runs out after `VOICE_WARM_MS`) */
@@ -61,9 +62,11 @@ export interface VoiceConversationState {
   /** the mic's loudness now, 0..1 */
   level: number;
   error: string | null;
+  /** it's a live call (`liveCall.ts`), not this computer's own speech */
+  live: boolean;
 }
 
-const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null };
+const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, live: false };
 export const useVoiceState = create<VoiceConversationState>(() => IDLE);
 const set = (patch: Partial<VoiceConversationState>) => useVoiceState.setState(patch);
 
@@ -120,7 +123,7 @@ interface Sent {
 }
 
 /** The question the bot waits on in a thread (the message it is in), from the messages loaded here. */
-function openQuestionIn(threadId: string): { questionId: string; messageId: string } | null {
+export function openQuestionIn(threadId: string): { questionId: string; messageId: string } | null {
   const c = getState().convo[threadId];
   if (!c) return null;
   for (let k = c.ids.length - 1; k >= 0; k--) {
@@ -797,8 +800,11 @@ async function hearRecording(blob: Blob): Promise<Heard> {
   return { text: await hear(pcm16), segments: 1, durationMs };
 }
 
-let session: Session | null = null;
+let session: Session | LiveSession | null = null;
 let unwatch: (() => void) | null = null;
+
+/** a live call is tried first: switched on in Settings › Voice, and this window can carry one */
+const liveWanted = (): boolean => getState().settings?.voice.live !== false && typeof RTCPeerConnection !== 'undefined';
 
 /** Voice mode for a bot's chat (`threadId` null: its first message makes the thread). */
 export function startVoice(botId: string, threadId: string | null): void {
@@ -807,9 +813,31 @@ export function startVoice(botId: string, threadId: string | null): void {
   session?.end();
   useVoiceState.setState(IDLE);
   setState({ voiceMode: { botId, threadId } });
-  session = new Session(botId, threadId);
   watch();
+  if (liveWanted()) {
+    const live = new LiveSession(botId, threadId);
+    session = live;
+    void startLive(live);
+    return;
+  }
+  session = new Session(botId, threadId);
   void session.start();
+}
+
+/** Connects a live call; where it can't be had, voice mode goes on with this computer's own speech. */
+async function startLive(live: LiveSession): Promise<void> {
+  try {
+    await live.start();
+  } catch (e) {
+    if (session !== live || !live.alive) return;
+    if (!(e instanceof LiveUnavailable)) { useVoiceState.setState({ phase: 'error', error: errorMessage(e) }); return; }
+    voiceLog('live call unavailable', { why: e.message });
+    live.end();
+    const local = new Session(live.botId, live.threadId);
+    session = local;
+    useVoiceState.setState(IDLE);
+    void local.start();
+  }
 }
 
 export function endVoice(): void {
@@ -827,14 +855,20 @@ export function setVoiceInput(deviceId: string | null): void {
 }
 
 /** Interrupt the bot's reading (the button). */
-export function interruptVoice(): void { session?.interrupt(false); }
+export function interruptVoice(): void {
+  if (session instanceof LiveSession) session.interrupt();
+  else session?.interrupt(false);
+}
 export function setVoiceMuted(muted: boolean): void {
   if (!session || useVoiceState.getState().muted === muted) return;
   playEarcon(muted ? 'mute' : 'unmute');
   session.setMuted(muted);
 }
 /** Start over after a failure (models, microphone). */
-export function retryVoice(): void { if (session) void session.start(); }
+export function retryVoice(): void {
+  if (session instanceof LiveSession) void startLive(session);
+  else if (session) void session.start();
+}
 
 /** Showing another bot or thread, or settings, ends voice mode; the connection and new messages reach it. */
 function watch(): void {

@@ -194,6 +194,8 @@ export let ALL_VOICE_MODELS_TITLE = '';
 export let SPEECH_VOICE_TITLE = '';
 export let TELEGRAM_VOICE_TITLE = '';
 export let VOICE_STORAGE_TITLE = '';
+export let LIVE_CALLS_TITLE = '';
+export let LIVE_VOICE_TITLE = '';
 /** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
 export let PERMISSIONS_TITLE = '';
 /** Settings › Usage's groups */
@@ -247,6 +249,8 @@ function readTitles(): void {
   SPEECH_VOICE_TITLE = t('prefs.title.voice.voice');
   TELEGRAM_VOICE_TITLE = t('prefs.title.voice.telegram');
   VOICE_STORAGE_TITLE = t('prefs.title.voice.storage');
+  LIVE_CALLS_TITLE = t('prefs.title.voice.live');
+  LIVE_VOICE_TITLE = t('prefs.title.voice.liveVoice');
   PERMISSIONS_TITLE = t('settings.page.permissions');
   USAGE_LIMITS_TITLE = t('prefs.title.usage.limits');
   USAGE_TITLE = t('prefs.title.usage.used');
@@ -382,6 +386,9 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('voice', () => VOICE_MODEL_TITLE, 'prefs.kw.voiceModel'),
   entry('voice', () => SPEECH_VOICE_TITLE, 'prefs.kw.speechVoice'),
   entry('voice', () => TELEGRAM_VOICE_TITLE, 'prefs.kw.telegramVoice'),
+  // after the speech rows, so "voice" finds the Voice model first
+  entry('voice', () => LIVE_CALLS_TITLE, 'prefs.kw.liveCalls'),
+  entry('voice', () => LIVE_VOICE_TITLE, 'prefs.kw.liveVoice'),
   entry('storage', () => STORAGE_TITLE, 'prefs.kw.storage'),
   entry('storage', () => KEEP_FILES_TITLE, 'prefs.kw.keepFiles'),
   entry('storage', () => KEEP_LOGS_TITLE, 'prefs.kw.keepLogs'),

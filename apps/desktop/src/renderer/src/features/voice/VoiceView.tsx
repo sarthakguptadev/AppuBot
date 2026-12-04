@@ -105,7 +105,7 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
               <AnimatePresence initial={false}>
                 {caption ? (
                   <motion.p
-                    key={`${speaking ? 'said' : 'heard'}:${caption}`}
+                    key={`${speaking ? 'said' : 'heard'}:${v.live ? '' : caption}`}
                     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                     transition={{ duration: reduce ? 0 : 0.22, ease: 'easeOut' }}
                     className={cn('absolute inset-x-0 top-0 line-clamp-2 text-lead leading-[1.625rem]', speaking ? 'text-fg' : 'text-fg-2')}
@@ -126,9 +126,6 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
             <ApprovalBar requests={approvals} botName={bot.name} />
           </div>
         ) : null}
-        <p className={cn('h-4 text-note text-muted/80 transition-opacity duration-200', speaking ? 'opacity-100' : 'opacity-0')} aria-hidden={!speaking}>
-          {t('voice.view.tapToInterrupt')}
-        </p>
         <div className="flex items-center justify-center gap-5">
           <Round
             label={v.muted ? t('voice.unmute') : t('voice.mute')}

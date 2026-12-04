@@ -58,6 +58,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'settings.get', 'system.info', 'system.ping',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
+  'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
@@ -638,6 +639,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'voice.warm': (p) => s.voice.warm(p.only),
     'voice.convert': (p) => s.voice.convert(p.fileId),
+    'liveCall.status': (p, cx) => s.liveCall.status(p.refresh, scopeOf(cx)),
+    'liveCall.start': (p, cx) => s.liveCall.start(p, scopeOf(cx)),
+    'liveCall.speak': (p) => s.liveCall.speak(p.callId, p.text),
+    'liveCall.stop': (p) => s.liveCall.stop(p.callId),
     'voice.speak': async (p) => {
       const o = { text: p.text, language: p.language, voice: p.voice, live: p.live };
       const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language });

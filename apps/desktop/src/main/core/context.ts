@@ -42,6 +42,7 @@ import type { AppUpdateService, AppUpdaterHost } from './services/appUpdate';
 import type { AnalyticsConfig, AnalyticsService } from './services/analytics';
 import type { InputWatchHost } from './services/inputRecorder';
 import type { VoiceEngine, VoiceRuntime, VoiceService } from './services/voice';
+import type { CodexCli, LiveCallService } from './services/liveCall';
 import type { Embedder } from './services/memoryEmbedder';
 import type { MemorySearchService } from './services/memorySearch';
 import type { MessageSearchService } from './services/messageSearch';
@@ -293,6 +294,8 @@ export interface CoreDeps {
   voiceRuntime?: VoiceRuntime;
   /** override what runs the speech models (tests) */
   voiceEngine?: VoiceEngine;
+  /** override the Codex CLI a live call runs (tests: a fake app-server) */
+  liveCodex?: CodexCli;
   /** what turns memory facts into vectors (tests: a fake; else the worker on the downloaded model, memorySearch.ts) */
   memoryEmbedder?: Embedder;
   /** how long a thread is quiet before its bot is asked what to remember (20 minutes; tests shorten it) */
@@ -380,6 +383,8 @@ export interface Services {
   appUpdate: AppUpdateService;
   analytics: AnalyticsService;
   voice: VoiceService;
+  /** voice mode in real time through the Codex CLI (`services/liveCall.ts`) */
+  liveCall: LiveCallService;
   /** search in the bots' memories (`services/memorySearch.ts`) */
   memory: MemorySearchService;
   /** search across every chat's messages (`services/messageSearch.ts`) */

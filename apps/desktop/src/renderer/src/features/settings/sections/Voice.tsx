@@ -1,22 +1,23 @@
-// Settings › Voice, for people: the model that hears you (picked from "All speech models", which downloads it), the
+// Settings › Voice, for people: live calls through Codex (on or off, whether they can be had, their voice), the model that hears you (picked from "All speech models", which downloads it), the
 // language it expects where it takes one, the model that reads replies and its voice (with a sample), Telegram voice
 // replies, and a folded Storage list of what's downloaded.
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
   ASR_LEADERBOARD, findVoiceModel, voiceFor,
-  type Settings, type VoiceModelId, type VoiceModelStatus,
+  type LiveCallStatus, type Settings, type VoiceModelId, type VoiceModelStatus,
 } from '@appubot/protocol';
 import { intlLocale, languageChoices, othersLabel, pickVoiceModel, pickedModel, shownLanguage, voiceModelFacts, voiceModelRows, voiceModelSize, type VoiceKind, type VoiceModelRow } from '@appubot/chat-core';
 import { Badge, Button, Icon, Select, Spinner, Switch, cn } from '../../../components/ui';
 import { ChevronLeft, ChevronRight, Download, Play, Square } from '../../../components/ui/icons';
 import { call } from '../../../lib/actions';
+import { rpc } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
 import { machineParams, t, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { pushToast, selectSelectedBot, setState, useStore } from '../../../lib/store';
 import { percent } from '../../voice/models';
 import { readingLanguage, speaker, useReading } from '../../voice/speech';
-import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, SPEECH_MODEL_TITLE, SPEECH_VOICE_TITLE, TELEGRAM_VOICE_TITLE, VOICE_MODEL_TITLE, VOICE_STORAGE_TITLE, WHICH_LANGUAGE_TITLE } from '../nav';
+import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, LIVE_CALLS_TITLE, LIVE_VOICE_TITLE, SPEECH_MODEL_TITLE, SPEECH_VOICE_TITLE, TELEGRAM_VOICE_TITLE, VOICE_MODEL_TITLE, VOICE_STORAGE_TITLE, WHICH_LANGUAGE_TITLE } from '../nav';
 import { storedLabel, storedModels } from '../voiceChoices';
 import {
   SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsCard, SettingsEmptyState,
@@ -31,6 +32,47 @@ function updateVoice(current: VoiceSettings, patch: Partial<VoiceSettings>): voi
   void updateSettings({ voice: { ...current, ...patch } });
 }
 
+/** a voice's name as Codex lists it, for people: `marin` → Marin */
+const voiceName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
+
+/** Live calls: voice mode in real time through Codex on this computer, and the voice it speaks in. Shown where the computer has them. */
+function LiveCalls({ v }: { v: VoiceSettings }) {
+  const [status, setStatus] = useState<LiveCallStatus | null | 'none'>(null);
+  const [looking, setLooking] = useState(false);
+  const look = (refresh: boolean) => {
+    setLooking(true);
+    void rpc('liveCall.status', { refresh }).then(setStatus, () => setStatus('none')).finally(() => setLooking(false));
+  };
+  useEffect(() => { look(false); }, []);
+  if (status === 'none') return null;
+  const off = !!status && !status.available;
+  return (
+    <SettingsGroup>
+      <SettingRow
+        title={LIVE_CALLS_TITLE}
+        description={v.live !== false && off ? (
+          <span className="flex flex-wrap items-center gap-x-2 text-danger">
+            <span className="min-w-0">{status.reason}</span>
+            <button type="button" disabled={looking} className="shrink-0 font-medium text-fg underline-offset-2 hover:underline disabled:opacity-50" onClick={() => look(true)}>
+              {t('prefs.voice.live.checkAgain')}
+            </button>
+          </span>
+        ) : undefined}
+      >
+        <Switch label={LIVE_CALLS_TITLE} checked={v.live !== false} onChange={(live) => updateVoice(v, { live })} />
+      </SettingRow>
+      {v.live !== false && status && status.available && status.voices.length ? (
+        <SettingRow title={LIVE_VOICE_TITLE}>
+          <Select aria-label={LIVE_VOICE_TITLE} fit value={v.liveVoice ?? ''} onChange={(e) => updateVoice(v, { liveVoice: e.target.value })}>
+            <option value="">{t('prefs.voice.liveVoice.default')}</option>
+            {status.voices.map((id) => <option key={id} value={id}>{voiceName(id)}</option>)}
+          </Select>
+        </SettingRow>
+      ) : null}
+    </SettingsGroup>
+  );
+}
+
 async function act(method: 'voice.models.download' | 'voice.models.cancel' | 'voice.models.remove', id: VoiceModelId, errorTitle: string): Promise<void> {
   const st = await call(method, { id }, { errorTitle });
   if (st) setState({ voice: st });
@@ -43,7 +85,7 @@ function languageName(code: string): string {
 }
 
 /** a model's download under its row: progress + Cancel, the error + Retry, or what it still needs */
-function DownloadLine({ m, missing }: { m: VoiceModelStatus | undefined; missing?: string }) {
+function DownloadLine({ m }: { m: VoiceModelStatus | undefined }) {
   const t = useT();
   if (!m || m.phase === 'ready') return null;
   const line = 'mt-1.5 flex items-center gap-2 text-note';
@@ -67,13 +109,7 @@ function DownloadLine({ m, missing }: { m: VoiceModelStatus | undefined; missing
       </span>
     );
   }
-  if (!missing) return null;
-  return (
-    <span className={line}>
-      <span className="text-muted">{missing} · {voiceModelSize(m.bytes)}</span>
-      <button type="button" className="shrink-0 font-medium text-fg underline-offset-2 hover:underline" onClick={() => void download(m.id)}>{t('prefs.voice.downloadNow')}</button>
-    </span>
-  );
+  return null;
 }
 
 /** Plays a sample sentence in the chosen voice. */
@@ -111,10 +147,19 @@ function ListenButton({ botName }: { botName: string }) {
   );
 }
 
-/** Who made the model a row uses and its license (CC BY asks for the credit), linked to its model card. */
+/** the model's license asks for its credit (CC BY) */
+const credited = (id: string) => !!findVoiceModel(id)?.credit.license.startsWith('CC BY');
+
+/** A row's line under its title: the model's download while it runs or failed, and its credit where the license asks for one. */
+function modelNote(m: VoiceModelStatus | undefined, id: string): ReactNode {
+  if (!credited(id) && m?.phase !== 'downloading' && m?.phase !== 'error') return undefined;
+  return <><DownloadLine m={m} /><ModelCredit id={id as VoiceModelId} /></>;
+}
+
+/** Who made the model a row uses and its license, linked to its model card, where the license asks for it. */
 function ModelCredit({ id }: { id: VoiceModelId }) {
   const m = findVoiceModel(id);
-  if (!m?.credit.by) return null;
+  if (!m?.credit.by || !credited(id)) return null;
   return (
     <span className="block text-note text-muted">
       <Trans
@@ -308,19 +353,16 @@ export function VoiceSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('prefs.voice.speech')} description={speaksOnly ? t('prefs.voice.speaksOnly') : undefined}>
+      {speaksOnly ? null : <LiveCalls v={v} />}
+      <SettingsGroup title={t('prefs.voice.speech')}>
         {speaksOnly ? null : <SettingRow
           title={SPEECH_MODEL_TITLE}
-          description={<>
-            <span className="block">{t('prefs.voice.hearsHere', machineParams())}</span>
-            <DownloadLine m={hearing} missing={t('prefs.voice.downloadsFirstTalk')} />
-            <ModelCredit id={sttId as VoiceModelId} />
-          </>}
+          description={modelNote(hearing, sttId)}
         >
           {picker('stt', sttInfo?.name ?? hearing?.name, SPEECH_MODEL_TITLE)}
         </SettingRow>}
         {languages.length && !speaksOnly ? (
-          <SettingRow title={WHICH_LANGUAGE_TITLE} description={languages[0] === 'auto' ? t('prefs.voice.language.auto') : sttInfo?.name ? t('prefs.voice.language.needs', { name: sttInfo.name }) : t('prefs.voice.language.needsThis')}>
+          <SettingRow title={WHICH_LANGUAGE_TITLE}>
             <Select aria-label={WHICH_LANGUAGE_TITLE} fit value={shown} onChange={(e) => updateVoice(v, { language: e.target.value })}>
               {languages.map((code) => ({ code, name: code === 'auto' ? t('prefs.voice.automatic') : languageName(code) }))
                 .sort((a, b) => (a.code === 'auto' ? -1 : b.code === 'auto' ? 1 : a.name.localeCompare(b.name, intlLocale())))
@@ -331,15 +373,11 @@ export function VoiceSection() {
 
         <SettingRow
           title={VOICE_MODEL_TITLE}
-          description={<>
-            <span className="block">{t('prefs.voice.voiceModel.desc')}</span>
-            <DownloadLine m={voiceModel} missing={t('prefs.voice.downloadsFirstReply')} />
-            <ModelCredit id={ttsId as VoiceModelId} />
-          </>}
+          description={modelNote(voiceModel, ttsId)}
         >
           {picker('tts', ttsInfo?.name ?? voiceModel?.name, VOICE_MODEL_TITLE)}
         </SettingRow>
-        <SettingRow title={SPEECH_VOICE_TITLE} description={t('prefs.voice.voice.desc')}>
+        <SettingRow title={SPEECH_VOICE_TITLE}>
           {!voiceModel || voiceModel.phase === 'ready' ? (
             <>
               <ListenButton botName={botName} />
@@ -355,7 +393,7 @@ export function VoiceSection() {
         </SettingRow>
 
         {/* a voice message has to be heard before it can be answered: only where the computer hears */}
-        {speaksOnly ? null : <SettingRow title={TELEGRAM_VOICE_TITLE} description={t('prefs.voice.telegram.desc')}>
+        {speaksOnly ? null : <SettingRow title={TELEGRAM_VOICE_TITLE}>
           <Switch label={TELEGRAM_VOICE_TITLE} checked={v.telegramVoiceReplies} onChange={(telegramVoiceReplies) => updateVoice(v, { telegramVoiceReplies })} />
         </SettingRow>}
       </SettingsGroup>

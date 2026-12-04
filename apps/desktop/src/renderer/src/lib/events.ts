@@ -9,6 +9,13 @@ import { t as tr } from './i18n';
 
 type P<E extends EventName> = EventPayload<E>;
 
+const liveCallListeners = new Set<(e: P<'liveCall.event'>) => void>();
+/** A live call's words and end as they come (`features/voice/liveCall.ts`). */
+export function onLiveCallEvent(fn: (e: P<'liveCall.event'>) => void): () => void {
+  liveCallListeners.add(fn);
+  return () => { liveCallListeners.delete(fn); };
+}
+
 function stub(threadId: string, messageId: string): () => Message {
   const now = Date.now();
   return () => ({ id: messageId, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: now, updatedAt: now });
@@ -358,6 +365,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'voice.status':
       setState({ voice: payload as P<'voice.status'> });
+      return;
+    case 'liveCall.event':
+      for (const fn of liveCallListeners) fn(payload as P<'liveCall.event'>);
       return;
     case 'notification': {
       const n = payload as P<'notification'>;
