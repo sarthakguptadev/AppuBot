@@ -312,15 +312,26 @@ export class ThreadStore {
   private loadChunk(id: string, n: number): Message[] {
     const key = `${id}#${n}`;
     let list = this.chunks.get(key);
-    if (list) {
-      this.chunks.delete(key);
-    } else {
-      try { list = withoutMemoryLines(parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages)); }
-      catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); list = []; }
-    }
+    if (list) this.chunks.delete(key);
+    else list = this.readChunk(id, n);
     this.chunks.set(key, list);
     while (this.chunks.size > this.o.chunkCache) this.chunks.delete(this.chunks.keys().next().value!);
     return list;
+  }
+
+  private readChunk(id: string, n: number): Message[] {
+    try { return withoutMemoryLines(parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages)); }
+    catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); return []; }
+  }
+
+  /**
+   * Every message of a thread, archived ones first, read for a one-off pass (the search index): what is in memory is
+   * used, the rest read from disk without being kept, so going through every chat doesn't fill the caches.
+   */
+  readAllMessages(id: string): Message[] {
+    const hot = this.messages.get(id) ?? this.loadMessages(id);
+    const refs = this.refs.get(id) ?? [];
+    return [...refs.flatMap((r) => this.chunks.get(`${id}#${r.n}`) ?? this.readChunk(id, r.n)), ...hot];
   }
 
   /**

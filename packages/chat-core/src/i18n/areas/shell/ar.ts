@@ -1181,4 +1181,11 @@ export default {
   'browser.forget': 'تسجيل الخروج من كل المواقع',
   'browser.forgetConfirm': 'هل تريد تسجيل خروج {bot} من كل المواقع؟',
   'browser.forgetYes': 'تسجيل الخروج',
+  'today.title': 'اليوم',
+  'today.info': 'للعلم',
+  'today.done': 'تم',
+  'today.empty': 'لا شيء جديد',
+  'search.placeholder': 'ابحث في كل المحادثات',
+  'search.empty': 'لم يُعثر على رسائل',
+  'search.allResults': 'كل النتائج',
 } satisfies Translation<typeof en>;

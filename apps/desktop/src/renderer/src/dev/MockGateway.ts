@@ -249,6 +249,7 @@ export class MockGateway implements GatewayLike {
     if (this.opts.threadList) { ui.markUnread(IDS.appuScreens); ui.markUnread(IDS.appuGoa); }
     if (this.opts.editor) setState({ rightOpen: true, rightTab: 'bot' });
     if (this.opts.newBot) ui.openModal({ kind: 'new-bot' });
+    if (this.opts.main) ui.openPage(this.opts.main, this.opts.search);
   }
 
   /* ---------- helpers used by handlers / simulations ---------- */

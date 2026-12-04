@@ -208,4 +208,6 @@ export default {
   'composer.attach': 'फ़ाइलें जोड़ें',
   'composer.dictate': 'बोलकर लिखें',
   'composer.dictateStop': 'बोलकर लिखना बंद करें',
+  'general.digest': 'रोज़ का सारांश',
+  'general.digest.desc': 'हर सुबह 9 बजे',
 } satisfies Translation<typeof en>;

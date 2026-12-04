@@ -910,4 +910,6 @@ export const en = {
   'main.talk.title': 'AppuBot push to talk',
   'main.glance.title': 'AppuBot bots',
   'main.dock.title': 'AppuBot dock',
+  'today.digest.title': 'Today',
+  'today.digest.body': 'Needs you: {needs} · Done: {done}',
 } as const;

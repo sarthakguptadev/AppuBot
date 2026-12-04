@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'Cerrar sesión en todos los sitios',
   'browser.forgetConfirm': '¿Cerrar la sesión de {bot} en todos los sitios?',
   'browser.forgetYes': 'Cerrar sesión',
+  'today.title': 'Hoy',
+  'today.info': 'Para tu información',
+  'today.done': 'Hecho',
+  'today.empty': 'Todo en orden',
+  'search.placeholder': 'Buscar en todos los chats',
+  'search.empty': 'No se encontraron mensajes',
+  'search.allResults': 'Todos los resultados',
 } satisfies Translation<typeof en>;

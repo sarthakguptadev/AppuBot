@@ -1046,4 +1046,11 @@ export default {
   'browser.forget': 'Đăng xuất khỏi mọi trang',
   'browser.forgetConfirm': 'Đăng xuất {bot} khỏi mọi trang?',
   'browser.forgetYes': 'Đăng xuất',
+  'today.title': 'Hôm nay',
+  'today.info': 'Để bạn biết',
+  'today.done': 'Xong',
+  'today.empty': 'Mọi thứ ổn',
+  'search.placeholder': 'Tìm trong mọi cuộc trò chuyện',
+  'search.empty': 'Không tìm thấy tin nhắn',
+  'search.allResults': 'Tất cả kết quả',
 } satisfies Translation<typeof en>;

@@ -207,4 +207,6 @@ export default {
   'composer.attach': 'แนบไฟล์',
   'composer.dictate': 'พูดเพื่อพิมพ์',
   'composer.dictateStop': 'หยุดพูดเพื่อพิมพ์',
+  'general.digest': 'สรุปประจำวัน',
+  'general.digest.desc': 'ทุกเช้าเวลา 9 โมง',
 } satisfies Translation<typeof en>;

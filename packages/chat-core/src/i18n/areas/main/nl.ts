@@ -909,4 +909,6 @@ export default {
   'main.browser.watchFirst': 'Open eerst de liveweergave van de browser',
   'main.browser.handoffNote': '{bot} heeft deze taak naar je eigen browser verplaatst: {reason}',
   'main.browser.handoffDefault': 'de site weigerde zijn browser',
+  'today.digest.title': 'Vandaag',
+  'today.digest.body': 'Wacht op jou: {needs} · Klaar: {done}',
 } satisfies Translation<typeof en>;

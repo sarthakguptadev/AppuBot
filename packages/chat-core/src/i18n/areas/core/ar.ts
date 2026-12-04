@@ -212,4 +212,6 @@ export default {
   'composer.attach': 'إرفاق ملفات',
   'composer.dictate': 'إملاء',
   'composer.dictateStop': 'إيقاف الإملاء',
+  'general.digest': 'ملخص يومي',
+  'general.digest.desc': 'كل صباح الساعة 9',
 } satisfies Translation<typeof en>;

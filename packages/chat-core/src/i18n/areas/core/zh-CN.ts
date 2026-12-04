@@ -207,4 +207,6 @@ export default {
   'composer.attach': '添加文件',
   'composer.dictate': '听写',
   'composer.dictateStop': '停止听写',
+  'general.digest': '每日摘要',
+  'general.digest.desc': '每天早上 9 点',
 } satisfies Translation<typeof en>;

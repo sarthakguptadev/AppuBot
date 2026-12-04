@@ -208,4 +208,6 @@ export default {
   'composer.attach': 'Bestanden bijvoegen',
   'composer.dictate': 'Dicteren',
   'composer.dictateStop': 'Dicteren stoppen',
+  'general.digest': 'Dagelijks overzicht',
+  'general.digest.desc': 'Elke ochtend om 9 uur',
 } satisfies Translation<typeof en>;

@@ -909,4 +909,6 @@ export default {
   'main.browser.watchFirst': 'Önce tarayıcının canlı görünümünü aç',
   'main.browser.handoffNote': '{bot} bu görevi senin tarayıcına taşıdı: {reason}',
   'main.browser.handoffDefault': 'site onun tarayıcısını reddetti',
+  'today.digest.title': 'Bugün',
+  'today.digest.body': 'Seni bekliyor: {needs} · Bitti: {done}',
 } satisfies Translation<typeof en>;

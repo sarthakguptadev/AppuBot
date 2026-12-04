@@ -208,4 +208,6 @@ export default {
   'composer.attach': 'ফাইল সংযুক্ত করুন',
   'composer.dictate': 'বলে লিখুন',
   'composer.dictateStop': 'বলে লেখা বন্ধ করুন',
+  'general.digest': 'দৈনিক সারাংশ',
+  'general.digest.desc': 'প্রতিদিন সকাল ৯টায়',
 } satisfies Translation<typeof en>;

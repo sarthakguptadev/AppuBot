@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'সব সাইট থেকে সাইন আউট করুন',
   'browser.forgetConfirm': '{bot}-কে সব সাইট থেকে সাইন আউট করবেন?',
   'browser.forgetYes': 'সাইন আউট',
+  'today.title': 'আজ',
+  'today.info': 'আপনার জানার জন্য',
+  'today.done': 'সম্পন্ন',
+  'today.empty': 'সব ঠিক আছে',
+  'search.placeholder': 'সব চ্যাটে খুঁজুন',
+  'search.empty': 'কোনো বার্তা পাওয়া যায়নি',
+  'search.allResults': 'সব ফলাফল',
 } satisfies Translation<typeof en>;

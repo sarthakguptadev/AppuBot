@@ -3,7 +3,7 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
+  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
@@ -365,6 +365,14 @@ export const Methods = {
     result: z.object({ messages: z.array(MessageSchema), hasMore: z.boolean() }),
   },
   'threads.get': { params: z.object({ id: Id }), result: z.object({ thread: ThreadSchema, messages: z.array(MessageSchema) }) },
+  /**
+   * Every chat's messages searched for words (each word, or the start of one, must be in a message), the best matches
+   * first. `indexing`: older chats are still being added, so more may turn up. Absent before `SystemInfo.messageSearch`.
+   */
+  'search.messages': {
+    params: z.object({ query: z.string().trim().min(1).max(200), botId: Id.optional(), limit: z.number().int().min(1).max(200).default(60) }),
+    result: z.object({ hits: z.array(MessageSearchHitSchema), indexing: z.boolean() }),
+  },
   /**
    * a thread's slash commands: a paired device's thread lists, hello and `thread.*` events leave them out (`leanThread`:
    * ~11 KB per thread, the same for every thread of an agent), so it asks for the open thread's when it needs them

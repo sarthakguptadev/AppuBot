@@ -210,4 +210,6 @@ export default {
   'composer.attach': 'Załącz pliki',
   'composer.dictate': 'Dyktuj',
   'composer.dictateStop': 'Zatrzymaj dyktowanie',
+  'general.digest': 'Codzienne podsumowanie',
+  'general.digest.desc': 'Każdego ranka o 9',
 } satisfies Translation<typeof en>;

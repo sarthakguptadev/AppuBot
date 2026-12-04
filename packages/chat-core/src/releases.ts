@@ -106,6 +106,16 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'A browser of its own for every bot',
         description: 'Each bot now browses the web in its own Chrome, apart from your windows, and stays signed in to the sites you sign it in to. Watch it from the Browser tab, take control to sign in or solve a check, then hand it back. When a site refuses it, like a Google sign-in, the bot moves the task to your own browser.',
       },
+      {
+        id: 'today',
+        title: 'Today: what your bots did',
+        description: 'Today, at the top of the sidebar, lists what needs you, replies you haven’t read and what your bots finished in the last day. Each one opens its chat. Turn on Daily digest in Settings › General to get a summary every morning.',
+      },
+      {
+        id: 'search-every-chat',
+        title: 'Search every chat',
+        description: 'Search in ⌘K now looks through every chat of every bot, older ones included. All results lists every match by bot and chat, and opens the chat at that message.',
+      },
     ],
   },
   {

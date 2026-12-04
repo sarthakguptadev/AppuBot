@@ -1046,4 +1046,11 @@ export default {
   'browser.forget': 'Keluar dari semua situs',
   'browser.forgetConfirm': 'Keluarkan {bot} dari semua situs?',
   'browser.forgetYes': 'Keluar',
+  'today.title': 'Hari ini',
+  'today.info': 'Sekadar info',
+  'today.done': 'Selesai',
+  'today.empty': 'Semua beres',
+  'search.placeholder': 'Cari di semua chat',
+  'search.empty': 'Tidak ada pesan',
+  'search.allResults': 'Semua hasil',
 } satisfies Translation<typeof en>;

@@ -902,4 +902,6 @@ export default {
   'main.browser.watchFirst': '먼저 브라우저 실시간 보기를 여세요',
   'main.browser.handoffNote': '{bot}이(가) 이 작업을 사용자의 브라우저로 옮겼습니다: {reason}',
   'main.browser.handoffDefault': '사이트가 봇의 브라우저를 거부했습니다',
+  'today.digest.title': '오늘',
+  'today.digest.body': '확인 필요: {needs} · 완료: {done}',
 } satisfies Translation<typeof en>;

@@ -902,4 +902,6 @@ export default {
   'main.browser.watchFirst': 'เปิดมุมมองสดของเบราว์เซอร์ก่อน',
   'main.browser.handoffNote': '{bot} ย้ายงานนี้ไปที่เบราว์เซอร์ของคุณเอง: {reason}',
   'main.browser.handoffDefault': 'เว็บไซต์ปฏิเสธเบราว์เซอร์ของบอท',
+  'today.digest.title': 'วันนี้',
+  'today.digest.body': 'รอคุณอยู่: {needs} · เสร็จแล้ว: {done}',
 } satisfies Translation<typeof en>;

@@ -1127,4 +1127,11 @@ export default {
   'browser.forget': 'Вийти з усіх сайтів',
   'browser.forgetConfirm': 'Вийти з усіх сайтів для {bot}?',
   'browser.forgetYes': 'Вийти',
+  'today.title': 'Сьогодні',
+  'today.info': 'До відома',
+  'today.done': 'Готово',
+  'today.empty': 'Усе гаразд',
+  'search.placeholder': 'Шукати в усіх чатах',
+  'search.empty': 'Повідомлень не знайдено',
+  'search.allResults': 'Усі результати',
 } satisfies Translation<typeof en>;

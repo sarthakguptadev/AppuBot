@@ -208,4 +208,6 @@ export default {
   'composer.attach': 'Dateien anhängen',
   'composer.dictate': 'Diktieren',
   'composer.dictateStop': 'Diktat beenden',
+  'general.digest': 'Tägliche Übersicht',
+  'general.digest.desc': 'Jeden Morgen um 9 Uhr',
 } satisfies Translation<typeof en>;

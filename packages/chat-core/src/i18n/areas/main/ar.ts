@@ -937,4 +937,6 @@ export default {
   'main.browser.watchFirst': 'افتح العرض المباشر للمتصفح أولًا',
   'main.browser.handoffNote': 'نقل {bot} هذه المهمة إلى متصفحك: {reason}',
   'main.browser.handoffDefault': 'رفض الموقع متصفحه',
+  'today.digest.title': 'اليوم',
+  'today.digest.body': 'بانتظارك: {needs} · تم: {done}',
 } satisfies Translation<typeof en>;

@@ -46,6 +46,8 @@ import { AgentBridgeService } from './services/agentBridge';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { MemorySearchService } from './services/memorySearch';
+import { MessageSearchService } from './services/messageSearch';
+import { TodayDigestService } from './services/todayDigest';
 import { UsageService } from './services/usage';
 import { LimitsService } from './services/limits';
 import { ModelEndpointsService } from './services/modelEndpoints';
@@ -104,6 +106,7 @@ export function createCore(deps: CoreDeps): Core {
   s.files = new FilesService(ctx);
   s.voice = new VoiceService(ctx);
   s.memory = new MemorySearchService(ctx);
+  s.search = new MessageSearchService(ctx);
   s.usage = new UsageService(ctx);
   s.limits = new LimitsService(ctx);
   s.storage = new StorageService(ctx);
@@ -156,6 +159,7 @@ export function createCore(deps: CoreDeps): Core {
   s.macFiles = new MacFilesService(ctx);
   s.cloudAccount = new CloudAccountService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
+  s.digest = new TodayDigestService(ctx);
 
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
@@ -226,6 +230,9 @@ export function createCore(deps: CoreDeps): Core {
         s.connectors.start();
         // the work a restart for an update stopped
         s.appUpdate.scheduleResume();
+        // every chat's messages into the search index, in the background
+        s.search.start();
+        s.digest.start();
       }
     },
 
@@ -270,6 +277,8 @@ export function createCore(deps: CoreDeps): Core {
       await step('computer', () => s.computer.shutdown());
       await step('voice', () => s.voice.shutdown());
       await step('memory', () => s.memory.shutdown());
+      await step('search', () => s.search.shutdown());
+      s.digest.stop();
       await step('gateway', () => gateway.close());
       bus.dispose();
       await step('store', () => store.flush());

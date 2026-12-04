@@ -207,4 +207,6 @@ export default {
   'composer.attach': 'Lampirkan file',
   'composer.dictate': 'Dikte',
   'composer.dictateStop': 'Hentikan dikte',
+  'general.digest': 'Ringkasan harian',
+  'general.digest.desc': 'Setiap pagi pukul 9',
 } satisfies Translation<typeof en>;

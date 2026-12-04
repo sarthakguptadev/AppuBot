@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'Uitloggen bij alle sites',
   'browser.forgetConfirm': '{bot} uitloggen bij alle sites?',
   'browser.forgetYes': 'Uitloggen',
+  'today.title': 'Vandaag',
+  'today.info': 'Ter info',
+  'today.done': 'Klaar',
+  'today.empty': 'Niets te doen',
+  'search.placeholder': 'Zoek in alle chats',
+  'search.empty': 'Geen berichten gevonden',
+  'search.allResults': 'Alle resultaten',
 } satisfies Translation<typeof en>;

@@ -1127,4 +1127,11 @@ export default {
   'browser.forget': 'Wyloguj ze wszystkich stron',
   'browser.forgetConfirm': 'Wylogować {bot} ze wszystkich stron?',
   'browser.forgetYes': 'Wyloguj',
+  'today.title': 'Dziś',
+  'today.info': 'Do wiadomości',
+  'today.done': 'Gotowe',
+  'today.empty': 'Wszystko załatwione',
+  'search.placeholder': 'Szukaj we wszystkich czatach',
+  'search.empty': 'Nie znaleziono wiadomości',
+  'search.allResults': 'Wszystkie wyniki',
 } satisfies Translation<typeof en>;

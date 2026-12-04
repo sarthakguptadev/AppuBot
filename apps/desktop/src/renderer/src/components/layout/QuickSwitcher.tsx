@@ -1,6 +1,7 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
+import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
+import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
@@ -145,6 +146,8 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...(botId ? [a('new-thread', SquarePen, t('sidebar.newThread'), () => void startThread(botId), shortcut('N'))] : []),
     ...page('new-thread', t('nav.palette.action.newThreadWith'), 'chat start'),
     a('new-bot', Plus, t('sidebar.newBot'), () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
+    a('today', Sun, t('today.title'), () => ui.openPage('today'), undefined, 'inbox digest needs done'),
+    ...(canSearchMessages() ? [a('search', Search, t('common.search'), () => ui.openPage('search'), undefined, 'find messages chats')] : []),
     ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
     ...(s.selectedThreadId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),
     ...page('model', t('nav.palette.action.model'), 'agent llm'),
@@ -239,6 +242,17 @@ function Palette({ onClose }: { onClose: () => void }) {
     return () => clearTimeout(t);
   }, [searching]);
   const pageId = stack[stack.length - 1]?.id ?? null;
+  // every chat's messages, searched on the computer (one that can): the hits for the query typed
+  const [remote, setRemote] = useState<{ query: string; hits: MessageSearchHit[] } | null>(null);
+  useEffect(() => {
+    const text = query.trim();
+    if (pageId || !canSearchMessages() || !messageMatcher(text)) { setRemote(null); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      void searchMessages(text, 40).then((r) => { if (live) setRemote(r ? { query: text, hits: r.hits } : null); }, () => undefined);
+    }, 120);
+    return () => { live = false; clearTimeout(t); };
+  }, [query, pageId]);
 
   const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, locale]);
   const page = pageId ? sub[pageId] : null;
@@ -318,6 +332,24 @@ function Palette({ onClose }: { onClose: () => void }) {
 
     // In messages (a search of the messages this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
+    // searched on the computer, every chat: each chat once, at its best match, then the whole list on the Search page
+    if (canSearchMessages()) {
+      if (remote?.query !== query.trim() || !remote.hits.length) return out;
+      const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
+      const seen = new Set<string>();
+      const messageRows: Row[] = [];
+      for (const h of remote.hits) {
+        const t = threads.find((x) => x.id === h.threadId);
+        if (!t || seen.has(t.id) || listed.has(`thread:${t.id}`) || messageRows.length >= MESSAGE_LIMIT) continue;
+        seen.add(t.id);
+        messageRows.push({
+          ...threadRow(t, botName(t.botId), true), time: h.createdAt, run: () => void openMessage(t.id, h.messageId),
+          hit: { who: h.role === 'user' ? tr('nav.palette.you') : botName(t.botId), text: h.snippet, ranges: h.ranges },
+        });
+      }
+      messageRows.push({ key: 'action:search-all', icon: Search, label: tr('search.allResults'), run: () => ui.openPage('search', query.trim()), verb: 'Open' });
+      return [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }];
+    }
     const matcher = messageMatcher(query);
     if (!matcher) return out;
     const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
@@ -342,7 +374,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
     return messageRows.length ? [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range

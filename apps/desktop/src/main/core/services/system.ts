@@ -171,6 +171,7 @@ export class SystemService {
       groupPins: true,
       botShapes: [...BotShape.options],
       backupModels: true,
+      messageSearch: true,
     };
   }
 

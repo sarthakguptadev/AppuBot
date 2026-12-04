@@ -1046,4 +1046,11 @@ export default {
   'browser.forget': '退出所有网站',
   'browser.forgetConfirm': '让 {bot} 退出所有网站？',
   'browser.forgetYes': '退出登录',
+  'today.title': '今天',
+  'today.info': '供你参考',
+  'today.done': '已完成',
+  'today.empty': '一切就绪',
+  'search.placeholder': '搜索所有聊天',
+  'search.empty': '未找到消息',
+  'search.allResults': '所有结果',
 } satisfies Translation<typeof en>;

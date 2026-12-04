@@ -6,6 +6,8 @@ import { useHotkey } from '../../lib/hooks';
 import { getState, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
+import { TodayView } from '../../features/today/TodayView';
+import { SearchView } from '../../features/search/SearchView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
@@ -50,7 +52,7 @@ function useReadTracking(): void {
   const threadId = useStore((s) => s.selectedThreadId);
   const isUnread = useStore((s) => !!s.selectedThreadId && !!s.unread[s.selectedThreadId]);
   // the settings page covers the chat
-  const hidden = useStore((s) => s.settingsSection !== null || s.selectedGroupId !== null);
+  const hidden = useStore((s) => s.settingsSection !== null || s.selectedGroupId !== null || s.mainPage !== null);
   useEffect(() => {
     if (!threadId || hidden) return;
     const mark = () => { if (document.hasFocus() && document.visibilityState === 'visible') ui.markRead(threadId); };
@@ -80,6 +82,7 @@ function SettingsHost() {
 export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
+  const mainPage = useStore((s) => s.mainPage);
   useShortcuts();
   useReadTracking();
   useWhatsNewAutoOpen();
@@ -123,6 +126,10 @@ export function MainLayout() {
           <TeachBanner />
           {cloudWaiting ? (
             <CloudPane />
+          ) : mainPage ? (
+            <div className="flex min-h-0 flex-1">
+              {mainPage === 'today' ? <TodayView /> : <SearchView />}
+            </div>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">
               <GroupView />

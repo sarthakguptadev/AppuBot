@@ -208,4 +208,6 @@ export default {
   'composer.attach': 'Allega file',
   'composer.dictate': 'Detta',
   'composer.dictateStop': 'Interrompi dettatura',
+  'general.digest': 'Riepilogo giornaliero',
+  'general.digest.desc': 'Ogni mattina alle 9',
 } satisfies Translation<typeof en>;

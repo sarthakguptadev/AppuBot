@@ -21,6 +21,9 @@ import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, 
 /* ---------- URL switches ---------- */
 export interface MockOptions {
   onboarded: boolean;
+  /** `?main=today` opens Today, `?main=search&q=…` Search with that query */
+  main?: 'today' | 'search';
+  search?: string;
   /** `?cloudonly=1`: this Mac's "Only in the cloud" is on (Settings › Account › Where your bots work) */
   cloudOnly?: boolean;
   theme?: 'light' | 'dark';
@@ -121,6 +124,8 @@ export function readOptions(): MockOptions {
   const panel = q.get('panel');
   return {
     onboarded: q.get('onboarding') !== '1',
+    main: (['today', 'search'] as const).find((x) => x === q.get('main')),
+    search: q.get('q') ?? undefined,
     cloudOnly: q.get('cloudonly') === '1',
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
@@ -407,6 +412,7 @@ export const computerStatus: ComputerStatus = {
 const system: SystemInfo = {
   backupModels: true,
   groupPins: true,
+  messageSearch: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/AppuBot',
   tailscale: { installed: true, running: true, ips: [TS_IP], dnsName: TS_DNS, tailnet: 'tail1234.ts.net', loginName: 'sarthak@github' },

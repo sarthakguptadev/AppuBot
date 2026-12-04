@@ -892,4 +892,6 @@ export default {
   'main.browser.watchFirst': 'Öffne zuerst die Live-Ansicht des Browsers',
   'main.browser.handoffNote': '{bot} hat diese Aufgabe an deinen eigenen Browser übergeben: {reason}',
   'main.browser.handoffDefault': 'die Website hat seinen Browser abgelehnt',
+  'today.digest.title': 'Heute',
+  'today.digest.body': 'Braucht dich: {needs} · Erledigt: {done}',
 } satisfies Translation<typeof en>;

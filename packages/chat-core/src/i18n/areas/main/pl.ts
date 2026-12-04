@@ -923,4 +923,6 @@ export default {
   'main.browser.watchFirst': 'Najpierw otwórz podgląd na żywo przeglądarki',
   'main.browser.handoffNote': '{bot} przeniósł to zadanie do Twojej przeglądarki: {reason}',
   'main.browser.handoffDefault': 'strona odrzuciła jego przeglądarkę',
+  'today.digest.title': 'Dziś',
+  'today.digest.body': 'Czeka na ciebie: {needs} · Gotowe: {done}',
 } satisfies Translation<typeof en>;

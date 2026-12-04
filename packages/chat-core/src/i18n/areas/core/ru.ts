@@ -210,4 +210,6 @@ export default {
   'composer.attach': 'Прикрепить файлы',
   'composer.dictate': 'Диктовка',
   'composer.dictateStop': 'Остановить диктовку',
+  'general.digest': 'Ежедневная сводка',
+  'general.digest.desc': 'Каждое утро в 9:00',
 } satisfies Translation<typeof en>;

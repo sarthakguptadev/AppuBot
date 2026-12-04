@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'Tüm sitelerden çıkış yap',
   'browser.forgetConfirm': '{bot} tüm sitelerden çıkış yapsın mı?',
   'browser.forgetYes': 'Çıkış yap',
+  'today.title': 'Bugün',
+  'today.info': 'Bilgin olsun',
+  'today.done': 'Bitti',
+  'today.empty': 'Her şey yolunda',
+  'search.placeholder': 'Tüm sohbetlerde ara',
+  'search.empty': 'Mesaj bulunamadı',
+  'search.allResults': 'Tüm sonuçlar',
 } satisfies Translation<typeof en>;

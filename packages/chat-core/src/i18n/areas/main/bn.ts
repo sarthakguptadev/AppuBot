@@ -909,4 +909,6 @@ export default {
   'main.browser.watchFirst': 'আগে ব্রাউজারের লাইভ ভিউ খুলুন',
   'main.browser.handoffNote': '{bot} এই কাজটি আপনার নিজের ব্রাউজারে পাঠিয়েছে: {reason}',
   'main.browser.handoffDefault': 'সাইটটি তার ব্রাউজার প্রত্যাখ্যান করেছে',
+  'today.digest.title': 'আজ',
+  'today.digest.body': 'আপনার অপেক্ষায়: {needs} · সম্পন্ন: {done}',
 } satisfies Translation<typeof en>;

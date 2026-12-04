@@ -1046,4 +1046,11 @@ export default {
   'browser.forget': 'ออกจากระบบทุกเว็บไซต์',
   'browser.forgetConfirm': 'ให้ {bot} ออกจากระบบทุกเว็บไซต์ไหม',
   'browser.forgetYes': 'ออกจากระบบ',
+  'today.title': 'วันนี้',
+  'today.info': 'เพื่อทราบ',
+  'today.done': 'เสร็จแล้ว',
+  'today.empty': 'เรียบร้อยทั้งหมด',
+  'search.placeholder': 'ค้นหาในทุกแชต',
+  'search.empty': 'ไม่พบข้อความ',
+  'search.allResults': 'ผลลัพธ์ทั้งหมด',
 } satisfies Translation<typeof en>;

@@ -207,4 +207,6 @@ export default {
   'composer.attach': 'ファイルを添付',
   'composer.dictate': '音声入力',
   'composer.dictateStop': '音声入力を停止',
+  'general.digest': '毎日のまとめ',
+  'general.digest.desc': '毎朝9時',
 } satisfies Translation<typeof en>;

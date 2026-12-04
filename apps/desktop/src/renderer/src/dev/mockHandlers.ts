@@ -2,14 +2,15 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
-import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
+import { messageRawText, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
-  BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify,
+  BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
+import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
 import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
 import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
@@ -199,6 +200,17 @@ export function createHandlers(g: MockGateway): Handlers {
       return structuredClone(historyPage(g.threadMessages(p.id), { before: p.before, limit: p.limit ?? 100 }));
     },
     'threads.get': (p) => ({ thread: g.thread(p.id), messages: structuredClone(g.threadMessages(p.id)) }),
+    // every chat's messages searched as the palette searches the ones it holds (the computer uses a full-text index)
+    'search.messages': (p) => {
+      const match = messageMatcher(p.query);
+      if (!match) return { hits: [], indexing: false };
+      const hits = g.db.threads.filter((t) => t.source !== 'group' && (!p.botId || t.botId === p.botId)).flatMap((t) => g.threadMessages(t.id).flatMap((m) => {
+        const hit = match(stripMarkdown(messageRawText(m)));
+        return hit ? [{ threadId: t.id, botId: t.botId, messageId: m.id, role: m.role, createdAt: m.createdAt, snippet: hit.snippet, ranges: hit.ranges, quality: hit.quality }] : [];
+      }));
+      hits.sort((a, b) => b.quality - a.quality || b.createdAt - a.createdAt);
+      return { hits: hits.slice(0, p.limit ?? 60).map(({ quality: _q, ...h }) => h), indexing: false };
+    },
     'threads.commands': (p) => ({ commands: g.db.threads.find((t) => t.id === p.id)?.commands ?? [] }),
     'threads.messages': (p) => {
       g.thread(p.id);

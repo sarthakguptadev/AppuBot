@@ -177,6 +177,10 @@ export interface AppState {
   selectedBotId: string | null;
   /** the group on screen (its room replaces the chat); null: a bot's chat */
   selectedGroupId: string | null;
+  /** a page in place of the chat (Today, Search); null: the chat or room selected */
+  mainPage: MainPage | null;
+  /** what Search asks for when it opens (the palette's All results) */
+  searchQuery: string;
   /** the thread on screen: the bot's pick (`threadPick`), else its current thread; null before its first message */
   selectedThreadId: string | null;
   /** the thread the user opened per bot (in memory): selecting the bot again shows it, not the current one */
@@ -215,6 +219,9 @@ export interface AppState {
    */
   voiceMode: { botId: string; threadId: string | null } | null;
 }
+
+/** The pages that take the chat's place: what the bots did lately, and every chat searched. */
+export type MainPage = 'today' | 'search';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
@@ -275,10 +282,10 @@ export function roomOnScreen(s: Pick<AppState, 'groups' | 'selectedGroupId' | 's
   return !g || currentGroupChat(g).id === chatId;
 }
 
-type ScreenFields = 'threads' | 'groups' | 'selectedBotId' | 'selectedThreadId' | 'selectedGroupId' | 'settingsSection';
-/** Whether a thread is the one on screen (settings or a group's room aren't covering the chat). */
+type ScreenFields = 'threads' | 'groups' | 'selectedBotId' | 'selectedThreadId' | 'selectedGroupId' | 'settingsSection' | 'mainPage';
+/** Whether a thread is the one on screen (settings, a group's room or a page aren't covering the chat). */
 export function threadOnScreen(s: Pick<AppState, ScreenFields>, threadId: string): boolean {
-  return s.selectedThreadId === threadId && s.selectedGroupId === null && s.settingsSection === null;
+  return s.selectedThreadId === threadId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage;
 }
 
 /** On screen for toasts: the thread itself, or a Telegram chat of the bot on screen (its approvals dock there). */
@@ -288,7 +295,7 @@ export function seenOnScreen(s: Pick<AppState, ScreenFields>, threadId: string):
   const room = groupThreadOf(s, threadId);
   if (room) return roomOnScreen(s, room.groupId, room.chatId);
   const t = s.threads.find((x) => x.id === threadId);
-  return !!t && t.source === 'channel' && t.botId === s.selectedBotId && s.selectedGroupId === null && s.settingsSection === null;
+  return !!t && t.source === 'channel' && t.botId === s.selectedBotId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage;
 }
 
 /**
@@ -320,7 +327,7 @@ const initial: AppState = {
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
-  selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: {}, unread: loadUnread(),
+  selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
   settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
@@ -653,11 +660,15 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings and the Connect apps popup (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {
-    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, settingsSection: null, settingsTarget: null, appsOpen: false }));
+    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, settingsSection: null, settingsTarget: null, appsOpen: false }));
+  },
+  /** Show Today or Search in place of the chat (Search asking for `query`). */
+  openPage(page: MainPage, query?: string): void {
+    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, appsOpen: false }));
   },
   /** Show one thread of a bot (a Telegram chat too): selects its bot and remembers it as the bot's pick. */
   openThread(threadId: string): void {
@@ -666,7 +677,7 @@ export const ui = {
       if (!t) return {};
       return {
         ...panelFor(s, t.botId, null),
-        selectedBotId: t.botId, selectedGroupId: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id },
+        selectedBotId: t.botId, selectedGroupId: null, mainPage: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id },
         settingsSection: null, settingsTarget: null, appsOpen: false,
       };
     });

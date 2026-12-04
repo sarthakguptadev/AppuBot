@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'Se déconnecter de tous les sites',
   'browser.forgetConfirm': 'Déconnecter {bot} de tous les sites ?',
   'browser.forgetYes': 'Se déconnecter',
+  'today.title': 'Aujourd’hui',
+  'today.info': 'Pour info',
+  'today.done': 'Terminé',
+  'today.empty': 'Rien à signaler',
+  'search.placeholder': 'Rechercher dans tous les chats',
+  'search.empty': 'Aucun message trouvé',
+  'search.allResults': 'Tous les résultats',
 } satisfies Translation<typeof en>;

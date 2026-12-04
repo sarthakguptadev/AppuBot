@@ -207,4 +207,6 @@ export default {
   'composer.attach': '파일 첨부',
   'composer.dictate': '받아쓰기',
   'composer.dictateStop': '받아쓰기 중지',
+  'general.digest': '일일 요약',
+  'general.digest.desc': '매일 아침 9시',
 } satisfies Translation<typeof en>;

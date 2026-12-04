@@ -923,4 +923,6 @@ export default {
   'main.browser.watchFirst': 'Сначала откройте живой просмотр браузера',
   'main.browser.handoffNote': '{bot} передал эту задачу в ваш браузер: {reason}',
   'main.browser.handoffDefault': 'сайт отклонил его браузер',
+  'today.digest.title': 'Сегодня',
+  'today.digest.body': 'Ждёт вас: {needs} · Готово: {done}',
 } satisfies Translation<typeof en>;

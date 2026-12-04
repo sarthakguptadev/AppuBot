@@ -230,4 +230,6 @@ export const en = {
   'composer.attach': 'Attach files',
   'composer.dictate': 'Dictate',
   'composer.dictateStop': 'Stop dictating',
+  'general.digest': 'Daily digest',
+  'general.digest.desc': 'Every morning at 9',
 } as const;

@@ -902,4 +902,6 @@ export default {
   'main.browser.watchFirst': '先にブラウザのライブビューを開いてください',
   'main.browser.handoffNote': '{bot}がこのタスクをあなたのブラウザに移しました: {reason}',
   'main.browser.handoffDefault': 'サイトがボットのブラウザを拒否しました',
+  'today.digest.title': '今日',
+  'today.digest.body': '対応が必要: {needs} · 完了: {done}',
 } satisfies Translation<typeof en>;

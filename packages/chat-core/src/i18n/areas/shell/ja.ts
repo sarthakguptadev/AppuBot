@@ -1046,4 +1046,11 @@ export default {
   'browser.forget': 'すべてのサイトからサインアウト',
   'browser.forgetConfirm': '{bot}をすべてのサイトからサインアウトしますか？',
   'browser.forgetYes': 'サインアウト',
+  'today.title': '今日',
+  'today.info': 'お知らせ',
+  'today.done': '完了',
+  'today.empty': 'すべて完了',
+  'search.placeholder': 'すべてのチャットを検索',
+  'search.empty': 'メッセージが見つかりません',
+  'search.allResults': 'すべての結果',
 } satisfies Translation<typeof en>;

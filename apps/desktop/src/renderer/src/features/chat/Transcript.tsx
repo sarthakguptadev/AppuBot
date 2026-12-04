@@ -27,6 +27,11 @@ const WINDOW = 30;
 /** Chat search's requests to the transcript (window event `FIND_EVENT`). */
 export interface FindRequest { threadId: string; all?: boolean; detach?: boolean }
 export const FIND_EVENT = 'appubot:transcript-find';
+/** A message to show, from search across every chat (window event `JUMP_EVENT`): drawn, scrolled to and lit. */
+export interface JumpRequest { threadId: string; messageId: string }
+export const JUMP_EVENT = 'appubot:transcript-jump';
+/** how long a message jumped to stays lit */
+const FOUND_MS = 1800;
 const PAGE = 100;
 /**
  * Older rows drawn per step while scrolling up: small enough that one step (its markdown parsed, its rows laid out)
@@ -485,6 +490,36 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     window.addEventListener(FIND_EVENT, onFind);
     return () => window.removeEventListener(FIND_EVENT, onFind);
   }, [threadId, detach]);
+
+  // a search result: every row from it down is drawn, then it is scrolled to the middle and lit for a moment
+  const jumpTo = useRef<string | null>(null);
+  const [jumpAsked, setJumpAsked] = useState(0);
+  useEffect(() => {
+    const onJump = (e: Event) => {
+      const d = (e as CustomEvent<JumpRequest>).detail;
+      if (d.threadId !== threadId) return;
+      const all = getState().convo[threadId]?.ids ?? EMPTY;
+      const at = all.indexOf(d.messageId);
+      if (at < 0) return;
+      detach();
+      jumpTo.current = d.messageId;
+      setLimit((l) => Math.max(l, all.length - at + 2));
+      setJumpAsked((n) => n + 1);
+    };
+    window.addEventListener(JUMP_EVENT, onJump);
+    return () => window.removeEventListener(JUMP_EVENT, onJump);
+  }, [threadId, detach]);
+  useEffect(() => {
+    const id = jumpTo.current;
+    if (!id) return;
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (!row) return;
+    jumpTo.current = null;
+    follow.current = false;
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('message-found');
+    setTimeout(() => row.classList.remove('message-found'), FOUND_MS);
+  }, [jumpAsked, items]);
 
   // a growth has been drawn (and anchored): the next one may go; still near the top (a short history, a reader
   // waiting there), it follows at once. The observer's word only counts with the position checked (`nearTop`): it

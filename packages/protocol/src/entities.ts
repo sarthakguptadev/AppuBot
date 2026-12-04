@@ -673,6 +673,21 @@ export const MessageSchema = z.object({
 });
 export type Message = z.infer<typeof MessageSchema>;
 
+/**
+ * A message found by `search.messages`: where it is, who wrote it, and a line of it around the words found
+ * (`ranges` index `snippet`, one range per word matched).
+ */
+export const MessageSearchHitSchema = z.object({
+  threadId: Id,
+  botId: Id,
+  messageId: Id,
+  role: z.enum(['user', 'agent']),
+  createdAt: Timestamp,
+  snippet: z.string(),
+  ranges: z.array(z.object({ start: z.number().int().nonnegative(), end: z.number().int().nonnegative() })).default([]),
+});
+export type MessageSearchHit = z.infer<typeof MessageSearchHitSchema>;
+
 /* ---------- permissions ---------- */
 export const PermissionOptionSchema = z.object({ optionId: z.string(), name: z.string(), kind: z.enum(['allow_once', 'allow_always', 'reject_once', 'reject_always']) });
 export const PermissionRequestSchema = z.object({
@@ -1214,7 +1229,8 @@ export const SettingsSchema = z.object({
   computer: z.object({ enabled: z.boolean().default(true), liveView: z.boolean().default(true), agentCursor: z.boolean().default(true), background: z.boolean().default(false), frameQuality: z.number().min(0.2).max(1).default(0.6), maxFrameWidth: z.number().default(1280), requireApprovalForFirstAction: z.boolean().default(true), liveQuality: LiveQuality.default('auto') }).default({ enabled: true, liveView: true, agentCursor: true, background: false, frameQuality: 0.6, maxFrameWidth: 1280, requireApprovalForFirstAction: true, liveQuality: 'auto' }),
   /** unused for now, like Bot.autoApprove: every permission the agent asks for waits for the user */
   approvals: z.object({ policy: z.enum(['ask', 'safe_auto', 'auto']).default('safe_auto'), fallback: z.enum(['deny', 'allow']).default('deny'), timeoutSec: z.number().default(600) }).default({ policy: 'safe_auto', fallback: 'deny', timeoutSec: 600 }),
-  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true) }).default({ desktop: true, mobile: true }),
+  /** `digest`: one notification each morning with what the bots did and what waits on you (absent: off) */
+  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional() }).default({ desktop: true, mobile: true }),
   /** start AppuBot (hidden, in the menu bar or tray) when the user logs in; turned on at the first launch */
   launchAtLogin: z.boolean().default(true),
   /**
@@ -1530,5 +1546,7 @@ export const SystemInfoSchema = z.object({
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */
   backupModels: z.boolean().optional(),
+  /** it searches every chat's messages (`search.messages`): absent from computers that predate it */
+  messageSearch: z.boolean().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;

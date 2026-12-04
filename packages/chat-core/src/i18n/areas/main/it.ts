@@ -892,4 +892,6 @@ export default {
   'main.browser.watchFirst': 'Apri prima la vista dal vivo del browser',
   'main.browser.handoffNote': '{bot} ha spostato questa attività sul tuo browser: {reason}',
   'main.browser.handoffDefault': 'il sito ha rifiutato il suo browser',
+  'today.digest.title': 'Oggi',
+  'today.digest.body': 'Ti aspetta: {needs} · Fatto: {done}',
 } satisfies Translation<typeof en>;

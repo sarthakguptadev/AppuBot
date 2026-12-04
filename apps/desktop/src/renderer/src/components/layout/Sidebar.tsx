@@ -2,7 +2,8 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
+import { useTodayItems } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { shortcut } from '../../lib/platform';
@@ -51,6 +52,9 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the chevron at the end of a bot's name line: shows or hides its threads; a small rounded square, never a circle */
 const CHEVRON = 'ab-press squircle no-drag absolute top-[9px] end-1 grid size-[22px] place-items-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+
+/** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
+const STRIP_DOT = 'absolute -end-px -top-px size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 /** The chosen row's wash, in place (nothing slides between rows). */
 function RowWash() {
@@ -368,6 +372,23 @@ function AccountButton({ down }: { down: boolean }) {
   );
 }
 
+/**
+ * Today in the top strip, beside search: a round button like its neighbours, darker while the page is open, with the
+ * roster's attention dot while a chat needs you (features/today).
+ */
+function TodayButton({ on }: { on: boolean }) {
+  const t = useT();
+  const needs = useTodayItems().some((x) => x.group === 'needs');
+  return (
+    <Tooltip label={t('today.title')}>
+      <button type="button" aria-label={t('today.title')} aria-pressed={on} onClick={() => ui.openPage('today')} className={cn(STRIP_BUTTON, RAISED, on && cn(RAISED_ON, 'text-fg'))}>
+        <Icon icon={Sun} size={16} />
+        {needs ? <span role="img" aria-label={t('sidebar.needsYou')} className={STRIP_DOT} /> : null}
+      </button>
+    </Tooltip>
+  );
+}
+
 export function Sidebar() {
   const t = useT();
   const bots = useStore((s) => s.bots);
@@ -409,7 +430,8 @@ export function Sidebar() {
   // groups of bots, newest activity first
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
-  const selectedGroupId = useStore((s) => s.selectedGroupId);
+  const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
+  const mainPage = useStore((s) => s.mainPage);
   const sortedGroups = useMemo(() => (groupsSupported ? [...allGroups] : []).sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [allGroups, groupsSupported]);
   // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
@@ -422,6 +444,7 @@ export function Sidebar() {
             palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
             starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-[84px]">
+          <TodayButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />

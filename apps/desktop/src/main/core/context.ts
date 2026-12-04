@@ -44,6 +44,8 @@ import type { InputWatchHost } from './services/inputRecorder';
 import type { VoiceEngine, VoiceRuntime, VoiceService } from './services/voice';
 import type { Embedder } from './services/memoryEmbedder';
 import type { MemorySearchService } from './services/memorySearch';
+import type { MessageSearchService } from './services/messageSearch';
+import type { TodayDigestService } from './services/todayDigest';
 import type { UsageService } from './services/usage';
 import type { LimitsService } from './services/limits';
 import type { LimitsFetch } from './services/limits/probes';
@@ -380,6 +382,10 @@ export interface Services {
   voice: VoiceService;
   /** search in the bots' memories (`services/memorySearch.ts`) */
   memory: MemorySearchService;
+  /** search across every chat's messages (`services/messageSearch.ts`) */
+  search: MessageSearchService;
+  /** the morning notification of what the bots did (`services/todayDigest.ts`) */
+  digest: TodayDigestService;
   usage: UsageService;
   /** the agents' plan limits: what's left of each subscription, per window and model (`providers.limits`) */
   limits: LimitsService;

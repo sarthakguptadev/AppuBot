@@ -203,7 +203,7 @@ export function GeneralSection() {
       {/* the cloud computer never sleeps on its own terms: no power or lid settings there */}
       {lacks.power ? null : <PowerGroup settings={settings} />}
 
-      <NotificationsGroup settings={settings} />
+      <NotificationsGroup settings={settings} remote={computer.remote} />
 
       <OnScreenGroup />
 
@@ -214,7 +214,7 @@ export function GeneralSection() {
   );
 }
 
-function NotificationsGroup({ settings }: { settings: Settings }) {
+function NotificationsGroup({ settings, remote }: { settings: Settings; remote: boolean }) {
   const t = useT();
   const access = useNotificationAccess();
   // desktop notifications are this Mac's own switch, whichever computer is on screen: a remote computer shows none of
@@ -248,6 +248,14 @@ function NotificationsGroup({ settings }: { settings: Settings }) {
           onChange={(mobile) => void updateSettings({ notifications: { ...settings.notifications, mobile } })}
         />
       </SettingRow>
+      {/* the morning digest is a notification of this computer's own: one there isn't seen from an AppuBot computer */}
+      {remote ? null : <SettingRow title={t('general.digest')} description={t('general.digest.desc')}>
+        <Switch
+          label={t('general.digest')}
+          checked={!!settings.notifications.digest}
+          onChange={(digest) => void updateSettings({ notifications: { ...settings.notifications, digest } })}
+        />
+      </SettingRow>}
     </SettingsGroup>
   );
 }

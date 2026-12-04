@@ -902,4 +902,6 @@ export default {
   'main.browser.watchFirst': 'Hãy mở chế độ xem trực tiếp của trình duyệt trước',
   'main.browser.handoffNote': '{bot} đã chuyển việc này sang trình duyệt của bạn: {reason}',
   'main.browser.handoffDefault': 'trang web đã từ chối trình duyệt của nó',
+  'today.digest.title': 'Hôm nay',
+  'today.digest.body': 'Cần bạn: {needs} · Xong: {done}',
 } satisfies Translation<typeof en>;

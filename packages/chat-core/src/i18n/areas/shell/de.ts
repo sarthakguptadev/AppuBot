@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'Von allen Websites abmelden',
   'browser.forgetConfirm': '{bot} von allen Websites abmelden?',
   'browser.forgetYes': 'Abmelden',
+  'today.title': 'Heute',
+  'today.info': 'Zur Info',
+  'today.done': 'Erledigt',
+  'today.empty': 'Alles erledigt',
+  'search.placeholder': 'Alle Chats durchsuchen',
+  'search.empty': 'Keine Nachrichten gefunden',
+  'search.allResults': 'Alle Ergebnisse',
 } satisfies Translation<typeof en>;

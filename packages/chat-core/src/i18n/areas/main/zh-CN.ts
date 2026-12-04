@@ -902,4 +902,6 @@ export default {
   'main.browser.watchFirst': '请先打开浏览器的实时画面',
   'main.browser.handoffNote': '{bot} 已将此任务转到你自己的浏览器：{reason}',
   'main.browser.handoffDefault': '该网站拒绝了它的浏览器',
+  'today.digest.title': '今天',
+  'today.digest.body': '需要你：{needs} · 已完成：{done}',
 } satisfies Translation<typeof en>;

@@ -902,4 +902,6 @@ export default {
   'main.browser.watchFirst': 'Buka tampilan langsung browser dulu',
   'main.browser.handoffNote': '{bot} memindahkan tugas ini ke browser Anda sendiri: {reason}',
   'main.browser.handoffDefault': 'situs menolak browsernya',
+  'today.digest.title': 'Hari ini',
+  'today.digest.body': 'Perlu kamu: {needs} · Selesai: {done}',
 } satisfies Translation<typeof en>;

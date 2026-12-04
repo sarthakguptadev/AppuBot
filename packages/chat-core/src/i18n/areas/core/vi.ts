@@ -207,4 +207,6 @@ export default {
   'composer.attach': 'Đính kèm tệp',
   'composer.dictate': 'Đọc chính tả',
   'composer.dictateStop': 'Dừng đọc chính tả',
+  'general.digest': 'Tóm tắt hằng ngày',
+  'general.digest.desc': 'Mỗi sáng lúc 9 giờ',
 } satisfies Translation<typeof en>;

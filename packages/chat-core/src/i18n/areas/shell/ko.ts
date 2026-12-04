@@ -1046,4 +1046,11 @@ export default {
   'browser.forget': '모든 사이트에서 로그아웃',
   'browser.forgetConfirm': '{bot}을(를) 모든 사이트에서 로그아웃할까요?',
   'browser.forgetYes': '로그아웃',
+  'today.title': '오늘',
+  'today.info': '참고',
+  'today.done': '완료',
+  'today.empty': '모두 처리됨',
+  'search.placeholder': '모든 채팅 검색',
+  'search.empty': '메시지를 찾을 수 없음',
+  'search.allResults': '모든 결과',
 } satisfies Translation<typeof en>;

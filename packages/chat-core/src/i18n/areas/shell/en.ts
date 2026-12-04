@@ -1121,4 +1121,12 @@ export const en = {
   'general.onScreen.mainScreen': 'Main',
   'general.onScreen.left': 'Left',
   'general.onScreen.right': 'Right',
+  // Today, and search across every chat
+  'today.title': 'Today',
+  'today.info': 'For your info',
+  'today.done': 'Done',
+  'today.empty': 'All clear',
+  'search.placeholder': 'Search every chat',
+  'search.empty': 'No messages found',
+  'search.allResults': 'All results',
 } as const;

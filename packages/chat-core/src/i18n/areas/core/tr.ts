@@ -208,4 +208,6 @@ export default {
   'composer.attach': 'Dosya ekle',
   'composer.dictate': 'Dikte et',
   'composer.dictateStop': 'Dikteyi durdur',
+  'general.digest': 'Günlük özet',
+  'general.digest.desc': 'Her sabah 9’da',
 } satisfies Translation<typeof en>;

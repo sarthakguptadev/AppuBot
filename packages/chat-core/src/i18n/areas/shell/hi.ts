@@ -1073,4 +1073,11 @@ export default {
   'browser.forget': 'सभी साइटों से साइन आउट करें',
   'browser.forgetConfirm': '{bot} को सभी साइटों से साइन आउट करें?',
   'browser.forgetYes': 'साइन आउट',
+  'today.title': 'आज',
+  'today.info': 'आपकी जानकारी के लिए',
+  'today.done': 'हो गया',
+  'today.empty': 'सब ठीक है',
+  'search.placeholder': 'सभी चैट में खोजें',
+  'search.empty': 'कोई संदेश नहीं मिला',
+  'search.allResults': 'सभी नतीजे',
 } satisfies Translation<typeof en>;

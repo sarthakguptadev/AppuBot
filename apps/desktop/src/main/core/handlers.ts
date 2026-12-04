@@ -44,7 +44,7 @@ type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
 const LIMITED_ALLOWED = new Set<MethodName>([
-  'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
+  'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
   'threads.start', 'threads.warm', 'threads.goal',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
@@ -222,6 +222,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.history': (p) => s.threads.threadHistory(p.id, p),
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
     'threads.delete': (p) => s.threads.delete(p.id),
+    'search.messages': (p) => s.search.search(p.query, { botId: p.botId, limit: p.limit }),
     // a thread's picker changes run one at a time, in the order sent (quick High → Low → Medium lands on Medium)
     'threads.setMode': (p) => s.chat.inOrder(p.id, () => s.chat.setMode(p.id, p.modeId)),
     'threads.setModel': (p) => s.chat.inOrder(p.id, () => s.chat.setModel(p.id, p.modelId)),
