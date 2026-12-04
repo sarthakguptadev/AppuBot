@@ -78,11 +78,12 @@ const server = new McpServer({ name: 'appubot', version: '0.1.0' });
 function stepAction(st: BatchStep, pid: number | undefined, windowId: number | undefined): ComputerAction {
   const at = { pid, windowId, x: st.x, y: st.y, element: st.element, label: st.label, front: st.front };
   switch (st.do) {
-    case 'click': return { type: 'click', ...at, detail: st.modifiers?.length ? JSON.stringify({ modifiers: st.modifiers }) : undefined };
+    case 'click': return { type: st.count === 2 ? 'double_click' : 'click', ...at, detail: st.modifiers?.length || st.count === 3 ? JSON.stringify({ ...(st.count === 3 ? { count: 3 } : {}), ...(st.modifiers?.length ? { modifiers: st.modifiers } : {}) }) : undefined };
     case 'double_click': return { type: 'double_click', ...at };
     case 'right_click': return { type: 'right_click', ...at };
     case 'type': return { type: 'type', text: st.text ?? '', pid, windowId, element: st.element, label: st.label, front: st.front };
-    case 'key': return { type: 'key', key: st.key ?? '', pid, windowId, front: st.front };
+    // modifiers given beside the key (as computer_key takes them) are held too, not dropped
+    case 'key': return { type: 'key', key: [...(st.modifiers ?? []).filter((m) => !(st.key ?? '').toLowerCase().split('+').includes(m)), st.key ?? ''].join('+'), pid, windowId, front: st.front };
     case 'scroll': return { type: 'scroll', ...at, detail: JSON.stringify({ direction: st.direction ?? 'down', amount: st.amount ?? 5 }) };
     case 'drag': return { type: 'drag', pid, windowId, x: st.x, y: st.y, toX: st.to_x, toY: st.to_y };
     case 'wait': return { type: 'wait', pid, windowId, detail: String(st.ms ?? 1000) };

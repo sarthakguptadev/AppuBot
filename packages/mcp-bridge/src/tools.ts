@@ -56,7 +56,8 @@ const STEP = z.object({
   to_y: z.number().optional().describe('drag: end Y'),
   ms: z.number().int().min(50).max(15000).optional().describe('wait: a fixed pause (default 1000), rarely needed: a batch settles by itself before it looks, and wait_for ends as soon as the thing is there. wait_for: how long at most (default 5000); it fails when the time runs out'),
   app: z.string().optional().describe(MAC ? 'open_app: the app name or bundle id; later steps work in its window' : 'open_app: the app name; later steps work in its window'),
-  modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).optional().describe('click: modifier keys held'),
+  modifiers: z.array(z.enum(['cmd', 'shift', 'alt', 'ctrl'])).optional().describe('click, key: modifier keys held (a key also takes them in key, as "ctrl+a")'),
+  count: z.number().int().min(1).max(3).optional().describe('click: 2 = double, 3 = triple'),
   front,
 });
 export type BatchStep = z.infer<typeof STEP>;
