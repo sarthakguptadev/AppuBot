@@ -159,6 +159,35 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls).toEqual([]);
   });
 
+  it('types where a click went after typing into another field by name: a page, or another field of an app', async () => {
+    const d = desk({ front: true });
+    const page: SeenElement = { token: 's1:0', role: 'document web', box: { x: 0, y: 0, w: 800, h: 600 } };
+    const name: SeenElement = { token: 's1:5', role: 'entry', label: 'Name', box: { x: 100, y: 100, w: 200, h: 30 } };
+    const email: SeenElement = { token: 's1:6', role: 'entry', label: 'Email', box: { x: 100, y: 200, w: 200, h: 30 } };
+    d.routes.looked(KEY, [page, name, email]);
+    await d.routes.act(act({ type: 'type', element: 's1:5', text: 'Ada' }), d.onScreen);
+    expect(await d.routes.act(act({ type: 'click', ...at(email) }), { ...d.onScreen, web: true, pt: pt(email) })).toEqual({ text: 'Clicked.' });
+    d.calls.length = 0;
+    // the keyboard is in Email: the text is the backend's own real keystrokes, with no click back on Name
+    expect(await d.routes.act(act({ type: 'type', text: 'ada@example.com' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+
+    const other: SeenElement = { ...FIELD, token: 's1:3', label: 'City', box: { x: 40, y: 90, w: 200, h: 20 } };
+    const app = desk({ front: true });
+    app.routes.looked(KEY, [BUTTON, FIELD, other]);
+    await app.routes.act(act({ type: 'type', element: 's1:2', text: 'Ada' }), app.onScreen);
+    await app.routes.act(act({ type: 'click', ...at(other) }), { ...app.onScreen, pt: pt(other) });
+    app.calls.length = 0;
+    expect(await app.routes.act(act({ type: 'type', text: 'Pune' }), app.onScreen)).toBeUndefined();
+    expect(app.calls).toEqual([]);
+    // a click on a button beside the field leaves the field the bot's: its click comes back before the next key
+    await app.routes.act(act({ type: 'type', element: 's1:2', text: 'Ada' }), app.onScreen);
+    await app.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...app.onScreen, pt: pt(BUTTON) });
+    app.calls.length = 0;
+    expect(await app.routes.act(act({ type: 'key', key: 'enter' }), app.onScreen)).toEqual({ text: 'ok' });
+    expect(app.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'press_key desktop']);
+  });
+
   it('knows a page field it typed into has the keyboard: the keys that follow go out as they are', async () => {
     const d = desk({ front: true });
     const page: SeenElement = { token: 's1:0', role: 'document web', box: { x: 0, y: 0, w: 800, h: 600 } };

@@ -252,9 +252,13 @@ export class LinuxRoutes {
     if (!px || !o.pt || !at) return undefined;
     const real = async (): Promise<void> => {
       await this.pointer(o, () => this.host.call('click', { ...at, ...click, scope: 'desktop' }));
-      // the keyboard is where the click landed now
+      // the keyboard is where the click landed now: in the field the bot works in, in another one or in a page (it
+      // works there from here on), or on a control beside its field (which gets its click back before the next key)
       const field = this.fields.get(win.key);
-      if (field) this.fields.set(win.key, { ...field, focused: elementAt([field], px) === field });
+      if (!field) return;
+      const on = elementAt([field], px) === field;
+      if (!on && (o.web || isTextField('linux', elementAt(this.seen.get(win.key) ?? [], px)?.role))) this.fields.delete(win.key);
+      else this.fields.set(win.key, { ...field, focused: on });
     };
     const reaches = (): Promise<boolean> => this.host.visibleAt(win.pid, win.windowId, o.pt!).catch(() => false);
     if ((await this.onTop(o, win)) && (await reaches())) {
