@@ -15,25 +15,34 @@ const THREADS_MORE = 10;
 
 const SPRING: Transition = { type: 'spring', stiffness: 520, damping: 42, mass: 0.8 };
 const STILL: Transition = { duration: 0 };
-/** the sidebar's own colour, around a node so the rail stops short of it */
-const MASK = 'var(--ab-coat-solid,var(--ab-bg))';
-const RING = { boxShadow: `0 0 0 2px ${MASK}` };
-
 /**
- * A hairline drops from the bot's avatar (its centre: the row's 8px inset + half the 36px avatar) and the titles line
- * up with the bot's name (54px in). Rows hover inside the line, quieter than the bot row's own fill; the open one has
- * the darker fill.
+ * Plain indented rows: their fill starts 10px before the bot's name (54px in: the row's 8px inset, the 36px avatar,
+ * the 10px gap) so the titles line up with it. Rows hover quieter than the bot row's own fill; the open one has the
+ * darker fill.
  */
-const ROW = 'no-drag ms-1.5 flex h-[30px] w-[calc(100%-6px)] min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-[21px] text-start text-ui leading-normal outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const ROW = 'no-drag flex h-[30px] w-full min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-2.5 text-start text-ui leading-normal outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 
 type RowState = { onScreen: boolean; unread: boolean; waiting: boolean; working: boolean };
 
+/** Where a thread (or, on a closed bot's row, the busiest of its threads) stands, strongest first. */
+export type ThreadMark = 'waiting' | 'working' | 'unread' | null;
+const markOf = (s: Omit<RowState, 'onScreen'>): ThreadMark => (s.waiting ? 'waiting' : s.working ? 'working' : s.unread ? 'unread' : null);
+
+/** A small mark at the end of a row: the attention colour while it waits on you, turning while it works, blue when unread. */
+export function StatusMark({ mark }: { mark: ThreadMark }) {
+  const tr = useT();
+  if (mark === 'working') return <span role="img" aria-label={tr('shared.roster.working')} className="grid size-[11px] shrink-0 place-items-center"><Spinner size={11} className="text-fg-2" /></span>;
+  if (mark === 'waiting') return <span role="img" aria-label={tr('sidebar.needsYou')} className="size-[7px] shrink-0 rounded-full bg-attention" />;
+  if (mark === 'unread') return <span role="img" aria-label={tr('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" />;
+  return null;
+}
+
 /**
- * A bot's threads, opening under its row: the latest activity first, each with when it was last active (its main
- * thread, `mainId`, marked Main instead) and, on the rail beside it, where it stands (working, waiting on you, unread);
- * then "Show more" while there are more. The open thread always shows, however far down it is. Opening it brings the
+ * A bot's threads, opening under its row: the latest activity first, each ending in where it stands (waiting on you,
+ * working, unread) or else when it was last active; its main thread (`mainId`) says Main with a star instead. Then
+ * "Show more" while there are more. The open thread always shows, however far down it is. Opening it brings the
  * bot's whole list in (the snapshot carries 200 threads in all).
  */
 export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefined }) {
@@ -62,8 +71,7 @@ export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefin
       transition={reduced ? STILL : { height: SPRING, opacity: { duration: 0.16 } }}
       className="overflow-hidden"
     >
-      <ul className="relative mt-0.5 mb-2 ms-[26px] flex flex-col" aria-label={tr('nav.botThreads', { name: bot.name })}>
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 start-0 w-px bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" />
+      <ul className="mt-0.5 mb-2 ms-[44px] flex flex-col" aria-label={tr('nav.botThreads', { name: bot.name })}>
         <AnimatePresence>
           {threads.slice(0, visible).map((t, i) => {
             const delay = Math.max(0, Math.min(i - arrivedFrom, 9)) * 0.028;
@@ -79,7 +87,7 @@ export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefin
                 className="relative"
               >
                 <ThreadRow
-                  t={t} botId={bot.id} reduced={reduced} main={t.id === mainId}
+                  t={t} main={t.id === mainId}
                   state={{
                     onScreen: t.id === onScreenId,
                     unread: !!unread[t.id],
@@ -109,42 +117,12 @@ export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefin
 }
 
 /**
- * Where a thread stands, on the rail: a ring at rest, blue when unread, the attention colour while it waits on you,
- * turning while it works. A ring around the open thread's node moves to the next one opened.
- */
-function Node({ state, botId, reduced }: { state: RowState; botId: string; reduced: boolean }) {
-  const tr = useT();
-  return (
-    <span className="pointer-events-none absolute top-1/2 start-[-4px] z-[1] grid size-[9px] -translate-y-1/2 place-items-center">
-      {state.onScreen ? (
-        <motion.span layoutId={`thread-node-${botId}`} transition={reduced ? STILL : SPRING} className="absolute size-[17px] rounded-full border-[1.5px] border-fg" style={{ background: MASK }} />
-      ) : null}
-      {state.working ? (
-        <span role="img" aria-label={tr('shared.roster.working')} className="absolute grid size-[13px] place-items-center rounded-full" style={{ background: MASK }}>
-          <Spinner size={11} className="text-fg-2" />
-        </span>
-      ) : state.waiting ? (
-        <>
-          {reduced ? null : <span className="absolute size-[9px] animate-ping rounded-full bg-attention/50" />}
-          <span role="img" aria-label={tr('sidebar.needsYou')} className="absolute size-[9px] rounded-full bg-attention" style={RING} />
-        </>
-      ) : state.unread ? (
-        <span role="img" aria-label={tr('sidebar.unread')} className="absolute size-[9px] rounded-full bg-unread" style={RING} />
-      ) : state.onScreen ? (
-        <span className="absolute size-[7px] rounded-full bg-fg" />
-      ) : (
-        <span className="absolute size-[7px] rounded-full border border-[color-mix(in_srgb,var(--ab-fg)_26%,transparent)]" style={{ background: MASK }} />
-      )}
-    </span>
-  );
-}
-
-/**
  * A thread under its bot: opens on click; its actions under the pointer and on right-click; Rename edits the title in
- * place. The bot's main thread says Main, with a star, where the others say when they were last active.
+ * place. Its end says Main, with a star, on the bot's main thread; on the others, where it stands, else when it was last
+ * active.
  */
-function ThreadRow({ t, state, botId, reduced, main, renaming, onRename, onRenamed }: {
-  t: Thread; state: RowState; botId: string; reduced: boolean; main: boolean;
+function ThreadRow({ t, state, main, renaming, onRename, onRenamed }: {
+  t: Thread; state: RowState; main: boolean;
   renaming: boolean; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
@@ -163,7 +141,7 @@ function ThreadRow({ t, state, botId, reduced, main, renaming, onRename, onRenam
 
   if (renaming) {
     return (
-      <div className="ms-1.5 flex h-[30px] w-[calc(100%-6px)] items-center ps-[15px]">
+      <div className="flex h-[30px] w-full items-center ps-1">
         <input
           ref={input}
           value={draft}
@@ -188,7 +166,6 @@ function ThreadRow({ t, state, botId, reduced, main, renaming, onRename, onRenam
       className="group/thread relative"
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-thread-actions]')?.click(); }}
     >
-      <Node state={state} botId={botId} reduced={reduced} />
       <button
         type="button"
         aria-current={state.onScreen || undefined}
@@ -207,7 +184,7 @@ function ThreadRow({ t, state, botId, reduced, main, renaming, onRename, onRenam
           {title}
         </span>
         <span className={cn('flex shrink-0 items-center gap-1 text-note transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0', main ? (state.onScreen ? 'text-fg-2' : 'text-muted') : 'tabular-nums text-muted/80')}>
-          {main ? <><Icon icon={Star} size={12} className="[&_path]:fill-current" />{tr('nav.botThreads.main')}</> : timeAgo(threadActiveAt(t))}
+          {main ? <><Icon icon={Star} size={12} className="[&_path]:fill-current" />{tr('nav.botThreads.main')}</> : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">

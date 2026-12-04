@@ -20,7 +20,7 @@ import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../fe
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
-import { BotThreads } from './ThreadList';
+import { BotThreads, StatusMark } from './ThreadList';
 import { loadOpenBots, saveOpenBots } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
@@ -173,7 +173,8 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
 /**
  * A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. Clicking it
  * opens its main thread (its current one, where Telegram and turns that name no thread go); the chevron shows or
- * hides its threads under it. While they show, the open thread's row carries the wash instead of the bot's.
+ * hides its threads under it. While they show, the open thread's row carries the wash instead of the bot's and each
+ * thread its own status; closed, the end of its name line shows the strongest of them (waiting on you, working, unread).
  */
 function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle }: {
   bot: Bot; latest: Thread | undefined; main: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
@@ -203,7 +204,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{bot.name}</span>
             <span className="min-w-1 flex-1" />
-            {unread ? <span role="img" aria-label={t('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
+            {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
             {expanded === undefined ? null : <span aria-hidden className="w-4 shrink-0" />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
