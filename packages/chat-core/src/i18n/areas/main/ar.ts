@@ -902,4 +902,11 @@ export default {
   'messengers.slack.botTokenRefused': 'رفض Slack رمز الروبوت ({error}). ثبّت التطبيق في مساحة العمل مرة أخرى والصق Bot User OAuth Token الخاص به.',
   'messengers.discord.tokenRefused': 'رفض Discord رمز الروبوت. أعد ضبطه في Discord Developer Portal والصق الجديد.',
   'messengers.discord.intent': 'رفض Discord الروبوت لأن Message Content Intent متوقف. فعّله في Discord Developer Portal ضمن Bot، ثم شغّل هذه القناة مجددًا.',
+  'messengers.ask.number': 'ردّ برقم، أو بإجابتك الخاصة.',
+  'messengers.approval.number': 'ردّ برقم، أو بـ allow أو deny.',
+  'messengers.whatsapp.signIn': 'اربط WhatsApp في الإعدادات أولًا.',
+  'messengers.whatsapp.loggedOut': 'سجّل WhatsApp خروج هذا الكمبيوتر. اربطه مجددًا.',
+  'messengers.whatsapp.expired': 'انتهت صلاحية الرمز. حاول مجددًا.',
+  'messengers.whatsapp.phoneRefused': 'لم يعطِ WhatsApp رمزًا لهذا الرقم ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp غير متصل.',
 } satisfies Translation<typeof en>;

@@ -857,4 +857,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack a refusé le jeton du bot ({error}). Réinstallez l\'app dans votre espace de travail et collez son Bot User OAuth Token.',
   'messengers.discord.tokenRefused': 'Discord a refusé le jeton du bot. Réinitialisez-le dans le Discord Developer Portal et collez le nouveau.',
   'messengers.discord.intent': 'Discord a rejeté le bot parce que Message Content Intent est désactivé. Activez-le dans le Discord Developer Portal, sous Bot, puis réactivez ce canal.',
+  'messengers.ask.number': 'Répondez par un numéro ou par votre propre réponse.',
+  'messengers.approval.number': 'Répondez par un numéro, ou par allow ou deny.',
+  'messengers.whatsapp.signIn': 'Associez d\'abord WhatsApp dans les Réglages.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp a déconnecté cet ordinateur. Associez-le à nouveau.',
+  'messengers.whatsapp.expired': 'Le code a expiré. Réessayez.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp n\'a pas donné de code pour ce numéro ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp n\'est pas connecté.',
 } satisfies Translation<typeof en>;

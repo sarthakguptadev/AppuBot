@@ -874,4 +874,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack বট টোকেন প্রত্যাখ্যান করেছে ({error})। অ্যাপটি আপনার ওয়ার্কস্পেসে আবার ইনস্টল করুন এবং তার Bot User OAuth Token পেস্ট করুন।',
   'messengers.discord.tokenRefused': 'Discord বট টোকেন প্রত্যাখ্যান করেছে। Discord Developer Portal-এ এটি রিসেট করুন এবং নতুনটি পেস্ট করুন।',
   'messengers.discord.intent': 'Message Content Intent বন্ধ থাকায় Discord বটকে ফিরিয়ে দিয়েছে। Discord Developer Portal-এ Bot-এর নিচে এটি চালু করুন, তারপর এই চ্যানেল আবার চালু করুন।',
+  'messengers.ask.number': 'একটি নম্বর দিয়ে উত্তর দিন, অথবা নিজের উত্তর লিখুন।',
+  'messengers.approval.number': 'একটি নম্বর দিয়ে উত্তর দিন, অথবা allow বা deny লিখুন।',
+  'messengers.whatsapp.signIn': 'আগে সেটিংসে WhatsApp লিংক করুন।',
+  'messengers.whatsapp.loggedOut': 'WhatsApp এই কম্পিউটারকে সাইন আউট করেছে। আবার লিংক করুন।',
+  'messengers.whatsapp.expired': 'কোডের মেয়াদ শেষ। আবার চেষ্টা করুন।',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp ওই নম্বরের জন্য কোনো কোড দেয়নি ({error})।',
+  'messengers.whatsapp.offline': 'WhatsApp সংযুক্ত নেই।',
 } satisfies Translation<typeof en>;

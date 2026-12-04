@@ -888,4 +888,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack odrzucił token bota ({error}). Zainstaluj aplikację w swoim workspace jeszcze raz i wklej jej Bot User OAuth Token.',
   'messengers.discord.tokenRefused': 'Discord odrzucił token bota. Zresetuj go w Discord Developer Portal i wklej nowy.',
   'messengers.discord.intent': 'Discord odrzucił bota, bo Message Content Intent jest wyłączony. Włącz go w Discord Developer Portal w sekcji Bot, a potem ponownie włącz ten kanał.',
+  'messengers.ask.number': 'Odpowiedz numerem albo własną odpowiedzią.',
+  'messengers.approval.number': 'Odpowiedz numerem albo allow lub deny.',
+  'messengers.whatsapp.signIn': 'Najpierw połącz WhatsApp w Ustawieniach.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp wylogował ten komputer. Połącz go ponownie.',
+  'messengers.whatsapp.expired': 'Kod wygasł. Spróbuj ponownie.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp nie podał kodu dla tego numeru ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp nie jest połączony.',
 } satisfies Translation<typeof en>;

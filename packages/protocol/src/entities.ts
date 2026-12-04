@@ -1051,8 +1051,14 @@ export type Channel = z.infer<typeof ChannelSchema>;
  * The chat services a bot can have accounts on besides Telegram (Telegram keeps `ChannelSchema`, which apps from before
  * read). An app shows only the kinds it knows.
  */
-export const MESSENGER_KINDS = ['slack', 'discord'] as const;
+export const MESSENGER_KINDS = ['slack', 'discord', 'whatsapp'] as const;
 export type MessengerKind = (typeof MESSENGER_KINDS)[number];
+/**
+ * How a bot uses a WhatsApp number: `dedicated`, a number of its own that people message (an allowed list, like Slack);
+ * `personal`, the owner's own number, where it answers only what the owner writes in their own "Message yourself" chat.
+ */
+export const WHATSAPP_MODES = ['dedicated', 'personal'] as const;
+export type WhatsappMode = (typeof WHATSAPP_MODES)[number];
 export const MESSENGER_STATUSES = ['stopped', 'connecting', 'connected', 'needs-sign-in', 'error'] as const;
 export type MessengerStatus = (typeof MESSENGER_STATUSES)[number];
 
@@ -1073,8 +1079,13 @@ export const MessengerSchema = z.object({
   handle: z.string().optional(),
   /** where it is (a Slack workspace) */
   place: z.string().optional(),
-  /** a link that opens the bot there (Slack), or adds it to a server (Discord) */
+  /** a link that opens the bot there (Slack, WhatsApp), or adds it to a server (Discord) */
   link: z.string().optional(),
+  /** WhatsApp: how the number is used (absent: dedicated) */
+  mode: z.enum(WHATSAPP_MODES).optional().catch(undefined),
+  /** WhatsApp sign-in in progress: the QR code's text for the phone to scan, or the code to type on the phone */
+  qr: z.string().optional(),
+  pairingCode: z.string().optional(),
   allowed: z.array(ChannelPersonSchema).default([]),
   pending: z.array(ChannelRequestSchema).default([]),
 });

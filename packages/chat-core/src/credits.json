@@ -154,6 +154,20 @@
     "licenseFile": "RareUI.txt"
   },
   {
+    "kind": "code",
+    "name": "Baileys",
+    "by": "WhiskeySockets",
+    "url": "https://github.com/WhiskeySockets/Baileys",
+    "used": "The WhatsApp client behind the WhatsApp channel.",
+    "files": [
+      "packages/whatsapp/vendor/baileys/"
+    ],
+    "license": "MIT",
+    "holders": [
+      "2026 Rajeh Taher/WhiskeySockets"
+    ]
+  },
+  {
     "kind": "asset",
     "name": "Geist",
     "by": "Vercel",

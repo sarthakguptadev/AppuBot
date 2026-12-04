@@ -876,4 +876,11 @@ export const en = {
   'messengers.slack.botTokenRefused': 'Slack refused the bot token ({error}). Install the app to your workspace again and paste its Bot User OAuth Token.',
   'messengers.discord.tokenRefused': 'Discord refused the bot token. Reset it in the Discord Developer Portal and paste the new one.',
   'messengers.discord.intent': 'Discord turned the bot away because Message Content Intent is off. Turn it on in the Discord Developer Portal under Bot, then switch this channel on again.',
+  'messengers.ask.number': 'Reply with a number, or with your own answer.',
+  'messengers.approval.number': 'Reply with a number, or with allow or deny.',
+  'messengers.whatsapp.signIn': 'Link WhatsApp in Settings first.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp signed this computer out. Link it again.',
+  'messengers.whatsapp.expired': 'The code expired. Try again.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp gave no code for that number ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp isn\'t connected.',
 } as const;

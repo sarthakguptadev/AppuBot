@@ -874,4 +874,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack bot token\'ını reddetti ({error}). Uygulamayı çalışma alanınıza yeniden kurun ve Bot User OAuth Token\'ını yapıştırın.',
   'messengers.discord.tokenRefused': 'Discord bot token\'ını reddetti. Discord Developer Portal\'da sıfırlayın ve yenisini yapıştırın.',
   'messengers.discord.intent': 'Message Content Intent kapalı olduğu için Discord botu geri çevirdi. Discord Developer Portal\'da Bot altından açın, sonra bu kanalı yeniden açın.',
+  'messengers.ask.number': 'Bir numarayla ya da kendi yanıtınla yanıtla.',
+  'messengers.approval.number': 'Bir numarayla ya da allow veya deny ile yanıtla.',
+  'messengers.whatsapp.signIn': 'Önce Ayarlar\'da WhatsApp\'ı bağla.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp bu bilgisayarın oturumunu kapattı. Yeniden bağla.',
+  'messengers.whatsapp.expired': 'Kodun süresi doldu. Yeniden dene.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp bu numara için kod vermedi ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp bağlı değil.',
 } satisfies Translation<typeof en>;

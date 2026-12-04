@@ -1,0 +1,33 @@
+{
+  "name": "@appubot/whatsapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "A WhatsApp linked-device client for the bots' WhatsApp channel: a vendored copy of the MIT client baileys 7.0.1 on our own Signal layer, with nothing GPL or AGPL in it.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cacheable/node-cache": "^1.4.0",
+    "@hapi/boom": "^9.1.3",
+    "@noble/curves": "^2.4.0",
+    "async-mutex": "^0.5.0",
+    "long": "^5.2.0",
+    "lru-cache": "^11.1.0",
+    "p-queue": "^9.0.0",
+    "pino": "^9.6.0",
+    "protobufjs": "^7.5.6",
+    "ws": "^8.13.0"
+  },
+  "devDependencies": {
+    "@noble/hashes": "^2.4.0",
+    "typescript": "^5.9.0"
+  }
+}

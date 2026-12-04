@@ -874,4 +874,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack ने बॉट टोकन अस्वीकार कर दिया ({error})। ऐप को अपने वर्कस्पेस में दोबारा इंस्टॉल करें और उसका Bot User OAuth Token पेस्ट करें।',
   'messengers.discord.tokenRefused': 'Discord ने बॉट टोकन अस्वीकार कर दिया। उसे Discord Developer Portal में रीसेट करें और नया पेस्ट करें।',
   'messengers.discord.intent': 'Message Content Intent बंद होने के कारण Discord ने बॉट को लौटा दिया। उसे Discord Developer Portal में Bot के नीचे चालू करें, फिर इस चैनल को दोबारा चालू करें।',
+  'messengers.ask.number': 'किसी नंबर से जवाब दें, या अपना जवाब लिखें।',
+  'messengers.approval.number': 'किसी नंबर से जवाब दें, या allow या deny लिखें।',
+  'messengers.whatsapp.signIn': 'पहले सेटिंग्स में WhatsApp लिंक करें।',
+  'messengers.whatsapp.loggedOut': 'WhatsApp ने इस कंप्यूटर को साइन आउट कर दिया। इसे फिर से लिंक करें।',
+  'messengers.whatsapp.expired': 'कोड की समय-सीमा खत्म हो गई। फिर से कोशिश करें।',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp ने उस नंबर के लिए कोड नहीं दिया ({error})।',
+  'messengers.whatsapp.offline': 'WhatsApp कनेक्ट नहीं है।',
 } satisfies Translation<typeof en>;

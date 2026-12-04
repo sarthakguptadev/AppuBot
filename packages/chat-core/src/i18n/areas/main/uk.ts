@@ -888,4 +888,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack відхилив токен бота ({error}). Установіть застосунок у свій робочий простір ще раз і вставте його Bot User OAuth Token.',
   'messengers.discord.tokenRefused': 'Discord відхилив токен бота. Скиньте його в Discord Developer Portal і вставте новий.',
   'messengers.discord.intent': 'Discord відхилив бота, бо Message Content Intent вимкнено. Увімкніть його в Discord Developer Portal у розділі Bot, потім знову ввімкніть цей канал.',
+  'messengers.ask.number': 'Відповідайте числом або власною відповіддю.',
+  'messengers.approval.number': 'Відповідайте числом або allow чи deny.',
+  'messengers.whatsapp.signIn': 'Спершу підʼєднайте WhatsApp у Налаштуваннях.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp вийшов з облікового запису на цьому компʼютері. Підʼєднайте його знову.',
+  'messengers.whatsapp.expired': 'Термін дії коду минув. Спробуйте ще раз.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp не дав коду для цього номера ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp не підʼєднано.',
 } satisfies Translation<typeof en>;

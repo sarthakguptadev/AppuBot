@@ -874,4 +874,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack weigerde het bot-token ({error}). Installeer de app opnieuw in je workspace en plak het Bot User OAuth Token ervan.',
   'messengers.discord.tokenRefused': 'Discord weigerde het bot-token. Reset het in het Discord Developer Portal en plak het nieuwe.',
   'messengers.discord.intent': 'Discord wees de bot af omdat Message Content Intent uit staat. Zet het aan in het Discord Developer Portal onder Bot en zet dit kanaal daarna weer aan.',
+  'messengers.ask.number': 'Antwoord met een nummer, of met je eigen antwoord.',
+  'messengers.approval.number': 'Antwoord met een nummer, of met allow of deny.',
+  'messengers.whatsapp.signIn': 'Koppel eerst WhatsApp in Instellingen.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp heeft deze computer afgemeld. Koppel hem opnieuw.',
+  'messengers.whatsapp.expired': 'De code is verlopen. Probeer het opnieuw.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp gaf geen code voor dat nummer ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp is niet verbonden.',
 } satisfies Translation<typeof en>;

@@ -867,4 +867,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack 拒绝了机器人令牌({error})。请把应用重新安装到你的工作区，并粘贴它的 Bot User OAuth Token。',
   'messengers.discord.tokenRefused': 'Discord 拒绝了机器人令牌。请在 Discord Developer Portal 中重置它，然后粘贴新的令牌。',
   'messengers.discord.intent': '由于 Message Content Intent 已关闭，Discord 拒绝了这个机器人。请在 Discord Developer Portal 的 Bot 下把它打开，然后重新开启这个渠道。',
+  'messengers.ask.number': '回复一个数字，或回复你自己的答案。',
+  'messengers.approval.number': '回复一个数字，或回复 allow 或 deny。',
+  'messengers.whatsapp.signIn': '请先在设置中关联 WhatsApp。',
+  'messengers.whatsapp.loggedOut': 'WhatsApp 已让这台电脑退出登录。请重新关联。',
+  'messengers.whatsapp.expired': '代码已过期。请重试。',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp 没有为该号码提供代码（{error}）。',
+  'messengers.whatsapp.offline': 'WhatsApp 未连接。',
 } satisfies Translation<typeof en>;

@@ -62,6 +62,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Settings › Telegram is now Channels. Each bot can have its own Slack app and Discord bot as well as its Telegram bot. Slack opens with the app already filled in from the bot. Messages there go to the bot’s current chat, and replies, approvals and files come back the same way.',
       },
       {
+        id: 'channels-whatsapp',
+        title: 'Talk to your bots on WhatsApp',
+        description: 'Add WhatsApp to a bot in Settings › Channels and link it by scanning a QR code with your phone, or with a code you type on it. Give the bot a number of its own that people can message, or use your own number and talk to the bot in your Message yourself chat. Choices and approvals come as numbered lists: reply with the number.',
+      },
+      {
         id: 'channels-waiting',
         title: 'Let people in from Settings',
         description: 'When someone who isn’t on a bot’s list writes to it on Telegram, Slack or Discord, they wait in Settings › Channels and you get a notification. Let them in, or turn them away, with one click.',

@@ -867,4 +867,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slackがボットトークンを拒否しました({error})。アプリをワークスペースに再インストールし、Bot User OAuth Tokenを貼り付けてください。',
   'messengers.discord.tokenRefused': 'Discordがボットトークンを拒否しました。Discord Developer Portalでリセットして、新しいトークンを貼り付けてください。',
   'messengers.discord.intent': 'Message Content Intentがオフのため、Discordがボットを拒否しました。Discord Developer PortalのBotでオンにしてから、このチャンネルをもう一度オンにしてください。',
+  'messengers.ask.number': '番号か、ご自身の回答で返信してください。',
+  'messengers.approval.number': '番号か、allowまたはdenyで返信してください。',
+  'messengers.whatsapp.signIn': '先に設定でWhatsAppをリンクしてください。',
+  'messengers.whatsapp.loggedOut': 'WhatsAppがこのコンピュータをログアウトしました。もう一度リンクしてください。',
+  'messengers.whatsapp.expired': 'コードの有効期限が切れました。もう一度お試しください。',
+  'messengers.whatsapp.phoneRefused': 'WhatsAppがその番号のコードを出しませんでした（{error}）。',
+  'messengers.whatsapp.offline': 'WhatsAppに接続されていません。',
 } satisfies Translation<typeof en>;

@@ -867,4 +867,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack từ chối token của bot ({error}). Hãy cài lại ứng dụng vào workspace của bạn và dán Bot User OAuth Token của nó.',
   'messengers.discord.tokenRefused': 'Discord từ chối token của bot. Hãy đặt lại token trong Discord Developer Portal và dán token mới.',
   'messengers.discord.intent': 'Discord từ chối bot vì Message Content Intent đang tắt. Hãy bật nó trong Discord Developer Portal, mục Bot, rồi bật lại kênh này.',
+  'messengers.ask.number': 'Trả lời bằng một số, hoặc bằng câu trả lời của bạn.',
+  'messengers.approval.number': 'Trả lời bằng một số, hoặc bằng allow hoặc deny.',
+  'messengers.whatsapp.signIn': 'Hãy liên kết WhatsApp trong Cài đặt trước.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp đã đăng xuất máy tính này. Hãy liên kết lại.',
+  'messengers.whatsapp.expired': 'Mã đã hết hạn. Hãy thử lại.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp không cấp mã cho số đó ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp chưa kết nối.',
 } satisfies Translation<typeof en>;

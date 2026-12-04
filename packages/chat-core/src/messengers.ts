@@ -1,13 +1,15 @@
 /**
- * What Slack and Discord need from a bot's reply: Slack's own markup ("mrkdwn"), messages cut to each service's
- * length with code blocks closed and reopened across the cut, and the links that set a bot up there (Slack's
- * create-an-app page filled in from a manifest, Discord's add-to-a-server page).
+ * What Slack, Discord and WhatsApp need from a bot's reply: Slack's own markup ("mrkdwn") and WhatsApp's, messages cut
+ * to each service's length with code blocks closed and reopened across the cut, and the links that set a bot up there
+ * (Slack's create-an-app page filled in from a manifest, Discord's add-to-a-server page).
  */
 
 /** Slack shows long messages folded; this keeps each part readable. */
 export const SLACK_CHUNK = 3500;
 /** Discord's limit is 2,000 characters per message. */
 export const DISCORD_CHUNK = 1900;
+/** WhatsApp folds long messages behind "Read more"; this keeps each part readable. */
+export const WHATSAPP_CHUNK = 4000;
 
 export const SLACK_BOT_TOKEN = /^xoxb-[A-Za-z0-9-]{20,}$/;
 export const SLACK_APP_TOKEN = /^xapp-[A-Za-z0-9-]{20,}$/;
@@ -152,6 +154,49 @@ export function slackChunks(md: string, max = SLACK_CHUNK): string[] {
 /** The whole reply as Slack mrkdwn (button cards, a question's text). */
 export function slackMrkdwn(md: string): string {
   return slackChunks(md, Number.MAX_SAFE_INTEGER).join('\n');
+}
+
+/** Inline Markdown on one line → WhatsApp's markup: *bold*, _italic_, ~strike~ and code; links as text and address. */
+export function whatsappInline(src: string): string {
+  const held: string[] = [];
+  const hold = (s: string): string => `\u0000${held.push(s) - 1}\u0000`;
+  let s = src
+    .replace(/(`+)([^`\n]|[^`\n][\s\S]*?[^`\n])\1(?!`)/g, (_, _t, code: string) => hold(`\`${code.trim() || code}\``))
+    .replace(/!?\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, (all, text: string, url: string) => {
+      const label = stripMarks(text);
+      if (!/^(https?:|mailto:)/i.test(url)) return hold(label || all);
+      return hold(!label || label === url ? url : `${label} (${url})`);
+    })
+    .replace(/<((?:https?|mailto):[^>\s]+)>/g, (_, url: string) => hold(url));
+  s = s
+    .replace(/\*\*\*(?=\S)([^*\n]*?\S)\*\*\*/g, '\u0001_$1_\u0001')
+    .replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '\u0001$1\u0001')
+    .replace(/(^|[^\w])__(?=\S)([^\n]*?\S)__(?!\w)/g, '$1\u0001$2\u0001')
+    .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1_$2_')
+    .replace(/~~(?=\S)([^\n]*?\S)~~/g, '~$1~')
+    .replace(/\u0001/g, '*');
+  for (let i = 0; i < 4 && s.includes('\u0000'); i++) s = s.replace(/\u0000(\d+)\u0000/g, (_, n: string) => held[Number(n)] ?? '');
+  return s;
+}
+
+function whatsappLine(line: string): string {
+  const h = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
+  if (h) return `*${whatsappInline(h[1]!).replace(/^\*(.*)\*$/, '$1')}*`;
+  if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) return '──────────';
+  const q = /^\s{0,3}>\s?(.*)$/.exec(line);
+  if (q) return `> ${whatsappInline(q[1]!)}`;
+  const li = /^(\s*)[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
+  if (li) {
+    const indent = '    '.repeat(Math.floor(li[1]!.replace(/\t/g, '  ').length / 2));
+    const mark = li[2] === undefined ? '•' : li[2] === ' ' ? '☐' : '☑';
+    return `${indent}${mark} ${whatsappInline(li[3]!)}`;
+  }
+  return whatsappInline(line.replace(/\s+$/, ''));
+}
+
+/** The reply as WhatsApp messages in its markup, each at most max characters. */
+export function whatsappChunks(md: string, max = WHATSAPP_CHUNK): string[] {
+  return pack(lines(md, whatsappLine, () => OPEN, (s) => s), max);
 }
 
 /** The reply as Discord messages (Discord reads Markdown itself; tables become code blocks), each at most \`max\`. */

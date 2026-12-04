@@ -23,7 +23,7 @@ const ortWasm = (): Plugin => ({
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm()],
+    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@appubot/whatsapp', '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm()],
     resolve: { alias: { '@main': resolve('src/main') } },
     // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js);
     // memoryWorker: the thread that runs the memory search model (core/services/memoryEmbedder.ts)

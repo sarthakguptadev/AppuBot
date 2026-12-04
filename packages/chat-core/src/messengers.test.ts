@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discordChunks, discordInviteUrl, slackChunks, slackCreateAppUrl, slackInline, slackManifest } from './messengers';
+import { discordChunks, discordInviteUrl, slackChunks, slackCreateAppUrl, slackInline, slackManifest, whatsappChunks, whatsappInline } from './messengers';
 
 const F = '```';
 
@@ -18,6 +18,26 @@ describe('slack mrkdwn', () => {
 
   it('keeps code blocks as they are, without the language', () => {
     expect(slackChunks([F + 'js', 'if (a < b) **x**', F].join('\n'))).toEqual([[F, 'if (a &lt; b) **x**', F].join('\n')]);
+  });
+});
+
+describe('whatsapp markup', () => {
+  it('turns Markdown into WhatsApp markup', () => {
+    expect(whatsappInline('**bold**, *it*, _it_, ~~gone~~ and ***both***')).toBe('*bold*, _it_, _it_, ~gone~ and *_both_*');
+    expect(whatsappInline('see [the doc](https://a.b/c) or <https://c.d> or [https://e.f](https://e.f)')).toBe('see the doc (https://a.b/c) or https://c.d or https://e.f');
+    expect(whatsappInline('`a **b**` & <tag>')).toBe('`a **b**` & <tag>');
+    expect(whatsappInline('[bad](javascript:alert)')).toBe('bad');
+  });
+
+  it('turns headings bold, lists into bullets, tables and code into monospace blocks', () => {
+    const md = ['## Plan', '- one', '- [ ] two', '', '| a | b |', '|---|---|', '| 1 | 2 |', '> note', F + 'py', 'print(**x**)', F].join('\n');
+    expect(whatsappChunks(md)).toEqual([['*Plan*', '• one', '☐ two', '', F, 'a  b', '─  ─', '1  2', F, '> note', F, 'print(**x**)', F].join('\n')]);
+  });
+
+  it('cuts long replies into parts of at most the limit', () => {
+    const parts = whatsappChunks('word '.repeat(3000));
+    expect(parts.length).toBeGreaterThan(3);
+    expect(parts.every((p) => p.length <= 4000)).toBe(true);
   });
 });
 

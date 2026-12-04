@@ -1,13 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, ExternalLink, Plus, X } from '../../../components/ui/icons';
-import type { Bot, Channel, ChannelPerson, ChannelRequest, MethodParams, Messenger, MessengerKind } from '@appubot/protocol';
+import type { Bot, Channel, ChannelPerson, ChannelRequest, MethodParams, Messenger, MessengerKind, WhatsappMode } from '@appubot/protocol';
 import { DISCORD_DEVELOPER_URL, slackCreateAppUrl, timeAgo } from '@appubot/chat-core';
-import { Badge, Button, Icon, Input, Menu, StatusDot, Switch, cn } from '../../../components/ui';
+import { Badge, Button, Icon, Input, Menu, SettingsSegmented, Spinner, StatusDot, Switch, cn } from '../../../components/ui';
 import { call, confirm } from '../../../lib/actions';
 import { native } from '../../../lib/native';
 import { byId, setState, upsertBy, useStore } from '../../../lib/store';
 import { optimisticCall } from '../../../lib/optimistic';
-import { DiscordMark, SlackMark, TelegramMark } from '../brandLogos';
+import { DiscordMark, SlackMark, TelegramMark, WhatsAppMark } from '../brandLogos';
 import { GuideStep } from '../TailscaleGuide';
 import { settingAnchorId } from '../nav';
 import { t, useT } from '../../../lib/i18n';
@@ -15,15 +15,15 @@ import { Trans } from '../../../lib/Trans';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
 
 /*
- * Settings › Channels: every bot's own accounts on the chat services (Telegram, Slack, Discord). Each bot is a group
+ * Settings › Channels: every bot's own accounts on the chat services (Telegram, Slack, Discord, WhatsApp). Each bot is a group
  * (its name over a card, "Add channel" beside it, as Devices has "Pair a phone"), each channel a row like a paired
  * device: the service's tile with a dot for connected, its handle, a fold and the switch. Unfolded, the channel's setup,
  * the people waiting and the people it answers sit under the row, in line with its title.
  */
 
 type Kind = 'telegram' | MessengerKind;
-const NAMES: Record<Kind, string> = { telegram: 'Telegram', slack: 'Slack', discord: 'Discord' };
-const KINDS: Kind[] = ['telegram', 'slack', 'discord'];
+const NAMES: Record<Kind, string> = { telegram: 'Telegram', slack: 'Slack', discord: 'Discord', whatsapp: 'WhatsApp' };
+const KINDS: Kind[] = ['telegram', 'slack', 'discord', 'whatsapp'];
 /** a saved token never shows, so its field only says one is there */
 const SAVED = '••••••••••••';
 /** a channel's unfolded part starts under its title: the row's 13px, the 36px tile and the 12px gap */
@@ -33,6 +33,7 @@ const FIELD = 'h-8 font-mono text-copy';
 function Mark({ kind, size = 36, bare }: { kind: Kind; size?: number; bare?: boolean }) {
   if (kind === 'slack') return <SlackMark size={size} bare={bare} />;
   if (kind === 'discord') return <DiscordMark size={size} bare={bare} />;
+  if (kind === 'whatsapp') return <WhatsAppMark size={size} bare={bare} />;
   return <TelegramMark size={size} bare={bare} />;
 }
 
@@ -98,13 +99,15 @@ function Requests({ pending, onAnswer }: { pending: ChannelRequest[]; onAnswer: 
   );
 }
 
-/** Who the bot answers there: chips with a remove button, and a field to add someone by their id. */
-function Allowed({ people, placeholder, anchor, onChange }: { people: ChannelPerson[]; placeholder: string; anchor?: string; onChange: (next: ChannelPerson[]) => Promise<unknown> }) {
+/** Who the bot answers there: chips with a remove button, and a field to add someone by their id (`toId` reads what was typed). */
+function Allowed({ people, placeholder, anchor, onChange, toId = (s) => s.trim().replace(/^@/, ''), label = (u) => u.name ?? u.id }: {
+  people: ChannelPerson[]; placeholder: string; anchor?: string; onChange: (next: ChannelPerson[]) => Promise<unknown>; toId?: (typed: string) => string; label?: (u: ChannelPerson) => string;
+}) {
   const t = useT();
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const add = async () => {
-    const id = draft.trim().replace(/^@/, '');
+    const id = toId(draft);
     if (!id || people.some((p) => p.id === id)) { setDraft(''); return; }
     setBusy(true);
     const ok = await onChange([...people, { id }]);
@@ -118,10 +121,10 @@ function Allowed({ people, placeholder, anchor, onChange }: { people: ChannelPer
         <div className="flex flex-wrap gap-1.5">
           {people.map((u) => (
             <span key={u.id} title={u.name ? u.id : undefined} className="ab-pill squircle inline-flex h-7 items-center gap-1 rounded-control-sm bg-surface-2 pe-1 ps-2.5 text-ui text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
-              {u.name ?? u.id}
+              {label(u)}
               <button
                 type="button"
-                aria-label={t('prefs.channels.removeUser', { user: u.name ?? u.id })}
+                aria-label={t('prefs.channels.removeUser', { user: label(u) })}
                 className="ab-pill squircle flex size-5 items-center justify-center rounded-[5px] text-muted outline-none hover:bg-[var(--st-hover)] hover:text-fg focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)]"
                 onClick={() => void onChange(people.filter((x) => x.id !== u.id))}
               >
@@ -384,6 +387,147 @@ function MessengerChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; 
   );
 }
 
+/* ---------------------------------------------------------------- WhatsApp */
+
+/** a WhatsApp person's id is their number's digits when known (else WhatsApp's own id for them) */
+const whatsappId = (typed: string) => typed.replace(/\D/g, '');
+const whatsappLabel = (u: ChannelPerson) => u.name ?? (/^\d+$/.test(u.id) ? `+${u.id}` : u.id);
+
+/** The code for the phone to scan, drawn as a QR code on white so phones read it in either theme. */
+function WhatsappQr({ text }: { text?: string }) {
+  const t = useT();
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    if (!text) { setSrc(null); return; }
+    let alive = true;
+    import('qrcode')
+      .then(({ default: QRCode }) => QRCode.toDataURL(text, { margin: 1, width: 400, color: { dark: '#1f1f1f', light: '#ffffff' } }))
+      .then((url) => { if (alive) setSrc(url); })
+      .catch(() => { if (alive) setSrc(null); });
+    return () => { alive = false; };
+  }, [text]);
+  return (
+    <div className={cn(QR_TILE, 'bg-white')}>
+      {src ? <img src={src} alt={t('prefs.channels.whatsapp.qrAlt')} width={148} height={148} className="size-[148px]" draggable={false} /> : <Spinner size={20} className="text-[#999]" />}
+    </div>
+  );
+}
+
+const QR_TILE = 'squircle flex size-[164px] shrink-0 items-center justify-center rounded-[14px] p-2 shadow-[inset_0_0_0_.5px_var(--ab-hairline)]';
+
+function WhatsappChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; open: boolean; onToggle: () => void }) {
+  const t = useT();
+  const bodyId = `channel-${m.id}`;
+  const mode: WhatsappMode = m.mode ?? 'dedicated';
+  const [byPhone, setByPhone] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const signingIn = !m.signedIn && (!!m.qr || !!m.pairingCode || m.status === 'connecting');
+  const asked = useRef(false);
+
+  const signIn = async (next: { phone?: string } = {}, nextMode = mode) => {
+    setBusy(true);
+    await configureMessenger({ id: m.id, mode: nextMode, signIn: next });
+    setBusy(false);
+  };
+
+  // opening a channel that isn't linked shows its QR code at once
+  useEffect(() => {
+    if (!open || m.signedIn || byPhone || signingIn || m.error || asked.current) return;
+    asked.current = true;
+    void signIn();
+  }, [open, m.signedIn, byPhone, signingIn, m.error]);
+
+  const setMode = (next: WhatsappMode) => {
+    if (next === mode) return;
+    // a sign-in under way carries on with the new mode
+    if (!m.signedIn && signingIn) void signIn(byPhone && phone ? { phone } : {}, next);
+    else void configureMessenger({ id: m.id, mode: next });
+  };
+
+  const remove = () =>
+    confirm({
+      title: m.handle ? t('prefs.channels.disconnect.handle', { handle: m.handle }) : t('prefs.channels.disconnect.from', { name: bot.name, service: 'WhatsApp' }),
+      body: t('prefs.channels.disconnect.body'),
+      confirmLabel: t('prefs.channels.disconnect'),
+      danger: true,
+      onConfirm: async () => {
+        const res = await call('messengers.remove', { id: m.id }, { errorTitle: t('prefs.channels.removeFailed') });
+        if (res) setState((s) => ({ messengers: s.messengers.filter((x) => x.id !== m.id) }));
+      },
+    });
+
+  const answer = async (userId: string, allow: boolean) => {
+    const res = await call('messengers.answer', { id: m.id, userId, allow }, { errorTitle: t('prefs.channels.updateFailed') });
+    if (res) setState((s) => ({ messengers: upsertBy(s.messengers, res, byId) }));
+  };
+
+  const other = byPhone
+    ? <Button size="sm" variant="secondary" onClick={() => { setByPhone(false); void signIn(); }}>{t('prefs.channels.whatsapp.useQr')}</Button>
+    : <Button size="sm" variant="secondary" onClick={() => setByPhone(true)}>{t('prefs.channels.whatsapp.usePhone')}</Button>;
+
+  const setup = byPhone ? (
+    <section className="flex flex-col items-start gap-2.5">
+      <h3 className={SETTINGS_ROW_TITLE}>{m.pairingCode ? t('prefs.channels.whatsapp.enterCode') : t('prefs.channels.whatsapp.phone')}</h3>
+      {m.pairingCode ? (
+        <span className="selectable squircle rounded-control-sm bg-surface-2 px-3 py-1.5 font-mono text-[18px] tracking-[0.12em] text-fg shadow-[inset_0_0_0_.5px_var(--ab-hairline)]">
+          {m.pairingCode.length === 8 ? `${m.pairingCode.slice(0, 4)}-${m.pairingCode.slice(4)}` : m.pairingCode}
+        </span>
+      ) : (
+        <form className="flex w-full items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (whatsappId(phone).length >= 7) void signIn({ phone: whatsappId(phone) }); }}>
+          <Input value={phone} onChange={(e) => setPhone(e.target.value)} type="tel" inputMode="tel" autoComplete="tel" placeholder="+91 98765 43210" aria-label={t('prefs.channels.whatsapp.phone')} className="h-8 max-w-60 font-mono text-copy" autoFocus />
+          <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={whatsappId(phone).length < 7}>{t('prefs.channels.whatsapp.getCode')}</Button>
+        </form>
+      )}
+      {other}
+    </section>
+  ) : (
+    <div className="flex items-center gap-5">
+      {m.error && !m.qr ? (
+        <div className={cn(QR_TILE, 'bg-surface-2')}>
+          <Button size="sm" variant="secondary" loading={busy} onClick={() => void signIn()}>{t('prefs.channels.whatsapp.tryAgain')}</Button>
+        </div>
+      ) : <WhatsappQr text={m.qr} />}
+      <div className="flex min-w-0 flex-col items-start gap-2.5">
+        <h3 className={SETTINGS_ROW_TITLE}>{t('prefs.channels.whatsapp.scan')}</h3>
+        {other}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <ChannelHeader
+        kind="whatsapp" sub={m.handle} bodyId={bodyId} open={open} onToggle={onToggle}
+        error={m.error && (m.status === 'error' || m.status === 'needs-sign-in') ? m.error : undefined}
+        live={m.signedIn ? m.status === 'connected' : undefined}
+        badge={signingIn ? null : <MessengerBadge m={m} />} waiting={open || mode === 'personal' ? 0 : m.pending.length}
+        switchProps={{ label: t('prefs.channels.answerOn', { name: bot.name, service: 'WhatsApp' }), checked: m.enabled && m.signedIn, disabled: !m.signedIn, onChange: (enabled) => void configureMessenger({ id: m.id, enabled }) }}
+      />
+      {open ? (
+        <div id={bodyId} className={BODY}>
+          <p className="text-copy leading-5 text-warning">{t('prefs.channels.whatsapp.unofficial')}</p>
+          <div className="flex items-center gap-3">
+            <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1')}>{t('prefs.channels.whatsapp.number')}</h3>
+            <SettingsSegmented
+              label={t('prefs.channels.whatsapp.number')} value={mode} onChange={setMode}
+              options={[{ value: 'dedicated', label: t('prefs.channels.whatsapp.dedicated') }, { value: 'personal', label: t('prefs.channels.whatsapp.personal') }]}
+            />
+          </div>
+          {m.signedIn ? null : setup}
+          {m.signedIn && mode === 'dedicated' ? (
+            <>
+              <Requests pending={m.pending} onAnswer={answer} />
+              <Allowed people={m.allowed} placeholder={t('prefs.channels.whatsapp.phone')} toId={whatsappId} label={whatsappLabel} onChange={(allowed) => configureMessenger({ id: m.id, allowed })} />
+            </>
+          ) : null}
+          <Footer link={m.signedIn && m.link ? { label: t('prefs.channels.whatsapp.openChat'), url: m.link } : undefined} onRemove={remove} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /* --------------------------------------------------------------- the page */
 
 /** One bot: its name over a card of its channels, "Add channel" beside the name for the services it isn't on yet. */
@@ -419,7 +563,9 @@ function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
       {telegram || messengers.length ? (
         <SettingsCard>
           {telegram ? <TelegramChannel bot={bot} channel={telegram} first={first} open={open.has(telegram.id)} onToggle={() => toggle(telegram.id)} /> : null}
-          {messengers.map((m) => <MessengerChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />)}
+          {messengers.map((m) => (m.kind === 'whatsapp'
+            ? <WhatsappChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />
+            : <MessengerChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />))}
         </SettingsCard>
       ) : (
         <SettingsEmptyState className="py-6">{t('prefs.channels.none')}</SettingsEmptyState>

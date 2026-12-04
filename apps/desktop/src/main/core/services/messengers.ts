@@ -1,17 +1,19 @@
 /**
- * The bots' Slack and Discord accounts (Telegram has its own, \`channels.ts\`). Each is one service's sign-in for one bot,
- * kept in messengers.json (owner-only: it holds tokens), and connects out to the service over a websocket (Slack's
- * Socket Mode, Discord's gateway), so it works on a computer with no public address, a laptop or a cloud computer.
+ * The bots' Slack, Discord and WhatsApp accounts (Telegram has its own, \`channels.ts\`). Each is one service's sign-in for
+ * one bot, kept in messengers.json (owner-only: it holds tokens; WhatsApp's sign-in is its own owner-only folder), and
+ * connects out to the service over a websocket (Slack's Socket Mode, Discord's gateway, WhatsApp's linked-device
+ * connection), so it works on a computer with no public address, a laptop or a cloud computer.
  *
- * A service is a \`MessengerTransport\` (\`slackClient.ts\`, \`discordClient.ts\`): it signs in, keeps its socket up,
+ * A service is a \`MessengerTransport\` (\`slackClient.ts\`, \`discordClient.ts\`, \`whatsappClient.ts\`): it signs in, keeps its socket up,
  * hands over what people write and the buttons they press, and sends what the bot says. Everything else is here and
  * the same for every service: only people on the allowed list are heard (anyone else waits in \`pending\` until the
  * owner lets them in, and is told so); a message goes to the bot's current chat (\`threads.chatFor\`), like a message
  * from the app or Telegram, and only the turns a service started answer there; questions and approvals go there as
  * buttons; files come in and go out.
  */
-import { readFile } from 'node:fs/promises';
-import { MessengerSchema, newId, type ChannelPerson, type FileAttachment, type Messenger, type MessengerKind, type MethodParams, type Part, type QuestionForm } from '@appubot/protocol';
+import { readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { MessengerSchema, newId, type ChannelPerson, type FileAttachment, type Messenger, type MessengerKind, type MethodParams, type Part, type QuestionForm, type WhatsappMode } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { StoredMessenger } from '../store';
 import { errMsg, RpcError } from '../util';
@@ -19,6 +21,7 @@ import { machineParams, t } from '../i18n';
 import type { TurnCompleted } from './chat';
 import { DiscordClient } from './discordClient';
 import { SlackClient } from './slackClient';
+import { WhatsappClient, whatsappSignedIn } from './whatsappClient';
 
 /** Where a turn answers: a conversation, a Slack thread in it, and the message it answers. */
 export interface Place { conv: string; thread?: string; replyTo?: string }
@@ -26,7 +29,8 @@ export interface Place { conv: string; thread?: string; replyTo?: string }
 /** A file someone sent, fetched only when it goes to the bot. */
 export interface RemoteFile { name: string; mime?: string; size?: number; fetch(): Promise<Uint8Array> }
 
-export interface Inbound { place: Place; user: ChannelPerson; text: string; files: RemoteFile[] }
+/** \`owner\`: the account's owner themselves (WhatsApp on their own number), always heard */
+export interface Inbound { place: Place; user: ChannelPerson; text: string; files: RemoteFile[]; owner?: boolean }
 
 export interface Button { label: string; data: string; style?: 'primary' | 'danger' }
 
@@ -46,6 +50,8 @@ export interface TransportEvents {
   message(m: Inbound): void;
   button(b: { place: Place; user: ChannelPerson; data: string; ref: string }): void;
   log(msg: string): void;
+  /** a sign-in in progress has a code to show (WhatsApp: a QR code to scan, or a code to type on the phone) */
+  signIn?(s: { qr?: string; pairingCode?: string }): void;
 }
 
 export interface TransportDeps { fetch: typeof fetch; events: TransportEvents }
@@ -66,14 +72,22 @@ export interface MessengerTransport {
   openDm(userId: string): Promise<string>;
   /** the largest file the service takes from a bot */
   readonly uploadMax: number;
+  /** choices go out as numbered lines answered with the number, not buttons */
+  readonly numbered?: boolean;
+  /** what it knows of itself now (after a sign-in finishes) */
+  face?(): MessengerFace;
 }
 
-export type TransportFactory = (tokens: Record<string, string>, deps: TransportDeps) => MessengerTransport;
+/** What a transport is made with besides tokens: where its own sign-in lives, how it's used, a sign-in to start. */
+export interface TransportOptions { dir: string; mode?: WhatsappMode; signIn?: { phone?: string } }
+
+export type TransportFactory = (tokens: Record<string, string>, deps: TransportDeps, opts: TransportOptions) => MessengerTransport;
 
 /** each service's name, as the app shows it */
-export const MESSENGER_NAMES: Record<MessengerKind, string> = { slack: 'Slack', discord: 'Discord' };
-/** the tokens each service needs before it can connect */
-const NEEDS: Record<MessengerKind, string[]> = { slack: ['bot', 'app'], discord: ['bot'] };
+export const MESSENGER_NAMES: Record<MessengerKind, string> = { slack: 'Slack', discord: 'Discord', whatsapp: 'WhatsApp' };
+/** the tokens each service needs before it can connect (WhatsApp has none: it is signed in when its folder says so) */
+const NEEDS: Record<MessengerKind, string[]> = { slack: ['bot', 'app'], discord: ['bot'], whatsapp: [] };
+const ID_PREFIX: Record<MessengerKind, string> = { slack: 'sl', discord: 'dc', whatsapp: 'wa' };
 /** at most this many people wait to be let in; the oldest go first */
 const PENDING_MAX = 20;
 /** the waits between a connection lost for a passing reason and the next try (then every last one) */
@@ -84,9 +98,10 @@ interface Turn { runnerId: string; place: Place; threadId: string; sentFiles?: S
 
 export class MessengersService {
   /** each service's client (tests put fakes here) */
-  transports: Record<MessengerKind, TransportFactory> = {
+  transports: Partial<Record<MessengerKind, TransportFactory>> = {
     slack: (tokens, deps) => new SlackClient({ bot: tokens.bot ?? '', app: tokens.app ?? '' }, deps),
     discord: (tokens, deps) => new DiscordClient(tokens.bot ?? '', deps),
+    whatsapp: (_tokens, deps, o) => new WhatsappClient({ dir: o.dir, mode: o.mode ?? 'dedicated', ...(o.signIn ? { signIn: o.signIn } : {}) }, deps),
   };
   retryDelays = MESSENGER_RETRY_MS;
   private live = new Map<string, { tr: MessengerTransport; gen: number }>();
@@ -125,11 +140,17 @@ export class MessengersService {
   stored(id: string): StoredMessenger | undefined { return this.all().find((m) => m.id === id); }
 
   private wire(m: StoredMessenger): Messenger {
-    const { tokens, ...rest } = m;
-    return MessengerSchema.parse({ ...rest, signedIn: this.signedIn(m) });
+    const { tokens, qr, pairingCode, ...rest } = m;
+    // a sign-in's code is good only while its connection is up
+    const live = this.live.has(m.id);
+    return MessengerSchema.parse({ ...rest, signedIn: this.signedIn(m), ...(live && qr ? { qr } : {}), ...(live && pairingCode ? { pairingCode } : {}) });
   }
 
+  /** where an account keeps a sign-in of its own (WhatsApp's) */
+  private authDir(id: string): string { return join(this.ctx.store.dataDir, 'whatsapp', id); }
+
   private signedIn(m: StoredMessenger): boolean {
+    if (m.kind === 'whatsapp') return whatsappSignedIn(this.authDir(m.id));
     const need = NEEDS[m.kind as MessengerKind] ?? [];
     return need.length > 0 && need.every((k) => !!m.tokens?.[k]);
   }
@@ -154,7 +175,7 @@ export class MessengersService {
   add(p: MethodParams<'messengers.add'>): Messenger {
     this.ctx.s.bots.require(p.botId);
     if (this.all().some((m) => m.kind === p.kind && m.botId === p.botId)) throw new RpcError('conflict', t('main.messengers.already', { service: MESSENGER_NAMES[p.kind] }));
-    const m: StoredMessenger = { id: newId(p.kind === 'slack' ? 'sl' : 'dc'), kind: p.kind, botId: p.botId, enabled: false, status: 'needs-sign-in', allowed: [], pending: [] };
+    const m: StoredMessenger = { id: newId(ID_PREFIX[p.kind]), kind: p.kind, botId: p.botId, enabled: false, status: 'needs-sign-in', allowed: [], pending: [], ...(p.kind === 'whatsapp' ? { mode: 'dedicated' as const } : {}) };
     this.ctx.store.messengers.update((l) => [...l, m]);
     const out = this.wire(m);
     this.ctx.bus.emit('messenger.updated', out);
@@ -178,19 +199,25 @@ export class MessengersService {
       if (p.enabled === undefined && Object.values(p.tokens).some((v) => v.trim())) patch.enabled = true;
     }
     if (p.enabled !== undefined) patch.enabled = p.enabled;
+    if (p.mode !== undefined && prev.kind === 'whatsapp') patch.mode = p.mode;
+    const signIn = prev.kind === 'whatsapp' ? p.signIn : undefined;
+    // signing in is for connecting, like saving tokens
+    if (signIn) Object.assign(patch, { enabled: true, qr: undefined, pairingCode: undefined, error: undefined });
     if (p.allowed !== undefined) {
       const seen = new Set<string>();
       patch.allowed = p.allowed.filter((x) => !seen.has(x.id) && seen.add(x.id));
       patch.pending = prev.pending.filter((r) => !seen.has(r.id));
     }
     this.save(p.id, patch);
-    if (p.tokens || p.enabled !== undefined) await this.restart(p.id);
+    if (signIn) await this.restart(p.id, false, signIn);
+    else if (p.tokens || p.enabled !== undefined || patch.mode !== undefined) await this.restart(p.id);
     return this.wire(this.require(p.id));
   }
 
   async remove(id: string): Promise<{ ok: true }> {
-    this.require(id);
+    const m = this.require(id);
     await this.disconnect(id);
+    if (m.kind === 'whatsapp') await rm(this.authDir(id), { recursive: true, force: true });
     this.ctx.store.messengers.update((l) => l.filter((m) => m.id !== id));
     this.ctx.bus.emit('messenger.removed', { id });
     return { ok: true };
@@ -252,31 +279,37 @@ export class MessengersService {
       await l.tr.stop().catch(() => undefined);
     }
     const m = this.stored(id);
-    if (markStopped && m) this.save(id, { status: this.signedIn(m) ? 'stopped' : 'needs-sign-in', error: undefined });
+    if (markStopped && m) this.save(id, { status: this.signedIn(m) ? 'stopped' : 'needs-sign-in', error: undefined, qr: undefined, pairingCode: undefined });
   }
 
-  /** (re)connects one account as it is set now: on and signed in, or not at all */
-  private async restart(id: string, retry = false): Promise<void> {
+  /** (re)connects one account as it is set now: on and signed in (or signing in), or not at all */
+  private async restart(id: string, retry = false, signIn?: { phone?: string }): Promise<void> {
     await this.disconnect(id, false);
     const m = this.stored(id);
     if (!m) return;
-    if (!this.signedIn(m)) { this.save(id, { status: 'needs-sign-in', error: undefined }); return; }
+    if (!this.signedIn(m) && !signIn) { this.save(id, { status: 'needs-sign-in', error: undefined }); return; }
     if (!m.enabled || this.paused()) { this.save(id, { status: 'stopped', error: undefined }); return; }
     if (!retry) this.retries.delete(id);
     const factory = this.transports[m.kind as MessengerKind];
     if (!factory) return;
     const gen = ++this.gen;
     const mine = () => this.live.get(id)?.gen === gen;
-    const tr = factory({ ...m.tokens }, {
+    const tr: MessengerTransport = factory({ ...m.tokens }, {
       fetch: this.ctx.deps.fetch ?? fetch,
       events: {
-        status: (s) => { if (mine()) { this.save(id, { status: s, error: undefined }); if (s === 'connected') this.retries.delete(id); } },
+        status: (s) => {
+          if (!mine()) return;
+          // a sign-in that just finished: its code goes, and what the account is called comes
+          this.save(id, { status: s, error: undefined, ...(s === 'connected' ? { qr: undefined, pairingCode: undefined, ...tr.face?.() } : {}) });
+          if (s === 'connected') this.retries.delete(id);
+        },
+        signIn: (c) => { if (mine()) this.save(id, { qr: c.qr, pairingCode: c.pairingCode }); },
         failed: (e) => { if (mine()) void this.lost(id, e); },
         message: (msg) => { if (mine()) void this.onMessage(id, msg).catch((e) => this.ctx.log.warn(`${m.kind}: a message failed`, errMsg(e))); },
         button: (b) => { if (mine()) void this.onButton(id, b).catch((e) => this.ctx.log.warn(`${m.kind}: a button failed`, errMsg(e))); },
         log: (msg) => this.ctx.log.info(`${m.kind} ${id}: ${msg}`),
       },
-    });
+    }, { dir: this.authDir(id), ...(m.mode ? { mode: m.mode } : {}), ...(signIn ? { signIn } : {}) });
     this.live.set(id, { tr, gen });
     this.save(id, { status: 'connecting', error: undefined });
     try {
@@ -296,7 +329,7 @@ export class MessengersService {
     await l?.tr.stop().catch(() => undefined);
     if (!m) return;
     this.ctx.log.warn(`${m.kind} ${id}: disconnected`, errMsg(e));
-    if (e instanceof SignInError) { this.save(id, { status: 'needs-sign-in', error: e.message }); return; }
+    if (e instanceof SignInError) { this.save(id, { status: 'needs-sign-in', error: e.message, qr: undefined, pairingCode: undefined }); return; }
     const r = this.retries.get(id) ?? { n: 0, timer: null };
     const ms = this.retryDelays[Math.min(r.n, this.retryDelays.length - 1)];
     this.save(id, { status: 'error', error: ms === undefined ? errMsg(e) : t('telegram.error.tryAgain', { error: errMsg(e) }) });
@@ -317,7 +350,7 @@ export class MessengersService {
     const m = this.require(id);
     const tr = this.live.get(id)?.tr;
     if (!tr) return;
-    if (!m.allowed.some((a) => a.id === msg.user.id)) { await this.ask(m, tr, msg); return; }
+    if (!msg.owner && !m.allowed.some((a) => a.id === msg.user.id)) { await this.ask(m, tr, msg); return; }
     const key = `${id}|${msg.place.conv}`;
     const words = msg.text.trim();
     const perm = this.permissions.get(key);
@@ -450,7 +483,7 @@ export class MessengersService {
     const options = q.options.slice(0, 10);
     const tail = form?.kind === 'bot' ? t(form.bot?.action === 'create' ? 'telegram.ask.botCreate' : 'telegram.ask.bot')
       : form?.kind === 'routine' ? t(form.routine?.action === 'update' ? 'telegram.ask.routineUpdate' : 'telegram.ask.routine')
-        : t(options.length ? 'telegram.ask.tapOrReply' : 'telegram.ask.reply');
+        : t(!options.length ? 'telegram.ask.reply' : tr.numbered ? 'messengers.ask.number' : 'telegram.ask.tapOrReply');
     this.questions.set(key, { id: q.questionId, options, place: turn.place });
     const text = `${form?.kind === 'routine' ? '⏰' : form?.kind === 'bot' ? '🤖' : '❓'} ${q.question}\n\n${tail}`;
     const ref = options.length ? await tr.sendButtons(turn.place, text, options.map((o, i) => ({ label: o, data: `q:${i}` }))) : (await tr.sendText(turn.place, text), undefined);
@@ -469,7 +502,7 @@ export class MessengersService {
     const buttons: Button[] = [];
     if (allow) buttons.push({ label: `✅ ${t('telegram.approval.allow')}`, data: 'p:allow', style: 'primary' });
     if (deny) buttons.push({ label: `🚫 ${t('telegram.approval.deny')}`, data: 'p:deny', style: 'danger' });
-    const ref = await tr.sendButtons(turn.place, `🔐 ${t('telegram.approval.needed', { title: p.title })}\n${t('messengers.approval.how')}`, buttons);
+    const ref = await tr.sendButtons(turn.place, `🔐 ${t('telegram.approval.needed', { title: p.title })}\n${t(tr.numbered ? 'messengers.approval.number' : 'messengers.approval.how')}`, buttons);
     const cur = this.permissions.get(key);
     if (ref && cur?.id === p.id) cur.ref = ref;
   }
@@ -477,7 +510,7 @@ export class MessengersService {
   private async onButton(id: string, b: { place: Place; user: ChannelPerson; data: string; ref: string }): Promise<void> {
     const m = this.require(id);
     const tr = this.live.get(id)?.tr;
-    if (!tr || !m.allowed.some((a) => a.id === b.user.id)) return;
+    if (!tr || (m.mode !== 'personal' && !m.allowed.some((a) => a.id === b.user.id))) return;
     const key = `${id}|${b.place.conv}`;
     if (b.data.startsWith('p:')) {
       const perm = this.permissions.get(key);

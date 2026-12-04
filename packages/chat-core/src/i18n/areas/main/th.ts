@@ -867,4 +867,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack ปฏิเสธโทเค็นของบอท ({error}) ติดตั้งแอปลงใน workspace ของคุณอีกครั้งแล้ววาง Bot User OAuth Token ของแอป',
   'messengers.discord.tokenRefused': 'Discord ปฏิเสธโทเค็นของบอท รีเซ็ตใน Discord Developer Portal แล้ววางโทเค็นใหม่',
   'messengers.discord.intent': 'Discord ไม่รับบอทเพราะ Message Content Intent ปิดอยู่ เปิดใน Discord Developer Portal ใต้ Bot แล้วเปิดช่องทางนี้อีกครั้ง',
+  'messengers.ask.number': 'ตอบด้วยตัวเลข หรือพิมพ์คำตอบของคุณเอง',
+  'messengers.approval.number': 'ตอบด้วยตัวเลข หรือตอบว่า allow หรือ deny',
+  'messengers.whatsapp.signIn': 'ลิงก์ WhatsApp ในการตั้งค่าก่อน',
+  'messengers.whatsapp.loggedOut': 'WhatsApp ออกจากระบบคอมพิวเตอร์เครื่องนี้แล้ว ลิงก์ใหม่อีกครั้ง',
+  'messengers.whatsapp.expired': 'รหัสหมดอายุแล้ว ลองอีกครั้ง',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp ไม่ให้รหัสสำหรับหมายเลขนั้น ({error})',
+  'messengers.whatsapp.offline': 'WhatsApp ไม่ได้เชื่อมต่อ',
 } satisfies Translation<typeof en>;

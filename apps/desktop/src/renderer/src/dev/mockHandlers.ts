@@ -720,17 +720,27 @@ export function createHandlers(g: MockGateway): Handlers {
 
     'messengers.list': () => g.db.messengers ?? [],
     'messengers.add': (p) => {
-      const next: Messenger = { id: `${p.kind}_${Date.now().toString(36)}`, kind: p.kind, botId: p.botId, enabled: false, status: 'needs-sign-in', signedIn: false, allowed: [], pending: [] };
+      const next: Messenger = { id: `${p.kind}_${Date.now().toString(36)}`, kind: p.kind, botId: p.botId, enabled: false, status: 'needs-sign-in', signedIn: false, allowed: [], pending: [], ...(p.kind === 'whatsapp' ? { mode: 'dedicated' as const } : {}) };
       g.db.messengers = [...(g.db.messengers ?? []), next];
       g.emit('messenger.updated', next);
       return next;
     },
     'messengers.configure': (p) => {
       const prev = (g.db.messengers ?? []).find((m) => m.id === p.id)!;
+      if (p.signIn && prev.kind === 'whatsapp') {
+        // a WhatsApp sign-in waits on the phone: a QR code to scan, or a code to type there
+        const signing: Messenger = {
+          ...prev, enabled: true, mode: p.mode ?? prev.mode, status: 'connecting', error: undefined,
+          qr: p.signIn.phone ? undefined : `2@mock${Date.now().toString(36)},AppuBotMockQR`, pairingCode: p.signIn.phone ? 'K7PX2MQA' : undefined,
+        };
+        g.db.messengers = (g.db.messengers ?? []).map((m) => (m.id === p.id ? signing : m));
+        g.emit('messenger.updated', signing);
+        return signing;
+      }
       const signedIn = prev.signedIn || !!p.tokens;
       const enabled = p.enabled ?? (p.tokens ? true : prev.enabled);
       const next: Messenger = {
-        ...prev, signedIn, enabled, allowed: p.allowed ?? prev.allowed, error: undefined,
+        ...prev, signedIn, enabled, allowed: p.allowed ?? prev.allowed, error: undefined, ...(p.mode ? { mode: p.mode } : {}),
         status: !signedIn ? 'needs-sign-in' : enabled ? 'connected' : 'stopped',
         ...(p.tokens && prev.kind === 'slack' ? { handle: 'appu', place: 'Sarthak Labs' } : p.tokens ? { handle: 'ledger', link: 'https://discord.com/oauth2/authorize?client_id=1&scope=bot' } : {}),
       };

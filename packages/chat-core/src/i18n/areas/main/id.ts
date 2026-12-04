@@ -867,4 +867,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack menolak token bot ({error}). Pasang aplikasi ke workspace Anda lagi dan tempel Bot User OAuth Token-nya.',
   'messengers.discord.tokenRefused': 'Discord menolak token bot. Setel ulang di Discord Developer Portal dan tempel yang baru.',
   'messengers.discord.intent': 'Discord menolak bot karena Message Content Intent mati. Aktifkan di Discord Developer Portal di bawah Bot, lalu nyalakan lagi saluran ini.',
+  'messengers.ask.number': 'Balas dengan angka, atau dengan jawabanmu sendiri.',
+  'messengers.approval.number': 'Balas dengan angka, atau dengan allow atau deny.',
+  'messengers.whatsapp.signIn': 'Tautkan WhatsApp di Pengaturan dulu.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp mengeluarkan komputer ini. Tautkan lagi.',
+  'messengers.whatsapp.expired': 'Kodenya kedaluwarsa. Coba lagi.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp tidak memberi kode untuk nomor itu ({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp tidak terhubung.',
 } satisfies Translation<typeof en>;

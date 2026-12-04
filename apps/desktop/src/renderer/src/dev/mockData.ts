@@ -349,6 +349,15 @@ const messengers: Messenger[] = [
   {
     id: 'dc_ledger', kind: 'discord', botId: IDS.ledger, enabled: false, status: 'needs-sign-in', signedIn: false, allowed: [], pending: [],
   },
+  {
+    id: 'wa_appu', kind: 'whatsapp', botId: IDS.appu, enabled: true, status: 'connected', signedIn: true, mode: 'dedicated', handle: '+91 98100 24680',
+    link: 'https://wa.me/919810024680', allowed: [{ id: '919820012345', name: 'Sarthak' }, { id: '919833054321', name: 'Riya Shah' }],
+    pending: [{ id: '919876501234', name: 'Arjun Rao', text: 'Is the GST invoice for October ready?', at: ago(25 * 60_000) }],
+  },
+  {
+    id: 'wa_ledger', kind: 'whatsapp', botId: IDS.ledger, enabled: true, status: 'needs-sign-in', signedIn: false, mode: 'dedicated', allowed: [], pending: [],
+    qr: '2@Qm9vdHN0cmFwIGEgV2hhdHNBcHAgbGlua2VkIGRldmljZQ==,mJ3v0sYQvXk1o2Lw8nS4bP0cA9uR7tE6yH5gF3dD1aA=,Zp8xL2kW9qT4mN7vB1cX5rY3sH6jG0fD8eA2uI4oP9k=,AppuBotMockQR',
+  },
 ];
 
 const skills: Skill[] = [

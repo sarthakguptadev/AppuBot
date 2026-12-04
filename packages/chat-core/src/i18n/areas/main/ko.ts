@@ -867,4 +867,11 @@ export default {
   'messengers.slack.botTokenRefused': 'Slack이 봇 토큰을 거부했습니다({error}). 앱을 워크스페이스에 다시 설치하고 Bot User OAuth Token을 붙여넣으세요.',
   'messengers.discord.tokenRefused': 'Discord가 봇 토큰을 거부했습니다. Discord Developer Portal에서 재설정하고 새 토큰을 붙여넣으세요.',
   'messengers.discord.intent': 'Message Content Intent가 꺼져 있어 Discord가 봇을 거부했습니다. Discord Developer Portal의 Bot에서 켠 다음, 이 채널을 다시 켜세요.',
+  'messengers.ask.number': '번호로 답하거나 직접 답을 적어 주세요.',
+  'messengers.approval.number': '번호로 답하거나 allow 또는 deny로 답하세요.',
+  'messengers.whatsapp.signIn': '먼저 설정에서 WhatsApp을 연결하세요.',
+  'messengers.whatsapp.loggedOut': 'WhatsApp이 이 컴퓨터를 로그아웃했습니다. 다시 연결하세요.',
+  'messengers.whatsapp.expired': '코드가 만료되었습니다. 다시 시도하세요.',
+  'messengers.whatsapp.phoneRefused': 'WhatsApp이 그 번호의 코드를 주지 않았습니다({error}).',
+  'messengers.whatsapp.offline': 'WhatsApp이 연결되어 있지 않습니다.',
 } satisfies Translation<typeof en>;
