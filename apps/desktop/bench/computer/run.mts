@@ -12,7 +12,8 @@
  * Per step it records the call's time, whether the input arrived (and how long after the call began), whether the
  * person's pointer moved or their window lost the focus, and the driver and helper calls the step made.
  *
- * Whole tasks ("tasks": fill a form and submit it, search and open a result, find a file in a long list) are played
+ * Whole tasks ("tasks": fill a form and submit it, search and open a result, find a file in a long list, and in a
+ * folder of 400 files whose list scrolls in a box of its own) are played
  * by a scripted bot from its first look at the window to the result on the page, each in the ways a bot can go about
  * it: one tool call per action, batched, and batched with the waiting done inside the batch (where the code under
  * test can). Per task it records the tool calls it took (each one is a turn of the model), their time, how much of it
@@ -168,7 +169,7 @@ function findBrowser(): string | undefined {
 }
 
 /** The bench page in a browser window of its own, with a small server that hears what the page reports. */
-async function webWindow(profile: string, file = 'page.html', place = TARGET_AT): Promise<{ page: Reporter; proc: ChildProcess; reset: () => void; stop: () => void } | undefined> {
+async function webWindow(profile: string, file = 'page.html', place = TARGET_AT): Promise<{ page: Reporter; proc: ChildProcess; reset: () => void; tell: (what: string) => void; stop: () => void } | undefined> {
   const browser = findBrowser();
   if (!browser) return undefined;
   const page = new Reporter();
@@ -205,6 +206,7 @@ async function webWindow(profile: string, file = 'page.html', place = TARGET_AT)
   return {
     page, proc,
     reset: () => { for (const s of streams) s.write('data: reset\n\n'); },
+    tell: (what) => { for (const s of streams) s.write(`data: ${what}\n\n`); },
     stop: () => { proc.kill(); for (const s of streams) s.end(); server.close(); },
   };
 }
@@ -458,6 +460,8 @@ async function main(): Promise<void> {
     for (const { kind, tasksPage } of windows) {
       let page: Reporter;
       let reset: () => void;
+      /** tells the tasks page to show another of its parts (the folder) for the task about to start */
+      let tell: (what: string) => void = () => undefined;
       let pid: number | undefined;
       let title: string;
       if (kind === 'native') {
@@ -468,7 +472,7 @@ async function main(): Promise<void> {
         const w = tasksPage ? await webWindow(join(root, 'browser-tasks'), 'tasks.html', TASKS_AT) : await webWindow(join(root, 'browser'));
         if (!w) { console.log('no browser found (CHROME_PATH): skipping the web page'); continue; }
         stops.push(w.stop);
-        page = w.page; reset = w.reset; pid = undefined; title = tasksPage ? 'Bench Tasks' : 'Bench Page';
+        page = w.page; reset = w.reset; tell = w.tell; pid = undefined; title = tasksPage ? 'Bench Tasks' : 'Bench Page';
       }
       if (!(await page.wait(0, (e) => e.ev === 'ready', 60_000))) throw new Error(`the ${kind} bench window did not start`);
       const win = await findWindow(pid, title);
@@ -715,7 +719,8 @@ async function main(): Promise<void> {
           };
           type Bot = ReturnType<typeof newBot>;
           /** `ask`: the task as a person would put it to a bot (what a real model is given) */
-          interface Task { done: (events: Ev[]) => boolean; wrong?: (e: Ev) => boolean; ask: string; script: (bot: Bot, way: Way, from: number) => Promise<void> }
+          /** `setup`: what the window is brought to before the task starts (not part of what is measured) */
+          interface Task { done: (events: Ev[]) => boolean; wrong?: (e: Ev) => boolean; ask: string; setup?: (from: number) => Promise<void>; script: (bot: Bot, way: Way, from: number) => Promise<void> }
           const where = kind === 'native' ? `The app window "${title}" is open (pid ${at.pid}, window_id ${at.windowId}).` : `The page "${title}" is open in a browser window (pid ${at.pid}, window_id ${at.windowId}).`;
 
           /** Where the list is: how far it is scrolled, how much of it shows, how high a row is (0 while unknown). */
@@ -818,6 +823,24 @@ async function main(): Promise<void> {
                 };
               },
             },
+            'find a file in a folder of 400 and open it': {
+              // a file page: the list scrolls in a box of its own, has more rows than a look at the window lists, and
+              // a row's label is the file's name, date and size
+              ways: ['waits'],
+              make: () => {
+                const n = 337;
+                const hit = (e: Ev): boolean => e.ev === 'opened' && e.n === n;
+                return {
+                  done: (events) => events.some(hit), wrong: (e) => (e.ev === 'opened' && !hit(e)) || e.ev === 'open' || e.ev === 'result' || e.ev === 'saved',
+                  ask: `${where} It shows a folder of 400 reports. Open the file ${fileName(n)}. Tell me when it is open.`,
+                  setup: async (from) => { tell('folder'); await page.wait(from, (e) => e.ev === 'folder', 3000); await sleep(200); },
+                  script: async (bot) => {
+                    await bot.window();
+                    await bot.batch([S.scrollTo(fileName(n)), S.click(fileName(n))], 'auto');
+                  },
+                };
+              },
+            },
           } : {
             'type, Enter and press a button': {
               ways: ['steps', 'batch', 'waits'],
@@ -870,6 +893,7 @@ async function main(): Promise<void> {
                 const fromUser = user.events.length;
                 const from = page.events.length;
                 const t = task.make(i);
+                await t.setup?.(from);
                 const bot = newBot(from);
                 if (verbose) console.log(`  task: ${name} (${WAYS[way]})`);
                 let error: string | undefined;
