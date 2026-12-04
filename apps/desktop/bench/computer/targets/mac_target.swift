@@ -149,6 +149,14 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             scroller.contentView.scroll(to: .zero)
             scroller.reflectScrolledClipView(scroller.contentView)
             say("reset")
+        case "buttons":
+            // whether the window server holds the left button down (one a click left pressed stays so for every app)
+            say("buttons", ["hid": CGEventSource.buttonState(.hidSystemState, button: .left), "session": CGEventSource.buttonState(.combinedSessionState, button: .left), "pressed": NSEvent.pressedMouseButtons])
+        case "letgo":
+            // a person's click ends whatever press is held: the left button let go where the pointer is
+            let at = CGEvent(source: nil)?.location ?? .zero
+            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
+            say("letgo", ["x": at.x, "y": at.y])
         case "front":
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)

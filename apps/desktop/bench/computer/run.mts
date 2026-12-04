@@ -55,6 +55,8 @@ const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
 /** with --verbose: what the window settle saw, when a page is counted as shown or covered, and what is on top as each part starts */
 const diag = argv.includes('--diag');
+/** macOS: a left button the window server still holds down after a step is let go, as a person's next click would */
+const letGo = argv.includes('--let-go');
 /** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
 const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 /** a real model plays every task too (model.mts), e.g. --model claude-haiku-5-5; it needs ANTHROPIC_API_KEY */
@@ -426,6 +428,23 @@ async function main(): Promise<void> {
       user.send(`park ${PARK.x} ${PARK.y}`);
       await sleep(80);
     };
+    /** --diag on macOS: says when the window server's left button changes between held and let go, after the step named */
+    let held: string | undefined;
+    const watchButton = async (after: string): Promise<void> => {
+      if ((!diag && !letGo) || os !== 'darwin') return;
+      const from = user.events.length;
+      user.send('buttons');
+      const e = await user.wait(from, (x) => x.ev === 'buttons', 1000);
+      const now = e ? `hid ${e.hid ? 'down' : 'up'}, session ${e.session ? 'down' : 'up'}, pressed ${String(e.pressed)}` : 'no answer';
+      if (diag && now !== held) console.log(`  [left button: ${now}, after ${after}]`);
+      held = now;
+      if (letGo && e && (e.hid || e.session)) {
+        user.send('letgo');
+        await user.wait(from, (x) => x.ev === 'letgo', 1000);
+        console.log(`  [left button let go, after ${after}]`);
+        held = undefined;
+      }
+    };
 
     // the web page's steps and its whole tasks have a window each (the tasks page is another, bigger one)
     const windows = TARGETS.flatMap((kind) => [...(wantSteps || (wantTasks && kind === 'native') ? [{ kind, tasksPage: false }] : []), ...(wantTasks && kind === 'web' ? [{ kind, tasksPage: true }] : [])]);
@@ -494,6 +513,7 @@ async function main(): Promise<void> {
               console.log(`    on top: ${top.map((w) => `${w.app_name ?? '?'} "${w.title ?? ''}" pid ${w.pid} layer ${w.layer ?? '?'} z ${w.z_index ?? '?'}`).join(' | ')}`);
             }
           }
+          await watchButton(into.action);
         };
 
         const look = (): Promise<Result> => computer.act({ type: 'window', ...at }, THREAD);
@@ -529,6 +549,8 @@ async function main(): Promise<void> {
             .sort((a, b) => (b.z_index ?? 0) - (a.z_index ?? 0)).slice(0, 8);
           const vis = page.events.findLast((e) => e.ev === 'vis' || e.ev === 'ready');
           console.log(`  [${new Date().toISOString()}${kind === 'web' ? `, the page ${String(vis?.state ?? vis?.vis)}` : ''}; on top: ${top.map((w) => `${w.app_name ?? '?'} "${w.title ?? ''}" pid ${w.pid} layer ${w.layer ?? '?'}`).join(' | ')}]`);
+          held = undefined;
+          await watchButton('the start of this part');
         }
         await fresh();
         if (wanted('look')) { const r = row('look'); for (let i = 0; i < N; i++) await measure(r, look); }
@@ -654,6 +676,7 @@ async function main(): Promise<void> {
               });
               sent.push(r);
               if (verbose) console.log(`    ${tool} ${Math.round(ms)}ms ${r.ok ? 'ok' : `FAILED ${(r.text ?? '').slice(0, 200)}`} · ${r.text?.length ?? 0} chars${r.frame ? `, picture ${r.frame.width}x${r.frame.height}` : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}${c.note ? ` ${c.note}` : ''}`).join(', ')}]`);
+              await watchButton(tool);
               return r;
             };
             return {
