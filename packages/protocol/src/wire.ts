@@ -12,6 +12,7 @@ import { AgentCatalogSchema } from './modelCatalog';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
+import { DashboardParamsSchema, DataQueryParamsSchema, DocumentParamsSchema } from './documents';
 import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
@@ -917,6 +918,12 @@ export const Methods = {
   'agent.sendFile': { params: z.object({ path: z.string(), caption: z.string().optional() }), result: FileAttachmentSchema },
   /** A visual reply: self-contained HTML shown in the chat (`page` part); local images by path are built in. */
   'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX) }), result: z.object({ ok: z.literal(true), bytes: z.number() }) },
+  /** A real document (PDF, Word, Excel, PowerPoint) saved to the bot's outbox and shown in the chat with its preview. */
+  'agent.createDocument': { params: DocumentParamsSchema, result: z.object({ file: FileAttachmentSchema, path: z.string(), skipped: z.array(z.string()).optional() }) },
+  /** SQL over the user's data files (CSV, Excel, Parquet, JSON), read on this computer; leave out `sql` for their columns. */
+  'agent.queryData': { params: DataQueryParamsSchema, result: z.object({ text: z.string() }) },
+  /** Tiles (numbers, tables, charts), each a query over data files, drawn in the chat as a page. */
+  'agent.showDashboard': { params: DashboardParamsSchema, result: z.object({ ok: z.literal(true), bytes: z.number() }) },
   /**
    * Hear an audio or video file on this computer (a voice note or clip the user sent, a recording in the bot's
    * folder): its words, with this computer's speech model. `language` an ISO code ('auto' or unsent: the model finds it).

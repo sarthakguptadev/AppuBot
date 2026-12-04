@@ -81,7 +81,7 @@ export interface MockOptions {
    * tasks were handed to Ledger with @Ledger, its answers in its name; `?thread=note` a job in hand with the bot's notes
    * on the way, `?thread=question` a question asked mid-job and answered while the job goes on, `?thread=waits` a
    * message sent to a bot whose agent can't take it mid-job (it waits, and says so) */
-  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'backup';
+  thread?: 'media' | 'routines' | 'work' | 'failed' | 'handoff' | 'note' | 'question' | 'waits' | 'backup' | 'docs';
   /** `?backups=1`: Appu has backup models; `?backups=none`: it has none (Details offers some); `?backups=default`: it has none, and Settings has a default list; `?backups=nothing`: none, and no other agent to offer */
   backups?: 'some' | 'none' | 'default' | 'nothing';
   /** `?defaults=1`: Settings has a default list of backup models too */
@@ -161,7 +161,7 @@ export function readOptions(): MockOptions {
     updateState: (['downloading', 'ready'] as const).find((x) => x === q.get('update')),
     gift: q.get('gift') === '1' ? 'offer' : (['signedout', 'on', 'over'] as const).find((x) => x === q.get('gift')),
     computer: (['on-screen', 'background', 'waiting'] as const).find((x) => x === q.get('computer')),
-    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', 'backup'] as const).find((x) => x === q.get('thread')),
+    thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', 'backup', 'docs'] as const).find((x) => x === q.get('thread')),
     backups: q.get('backups') === '1' ? 'some' : q.get('backups') === 'none' ? 'none' : q.get('backups') === 'default' ? 'default' : q.get('backups') === 'nothing' ? 'nothing' : undefined,
     defaults: q.get('defaults') === '1',
     longName: q.get('longname') === '1',
@@ -538,6 +538,7 @@ export function buildSeed(opts: MockOptions): Seed {
     // only where asked for: it is the newest thread, so it would be Appu's current one everywhere
     ...(opts.thread === 'work' ? [thread({ id: IDS.appuWork, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
+    ...(opts.thread === 'docs' ? [thread({ id: IDS.appuDocs, botId: IDS.appu, title: 'Q3 sales report', createdAt: ago(9 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=failed`: a chat whose latest turn failed on its model (the failure card with its fixes)
     ...(opts.thread === 'failed' ? [thread({ id: IDS.appuFailed, botId: IDS.appu, title: 'Plan the offsite', status: 'error', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
     // `?thread=backup`: a chat answered by a backup model while Appu's own was at its limit, then by its own again

@@ -27,6 +27,7 @@ import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemo
 import { galleryProps, openGalleryAt } from './imageGallery';
 import { machineParams, t, useT } from '../../lib/i18n';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
+import { DocumentCard } from './PagePart';
 
 type ImagePart = Extract<Part, { type: 'image' }>;
 
@@ -144,6 +145,19 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
       ) : file.path ? <Button size="xs" variant="ghost" icon={FolderOpen} onClick={() => void native().showInFolder(file.path!)}>{t('chat.media.reveal')}</Button> : null}
     </>
   );
+  // a document AppuBot made: the file as it looks, its name and Open / Reveal under it
+  if (file.preview && sending === undefined) {
+    return (
+      <DocumentCard file={file}>
+        <div className="flex min-w-0 items-center gap-1 ps-2">
+          <span className="min-w-0 flex-1 truncate text-note text-muted" title={file.name}>
+            <span className="font-medium text-fg-2">{file.name}</span>{' · '}{bytes(file.size)}
+          </span>
+          {busy ? <span role="status" className="flex h-7 shrink-0 items-center gap-1.5 px-2 text-ui text-muted tabular-nums"><Spinner size={12} />{busy}</span> : actions}
+        </div>
+      </DocumentCard>
+    );
+  }
   // a song, a recording or a clip: one card, the player over its name and Open / Download
   if (media && url && sending === undefined && !busy) {
     return (

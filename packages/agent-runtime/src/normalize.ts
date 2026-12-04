@@ -35,6 +35,9 @@ function looksLikeComputerTool(name: unknown, title: unknown, rawInput: unknown)
 const APPUBOT_TOOL_TITLES: Record<string, string> = {
   send_file: 'Send file to you',
   show_page: 'Show you a page',
+  create_document: 'Make a document',
+  query_data: 'Look at data',
+  show_dashboard: 'Show you a dashboard',
   notify_user: 'Notify you',
   set_theme: 'Change the theme',
   ask_user: 'Ask you',

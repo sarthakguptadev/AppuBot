@@ -131,6 +131,20 @@ server.registerTool('send_file', { description: U.send_file.description, inputSc
 server.registerTool('show_page', { description: U.show_page.description, inputSchema: U.show_page.input.shape }, async (a) => {
   try { await waitConnected(); const r = await client.call('agent.showPage', a); return text(`Shown in the chat (${r.bytes} bytes).`); } catch (e) { return err(e); }
 });
+server.registerTool('create_document', { description: U.create_document.description, inputSchema: U.create_document.input.shape }, async (a) => {
+  try {
+    await waitConnected();
+    const r = await client.call('agent.createDocument', a);
+    const skipped = r.skipped?.length ? ` Left out, couldn't read: ${r.skipped.join('; ')}.` : '';
+    return text(`Made ${r.file.name} (${r.file.size} bytes) at ${r.path} and showed it to the user with its preview.${skipped}`);
+  } catch (e) { return err(e); }
+});
+server.registerTool('query_data', { description: U.query_data.description, inputSchema: U.query_data.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.queryData', { data: a.data, sql: a.sql, limit: a.limit ?? 100 })).text); } catch (e) { return err(e); }
+});
+server.registerTool('show_dashboard', { description: U.show_dashboard.description, inputSchema: U.show_dashboard.input.shape }, async (a) => {
+  try { await waitConnected(); const r = await client.call('agent.showDashboard', a); return text(`Shown in the chat (${r.bytes} bytes).`); } catch (e) { return err(e); }
+});
 server.registerTool('start_goal', { description: U.start_goal.description, inputSchema: U.start_goal.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async ({ objective, max_turns, hours }) => {
   try {
     await waitConnected();

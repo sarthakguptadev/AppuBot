@@ -31,6 +31,7 @@ import { installAppMenu } from './electron/menu';
 import { startLanguage } from './electron/language';
 import { createLinuxPowerHost, createPowerHost, createWindowsPowerHost } from './electron/power';
 import { svgToJpeg } from './electron/svgImage';
+import { printPdf, svgToPng } from './electron/documents';
 import { pageFont } from './electron/pageFont';
 import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchSystemQuit } from './electron/quit';
 import { relaunchHidden } from './core/services/updateRestart';
@@ -225,6 +226,8 @@ async function main(): Promise<void> {
     runtime: (hooks) => createAgentRuntime({ hooks, dataDir: paths.dataDir }),
     imageCodec: jpegCodec,
     svgToJpeg,
+    svgToPng,
+    printPdf,
     pageFont,
     // the Vault's secrets, sealed with the OS keychain (Linux without a keyring would only obscure them: kept as is, 0600)
     secretBox: safeStorage.isEncryptionAvailable() && !(process.platform === 'linux' && safeStorage.getSelectedStorageBackend?.() === 'basic_text')

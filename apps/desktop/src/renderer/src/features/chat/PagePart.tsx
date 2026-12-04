@@ -12,11 +12,11 @@
 // Instant on the way back: where a page loads from is kept for the run (`usePageSrcs`), its height across launches
 // (`pageHeights`, so the card opens at its size), and a frame leaving the chat is parked warm (framePool.ts), so a
 // chat opened again shows its pages as they were, with no spinner, reload or jump.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import type { Part } from '@appubot/protocol';
 import { Spinner } from '../../components/ui';
-import { localGatewayUrl, rpc } from '../../lib/gateway';
+import { pageFrameUrl, rpc } from '../../lib/gateway';
 import { LruStore } from '../../lib/lruStore';
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
@@ -47,7 +47,7 @@ const usePageSrcs = create<Record<string, { path: string; tag: string }>>()(() =
 /** each page's own height as it last reported it, kept across launches (a measurement only, never content) */
 const pageHeights = new LruStore<number>('appubot.pageHeights', 600, (v): v is number => typeof v === 'number' && v > 0 && v < 1_000_000);
 
-const fitHeight = (natural: number): number => Math.max(MIN_H, Math.min(MAX_H, natural));
+const fitHeight = (natural: number, max = MAX_H): number => Math.max(MIN_H, Math.min(max, natural));
 
 /** Where the page loads from this run (its viewing key changes when the app restarts), and the id it reports under. */
 export function usePageSrc(file: { id: string; name: string }, dark: boolean): { src: string | null | 'error'; tag: string; key: string } {
@@ -69,9 +69,7 @@ export function usePageSrc(file: { id: string; name: string }, dark: boolean): {
   }, [key, file.name, team, fetchable]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!got) return { src: failed === key ? 'error' : null, tag: file.id, key };
   // a remote computer's page loads from this Mac's own gateway (its copy), a local one from the computer on screen
-  const url = localGatewayUrl(got.path);
-  // `font=app`: the page is set in the window's own face (sent inside its document: a page has no network)
-  return { src: url ? `${url}&theme=${dark ? 'dark' : 'light'}&font=app` : 'error', tag: got.tag, key };
+  return { src: pageFrameUrl(got.path, dark) ?? 'error', tag: got.tag, key };
 }
 
 /* ---------- warm frames ---------- */
@@ -115,14 +113,14 @@ function newFrame(src: string, title: string): HTMLIFrameElement {
   return f;
 }
 
-function PageFrame({ src, title, fileId, heightKey }: { src: string; title: string; fileId: string; heightKey: string }) {
+function PageFrame({ src, title, fileId, heightKey, max = MAX_H }: { src: string; title: string; fileId: string; heightKey: string; max?: number }) {
   const host = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState<HTMLIFrameElement | null>(null);
   /** the page's own height, as it reported it; remembered, so the card opens at its size */
   const [natural, setNatural] = useState(() => pageHeights.peek(heightKey) ?? 0);
-  const height = natural ? fitHeight(natural) : FIRST_H;
+  const height = natural ? fitHeight(natural, max) : Math.min(FIRST_H, max);
   /** taller than the card allows: only then may the frame scroll (otherwise no scrollbar, ever) */
-  const tall = natural > MAX_H;
+  const tall = natural > max;
 
   // the frame: a warm one of this page when one is parked, else a new one; parked again when the card goes
   useLayoutEffect(() => {
@@ -213,6 +211,34 @@ export function PageViewerBody({ file, title }: { file: { id: string; name: stri
       ) : (
         <PageFrame src={src} title={title} fileId={tag} heightKey={key} />
       )}
+    </div>
+  );
+}
+
+
+/** a document's preview shows its first page, and scrolls inside its card for the rest */
+const DOC_MAX_H = 420;
+
+/**
+ * A document AppuBot made (`create_document`): the file as it looks (its preview page: a PDF's or Word file's pages, a
+ * deck's slides, a workbook's sheets) in the chat's own card, its name and actions under it.
+ */
+export function DocumentCard({ file, children }: { file: { id: string; name: string; preview?: string }; children: ReactNode }) {
+  const dark = useIsDark();
+  const { src, tag, key } = usePageSrc({ id: file.preview ?? file.id, name: 'preview.html' }, dark);
+  const remembered = pageHeights.peek(key);
+  return (
+    <div className="chat-doc my-1.5 flex w-full max-w-[640px] flex-col gap-1 rounded-card border border-border-subtle bg-[color-mix(in_srgb,var(--ab-surface)_40%,transparent)] p-1.5">
+      {src === 'error' ? null : (
+        <div className="overflow-hidden rounded-[calc(var(--radius-card)-6px)] bg-surface-2">
+          {src === null ? (
+            <div className="flex items-center justify-center text-muted" style={{ height: remembered ? fitHeight(remembered, DOC_MAX_H) : 240 }}><Spinner size={16} /></div>
+          ) : (
+            <PageFrame src={src} title={file.name} fileId={tag} heightKey={key} max={DOC_MAX_H} />
+          )}
+        </div>
+      )}
+      {children}
     </div>
   );
 }

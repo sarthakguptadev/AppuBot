@@ -12,6 +12,7 @@ import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { pureProtocol } from '../scripts/pureProtocol.mjs';
+import { mockPages } from '../scripts/mockPages.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +36,7 @@ mkdirSync(outDir, { recursive: true });
 if (!args.includes('--no-build')) {
   await build({
     root: ROOT, logLevel: 'error', configFile: false, base: './',
-    plugins: [react(), tailwindcss(), pureProtocol()],
+    plugins: [react(), tailwindcss(), pureProtocol(), mockPages(true)],
     resolve: { alias: { '@': join(ROOT, 'src') } },
     define: { 'import.meta.env.VITE_APPUBOT_MOCK': JSON.stringify('1') },
     build: { outDir: join(OUT, 'mock'), emptyOutDir: true, minify: true, reportCompressedSize: false, chunkSizeWarningLimit: 1e9 },

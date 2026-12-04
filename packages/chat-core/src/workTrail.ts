@@ -194,7 +194,7 @@ export type WorkGroupKind = WorkKind | 'think';
 /** Ties break towards the kind that changed the most: an edit outranks a read. */
 const WORK_KIND_ORDER: WorkKind[] = ['edit', 'run', 'computer', 'apps', 'agent', 'web', 'research', 'send', 'ask', 'other'];
 
-const SEND_BRIDGE = new Set(['send_message', 'notify_user', 'send_file', 'show_page', 'send_voice', 'message_bot', 'message_bots', 'post_to_group']);
+const SEND_BRIDGE = new Set(['send_message', 'notify_user', 'send_file', 'show_page', 'create_document', 'show_dashboard', 'send_voice', 'message_bot', 'message_bots', 'post_to_group']);
 
 /** A call that handed work to a subagent: by its name, or a Task call's brief. */
 function isDelegation(t: ToolCallPart): boolean {
@@ -313,7 +313,7 @@ function tallySteps(steps: TrailStep[]): Tally {
         if (bridge === 'message_bot' || bridge === 'message_bots' || bridge === 'post_to_group') tally.send.bots += 1;
         else if (bridge === 'send_message') tally.send.messages += 1;
         else if (bridge === 'notify_user' || t.title === 'Notify you') tally.send.notices += 1;
-        else if (bridge === 'show_page' || t.title === 'Show you a page') tally.send.pages += 1;
+        else if (bridge === 'show_page' || bridge === 'show_dashboard' || t.title === 'Show you a page' || t.title === 'Show you a dashboard') tally.send.pages += 1;
         else tally.send.files += 1;
         break;
       default: tally.others += 1;

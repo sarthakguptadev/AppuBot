@@ -117,6 +117,16 @@ export function localGatewayUrl(path: string): string | null {
 }
 
 /**
+ * Where a page's frame loads it from: this Mac's gateway, in the window's theme and face (`font=app`: sent inside its
+ * document, a page has no network). The dev mock draws its own pages (`pageUrl`).
+ */
+export function pageFrameUrl(path: string, dark: boolean): string | null {
+  const url = localGatewayUrl(path);
+  if (url) return `${url}&theme=${dark ? 'dark' : 'light'}&font=app`;
+  return (client as { pageUrl?: (path: string, dark: boolean) => string | null } | null)?.pageUrl?.(path, dark) ?? null;
+}
+
+/**
  * Authenticated URL for a gateway file (or a passthrough for data:/http URLs). The owner token goes only on one of the
  * gateway's own paths (`safeGatewayPath`); anything else (another app's scheme, `//host`…, as a bot's tool output may
  * name) gets '' rather than the token.

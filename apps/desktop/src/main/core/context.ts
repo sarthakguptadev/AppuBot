@@ -29,6 +29,7 @@ import type { ComposioConnect } from './services/composioConnect';
 import type { RemoteMcp } from './services/mcpRemote';
 import type { FilesService } from './services/files';
 import type { AgentBridgeService } from './services/agentBridge';
+import type { DocumentsService } from './services/documents';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -161,6 +162,10 @@ export interface CoreDeps {
   openTerminal: (command: string) => Promise<void> | void;
   /** SVG → JPEG bytes at `size`px (the Telegram bot's profile photo; Electron offscreen window; absent in tests). */
   svgToJpeg?: (svg: string, size: number) => Promise<Uint8Array>;
+  /** SVG → PNG bytes at `width` × `height` (a chart in a Word file; Electron offscreen window; absent: the chart's numbers as a table). */
+  svgToPng?: (svg: string, width: number, height: number) => Promise<Uint8Array>;
+  /** HTML (no scripts, everything inline) printed to a PDF on A4 (`create_document`; Electron; absent: no PDFs here). */
+  printPdf?: (html: string, o: { landscape: boolean }) => Promise<Uint8Array>;
   /**
    * The app's own face for a bot's visual page (a variable WOFF2 as base64, with its family name): sent inside the page's
    * document to an app that asks for it (`/pages/:id?font=app`: the desktop window, which is set in it). Absent or null:
@@ -383,6 +388,8 @@ export interface Services {
   freeAgent: FreeAgentService;
   files: FilesService;
   agentBridge: AgentBridgeService;
+  /** documents (PDF, Word, Excel, PowerPoint), queries over data files and dashboards for the bots */
+  documents: DocumentsService;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;

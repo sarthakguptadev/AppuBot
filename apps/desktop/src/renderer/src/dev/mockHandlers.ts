@@ -882,6 +882,9 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('settings.updated', g.db.settings);
       return { ok: true as const, theme, name: theme, mode: g.db.settings.theme };
     },
+    'agent.createDocument': (p) => { const path = `/mock/outbox/${p.name ?? p.title}.${p.format}`; return { file: addFile(path), path }; },
+    'agent.queryData': () => ({ text: '' }),
+    'agent.showDashboard': () => ({ ok: true as const, bytes: 0 }),
     'agent.remember': (p) => {
       const res = appendMemory(appuMemory(), p.text, today());
       g.memory[IDS.appu] = res.memory;

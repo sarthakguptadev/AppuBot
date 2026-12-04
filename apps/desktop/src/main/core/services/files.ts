@@ -21,7 +21,7 @@ export function safeName(name: string): string {
   return b.slice(0, 180 - ext.length) + ext;
 }
 
-function uniquePath(dir: string, name: string): string {
+export function uniquePath(dir: string, name: string): string {
   let p = join(dir, name);
   if (!existsSync(p)) return p;
   const ext = extname(name);
@@ -69,12 +69,12 @@ export class FilesService {
   }
 
   toAttachment(r: FileRecord): FileAttachment {
-    return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption };
+    return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption, ...(r.preview ? { preview: r.preview } : {}) };
   }
 
   list(o: { threadId?: string; limit?: number } = {}): FileAttachment[] {
     return this.ctx.store.files.get()
-      .filter((f) => !o.threadId || f.threadId === o.threadId)
+      .filter((f) => !f.hidden && (!o.threadId || f.threadId === o.threadId))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, o.limit ?? 50)
       .map((f) => this.toAttachment(f));
@@ -101,8 +101,11 @@ export class FilesService {
     return rp;
   }
 
-  /** Agent → user: copy the file into the files store, attach it to the chat, notify devices. */
-  sendToDevices(path: string, caption: string | undefined, threadId: string | undefined): FileAttachment {
+  /**
+   * Agent → user: copy the file into the files store, attach it to the chat, notify devices. `preview`: a page of the
+   * file as it looks (a document AppuBot made), which the chat shows with it.
+   */
+  sendToDevices(path: string, caption: string | undefined, threadId: string | undefined, o: { preview?: string } = {}): FileAttachment {
     const rp = this.checkDeliverablePath(path);
     const id = newId('file');
     const name = safeName(basename(rp));
@@ -112,7 +115,7 @@ export class FilesService {
     copyFileSync(rp, storedPath);
     const rec = this.register({
       id, name, mimeType: mimeFromName(name), size: statSync(storedPath).size, url: `/files/${id}`, path: rp, caption,
-      storedPath, threadId, createdAt: Date.now(),
+      storedPath, threadId, createdAt: Date.now(), ...(o.preview ? { preview: o.preview } : {}),
     });
     const att = this.toAttachment(rec);
     this.ctx.bus.emit('file.created', att);
@@ -129,8 +132,11 @@ export class FilesService {
 
   /* ---------------------------------------------------------- visual replies */
 
-  /** A bot's page (`show_page`), kept as an HTML file of its thread (it shows in Files too). */
-  storePage(title: string, html: string, threadId: string): FileAttachment {
+  /**
+   * A bot's page (`show_page`), kept as an HTML file of its thread (it shows in Files too). `hidden`: a document's
+   * preview, shown with its file and never in Files by itself.
+   */
+  storePage(title: string, html: string, threadId: string, o: { hidden?: boolean } = {}): FileAttachment {
     const id = newId('file');
     const stem = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
     const name = safeName(`${stem || 'page'}.html`);
@@ -139,10 +145,10 @@ export class FilesService {
     const storedPath = join(dir, name);
     writeFileSync(storedPath, html, 'utf8');
     const rec = this.register({
-      id, name, mimeType: 'text/html', size: Buffer.byteLength(html), url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(),
+      id, name, mimeType: 'text/html', size: Buffer.byteLength(html), url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(), ...(o.hidden ? { hidden: true } : {}),
     });
     const att = this.toAttachment(rec);
-    this.ctx.bus.emit('file.created', att);
+    if (!o.hidden) this.ctx.bus.emit('file.created', att);
     return att;
   }
 

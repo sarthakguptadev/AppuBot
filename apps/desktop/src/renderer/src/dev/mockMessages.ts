@@ -8,6 +8,7 @@ import { suggestionCount } from '@appubot/chat-core';
 import type { MockOptions } from './mockData';
 import { APPU_WS, DAY, FILM_IDS, FILM_PIXEL_CHAT, HOUR, IDS, MIN, ago } from './mockIds';
 import { frameImage } from './mockFrame';
+import { MOCK_DOCS } from './mockDocuments';
 
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
@@ -607,6 +608,31 @@ function midJobThread(id: string, kind: 'note' | 'question' | 'waits'): Message[
   ];
 }
 
+
+/* ---------- `?thread=docs`: a dashboard from a sales file, then the report, the deck and the workbook ---------- */
+function docsThread(id: string): Message[] {
+  const t = ago(9 * MIN);
+  const out = `${APPU_WS}/outbox`;
+  const doc = (fid: string, name: string, mimeType: string, size: number, preview: string) => ({ id: fid, name, mimeType, size, url: `/files/${fid}`, path: `${out}/${name}`, preview });
+  return [
+    msg('m_docs_1', id, 'user', t, [
+      text('Here are the Q3 orders. Show me how the quarter went.'),
+      { type: 'file', file: { id: 'f_docs_csv', name: 'orders-q3.csv', mimeType: 'text/csv', size: 214_380, url: '/files/f_docs_csv', path: `${APPU_WS}/inbox/orders-q3.csv` } },
+    ]),
+    msg('m_docs_2', id, 'agent', t + 35_000, [
+      { type: 'page', title: 'Q3 sales', file: { id: MOCK_DOCS.dashboard, name: 'q3-sales.html', mimeType: 'text/html', size: 9_800, url: `/files/${MOCK_DOCS.dashboard}` } },
+      text('Best quarter so far: **₹48.2 lakh**, up 14%. South grew fastest in September.'),
+    ]),
+    msg('m_docs_3', id, 'user', t + 3 * MIN, [text('Make it a PDF report, a deck for Monday and the numbers in Excel.')]),
+    msg('m_docs_4', id, 'agent', t + 3 * MIN + 50_000, [
+      { type: 'file', file: doc(MOCK_DOCS.pdf, 'Q3 sales report.pdf', 'application/pdf', 182_400, MOCK_DOCS.pdfView) },
+      { type: 'file', file: doc(MOCK_DOCS.deck, 'Q3 sales review.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 96_200, MOCK_DOCS.deckView) },
+      { type: 'file', file: doc(MOCK_DOCS.book, 'Q3 orders.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 41_700, MOCK_DOCS.bookView) },
+      text('All three are in your outbox.'),
+    ]),
+  ];
+}
+
 /** What the mock bot offers as the next step (`?followups=`). */
 export const MOCK_FOLLOW_UPS = ['Email it to Acme', 'Make it due in 30 days', 'Do the same for October', 'Send this every month'];
 
@@ -631,6 +657,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     [IDS.appuMedia]: mediaThread(IDS.appuMedia),
     [IDS.appuRoutines]: routinesThread(IDS.appuRoutines),
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
+    ...(opts.thread === 'docs' ? { [IDS.appuDocs]: docsThread(IDS.appuDocs) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? { [IDS.appuMidJob]: midJobThread(IDS.appuMidJob, opts.thread) } : {}),
     ...(opts.thread === 'backup' ? {

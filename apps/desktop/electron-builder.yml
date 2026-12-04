@@ -48,6 +48,8 @@ asarUnpack:
   - "**/node_modules/@agentclientprotocol/**"
   # its .node binary is dlopen'ed from a real file
   - "**/node_modules/uiohook-napi/**"
+  # documents' data files: DuckDB's .node binary (one package per platform) is dlopen'ed from a real file
+  - "**/node_modules/@duckdb/**"
   # voice: sherpa-onnx's addon (and the onnxruntime libraries beside it) is dlopen'ed from a real file by the voice
   # host, which runs as an Electron-as-Node child from out/main/voiceHost.js, read from a real file too
   - "**/node_modules/sherpa-onnx-*/**"

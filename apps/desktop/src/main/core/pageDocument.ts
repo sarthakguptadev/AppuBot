@@ -12,9 +12,9 @@
 export type PageTheme = 'light' | 'dark';
 
 const THEMES: Record<PageTheme, string> = {
-  dark: '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--bg:transparent;--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);--accent:#f58056;'
+  dark: '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--bg:transparent;--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);--accent:#f58056;--thumb:rgba(255,255,255,.07);'
     + '--c1:#f58056;--c2:#4c9dff;--c3:#90c85b;--c4:#ffb94a;--c5:#b48cff;--c6:#ff6f91;color-scheme:dark;',
-  light: '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:transparent;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);--accent:#ee7944;'
+  light: '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:transparent;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);--accent:#ee7944;--thumb:rgba(0,0,0,.1);'
     + '--c1:#ee7944;--c2:#2e8eff;--c3:#3f9f1f;--c4:#d99a1a;--c5:#8a5cf6;--c6:#e0457b;color-scheme:light;',
 };
 
@@ -30,6 +30,8 @@ export const PAGE_PAD = 16;
 const BASE = [
   `html,body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}`,
   `body{padding:${PAGE_PAD}px;}`,
+  '::-webkit-scrollbar{width:10px;height:10px;}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent;}',
+  '::-webkit-scrollbar-thumb{background-color:var(--thumb);border:2px solid transparent;background-clip:padding-box;border-radius:999px;}',
   'a{color:var(--accent);}',
   'h1,h2,h3,h4{margin:0 0 .45em;font-weight:600;line-height:1.25;letter-spacing:-.01em;}',
   'h1{font-size:18px;}h2{font-size:15px;}h3,h4{font-size:14px;}',
@@ -122,6 +124,8 @@ function bootstrap(id: string, theme: PageTheme, still: boolean): string {
   const lay = () => {
     // a frame not laid out yet has no width to judge by: the next look (once loaded) finds one
     if (laid || !document.body || innerWidth < 80) return;
+    // a document's preview draws its own paper: nothing of it is laid flat
+    if (document.body.hasAttribute('data-appubot-keep')) { laid = true; return; }
     try {
       for (const el of [document.documentElement, document.body]) {
         const cs = getComputedStyle(el), c = fill(cs);

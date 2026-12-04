@@ -3,7 +3,7 @@
  * maps any tool whose name starts with `computer_` to ToolKind 'computer'.
  */
 import { z } from 'zod';
-import { BOT_COLORS, BOT_COLOR_NAMES, BUILT_IN_THEMES, BotShape, machineName, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, BUILT_IN_THEMES, BotShape, DashboardTileSchema, DataSourcesSchema, DocumentFormat, machineName, SheetSpecSchema, SlideSpecSchema, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
 
 /*
  * Computer use works on app windows and leaves the user's own mouse pointer alone (AppuBot brings the window to the
@@ -163,6 +163,35 @@ export const userTools = {
     input: z.object({
       title: z.string().min(1).max(120).describe('A short title, e.g. "Spending by month"'),
       html: z.string().min(1).describe('The whole page: HTML with inline <style> and <script>'),
+    }),
+  },
+  create_document: {
+    description: 'Make a real document file: a PDF, a Word file (docx), an Excel workbook (xlsx) or a PowerPoint deck (pptx). AppuBot saves it in your outbox/ folder and hands it to the user in the chat with a preview of how it looks (and on Telegram when they wrote from there): don\'t send it again with send_file. PDF and Word: write `content` as Markdown (headings, paragraphs, **bold**, lists, check lists, tables, quotes, code, pictures by absolute path ![](/Users/…/photo.png), a page break as <!-- pagebreak --> on a line of its own, and charts as a ```chart block holding a chart\'s JSON: {"type":"bar|line|area|pie|donut|scatter","title":"…","labels":["Jan","Feb"],"series":[{"name":"Sales","values":[120,140]}],"stacked":false,"horizontal":false,"format":"number|percent|USD"}). The title goes on top unless the content opens with a # heading. PowerPoint: `slides`, each a title and short Markdown content (a few bullets; a chart, table or picture goes beside the text or fills the slide), and optional speaker notes; a slide with a title and one short line is a title slide. Excel: `sheets`, each with `columns` (the header) and `rows` (numbers as numbers, text starting with = as a formula), or with `sql` over `data` files (see query_data) to put a query\'s result in it. Use it when the user asks for a report, a document, a spreadsheet, slides or a file to keep or share; for a quick look in the chat, show_page or show_dashboard.',
+    input: z.object({
+      format: DocumentFormat.describe('pdf, docx (Word), xlsx (Excel) or pptx (PowerPoint)'),
+      title: z.string().min(1).max(200).describe('The document\'s title, e.g. "Q3 sales report"'),
+      name: z.string().max(120).optional().describe('The file\'s name without extension (else made from the title)'),
+      content: z.string().max(1_000_000).optional().describe('PDF and Word: the whole document as Markdown'),
+      slides: z.array(SlideSpecSchema).max(200).optional().describe('PowerPoint: the slides in order: {title, content (Markdown), notes}'),
+      sheets: z.array(SheetSpecSchema).max(30).optional().describe('Excel: the sheets in order: {name, columns, rows} or {name, sql}'),
+      data: DataSourcesSchema.optional().describe('Excel sheets made with sql: the files the queries read, by table name, e.g. {"sales": "/Users/…/sales.csv"}'),
+      landscape: z.boolean().optional().describe('PDF and Word: pages on their side'),
+    }),
+  },
+  query_data: {
+    description: 'Run SQL (DuckDB) over the user\'s data files on this computer: CSV, TSV, Excel (.xlsx; its first sheet, or "book.xlsx#Sheet name" for another), Parquet or JSON. Name each file by the table your SQL uses, e.g. data {"sales": "/Users/…/sales.csv"}, then SELECT … FROM sales. Leave out `sql` first to see each table\'s columns, types, row count and first rows. The tables are read into a private database for this call; the SQL can\'t reach any other file or the internet. Use it to answer questions about a spreadsheet or export, and before show_dashboard to check your queries.',
+    input: z.object({
+      data: DataSourcesSchema.describe('Table name → absolute path of the file, e.g. {"orders": "/Users/…/orders.xlsx"}'),
+      sql: z.string().min(1).max(20_000).optional().describe('One SQL query (DuckDB). Leave out to see what is in the files'),
+      limit: z.number().int().min(1).max(1000).optional().describe('Rows to return at most (100 if left out)'),
+    }),
+  },
+  show_dashboard: {
+    description: 'Show the user a dashboard in their chat, made from their data files: tiles with a big number, a table or a chart (bar, line, area, pie, donut, scatter), each from one SQL query (DuckDB) over the files, like query_data. A chart takes its first column along the axis and each number column after it as a series; three columns (category, group, number) make one series per group. Tiles are full width, or half or a third to sit side by side (numbers default to a third). Check your queries with query_data first. Then add a short message of your own.',
+    input: z.object({
+      title: z.string().min(1).max(120).describe('A short title, e.g. "Sales this year"'),
+      data: DataSourcesSchema.describe('Table name → absolute path of the file, e.g. {"sales": "/Users/…/sales.csv"}'),
+      tiles: z.array(DashboardTileSchema).min(1).max(24).describe('The tiles in order: {title, sql, show: number|table|bar|line|area|pie|donut|scatter, width?: full|half|third, stacked?, horizontal?, format?: number|percent|USD (a currency code)}'),
     }),
   },
   send_file: { description: 'Deliver a file on this computer to the user (shows in their chat and on their phone with a download button, and in Telegram when they wrote from there). Use for PDFs, exports, screenshots, images, songs or recordings, videos you were asked to produce. On Telegram, images arrive as photos, MP3/M4A as playable audio, OGG/Opus as a voice note and MP4 as a video (Telegram takes up to 50 MB).', input: z.object({ path: z.string().describe('Absolute path'), caption: z.string().optional() }) },

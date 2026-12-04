@@ -33,6 +33,7 @@ import { IDS } from './mockIds';
 import { mainActions } from './mockMessages';
 import { FRAME_H, FRAME_W, frameImage, placeholderFileUrl } from './mockFrame';
 import { createHandlers, type Handlers } from './mockHandlers';
+import { mockPageUrl } from './mockDocuments';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
@@ -43,6 +44,9 @@ type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
 
 export class MockGateway implements GatewayLike {
+  /** the mock's own pages, drawn here (a bot's dashboard, a document's preview): the chat frames them like the gateway's */
+  pageUrl(path: string, dark: boolean): string | null { return mockPageUrl(path, dark); }
+
   state: ConnectionState = 'idle';
   snapshot: Snapshot | null = null;
 
@@ -233,6 +237,7 @@ export class MockGateway implements GatewayLike {
     if (this.opts.thread === 'work') void openThread(IDS.appuWork);
     if (this.opts.thread === 'failed') void openThread(IDS.appuFailed);
     if (this.opts.thread === 'backup') void openThread(IDS.appuBackup);
+    if (this.opts.thread === 'docs') void openThread(IDS.appuDocs);
     if (this.opts.thread === 'note' || this.opts.thread === 'question' || this.opts.thread === 'waits') void openThread(IDS.appuMidJob);
     if (this.opts.thread === 'handoff') void openThread(IDS.appuHandoff);
     // the room first: showing it closes the side panel, which the switches below open

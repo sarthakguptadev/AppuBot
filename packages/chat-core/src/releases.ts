@@ -151,6 +151,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Backups of everything, sealed with your password',
         description: 'Settings › Backups saves your bots, chats, memory, skills, routines, settings and Vault in one file locked with a password you choose, now or every day or week, and keeps the newest few. Restore one on this computer or another, your cloud computer included.',
       },
+      {
+        id: 'documents-dashboards',
+        title: 'Documents and dashboards',
+        description: 'Ask a bot for a PDF, Word document, Excel workbook or PowerPoint deck, and it makes a real file, shows it in the chat and saves it in its folder. Give it a CSV or Excel file and it can answer questions about the data and show you a dashboard of charts and tables.',
+      },
     ],
   },
   {

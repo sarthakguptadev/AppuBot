@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "composite": true, "noEmit": true, "jsx": "react-jsx", "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": ["vite/client"], "paths": { "@/*": ["./src/renderer/src/*"] } },
-  "include": ["src/renderer/src/**/*", "src/preload/api.d.ts"]
+  "include": ["src/renderer/src/**/*", "src/preload/api.d.ts", "src/main/core/pageDocument.ts", "src/main/core/documents/chart.ts", "src/main/core/documents/dashboard.ts", "src/main/core/documents/format.ts", "src/main/core/documents/html.ts", "src/main/core/documents/model.ts", "src/main/core/documents/result.ts", "src/main/core/documents/slides.ts"]
 }

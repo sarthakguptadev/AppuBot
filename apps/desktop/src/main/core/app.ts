@@ -43,6 +43,7 @@ import { FreeAgentService } from './services/freeAgent';
 import { JsonFile } from './store';
 import { FilesService } from './services/files';
 import { AgentBridgeService } from './services/agentBridge';
+import { DocumentsService } from './services/documents';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
@@ -153,6 +154,7 @@ export function createCore(deps: CoreDeps): Core {
   };
   s.chat = new ChatService(ctx);
   s.agentBridge = new AgentBridgeService(ctx);
+  s.documents = new DocumentsService(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);

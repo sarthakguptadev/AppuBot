@@ -400,6 +400,8 @@ export const FileAttachmentSchema = z.object({
   url: z.string(),            // gateway-relative, e.g. /files/<id>
   path: z.string().optional(),// absolute path on the laptop
   caption: z.string().optional(),
+  /** a document AppuBot made (`create_document`): the id of an HTML page of it as it looks, served like a bot's page */
+  preview: Id.optional(),
 });
 export type FileAttachment = z.infer<typeof FileAttachmentSchema>;
 
