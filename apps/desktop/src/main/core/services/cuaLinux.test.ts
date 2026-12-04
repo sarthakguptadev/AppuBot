@@ -99,6 +99,39 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
   });
 
+  it('puts the pointer back once the window has taken a wheel turn in, read from the window before the turn', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    let taken = (): void => undefined;
+    const stops: (() => boolean)[] = [];
+    (d.routes as unknown as { host: RouteHost }).host.turnWatch = async () => {
+      d.calls.push({ name: 'picture', args: {} });
+      return (stopped) => { stops.push(stopped); return new Promise<void>((done) => { taken = done; }); };
+    };
+    const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) });
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop']);
+    await sleep(150);
+    expect(d.names()).toHaveLength(3);
+    taken();
+    await sleep(5);
+    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
+    // a turn that follows at once takes the pointer over: the watch before it stops, and only the newest one puts it back
+    d.calls.length = 0;
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    const first = taken;
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(stops.map((s) => s())).toEqual([true, true, false]);
+    first();
+    await sleep(5);
+    expect(d.names()).toEqual(['get_cursor_position', 'picture', 'scroll desktop', 'picture', 'scroll desktop']);
+    taken();
+    await sleep(5);
+    expect(d.names().at(-1)).toBe('move_cursor desktop');
+    expect(d.calls.at(-1)!.args).toMatchObject({ x: 5, y: 6 });
+  });
+
   it("puts the pointer back where the user had it after a click that follows a wheel turn at once, not where the turn left it", async () => {
     const d = desk({ front: true });
     d.routes.looked(KEY, [BUTTON, FIELD, BAR]);

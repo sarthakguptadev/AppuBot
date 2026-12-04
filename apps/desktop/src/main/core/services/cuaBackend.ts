@@ -4,7 +4,7 @@ import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
 import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
-import { LinuxRoutes, frontPastPanels } from './cuaLinux';
+import { LinuxRoutes, WHEEL_REST_MS, frontPastPanels } from './cuaLinux';
 import { MacRoutes } from './cuaMac';
 import { listText } from './computerView';
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
@@ -271,6 +271,7 @@ export class CuaBackend implements ComputerBackend {
         return b && last.width && last.height ? { x: b.x + (px.x * b.width) / last.width, y: b.y + (px.y * b.height) / last.height } : null;
       },
       typeAll: (text, at) => this.typeAll(text, at),
+      turnWatch: (pid, windowId) => this.turnWatch(pid, windowId),
       log: opts.log,
     }) : null;
     this.mac = this.os === 'darwin' && opts.helper ? new MacRoutes({ helper: opts.helper, shows: (pid, windowId, pt) => this.visibleAt(pid, windowId, pt), log: opts.log }) : null;
@@ -287,6 +288,8 @@ export class CuaBackend implements ComputerBackend {
 
   /** Linux: the newest picture of each window that went to the bot, and the one a wait for it to settle ended on (Windows keeps them in its WindowsWindow) */
   private readonly pictured = new Map<string, { picture?: { data: string; maxWidth: number }; settled?: { at: number; maxWidth: number; shot: unknown } }>();
+  /** Linux: a real wheel turn's watch for its window to take it in (see turnWatch), until the next input to that window */
+  private readonly turning = new Map<string, Promise<unknown>>();
 
   /** where each window was and how big its picture was at Cua's last look (stream frames reuse it: see windowShot) */
   private lastShot = new Map<string, { target: ComputerTarget; width: number; height: number; /** the long edge that picture was asked for at most */ cap?: number }>();
@@ -853,13 +856,44 @@ export class CuaBackend implements ComputerBackend {
    */
   async settle(o: { pid: number; windowId: number; capMs: number }): Promise<boolean> {
     if (this.os === 'darwin') return (await this.mac?.settle(o)) ?? false;
-    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : this.os === 'linux' ? this.pictured.get(`${o.pid}:${o.windowId}`) : undefined;
+    const key = `${o.pid}:${o.windowId}`;
+    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : this.os === 'linux' ? this.pictured.get(key) : undefined;
     if (!win?.picture) return false;
+    // a wheel turn's own watch already waits for the window to come to rest (its picture is the step's)
+    const turn = this.turning.get(key);
+    if (turn) {
+      win.settled = undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([turn, new Promise<void>((done) => { timer = setTimeout(done, o.capMs); })]).finally(() => clearTimeout(timer));
+      if (this.turning.get(key) === turn) this.turning.delete(key);
+      return true;
+    }
     const { data, maxWidth } = win.picture;
     win.settled = undefined;
     const done = await watchSettle({ before: data, ms: o.capMs, sleep, shoot: async () => { const p = await this.pictureOf({ ...o, maxWidth }); return { data: p.shot.data, p }; } });
     if (done) win.settled = { at: Date.now(), maxWidth, shot: done.p };
     return true;
+  }
+
+  /**
+   * Linux, before a real wheel turn (see RouteHost.turnWatch): the window's picture now, at the size of the bot's
+   * newest one, and the watch that ends when the window has taken the turn in: its picture changed from that one and
+   * then stayed the same (see watchSettle), at most WHEEL_REST_MS. The picture it ends on is the step's picture.
+   */
+  private async turnWatch(pid: number, windowId: number): Promise<((stopped: () => boolean) => Promise<unknown>) | undefined> {
+    const key = `${pid}:${windowId}`;
+    const win = this.pictured.get(key);
+    if (!win?.picture) return undefined;
+    const { maxWidth } = win.picture;
+    const shoot = async (): Promise<{ data: string; p: { shot: Shot; target: ComputerTarget } }> => { const p = await this.pictureOf({ pid, windowId, maxWidth }); return { data: p.shot.data, p }; };
+    const before = (await shoot()).data;
+    return (stopped) => {
+      const watch = watchSettle({ before, ms: WHEEL_REST_MS, sleep, shoot: () => (stopped() ? Promise.reject(new Error('the pointer was taken over')) : shoot()) })
+        // (no input went to the window since: the picture is still its newest)
+        .then((done) => { if (done && this.turning.get(key) === watch) win.settled = { at: Date.now(), maxWidth, shot: done.p }; });
+      this.turning.set(key, watch);
+      return watch;
+    };
   }
 
   private async pidForApp(name: string): Promise<number | undefined> {
@@ -887,6 +921,8 @@ export class CuaBackend implements ComputerBackend {
       return onWindow ? { ...where, delivery_mode: bg ? 'background' : 'foreground' } : where;
     };
     if (this.linux && onWindow) {
+      // input to the window: a wheel turn's watch before it says nothing of the window after it
+      if (a.pid !== undefined && a.windowId !== undefined) this.turning.delete(`${a.pid}:${a.windowId}`);
       const done = await this.linux.act(a, o);
       if (done) return done;
     }
