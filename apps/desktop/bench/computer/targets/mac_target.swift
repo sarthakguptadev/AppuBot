@@ -153,21 +153,15 @@ final class Bench: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFiel
             // whether the window server holds the left button down (one a click left pressed stays so for every app)
             say("buttons", ["hid": CGEventSource.buttonState(.hidSystemState, button: .left), "session": CGEventSource.buttonState(.combinedSessionState, button: .left), "pressed": NSEvent.pressedMouseButtons])
         case "hid":
-            // input as a mouse makes it, through the window server's own event stream: "hid click X Y" or "hid move X Y"
-            if words.count >= 4, let x = Double(words[2]), let y = Double(words[3]) {
+            // a click as a mouse makes it, through the window server's own event stream: "hid X Y"
+            if words.count >= 3, let x = Double(words[1]), let y = Double(words[2]) {
                 let at = CGPoint(x: x, y: y)
-                let types: [CGEventType] = words[1] == "click" ? [.mouseMoved, .leftMouseDown, .leftMouseUp] : [.mouseMoved]
-                for type in types {
+                for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
                     CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
                     usleep(30_000)
                 }
-                say("hid", ["what": words[1]])
+                say("hid")
             }
-        case "letgo":
-            // a person's click ends whatever press is held: the left button let go where the pointer is
-            let at = CGEvent(source: nil)?.location ?? .zero
-            CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: at, mouseButton: .left)?.post(tap: .cghidEventTap)
-            say("letgo", ["x": at.x, "y": at.y])
         case "front":
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)

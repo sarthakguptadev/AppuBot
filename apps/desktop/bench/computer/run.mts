@@ -53,10 +53,6 @@ const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
 /** with --verbose: what the window settle saw, when a page is counted as shown or covered, and what is on top as each part starts */
 const diag = argv.includes('--diag');
-/** macOS: a left button the window server still holds down after a step is let go, as a person's next click would */
-const letGo = argv.includes('--let-go');
-/** macOS, to find what changes a covered page: input made once before the web page's background part (hid-click, hid-move, cua-click) */
-const poke = flag('poke', '');
 /** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
 const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 
@@ -393,6 +389,15 @@ async function main(): Promise<void> {
   try {
     if (!(await user.wait(0, (e) => e.ev === 'ready', 30_000))) throw new Error("the person's bench window did not start");
     const userWin = await findWindow(user.proc.pid, 'Bench User');
+    // macOS: until the first click a mouse makes in a session, a click posted to a covered browser window makes the
+    // browser count its page as shown again, and the page draws; after it, the page stays hidden and doesn't. A
+    // person's Mac has had that click, a fresh runner hasn't (and an earlier pass's would carry into this one), so
+    // every pass makes one on the person's window before it measures anything.
+    if (os === 'darwin') {
+      const from = user.events.length;
+      user.send(`hid ${PARK.x} ${PARK.y}`);
+      if (!(await user.wait(from, (e) => e.ev === 'hid', 3000))) throw new Error('the person\'s window made no click');
+    }
 
     /** Background mode's start: the person's window in front with the focus, their pointer resting on it. */
     const userInFront = async (): Promise<void> => {
@@ -410,19 +415,13 @@ async function main(): Promise<void> {
     /** --diag on macOS: says when the window server's left button changes between held and let go, after the step named */
     let held: string | undefined;
     const watchButton = async (after: string): Promise<void> => {
-      if ((!diag && !letGo) || os !== 'darwin') return;
+      if (!diag || os !== 'darwin') return;
       const from = user.events.length;
       user.send('buttons');
       const e = await user.wait(from, (x) => x.ev === 'buttons', 1000);
       const now = e ? `hid ${e.hid ? 'down' : 'up'}, session ${e.session ? 'down' : 'up'}, pressed ${String(e.pressed)}` : 'no answer';
-      if (diag && now !== held) console.log(`  [left button: ${now}, after ${after}]`);
+      if (now !== held) console.log(`  [left button: ${now}, after ${after}]`);
       held = now;
-      if (letGo && e && (e.hid || e.session)) {
-        user.send('letgo');
-        await user.wait(from, (x) => x.ev === 'letgo', 1000);
-        console.log(`  [left button let go, after ${after}]`);
-        held = undefined;
-      }
     };
 
     // the web page's steps and its whole tasks have a window each (the tasks page is another, bigger one)
@@ -522,14 +521,6 @@ async function main(): Promise<void> {
         };
         const act = (a: Partial<ComputerAction> & { type: ComputerAction['type'] }) => () => computer.act({ ...at, ...a } as ComputerAction, THREAD);
 
-        if (poke && kind === 'web' && !tasksPage && mode === 'background') {
-          if (poke === 'cua-click') console.log(`  [poke: ${(await raw!.callTool('click', JSON.stringify({ x: TARGET_AT.x + 300, y: TARGET_AT.y + 40, scope: 'desktop' }))).text.slice(0, 120)}]`);
-          else {
-            const from = user.events.length;
-            user.send(`hid ${poke.replace('hid-', '')} ${PARK.x} ${PARK.y}`);
-            console.log(`  [poke: ${(await user.wait(from, (e) => e.ev === 'hid', 2000)) ? poke : 'no answer'}]`);
-          }
-        }
         console.log(`${kind}${tasksPage ? ' (tasks page)' : ''} / ${mode}`);
         if (diag) {
           const top = ((await probe<{ windows?: (Win & { z_index?: number; layer?: number })[] }>('list_windows', { on_screen_only: true }))?.windows ?? [])
