@@ -553,6 +553,32 @@ describe('reading a window less', () => {
     expect(win.walks).toBe(3);
   });
 
+  it("scrolls to a row of a big window from the bot's full-size look, though the reads after it are smaller pictures", async () => {
+    Object.assign(win, { w: 2000, h: 1000 });
+    win.els = rows();
+    await look();
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'auto', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    // straight there, as in a window whose pictures are all one size: 3 lines to measure by, then the rest (row 150 is
+    // 4100 px below the window's middle, 15 px a line)
+    expect(acted.filter((a) => a.type === 'scroll').reduce((sum, a) => sum + Number(parseDetail(a.detail).amount), 0)).toBe(273);
+    // (in pixels of the newest read, a 1280 px picture)
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: Math.round(300 * 0.64), y: Math.round(win.els[150]!.y * 0.64) });
+    expect(win.walks).toBeLessThanOrEqual(4);
+    expect(Math.abs(win.els[150]!.y - 500)).toBeLessThanOrEqual(15);
+  });
+
+  it('reads a big window for a label at the size of the whole look the batch ends with, so that read is the look', async () => {
+    Object.assign(win, { w: 2000, h: 1000 });
+    await look();
+    core.services.computer.labelWaitMs = 100;
+    const r = await core.services.computer.batch([{ type: 'key', ...at, key: 'shift' }, { type: 'click', label: 'Missing' }], 'window', chat).finally(() => { core.services.computer.labelWaitMs = 1500; });
+    expect(r).toMatchObject({ ok: false, done: 1 });
+    expect([r.frame?.width, r.frame?.height]).toEqual([2000, 1000]);
+    expect(win.walks).toBe(3);
+  });
+
   it('gives computer_window only what changed when asked (changes: true), the whole list the first time and as before otherwise', async () => {
     const window = (changes?: boolean) => core.services.computer.act({ type: 'window', ...at, detail: JSON.stringify({ max_elements: 300, ...(changes ? { changes } : {}) }) }, chat);
     const first = await window(true);
