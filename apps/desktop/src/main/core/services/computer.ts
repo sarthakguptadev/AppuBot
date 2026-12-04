@@ -887,7 +887,7 @@ export class ComputerService {
           const settle = last ? SETTLE[last.type] : undefined;
           if (settle !== undefined) await this.settled(at, this.settleMs ?? settle);
           try {
-            ({ frame, text } = await this.lookBack(look === 'auto' ? 'changes' : look, at, threadId, last));
+            ({ frame, text } = await this.lookBack(look, at, threadId, last));
           } catch (e) {
             log.push(`(could not look at the result: ${this.screenshotHint(errMsg(e))})`);
           }
@@ -940,7 +940,7 @@ export class ComputerService {
    * What goes back to the bot after it acted (see Look), for the window it worked in, else a picture of the screen.
    * A backend without window snapshots only has pictures to give.
    */
-  private async lookBack(mode: Exclude<Look, 'none' | 'auto'>, at: { pid: number; windowId: number } | undefined, threadId: string | undefined, action: ComputerAction | undefined): Promise<{ frame?: ComputerFrame; text?: string }> {
+  private async lookBack(mode: Exclude<Look, 'none'>, at: { pid: number; windowId: number } | undefined, threadId: string | undefined, action: ComputerAction | undefined): Promise<{ frame?: ComputerFrame; text?: string }> {
     if (!at) return mode === 'elements' ? {} : { frame: await this.capture(undefined, threadId, action) };
     if (mode === 'picture' || !this.backend?.windowSnapshot) return { frame: await this.captureWindow(at.pid, at.windowId, threadId, action) };
     const key = `${at.pid}:${at.windowId}`;
@@ -956,7 +956,9 @@ export class ComputerService {
     const ev: ComputerAction = { type: 'window', pid: at.pid, windowId: at.windowId, app: snap.geometry.target.app };
     const frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
     const lines = whole || !snap.list ? null : readChanges(v, snap.list);
-    if (!lines) {
+    // a batch's own choice (auto): rows that are new are what the bot goes on with, and it gets the list whole then,
+    // not one to piece together from its last read (a bot given only the changes looked at the window again first)
+    if (!lines || (mode === 'auto' && lines.some((l) => l.startsWith('+ ')))) {
       this.readAll(threadId, key, snap, v.rows ? v.maxElements : 300);
       return { frame: mode === 'elements' ? undefined : frame, text: snap.text };
     }
@@ -967,7 +969,7 @@ export class ComputerService {
     const t = snap.geometry.target;
     const head = `Window "${t.title ?? ''}" of ${t.app ?? 'app'} (pid ${at.pid}, window_id ${at.windowId})${sent ? ` · image ${snap.shot.width}x${snap.shot.height}px` : ''}`;
     const body = lines.length
-      ? ['What changed in its elements since you last read them (+ new, ~ changed, - gone; the others and their numbers are as before):', ...lines, 'That is the window as it is now: go on from it (computer_window would list the same).']
+      ? ['What changed in its elements since you last read them (+ new, ~ changed, - gone; the others and their numbers are as before):', ...lines]
       : ['Its elements are as you last read them.'];
     if (mode !== 'elements' && same) body.push('It looks the same as in your last picture of it.');
     return { frame: sent ? frame : undefined, text: [head, ...body].join('\n') };

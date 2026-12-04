@@ -212,7 +212,6 @@ describe('what comes back after acting', () => {
     const r = await core.services.computer.act({ type: 'click', ...at, label: 'Submit' }, chat, 'changes');
     expect(r.frame).toBeDefined();
     expect(r.text).toContain('What changed in its elements since you last read them');
-    expect(r.text).toContain('That is the window as it is now');
     expect(r.text).toContain('+ [4] label "Saved"');
     expect(r.text).toContain('~ [0] entry "Name" = "Ada"');
     expect(r.text).toContain('Text shown now: Saved');
@@ -224,6 +223,26 @@ describe('what comes back after acting', () => {
     // and the row that came up, under the number the bot was told
     await core.services.computer.act({ type: 'click', ...at, element: '4' }, chat, 'none');
     expect(acted.at(-1)).toMatchObject({ x: 200, y: 60 });
+  });
+
+  it('gives a batch the whole list back when the window has new rows, and only the changes when values changed (unless the changes were asked for)', async () => {
+    await look();
+    win.els = [...form(), { role: 'button', label: 'Result 1', x: 300, y: 500 }];
+    win.pic = 'results';
+    const grown = await core.services.computer.batch([{ type: 'key', ...at, key: 'shift' }], 'auto', chat);
+    expect(grown.text).toContain('the whole list (5)');
+    expect(grown.text).not.toContain('What changed in its elements');
+    win.els = win.els.map((e) => (e.label === 'Name' ? { ...e, value: 'Ada' } : e));
+    win.pic = 'typed';
+    const typed = await core.services.computer.batch([{ type: 'key', ...at, key: 'shift' }], 'auto', chat);
+    expect(typed.text).toContain('What changed in its elements since you last read them');
+    expect(typed.text).toContain('= "Ada"');
+    expect(typed.text).not.toContain('the whole list');
+    win.els = [...win.els, { role: 'button', label: 'Result 2', x: 300, y: 540 }];
+    win.pic = 'more results';
+    const asked = await core.services.computer.batch([{ type: 'key', ...at, key: 'shift' }], 'changes', chat);
+    expect(asked.text).toContain('What changed in its elements since you last read them');
+    expect(asked.text).toContain('button "Result 2"');
   });
 
   it('leaves the picture out when it is the one the bot has, and always with look: elements', async () => {
