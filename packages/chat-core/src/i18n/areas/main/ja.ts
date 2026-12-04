@@ -873,4 +873,8 @@ export default {
   'messengers.whatsapp.expired': 'コードの有効期限が切れました。もう一度お試しください。',
   'messengers.whatsapp.phoneRefused': 'WhatsAppがその番号のコードを出しませんでした（{error}）。',
   'messengers.whatsapp.offline': 'WhatsAppに接続されていません。',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot 押して話す',
+  'main.glance.title': 'AppuBot ボット',
+  'main.dock.title': 'AppuBot Dock',
 } satisfies Translation<typeof en>;

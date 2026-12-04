@@ -1,0 +1,513 @@
+// The bots at the top of the screen (`?view=glance`, main's `electron/glance.ts`). On a MacBook it hides in the camera
+// housing, the same black, and comes out only when something deserves a look: a question, an approval, a sign-in, a
+// failure, a long task done or a routine's result. Then it shows the bot it's about on the left and one mark for why on
+// the right (+N when more wait); a bot at work never wakes it. Under the pointer it drops into a panel of every bot,
+// with the questions and approvals waiting, answered in place. When the last one is handled it smiles for a moment and
+// tucks back in. A screen without a notch gets one drawn the size of the Mac's own, the same black in every theme.
+//
+// The window is fixed and see-through; the island is one black layer the size of the open panel, revealed by a single
+// animated clip, so its width, height and corners move together without a layout per frame.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue, type TargetAndTransition } from 'motion/react';
+import { sentBubble, timeAgo } from '@appubot/chat-core';
+import type { BotMood } from '@appubot/chat-core';
+import { BotAvatar } from '../../components/ui';
+import { ArrowUp, Check, Plus } from '../../components/ui/icons';
+import { answerQuestion } from '../../lib/actions';
+import { useGatewayBoot } from '../../lib/boot';
+import { native } from '../../lib/native';
+import { optimisticCall } from '../../lib/optimistic';
+import { useThemeSync } from '../../lib/theme';
+import { t, useT } from '../../lib/i18n';
+import { useGlanceDemo, type GlanceDemo } from '../../dev/glanceDemo';
+import type { GlanceShape } from '../../../../preload/api';
+import { EAR, WINDOW, cornerRadius, earSize, islandSize, onIsland, openWidth, type IslandState, type Reason, type Wake } from './glanceModel';
+import { useGlance, type Ask, type BotCell, type Glance } from './glanceNews';
+import './floating.css';
+import './glance.css';
+
+/** a new state shows only once it has held this long; a bot on the island stays at least this long */
+const SETTLE_MS = 600;
+const HOLD_MS = 4000;
+const NUDGE_MS = 1600;
+const CLEAR_MS = 2400;
+/** the pointer off the island this long closes it; the close has settled this long after */
+const LEAVE_MS = 260;
+const SETTLED_MS = 480;
+/** an open panel counts as looked at only after this long */
+const LOOK_MS = 700;
+/** mascots keep moving this long after the island's content changes, then hold still until it opens */
+const LIVELY_MS = 3000;
+
+const OPEN_SPRING = { type: 'spring', stiffness: 380, damping: 34 } as const;
+const SOFT = [0.25, 0.8, 0.25, 1] as const;
+const OUT = [0.22, 1, 0.36, 1] as const;
+const LIVELY = { type: 'spring', stiffness: 500, damping: 18 } as const;
+
+/** one mark for why it came out (its words are the accessible label) */
+const MARK: Record<Reason | 'clear', string> = { question: '💬', approval: '🚦', signin: '🔐', ask: '📝', failed: '🫠', finished: '🏁', routine: '🗓️', clear: '😊' };
+const MOOD: Record<Reason | 'clear', BotMood> = { question: 'needs-you', approval: 'needs-you', signin: 'needs-you', ask: 'needs-you', failed: 'rest', finished: 'happy', routine: 'happy', clear: 'happy' };
+
+/** The page's zoom: the window's points per CSS pixel (1 in the browser preview). */
+function pageZoom(): number {
+  if (import.meta.env.VITE_APPUBOT_MOCK === '1' || !window.innerWidth) return 1;
+  const z = window.outerWidth / window.innerWidth;
+  return Number.isFinite(z) && z > 0.25 && z < 5 ? z : 1;
+}
+
+function readShape(): GlanceShape {
+  const q = new URLSearchParams(location.search);
+  const virtual = q.get('virtual') === '1';
+  const notchHeight = Number(q.get('notchHeight')) || 32;
+  return { notchWidth: Number(q.get('notchWidth')) || 185, notchHeight, band: Number(q.get('band')) || (virtual ? notchHeight : Math.max(notchHeight, 37)), virtual };
+}
+
+/** The wake on the island: a change shows once it has held a moment, and a bot stays a while before another replaces it. */
+function useSteady(next: Wake | null): Wake | null {
+  const [shown, setShown] = useState(next);
+  const since = useRef(Date.now());
+  useEffect(() => {
+    if ((next?.key ?? null) === (shown?.key ?? null)) return;
+    const hold = shown && next && next.botId !== shown.botId ? since.current + HOLD_MS - Date.now() : 0;
+    const timer = setTimeout(() => { setShown(next); since.current = Date.now(); }, Math.max(SETTLE_MS, hold));
+    return () => clearTimeout(timer);
+  }, [next, shown]);
+  return shown;
+}
+
+/** True for a while after `key` changes (and while `on`): mascots move only then. */
+function useLively(key: string, on: boolean): boolean {
+  const [lively, setLively] = useState(true);
+  useEffect(() => {
+    setLively(true);
+    const timer = setTimeout(() => setLively(false), LIVELY_MS);
+    return () => clearTimeout(timer);
+  }, [key]);
+  return lively || on;
+}
+
+function stateWord(c: BotCell): string {
+  switch (c.state) {
+    case 'question': case 'approval': case 'ask': return t('floating.glance.waiting');
+    case 'failed': return t('floating.glance.failed');
+    case 'replying': return t('floating.glance.replying');
+    case 'working': return t('floating.working');
+    case 'thinking': return t('floating.glance.thinking');
+    case 'replied': return t('floating.glance.replied');
+    case 'idle': return timeAgo(c.lastAt);
+  }
+}
+
+/** The closed island's bot (in the pose of why it woke) and its mark, arriving with a small beat. */
+function Compact({ wake, clear, cells, count, still, slots }: {
+  wake: Wake | null; clear: string | null; cells: BotCell[]; count: number; still: boolean;
+  slots: { left: MotionValue<number>; right: MotionValue<number>; top: number };
+}) {
+  const reason: Reason | 'clear' = wake?.reason ?? 'clear';
+  const cell = cells.find((c) => c.botId === (wake?.botId ?? clear));
+  if (!cell) return null;
+  const key = wake?.key ?? `clear:${clear}`;
+  const beat: TargetAndTransition = reason === 'failed'
+    ? { x: [0, 1.5, -1.5, 1.5, -1.5, 0], transition: { duration: 0.5, delay: 0.18, ease: 'easeInOut' as const } }
+    : reason === 'finished' || reason === 'routine'
+      ? { y: [0, -5, 0, -2, 0], rotate: [0, -8, 8, -3, 0], transition: { duration: 0.85, delay: 0.18, ease: 'easeInOut' as const } }
+      : reason === 'clear' ? {} : { rotate: [0, -12, 10, -6, 0], transition: { duration: 0.7, delay: 0.18, ease: 'easeInOut' as const } };
+  return (
+    <motion.div className="glance-compact" initial={{ opacity: 1 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.16, ease: OUT } }}>
+      <motion.span className="glance-slot" style={{ x: slots.left, top: slots.top }}>
+        <motion.span
+          key={key}
+          className="glance-slot-in"
+          initial={{ opacity: 0, scale: 0.9, y: -8, filter: 'blur(3px)' }}
+          animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', transition: { ...LIVELY, opacity: { duration: 0.16 }, filter: { duration: 0.16 } } }}
+          exit={{ opacity: 0, scale: 0.9, y: -4, filter: 'blur(3px)', transition: { duration: 0.1 } }}
+        >
+          <motion.span className="glance-beat" animate={beat}>
+            <BotAvatar bot={cell.bot} size={20} compact mood={MOOD[reason]} still={still} cheer={false} />
+          </motion.span>
+          {count > 0 ? <span className="glance-more">+{count}</span> : null}
+        </motion.span>
+      </motion.span>
+      <motion.span className="glance-slot" style={{ x: slots.right, top: slots.top }}>
+        <AnimatePresence mode="popLayout">
+          <motion.span
+            key={key}
+            role="img"
+            aria-label={t(`floating.glance.why.${reason}`)}
+            className="glance-mark"
+            initial={{ opacity: 0, scale: 0.5, y: 6, rotate: reason === 'finished' || reason === 'routine' || reason === 'clear' ? -24 : 0, filter: 'blur(3px)' }}
+            animate={{ opacity: 1, scale: 1, y: 0, rotate: 0, filter: 'blur(0px)', transition: { ...LIVELY, opacity: { duration: 0.16 }, filter: { duration: 0.16 } } }}
+            exit={{ opacity: 0, scale: 0.96, filter: 'blur(4px)', transition: { duration: 0.1 } }}
+          >
+            {MARK[reason]}
+          </motion.span>
+        </AnimatePresence>
+      </motion.span>
+    </motion.div>
+  );
+}
+
+/** One bot in the open panel: its mascot with its marks, its name and one word. */
+function Cell({ cell, index, cheer, onOpen }: { cell: BotCell; index: number; cheer: number; onOpen: (c: BotCell) => void }) {
+  const [cheerKey, setCheerKey] = useState(0);
+  useEffect(() => {
+    if (!cheer) return;
+    const timer = setTimeout(() => setCheerKey(cheer), Math.min(index, 6) * 60);
+    return () => clearTimeout(timer);
+  }, [cheer, index]);
+  const word = stateWord(cell);
+  return (
+    <motion.button
+      type="button"
+      className="glance-cell"
+      onClick={() => onOpen(cell)}
+      initial={{ opacity: 0, scale: 0.6, y: 6 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ ...LIVELY, delay: Math.min(index, 6) * 0.03 }}
+      whileHover="hover"
+      whileTap="press"
+    >
+      <motion.span className="glance-mascot" variants={{ hover: { y: -1, scale: 1.06, transition: { duration: 0.22, ease: OUT } }, press: { scale: 0.96, transition: { duration: 0.16 } } }}>
+        <BotAvatar bot={cell.bot} size={28} compact mood={cell.state === 'question' || cell.state === 'approval' || cell.state === 'ask' ? 'needs-you' : cell.busy ? 'working' : 'rest'} cheerKey={cheerKey || undefined} />
+        {cell.asks > 0 ? <span className="glance-bubble">{cell.asks}</span> : cell.state === 'failed' ? <span className="glance-bubble" data-failed="">!</span> : null}
+        {cell.busy ? <span className="glance-dot" data-tone="busy" /> : cell.fresh && cell.state === 'replied' ? <span className="glance-dot" data-tone="fresh" /> : null}
+      </motion.span>
+      <span dir="auto" className="glance-name">{cell.name}</span>
+      <span className="glance-state">{word}</span>
+    </motion.button>
+  );
+}
+
+function Pressable({ className, onClick, children, style, label }: { className: string; onClick: () => void; children: ReactNode; style?: React.CSSProperties; label?: string }) {
+  return (
+    <motion.button type="button" aria-label={label} className={className} style={style} onClick={onClick} whileTap={{ scale: 0.96, transition: { duration: 0.16 } }}>
+      {children}
+    </motion.button>
+  );
+}
+
+/** A question or approval waiting on the person, answered here; anything else opens in the app. */
+function AskRow({ ask, color, sent, draftAtStart, onSent, onPin }: {
+  ask: Ask; color: string; sent: boolean; draftAtStart: string | null; onSent: (a: Ask) => void; onPin: (on: boolean) => void;
+}) {
+  const [typing, setTyping] = useState(draftAtStart !== null);
+  const [draft, setDraft] = useState(draftAtStart ?? '');
+  const tone = sentBubble(color);
+  const send = (answer: string) => {
+    if (ask.kind !== 'question' || !answer.trim()) return;
+    onPin(false);
+    onSent(ask);
+    void answerQuestion(ask.questionId, answer.trim());
+  };
+  const respond = (kind: 'allow' | 'reject') => {
+    if (ask.kind !== 'approval') return;
+    const option = ask.req.options.find((o) => o.kind === `${kind}_once`) ?? ask.req.options.find((o) => o.kind.startsWith(kind));
+    if (!option) return;
+    onSent(ask);
+    void optimisticCall('permissions.respond', { id: ask.req.id, optionId: option.optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: ask.req.id }], { errorTitle: t('chat.approval.sendFailed') });
+  };
+  return (
+    <motion.div
+      className="glance-ask"
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1, transition: { height: OPEN_SPRING, opacity: { duration: 0.16 } } }}
+      exit={{ height: 0, opacity: 0, transition: { height: OPEN_SPRING, opacity: { duration: 0.1 } } }}
+    >
+      <div className="glance-ask-in">
+        <p className="glance-ask-line" dir="auto">
+          <span className="glance-ask-name">{ask.botName}</span> {sent ? <span className="glance-sent"><Check size={13} strokeWidth={2} />{t('floating.glance.sent')}</span> : ask.text}
+        </p>
+        {sent ? null : ask.kind === 'question' ? (
+          typing ? (
+            <form className="glance-field" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+              <input
+                autoFocus={draftAtStart === null}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onFocus={() => onPin(true)}
+                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setTyping(false); onPin(false); } }}
+                placeholder={t('floating.glance.typeAnswer')}
+                aria-label={t('floating.glance.typeAnswer')}
+              />
+              <button type="submit" className="glance-send" aria-label={t('floating.send')} disabled={!draft.trim()} style={{ backgroundColor: tone.fill, color: tone.ink }}>
+                <ArrowUp size={15} strokeWidth={2} />
+              </button>
+            </form>
+          ) : (
+            <div className="glance-choices">
+              {ask.options.map((o) => <Pressable key={o} className="glance-choice" onClick={() => send(o)}>{o}</Pressable>)}
+              <Pressable className="glance-choice" onClick={() => setTyping(true)}><span className="glance-ghost">{t('floating.glance.typeAnswer')}</span></Pressable>
+            </div>
+          )
+        ) : ask.kind === 'approval' ? (
+          <div className="glance-choices">
+            <Pressable className="glance-choice" onClick={() => respond('allow')}><span className="glance-primary">{t('floating.glance.allow')}</span></Pressable>
+            <Pressable className="glance-choice" onClick={() => respond('reject')}>{t('floating.glance.deny')}</Pressable>
+          </div>
+        ) : (
+          <div className="glance-choices">
+            <Pressable className="glance-choice" onClick={() => native().openInApp({ botId: ask.botId })}>{t('floating.glance.open')}</Pressable>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+/** The open panel: every bot, then what waits on the person. */
+function Panel({ g, shape, measure, cheer, demo, onOpen, onPin }: {
+  g: Glance; shape: GlanceShape; measure: (el: HTMLElement | null) => void; cheer: number; demo: GlanceDemo | null;
+  onOpen: (c: BotCell) => void; onPin: (on: boolean) => void;
+}) {
+  const [sent, setSent] = useState<Ask[]>([]);
+  const { handled } = g;
+  const onSent = useCallback((a: Ask) => {
+    handled([a.key]);
+    setSent((s) => [...s, a]);
+    setTimeout(() => setSent((s) => s.filter((x) => x.key !== a.key)), NUDGE_MS);
+  }, [handled]);
+  // the preview's answered question stays answered
+  const demoAsk = demo?.answer === 'sent' ? g.asks.find((a) => a.key === demo.askKey) : undefined;
+  useEffect(() => { if (demoAsk) setSent((s) => (s.some((x) => x.key === demoAsk.key) ? s : [...s, demoAsk])); }, [demoAsk]);
+  const rows = [...g.asks.filter((a) => !sent.some((s) => s.key === a.key)), ...sent];
+  const width = openWidth(shape);
+  return (
+    <motion.div
+      ref={measure}
+      className="glance-panel"
+      style={{ width, left: (WINDOW.width - width) / 2, top: shape.band }}
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0, transition: { opacity: { duration: 0.16, ease: OUT, delay: 0.05 }, y: OPEN_SPRING } }}
+      exit={{ opacity: 0, y: -6, transition: { opacity: { duration: 0.2, ease: OUT }, y: { duration: 0.42, ease: SOFT } } }}
+    >
+      <div className="glance-grid">
+        {g.cells.map((c, i) => <Cell key={c.botId} cell={c} index={i} cheer={cheer} onOpen={onOpen} />)}
+        <motion.button
+          type="button"
+          className="glance-cell"
+          aria-label={t('floating.glance.newBot')}
+          onClick={() => native().openInApp({ newBot: true })}
+          initial={{ opacity: 0, scale: 0.6, y: 6 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ ...LIVELY, delay: Math.min(g.cells.length, 6) * 0.03 }}
+          whileTap={{ scale: 0.96 }}
+        >
+          <span className="glance-new"><Plus size={16} strokeWidth={1.5} /></span>
+        </motion.button>
+      </div>
+      <AnimatePresence initial={false}>
+        {rows.map((a) => (
+          <AskRow
+            key={a.key}
+            ask={a}
+            color={g.cells.find((c) => c.botId === a.botId)?.bot.color ?? '#8E8E93'}
+            sent={sent.some((s) => s.key === a.key)}
+            draftAtStart={demo?.answer === 'typing' && a.key === demo.askKey ? demo.draft : null}
+            onSent={onSent}
+            onPin={onPin}
+          />
+        ))}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+export function GlanceApp() {
+  useT();
+  useGatewayBoot();
+  useThemeSync();
+  useEffect(() => { document.documentElement.dataset.view = 'glance'; document.title = t('floating.glance.title'); }, []);
+  const [shape, setShape] = useState<GlanceShape>(readShape);
+  useEffect(() => native().onGlanceShape(setShape), []);
+  // Chromium keeps one zoom per origin, so the main window's ⌘+ reaches this page too: it is undone here, so the
+  // island is drawn in the screen's points and lines up with the housing
+  const [zoom, setZoom] = useState(pageZoom);
+  useEffect(() => {
+    const on = () => setZoom(pageZoom());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const demo = useGlanceDemo();
+  const g = useGlance(demo?.seed);
+  const reduced = useReducedMotion() ?? false;
+  const hasBots = g.cells.length > 0;
+  useEffect(() => { native().floatShow(hasBots); }, [hasBots]);
+
+  const shown = useSteady(g.wakes[0] ?? null);
+  // the moment after the last thing is handled: a smile, then back into the notch
+  const [clear, setClear] = useState<{ botId: string; n: number } | null>(demo?.clearBot ? { botId: demo.clearBot, n: 1 } : null);
+  const lastShown = useRef(shown);
+  useEffect(() => {
+    const was = lastShown.current;
+    lastShown.current = shown;
+    if (shown) { setClear(null); return; }
+    if (!was) return;
+    setClear((c) => ({ botId: was.botId, n: (c?.n ?? 0) + 1 }));
+    const timer = setTimeout(() => setClear(null), CLEAR_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
+  // each new wake widens it for a moment
+  const [nudge, setNudge] = useState(false);
+  const known = useRef<ReadonlySet<string>>(new Set());
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const wakeKeys = g.wakes.map((w) => w.key).join('|');
+  useEffect(() => {
+    const keys = new Set(g.wakes.map((w) => w.key));
+    const fresh = [...keys].some((k) => !known.current.has(k));
+    const wasOut = known.current.size > 0;
+    known.current = keys;
+    if (!fresh || !wasOut || reduced) return;
+    setNudge(true);
+    clearTimeout(nudgeTimer.current);
+    nudgeTimer.current = setTimeout(() => setNudge(false), NUDGE_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wakeKeys]);
+
+  const [open, setOpen] = useState(!!demo?.open);
+  const state: IslandState = !hasBots ? 'none' : open ? 'open' : shown || clear ? 'awake' : 'rest';
+  const [content, setContent] = useState(0);
+  const observer = useRef<ResizeObserver | null>(null);
+  const measure = useCallback((el: HTMLElement | null) => {
+    observer.current?.disconnect();
+    if (!el) return;
+    setContent(el.offsetHeight);
+    observer.current = new ResizeObserver(() => setContent(el.offsetHeight));
+    observer.current.observe(el);
+  }, []);
+
+  const target = islandSize(shape, state, { nudge, content });
+  const openHeight = islandSize(shape, 'open', { content }).height;
+  const w = useMotionValue(target.width);
+  const h = useMotionValue(target.height);
+  useEffect(() => {
+    const grows = target.width > w.get() + 0.5 || target.height > h.get() + 0.5;
+    const how = reduced ? { duration: 0 } : grows ? OPEN_SPRING : { duration: 0.42, ease: SOFT, delay: 0.04 };
+    const a = animate(w, target.width, how);
+    const b = animate(h, target.height, how);
+    return () => { a.stop(); b.stop(); };
+  }, [target.width, target.height, reduced, w, h]);
+
+  const live = useRef({ shape, openHeight, state, open });
+  live.current = { shape, openHeight, state, open };
+  const clip = useTransform(() => {
+    const { shape: s, openHeight: oh } = live.current;
+    const W = w.get();
+    const H = h.get();
+    const side = (WINDOW.width - W) / 2;
+    const r = cornerRadius(s, H, oh);
+    return `inset(0px ${side}px ${WINDOW.height - H}px ${side}px round 0px 0px ${r}px ${r}px)`;
+  });
+  const earScale = useTransform(() => earSize(live.current.shape, w.get()) / EAR);
+  const leftEar = useTransform(() => (WINDOW.width - w.get()) / 2 - EAR);
+  const rightEar = useTransform(() => (WINDOW.width + w.get()) / 2);
+  const inset = 12;
+  const leftSlot = useTransform(() => (WINDOW.width - w.get()) / 2 + inset);
+  const rightSlot = useTransform(() => (WINDOW.width + w.get()) / 2 - inset - 20);
+
+  // hover, leave, press, typing: what keeps it open
+  const pinned = useRef(false);
+  const pressing = useRef(false);
+  const hit = useRef(false);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const openedAt = useRef(0);
+  const wakesRef = useRef(g.wakes);
+  wakesRef.current = g.wakes;
+  const seenRef = useRef(g.seen);
+  seenRef.current = g.seen;
+  const close = useCallback(() => {
+    clearTimeout(leaveTimer.current);
+    leaveTimer.current = undefined;
+    pinned.current = false;
+    setOpen((was) => {
+      if (was && Date.now() - openedAt.current >= LOOK_MS) seenRef.current(wakesRef.current.map((x) => x.key));
+      return false;
+    });
+  }, []);
+  useEffect(() => { if (open) openedAt.current = Date.now(); }, [open]);
+
+  const pointer = useCallback((p: { x: number; y: number }) => {
+    const { state: st, shape: s, open: isOpen } = live.current;
+    const on = st !== 'none' && (pressing.current || onIsland(p, s, { width: w.get(), height: h.get() }, isOpen));
+    if (on !== hit.current) { hit.current = on; native().glanceHit(on); }
+    if (on) {
+      clearTimeout(leaveTimer.current);
+      leaveTimer.current = undefined;
+      if (!isOpen) setOpen(true);
+    } else if (isOpen && !pinned.current && !leaveTimer.current && !demo?.open) {
+      leaveTimer.current = setTimeout(close, LEAVE_MS);
+    }
+  }, [w, h, close, demo]);
+
+  useEffect(() => {
+    const move = (e: MouseEvent) => pointer({ x: e.clientX * zoomRef.current, y: e.clientY * zoomRef.current });
+    const leave = () => pointer({ x: -1e4, y: -1e4 });
+    const down = () => { if (hit.current) pressing.current = true; };
+    const up = (e: MouseEvent) => { pressing.current = false; move(e); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    const blur = () => { if (!demo?.open) close(); };
+    document.addEventListener('mousemove', move);
+    document.documentElement.addEventListener('mouseleave', leave);
+    document.addEventListener('mousedown', down);
+    document.addEventListener('mouseup', up);
+    window.addEventListener('keydown', key);
+    window.addEventListener('blur', blur);
+    const off = native().onGlancePointer(pointer);
+    return () => {
+      document.removeEventListener('mousemove', move);
+      document.documentElement.removeEventListener('mouseleave', leave);
+      document.removeEventListener('mousedown', down);
+      document.removeEventListener('mouseup', up);
+      window.removeEventListener('keydown', key);
+      window.removeEventListener('blur', blur);
+      off();
+    };
+  }, [pointer, close, demo]);
+
+  // in use from opening until the close has settled: main keeps it on this screen and lets it hold the keyboard
+  useEffect(() => {
+    if (open) { native().glanceActive(true); return; }
+    const timer = setTimeout(() => native().glanceActive(false), SETTLED_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
+  useEffect(() => { if (state === 'none' && !demo?.open) close(); }, [state, close, demo]);
+
+  const onPickBot = useCallback((c: BotCell) => {
+    seenRef.current(wakesRef.current.filter((x) => x.botId === c.botId).map((x) => x.key));
+    native().openInApp({ botId: c.botId });
+    close();
+  }, [close]);
+  const onPin = useCallback((on: boolean) => { pinned.current = on; }, []);
+
+  const count = Math.max(0, g.wakes.length - 1);
+  const still = !useLively(`${shown?.key ?? ''}|${clear?.n ?? ''}`, open);
+  if (!hasBots) return null;
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className="glance" style={{ width: WINDOW.width, height: WINDOW.height, zoom: 1 / zoom }}>
+        <motion.div className="glance-island" style={{ clipPath: clip }} onClick={() => setOpen(true)}>
+          <AnimatePresence>
+            {!open && (shown || clear) ? (
+              <Compact
+                key="compact"
+                wake={shown}
+                clear={clear?.botId ?? null}
+                cells={g.cells}
+                count={shown ? count : 0}
+                still={still}
+                slots={{ left: leftSlot, right: rightSlot, top: (shape.band - 20) / 2 }}
+              />
+            ) : null}
+          </AnimatePresence>
+          <AnimatePresence>
+            {open ? <Panel key="panel" g={g} shape={shape} measure={measure} cheer={clear?.n ?? 0} demo={demo} onOpen={onPickBot} onPin={onPin} /> : null}
+          </AnimatePresence>
+        </motion.div>
+        <motion.span className="glance-ear" data-side="left" style={{ x: leftEar, scale: earScale }} />
+        <motion.span className="glance-ear" data-side="right" style={{ x: rightEar, scale: earScale }} />
+      </div>
+    </MotionConfig>
+  );
+}

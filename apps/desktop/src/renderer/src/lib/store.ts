@@ -225,9 +225,15 @@ function loadUnread(): Record<string, Unread> {
 /** The menu bar's call window (`?view=voicebar`): it shares this origin's storage, so it leaves the main window's marks alone. */
 export const isVoiceBarView = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'voicebar';
+/**
+ * Any window of AppuBot's but the main one (the call bar, push to talk, the bots at the top of the screen, the dock):
+ * it talks to this Mac only and leaves the main window's marks, outbox and cloud link alone.
+ */
+export const isSideView = (): boolean =>
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('view');
 
 function saveUnread(u: Record<string, Unread>): void {
-  if (isVoiceBarView()) return;
+  if (isSideView()) return;
   try { localStorage.setItem(UNREAD_KEY, JSON.stringify(u)); } catch { /* storage unavailable */ }
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { applyEvent } from './events';
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
-import { getState, isVoiceBarView, setState } from './store';
+import { getState, isSideView, setState } from './store';
 import { LOCAL_SEND_WAIT_MS, MAC_KEY, failWaiting, pumpOutbox, setMacOutboxLink } from './outbox';
 import { t } from './i18n';
 
@@ -38,7 +38,7 @@ export function useGatewayBoot(): { error?: string } {
         ];
         setState({ conn: client.state });
         // messages to this Mac go through the same queue as a cloud computer's: shown at once, sent once it's connected
-        if (!isVoiceBarView()) {
+        if (!isSideView()) {
           setMacOutboxLink({
             onScreen: () => (activeComputer() === 'local' ? MAC_KEY : null),
             ready: () => (client.state === 'connected' && getState().hydrated ? client : null),
@@ -47,7 +47,7 @@ export function useGatewayBoot(): { error?: string } {
           });
         }
         // the cloud account lives on this Mac (`cloudAccount.*`, whichever computer is on screen)
-        if (!isVoiceBarView()) offs.push(watchCloud());
+        if (!isSideView()) offs.push(watchCloud());
         if (client.snapshot) applyEvent('hello', client.snapshot);
         if (client.state === 'idle' || client.state === 'closed') client.connect();
       })

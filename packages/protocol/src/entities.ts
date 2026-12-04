@@ -1261,6 +1261,23 @@ export const SettingsSchema = z.object({
      */
     cloudCopyMb: z.number().int().min(50).max(20_000).default(500),
   }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500 }),
+  /**
+   * What the desktop app puts on the screen outside its window (Settings › General › On your screen). `talk`: a
+   * shortcut that works in every app (`talkShortcut`, an Electron accelerator; empty: the platform's default) and
+   * opens a small panel to speak to a bot: held, it listens until the keys are let go and sends; tapped, it listens
+   * until pressed again. `glance`: the bots at the top of the screen, in a MacBook's notch (one drawn like it on other
+   * screens), coming out when one needs you. `dock`: a strip of bots on one edge of the screen
+   * (`dockSide`) whose chats open small beside it. A phone ignores these.
+   */
+  floating: z.object({
+    talk: z.boolean().default(true),
+    talkShortcut: z.string().max(64).default(''),
+    glance: z.boolean().default(true),
+    dock: z.boolean().default(false),
+    dockSide: z.enum(['left', 'right']).default('right'),
+    /** `glance` on every screen at once (`all`), or only on the main one */
+    glanceScreens: z.enum(['all', 'main']).default('all'),
+  }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all' }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 

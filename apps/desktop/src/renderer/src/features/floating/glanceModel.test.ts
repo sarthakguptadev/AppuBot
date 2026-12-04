@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { cornerRadius, earSize, islandSize, onIsland, rankCells, rankWakes, workState } from './glanceModel';
+
+const notch = { notchWidth: 185, notchHeight: 32, band: 37, virtual: false };
+const drawn = { notchWidth: 179, notchHeight: 32, band: 32, virtual: true };
+
+describe('islandSize', () => {
+  it('rests a point inside the housing and comes out to the menu bar either side of it', () => {
+    expect(islandSize(notch, 'rest')).toEqual({ width: 183, height: 31 });
+    expect(islandSize(notch, 'awake')).toEqual({ width: 269, height: 37 });
+    expect(islandSize(notch, 'awake', { nudge: true })).toEqual({ width: 291, height: 37 });
+    expect(islandSize(notch, 'open', { content: 200 })).toEqual({ width: 432, height: 237 });
+    expect(islandSize(notch, 'open', { content: 2000 }).height).toBe(660);
+  });
+  it('draws the whole housing at rest on a screen without one', () => {
+    expect(islandSize(drawn, 'rest')).toEqual({ width: 179, height: 32 });
+    expect(islandSize(drawn, 'awake')).toEqual({ width: 263, height: 32 });
+  });
+});
+
+describe('corners and ears', () => {
+  it('grows the bottom corners with the height as the panel drops', () => {
+    expect(cornerRadius(notch, 37, 237)).toBe(14);
+    expect(cornerRadius(notch, 137, 237)).toBe(20);
+    expect(cornerRadius(notch, 237, 237)).toBe(26);
+    expect(cornerRadius(drawn, 32, 232)).toBe(12);
+  });
+  it('shows no ears inside the housing and full ones once past it', () => {
+    expect(earSize(notch, 183)).toBe(0);
+    expect(earSize(notch, 195)).toBe(5);
+    expect(earSize(notch, 269)).toBe(10);
+    expect(earSize(drawn, 179)).toBe(10);
+  });
+});
+
+describe('onIsland', () => {
+  it('takes the live shape with a little slack, and a wider margin once open', () => {
+    const awake = { width: 269, height: 37 };
+    expect(onIsland({ x: 280, y: 20 }, notch, awake, false)).toBe(true);
+    expect(onIsland({ x: 280 + 134 + 10 + 2, y: 5 }, notch, awake, false)).toBe(true);
+    expect(onIsland({ x: 280, y: 37 + 8 }, notch, awake, false)).toBe(false);
+    expect(onIsland({ x: 280, y: 37 + 8 }, notch, awake, true)).toBe(true);
+    expect(onIsland({ x: 280, y: 2 }, notch, { width: 0, height: 0 }, false)).toBe(false);
+  });
+});
+
+describe('ranking', () => {
+  it('puts questions first, then approvals, other asks and news, the newest first within each', () => {
+    const w = (key: string, reason: Parameters<typeof rankWakes>[0][number]['reason'], at: number) => ({ key, botId: key, botName: key, reason, at });
+    expect(rankWakes([w('a', 'finished', 5), w('b', 'approval', 1), w('c', 'question', 1), w('d', 'question', 3)]).map((x) => x.key)).toEqual(['d', 'c', 'b', 'a']);
+  });
+  it('orders the panel by what each bot is doing, then by name', () => {
+    const c = (name: string, state: Parameters<typeof rankCells>[0][number]['state']) => ({ botId: name, name, state, at: 0 });
+    expect(rankCells([c('Zed', 'idle'), c('Amy', 'idle'), c('Bo', 'working'), c('Cy', 'question'), c('Di', 'replied')]).map((x) => x.name)).toEqual(['Cy', 'Bo', 'Di', 'Amy', 'Zed']);
+  });
+  it('reads a live turn as replying, thinking or working', () => {
+    expect(workState('typing')).toBe('replying');
+    expect(workState('thinking')).toBe('thinking');
+    expect(workState('tool')).toBe('working');
+  });
+});

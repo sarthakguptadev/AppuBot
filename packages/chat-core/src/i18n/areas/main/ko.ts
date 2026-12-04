@@ -873,4 +873,8 @@ export default {
   'messengers.whatsapp.expired': '코드가 만료되었습니다. 다시 시도하세요.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp이 그 번호의 코드를 주지 않았습니다({error}).',
   'messengers.whatsapp.offline': 'WhatsApp이 연결되어 있지 않습니다.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot 눌러서 말하기',
+  'main.glance.title': 'AppuBot 봇',
+  'main.dock.title': 'AppuBot Dock',
 } satisfies Translation<typeof en>;

@@ -873,4 +873,8 @@ export default {
   'messengers.whatsapp.expired': 'Kodenya kedaluwarsa. Coba lagi.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp tidak memberi kode untuk nomor itu ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp tidak terhubung.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot tekan untuk bicara',
+  'main.glance.title': 'Bot AppuBot',
+  'main.dock.title': 'Dock AppuBot',
 } satisfies Translation<typeof en>;

@@ -14,13 +14,21 @@ markOnce('appubot:bundle-evaluated');
 // the menu bar's call window only: the main window never loads the call bar
 const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((m) => ({ default: m.VoiceBarApp })));
 
-// the menu bar's voice call opens this page in a window of its own: `?view=voicebar&bot=<id>`
+// the windows over other apps (features/floating): push to talk, the bots at the top of the screen, the dock
+const TalkApp = lazy(() => import('./features/floating/TalkApp').then((m) => ({ default: m.TalkApp })));
+const GlanceApp = lazy(() => import('./features/floating/GlanceApp').then((m) => ({ default: m.GlanceApp })));
+const DockApp = lazy(() => import('./features/floating/DockApp').then((m) => ({ default: m.DockApp })));
+
+// the menu bar's voice call opens this page in a window of its own: `?view=voicebar&bot=<id>`; the windows over
+// other apps: `?view=talk`, `?view=glance`, `?view=dock`
 const view = new URLSearchParams(window.location.search);
 const bar = view.get('view') === 'voicebar' ? view.get('bot') : null;
+const SIDE_VIEWS = { talk: TalkApp, glance: GlanceApp, dock: DockApp } as const;
+const Side = SIDE_VIEWS[view.get('view') as keyof typeof SIDE_VIEWS] ?? null;
 
 const render = () => createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {bar ? <Suspense fallback={null}><VoiceBarApp botId={bar} /></Suspense> : <App />}
+    {bar ? <Suspense fallback={null}><VoiceBarApp botId={bar} /></Suspense> : Side ? <Suspense fallback={null}><Side /></Suspense> : <App />}
   </React.StrictMode>,
 );
 // a language other than English: its strings (a chunk of their own) first, so the window never starts in English

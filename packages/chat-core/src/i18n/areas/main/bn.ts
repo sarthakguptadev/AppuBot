@@ -880,4 +880,8 @@ export default {
   'messengers.whatsapp.expired': 'কোডের মেয়াদ শেষ। আবার চেষ্টা করুন।',
   'messengers.whatsapp.phoneRefused': 'WhatsApp ওই নম্বরের জন্য কোনো কোড দেয়নি ({error})।',
   'messengers.whatsapp.offline': 'WhatsApp সংযুক্ত নেই।',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot চেপে বলুন',
+  'main.glance.title': 'AppuBot বট',
+  'main.dock.title': 'AppuBot ডক',
 } satisfies Translation<typeof en>;

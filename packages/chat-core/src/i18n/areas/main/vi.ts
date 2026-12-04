@@ -873,4 +873,8 @@ export default {
   'messengers.whatsapp.expired': 'Mã đã hết hạn. Hãy thử lại.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp không cấp mã cho số đó ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp chưa kết nối.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot nhấn để nói',
+  'main.glance.title': 'Bot AppuBot',
+  'main.dock.title': 'Dock AppuBot',
 } satisfies Translation<typeof en>;

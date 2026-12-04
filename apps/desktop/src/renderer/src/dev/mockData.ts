@@ -34,6 +34,8 @@ export interface MockOptions {
   purchase: boolean;
   /** `?working=1`: Appu is mid-turn in its main thread, on a tool step (the working row's status line) */
   working: boolean;
+  /** `?busy=1`: Ledger is working too (the bots at the top of the screen, the dock) */
+  busy: boolean;
   /** `?forms=1`: Appu's main thread ends with a form card and a Vault card waiting to be filled in */
   forms: boolean;
   /** `?groups=1`: a group of Appu and Ledger with a conversation, open on screen */
@@ -127,6 +129,7 @@ export function readOptions(): MockOptions {
     approval: q.get('approval') !== '0' && q.get('working') !== '1',
     purchase: q.get('approval') === 'purchase',
     working: q.get('working') === '1',
+    busy: q.get('busy') === '1',
     forms: q.get('forms') === '1',
     groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
     groupsPinned: q.get('groups') === 'pinned',
@@ -531,7 +534,7 @@ export function buildSeed(opts: MockOptions): Seed {
       thread({ id: 'th_appu_landlord', botId: IDS.appu, title: 'Email to the landlord', lastMessagePreview: 'Sent. He usually replies within a day.', createdAt: ago(9 * DAY), lastActiveAt: ago(9 * DAY) }),
       thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
     ] : []),
-    thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
+    thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', ...(opts.busy ? { status: 'running' as const } : {}), createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
     // the film's Pixel has its own chat, where Echo wrote to it directly
     ...(opts.groupsFilm ? [thread({ id: FILM_PIXEL_CHAT, botId: FILM_IDS.pixel, title: 'Launch graphic', createdAt: ago(40 * MIN), lastActiveAt: ago(2 * MIN) })] : []),

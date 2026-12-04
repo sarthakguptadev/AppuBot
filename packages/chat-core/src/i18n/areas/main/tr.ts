@@ -880,4 +880,8 @@ export default {
   'messengers.whatsapp.expired': 'Kodun süresi doldu. Yeniden dene.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp bu numara için kod vermedi ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp bağlı değil.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot bas ve konuş',
+  'main.glance.title': 'AppuBot botları',
+  'main.dock.title': 'AppuBot dock',
 } satisfies Translation<typeof en>;

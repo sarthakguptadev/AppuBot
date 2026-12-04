@@ -36,6 +36,7 @@ export default function App() {
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
+    else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     else if (id) openBot(id);
   }), []);
   const hydrated = useStore((s) => s.hydrated);

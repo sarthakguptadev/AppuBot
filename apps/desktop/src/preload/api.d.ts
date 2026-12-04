@@ -1,6 +1,12 @@
 /** A file of another computer: which one (`own`, `team-<id>`), its id there, its name and size. */
 export interface RemoteFileRef { computer: string; id: string; name: string; size?: number }
 
+/**
+ * Where the bots at the top of the screen sit: in a MacBook's notch (the camera housing's size in px, and `band`, the
+ * menu bar's height the island takes when it comes out), or a pill under the top edge.
+ */
+export interface GlanceShape { notchWidth: number; notchHeight: number; band: number; virtual: boolean }
+
 /** Shape of `window.appubot` exposed by the preload script. Renderer talks to the gateway over WebSocket like any other client. */
 export interface AppuBotDesktopApi {
   /** Local gateway endpoint for this desktop (loopback) + the owner token. */
@@ -84,10 +90,32 @@ export interface AppuBotDesktopApi {
   onVoiceBarEnd(cb: () => void): () => void;
   /** Brings the main window forward. */
   showApp(): void;
+  /** A window over other apps (push to talk, the bots at the top of the screen, the dock): its content's size, so the window fits it. */
+  floatSize(size: { width: number; height: number }): void;
+  /** Clicks go through that window to what's behind it (around its content), or are taken again. */
+  floatIgnore(ignore: boolean): void;
+  /** That window has something to show, or nothing (it hides, taking no clicks). */
+  floatShow(show: boolean): void;
+  /** Opens a bot (or the new bot dialog) in the main window, in front of the app in use. */
+  openInApp(to: { botId: string } | { newBot: true }): void;
+  /** The push-to-talk panel is done (sent, cancelled, or left): it hides until the shortcut comes again. */
+  talkHide(): void;
+  /** The push-to-talk shortcut was pressed: `fresh` when it just opened the panel, else while the panel is up. */
+  onTalkKey(cb: (key: { fresh: boolean }) => void): () => void;
+  /** Settings: the push-to-talk shortcut in use (null: off), whether the system gave it to AppuBot, and the ones to pick from. */
+  talkStatus(): Promise<{ shortcut: string | null; registered: boolean; choices: string[] }>;
+  /** The bots at the top of the screen moved to another screen: around its notch, or a pill. */
+  onGlanceShape(cb: (shape: GlanceShape) => void): () => void;
+  /** The pointer is on the island (it takes clicks) or not (clicks go through to what's behind). */
+  glanceHit(hit: boolean): void;
+  /** The island is in use, from the pointer arriving until its close has settled: it stays on its screen and may hold the keyboard. */
+  glanceActive(active: boolean): void;
+  /** Linux, which forwards no pointer moves to a click-through window: where the pointer is, in the window's px. */
+  onGlancePointer(cb: (p: { x: number; y: number }) => void): () => void;
   /** The main window: a menu bar call opened, so voice mode here ends (one conversation at a time). */
   onEndVoice(cb: () => void): () => void;
   /** the menu bar menu opens a place in the window: Settings, the support chat or a bot */
-  onNavigate(cb: (to: { to: 'settings' | 'bot'; id?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot'; id?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

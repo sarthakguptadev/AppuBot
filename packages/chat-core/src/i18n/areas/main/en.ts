@@ -882,4 +882,8 @@ export const en = {
   'messengers.whatsapp.expired': 'The code expired. Try again.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp gave no code for that number ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp isn\'t connected.',
+  // the windows over other apps (electron/floatingViews.ts): their titles, for screen readers and the window list
+  'main.talk.title': 'AppuBot push to talk',
+  'main.glance.title': 'AppuBot bots',
+  'main.dock.title': 'AppuBot dock',
 } as const;

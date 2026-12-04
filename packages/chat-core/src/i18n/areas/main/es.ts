@@ -863,4 +863,8 @@ export default {
   'messengers.whatsapp.expired': 'El código caducó. Inténtalo de nuevo.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp no dio un código para ese número ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp no está conectado.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot pulsar para hablar',
+  'main.glance.title': 'Bots de AppuBot',
+  'main.dock.title': 'Dock de AppuBot',
 } satisfies Translation<typeof en>;

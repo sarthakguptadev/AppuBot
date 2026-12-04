@@ -873,4 +873,8 @@ export default {
   'messengers.whatsapp.expired': 'รหัสหมดอายุแล้ว ลองอีกครั้ง',
   'messengers.whatsapp.phoneRefused': 'WhatsApp ไม่ให้รหัสสำหรับหมายเลขนั้น ({error})',
   'messengers.whatsapp.offline': 'WhatsApp ไม่ได้เชื่อมต่อ',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot กดเพื่อพูด',
+  'main.glance.title': 'บอท AppuBot',
+  'main.dock.title': 'ด็อก AppuBot',
 } satisfies Translation<typeof en>;

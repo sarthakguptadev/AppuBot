@@ -1,0 +1,33 @@
+/* The push-to-talk panel and the dock (TalkApp, DockApp): cards like the menu bar's call card (CallBar.module.css). */
+.float-card {
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+  background: var(--ab-content);
+  color: var(--ab-fg);
+  box-shadow: 0 0 0 1px var(--ab-hairline), var(--ab-shadow-pop);
+  animation: float-card-arrive 260ms var(--ease-spring-soft, ease-out) backwards;
+}
+
+/* the dock's chat comes out of the strip, toward the middle of the screen */
+.float-card[data-from="right"] { animation-name: float-card-from-right; }
+.float-card[data-from="left"] { animation-name: float-card-from-left; }
+
+@keyframes float-card-arrive {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+
+@keyframes float-card-from-right {
+  from { opacity: 0; transform: translateX(10px) scale(0.98); }
+}
+
+@keyframes float-card-from-left {
+  from { opacity: 0; transform: translateX(-10px) scale(0.98); }
+}
+
+/* the chat's bubbles in a 360px column: a messaging app's width for it, not the main chat's 58% */
+.float-chat .chat-bubble-reply { max-width: 88%; }
+.float-chat .chat-bubble-reply:has(.chat-markdown-table, .chat-markdown-codeblock) { max-width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .float-card { animation: none; }
+}

@@ -894,4 +894,8 @@ export default {
   'messengers.whatsapp.expired': 'Термін дії коду минув. Спробуйте ще раз.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp не дав коду для цього номера ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp не підʼєднано.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot натисни й говори',
+  'main.glance.title': 'Боти AppuBot',
+  'main.dock.title': 'Док AppuBot',
 } satisfies Translation<typeof en>;

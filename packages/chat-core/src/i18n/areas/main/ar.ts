@@ -908,4 +908,8 @@ export default {
   'messengers.whatsapp.expired': 'انتهت صلاحية الرمز. حاول مجددًا.',
   'messengers.whatsapp.phoneRefused': 'لم يعطِ WhatsApp رمزًا لهذا الرقم ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp غير متصل.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot اضغط للتحدث',
+  'main.glance.title': 'بوتات AppuBot',
+  'main.dock.title': 'شريط AppuBot',
 } satisfies Translation<typeof en>;

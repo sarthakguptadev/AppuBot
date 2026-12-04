@@ -880,4 +880,8 @@ export default {
   'messengers.whatsapp.expired': 'De code is verlopen. Probeer het opnieuw.',
   'messengers.whatsapp.phoneRefused': 'WhatsApp gaf geen code voor dat nummer ({error}).',
   'messengers.whatsapp.offline': 'WhatsApp is niet verbonden.',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot indrukken om te praten',
+  'main.glance.title': 'AppuBot-bots',
+  'main.dock.title': 'AppuBot-dock',
 } satisfies Translation<typeof en>;

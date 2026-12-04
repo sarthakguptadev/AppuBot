@@ -873,4 +873,8 @@ export default {
   'messengers.whatsapp.expired': '代码已过期。请重试。',
   'messengers.whatsapp.phoneRefused': 'WhatsApp 没有为该号码提供代码（{error}）。',
   'messengers.whatsapp.offline': 'WhatsApp 未连接。',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot 按住说话',
+  'main.glance.title': 'AppuBot 机器人',
+  'main.dock.title': 'AppuBot 程序坞',
 } satisfies Translation<typeof en>;

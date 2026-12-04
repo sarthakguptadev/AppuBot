@@ -45,6 +45,22 @@ const fallback: AppuBotDesktopApi = {
   voiceBarClose: () => undefined,
   onVoiceBarEnd: () => () => undefined,
   showApp: () => undefined,
+  floatSize: () => undefined,
+  floatIgnore: () => undefined,
+  floatShow: () => undefined,
+  openInApp: () => undefined,
+  talkHide: () => undefined,
+  onTalkKey: () => () => undefined,
+  // the browser preview: this platform's default, given
+  talkStatus: async () => {
+    const mac = !['win32', 'linux'].includes(new URLSearchParams(window.location.search).get('platform') ?? '');
+    const choices = mac ? ['Alt+Space', 'Control+Alt+Space', 'Command+Shift+Space', 'Control+Shift+Space'] : ['Control+Alt+Space', 'Control+Shift+Space', 'Alt+Shift+Space'];
+    return { shortcut: choices[0]!, registered: true, choices };
+  },
+  onGlanceShape: () => () => undefined,
+  glanceHit: () => undefined,
+  glanceActive: () => undefined,
+  onGlancePointer: () => () => undefined,
   onEndVoice: () => () => undefined,
   onNavigate: () => () => undefined,
   onAppsSignedIn: () => () => undefined,

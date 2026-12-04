@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { AppuBotDesktopApi } from './api';
+import type { AppuBotDesktopApi, GlanceShape } from './api';
 
 const api: AppuBotDesktopApi = {
   getGateway: () => ipcRenderer.invoke('appubot:getGateway'),
@@ -64,6 +64,31 @@ const api: AppuBotDesktopApi = {
     return () => ipcRenderer.off('appubot:voiceBarEnd', h);
   },
   showApp: () => ipcRenderer.send('appubot:showApp'),
+  floatSize: (size) => ipcRenderer.send('appubot:floatSize', size),
+  floatIgnore: (ignore) => ipcRenderer.send('appubot:floatIgnore', ignore),
+  floatShow: (show) => ipcRenderer.send('appubot:floatShow', show),
+  openInApp: (to) => ipcRenderer.send('appubot:openInApp', to),
+  talkHide: () => ipcRenderer.send('appubot:talkHide'),
+  onTalkKey: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, key: { fresh: boolean }) => cb(key);
+    ipcRenderer.on('appubot:talkKey', h);
+    return () => ipcRenderer.off('appubot:talkKey', h);
+  },
+  talkStatus: () => ipcRenderer.invoke('appubot:talkStatus'),
+  onGlanceShape: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, shape: GlanceShape) => cb(shape);
+    ipcRenderer.on('appubot:glanceShape', h);
+    // the shape main measured may have been sent before the page listened
+    ipcRenderer.send('appubot:glanceShapeAsk');
+    return () => ipcRenderer.off('appubot:glanceShape', h);
+  },
+  glanceHit: (hit) => ipcRenderer.send('appubot:glanceHit', hit),
+  glanceActive: (active) => ipcRenderer.send('appubot:glanceActive', active),
+  onGlancePointer: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, p: { x: number; y: number }) => cb(p);
+    ipcRenderer.on('appubot:glancePointer', h);
+    return () => ipcRenderer.off('appubot:glancePointer', h);
+  },
   onEndVoice: (cb) => {
     const h = () => cb();
     ipcRenderer.on('appubot:endVoice', h);
@@ -71,7 +96,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot'; id?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot'; id?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },

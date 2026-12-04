@@ -880,4 +880,8 @@ export default {
   'messengers.whatsapp.expired': 'कोड की समय-सीमा खत्म हो गई। फिर से कोशिश करें।',
   'messengers.whatsapp.phoneRefused': 'WhatsApp ने उस नंबर के लिए कोड नहीं दिया ({error})।',
   'messengers.whatsapp.offline': 'WhatsApp कनेक्ट नहीं है।',
+  // the windows over other apps
+  'main.talk.title': 'AppuBot दबाकर बोलें',
+  'main.glance.title': 'AppuBot बॉट',
+  'main.dock.title': 'AppuBot डॉक',
 } satisfies Translation<typeof en>;

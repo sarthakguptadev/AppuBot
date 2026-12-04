@@ -37,6 +37,7 @@ import { relaunchHidden } from './core/services/updateRestart';
 import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
 import { createTray } from './electron/tray';
+import { startFloating } from './electron/floatingViews';
 import { computerName, onComputerName } from './electron/computerName';
 import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showMainWindow } from './electron/window';
 import { traceMark } from './core/startupTrace';
@@ -175,6 +176,7 @@ async function main(): Promise<void> {
   if (computerUseSupported(process.platform)) importCua('').catch(() => undefined);
   let core: Core | null = null;
   let stopping = false;
+  let stopFloating: (() => void) | null = null;
 
   app.on('second-instance', () => showMainWindow());
   app.on('activate', () => showMainWindow());
@@ -197,6 +199,7 @@ async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     mainWindow()?.hide();
+    stopFloating?.();
     const c = core;
     void Promise.race([c.stop(), new Promise((r) => setTimeout(r, 8000))]).finally(() => {
       core = null;
@@ -352,6 +355,8 @@ async function main(): Promise<void> {
   installAppMenu(quit);
   onLocaleChange(() => installAppMenu(quit));
   createTray(core, quit);
+  // push to talk, the bots at the top of the screen and the dock, as Settings say
+  stopFloating = startFloating(core, log);
   // Windows and Linux: closing the window hides it to the tray; the first time, a notification says so
   onFirstHide(stillRunningHint);
   // a dev run is Electron's own app: give its Dock our icon, the glass rendition on macOS's icon grid (dock-icon.png,

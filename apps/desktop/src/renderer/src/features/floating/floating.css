@@ -1,0 +1,19 @@
+/* The windows over other apps (features/floating): see-through, only their content draws. */
+html[data-view="talk"],
+html[data-view="talk"] body,
+html[data-view="glance"],
+html[data-view="glance"] body,
+html[data-view="dock"],
+html[data-view="dock"] body {
+  background: transparent !important;
+  background-image: none !important;
+  overflow: hidden;
+}
+
+@keyframes float-arrive {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+@keyframes float-open-down {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}

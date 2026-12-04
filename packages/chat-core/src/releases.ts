@@ -86,6 +86,21 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Confirm purchase',
         description: 'When a bot using your computer is about to press Pay, Place order, Book or the like, it waits for your Confirm purchase on your Mac, your phone or Telegram.',
       },
+      {
+        id: 'push-to-talk',
+        title: 'Push to talk from any app',
+        description: 'Hold ⌥ Space (Ctrl+Alt+Space on Windows and Linux) and speak to a bot from whatever app you’re in, then let go to send. Tap it instead to keep talking until you press it again. The answer shows in the same small panel.',
+      },
+      {
+        id: 'bots-at-the-top',
+        title: 'Your bots at the top of the screen',
+        description: 'On a MacBook, your bots wait out of sight in the notch and come out only when one has a question, needs your OK, hits a problem or finishes a long task. Point at it to see every bot and answer right there. It shows on every screen at once, with a notch drawn the same size on screens that have none; Settings can keep it to the main screen.',
+      },
+      {
+        id: 'bot-dock',
+        title: 'A dock for your bots',
+        description: 'Turn on the dock in Settings › General to keep your bots on the edge of the screen. Click one to chat with it there.',
+      },
     ],
   },
   {

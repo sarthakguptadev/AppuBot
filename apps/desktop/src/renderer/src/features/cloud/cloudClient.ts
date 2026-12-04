@@ -26,7 +26,7 @@ import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
-import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
+import { getState, isSideView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase, teamAsView } from './cloudView';
@@ -67,7 +67,7 @@ const LAUNCHED_ON_CLOUD_KEY = 'appubot:launchedOnCloud';
 
 /** Whether this launch will most likely end on a cloud computer: the splash then stays up until it has (`placing`). */
 function expectsCloudAtLaunch(): boolean {
-  if (isVoiceBarView()) return false;
+  if (isSideView()) return false;
   try { return !!savedCloudComputer(localStorage.getItem(LAST_COMPUTER_KEY)) || localStorage.getItem(LAUNCHED_ON_CLOUD_KEY) === '1'; } catch { return false; }
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type PowerStatus, type Settings, offersFastMode } from '@appubot/protocol';
 import { Button, Select, Switch } from '../../../components/ui';
 import { ChevronLeft, ChevronRight } from '../../../components/ui/icons';
@@ -14,6 +14,8 @@ import { keepAwakeTitle, openAtLoginTitle } from '../nav';
 import { useNotificationAccess } from '../../notifications/access';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented, updateSettings } from './shared';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
+import { native } from '../../../lib/native';
+import { shortcutLabel } from '../../floating/shortcut';
 import { useThisComputer } from '../../cloud/thisComputer';
 
 /** The "Chat shows" switch is hidden for now: chats show answers only (the Mac moves saved settings back to it). */
@@ -203,6 +205,8 @@ export function GeneralSection() {
 
       <NotificationsGroup settings={settings} />
 
+      <OnScreenGroup />
+
       {/* opening at login is this app's own, also with an AppuBot computer on screen (it used to be hidden there,
           so someone who works only in the cloud couldn't change it) */}
       <StartupGroup remote={computer.remote} />
@@ -243,6 +247,65 @@ function NotificationsGroup({ settings }: { settings: Settings }) {
           checked={settings.notifications.mobile}
           onChange={(mobile) => void updateSettings({ notifications: { ...settings.notifications, mobile } })}
         />
+      </SettingRow>
+    </SettingsGroup>
+  );
+}
+
+/**
+ * What AppuBot puts on this computer's screen outside its window (main's electron/floatingViews.ts): push to talk and
+ * its shortcut, the bots at the top of the screen and on which screens, the dock and its edge. This Mac's own settings, whichever computer
+ * is on screen. A shortcut another app holds says so, since a press of it would do nothing.
+ */
+function OnScreenGroup() {
+  const t = useT();
+  const floating = useStore((s) => macSettingsOf(s)?.floating);
+  const [status, setStatus] = useState<{ shortcut: string | null; registered: boolean; choices: string[] } | null>(null);
+  const key = floating ? `${floating.talk}:${floating.talkShortcut}` : '';
+  // asked again once main has applied a change (it registers the shortcut as the setting lands)
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => { void native().talkStatus().then((s) => { if (live) setStatus(s); }).catch(() => undefined); }, 150);
+    return () => { live = false; clearTimeout(timer); };
+  }, [key]);
+  if (!floating) return null;
+  const set = (patch: Partial<Settings['floating']>) => {
+    const mac = macSettingsOf(getState());
+    if (mac) void updateMacSettings({ floating: { ...mac.floating, ...patch } });
+  };
+  const current = status?.shortcut ?? floating.talkShortcut;
+  const taken = floating.talk && status?.shortcut && !status.registered;
+  return (
+    <SettingsGroup title={t('general.onScreen')}>
+      <SettingRow title={t('general.onScreen.talk')} description={taken ? <span className="text-warning">{t('general.onScreen.taken')}</span> : undefined}>
+        {floating.talk && status?.choices.length ? (
+          <Select fit aria-label={t('general.onScreen.shortcut')} value={current} onChange={(e) => set({ talkShortcut: e.target.value })}>
+            {status.choices.map((c) => <option key={c} value={c}>{shortcutLabel(c, PLATFORM, t('general.onScreen.space'))}</option>)}
+          </Select>
+        ) : null}
+        <Switch label={t('general.onScreen.talk')} checked={floating.talk} onChange={(talk) => set({ talk })} />
+      </SettingRow>
+      <SettingRow title={t('general.onScreen.glance')}>
+        {floating.glance ? (
+          <SettingsSegmented
+            label={t('general.onScreen.screens')}
+            options={[{ value: 'all' as const, label: t('general.onScreen.allScreens') }, { value: 'main' as const, label: t('general.onScreen.mainScreen') }]}
+            value={floating.glanceScreens ?? 'all'}
+            onChange={(glanceScreens) => set({ glanceScreens })}
+          />
+        ) : null}
+        <Switch label={t('general.onScreen.glance')} checked={floating.glance} onChange={(glance) => set({ glance })} />
+      </SettingRow>
+      <SettingRow title={t('general.onScreen.dock')}>
+        {floating.dock ? (
+          <SettingsSegmented
+            label={t('general.onScreen.dockSide')}
+            options={[{ value: 'left' as const, label: t('general.onScreen.left') }, { value: 'right' as const, label: t('general.onScreen.right') }]}
+            value={floating.dockSide}
+            onChange={(dockSide) => set({ dockSide })}
+          />
+        ) : null}
+        <Switch label={t('general.onScreen.dock')} checked={floating.dock} onChange={(dock) => set({ dock })} />
       </SettingRow>
     </SettingsGroup>
   );
