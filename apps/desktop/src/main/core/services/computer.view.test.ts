@@ -95,6 +95,8 @@ const win = {
    * wheel turn to it makes it do before it turns, and showing it again does (`shows` counts those)
    */
   covered: false, listed: undefined as number[] | undefined, shows: 0,
+  /** how many elements each read was asked for */
+  asked: [] as number[],
 };
 const showed = (): void => { win.listed = win.els.map((e) => e.y); };
 const acted: ComputerAction[] = [];
@@ -134,11 +136,14 @@ const backend: ComputerBackend = {
     }
     return { text: 'ok' };
   },
-  windowSnapshot: async ({ pid, windowId, maxWidth }) => {
+  windowSnapshot: async ({ pid, windowId, maxWidth, maxElements }) => {
     const walk = `s${++win.walks}`;
+    win.asked.push(maxElements);
     const { k, width, height } = size(maxWidth);
     if (win.covered && !win.listed) showed();
-    const shown = win.els.map((e, index) => ({ e: win.covered ? { ...e, y: win.listed![index] ?? e.y } : e, index })).filter(({ e }) => !win.onlyShown || (e.y >= 0 && e.y <= win.h));
+    const all = win.els.map((e, index) => ({ e: win.covered ? { ...e, y: win.listed![index] ?? e.y } : e, index })).filter(({ e }) => !win.onlyShown || (e.y >= 0 && e.y <= win.h));
+    // (as the driver does: the first elements of the window, as many as were asked for)
+    const shown = all.slice(0, maxElements);
     return {
       shot: { data: win.pic, mimeType: 'image/png', width, height },
       geometry: {
@@ -149,6 +154,7 @@ const backend: ComputerBackend = {
       },
       text: `the whole list (${shown.length})`,
       list: { title: 'Doc', app: 'Notes', shown: win.shown, rows: shown.map(({ e, index }) => ({ index, token: `${walk}:${index}`, role: e.role, label: e.label, value: e.value ?? '' })) },
+      capped: all.length >= maxElements,
     };
   },
   windowShot: async ({ pid, windowId, maxWidth }) => {
@@ -202,7 +208,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, page: 0, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined, covered: false, listed: undefined, shows: 0 });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, page: 0, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined, covered: false, listed: undefined, shows: 0, asked: [] });
   acted.length = 0;
 });
 
@@ -540,6 +546,54 @@ describe('scrolling until a row shows', () => {
     win.shows = 0;
     expect(await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }], 'none', chat)).toMatchObject({ ok: true });
     expect(win.shows).toBe(0);
+  });
+
+  it('reads a window whole when a look of it was cut short without the row, whose label may go on after its name', async () => {
+    // a folder of 400 files, each row named by its file, date and size: a look lists the first 300 elements
+    win.els = Array.from({ length: 400 }, (_, i) => ({ role: 'button', label: `report-${String(i).padStart(3, '0')}.pdf Nov ${1 + (i % 28)}, 2026 ${120 + i} KB`, x: 300, y: 100 + i * 30, row: true }));
+    await look();
+    expect(win.asked).toEqual([300]);
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ ...scrollTo('report-337.pdf'), ...at }, { type: 'click', label: 'report-337.pdf' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    expect(r.text).toContain('"report-337.pdf" shows now.');
+    expect(Math.max(...win.asked)).toBe(1500);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    // and a click on such a row by its name alone: found in the whole list, scrolled to, clicked
+    for (const e of win.els) e.y += 9870;
+    win.pic = 'back up';
+    win.asked.length = 0;
+    acted.length = 0;
+    await look();
+    const alone = await core.services.computer.act({ type: 'click', ...at, label: 'report-361.pdf' }, chat);
+    expect(alone).toMatchObject({ ok: true });
+    expect(alone.text).toContain('Scrolled until "report-361.pdf" showed.');
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300 });
+    // a row beside rows numbered like it is one of their list, though their labels go on after the number
+    win.els = win.els.slice(0, 200);
+    win.onlyShown = true;
+    for (const e of win.els) e.y = 100 + win.els.indexOf(e) * 30;
+    win.pic = 'short list';
+    await look();
+    expect(await core.services.computer.act({ type: 'click', ...at, label: 'report-150.pdf' }, chat)).toMatchObject({ ok: true });
+  });
+
+  it('says at once that a window lists nothing of what it shows, without a scroll or a wait', async () => {
+    // a page in a browser that gives assistive tools no tree: the window itself is all that is listed
+    win.els = [{ role: 'window', label: 'Reports - Team files', x: 500, y: 400 }];
+    const first = await look();
+    expect(first.text).toContain('lists nothing of what it shows');
+    acted.length = 0;
+    const began = Date.now();
+    const r = await core.services.computer.batch([{ ...scrollTo('report-337.pdf'), ...at }, { type: 'click', label: 'report-337.pdf' }], 'none', chat);
+    expect(r).toMatchObject({ ok: false, done: 0 });
+    expect(r.text).toContain('lists nothing of what it shows');
+    expect(acted).toHaveLength(0);
+    const alone = await core.services.computer.act({ type: 'click', ...at, label: 'report-337.pdf' }, chat);
+    expect(alone).toMatchObject({ ok: false, text: expect.stringContaining('lists nothing of what it shows') });
+    expect(alone.text).not.toContain('scroll_to');
+    expect(acted).toHaveLength(0);
+    expect(Date.now() - began).toBeLessThan(1000);
   });
 
   it('reads the window first when it is no longer as the look before saw it', async () => {

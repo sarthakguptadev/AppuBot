@@ -11,7 +11,7 @@ import { AgentCursorController } from './agentCursor';
 import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
-import { CuaBackend, findLabel, isWeb, labelBeyond, numbered, someLabels } from './cuaBackend';
+import { CuaBackend, NOTHING_LISTED, findLabel, isWeb, labelBeyond, listsNothing, numbered, numberedLike, someLabels } from './cuaBackend';
 import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
 import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
@@ -38,6 +38,8 @@ export const QUIET_MS = 1500;
 const PRESSES = new Set<ComputerAction['type']>(['click', 'double_click']);
 /** How far (in the snapshot's pixels) from a labelled control a click at a point still counts as pressing it */
 const PRESS_REACH = 32;
+/** the most elements a read of a window lists: what a label is looked for in when the usual read was cut short */
+const MOST_ELEMENTS = 1500;
 /**
  * How long one call (a step, or a whole batch) may wait for that in all. Then its step fails rather than interrupt the
  * user, and the bot hears why (the bridge gives a call 60s).
@@ -930,7 +932,9 @@ export class ComputerService {
     const views = [...(this.views.get(key)?.values() ?? [])];
     const maxElements = o.maxElements ?? Math.max(300, ...views.map((v) => (v.rows ? v.maxElements : 0)));
     const maxWidth = o.maxWidth ?? AGENT_DIM;
-    const snap = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth });
+    const read = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth });
+    // a window that lists nothing of what it shows: the bot is told with the list, before it aims at a label
+    const snap = listsNothing(read.geometry) ? { ...read, text: `${read.text}\n${NOTHING_LISTED}` } : read;
     this.windows.set(key, snap.geometry);
     this.moved.delete(key);
     this.touched.set(key, 'read');
@@ -1069,11 +1073,21 @@ export class ComputerService {
     const want = norm(label);
     const sideways = d.direction === 'left' || d.direction === 'right';
     const wantN = numbered(want);
+    const like = numberedLike(want);
+    /** how many elements a read lists, once the usual read was cut short without the row in it (see below) */
+    let most: number | undefined;
     /** the window's labelled elements, and each label's place where only one of them has it */
     const look = async (first = false) => {
       const at = Date.now();
       // the first: the window's newest snapshot, when nothing can have moved its elements since
-      const g = ((first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId)).geometry;
+      let snap = (first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId, most ? { maxElements: most } : {});
+      // a window with more elements than a read lists (a folder of hundreds of rows): the row may be among the rest,
+      // on the picture or not, so the window is read whole from here on
+      if (!most && snap.capped && ![...snap.geometry.elements.values()].some((e) => e.label !== undefined && norm(e.label).includes(want))) {
+        most = MOST_ELEMENTS;
+        snap = await this.snapshot(pid, windowId, { maxElements: most });
+      }
+      const g = snap.geometry;
       // places in the window's own points, so looks taken at different picture sizes compare (`k`: points a pixel)
       const b = g.target.bounds;
       const kx = b.width / (g.shotWidth || 1);
@@ -1147,8 +1161,10 @@ export class ComputerService {
       const shown = (at: number): boolean => inView(now, at);
       const row = find(now);
       if (row && shown(row.at)) return turn ? `"${label}" shows now.` : `"${label}" already shows.`;
+      // nothing to find the row by, however far the window is scrolled
+      if (!row && listsNothing(g)) throw new Error(NOTHING_LISTED);
       // where the row is: where the app lists it, else worked out from the numbered rows that show
-      const same = wantN ? rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n) : [];
+      const same = like ? rows.flatMap((r) => { const n = like(r.label); return n === undefined ? [] : [{ n, at: r.at, across: r.across }]; }).sort((x, y) => x.n - y.n) : [];
       const lo = same[0];
       const hi = same.at(-1);
       // the numbered rows on the picture are where they are listed. One out of sight may be listed where its list
@@ -1261,7 +1277,13 @@ export class ComputerService {
       // so a window that was behind gets that moment too
       const label = a.label;
       const raised = threadId ? await this.raiseFor(a) : false;
-      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? (labelBeyond(s.geometry, label, true) ? ('beyond' as const) : undefined));
+      const found = (s: WindowSnapshot) => findLabel(s.geometry, label, process.platform) ?? (labelBeyond(s.geometry, label, true) ? ('beyond' as const) : undefined);
+      let seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, found);
+      // a window with more elements than a read lists: the label may be among the rest, so it is read whole
+      if (seen.hit === undefined && seen.snap.capped) {
+        const snap = await this.snapshot(a.pid, a.windowId, { maxElements: MOST_ELEMENTS });
+        seen = { snap, hit: found(snap) };
+      }
       g = seen.snap.geometry;
       // listed out of sight: scrolled to at once. One of a numbered run that shows: once the wait for it to come up
       // by itself is over (the step before may be bringing it up beside the others)
@@ -1272,6 +1294,7 @@ export class ComputerService {
         hit = findLabel(g, label, process.platform);
       } else hit = seen.hit ?? null;
     }
+    if (g && !hit && listsNothing(g)) throw new Error(NOTHING_LISTED);
     if (!hit || !g) throw new Error(`Nothing labelled "${a.label}" in this window.${g ? ` Labels there: ${someLabels(g, a.label)}` : ''} If it is further down a list or a page, {do:"scroll_to", label:"${a.label}"} in a batch brings it into view.`);
     return { ...a, label: undefined, element: hit.token };
   }

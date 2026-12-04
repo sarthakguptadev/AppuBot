@@ -183,6 +183,31 @@ export function findLabel(g: WindowGeometry, label: string, os = 'darwin'): { to
 export const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
 
 /**
+ * The number a label has where `like` has its last one, when it starts the way `like` does: the rows of a numbered
+ * list, whose labels may go on after the name ("report-136.pdf Nov 3, 2026 801 KB" beside "report-137.pdf").
+ */
+export const numberedLike = (like: string): ((label: string) => number | undefined) | undefined => {
+  const k = numbered(like);
+  if (!k) return undefined;
+  const [before, after] = k.around.split('\u0000') as [string, string];
+  return (label) => {
+    if (!label.startsWith(before)) return undefined;
+    const digits = /^\d+/.exec(label.slice(before.length))?.[0];
+    return digits && label.slice(before.length + digits.length).startsWith(after) ? Number(digits) : undefined;
+  };
+};
+
+/**
+ * A window whose app lists nothing of what it shows: the window itself is its only element, or it has none. On Linux
+ * that is a browser that was already running when accessibility was first switched on (it looks at the switch only
+ * as it starts), and any app that gives assistive tools no tree. Nothing in it can be found by label or number.
+ */
+export const listsNothing = (g: WindowGeometry): boolean => g.elements.size <= 1;
+
+/** What a bot is told about such a window, in place of a hunt for a label that cannot be there. */
+export const NOTHING_LISTED = 'This window lists nothing of what it shows, so nothing in it can be found by label or element number. Go by its picture: aim with x/y pixels of it, scroll and look, and use keys (the app\'s own find brings a word into view).';
+
+/**
  * Whether a label that is not on a window's picture is known to be further along something that scrolls: the app
  * lists an element with it out of sight, or (unless `listed` only) it is one of a numbered run whose other numbers
  * are in the window.
@@ -193,7 +218,8 @@ export function labelBeyond(g: WindowGeometry, label: string, listed = false): b
   const labels = [...g.elements.values()].flatMap((e) => (e.label ? [{ label: norm(e.label), seen: inPicture(g, e.px) }] : []));
   if (labels.some((e) => !e.seen && e.label === want)) return true;
   const k = numbered(want);
-  return !listed && !!k && labels.some((e) => { const o = numbered(e.label); return !!o && o.around === k.around && o.n !== k.n; });
+  const like = numberedLike(want);
+  return !listed && !!k && !!like && labels.some((e) => { const n = like(e.label); return n !== undefined && n !== k.n; });
 }
 
 /** Labels to suggest when one wasn't found. */
@@ -782,6 +808,8 @@ export class CuaBackend implements ComputerBackend {
       shot: { data: img.dataBase64, mimeType: img.mimeType || 'image/png', width: geometry.shotWidth, height: geometry.shotHeight },
       geometry,
       text: clampText(`${head}\n${snap}${listed || st.tree_markdown || r.text || ''}${said ? `\nText shown: ${said}` : ''}`),
+      // (the driver gives as many elements as were asked for at most: a full count is a list that was cut short)
+      capped: (st.elements ?? []).length >= o.maxElements,
       // a walk that gave no elements (only Cua's own tree as text) has no list to compare a later one with
       ...(listed ? { list } : {}),
     };

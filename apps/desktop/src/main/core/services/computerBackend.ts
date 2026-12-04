@@ -24,7 +24,11 @@ export interface WindowGeometry {
 export interface ElementRow { index: number; token: string; role: string; label: string; value: string }
 /** A window's element list in parts (the `text` of a snapshot is made of them): what a later look is compared with. */
 export interface WindowList { title: string; app: string; rows: ElementRow[]; /** the text the window shows */ shown: string }
-export interface WindowSnapshot { shot: Shot; geometry: WindowGeometry; text: string; list?: WindowList }
+export interface WindowSnapshot {
+  shot: Shot; geometry: WindowGeometry; text: string; list?: WindowList;
+  /** the window has more elements than this snapshot lists (it was cut short at the number asked for) */
+  capped?: boolean;
+}
 
 export interface ActOptions {
   /** the user taking over (no bot): whole-screen coordinates are allowed, and they do move the real pointer */
