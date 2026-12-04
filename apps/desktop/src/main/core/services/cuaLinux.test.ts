@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ComputerAction } from '@appubot/protocol';
-import { silentLogger } from '../util';
+import { silentLogger, sleep } from '../util';
 import type { ActOptions, Borrow } from './computerBackend';
-import { LinuxRoutes, elementAt, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
+import { LinuxRoutes, elementAt, frontPastPanels, scrollBarFor, type RouteHost, type SeenElement } from './cuaLinux';
 
 /* The Linux (X11) routes: what goes out for a bot's step on a window in front, and on one behind the user's. */
 
@@ -78,9 +78,47 @@ describe('a window in front (on-screen mode)', () => {
     expect(d.calls[1]!.args).toMatchObject({ ...pt(BUTTON), button: 'left', count: 1 });
     expect(d.calls[2]!.args).toMatchObject({ x: 5, y: 6 });
     d.calls.length = 0;
+    d.routes.wheelHoldMs = 0;
     expect(await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'up', amount: 2 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } })).toEqual({ text: 'ok' });
     expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop']);
     expect(d.calls[1]!.args).toMatchObject({ x: 200, y: 250, direction: 'up', amount: 2 });
+  });
+
+  it('leaves the pointer on the list a moment after a wheel turn (an app drops what it has not taken in when the pointer leaves), without the step waiting', async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 30;
+    const turn = act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 50 }) });
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop']);
+    // a turn that follows at once goes out from where the pointer is: nothing is read or put back in between
+    await d.routes.act(turn, { ...d.onScreen, pt: { x: 200, y: 250 } });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'scroll desktop']);
+    await sleep(80);
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'scroll desktop', 'move_cursor desktop']);
+    expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
+  });
+
+  it("puts the pointer back where the user had it after a click that follows a wheel turn at once, not where the turn left it", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 30;
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } });
+    await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.onScreen, pt: pt(BUTTON) });
+    expect(d.names()).toEqual(['get_cursor_position', 'scroll desktop', 'click desktop', 'move_cursor desktop']);
+    expect(d.calls[3]!.args).toMatchObject({ x: 5, y: 6 });
+    await sleep(80);
+    expect(d.names()).toHaveLength(4);
+  });
+
+  it("lets a wheel turn's pointer go back before a step that borrows the front", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD, BAR]);
+    d.routes.wheelHoldMs = 30;
+    await d.routes.act(act({ type: 'scroll', x: 100, y: 200, detail: JSON.stringify({ direction: 'down', amount: 5 }) }), { ...d.onScreen, pt: { x: 200, y: 250 } });
+    d.toBack();
+    await d.routes.act(act({ type: 'click', ...at(BUTTON) }), { ...d.behind, web: true, pt: pt(BUTTON) });
+    expect(d.names().slice(0, 4)).toEqual(['get_cursor_position', 'scroll desktop', 'move_cursor desktop', 'bring_to_front']);
   });
 
   it("leaves typing and keys to the backend's own real keystrokes", async () => {
@@ -105,6 +143,34 @@ describe('a window in front (on-screen mode)', () => {
     expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'cats' }), d.onScreen)).toBeUndefined();
     expect(d.calls).toEqual([]);
   });
+
+  it("makes a named field of an app the one the keys that follow go to: Enter after typing into it gets the field's click first", async () => {
+    const d = desk({ front: true });
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    // the text is written straight into the field (the backend's own), which leaves the keyboard where it was
+    expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'cats' }), d.onScreen)).toBeUndefined();
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.onScreen)).toEqual({ text: 'ok' });
+    expect(d.names()).toEqual(['get_cursor_position', 'click desktop', 'move_cursor desktop', 'press_key desktop']);
+    expect(d.calls[1]!.args).toMatchObject({ x: 240, y: 110 });
+    expect(d.calls[3]!.args).toMatchObject({ key: 'enter' });
+    // it has the keyboard now: the next key is the backend's own again
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'key', key: 'tab' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
+
+  it('knows a page field it typed into has the keyboard: the keys that follow go out as they are', async () => {
+    const d = desk({ front: true });
+    const page: SeenElement = { token: 's1:0', role: 'document web', box: { x: 0, y: 0, w: 800, h: 600 } };
+    const search: SeenElement = { token: 's1:5', role: 'entry', label: 'Search', box: { x: 100, y: 100, w: 200, h: 30 } };
+    d.routes.looked(KEY, [page, search, FIELD]);
+    // another field was typed into before
+    await d.routes.act(act({ type: 'type', element: 's1:2', text: 'Ada' }), d.onScreen);
+    await d.routes.act(act({ type: 'type', element: 's1:5', text: 'cats' }), d.onScreen);
+    d.calls.length = 0;
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.onScreen)).toBeUndefined();
+    expect(d.calls).toEqual([]);
+  });
 });
 
 describe("a window behind the user's (background mode)", () => {
@@ -119,6 +185,15 @@ describe("a window behind the user's (background mode)", () => {
     expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.behind)).toEqual({ text: 'ok' });
     expect(d.calls).toEqual([{ name: 'click', args: { x: 140, y: 60, button: 'left', count: 1, pid: 7, window_id: 9, delivery_mode: 'background' } }]);
     // nothing came to the front for any of it
+    expect(d.order).toEqual([]);
+  });
+
+  it("presses Enter in a field of an app it typed into by name as the field's own action", async () => {
+    const d = desk({ on: { click: () => ({ text: 'hit: text "Name" action=activate' }) } });
+    d.routes.looked(KEY, [BUTTON, FIELD]);
+    expect(await d.routes.act(act({ type: 'type', element: 's1:2', text: 'hi' }), d.behind)).toBeUndefined();
+    expect(await d.routes.act(act({ type: 'key', key: 'enter' }), d.behind)).toEqual({ text: 'ok' });
+    expect(d.calls).toEqual([{ name: 'click', args: { x: 140, y: 60, button: 'left', count: 1, pid: 7, window_id: 9, delivery_mode: 'background' } }]);
     expect(d.order).toEqual([]);
   });
 
@@ -205,5 +280,35 @@ describe("a window behind the user's (background mode)", () => {
     d.calls.length = 0;
     await d.routes.act(turn('up', 2), { ...d.behind, pt: where });
     expect(d.calls).toEqual([{ name: 'set_value', args: { element_token: 's1:9', value: '160' } }]);
+  });
+});
+
+describe('which window is in front on Linux', () => {
+  const screen = { width: 1440, height: 900 };
+  const app = { bounds: { x: 100, y: 80, width: 900, height: 600 } };
+  const panel = { bounds: { x: 0, y: 840, width: 1440, height: 60 } };
+  const other = { bounds: { x: 1010, y: 80, width: 400, height: 600 } };
+
+  it('is the top of the stack', () => {
+    expect(frontPastPanels([app, other], 0, screen)).toBe(true);
+    expect(frontPastPanels([other, app], 1, screen)).toBe(false);
+    expect(frontPastPanels([other], -1, screen)).toBe(false);
+  });
+
+  it("looks past a desktop's panel or dock: a strip along an edge of the screen that covers none of the window", () => {
+    expect(frontPastPanels([panel, app, other], 1, screen)).toBe(true);
+    expect(frontPastPanels([{ bounds: { x: 0, y: 0, width: 1440, height: 28 } }, { bounds: { x: 1380, y: 28, width: 60, height: 812 } }, panel, app], 3, screen)).toBe(true);
+    // a window that fills the screen down to the panel
+    expect(frontPastPanels([panel, { bounds: { x: 0, y: 0, width: 1440, height: 840 } }], 1, screen)).toBe(true);
+  });
+
+  it('does not look past another window above it, though it covers none of it (it may hold the keyboard)', () => {
+    expect(frontPastPanels([other, app], 1, screen)).toBe(false);
+    expect(frontPastPanels([panel, other, app], 2, screen)).toBe(false);
+  });
+
+  it('does not look past a strip that covers part of the window, nor past anything while the screen is not known', () => {
+    expect(frontPastPanels([panel, { bounds: { x: 100, y: 300, width: 900, height: 600 } }], 1, screen)).toBe(false);
+    expect(frontPastPanels([panel, app], 1, null)).toBe(false);
   });
 });

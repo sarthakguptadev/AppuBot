@@ -16,6 +16,26 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Threads under each bot',
         description: 'Open them from the arrow beside a bot.',
       },
+      {
+        id: 'computer-use-fewer-turns',
+        title: 'Bots finish tasks in your apps in fewer steps',
+        description: 'A bot can now fill in a whole form, wait for a page to load and scroll a long list to the row it wants in one go, instead of stopping to look after every click. After each go it is told only what changed in the window, so there is less for it to read.',
+      },
+      {
+        id: 'computer-use-after-scroll',
+        title: 'The right row after a scroll',
+        description: 'After scrolling a list, a bot that clicks a row by its name now clicks where the row is, not where it was before the scroll. On Windows and Linux, Enter after typing into a named field goes to that field.',
+      },
+      {
+        id: 'computer-use-linux-panel',
+        title: 'Quicker clicks on Linux desktops with a panel',
+        description: 'On Linux desktops with a panel or dock (XFCE, KDE) and on AppuBot Cloud computers, a bot\'s clicks, keys and scrolls no longer wait a quarter of a second each for a window that was already in front.',
+      },
+      {
+        id: 'computer-use-steadier-steps',
+        title: 'Scrolls and clicks that land where they should',
+        description: 'On Linux desktops and AppuBot Cloud computers, a long scroll now arrives whole instead of stopping short. A click on something by its name finds it when the browser was behind another window, and a click right after a look no longer goes to a window you brought forward in between.',
+      },
     ],
   },
   {

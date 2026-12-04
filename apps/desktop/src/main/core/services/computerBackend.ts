@@ -20,7 +20,11 @@ export interface WindowGeometry {
   /** a web browser: its page may be missing from the tree (another tab, a truncated walk), so treat it as web */
   browser: boolean;
 }
-export interface WindowSnapshot { shot: Shot; geometry: WindowGeometry; text: string }
+/** One row of a window's element list as the bot reads it: the driver's number and token for it, and what it is. */
+export interface ElementRow { index: number; token: string; role: string; label: string; value: string }
+/** A window's element list in parts (the `text` of a snapshot is made of them): what a later look is compared with. */
+export interface WindowList { title: string; app: string; rows: ElementRow[]; /** the text the window shows */ shown: string }
+export interface WindowSnapshot { shot: Shot; geometry: WindowGeometry; text: string; list?: WindowList }
 
 export interface ActOptions {
   /** the user taking over (no bot): whole-screen coordinates are allowed, and they do move the real pointer */
@@ -86,6 +90,11 @@ export interface ComputerBackend {
    * the frontmost window? Background mode only draws the bot's cursor where its window shows.
    */
   visibleAt?(pid: number, windowId: number, pt?: { x: number; y: number }): Promise<boolean>;
+  /**
+   * A step is starting: which window is in front is read again for it, not taken from the step or look before (the
+   * user may have brought another window forward since, and real input goes to whatever is on top).
+   */
+  restacked?(): void;
   /** Note where the user is (pointer, app in front) before a borrowed step, to put them back after it. */
   userPlace?(): Promise<UserPlace>;
   /** The topmost window at a global screen point, named (teach mode says where a click landed). */
@@ -95,6 +104,12 @@ export interface ComputerBackend {
    * watches the window's picture stream). False when nothing watched it: the caller waits the fixed time instead.
    */
   settle?(o: { pid: number; windowId: number; capMs: number }): Promise<boolean>;
+  /**
+   * A window's picture for comparing with the one before, nothing else: no elements are read and nothing is kept of
+   * it. It costs a small part of a snapshot, so a wait for something to show reads the elements again only once the
+   * picture has changed.
+   */
+  glance?(o: { pid: number; windowId: number; maxWidth: number }): Promise<string>;
   /** Let go of any key or button still held down and stop input that is still going out (macOS: the native helper). */
   release?(): Promise<void>;
   shutdown(): Promise<void>;

@@ -318,6 +318,46 @@ describe('typing behind the user (Windows, background mode)', () => {
   });
 });
 
+describe('a key after text written into a named field (Windows)', () => {
+  const type: ComputerAction = { type: 'type', ...AT, element: 's1:3', text: 'hi' };
+  const enter: ComputerAction = { type: 'key', ...AT, key: 'enter' };
+
+  it('goes to that field, which gets the keyboard for it, with the window left behind', async () => {
+    const { backend, calls, sent } = await windows(NATIVE, COVERED);
+    const { borrow, log } = borrowing(calls);
+    await backend.act(type, { desktop: false, borrow });
+    await backend.act(enter, { desktop: false, borrow });
+    expect(sent('press_key')).toEqual([{ name: 'press_key', args: { key: 'enter', pid: 42, window_id: 7, element_token: 's1:3', delivery_mode: 'background' } }]);
+    expect(log).toEqual([]);
+  });
+
+  it('finds the field again in a newer look, by its kind and label', async () => {
+    const { backend, sent, look } = await windows(NATIVE, { ...COVERED, get_window_state: () => ({ ...ok({ app_name: 'bench.exe', snapshot_id: 's2', window_bounds: { x: 68, y: 91, width: 604, height: 451 }, screenshot_width: 604, screenshot_height: 451, elements: NATIVE.map((e) => ({ ...e, element_token: 's2:' + e.element_index })) }), images: [{ mimeType: 'image/png', dataBase64: PNG }] }) });
+    await backend.act({ ...type, element: 's2:3' }, { desktop: false });
+    await look();
+    await backend.act(enter, { desktop: false });
+    expect(sent('press_key')[0]!.args).toMatchObject({ key: 'enter', element_token: 's2:3' });
+  });
+
+  it('goes to the window as before once a click went to it, for key combinations, and when nothing was written', async () => {
+    const { backend, calls, sent } = await windows(NATIVE, COVERED);
+    await backend.act(enter, { desktop: false });
+    await backend.act(type, { desktop: false });
+    await backend.act({ type: 'hotkey', ...AT, key: 'ctrl+a' }, { desktop: false });
+    await backend.act(click(500, 300), { desktop: false });
+    await backend.act(enter, { desktop: false });
+    expect(sent('press_key', 'hotkey').map((c) => c.args.element_token)).toEqual([undefined, undefined, undefined]);
+    expect(calls.some((c) => c.name === 'press_key' && c.args.element_token)).toBe(false);
+  });
+
+  it('goes to the window when Cua says the field is from an older look', async () => {
+    const { backend, sent } = await windows(NATIVE, { ...COVERED, press_key: (args) => (args.element_token ? { text: 'element_token is stale', images: [], isError: true, errorCode: 'stale_element_token' } : ok()) });
+    await backend.act(type, { desktop: false });
+    await backend.act(enter, { desktop: false });
+    expect(sent('press_key').map((c) => c.args.element_token)).toEqual(['s1:3', undefined]);
+  });
+});
+
 describe('waiting for a window to settle (Windows)', () => {
   /** a clock that only moves when something waits or a picture is taken (30 ms each) */
   const watch = (before: string | undefined, pictures: (string | Error)[], ms = 250) => {
@@ -343,6 +383,12 @@ describe('waiting for a window to settle (Windows)', () => {
   it('does not take the first changed picture for the settled one', async () => {
     const w = watch('old', ['half', 'new', 'new']);
     expect(await w.done).toEqual({ data: 'new' });
+    expect(w.taken).toHaveLength(3);
+  });
+
+  it('ends on a window that changed and came back to how it was (a button that lit up for the press)', async () => {
+    const w = watch('old', ['lit', 'old', 'old']);
+    expect(await w.done).toEqual({ data: 'old' });
     expect(w.taken).toHaveLength(3);
   });
 

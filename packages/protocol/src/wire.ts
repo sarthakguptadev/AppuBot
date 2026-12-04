@@ -156,6 +156,8 @@ export const ServerFrameSchema = z.union([HelloFrameSchema, HelloErrorFrameSchem
  * Methods: name -> { params, result }
  * ===================================================================== */
 const Empty = z.object({}).default({});
+/** what a bot gets back after acting in a window (`computer.act`, `computer.batch`); `auto`: the picture and what changed in the element list */
+const ComputerLook = z.enum(['window', 'picture', 'none', 'changes', 'elements', 'auto']);
 /** `voice.warm` / `voice.prepare`: one half of voice alone (a computer from before strips the key and does both) */
 const VoiceOnly = z.object({ only: z.enum(['voice', 'speech']).optional() }).default({});
 
@@ -619,13 +621,20 @@ export const Methods = {
   /* computer use */
   'computer.status': { params: Empty, result: ComputerStatusSchema },
   'computer.screenshot': { params: z.object({ maxWidth: z.number().optional(), quality: z.number().optional() }).default({}), result: ComputerFrameSchema },
-  'computer.act': { params: z.object({ action: ComputerActionSchema, threadId: Id.optional() }), result: z.object({ ok: z.boolean(), frame: ComputerFrameSchema.optional(), text: z.string().optional() }) },
+  /**
+   * `look`: what comes back after a step that changes the window (default its picture): `changes` its picture and the
+   * rows of its element list that changed since the bot last read it, `elements` those rows alone, `window` its
+   * picture and the whole list, `none` nothing. Computers that predate it ignore it and send the picture.
+   */
+  'computer.act': { params: z.object({ action: ComputerActionSchema, threadId: Id.optional(), look: ComputerLook.optional() }), result: z.object({ ok: z.boolean(), frame: ComputerFrameSchema.optional(), text: z.string().optional() }) },
   /**
    * Several actions in one go (one agent turn instead of one per action): they run back to back without a picture in
-   * between, the first failure stops the rest, and one look at the window (`look`) comes back at the end.
+   * between, the first failure stops the rest, and one look at the window (`look`) comes back at the end. A `wait`
+   * step whose detail carries `until` ({label} or {text}, with `gone` for its leaving) waits for that to show in the
+   * window instead of a fixed time, and a `scroll` step with `until: {label}` scrolls until that element shows.
    */
   'computer.batch': {
-    params: z.object({ steps: z.array(ComputerActionSchema).min(1).max(60), look: z.enum(['window', 'picture', 'none']).default('window'), threadId: Id.optional() }),
+    params: z.object({ steps: z.array(ComputerActionSchema).min(1).max(60), look: ComputerLook.default('window'), threadId: Id.optional() }),
     result: z.object({ ok: z.boolean(), done: z.number().int(), frame: ComputerFrameSchema.optional(), text: z.string().optional() }),
   },
   'computer.pause': { params: Empty, result: ComputerStatusSchema },

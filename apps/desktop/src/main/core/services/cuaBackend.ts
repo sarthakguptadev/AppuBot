@@ -2,10 +2,11 @@
 import type { ComputerAction, ComputerTarget } from '@appubot/protocol';
 import { errMsg, sleep, truncate, type Logger } from '../util';
 import { AGENT_CURSOR_TITLE } from './agentCursor';
-import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowSnapshot } from './computerBackend';
+import type { ActOptions, Borrow, ComputerBackend, Opened, Perms, Rect, ScreenInfo, Shot, UserPlace, WindowGeometry, WindowList, WindowSnapshot } from './computerBackend';
 import { WindowsWindows, coveredInBackground, staleToken, watchSettle, type WalkedElement } from './cuaWindows';
-import { LinuxRoutes } from './cuaLinux';
+import { LinuxRoutes, frontPastPanels } from './cuaLinux';
 import { MacRoutes } from './cuaMac';
+import { listText } from './computerView';
 import { NEEDS_WINDOW_HINT, clampText, cuaModifier, findRunningApp, isBrowserApp, isPressable, isWebArea, launchArgs, menuBarRole, parseDetail, pngSize, staticTextRoles } from './computerHelpers';
 
 /* =================================================================== Cua backend */
@@ -263,8 +264,11 @@ export class CuaBackend implements ComputerBackend {
   /** macOS with the native helper: its routes for a bot's steps on a window (cuaMac.ts) */
   private readonly mac: MacRoutes | null;
 
+  /** Linux: the newest picture of each window that went to the bot, and the one a wait for it to settle ended on (Windows keeps them in its WindowsWindow) */
+  private readonly pictured = new Map<string, { picture?: { data: string; maxWidth: number }; settled?: { at: number; maxWidth: number; shot: unknown } }>();
+
   /** where each window was and how big its picture was at Cua's last look (stream frames reuse it: see windowShot) */
-  private lastShot = new Map<string, { target: ComputerTarget; width: number; height: number }>();
+  private lastShot = new Map<string, { target: ComputerTarget; width: number; height: number; /** the long edge that picture was asked for at most */ cap?: number }>();
 
   async init(): Promise<void> {
     const mod = (await (this.opts.load ? this.opts.load() : import('@trycua/cua-driver'))) as { CuaDriver: { create(o: { embedded: boolean }): CuaDriverLike } };
@@ -383,7 +387,7 @@ export class CuaBackend implements ComputerBackend {
     return this.screen;
   }
 
-  /** Layer-0 windows on screen, front first. Reused for a quarter second. */
+  /** Layer-0 windows on screen, front first. Reused for a quarter second within a step (see restacked). */
   private windowsOnScreen(): Promise<CuaWindowInfo[]> {
     if (this.onScreen && Date.now() - this.onScreen.at < 250) return this.onScreen.windows;
     const windows = this.call('list_windows', { on_screen_only: true })
@@ -400,12 +404,21 @@ export class CuaBackend implements ComputerBackend {
     return windows;
   }
 
+  restacked(): void {
+    this.onScreen = null;
+    this.listed = null;
+  }
+
   async isFront(pid: number, windowId: number): Promise<boolean> {
     // macOS: the app itself says (see MacRoutes.isFront); the window list only where the helper can't
     const front = await this.mac?.isFront(pid, windowId);
     if (front !== undefined) return front;
-    const top = (await this.windowsOnScreen())[0];
-    return top?.pid === pid && top.window_id === windowId;
+    const windows = await this.windowsOnScreen();
+    const at = windows.findIndex((w) => w.pid === pid && w.window_id === windowId);
+    if (this.os !== 'linux' || at <= 0) return at === 0;
+    // Linux: a panel or dock above the window does not stand in front of it (see frontPastPanels)
+    if (!this.screen) await this.screenSize().catch(() => undefined);
+    return frontPastPanels(windows, at, this.screen);
   }
 
   /** The topmost window at a global screen point. */
@@ -702,30 +715,42 @@ export class CuaBackend implements ComputerBackend {
   /** dimension the agent is currently working in (UI screenshots reuse it so coordinates stay valid) */
   currentDim(): number { return this.dim; }
 
+  /**
+   * The picture is part of every walk, also one whose picture the bot is not sent: Cua places a step's x/y in the
+   * picture of its newest walk of the window, and refuses them after a walk without one.
+   */
   async windowSnapshot(o: { pid: number; windowId: number; maxElements: number; maxWidth: number }): Promise<WindowSnapshot> {
+    const key = `${o.pid}:${o.windowId}`;
     // full_output: Cua 0.35+ returns only the markdown tree otherwise, without the elements we place and aim by
     const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, max_elements: o.maxElements, max_image_dimension: o.maxWidth, full_output: true });
     const st = this.structured<CuaWindowState>(r) ?? {};
     const img = r.images[0];
     if (!img) throw new Error(this.os === 'darwin' ? 'get_window_state returned no screenshot (is the window minimised or on another Space?)' : noWindowPicture(this.os, r.text));
     const geometry = toGeometry(o, st, img.dataBase64, this.os);
-    this.lastShot.set(`${o.pid}:${o.windowId}`, { target: geometry.target, width: geometry.shotWidth, height: geometry.shotHeight });
+    this.lastShot.set(key, { target: geometry.target, width: geometry.shotWidth, height: geometry.shotHeight, cap: o.maxWidth });
     if (this.os === 'win32') {
       this.windows.looked(o.pid, o.windowId, (st.elements ?? []) as WalkedElement[]);
       this.windows.get(o.pid, o.windowId)!.picture = { data: img.dataBase64, maxWidth: o.maxWidth };
     }
-    this.linux?.looked(`${o.pid}:${o.windowId}`, (st.elements ?? []).flatMap((e) => (e.element_token
+    if (this.os === 'linux') this.pictured.set(key, { picture: { data: img.dataBase64, maxWidth: o.maxWidth } });
+    this.linux?.looked(key, (st.elements ?? []).flatMap((e) => (e.element_token
       ? [{ token: e.element_token, role: e.role, label: e.label, value: e.value === undefined ? undefined : String(e.value), actions: e.actions, box: e.screenshot_frame, web: e.in_web_content }] : [])));
     const snap = st.snapshot_id ? `Elements: [N] is element_token "${st.snapshot_id}:N" (or just element "N"); or aim by label.\n` : '';
     const menus = menuItems(st, this.os);
-    const listed = (st.elements ?? []).filter((e) => e.element_token && !menus.has(e.element_index ?? -1)).slice(0, o.maxElements)
-      .map((e) => `[${e.element_index}] ${(e.role ?? '').replace(/^AX/, '')}${e.label ? ` "${truncate(e.label, 80)}"` : ''}${e.value ? ` = "${truncate(String(e.value), 60)}"` : ''}`).join('\n');
-    const head = `Window "${st.window_title ?? ''}" of ${st.app_name ?? 'app'} (pid ${o.pid}, window_id ${o.windowId}) · image ${geometry.shotWidth}x${geometry.shotHeight}px`;
     const said = this.os === 'darwin' ? shownText(st.tree_markdown) : shownText(st.tree_markdown, this.os, st.elements);
+    const list: WindowList = {
+      title: st.window_title ?? '', app: st.app_name ?? 'app', shown: said,
+      rows: (st.elements ?? []).filter((e) => e.element_token && e.element_index !== undefined && !menus.has(e.element_index)).slice(0, o.maxElements)
+        .map((e) => ({ index: e.element_index!, token: e.element_token!, role: e.role ?? '', label: e.label ?? '', value: e.value ? String(e.value) : '' })),
+    };
+    const listed = listText(list);
+    const head = `Window "${list.title}" of ${list.app} (pid ${o.pid}, window_id ${o.windowId}) · image ${geometry.shotWidth}x${geometry.shotHeight}px`;
     return {
       shot: { data: img.dataBase64, mimeType: img.mimeType || 'image/png', width: geometry.shotWidth, height: geometry.shotHeight },
       geometry,
       text: clampText(`${head}\n${snap}${listed || st.tree_markdown || r.text || ''}${said ? `\nText shown: ${said}` : ''}`),
+      // a walk that gave no elements (only Cua's own tree as text) has no list to compare a later one with
+      ...(listed ? { list } : {}),
     };
   }
 
@@ -750,10 +775,11 @@ export class CuaBackend implements ComputerBackend {
   async windowShot(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }> {
     // The stream's frame when the window is as big as at Cua's last look: same picture size, so the bot's pixels
     // still mean the same points. Its position stays Cua's (macOS's window list reports bounds in another frame).
-    const last = this.lastShot.get(`${o.pid}:${o.windowId}`);
-    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : undefined;
+    const key = `${o.pid}:${o.windowId}`;
+    const last = this.lastShot.get(key);
+    if (this.os === 'win32') this.windows.get(o.pid, o.windowId)?.pictured();
+    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : this.os === 'linux' ? this.pictured.get(key) : undefined;
     if (win) {
-      win.pictured();
       // the picture the wait for the window just settled on is the newest there is
       const settled = win.settled;
       win.settled = undefined;
@@ -765,8 +791,11 @@ export class CuaBackend implements ComputerBackend {
     }
     if (this.opts.streamFrame && last) {
       try {
-        const f = await this.opts.streamFrame(o.windowId, o.maxWidth, this.mac?.watched(`${o.pid}:${o.windowId}`));
-        if (f.width === last.width && f.height === last.height) return { shot: { data: f.data, mimeType: 'image/jpeg', width: f.width, height: f.height }, target: last.target };
+        const f = await this.opts.streamFrame(o.windowId, o.maxWidth, this.mac?.watched(key));
+        // a smaller picture than Cua's last look was asked for: the same window at that scale, to within the rounding
+        const k = Math.min(1, o.maxWidth / Math.max(last.width, last.height, 1));
+        const same = k === 1 ? f.width === last.width && f.height === last.height : Math.abs(f.width - last.width * k) <= 2 && Math.abs(f.height - last.height * k) <= 2;
+        if (same) return { shot: { data: f.data, mimeType: 'image/jpeg', width: f.width, height: f.height }, target: last.target };
       } catch (e) { this.opts.log.debug('stream frame failed, using Cua', errMsg(e)); }
     }
     const now = await this.pictureOf(o);
@@ -775,26 +804,35 @@ export class CuaBackend implements ComputerBackend {
   }
 
   /** Cua's picture of a window as it is now, with no walk of its elements. */
+  async glance(o: { pid: number; windowId: number; maxWidth: number }): Promise<string> {
+    return (await this.pictureOf(o)).shot.data;
+  }
+
   private async pictureOf(o: { pid: number; windowId: number; maxWidth: number }): Promise<{ shot: Shot; target: ComputerTarget }> {
     const r = await this.call('get_window_state', { pid: o.pid, window_id: o.windowId, include_accessibility_tree: false, display_only: true, max_image_dimension: o.maxWidth });
     const st = this.structured<CuaWindowState>(r) ?? {};
     const img = r.images[0];
     if (!img) throw new Error(this.os === 'darwin' ? 'get_window_state returned no screenshot' : noWindowPicture(this.os, r.text));
     const g = toGeometry(o, st, img.dataBase64, this.os);
-    this.lastShot.set(`${o.pid}:${o.windowId}`, { target: g.target, width: g.shotWidth, height: g.shotHeight });
+    const key = `${o.pid}:${o.windowId}`;
+    const last = this.lastShot.get(key);
+    // a picture at another size than the last look's (a smaller one after a step) moves the window, not the size the
+    // look's elements are placed in
+    if (last?.cap !== undefined && last.cap !== o.maxWidth) this.lastShot.set(key, { ...last, target: g.target });
+    else this.lastShot.set(key, { target: g.target, width: g.shotWidth, height: g.shotHeight, cap: o.maxWidth });
     return { shot: { data: img.dataBase64, mimeType: img.mimeType || 'image/png', width: g.shotWidth, height: g.shotHeight }, target: g.target };
   }
 
   /**
-   * Windows: the wait before a step's picture, by watching the window instead of the clock. It ends once the window's
-   * picture changed and stopped changing (see watchSettle), and that picture is the step's; at the latest after
-   * `capMs`. True: the wait is over. False: nothing was watched or waited (another system, or a window the bot has
-   * no picture of), and the caller waits its fixed time.
+   * Windows and Linux: the wait before a step's picture, by watching the window instead of the clock. It ends once the
+   * window's picture changed and stopped changing (see watchSettle), and that picture is the step's; at the latest
+   * after `capMs`. True: the wait is over. False: nothing was watched or waited (a window the bot has no picture
+   * of), and the caller waits its fixed time.
    * macOS: the native helper watches the window settle after input it sent itself (see MacRoutes.settle).
    */
   async settle(o: { pid: number; windowId: number; capMs: number }): Promise<boolean> {
     if (this.os === 'darwin') return (await this.mac?.settle(o)) ?? false;
-    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : undefined;
+    const win = this.os === 'win32' ? this.windows.get(o.pid, o.windowId) : this.os === 'linux' ? this.pictured.get(`${o.pid}:${o.windowId}`) : undefined;
     if (!win?.picture) return false;
     const { data, maxWidth } = win.picture;
     win.settled = undefined;
@@ -850,6 +888,9 @@ export class CuaBackend implements ComputerBackend {
       ? { press: o.web ? undefined : win.pressAt(at), scroll: a.type === 'scroll' && !o.web ? win.scrollAt(at, Number(d.amount ?? 5) || 5) : undefined }
       : undefined;
     if (win && WINDOW_INPUT.has(a.type)) win.acted(!!quick?.scroll);
+    // Windows: the field the bot last wrote into by name (see WindowsWindow.keyField)
+    const worked = this.os === 'win32' ? this.windows.get(a.pid, a.windowId) : undefined;
+    if (a.type === 'click' || a.type === 'double_click' || a.type === 'right_click' || a.type === 'drag') worked?.pointed();
     const press = async (click: { button: string; count: number; modifier?: string[] }, bg: boolean) => {
       if (win && bg && !forced) {
         // its button, link or text field straight through UI Automation: no search of the window, no pointer, no focus
@@ -883,12 +924,23 @@ export class CuaBackend implements ComputerBackend {
         const args = { from_x: a.x, from_y: a.y, to_x: a.toX, to_y: a.toY, duration_ms: Number(d.value ?? 500) || 500, ...pointerWhere(false) };
         return out(await this.inFront(o, () => this.call('drag', args)));
       }
-      case 'type': return out(await this.typeText(a, o, onWindow ? { ...where, delivery_mode: o.real ? 'foreground' : 'background' } : where));
+      case 'type': {
+        const r = await this.typeText(a, o, onWindow ? { ...where, delivery_mode: o.real ? 'foreground' : 'background' } : where);
+        worked?.typed(o.web ? undefined : a.element);
+        return out(r);
+      }
       case 'key': case 'hotkey': {
         // the window in front: real keystrokes, at once (see ActOptions.front)
         const keysAt = (await this.keysToFront(a, o)) && (!forced || o.real) ? { scope: 'desktop' }
           : forced ? { ...where, delivery_mode: 'foreground' } : onWindow ? { ...where, delivery_mode: 'background' } : where;
         const keys = (a.key ?? '').split('+').map((s) => s.trim()).filter(Boolean).map((k, i, arr) => (i < arr.length - 1 ? cuaModifier(k, this.os) : k));
+        // a key after text written into a named field is that field's: Cua gives it the keyboard first (its window stays behind)
+        const field = keys.length === 1 && !a.element && !o.web ? worked?.keyField() : undefined;
+        if (field) {
+          const front = 'scope' in keysAt || forced;
+          try { return out(await send(!forced, () => this.deliver('press_key', { key: keys[0], pid: a.pid, window_id: a.windowId, element_token: field, delivery_mode: front ? 'foreground' : 'background' }, o.borrow))); }
+          catch (e) { if (!staleToken(e)) throw e; worked?.typed(); }
+        }
         return out(await send(!forced, () => (keys.length < 2
           ? this.deliver('press_key', { key: keys[0] ?? a.key ?? '', ...keysAt }, o.borrow)
           : this.deliver('hotkey', { keys, ...keysAt }, o.borrow))));

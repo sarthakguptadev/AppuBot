@@ -4,9 +4,11 @@ A window for the computer-use benchmark to work in (Linux, GTK 3).
 
   linux_target.py target|user X Y WIDTH HEIGHT
 
-"target" is the window the bot works in: a magenta band, a "Press" button, a text field named "Field" (it reports when
-it gets the window's keyboard focus) and a scrolling column of "Row N" buttons. "user" stands for the person's own window: it reports when it loses the keyboard focus, when
-the real pointer moves and any click or key that lands in it by mistake.
+"target" is the window the bot works in: a magenta band, a "Press" button with a count of its presses beside it (a
+window that reacts to a click changes, as real ones do), a text field named "Field" (it reports when it gets the
+window's keyboard focus) and a scrolling column of "Row N" buttons, which report their clicks. "user" stands for the
+person's own window: it reports when it loses the keyboard focus, when the real pointer moves and any click or key that
+lands in it by mistake.
 
 Everything that happens is written to stdout, one JSON object per line: {"t": <epoch ms>, "ev": "...", ...}.
 Lines on stdin are commands: "reset" (empty the field, scroll to the top), "front" (come to the front),
@@ -56,21 +58,30 @@ scroller = Gtk.ScrolledWindow()
 if role == 'target':
     clicks = [0]
 
+    count = Gtk.Label(label='Pressed 0')
+
     def pressed(_button):
         clicks[0] += 1
+        count.set_text(f'Pressed {clicks[0]}')
         log('click', n=clicks[0])
 
     button = Gtk.Button(label='Press')
     button.connect('clicked', pressed)
-    box.pack_start(button, False, False, 0)
+    press_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+    press_row.pack_start(button, True, True, 0)
+    press_row.pack_start(count, False, False, 8)
+    box.pack_start(press_row, False, False, 0)
     field.connect('changed', lambda e: log('text', value=e.get_text()))
     field.connect('activate', lambda _e: log('enter'))
     box.pack_start(field, False, False, 0)
     rows = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     for i in range(200):
-        rows.pack_start(Gtk.Button(label=f'Row {i}'), False, False, 0)
+        row = Gtk.Button(label=f'Row {i}')
+        row.connect('clicked', lambda _b, n=i: log('row', n=n))
+        rows.pack_start(row, False, False, 0)
     scroller.add(rows)
-    scroller.get_vadjustment().connect('value-changed', lambda a: log('scroll', pos=round(a.get_value())))
+    # with how much of the list shows and how long it is: where a row is can be worked out from them
+    scroller.get_vadjustment().connect('value-changed', lambda a: log('scroll', pos=round(a.get_value()), view=round(a.get_page_size()), total=round(a.get_upper())))
     box.pack_start(scroller, True, True, 0)
     win.connect('key-press-event', lambda _w, e: log('key', key=Gdk.keyval_name(e.keyval)))
     focused = [False]

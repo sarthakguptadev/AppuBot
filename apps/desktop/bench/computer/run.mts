@@ -1,7 +1,8 @@
 /**
- * Computer-use benchmark: what one step of a bot costs on this computer, and how often it goes wrong.
+ * Computer-use benchmark: what one step of a bot costs on this computer, what a whole task costs, and how often
+ * either goes wrong.
  *
- *   pnpm exec tsx bench/computer/run.mts <label> [--n 15] [--targets native,web] [--modes onscreen,background] [--only click,scroll]
+ *   pnpm exec tsx bench/computer/run.mts <label> [--n 15] [--targets native,web] [--modes onscreen,background] [--only click,scroll,tasks] [--think 1000]
  *
  * It starts the app's core with the real computer-use backend and drives ComputerService the way a bot's tool calls
  * do (a look at a window, a click, typing, a key, a scroll, a batch), against bench windows that report what really
@@ -9,8 +10,19 @@
  * keyboard focus, the real pointer moves or input meant for the bot's window lands in it.
  *
  * Per step it records the call's time, whether the input arrived (and how long after the call began), whether the
- * person's pointer moved or their window lost the focus, and the driver and helper calls the step made. Results go to
- * results/<label>-<platform>.json; report.mjs turns one or two of them into tables.
+ * person's pointer moved or their window lost the focus, and the driver and helper calls the step made.
+ *
+ * Whole tasks ("tasks": fill a form and submit it, search and open a result, find a file in a long list) are played
+ * by a scripted bot from its first look at the window to the result on the page, each in the ways a bot can go about
+ * it: one tool call per action, batched, and batched with the waiting done inside the batch (where the code under
+ * test can). Per task it records the tool calls it took (each one is a turn of the model), their time, how much of it
+ * was the driver's, and what went back to the model: characters of text, bytes and pixels of pictures. What a bot
+ * would see is taken from what the bench windows report: something shows in a call's picture when it happened before
+ * the call came back.
+ *
+ * Results go to results/<label>-<platform>.json, and the first run of each task (every tool result as the model
+ * gets it) to results/<label>-<platform>-transcripts.json; report.mjs turns one or two results into tables, and
+ * tokens.mjs counts a transcript's model tokens.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createServer, type ServerResponse } from 'node:http';
@@ -39,6 +51,8 @@ const TARGETS = flag('targets', 'native,web').split(',').filter(Boolean) as ('na
 const MODES = flag('modes', 'onscreen,background').split(',').filter(Boolean) as ('onscreen' | 'background')[];
 const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
+/** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
+const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 
 /* ------------------------------------------------------------------ bench windows */
 
@@ -94,8 +108,14 @@ class WindowProcess extends Reporter {
 /** The bench window's place (the bot's), and the person's window, which covers it whole. */
 const TARGET_AT = { x: 60, y: 90, w: 620, h: 460 };
 const USER_AT = { x: 30, y: 50, w: 900, h: 640 };
+/**
+ * The tasks page's window: as big as a browser window people work in where the screen has the room (its picture is
+ * then bigger than the one a bot gets after a step, see FOLLOW_DIM), and the person's window still covers it. Set
+ * once the screen's size is known.
+ */
+const TASKS_AT = { x: 50, y: 70, w: 620, h: 460 };
 /** where the person's pointer rests: on their own window */
-const PARK = { x: USER_AT.x + USER_AT.w - 70, y: USER_AT.y + USER_AT.h - 70 };
+const PARK = { get x(): number { return USER_AT.x + USER_AT.w - 70; }, get y(): number { return USER_AT.y + USER_AT.h - 70; } };
 
 function nativeWindow(role: 'target' | 'user'): WindowProcess {
   const at = role === 'target' ? TARGET_AT : USER_AT;
@@ -136,12 +156,12 @@ function findBrowser(): string | undefined {
 }
 
 /** The bench page in a browser window of its own, with a small server that hears what the page reports. */
-async function webWindow(profile: string): Promise<{ page: Reporter; proc: ChildProcess; reset: () => void; stop: () => void } | undefined> {
+async function webWindow(profile: string, file = 'page.html', place = TARGET_AT): Promise<{ page: Reporter; proc: ChildProcess; reset: () => void; stop: () => void } | undefined> {
   const browser = findBrowser();
   if (!browser) return undefined;
   const page = new Reporter();
   const streams = new Set<ServerResponse>();
-  const html = readFileSync(join(here, 'targets/page.html'));
+  const html = readFileSync(join(here, 'targets', file));
   const server = createServer((req, res) => {
     if (req.method === 'POST' && req.url === '/ev') {
       let body = '';
@@ -159,7 +179,7 @@ async function webWindow(profile: string): Promise<{ page: Reporter; proc: Child
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const port = (server.address() as { port: number }).port;
   const proc = spawn(browser, [
-    `--app=http://127.0.0.1:${port}/`, `--user-data-dir=${profile}`, `--window-position=${TARGET_AT.x},${TARGET_AT.y}`, `--window-size=${TARGET_AT.w},${TARGET_AT.h}`,
+    `--app=http://127.0.0.1:${port}/`, `--user-data-dir=${profile}`, `--window-position=${place.x},${place.y}`, `--window-size=${place.w},${place.h}`,
     '--no-first-run', '--no-default-browser-check', '--force-renderer-accessibility', '--disable-features=Translate', '--password-store=basic',
     ...(os === 'linux' ? ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'] : []),
   ], { stdio: 'ignore' });
@@ -281,7 +301,32 @@ interface Sample {
   /** a click on a field that sent nothing until there was something to type, which then went into that field */
   held?: boolean;
 }
-interface Row { target: string; mode: string; action: string; samples: Sample[] }
+interface Row { target: string; mode: string; action: string; samples: Sample[]; /** the sizes of the pictures a row is about */ note?: string }
+
+/** What a tool call gives back, as the model gets it. */
+interface Result { ok: boolean; text?: string; frame?: { data: string; mimeType: string; width: number; height: number } }
+/** One tool call of a task: a turn of the model. */
+interface Trip { tool: string; ms: number; driverMs: number; ok: boolean; chars: number; imageBytes: number; pixels: number; calls: Call[]; error?: string }
+interface TaskSample { ok: boolean; error?: string; trips: Trip[]; pointerMoved: boolean; focusLost: boolean; stray: boolean }
+/** How a bot goes about a task: a tool call per action, its actions batched, or batched with the waiting in the batch. */
+type Way = 'steps' | 'batch' | 'waits';
+const WAYS: Record<Way, string> = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch' };
+interface TaskRow { target: string; mode: string; task: string; way: Way; samples: TaskSample[] }
+/** A step as a bot's tool call names it (the window is added when it is sent). */
+type Step = Partial<ComputerAction> & { type: ComputerAction['type'] };
+const S = {
+  type: (label: string, text: string): Step => ({ type: 'type', label, text }),
+  key: (key: string): Step => ({ type: 'key', key }),
+  click: (label: string): Step => ({ type: 'click', label, detail: JSON.stringify({ button: 'left', count: 1, modifiers: [] }) }),
+  scroll: (label: string, direction: 'up' | 'down', amount: number): Step => ({ type: 'scroll', label, detail: JSON.stringify({ direction, amount }) }),
+  wait: (ms: number): Step => ({ type: 'wait', detail: String(ms) }),
+  /** wait in the batch until something shows (computer_batch's wait_for) */
+  waitFor: (until: { label?: string; text?: string }, ms = 5000): Step => ({ type: 'wait', detail: JSON.stringify({ ms, until }) }),
+  /** scroll in the batch until a row shows (computer_batch's scroll_to) */
+  scrollTo: (label: string): Step => ({ type: 'scroll', detail: JSON.stringify({ until: { label } }) }),
+};
+/** the tasks page's file names */
+const fileName = (n: number): string => `report-${String(n).padStart(3, '0')}.pdf`;
 
 const stats = (values: number[]): { median: number; p95: number } => {
   const s = [...values].sort((a, b) => a - b);
@@ -310,6 +355,20 @@ async function main(): Promise<void> {
   if (!status.available) throw new Error('no computer-use backend started on this computer');
   console.log(`backend ${status.backend}, permissions ${JSON.stringify(status.permissions)}, screen ${JSON.stringify(status.screen)}`);
   const THREAD = 'thr_bench';
+  const wantTasks = !ONLY.length || ONLY.includes('tasks');
+  /** rows of single steps are wanted too (not only whole tasks) */
+  const wantSteps = !ONLY.length || ONLY.some((o) => o !== 'tasks');
+  // the tasks page's window, and the person's over it, as big as this screen has the room for
+  if (wantTasks && status.screen) {
+    TASKS_AT.w = Math.max(TASKS_AT.w, Math.min(1500, status.screen.width - 160));
+    TASKS_AT.h = Math.max(TASKS_AT.h, Math.min(900, status.screen.height - 200));
+    USER_AT.w = Math.max(USER_AT.w, TASKS_AT.x + TASKS_AT.w + 30 - USER_AT.x);
+    USER_AT.h = Math.max(USER_AT.h, TASKS_AT.y + TASKS_AT.h + 30 - USER_AT.y);
+  }
+  /** can the code under test wait inside a batch and say only what changed (computerView.ts)? */
+  const waitsInBatch = 'followDim' in computer;
+  const taskRows: TaskRow[] = [];
+  const transcripts: { target: string; task: string; way: Way; trips: { tool: string; text: string; image?: { mimeType: string; width: number; height: number; data: string } }[] }[] = [];
 
   const user = nativeWindow('user');
   const stops: (() => void)[] = [() => user.stop()];
@@ -332,7 +391,9 @@ async function main(): Promise<void> {
       await sleep(80);
     };
 
-    for (const kind of TARGETS) {
+    // the web page's steps and its whole tasks have a window each (the tasks page is another, bigger one)
+    const windows = TARGETS.flatMap((kind) => [...(wantSteps || (wantTasks && kind === 'native') ? [{ kind, tasksPage: false }] : []), ...(wantTasks && kind === 'web' ? [{ kind, tasksPage: true }] : [])]);
+    for (const { kind, tasksPage } of windows) {
       let page: Reporter;
       let reset: () => void;
       let pid: number | undefined;
@@ -342,30 +403,32 @@ async function main(): Promise<void> {
         stops.push(() => w.stop());
         page = w; reset = () => w.send('reset'); pid = w.proc.pid; title = 'Bench Target';
       } else {
-        const w = await webWindow(join(root, 'browser'));
+        const w = tasksPage ? await webWindow(join(root, 'browser-tasks'), 'tasks.html', TASKS_AT) : await webWindow(join(root, 'browser'));
         if (!w) { console.log('no browser found (CHROME_PATH): skipping the web page'); continue; }
         stops.push(w.stop);
-        page = w.page; reset = w.reset; pid = undefined; title = 'Bench Page';
+        page = w.page; reset = w.reset; pid = undefined; title = tasksPage ? 'Bench Tasks' : 'Bench Page';
       }
       if (!(await page.wait(0, (e) => e.ev === 'ready', 60_000))) throw new Error(`the ${kind} bench window did not start`);
       const win = await findWindow(pid, title);
       const at = { pid: win.pid, windowId: win.window_id };
-      console.log(`${kind}: pid ${at.pid}, window ${at.windowId}`);
+      console.log(`${kind}${tasksPage ? ' (tasks page)' : ''}: pid ${at.pid}, window ${at.windowId}`);
+      /** the tasks page's row height, and how much of its list shows */
+      const ready = page.events.find((e) => e.ev === 'ready');
 
       for (const mode of MODES) {
         core.services.settings.update({ computer: { ...core.services.settings.get().computer, enabled: true, background: mode === 'background', liveView: false, agentCursor: false } });
         const row = (action: string): Row => { const r: Row = { target: kind, mode, action, samples: [] }; rows.push(r); return r; };
-        const wanted = (action: string): boolean => !ONLY.length || ONLY.includes(action);
+        const wanted = (action: string): boolean => !tasksPage && (!ONLY.length || ONLY.includes(action));
 
         /** One measured call: `run` is the bot's tool call, `arrived` what the bench window must report for it. */
-        const measure = async (into: Row, run: () => Promise<{ ok: boolean; text?: string; frame?: { data: string; mimeType: string } }>, arrived?: (e: Ev) => boolean, also?: (e: Ev) => boolean, never?: (e: Ev) => boolean): Promise<void> => {
+        const measure = async (into: Row, run: () => Promise<Result>, arrived?: (e: Ev) => boolean, also?: (e: Ev) => boolean, never?: (e: Ev) => boolean): Promise<void> => {
           if (mode === 'background') await userInFront();
           const fromUser = user.events.length;
           const fromPage = page.events.length;
           calls.length = 0;
           const t0 = Date.now();
           const p0 = performance.now();
-          let r: { ok: boolean; text?: string; frame?: { data: string; mimeType: string } };
+          let r: Result;
           try { r = await run(); } catch (e) { r = { ok: false, text: String(e) }; }
           const ms = performance.now() - p0;
           const made = [...calls];
@@ -397,9 +460,9 @@ async function main(): Promise<void> {
           }
         };
 
-        const look = (): Promise<{ ok: boolean; text?: string; frame?: { data: string; mimeType: string } }> => computer.act({ type: 'window', ...at }, THREAD);
-        /** A fresh start for a step: the field empty, the list at its top, and the bot's look at the window. */
-        const fresh = async (): Promise<void> => {
+        const look = (): Promise<Result> => computer.act({ type: 'window', ...at }, THREAD);
+        /** A fresh start: the fields empty and the list at its top. */
+        const cleared = async (): Promise<void> => {
           const from = page.events.length;
           reset();
           await page.wait(from, (e) => e.ev === 'reset', 3000);
@@ -410,17 +473,21 @@ async function main(): Promise<void> {
           // takes the front again before the step is measured).
           for (let i = 0; kind === 'web' && os === 'win32' && i < 15; i++) {
             const st = await probe<{ screenshot_height?: number; elements?: { label?: string; screenshot_frame?: { y: number; h: number } }[] }>('get_window_state', { pid: at.pid, window_id: at.windowId, tree_format: 'elements', max_elements: 300 });
-            const row = st?.elements?.find((e) => e.label === 'Row 3')?.screenshot_frame;
+            const row = st?.elements?.find((e) => e.label === (tasksPage ? fileName(3) : 'Row 3'))?.screenshot_frame;
             if (row && row.y >= 0 && row.y + row.h <= (st?.screenshot_height ?? 0)) break;
             if (i === 1) await probe('bring_to_front', { pid: at.pid, window_id: at.windowId });
             await sleep(200);
           }
+        };
+        /** A fresh start for a step: that, and the bot's look at the window. */
+        const fresh = async (): Promise<void> => {
+          await cleared();
           const r = await look();
           if (!r.ok) throw new Error(`could not look at the ${kind} bench window: ${r.text}`);
         };
         const act = (a: Partial<ComputerAction> & { type: ComputerAction['type'] }) => () => computer.act({ ...at, ...a } as ComputerAction, THREAD);
 
-        console.log(`${kind} / ${mode}`);
+        console.log(`${kind}${tasksPage ? ' (tasks page)' : ''} / ${mode}`);
         await fresh();
         if (wanted('look')) { const r = row('look'); for (let i = 0; i < N; i++) await measure(r, look); }
         if (wanted('screenshot') && kind === TARGETS[0]) { const r = row('screenshot'); for (let i = 0; i < N; i++) await measure(r, () => computer.act({ type: 'screenshot' }, THREAD)); }
@@ -476,6 +543,260 @@ async function main(): Promise<void> {
               (e) => e.ev === 'text' && e.value === text, (e) => e.ev === 'enter');
           }
         }
+
+        /* ---- a point of a smaller picture: x/y a bot reads off the picture a step gave must land on that point ---- */
+
+        /** Where an element is in the window's picture, as shares of its width and height (the driver's own reading). */
+        const shareOf = async (label: string): Promise<{ x: number; y: number } | undefined> => {
+          const st = await probe<{ screenshot_width?: number; screenshot_height?: number; elements?: { label?: string; screenshot_frame?: { x: number; y: number; w: number; h: number } }[] }>('get_window_state', { pid: at.pid, window_id: at.windowId, tree_format: 'elements', max_elements: 300 });
+          const f = st?.elements?.find((e) => e.label === label)?.screenshot_frame;
+          return f && st?.screenshot_width && st.screenshot_height ? { x: (f.x + f.w / 2) / st.screenshot_width, y: (f.y + f.h / 2) / st.screenshot_height } : undefined;
+        };
+        /** One such click: the bot looks, a step gives it a picture (maybe a smaller one), and it clicks a point of that. */
+        const clickInPicture = async (into: Row, label: string, step: () => Promise<Result>, arrived: (e: Ev) => boolean, never: (e: Ev) => boolean): Promise<void> => {
+          await cleared();
+          // before the bot's look: the bot's is the driver's newest reading of the window, as it is for a real bot
+          const share = await shareOf(label);
+          const first = await look();
+          const after = await step();
+          // a step that changed nothing to see sends no picture again: the bot's newest one is still its look's
+          const picture = after.frame ?? first.frame;
+          if (!share || !picture) { into.samples.push({ ms: 0, ok: false, pointerMoved: false, focusLost: false, stray: false, calls: [], error: !share ? `the driver lists no "${label}"` : `the bot got no picture: ${first.text ?? ''}`.slice(0, 300) }); return; }
+          into.note = `look ${first.frame?.width}x${first.frame?.height}, after the step ${after.frame ? `${after.frame.width}x${after.frame.height}` : 'no new picture'}`;
+          await measure(into, act({ type: 'click', x: Math.round(share.x * picture.width), y: Math.round(share.y * picture.height) }), arrived, undefined, never);
+        };
+        if (tasksPage && (!ONLY.length || ONLY.includes('pixels'))) {
+          // a row among its neighbours, 28 px high: a point a few pixels off opens another file
+          const opened = (e: Ev): boolean => e.ev === 'open' && e.n === 5;
+          const other = (e: Ev): boolean => e.ev === 'open' && e.n !== 5;
+          const r = row('click a point of the picture a step gave');
+          for (let i = 0; i < N; i++) await clickInPicture(r, fileName(5), act({ type: 'click', label: 'Name' }), opened, other);
+          if (waitsInBatch) {
+            const b = row('click a point of the picture a batch gave');
+            for (let i = 0; i < N; i++) await clickInPicture(b, fileName(5), () => (computer.batch as unknown as (s: ComputerAction[], l: string, t: string) => Promise<Result>)([{ type: 'click', ...at, label: 'Name' }], 'auto', THREAD), opened, other);
+          }
+        }
+        if (!tasksPage && waitsInBatch && (!ONLY.length || ONLY.includes('pixels'))) {
+          // the bench window is small, so its pictures are never made smaller by themselves: here they are, to try the same on a native window
+          const r = row('click a point of a picture made smaller');
+          (computer as unknown as { followDim: number | null }).followDim = 400;
+          try { for (let i = 0; i < N; i++) await clickInPicture(r, 'Press', act({ type: 'click', label: 'Field' }), (e) => e.ev === 'click', (e) => e.ev === 'row'); }
+          finally { (computer as unknown as { followDim: number | null }).followDim = null; }
+        }
+
+        /* ---- whole tasks ---- */
+        if (wantTasks && (tasksPage || kind === 'native')) {
+          const since = (from: number): Ev[] => page.events.slice(from);
+          /** A scripted bot for one run of a task: its tool calls are counted, and what each gave back. */
+          const newBot = (from: number) => {
+            const trips: Trip[] = [];
+            const sent: Result[] = [];
+            /** when its newest call came back: what happened in the window before that is on the picture it got */
+            let back = 0;
+            const call = async (tool: string, run: () => Promise<Result>): Promise<Result> => {
+              // the bot's own turn between two calls (not counted as time in tools)
+              if (trips.length) await sleep(THINK);
+              if (mode === 'background') await userInFront();
+              calls.length = 0;
+              const p0 = performance.now();
+              let r: Result;
+              try { r = await run(); } catch (e) { r = { ok: false, text: String(e) }; }
+              const ms = performance.now() - p0;
+              back = Date.now();
+              const made = [...calls];
+              trips.push({
+                tool, ms, driverMs: made.reduce((sum, c) => sum + c.ms, 0), ok: r.ok, calls: made,
+                chars: r.text?.length ?? 0, imageBytes: r.frame ? Math.floor((r.frame.data.length * 3) / 4) : 0, pixels: r.frame ? r.frame.width * r.frame.height : 0,
+                // a batch says which step failed, and why, on a line of its own
+                ...(r.ok ? {} : { error: ((r.text ?? '').split('\n').find((l) => l.includes('FAILED')) ?? r.text ?? 'failed').slice(0, 300) }),
+              });
+              sent.push(r);
+              if (verbose) console.log(`    ${tool} ${Math.round(ms)}ms ${r.ok ? 'ok' : `FAILED ${(r.text ?? '').slice(0, 200)}`} · ${r.text?.length ?? 0} chars${r.frame ? `, picture ${r.frame.width}x${r.frame.height}` : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}`).join(', ')}]`);
+              return r;
+            };
+            return {
+              trips, sent,
+              /** one tool call for one action (computer_click, computer_type, ...) */
+              one: (s: Step): Promise<Result> => call(`computer_${s.type}`, () => computer.act({ ...at, ...s } as ComputerAction, THREAD)),
+              window: (): Promise<Result> => call('computer_window', () => computer.act({ type: 'window', ...at, detail: JSON.stringify({ max_elements: 300 }) }, THREAD)),
+              batch: (steps: Step[], back: 'window' | 'auto'): Promise<Result> => call('computer_batch', () => (computer.batch as unknown as (s: ComputerAction[], l: string, t: string) => Promise<Result>)(steps.map((s) => ({ ...at, ...s }) as ComputerAction), back, THREAD)),
+              /** has the bot seen this happen (was it there before its newest call came back)? */
+              saw: (happened: (events: Ev[]) => boolean): boolean => happened(since(from).filter((e) => e.t <= back)),
+            };
+          };
+          type Bot = ReturnType<typeof newBot>;
+          interface Task { done: (events: Ev[]) => boolean; wrong?: (e: Ev) => boolean; script: (bot: Bot, way: Way, from: number) => Promise<void> }
+
+          /** Where the list is: how far it is scrolled, how much of it shows, how high a row is (0 while unknown). */
+          const list = (from: number): { pos: number; view: number; pitch: number } => {
+            const e = since(from).findLast((x) => x.ev === 'scroll');
+            return { pos: Number(e?.pos ?? 0), view: Number(e?.view ?? (tasksPage ? ready?.view : 0) ?? 0), pitch: tasksPage ? Number(ready?.row ?? 28) : Number(e?.total ?? 0) / 200 };
+          };
+          const quiet = async (): Promise<void> => { for (let i = 0, n = -1; i < 10 && n !== page.events.length; i++) { n = page.events.length; await sleep(120); } };
+          /**
+           * A bot scrolling a list to row n one call at a time: a first short scroll shows how far a line moves the
+           * list, the next ones cover what is left (50 lines a call at most), until the row shows whole.
+           */
+          const scrollTo = async (bot: Bot, from: number, n: number, name: (n: number) => string): Promise<void> => {
+            let lines = 10;
+            let stuck = 0;
+            for (let turn = 0; turn < 12 && stuck < 3; turn++) {
+              const p = list(from);
+              const top = n * p.pitch;
+              if (p.view && p.pitch && top >= p.pos && top + p.pitch <= p.pos + p.view) return;
+              const down = !p.pitch || top - (p.view - p.pitch) / 2 >= p.pos;
+              // at a row in the middle of what shows
+              const r = await bot.one(S.scroll(name(p.view && p.pitch ? Math.round((p.pos + p.view / 2) / p.pitch) : 3), down ? 'down' : 'up', lines));
+              await quiet();
+              const q = list(from);
+              const perLine = Math.abs(q.pos - p.pos) / lines;
+              stuck = r.ok && perLine > 0 ? 0 : stuck + 1;
+              if (perLine > 0) lines = Math.max(1, Math.min(50, Math.round(Math.abs(n * q.pitch - (q.view - q.pitch) / 2 - q.pos) / perLine)));
+            }
+          };
+          /** A bot that does not see its result yet waits a second and looks again, as bots do. */
+          const waitUntilSeen = async (bot: Bot, happened: (events: Ev[]) => boolean): Promise<void> => { for (let k = 0; k < 5 && !bot.saw(happened); k++) await bot.one(S.wait(1000)); };
+
+          const tasks: Record<string, { ways: Way[]; make: (i: number) => Task }> = tasksPage ? {
+            'fill a form and submit it': {
+              ways: ['steps', 'batch', 'waits'],
+              make: (i) => {
+                const v = { name: `Ada ${i}`, email: `ada${i}@example.com`, city: `Pune ${i}` };
+                const saved = (e: Ev): boolean => e.ev === 'saved' && e.name === v.name && e.email === v.email && e.city === v.city;
+                const done = (events: Ev[]): boolean => events.some(saved);
+                const fill = [S.type('Name', v.name), S.type('Email', v.email), S.type('City', v.city), S.click('Submit')];
+                return {
+                  done, wrong: (e) => (e.ev === 'saved' && !saved(e)) || e.ev === 'open' || e.ev === 'result',
+                  script: async (bot, way) => {
+                    await bot.window();
+                    if (way === 'steps') for (const s of fill) await bot.one(s);
+                    else if (way === 'batch') await bot.batch(fill, 'window');
+                    else await bot.batch([...fill, S.waitFor({ text: `Saved ${v.name}` })], 'auto');
+                    // the page saves a moment after Submit
+                    await waitUntilSeen(bot, done);
+                  },
+                };
+              },
+            },
+            'search and open a result': {
+              ways: ['steps', 'batch', 'waits'],
+              make: (i) => {
+                const query = `fox ${i}`;
+                const label = `Result 3 for ${query}`;
+                const shown = (events: Ev[]): boolean => events.some((e) => e.ev === 'results' && e.query === query);
+                const hit = (e: Ev): boolean => e.ev === 'result' && e.n === 3 && e.query === query;
+                return {
+                  done: (events) => events.some(hit), wrong: (e) => (e.ev === 'result' && !hit(e)) || e.ev === 'open' || e.ev === 'saved',
+                  script: async (bot, way) => {
+                    await bot.window();
+                    if (way === 'steps') {
+                      await bot.one(S.type('Search', query));
+                      await bot.one(S.key('enter'));
+                      // the results take 0.3 to 1.9 s to come
+                      await waitUntilSeen(bot, shown);
+                      await bot.one(S.click(label));
+                    } else if (way === 'batch') {
+                      // a batch that goes on to the result: it stops when the result is not there yet, and the bot waits and tries again
+                      let r = await bot.batch([S.type('Search', query), S.key('enter'), S.click(label)], 'window');
+                      for (let k = 0; k < 5 && !r.ok; k++) r = await bot.batch([S.wait(1000), S.click(label)], 'window');
+                    } else {
+                      await bot.batch([S.type('Search', query), S.key('enter'), S.waitFor({ label }), S.click(label)], 'auto');
+                    }
+                  },
+                };
+              },
+            },
+            'find a file in a long list and open it': {
+              // nothing to batch without scrolling inside the batch: a bot has to see where each scroll got it
+              ways: ['steps', 'waits'],
+              make: () => {
+                const n = 137;
+                const hit = (e: Ev): boolean => e.ev === 'open' && e.n === n;
+                return {
+                  done: (events) => events.some(hit), wrong: (e) => (e.ev === 'open' && !hit(e)) || e.ev === 'result' || e.ev === 'saved',
+                  script: async (bot, way, from) => {
+                    await bot.window();
+                    if (way === 'steps') { await scrollTo(bot, from, n, fileName); await bot.one(S.click(fileName(n))); }
+                    else await bot.batch([S.scrollTo(fileName(n)), S.click(fileName(n))], 'auto');
+                  },
+                };
+              },
+            },
+          } : {
+            'type, Enter and press a button': {
+              ways: ['steps', 'batch', 'waits'],
+              make: (i) => {
+                const text = `task ${i} quick fox`;
+                const pressed = page.events.filter((e) => e.ev === 'click').length;
+                const steps = [S.type('Field', text), S.key('enter'), S.click('Press')];
+                return {
+                  done: (events) => events.some((e) => e.ev === 'text' && e.value === text) && events.some((e) => e.ev === 'enter') && events.some((e) => e.ev === 'click'),
+                  wrong: (e) => e.ev === 'row',
+                  script: async (bot, way) => {
+                    await bot.window();
+                    if (way === 'steps') for (const s of steps) await bot.one(s);
+                    else if (way === 'batch') await bot.batch(steps, 'window');
+                    // the window counts its presses
+                    else await bot.batch([...steps, S.waitFor({ text: `Pressed ${pressed + 1}` })], 'auto');
+                  },
+                };
+              },
+            },
+            'find a row in a long list and press it': {
+              ways: ['steps', 'waits'],
+              make: () => {
+                const n = 150;
+                const name = (k: number): string => `Row ${k}`;
+                const hit = (e: Ev): boolean => e.ev === 'row' && e.n === n;
+                return {
+                  done: (events) => events.some(hit), wrong: (e) => (e.ev === 'row' && !hit(e)) || e.ev === 'click',
+                  script: async (bot, way, from) => {
+                    await bot.window();
+                    if (way === 'steps') { await scrollTo(bot, from, n, name); await bot.one(S.click(name(n))); }
+                    else await bot.batch([S.scrollTo(name(n)), S.click(name(n))], 'auto');
+                  },
+                };
+              },
+            },
+          };
+
+          for (const [name, task] of Object.entries(tasks)) {
+            const ways = task.ways.filter((w) => w !== 'waits' || waitsInBatch);
+            const into = Object.fromEntries(ways.map((way) => { const r: TaskRow = { target: kind, mode, task: name, way, samples: [] }; taskRows.push(r); return [way, r]; })) as Record<Way, TaskRow>;
+            // the ways take turns, so a slow minute of the machine is every way's
+            for (let i = 0; i < N; i++) {
+              for (const way of ways) {
+                await cleared();
+                if (mode === 'background') await userInFront();
+                const fromUser = user.events.length;
+                const from = page.events.length;
+                const t = task.make(i);
+                const bot = newBot(from);
+                if (verbose) console.log(`  task: ${name} (${WAYS[way]})`);
+                let error: string | undefined;
+                try { await t.script(bot, way, from); } catch (e) { error = String(e); }
+                if (!error && !t.done(since(from))) await page.wait(from, () => t.done(since(from)), 1500);
+                // the person's window reports on a 4 ms timer: let its last readings in
+                await sleep(40);
+                const seen = user.events.slice(fromUser);
+                const bad = t.wrong ? since(from).find(t.wrong) : undefined;
+                const ok = !error && t.done(since(from)) && !bad;
+                const failed = bot.trips.findLast((x) => !x.ok)?.error;
+                const sample: TaskSample = {
+                  ok, trips: bot.trips,
+                  pointerMoved: seen.some((e) => e.ev === 'cursor'), focusLost: seen.some((e) => e.ev === 'focus' && e.on === false), stray: seen.some((e) => e.ev === 'stray'),
+                  ...(ok ? {} : { error: (error ?? (bad ? `it did something else: ${JSON.stringify(bad)}` : `the task did not get done${failed ? `: ${failed}` : ''}`)).slice(0, 300) }),
+                };
+                into[way].samples.push(sample);
+                if (verbose && !ok) console.log(`    the window reported: ${since(from).map((e) => (e.ev === 'text' ? `text "${String(e.value)}"` : e.ev)).filter((e) => e !== 'cursor').slice(-30).join(', ')}`);
+                if (verbose) console.log(`  => ${ok ? 'done' : `FAILED ${sample.error}`} in ${bot.trips.length} calls, ${Math.round(bot.trips.reduce((sum, x) => sum + x.ms, 0))} ms`);
+                if (i === 0 && mode === MODES[0]) {
+                  transcripts.push({ target: kind, task: name, way, trips: bot.sent.map((r, k) => ({ tool: bot.trips[k]!.tool, text: r.text ?? '', ...(r.frame ? { image: { mimeType: r.frame.mimeType, width: r.frame.width, height: r.frame.height, data: r.frame.data } } : {}) })) });
+                }
+              }
+            }
+          }
+        }
       }
       stops.pop()!();
       await sleep(500);
@@ -500,6 +821,7 @@ async function main(): Promise<void> {
       const pictures = r.samples.filter((s) => s.picture !== undefined);
       return {
         target: r.target, mode: r.mode, action: r.action, n,
+        ...(r.note ? { note: r.note } : {}),
         ...stats(r.samples.map((s) => s.ms)),
         failed: n - good.length,
         arrived: stats(r.samples.flatMap((s) => (s.arrivedMs === undefined ? [] : [s.arrivedMs]))),
@@ -517,6 +839,28 @@ async function main(): Promise<void> {
         ms: r.samples.map((s) => Math.round(s.ms)),
       };
     }),
+    // whole tasks: per run, the tool calls it took (each a turn of the model), their time, and what went back to the model
+    tasks: taskRows.map((r) => {
+      const n = r.samples.length;
+      const of = (pick: (t: Trip) => number): number[] => r.samples.map((s) => s.trips.reduce((sum, t) => sum + pick(t), 0));
+      const median = (values: number[]): number => stats(values).median;
+      const tools = [...new Set(r.samples.flatMap((s) => s.trips.map((t) => t.tool)))];
+      return {
+        target: r.target, mode: r.mode, task: r.task, way: r.way, n,
+        failed: r.samples.filter((s) => !s.ok).length,
+        calls: median(of(() => 1)), callsMost: Math.max(0, ...of(() => 1)),
+        ...stats(of((t) => t.ms)),
+        driverMs: median(of((t) => t.driverMs)), ownMs: median(of((t) => t.ms - t.driverMs)),
+        chars: median(of((t) => t.chars)), imageBytes: median(of((t) => t.imageBytes)), pixels: median(of((t) => t.pixels)),
+        pictures: median(of((t) => (t.pixels ? 1 : 0))),
+        pointerMoved: r.samples.filter((s) => s.pointerMoved).length,
+        focusLost: r.samples.filter((s) => s.focusLost).length,
+        stray: r.samples.filter((s) => s.stray).length,
+        tools: Object.fromEntries(tools.map((tool) => [tool, Math.round((10 * r.samples.reduce((sum, s) => sum + s.trips.filter((t) => t.tool === tool).length, 0)) / (n || 1)) / 10])),
+        errors: [...new Set(r.samples.flatMap((s) => (s.error ? [s.error] : [])))].slice(0, 3),
+        ms: of((t) => t.ms).map(Math.round),
+      };
+    }),
   };
   mkdirSync(join(here, 'results'), { recursive: true });
   const file = join(here, 'results', `${label}-${os}.json`);
@@ -524,6 +868,11 @@ async function main(): Promise<void> {
   console.log(`\n${file}\n`);
   console.log('target | mode | action | median | p95 | failed | pointer moved | focus lost | calls');
   for (const r of out.rows) console.log(`${r.target} | ${r.mode} | ${r.action} | ${r.median} ms | ${r.p95} ms | ${share(r.failed, r.n)} | ${share(r.pointerMoved, r.n)} | ${share(r.focusLost, r.n)} | ${r.callsPerStep}`);
+  if (out.tasks.length) {
+    writeFileSync(join(here, 'results', `${label}-${os}-transcripts.json`), JSON.stringify({ label, when: out.when, platform: os, transcripts }));
+    console.log('\ntarget | mode | task | way | tool calls | in tools | of it the driver | failed | text back | pictures back');
+    for (const t of out.tasks) console.log(`${t.target} | ${t.mode} | ${t.task} | ${WAYS[t.way]} | ${t.calls} | ${t.median} ms | ${t.driverMs} ms | ${share(t.failed, t.n)} | ${t.chars} chars | ${t.pictures} (${Math.round(t.imageBytes / 1024)} kB, ${(t.pixels / 1e6).toFixed(2)} MP)`);
+  }
 }
 
 main().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

@@ -12,7 +12,8 @@ import { linuxSessionProblem } from './inputRecorder';
 import { ScreenControlHolder, type ControlHolder } from './screenControl';
 import type { Borrow, ComputerBackend, Opened, Perms, ScreenInfo, Shot, WindowGeometry, WindowSnapshot } from './computerBackend';
 import { CuaBackend, findLabel, isWeb, someLabels } from './cuaBackend';
-import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, KEYBOARD, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, STEP_GAP, UI_SHOT, masked, parseDetail, summarizeAction } from './computerHelpers';
+import { AGENT_DIM, AGENT_JPEG, AGENT_QUALITY, FOLLOW_DIM, KEYBOARD, LABEL_WAIT_MS, NEEDS_WINDOW, NEEDS_WINDOW_HINT, POINTER_TYPES, SETTLE, SCROLL_GAP_MS, SCROLL_LAG_MS, SCROLL_LAG_STEP_MS, SCROLL_REST_MS, SCROLL_STILL_MS, SCROLL_WATCH_MS, STEP_GAP, UI_SHOT, WAIT_FOR_MAX_MS, WEB_PLACES_MS, WAIT_FOR_MS, WAIT_POLL_MS, WAIT_WALK_MS, masked, parseDetail, summarizeAction } from './computerHelpers';
+import { follow, newView, readChanges, readWhole, showsText, type WindowView } from './computerView';
 import { NativeHelperBackend } from './nativeHelperBackend';
 export type { Perms, ScreenInfo, Shot, Rect, WindowGeometry, WindowSnapshot, ActOptions, Borrow, UserPlace, Opened, ComputerBackend } from './computerBackend';
 export { NEEDS_WINDOW_HINT, parseDetail, cuaModifier, pngSize, summarizeAction, AGENT_DIM, isBrowserApp, isWebArea, isPressable, launchArgs, findRunningApp } from './computerHelpers';
@@ -57,6 +58,16 @@ const BACKGROUND_NOTE =
 const NO_WINDOW_IN_BACKGROUND =
   "The user is working in the app in front (background mode), so typing and keys need the bot's own window: give pid and window_id (computer_open_app or computer_list_windows).";
 
+/**
+ * What comes back to a bot after it acted in a window: `picture` the window's picture, `window` its picture and its
+ * whole element list, `changes` its picture and only the rows of that list that changed since the bot last read it
+ * (the picture left out when it is the one the bot already has), `elements` those rows without a picture, `none`
+ * nothing. `auto` is `changes`.
+ */
+export type Look = 'window' | 'picture' | 'none' | 'changes' | 'elements' | 'auto';
+/** what a batch step waits for: an element with this label on the picture, or this text anywhere in the window; `gone`: until it is no longer there */
+interface Until { label?: string; text?: string; gone?: boolean }
+
 /** Why no computer-use backend is there: not on this platform, or none could start on this computer. */
 function unavailableMsg(): string {
   const machine = machineName(process.platform);
@@ -88,6 +99,17 @@ export class ComputerService {
   private lastFrame: ComputerFrame | null = null;
   /** last agent snapshot per app window ("pid:windowId"): where its elements are */
   private windows = new Map<string, WindowGeometry>();
+  /** what each bot has read of a window ("pid:windowId", then the chat): the list a later look is compared with, and the picture it has */
+  private views = new Map<string, Map<string, WindowView>>();
+  /** each window's newest snapshot, until a step goes to the window: a look right after a wait for something to show is that wait's last one */
+  private recent = new Map<string, { snap: WindowSnapshot; maxElements: number; maxWidth: number; at: number }>();
+  /** windows whose content a step has moved since their last snapshot (a scroll, a drag, a paging key): its elements are no longer where it has them, so a label or number is looked up in a fresh one. With the time of that step. */
+  private moved = new Map<string, number>();
+  /** how big each window's picture is at full size (a look's), to tell whether the one after a step should be smaller */
+  private fullSize = new Map<string, number>();
+  /** overrides FOLLOW_DIM and LABEL_WAIT_MS (tests, the bench) */
+  followDim: number | null = null;
+  labelWaitMs: number | null = null;
   private helperT: HelperTransport | null | undefined;
   /** overrides every SETTLE time (tests) */
   settleMs: number | null = null;
@@ -260,6 +282,8 @@ export class ComputerService {
       this.ctx.s.chat.onTurnCompleted((e) => {
         this.cursor.turnEnded(e.threadId);
         this.told.delete(e.threadId);
+        // the next turn's first look at a window lists it whole again (the agent may have dropped this turn's from its context)
+        for (const [key, views] of this.views) if (views.delete(e.threadId) && !views.size) this.views.delete(key);
         if (this.stopWaiting?.threadId === e.threadId) this.stopWaiting.stop();
         this.gateStops.get(e.threadId)?.();
         // its turn on the screen is over: the next bot may have it
@@ -461,16 +485,18 @@ export class ComputerService {
    * react. Input still goes straight to the app (their pointer stays put, except for a click on a web page). Background
    * mode skips this: the window stays where it is and only a step that needs it in front borrows the screen (borrowScreen).
    */
-  private async raiseFor(action: ComputerAction): Promise<void> {
-    if (this.background || action.pid === undefined || action.windowId === undefined || !this.backend?.raise) return;
+  private async raiseFor(action: ComputerAction): Promise<boolean> {
+    if (this.background || action.pid === undefined || action.windowId === undefined || !this.backend?.raise) return false;
     try {
       // raising takes Cua about a second even for the window already in front: ask first (a few ms)
-      if (this.backend.isFront && (await this.backend.isFront(action.pid, action.windowId).catch(() => false))) return;
+      if (this.backend.isFront && (await this.backend.isFront(action.pid, action.windowId).catch(() => false))) return false;
       await this.backend.raise(action.pid, action.windowId);
       // give the raised window a moment to come forward before acting / capturing it
       await sleep(120);
+      return true;
     } catch (e) {
       this.ctx.log.debug('raise window failed', errMsg(e));
+      return false;
     }
   }
 
@@ -565,11 +591,40 @@ export class ComputerService {
   private async captureWindow(pid: number, windowId: number, threadId: string | undefined, action: ComputerAction | undefined): Promise<ComputerFrame> {
     const b = this.backend!;
     if (!b.windowShot) return this.capture(undefined, threadId, action);
-    const { shot, target } = await b.windowShot({ pid, windowId, maxWidth: AGENT_DIM });
+    const key = `${pid}:${windowId}`;
+    const { shot, target } = await b.windowShot({ pid, windowId, maxWidth: this.followWidth(key) });
     // the window may have moved since the snapshot: aim (and draw the cursor) where it is now
-    const g = this.windows.get(`${pid}:${windowId}`);
-    if (g && target.bounds && shot.width === g.shotWidth && shot.height === g.shotHeight) this.moveGeometry(g, target.bounds);
+    const g = this.windows.get(key);
+    if (g && target.bounds && Math.abs(shot.width * g.shotHeight - shot.height * g.shotWidth) <= 2 * Math.max(g.shotWidth, g.shotHeight)) this.moveGeometry(g, target.bounds);
+    this.view(threadId, key).picture = { width: shot.width, height: shot.height, data: shot.data };
     return this.toFrame(shot, threadId, action, target);
+  }
+
+  /**
+   * How big the picture after a step may be (its long edge): the full size for a window that is no bigger than
+   * FOLLOW_DIM anyway, or that the bot has had no look at; else FOLLOW_DIM.
+   */
+  private followWidth(key: string): number {
+    const dim = this.followDim ?? FOLLOW_DIM;
+    return (this.fullSize.get(key) ?? 0) > dim ? dim : AGENT_DIM;
+  }
+
+  /** How a look back at a window is taken: whole (a first look, or the whole list asked for) at full size, else no bigger than the picture after a step. */
+  private lookSize(v: WindowView, key: string, whole: boolean): { maxElements: number; maxWidth: number } {
+    return whole ? { maxElements: v.rows ? v.maxElements : 300, maxWidth: AGENT_DIM } : { maxElements: v.maxElements, maxWidth: this.followWidth(key) };
+  }
+
+  /** What this chat's bot has read of a window (made on first use). */
+  private view(threadId: string | undefined, key: string): WindowView {
+    let views = this.views.get(key);
+    if (!views) {
+      this.views.set(key, views = new Map());
+      // the newest 64 windows
+      if (this.views.size > 64) this.views.delete(this.views.keys().next().value!);
+    }
+    let v = views.get(threadId ?? '');
+    if (!v) views.set(threadId ?? '', v = newView());
+    return v;
   }
 
   private moveGeometry(g: WindowGeometry, bounds: NonNullable<ComputerTarget['bounds']>): void {
@@ -673,14 +728,15 @@ export class ComputerService {
     return `${msg} - Screen Recording permission is not granted to AppuBot (System Settings → Privacy & Security → Screen Recording).`;
   }
 
-  async act(action: ComputerAction, threadId?: string): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
+  /** `look`: what comes back after a step that changes the window (default: its picture). */
+  async act(action: ComputerAction, threadId?: string, look?: Look): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
       try {
-        const { ok, frame, text } = await this.step(action, threadId, true, { waited: 0 });
+        const { ok, frame, text } = await this.step(action, threadId, look === 'none' ? false : look === 'auto' ? 'changes' : look ?? 'picture', { waited: 0 });
         return { ok, frame, text: ComputerService.withLine(this.withNote(text, threadId), waited) };
       } finally {
         this.usedScreen(threadId);
@@ -740,9 +796,10 @@ export class ComputerService {
    * Several actions back to back in one call (`computer.batch`): one agent turn instead of one per action. Steps
    * without a window use the one the previous step worked in (or the app it opened); none gets a picture of its own,
    * the first failure (or a pause) stops the rest, and one look at the window comes back at the end. The computer
-   * stays this bot's for the whole batch, so another bot's actions can't land in between.
+   * stays this bot's for the whole batch, so another bot's actions can't land in between. A step aimed at a label
+   * that the step before is still bringing up waits a moment for it, and a step can wait for something to show.
    */
-  async batch(steps: ComputerAction[], look: 'window' | 'picture' | 'none', threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
+  async batch(steps: ComputerAction[], look: Look, threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
     const waited = await this.gate(threadId);
@@ -766,7 +823,8 @@ export class ComputerService {
             a.pid = at.pid;
             a.windowId = at.windowId;
           }
-          const r = await this.step(a, threadId, false, call);
+          // after the batch's first input the window may still be drawing what a later step aims at
+          const r = await this.step(a, threadId, false, call, { patient: last !== undefined });
           last = r.ev;
           if (!r.ok) { ok = false; log.push(`${i + 1}. ${summarizeAction(r.ev)}: FAILED: ${r.text ?? 'failed'}`); break; }
           done++;
@@ -781,13 +839,7 @@ export class ComputerService {
           const settle = last ? SETTLE[last.type] : undefined;
           if (settle !== undefined) await this.settled(at, this.settleMs ?? settle);
           try {
-            if (at && look === 'window' && this.backend.windowSnapshot) {
-              const snap = await this.snapshot(at.pid, at.windowId);
-              frame = this.toFrame(snap.shot, threadId, { type: 'window', pid: at.pid, windowId: at.windowId, app: snap.geometry.target.app }, snap.geometry.target);
-              text = snap.text;
-            } else {
-              frame = at ? await this.captureWindow(at.pid, at.windowId, threadId, last) : await this.capture(undefined, threadId, last);
-            }
+            ({ frame, text } = await this.lookBack(look === 'auto' ? 'changes' : look, at, threadId, last));
           } catch (e) {
             log.push(`(could not look at the result: ${this.screenshotHint(errMsg(e))})`);
           }
@@ -808,11 +860,266 @@ export class ComputerService {
     return text ? `${text}\n\n${BACKGROUND_NOTE}` : BACKGROUND_NOTE;
   }
 
-  /** A fresh snapshot of a window for the agent: its picture, and its elements become the ones tokens resolve in. */
-  private async snapshot(pid: number, windowId: number, maxElements = 300): Promise<WindowSnapshot> {
-    const snap = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth: AGENT_DIM });
-    this.windows.set(`${pid}:${windowId}`, snap.geometry);
+  /**
+   * A fresh snapshot of a window: its picture, and its elements become the ones tokens resolve in. Every bot that has
+   * read the window's list keeps its numbers: they follow their rows into this walk (see computerView.ts). It lists
+   * as many elements as the longest of those reads, unless told (`maxElements`).
+   */
+  private async snapshot(pid: number, windowId: number, o: { maxElements?: number; maxWidth?: number } = {}): Promise<WindowSnapshot> {
+    const key = `${pid}:${windowId}`;
+    const views = [...(this.views.get(key)?.values() ?? [])];
+    const maxElements = o.maxElements ?? Math.max(300, ...views.map((v) => (v.rows ? v.maxElements : 0)));
+    const maxWidth = o.maxWidth ?? AGENT_DIM;
+    const snap = await this.backend!.windowSnapshot!({ pid, windowId, maxElements, maxWidth });
+    this.windows.set(key, snap.geometry);
+    this.moved.delete(key);
+    if (this.recent.size > 8) this.recent.clear();
+    this.recent.set(key, { snap, maxElements, maxWidth, at: Date.now() });
+    if (maxWidth === AGENT_DIM) this.fullSize.set(key, Math.max(snap.geometry.shotWidth, snap.geometry.shotHeight));
+    if (snap.list) for (const v of views) follow(v, snap.list);
     return snap;
+  }
+
+  /** A whole look at a window goes to the bot: the list it has read is this one, and its picture this one. */
+  private readAll(threadId: string | undefined, key: string, snap: WindowSnapshot, maxElements = 300): void {
+    const v = this.view(threadId, key);
+    if (snap.list) readWhole(v, snap.list, maxElements);
+    else v.rows = null;
+    v.picture = { width: snap.shot.width, height: snap.shot.height, data: snap.shot.data };
+  }
+
+  /**
+   * What goes back to the bot after it acted (see Look), for the window it worked in, else a picture of the screen.
+   * A backend without window snapshots only has pictures to give.
+   */
+  private async lookBack(mode: Exclude<Look, 'none' | 'auto'>, at: { pid: number; windowId: number } | undefined, threadId: string | undefined, action: ComputerAction | undefined): Promise<{ frame?: ComputerFrame; text?: string }> {
+    if (!at) return mode === 'elements' ? {} : { frame: await this.capture(undefined, threadId, action) };
+    if (mode === 'picture' || !this.backend?.windowSnapshot) return { frame: await this.captureWindow(at.pid, at.windowId, threadId, action) };
+    const key = `${at.pid}:${at.windowId}`;
+    const v = this.view(threadId, key);
+    // a first look, or the whole list asked for: at full size; a look at what changed: no bigger than the picture after a step
+    const whole = mode === 'window' || !v.rows;
+    const o = this.lookSize(v, key, whole);
+    // the walk a wait for something to show just ended on is this look (nothing went to the window since)
+    const had0 = this.recent.get(key);
+    this.recent.delete(key);
+    const snap = had0 && had0.maxElements === o.maxElements && had0.maxWidth === o.maxWidth && Date.now() - had0.at < 500 ? had0.snap : await this.snapshot(at.pid, at.windowId, o);
+    const had = v.picture;
+    const ev: ComputerAction = { type: 'window', pid: at.pid, windowId: at.windowId, app: snap.geometry.target.app };
+    const frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
+    const lines = whole || !snap.list ? null : readChanges(v, snap.list);
+    if (!lines) {
+      this.readAll(threadId, key, snap, v.rows ? v.maxElements : 300);
+      return { frame: mode === 'elements' ? undefined : frame, text: snap.text };
+    }
+    // the same picture the bot already has says nothing new: the lines do
+    const same = !!had && had.width === snap.shot.width && had.height === snap.shot.height && had.data === snap.shot.data;
+    const sent = mode !== 'elements' && !same;
+    if (sent) v.picture = { width: snap.shot.width, height: snap.shot.height, data: snap.shot.data };
+    const t = snap.geometry.target;
+    const head = `Window "${t.title ?? ''}" of ${t.app ?? 'app'} (pid ${at.pid}, window_id ${at.windowId})${sent ? ` · image ${snap.shot.width}x${snap.shot.height}px` : ''}`;
+    const body = lines.length
+      ? ['What changed in its elements since you last read them (+ new, ~ changed, - gone; the others and their numbers are as before):', ...lines]
+      : ['Its elements are as you last read them.'];
+    if (mode !== 'elements' && same) body.push('It looks the same as in your last picture of it.');
+    return { frame: sent ? frame : undefined, text: [head, ...body].join('\n') };
+  }
+
+  /**
+   * A step of a batch that waits for something in a window (`until`): the window is looked at again and again until an
+   * element with that label is on its picture, or that text shows anywhere in it (or no longer does, with `gone`), at
+   * most `ms`. It says how long that took; when the time runs out it fails, with the labels that are there.
+   */
+  private async waitFor(pid: number, windowId: number, until: Until, ms: number, threadId: string | undefined): Promise<string> {
+    const what = until.label ?? until.text ?? '';
+    if (!what) throw new Error('wait_for needs a label or a text to wait for.');
+    const start = Date.now();
+    const key = `${pid}:${windowId}`;
+    // taken as the look that follows a wait is, so its last walk can be that look
+    const v = this.view(threadId, key);
+    const { hit, snap } = await this.watch(pid, windowId, this.lookSize(v, key, !v.rows), ms, (s) => {
+      const there = until.label !== undefined ? !!findLabel(s.geometry, until.label, process.platform)
+        : s.list ? showsText(s.list, what) : s.text.toLowerCase().includes(what.toLowerCase());
+      return there !== !!until.gone ? true : undefined;
+    });
+    const secs = ((Date.now() - start) / 1000).toFixed(1);
+    if (hit) return until.gone ? `"${what}" was gone after ${secs} s.` : `"${what}" showed after ${secs} s.`;
+    throw new Error(until.gone ? `"${what}" was still there after ${secs} s.`
+      : `"${what}" did not show within ${secs} s.${until.label !== undefined ? ` Labels there: ${someLabels(snap.geometry, until.label)}` : ''}`);
+  }
+
+  /**
+   * Snapshots of a window until one has what is waited for (`found` gives it), for `ms` at most; the last one comes
+   * back either way. Reading a window's elements costs many times its picture, so between two snapshots the picture
+   * is watched: the elements are read again once it has changed, or after a second (what is waited for may not show).
+   */
+  private async watch<T>(pid: number, windowId: number, o: { maxElements?: number; maxWidth?: number }, ms: number, found: (snap: WindowSnapshot) => T | undefined): Promise<{ hit?: T; snap: WindowSnapshot }> {
+    const until = Date.now() + ms;
+    const maxWidth = o.maxWidth ?? AGENT_DIM;
+    for (;;) {
+      const snap = await this.snapshot(pid, windowId, o);
+      const hit = found(snap);
+      if (hit !== undefined || Date.now() >= until) return { hit, snap };
+      const again = Math.min(until, Date.now() + WAIT_WALK_MS);
+      let was: string | undefined;
+      for (;;) {
+        await sleep(WAIT_POLL_MS);
+        if (Date.now() >= again || !this.backend?.glance) break;
+        const now = await this.backend.glance({ pid, windowId, maxWidth }).catch(() => undefined);
+        if (now === undefined || (was !== undefined && now !== was)) break;
+        was = now;
+      }
+    }
+  }
+
+  /**
+   * A scroll step of a batch that goes on until an element shows (`until.label`): a list is scrolled until the row
+   * with that label is on the window's picture, well inside it. A first short turn shows how far a line moves the
+   * list (by the rows that are in the look before it and the one after). Then, where the row's place is known, the
+   * list goes the whole way at once: most apps list a row while it is out of sight, and in a numbered list ("Row 150",
+   * "report-137.pdf") the numbers that show tell where another one is. Where it isn't (a list that only makes the rows
+   * it shows, in no order that can be read), the list is paged through, most of what it shows at a time, the way the
+   * step says. `where`: the point to scroll at, as shares of the window's width and height (default: in line with the
+   * row or its numbered neighbours, else the window's middle).
+   */
+  private async scrollTo(a: ComputerAction, d: Record<string, unknown>, label: string, where: { x: number; y: number } | undefined, threadId: string | undefined, call: { waited: number }): Promise<string> {
+    const pid = a.pid!;
+    const windowId = a.windowId!;
+    const norm = (s: string): string => s.replace(/[\u200e\u200f]/g, '').trim().toLowerCase();
+    const want = norm(label);
+    const sideways = d.direction === 'left' || d.direction === 'right';
+    /** a label's last number, and the text around it: rows of one numbered list have the same text */
+    const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
+    const wantN = numbered(want);
+    /** the window's labelled elements, and each label's place where only one of them has it */
+    const look = async () => {
+      const at = Date.now();
+      const g = (await this.snapshot(pid, windowId)).geometry;
+      const rows = [...g.elements.values()].filter((e) => e.label !== undefined).map((e) => ({ label: norm(e.label!), at: sideways ? e.px.x : e.px.y, across: sideways ? e.px.y : e.px.x }));
+      const places = new Map<string, number>();
+      const twice = new Set<string>();
+      for (const r of rows) { if (places.has(r.label)) twice.add(r.label); places.set(r.label, r.at); }
+      for (const l of twice) places.delete(l);
+      return { g, rows, places, size: sideways ? g.shotWidth : g.shotHeight, at };
+    };
+    type Seen = Awaited<ReturnType<typeof look>>;
+    const find = (s: Seen) => s.rows.find((r) => r.label === want) ?? s.rows.find((r) => r.label.includes(want));
+    /** well inside the picture, not at its edge */
+    const inView = (s: Seen, at: number): boolean => { const edge = Math.min(40, s.size / 6); return at >= edge && at <= s.size - edge; };
+    /** the rows that are in two looks, and the ones of them that are somewhere else now */
+    const shift = (was: Map<string, number>, now: Map<string, number>) => {
+      const both = [...now].flatMap(([l, at]) => { const before = was.get(l); return before === undefined ? [] : [{ at, by: Math.abs(at - before) }]; });
+      return { moved: both.filter((m) => m.by > 0.5), same: both.length === now.size && both.length === was.size };
+    };
+    const glance = this.backend?.glance ? (): Promise<string> => this.backend!.glance!({ pid, windowId, maxWidth: AGENT_DIM }) : undefined;
+    const started = Date.now();
+    let perLine: number | undefined;
+    /** the stretch of the picture the list's rows were seen moving in */
+    let shows: number | undefined;
+    /**
+     * the look before the last scroll, how far that scroll was, whether the window's picture changed with it (if that
+     * could be watched), whether it was meant to go all the way to the row (`far`), and whether the window is a page
+     */
+    let last: { places: Map<string, number>; lines: number; drew?: boolean; far: boolean; web: boolean } | undefined;
+    /** when the last scroll went out */
+    let scrolledAt = 0;
+    let still = 0;
+    for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
+      // a page that went the whole way: the read that says where the row is waits for the browser (see WEB_PLACES_MS)
+      if (last?.far && last.web) await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
+      let now = await look();
+      if (last) {
+        let moved = shift(last.places, now.places);
+        // the picture moved and no row has: the app's list of its elements is behind what it shows, so it is read again
+        for (const until = Date.now() + SCROLL_LAG_MS; last.drew && moved.same && !moved.moved.length && Date.now() < until;) {
+          await sleep(SCROLL_LAG_STEP_MS);
+          now = await look();
+          moved = shift(last.places, now.places);
+        }
+        if (moved.moved.length) {
+          const by = moved.moved.map((m) => m.by).sort((x, y) => x - y);
+          perLine = by[by.length >> 1]! / last.lines;
+          const on = moved.moved.map((m) => m.at).filter((at) => at >= 0 && at <= now.size);
+          if (on.length > 1) shows = Math.max(shows ?? 0, Math.max(...on) - Math.min(...on));
+          still = 0;
+        } else if (!moved.same) {
+          // other rows show than before, none of them in both looks: the list went a long way
+          still = 0;
+        } else if (++still > 1 || perLine) {
+          // nothing moved: the list is at its end, or there is no list under that point
+          break;
+        }
+      }
+      // a page's row is where a read says only once the browser has caught up with the scroll (see WEB_PLACES_MS):
+      // a read that has the row in view sooner than that is taken again
+      const soon = find(now);
+      if (soon && inView(now, soon.at) && isWeb(now.g) && now.at < scrolledAt + WEB_PLACES_MS) {
+        await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
+        now = await look();
+      }
+      const { g, rows, size } = now;
+      const shown = (at: number): boolean => inView(now, at);
+      const row = find(now);
+      if (row && shown(row.at)) return turn ? `"${label}" shows now.` : `"${label}" already shows.`;
+      // where the row is: where the app lists it, else worked out from the numbered rows that show
+      const same = wantN ? rows.flatMap((r) => { const k = numbered(r.label); return k && k.around === wantN.around ? [{ n: k.n, at: r.at, across: r.across }] : []; }).sort((x, y) => x.n - y.n) : [];
+      const lo = same[0];
+      const hi = same.at(-1);
+      // the numbered rows on the picture are where they are listed. One out of sight may be listed where its list
+      // ends, with all the others out of sight: rows that share their place with the next number are left out.
+      // When the rest are evenly apart, the row's place is counted from the one nearest the middle
+      const apiece = same.filter((r, i) => (i === 0 || Math.abs(r.at - same[i - 1]!.at) > 0.5) && (i === same.length - 1 || Math.abs(same[i + 1]!.at - r.at) > 0.5));
+      const onPicture = apiece.filter((r) => r.at >= 0 && r.at <= size);
+      const apart = onPicture.slice(1).flatMap((r, i) => (r.n === onPicture[i]!.n ? [] : [(r.at - onPicture[i]!.at) / (r.n - onPicture[i]!.n)])).sort((x, y) => x - y);
+      const pitch = apart[apart.length >> 1];
+      // (a row half out of sight is listed by the part of it that shows: most of the rows count, not every one)
+      const even = pitch !== undefined && pitch !== 0 && apart.length > 1 && apart.filter((p) => Math.abs(p - pitch) <= 0.25 * Math.abs(pitch)).length >= Math.max(2, 0.6 * apart.length);
+      const nearest = [...onPicture].sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
+      const counted = even && nearest ? nearest.at + (wantN!.n - nearest.n) * pitch : undefined;
+      const at = counted ?? (row ? row.at : lo && hi && hi.n !== lo.n && hi.at !== lo.at ? lo.at + ((wantN!.n - lo.n) * (hi.at - lo.at)) / (hi.n - lo.n) : undefined);
+      const far = at === undefined ? undefined : at - size / 2;
+      const back = far === undefined ? d.direction === 'up' || d.direction === 'left' : far < 0;
+      // a first short turn to measure by (a longer one when the first moved nothing)
+      const lines = !perLine ? 3 + 7 * still : Math.max(1, Math.min(400, Math.round((far === undefined ? 0.8 * (shows ?? size / 3) : Math.abs(far)) / perLine)));
+      // where to scroll: the point the bot gave; else on a row of the list that shows (one of the row's numbered
+      // neighbours, or one in line with it), the nearest to the picture's middle; else in line with the row, in the
+      // picture's middle the other way; else the picture's middle
+      const mid = { x: 0.5 * g.shotWidth, y: 0.5 * g.shotHeight };
+      const wide = sideways ? g.shotHeight : g.shotWidth;
+      const inList = (same.length ? apiece : row ? rows.filter((r) => Math.abs(r.across - row.across) <= 4) : [])
+        .filter((r) => shown(r.at) && r.across >= 0 && r.across <= wide).sort((x, y) => Math.abs(x.at - size / 2) - Math.abs(y.at - size / 2))[0];
+      const across = row?.across ?? lo?.across;
+      const aim = inList ? (sideways ? { x: inList.at, y: inList.across } : { x: inList.across, y: inList.at })
+        : across !== undefined && across >= 0 && across <= wide ? (sideways ? { x: mid.x, y: across } : { x: across, y: mid.y }) : mid;
+      const point = where ? { x: Math.round(where.x * g.shotWidth), y: Math.round(where.y * g.shotHeight) } : { x: Math.round(aim.x), y: Math.round(aim.y) };
+      const before = glance ? await glance().catch(() => undefined) : undefined;
+      // a step scrolls 50 lines at most: a longer way goes as several, back to back
+      for (let left = lines; left > 0; left -= 50) {
+        const r = await this.step({ type: 'scroll', pid, windowId, ...point, front: a.front, detail: JSON.stringify({ direction: sideways ? (back ? 'left' : 'right') : back ? 'up' : 'down', amount: Math.min(50, left) }) }, threadId, false, call, { placed: true });
+        if (!r.ok) throw new Error(r.text ?? 'the scroll failed');
+      }
+      scrolledAt = Date.now();
+      // the list is read again once the window has stopped moving (its picture, watched), not after a fixed time
+      // (a list that is still gliding when it is read looks nearer or further than it will be, and the next scroll
+      // goes too far: so the wait is for a picture that has stayed the same a moment, for as long as a glide may take)
+      let drew: boolean | undefined;
+      if (glance && before !== undefined) {
+        drew = false;
+        let prev = before;
+        let changedAt = 0;
+        for (const from = Date.now(); ;) {
+          if (Date.now() - from >= (this.settleMs ?? (drew ? SCROLL_REST_MS : SCROLL_WATCH_MS))) break;
+          await sleep(Math.min(SCROLL_GAP_MS, this.settleMs ?? SCROLL_GAP_MS));
+          const now = await glance().catch(() => undefined);
+          if (now === undefined) break;
+          if (now !== prev) { drew = true; changedAt = Date.now(); }
+          else if (drew && Date.now() - changedAt >= SCROLL_STILL_MS) break;
+          prev = now;
+        }
+      } else await sleep(this.settleMs ?? SETTLE.scroll!);
+      last = { places: now.places, lines, drew, far: !!perLine && far !== undefined, web: isWeb(g) };
+    }
+    throw new Error(`Scrolled, but "${label}" did not come into view. Scroll yourself and look.`);
   }
 
   /**
@@ -820,39 +1127,58 @@ export class ComputerService {
    * snapshot. A label comes from the latest snapshot, or a fresh one when it isn't there (none yet, or the window has
    * changed since).
    */
-  private async resolveElement(a: ComputerAction, key: string | undefined): Promise<ComputerAction> {
+  private async resolveElement(a: ComputerAction, key: string | undefined, threadId: string | undefined, patient: boolean): Promise<ComputerAction> {
     if (a.pid === undefined || a.windowId === undefined || !key) throw new Error('Aiming by label or element number needs the window: give pid and window_id.');
+    // after a scroll the window's elements are somewhere else than its last snapshot has them
+    const movedAt = this.moved.get(key);
+    const known = movedAt === undefined ? this.windows.get(key) : undefined;
+    // a page that was just scrolled: the browser needs a moment before it has the new places (see WEB_PLACES_MS)
+    if (movedAt !== undefined && isWeb(this.windows.get(key))) await sleep(Math.max(0, movedAt + WEB_PLACES_MS - Date.now()));
     if (a.label === undefined) {
-      const g = this.windows.get(key) ?? (await this.snapshot(a.pid, a.windowId)).geometry;
-      const token = `${g.snapshotId ?? ''}:${a.element}`;
-      if (!g.elements.has(token)) throw new Error(`There is no element [${a.element}] in the latest computer_window snapshot of this window.`);
+      const g = known ?? (await this.snapshot(a.pid, a.windowId)).geometry;
+      // the number as this bot read it: its row may carry another one in the driver's newest walk
+      const v = this.views.get(key)?.get(threadId ?? '');
+      const token = v?.rows ? v.tokens.get(a.element!) : `${g.snapshotId ?? ''}:${a.element}`;
+      if (!token || !g.elements.has(token)) throw new Error(`There is no element [${a.element}] in the latest computer_window snapshot of this window.`);
       return { ...a, element: token };
     }
-    let g = this.windows.get(key);
+    let g = known;
     let hit = g ? findLabel(g, a.label, process.platform) : null;
     if (!hit && this.backend?.windowSnapshot) {
-      g = (await this.snapshot(a.pid, a.windowId)).geometry;
-      hit = findLabel(g, a.label, process.platform);
+      // not in the last look: in the window as it is now, and in a batch, where the step before may still be
+      // bringing it up, for a moment longer. On screen the window comes forward first (the step brings it there
+      // anyway): a browser brings the list of a covered page's elements up to date only once the page shows again,
+      // so a window that was behind gets that moment too
+      const label = a.label;
+      const raised = threadId ? await this.raiseFor(a) : false;
+      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
+      g = seen.snap.geometry;
+      hit = seen.hit ?? null;
     }
     if (!hit || !g) throw new Error(`Nothing labelled "${a.label}" in this window.${g ? ` Labels there: ${someLabels(g, a.label)}` : ''}`);
     return { ...a, label: undefined, element: hit.token };
   }
 
   /**
-   * One action, with the computer already this caller's. `look`: wait for the app to draw and return a picture
-   * after it (a batch only looks at the end). `call`: the call's budget for waiting until the user pauses (background
-   * mode). Never throws: a failure comes back as `ok: false`.
+   * One action, with the computer already this caller's. `look`: wait for the app to draw and return a view of the
+   * window after it (see Look; a batch only looks at the end). `call`: the call's budget for waiting until the user
+   * pauses (background mode). `o.patient`: a label that isn't in the window yet is waited for a moment (a batch's
+   * later steps). `o.placed`: x/y are pixels of the window's newest snapshot already, not of the bot's picture.
+   * Never throws: a failure comes back as `ok: false`.
    */
-  private async step(action: ComputerAction, threadId: string | undefined, look: boolean, call: { waited: number }): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened }> {
+  private async step(action: ComputerAction, threadId: string | undefined, look: false | Exclude<Look, 'none' | 'auto'>, call: { waited: number }, o: { patient?: boolean; placed?: boolean } = {}): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened; waited?: boolean }> {
     const d = parseDetail(action.detail);
     const key = action.pid !== undefined && action.windowId !== undefined ? `${action.pid}:${action.windowId}` : undefined;
     let ev: ComputerAction = action;
     let point: { x: number; y: number } | undefined;
     let opened: Opened | undefined;
+    let waited = false;
     try {
       const backend = this.ensureUsable();
+      backend.restacked?.();
       let text: string | undefined;
       let frame: ComputerFrame | undefined;
+      const until = d.until && typeof d.until === 'object' ? (d.until as Until) : undefined;
       if (action.type === 'screenshot') {
         const mw = Number(d.value ?? 0);
         this.cursor.look(action, threadId);
@@ -862,17 +1188,49 @@ export class ComputerService {
         if (!backend.windowSnapshot) throw new Error(`This ${machineName(process.platform)}'s computer-use backend cannot look at single windows; use computer_screenshot.`);
         if (threadId) await this.raiseFor(action);
         this.cursor.look(action, threadId);
-        const snap = await this.snapshot(action.pid, action.windowId, Math.min(1500, Math.max(20, Number(d.max_elements ?? 300) || 300)));
+        const maxElements = Math.min(1500, Math.max(20, Number(d.max_elements ?? 300) || 300));
+        const snap = await this.snapshot(action.pid, action.windowId, { maxElements });
+        this.readAll(threadId, key!, snap, maxElements);
         ev = { ...action, app: snap.geometry.target.app };
         frame = this.toFrame(snap.shot, threadId, ev, snap.geometry.target);
         text = snap.text;
+      } else if (action.type === 'wait' && until) {
+        // a wait for something to show in the window, instead of a guessed time
+        if (!key) throw new Error('Waiting for something to show needs the window: give pid and window_id.');
+        if (!backend.windowSnapshot) throw new Error(`This ${machineName(process.platform)}'s computer-use backend cannot read a window's elements: wait a fixed time instead.`);
+        const ms = Math.min(WAIT_FOR_MAX_MS, Math.max(0, Number(d.ms ?? WAIT_FOR_MS) || WAIT_FOR_MS));
+        text = await this.waitFor(action.pid!, action.windowId!, until, ms, threadId);
+        waited = true;
+        if (look) ({ frame, text } = await this.lookBack(look === 'picture' ? 'changes' : look, { pid: action.pid!, windowId: action.windowId! }, threadId, action).then((r) => ({ frame: r.frame, text: r.text ? `${text}\n${r.text}` : text })));
       } else if (action.type === 'wait') {
-        await sleep(Math.min(15_000, Math.max(0, Number(d.value ?? 1000) || 1000)));
+        await sleep(Math.min(15_000, Math.max(0, Number(d.value ?? d.ms ?? 1000) || 1000)));
         if (look) frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, action) : await this.capture(undefined, threadId, action);
+      } else if (action.type === 'scroll' && until?.label !== undefined) {
+        if (!key) throw new Error('Scrolling until something shows needs the window: give pid and window_id.');
+        if (!backend.windowSnapshot) throw new Error(`This ${machineName(process.platform)}'s computer-use backend cannot read a window's elements: scroll and look instead.`);
+        const pic = this.views.get(key)?.get(threadId ?? '')?.picture ?? (this.windows.get(key) && { width: this.windows.get(key)!.shotWidth, height: this.windows.get(key)!.shotHeight });
+        const where = action.x !== undefined && action.y !== undefined && pic ? { x: action.x / (pic.width || 1), y: action.y / (pic.height || 1) } : undefined;
+        text = await this.scrollTo(action, d, until.label, where, threadId, call);
+        waited = true;
+        if (look) ({ frame, text } = await this.lookBack(look, { pid: action.pid!, windowId: action.windowId! }, threadId, action).then((r) => ({ frame: r.frame, text: r.text ? `${text}\n${r.text}` : text })));
       } else {
         // background mode: the user keeps working meanwhile, so the bot's window stays where it is (see borrowScreen)
         const bg = !!threadId && this.background;
-        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key);
+        if (key) this.recent.delete(key);
+        // x/y from the bot are pixels of the newest picture it has of the window, which after a step is a smaller one
+        // than the snapshot its elements are placed in: the same point of the window in the snapshot's pixels
+        const g0 = key ? this.windows.get(key) : undefined;
+        const pic = key && !o.placed && threadId ? this.views.get(key)?.get(threadId)?.picture : undefined;
+        if (g0 && pic && action.label === undefined && action.element === undefined && (pic.width !== g0.shotWidth || pic.height !== g0.shotHeight)) {
+          const kx = g0.shotWidth / (pic.width || 1);
+          const ky = g0.shotHeight / (pic.height || 1);
+          ev = action = {
+            ...action,
+            ...(action.x !== undefined ? { x: Math.round(action.x * kx) } : {}), ...(action.y !== undefined ? { y: Math.round(action.y * ky) } : {}),
+            ...(action.toX !== undefined ? { toX: Math.round(action.toX * kx) } : {}), ...(action.toY !== undefined ? { toY: Math.round(action.toY * ky) } : {}),
+          };
+        }
+        if (action.label !== undefined || (action.element !== undefined && /^\d+$/.test(action.element))) ev = action = await this.resolveElement(action, key, threadId, !!o.patient);
         // bots act on app windows only; whole-screen pointer events would move the user's own mouse
         if (threadId && NEEDS_WINDOW.has(action.type) && !key && !action.element) throw new Error(NEEDS_WINDOW_HINT);
         // typing and keys with no window go to the app in front, which is the user's own in background mode
@@ -901,12 +1259,15 @@ export class ComputerService {
           opened = r.opened;
           acted = true;
         } finally { this.cursor.after(action, threadId, acted); }
+        // what a scroll, a drag or a paging key moved is no longer where the window's last snapshot has it
+        if (key && (action.type === 'scroll' || action.type === 'drag' || (action.type === 'key' && /(^|\+)(page_?up|page_?down|home|end|space)$/i.test(action.key ?? '')))) this.moved.set(key, Date.now());
         if (opened?.windowId !== undefined) {
           // the app's window, ready to act on: saves the agent a computer_window call
           ev = { ...action, pid: opened.pid, windowId: opened.windowId };
           if (look && backend.windowSnapshot) {
             try {
-              const snap = await this.snapshot(opened.pid, opened.windowId);
+              const snap = await this.snapshot(opened.pid, opened.windowId, { maxElements: 300 });
+              this.readAll(threadId, `${opened.pid}:${opened.windowId}`, snap);
               frame = this.toFrame(snap.shot, threadId, { ...ev, type: 'window', app: snap.geometry.target.app }, snap.geometry.target);
               text = `${text ?? 'Opened.'}\n\n${snap.text}`;
             } catch (e) {
@@ -917,15 +1278,18 @@ export class ComputerService {
         const settle = SETTLE[action.type];
         if (settle !== undefined && look) {
           await this.settled(key ? { pid: action.pid!, windowId: action.windowId! } : undefined, this.settleMs ?? settle);
-          try { frame = key ? await this.captureWindow(action.pid!, action.windowId!, threadId, ev) : await this.capture(undefined, threadId, ev); }
-          catch (e) { text = `${text ? text + '\n' : ''}(screenshot failed: ${this.screenshotHint(errMsg(e))})`; }
+          try {
+            const back = await this.lookBack(look, key ? { pid: action.pid!, windowId: action.windowId! } : undefined, threadId, ev);
+            frame = back.frame;
+            if (back.text) text = text && !/^(Clicked\.|ok|Typed\.?)$/i.test(text.trim()) ? `${text}\n${back.text}` : back.text;
+          } catch (e) { text = `${text ? text + '\n' : ''}(screenshot failed: ${this.screenshotHint(errMsg(e))})`; }
         } else if (!look) {
           const gap = STEP_GAP[action.type];
           if (gap) await sleep(this.settleMs ?? gap);
         }
       }
       this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: true, summary: summarizeAction(ev, t), ...(point ? { point } : {}), ...(key ? { target: { pid: action.pid!, windowId: action.windowId! } } : {}) });
-      return { ok: true, frame, text, ev, opened };
+      return { ok: true, frame, text, ev, opened, ...(waited ? { waited } : {}) };
     } catch (e) {
       const msg = action.type === 'screenshot' || action.type === 'wait' ? this.screenshotHint(errMsg(e)) : errMsg(e);
       this.ctx.bus.emit('computer.action', { threadId, action: masked(ev), ts: Date.now(), ok: false, summary: msg.slice(0, 300) });
@@ -941,6 +1305,10 @@ export class ComputerService {
     await this.backend?.shutdown().catch(() => undefined);
     this.backend = null;
     this.windows.clear();
+    this.views.clear();
+    this.fullSize.clear();
+    this.moved.clear();
+    this.recent.clear();
     this.emitStatus();
   }
 

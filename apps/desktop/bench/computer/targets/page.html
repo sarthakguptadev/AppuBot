@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   The web page of the computer-use benchmark: the same controls as the native bench window (a magenta band, a "Press"
-  button, a text field named "Field", a scrolling column of "Row N" buttons). What happens is posted to /ev as JSON
+  button with a count of its presses beside it, a text field named "Field", a scrolling column of "Row N" buttons). What happens is posted to /ev as JSON
   ({t: epoch ms, ev, ...}); "reset" arrives over /cmd (server-sent events).
 -->
 <html lang="en">
@@ -18,7 +18,7 @@
 </head>
 <body>
 <div id="band"></div>
-<button id="press">Press</button>
+<div><button id="press">Press</button><span id="count">Pressed 0</span></div>
 <input id="field" aria-label="Field" autocomplete="off" spellcheck="false">
 <div id="rows"></div>
 <script>
@@ -27,7 +27,8 @@
   for (let i = 0; i < 200; i++) { const b = document.createElement('button'); b.textContent = 'Row ' + i; rows.append(b); }
   const field = document.getElementById('field');
   let clicks = 0;
-  document.getElementById('press').addEventListener('click', (e) => say('click', { n: ++clicks, trusted: e.isTrusted }));
+  // the count shows: a window that reacts to a click changes, as real ones do
+  document.getElementById('press').addEventListener('click', (e) => { document.getElementById('count').textContent = 'Pressed ' + ++clicks; say('click', { n: clicks, trusted: e.isTrusted }); });
   field.addEventListener('input', () => say('text', { value: field.value }));
   field.addEventListener('focus', () => say('field', { on: true }));
   field.addEventListener('blur', () => say('field', { on: false }));

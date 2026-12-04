@@ -145,6 +145,19 @@ describe('Cua backend', () => {
     expect(await backend.isFront(9, 1)).toBe(false);
   });
 
+  it('reads which window is in front again for a new step', async () => {
+    let top = 42;
+    const { backend, calls } = fakeCua({ list_windows: () => ok({ windows: [win(42, 7, top === 42 ? 60 : 50), win(9, 1, top === 9 ? 60 : 50)] }) });
+    await backend.init();
+    expect(await backend.isFront(42, 7)).toBe(true);
+    // the user brings another window forward: within a step the list just read still counts
+    top = 9;
+    expect(await backend.isFront(42, 7)).toBe(true);
+    backend.restacked();
+    expect(await backend.isFront(42, 7)).toBe(false);
+    expect(calls.filter((c) => c.name === 'list_windows')).toHaveLength(2);
+  });
+
   it("leaves the menu bar's menu items out of a window snapshot, and finds the page", async () => {
     const { backend } = fakeCua({
       get_window_state: () => ({

@@ -111,6 +111,38 @@ const inEnglish = (key: MessageKey, params?: MessageParams): string => interpola
  * (gateway, liveFrames.ts).
  */
 export const AGENT_DIM = 2048;
+/**
+ * Long edge of the picture a bot gets back after a step in a window it has already looked at, when the window's own
+ * picture is bigger: such a picture shows what the step did, and the bot has the full one from its look. A third of
+ * the pixels of a full one, so a third of what the model reads for it; x/y in it are scaled back exactly (see
+ * ComputerService.step).
+ */
+export const FOLLOW_DIM = 1280;
+/** A step of a batch aimed at a label that isn't in the window yet waits this long for it (the step before may still be drawing it) */
+export const LABEL_WAIT_MS = 2000;
+/** How long a wait for something to show (or go) lasts at most unless the bot says, and at the very most */
+export const WAIT_FOR_MS = 5000;
+export const WAIT_FOR_MAX_MS = 15_000;
+/** between two pictures of a window that is being waited on (each takes its own time on top) */
+export const WAIT_POLL_MS = 80;
+/** a window that is being waited on has its elements read again at least this often, though its picture has not changed */
+export const WAIT_WALK_MS = 1000;
+/** A scroll towards a row (scroll_to): how long the window's picture is watched for the scroll to show */
+export const SCROLL_WATCH_MS = 700;
+/** ... and, once it shows, for the window to come to rest (a long scroll may glide on for a while) */
+export const SCROLL_REST_MS = 3000;
+/** between two pictures of that watch, and how long the picture has to stay the same to count as at rest */
+export const SCROLL_GAP_MS = 50;
+export const SCROLL_STILL_MS = 150;
+/** ... and how long its elements are read again for, a fifth of a second apart, when the picture moved and they have not yet */
+export const SCROLL_LAG_MS = 1500;
+export const SCROLL_LAG_STEP_MS = 200;
+/**
+ * A browser tells where a page's elements are from a copy it keeps of the page, brought up to date a while after the
+ * page has moved (half a second and more, measured). So in a window with web content, an element's place is only
+ * taken from a read begun this long after AppuBot's own last scroll of the window.
+ */
+export const WEB_PLACES_MS = 800;
 /** JPEG quality when a backend only gives JPEG (the native helper) */
 export const AGENT_JPEG = 0.95;
 /** JPEG quality of the pictures the bot gets from Cua (lossless PNG there): small text stays sharp */

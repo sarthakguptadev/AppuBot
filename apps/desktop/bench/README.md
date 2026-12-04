@@ -26,3 +26,32 @@ window, and it stops what it starts. Needs Google Chrome for the renderer bench 
 
 Numbers are from one Mac (`machine` in each results file); the startup bench runs `electron .`, so it includes what only
 an unpackaged run does (no asar) and leaves out what only the packaged app does (the updater, login item, analytics).
+
+## Computer use
+
+`bench/computer/run.mts` measures a bot's computer use on a real desktop: what one step costs (a look at a window, a
+click, typing, a key, a scroll, a batch), what whole tasks cost, and how often either goes wrong. Bench windows
+(`computer/targets/`) report what really reached them, and a second window that stands for the person at the computer
+reports every focus loss, pointer move and stray input.
+
+```sh
+cd apps/desktop
+pnpm exec tsx bench/computer/run.mts after --n 15                  # results/after-<platform>.json
+pnpm exec tsx bench/computer/run.mts quick --n 3 --only tasks --targets web --modes onscreen --verbose
+node bench/computer/report.mjs bench/computer/results/before-linux.json bench/computer/results/after-linux.json
+ANTHROPIC_API_KEY=... node bench/computer/tokens.mjs bench/computer/results/after-linux-transcripts.json
+```
+
+Whole tasks (fill a form and submit it, search and open a result, find a file in a long list, and two on the native
+bench window) are played by a scripted bot from its first look to the result on the page, each in the ways a bot can
+go about it: one tool call per action, batched, and batched with the waiting inside the batch. Per task: the tool
+calls it took (each is a turn of the model), their time, the driver's share of it, and what went back to the model
+(characters of text, bytes and pixels of pictures). `report.mjs` adds a start-to-end time for a model that takes
+`--turn` seconds a call; that part is worked out, not measured. Between two calls of a task the scripted bot waits
+`--think` ms (1000 unless told): a model's turn takes seconds, and the apps get that time with a real bot too. It is
+not counted as time in tools. `tokens.mjs` counts the model tokens of a run's first
+play of each task with the provider's own counter.
+
+The Computer-use bench workflow runs it on Linux, macOS and Windows runners (by hand, with `before` set to a git ref to
+run that ref's code and this one's in the same job; runners differ by a third from one job to the next, so only numbers
+from one job compare).
