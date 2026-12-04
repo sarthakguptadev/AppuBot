@@ -7,7 +7,7 @@ set -u
 N=${RUNS:-15}
 status=0
 bench() { pnpm exec tsx bench/driver/run.mts "$@" --n "$N" || status=1; }
-key=(--only "${KEY:-look|look: tree only|look: picture only|list windows on screen|desktop picture|click button by element|click field by element|click button at point, background|click button at point, foreground|scroll at point, background|scroll list by element|type 20 characters, 5 ms apart|type into field by element|set field value|press Return|click button on the desktop|type 20 characters on the desktop|press Return on the desktop}")
+key=(--only "${KEY:-look|look: tree only|look: picture only|list windows on screen|foreground window|desktop picture|click button by element|click field by element|click button at point, background|click button at point, foreground|scroll at point, background|scroll list by element|type 20 characters, 5 ms apart|type into field by element|set field value|press Return|click button on the desktop|type 20 characters on the desktop|press Return on the desktop}")
 lib() { ls "$1"/*/*cua_driver_sdk* 2>/dev/null | head -1; }
 bench npm
 for dir in "$LIBS"/*/; do
@@ -21,6 +21,10 @@ for dir in "$LIBS"/*/; do
     bench "$name" --lib "$l" "${key[@]}"
   fi
 done
+# bench branch only: the UIA cache request's variants (CUA_UIA_EXP, zz-bench-windows-uia-variants.patch)
+if [ -n "${EXPS:-}" ] && [ -d "$LIBS/patched" ]; then
+  for v in $EXPS; do CUA_UIA_EXP=$v bench "patched-$v" --lib "$(lib "$LIBS/patched")" --only "look|look: tree only|click button at point, background"; done
+fi
 if [ -n "${LATEST:-}" ]; then bench latest --driver "$LATEST" "${key[@]}"; fi
 bench npm-again "${key[@]}"
 exit $status

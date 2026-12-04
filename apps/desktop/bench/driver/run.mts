@@ -316,6 +316,7 @@ async function main(): Promise<void> {
           await measure('list_windows', 'list windows', () => ({}));
           await measure('get_desktop_state', 'desktop picture', () => ({ max_image_dimension: DIM }));
           await measure('get_cursor_position', 'cursor position', () => ({}));
+          if (toolNames.includes('get_foreground_window')) await measure('get_foreground_window', 'foreground window', () => ({}));
         }
         if (kind !== 'native' || os === 'darwin') continue;
 

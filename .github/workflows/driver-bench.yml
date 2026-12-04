@@ -46,6 +46,7 @@ jobs:
         shell: bash
     env:
       RUNS: ${{ inputs.n || '15' }}
+      EXPS: avail nopat min nooff raw none
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -67,17 +68,8 @@ jobs:
           build=native/cua-driver/build.sh
           if [ "$RUNNER_OS" = Linux ]; then build=native/cua-driver/build-linux.sh; fi
           mkdir -p "$RUNNER_TEMP/libs"
-          stash=native/cua-driver/patches.bench
-          mv native/cua-driver/patches "$stash" 2>/dev/null || true
-          $build "$RUNNER_TEMP/libs/plain"
-          echo "plain build: $SECONDS s"
-          mv "$stash" native/cua-driver/patches 2>/dev/null || true
-          if ls native/cua-driver/patches/*.patch >/dev/null 2>&1; then $build "$RUNNER_TEMP/libs/patched"; echo "patched build: $SECONDS s"; fi
-          EXTRA_PATCH_SCRIPT="$PWD/apps/desktop/bench/driver/profile/apply.pl" $build "$RUNNER_TEMP/libs/prof" || { echo "::warning::the timing build failed"; rm -rf "$RUNNER_TEMP/libs/prof"; }
-          echo "timing build: $SECONDS s"
+          $build "$RUNNER_TEMP/libs/patched"; echo "patched build: $SECONDS s"
           ls -lR "$RUNNER_TEMP/libs"
-      - name: The newest npm version, for comparison
-        run: npm install --prefix "$RUNNER_TEMP/latest" --no-audit --no-fund @trycua/cua-driver@latest && echo "LATEST=$RUNNER_TEMP/latest/node_modules" >> "$GITHUB_ENV"
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q

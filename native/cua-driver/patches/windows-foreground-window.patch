@@ -1,0 +1,59 @@
+diff --git a/libs/cua-driver/rust/crates/platform-windows/src/tools/impl_.rs b/libs/cua-driver/rust/crates/platform-windows/src/tools/impl_.rs
+index 1dd3d2c..89a56cb 100644
+--- a/libs/cua-driver/rust/crates/platform-windows/src/tools/impl_.rs
++++ b/libs/cua-driver/rust/crates/platform-windows/src/tools/impl_.rs
+@@ -8229,6 +8229,46 @@ impl Tool for GetCursorPositionTool {
+     }
+ }
+ 
++// ── get_foreground_window ─────────────────────────────────────────────────────
++
++pub struct GetForegroundWindowTool;
++static GFW_DEF: std::sync::OnceLock<ToolDef> = std::sync::OnceLock::new();
++
++#[async_trait]
++impl Tool for GetForegroundWindowTool {
++    fn def(&self) -> &ToolDef {
++        GFW_DEF.get_or_init(|| ToolDef {
++            name: "get_foreground_window".into(),
++            description: "Return the window that has the foreground (the one keyboard input goes to): its \
++                window_id (HWND) and pid, or nulls when no window has it. A cheap way to tell whether \
++                another window came to the front since list_windows was read."
++                .into(),
++            input_schema: json!({"type":"object","properties":{},"additionalProperties":false}),
++            read_only: true,
++            destructive: false,
++            idempotent: true,
++            open_world: false,
++        })
++    }
++    async fn invoke(&self, _args: Value) -> ToolResult {
++        use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
++        let (hwnd, pid) = unsafe {
++            let fg = GetForegroundWindow();
++            let mut pid = 0u32;
++            if !fg.0.is_null() {
++                GetWindowThreadProcessId(fg, Some(&mut pid));
++            }
++            (fg.0 as u64, pid)
++        };
++        if hwnd == 0 {
++            return ToolResult::text("No window has the foreground.".to_owned())
++                .with_structured(json!({ "window_id": null, "pid": null }));
++        }
++        ToolResult::text(format!("Foreground window {hwnd} (pid {pid})"))
++            .with_structured(json!({ "window_id": hwnd, "pid": pid }))
++    }
++}
++
+ // ── move_cursor ───────────────────────────────────────────────────────────────
+ 
+ pub struct MoveCursorTool {
+@@ -10391,6 +10431,7 @@ pub fn build_registry_with_provider(
+         state: state.clone(),
+     }));
+     r.register(Box::new(GetCursorPositionTool));
++    r.register(Box::new(GetForegroundWindowTool));
+     r.register(Box::new(MoveCursorTool {
+         state: state.clone(),
+     }));

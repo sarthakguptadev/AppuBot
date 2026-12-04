@@ -1,0 +1,117 @@
+diff --git a/libs/cua-driver/rust/crates/platform-windows/src/uia/mod.rs b/libs/cua-driver/rust/crates/platform-windows/src/uia/mod.rs
+index 7536aed..bf191b5 100644
+--- a/libs/cua-driver/rust/crates/platform-windows/src/uia/mod.rs
++++ b/libs/cua-driver/rust/crates/platform-windows/src/uia/mod.rs
+@@ -292,7 +292,11 @@ unsafe fn walk_tree_unsafe(
+     let _ = cache_req.SetTreeScope(TreeScope_Subtree);
+ 
+     // Apply control-view filter (same as ControlViewWalker).
+-    if let Ok(ctrl_cond) = automation.ControlViewCondition() {
++    if uia_exp() == "raw" {
++        if let Ok(raw_cond) = automation.RawViewCondition() {
++            let _ = cache_req.SetTreeFilter(&raw_cond);
++        }
++    } else if let Ok(ctrl_cond) = automation.ControlViewCondition() {
+         let _ = cache_req.SetTreeFilter(&ctrl_cond);
+     }
+ 
+@@ -669,10 +673,40 @@ unsafe fn walk_cached_bounded(
+ 
+ /// Cache request carrying every property and pattern the node projection
+ /// reads. Callers choose the tree scope and filter.
++fn uia_exp() -> String {
++    std::env::var("CUA_UIA_EXP").unwrap_or_default()
++}
++
++const AVAILABLE: [(windows::Win32::UI::Accessibility::UIA_PROPERTY_ID, &str); 8] = [
++    (windows::Win32::UI::Accessibility::UIA_IsInvokePatternAvailablePropertyId, "invoke"),
++    (windows::Win32::UI::Accessibility::UIA_IsTogglePatternAvailablePropertyId, "toggle"),
++    (windows::Win32::UI::Accessibility::UIA_IsSelectionItemPatternAvailablePropertyId, "select"),
++    (windows::Win32::UI::Accessibility::UIA_IsExpandCollapsePatternAvailablePropertyId, "expand"),
++    (windows::Win32::UI::Accessibility::UIA_IsValuePatternAvailablePropertyId, "set_value"),
++    (windows::Win32::UI::Accessibility::UIA_IsRangeValuePatternAvailablePropertyId, "set_value"),
++    (windows::Win32::UI::Accessibility::UIA_IsTextPatternAvailablePropertyId, "text"),
++    (windows::Win32::UI::Accessibility::UIA_IsScrollPatternAvailablePropertyId, "scroll"),
++];
++
+ unsafe fn node_cache_request(
+     automation: &IUIAutomation,
+ ) -> windows::core::Result<IUIAutomationCacheRequest> {
+     let cache_req = automation.CreateCacheRequest()?;
++    let exp = uia_exp();
++    if exp == "none" {
++        let _ = cache_req.SetAutomationElementMode(windows::Win32::UI::Accessibility::AutomationElementMode_None);
++    }
++    if exp == "min" {
++        for prop in &[UIA_ControlTypePropertyId, UIA_NamePropertyId, UIA_BoundingRectanglePropertyId] {
++            let _ = cache_req.AddProperty(*prop);
++        }
++        return Ok(cache_req);
++    }
++    if exp == "avail" {
++        for (prop, _) in &AVAILABLE {
++            let _ = cache_req.AddProperty(*prop);
++        }
++    }
+     for prop in &[
+         UIA_ControlTypePropertyId,
+         UIA_NamePropertyId,
+@@ -685,8 +719,14 @@ unsafe fn node_cache_request(
+         UIA_ToggleToggleStatePropertyId,
+         UIA_SelectionItemIsSelectedPropertyId,
+     ] {
++        if exp == "nooff" && *prop == UIA_IsOffscreenPropertyId {
++            continue;
++        }
+         let _ = cache_req.AddProperty(*prop);
+     }
++    if exp == "avail" || exp == "nopat" {
++        return Ok(cache_req);
++    }
+     for pat in &[
+         UIA_InvokePatternId,
+         UIA_TogglePatternId,
+@@ -978,6 +1018,17 @@ fn detect_cached_actions(
+         return vec![];
+     }
+     let mut actions = Vec::new();
++    if uia_exp() == "avail" {
++        for (prop, action) in &AVAILABLE {
++            if read_cached_bool(element, *prop) == Some(true) {
++                actions.push((*action).to_owned());
++            }
++        }
++        if actions.is_empty() && control_type == "MenuItem" {
++            actions.push("invoke".into());
++        }
++        return actions;
++    }
+     unsafe {
+         if element.GetCachedPattern(UIA_InvokePatternId).is_ok() {
+             actions.push("invoke".into());
+@@ -1022,6 +1073,25 @@ fn detect_cached_actions(
+ }
+ 
+ fn read_cached_selected(element: &IUIAutomationElement) -> Option<bool> {
++    if uia_exp() == "avail" {
++        if read_cached_bool(element, AVAILABLE[1].0) == Some(true) {
++            return unsafe { element.GetCachedPropertyValue(UIA_ToggleToggleStatePropertyId) }
++                .ok()
++                .and_then(|v| {
++                    let raw = unsafe { v.as_raw().Anonymous.Anonymous };
++                    (raw.vt == 3).then(|| unsafe { raw.Anonymous.lVal })
++                })
++                .and_then(|state| match state {
++                    1 => Some(true),
++                    0 => Some(false),
++                    _ => None,
++                });
++        }
++        if read_cached_bool(element, AVAILABLE[2].0) == Some(true) {
++            return read_cached_bool(element, UIA_SelectionItemIsSelectedPropertyId);
++        }
++        return None;
++    }
+     unsafe {
+         if let Ok(pattern) = element.GetCachedPattern(UIA_TogglePatternId) {
+             if let Ok(toggle) = pattern.cast::<IUIAutomationTogglePattern>() {
