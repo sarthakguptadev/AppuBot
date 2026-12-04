@@ -10,7 +10,7 @@ on:
     inputs:
       label: { description: 'Name of this run (results/<label>-<platform>.json)', default: 'run' }
       n: { description: 'Times each step is measured', default: '15' }
-      args: { description: 'More arguments for run.mts (e.g. --targets native --verbose)', default: '' }
+      args: { description: 'More arguments for run.mts (e.g. --targets native --verbose; --only tasks --ways model --model claude-haiku-5-5 has a real model play the tasks)', default: '' }
       before: { description: 'A git ref to compare with on the same machine (results/before-… and after-…)', default: '' }
   push:
     branches: ['bench/**']
@@ -57,6 +57,8 @@ jobs:
       - name: Bench (Linux, on a virtual X11 desktop)
         if: runner.os == 'Linux'
         working-directory: apps/desktop
+        # only read when args has --model (a real model plays the tasks); never printed
+        env: { ANTHROPIC_API_KEY: '${{ secrets.BENCH_ANTHROPIC_API_KEY }}' }
         run: |
           export DISPLAY=:99 XDG_SESSION_TYPE=x11 GTK_MODULES=gail:atk-bridge
           Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
@@ -80,6 +82,7 @@ jobs:
         if: runner.os != 'Linux'
         working-directory: apps/desktop
         shell: bash
+        env: { ANTHROPIC_API_KEY: '${{ secrets.BENCH_ANTHROPIC_API_KEY }}' }
         run: bash bench/computer/ci.sh
       - if: always()
         uses: actions/upload-artifact@v7

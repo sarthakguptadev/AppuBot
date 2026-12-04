@@ -3,7 +3,8 @@
 # this one machine: first with the computer-use code of that ref (results/before-<platform>.json), then with this
 # commit's (results/after-<platform>.json). Runners differ by a third in speed, so a comparison needs one machine.
 set -u
-code_paths=(src/main/core/services ../../native/appubot-helper)
+# the bridge's tools and their descriptions are part of what a bot gets: a real model (--model) reads each version's own
+code_paths=(src/main/core/services ../../native/appubot-helper ../../packages/mcp-bridge/src)
 helper() { if [ "$(uname)" = Darwin ]; then (cd ../../native/appubot-helper && swift build -c release -q); fi; }
 bench() { pnpm exec tsx bench/computer/run.mts "$1" --n "$RUNS" $MORE; }
 # the code of one version exactly: files the other one added are gone, not left to build beside it

@@ -36,6 +36,8 @@ import { createCore } from '../../src/main/core/app';
 import { FakeRuntime } from '../../src/main/core/testing/fakeRuntime';
 import { createHelperTransport, type HelperTransport } from '../../src/main/core/services/nativeHelper';
 import { silentLogger, sleep } from '../../src/main/core/util';
+import { renderAgentInstructions } from '../../src/main/core/services/bots';
+import { play, startBridge, type ModelRun, type ToolBack } from './model.mts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const desktop = resolve(here, '../..');
@@ -53,6 +55,12 @@ const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
 /** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
 const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
+/** a real model plays every task too (model.mts), e.g. --model claude-haiku-5-5; it needs ANTHROPIC_API_KEY */
+const MODEL = flag('model', '');
+/** the most requests the model gets for one task */
+const MODEL_TURNS = Math.max(1, Number(flag('model-turns', '14')) || 14);
+/** only these ways of playing a task (steps, batch, waits, model); all of them when empty */
+const ONLY_WAYS = flag('ways', '').split(',').filter(Boolean);
 
 /* ------------------------------------------------------------------ bench windows */
 
@@ -307,10 +315,14 @@ interface Row { target: string; mode: string; action: string; samples: Sample[];
 interface Result { ok: boolean; text?: string; frame?: { data: string; mimeType: string; width: number; height: number } }
 /** One tool call of a task: a turn of the model. */
 interface Trip { tool: string; ms: number; driverMs: number; ok: boolean; chars: number; imageBytes: number; pixels: number; calls: Call[]; error?: string }
-interface TaskSample { ok: boolean; error?: string; trips: Trip[]; pointerMoved: boolean; focusLost: boolean; stray: boolean }
+interface TaskSample {
+  ok: boolean; error?: string; trips: Trip[]; pointerMoved: boolean; focusLost: boolean; stray: boolean;
+  /** a real model's run: its requests and tokens, the time from its first request to its last answer, and to the moment the task was done */
+  model?: ModelRun & { wallMs: number; doneMs?: number };
+}
 /** How a bot goes about a task: a tool call per action, its actions batched, or batched with the waiting in the batch. */
-type Way = 'steps' | 'batch' | 'waits';
-const WAYS: Record<Way, string> = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch' };
+type Way = 'steps' | 'batch' | 'waits' | 'model';
+const WAYS: Record<Way, string> = { steps: 'one call per action', batch: 'batched', waits: 'batched, waiting in the batch', model: 'a real model' };
 interface TaskRow { target: string; mode: string; task: string; way: Way; samples: TaskSample[] }
 /** A step as a bot's tool call names it (the window is added when it is sent). */
 type Step = Partial<ComputerAction> & { type: ComputerAction['type'] };
@@ -355,6 +367,15 @@ async function main(): Promise<void> {
   if (!status.available) throw new Error('no computer-use backend started on this computer');
   console.log(`backend ${status.backend}, permissions ${JSON.stringify(status.permissions)}, screen ${JSON.stringify(status.screen)}`);
   const THREAD = 'thr_bench';
+  // a real model as the bot: the MCP bridge an agent would start, on this core's gateway, and the instructions a bot gets
+  if (MODEL && !process.env.ANTHROPIC_API_KEY) throw new Error('--model needs ANTHROPIC_API_KEY');
+  const bridge = MODEL ? await startBridge({
+    bridge: resolve(desktop, '../../packages/mcp-bridge/src/bridge.ts'), port: core.ctx.gateway.port,
+    token: core.ctx.auth.issueAgentToken({ threadId: THREAD, botId: 'bot_bench' }), threadId: THREAD,
+    log: verbose ? (line) => console.log(`    bridge: ${line}`) : undefined,
+  }) : null;
+  const instructions = MODEL ? renderAgentInstructions({ id: 'bot_bench', name: 'Bench', job: 'Work in the apps on this computer', workspace: join(root, 'bots', 'bench'), computerUse: true } as Parameters<typeof renderAgentInstructions>[0]) : '';
+  if (bridge) console.log(`model ${MODEL}: ${bridge.tools.length} computer tools from the bridge, instructions of ${instructions.length} chars`);
   const wantTasks = !ONLY.length || ONLY.includes('tasks');
   /** rows of single steps are wanted too (not only whole tasks) */
   const wantSteps = !ONLY.length || ONLY.some((o) => o !== 'tasks');
@@ -368,6 +389,8 @@ async function main(): Promise<void> {
   /** can the code under test wait inside a batch and say only what changed (computerView.ts)? */
   const waitsInBatch = 'followDim' in computer;
   const taskRows: TaskRow[] = [];
+  /** every run of a real model: its tool calls with their arguments, and what it said last */
+  const modelLog: { target: string; mode: string; task: string; round: number; ok: boolean; error?: string; requests: number; ended: string; said: string; calls: ModelRun['calls'] }[] = [];
   const transcripts: { target: string; task: string; way: Way; trips: { tool: string; text: string; image?: { mimeType: string; width: number; height: number; data: string } }[] }[] = [];
 
   const user = nativeWindow('user');
@@ -593,9 +616,9 @@ async function main(): Promise<void> {
             const sent: Result[] = [];
             /** when its newest call came back: what happened in the window before that is on the picture it got */
             let back = 0;
-            const call = async (tool: string, run: () => Promise<Result>): Promise<Result> => {
-              // the bot's own turn between two calls (not counted as time in tools)
-              if (trips.length) await sleep(THINK);
+            const call = async (tool: string, run: () => Promise<Result>, think = true): Promise<Result> => {
+              // the bot's own turn between two calls (not counted as time in tools); a real model takes its own
+              if (think && trips.length) await sleep(THINK);
               if (mode === 'background') await userInFront();
               calls.length = 0;
               const p0 = performance.now();
@@ -620,12 +643,16 @@ async function main(): Promise<void> {
               one: (s: Step): Promise<Result> => call(`computer_${s.type}`, () => computer.act({ ...at, ...s } as ComputerAction, THREAD)),
               window: (): Promise<Result> => call('computer_window', () => computer.act({ type: 'window', ...at, detail: JSON.stringify({ max_elements: 300 }) }, THREAD)),
               batch: (steps: Step[], back: 'window' | 'auto'): Promise<Result> => call('computer_batch', () => (computer.batch as unknown as (s: ComputerAction[], l: string, t: string) => Promise<Result>)(steps.map((s) => ({ ...at, ...s }) as ComputerAction), back, THREAD)),
+              /** a tool call a real model made, through the bridge */
+              tool: (name: string, run: () => Promise<Result>): Promise<Result> => call(name, run, false),
               /** has the bot seen this happen (was it there before its newest call came back)? */
               saw: (happened: (events: Ev[]) => boolean): boolean => happened(since(from).filter((e) => e.t <= back)),
             };
           };
           type Bot = ReturnType<typeof newBot>;
-          interface Task { done: (events: Ev[]) => boolean; wrong?: (e: Ev) => boolean; script: (bot: Bot, way: Way, from: number) => Promise<void> }
+          /** `ask`: the task as a person would put it to a bot (what a real model is given) */
+          interface Task { done: (events: Ev[]) => boolean; wrong?: (e: Ev) => boolean; ask: string; script: (bot: Bot, way: Way, from: number) => Promise<void> }
+          const where = kind === 'native' ? `The app window "${title}" is open (pid ${at.pid}, window_id ${at.windowId}).` : `The page "${title}" is open in a browser window (pid ${at.pid}, window_id ${at.windowId}).`;
 
           /** Where the list is: how far it is scrolled, how much of it shows, how high a row is (0 while unknown). */
           const list = (from: number): { pos: number; view: number; pitch: number } => {
@@ -667,6 +694,7 @@ async function main(): Promise<void> {
                 const fill = [S.type('Name', v.name), S.type('Email', v.email), S.type('City', v.city), S.click('Submit')];
                 return {
                   done, wrong: (e) => (e.ev === 'saved' && !saved(e)) || e.ev === 'open' || e.ev === 'result',
+                  ask: `${where} Fill in its form with Name "${v.name}", Email "${v.email}" and City "${v.city}", submit it, and tell me what the page says once it has saved.`,
                   script: async (bot, way) => {
                     await bot.window();
                     if (way === 'steps') for (const s of fill) await bot.one(s);
@@ -687,6 +715,7 @@ async function main(): Promise<void> {
                 const hit = (e: Ev): boolean => e.ev === 'result' && e.n === 3 && e.query === query;
                 return {
                   done: (events) => events.some(hit), wrong: (e) => (e.ev === 'result' && !hit(e)) || e.ev === 'open' || e.ev === 'saved',
+                  ask: `${where} Search it for "${query}" and open the third result. Tell me when it is open.`,
                   script: async (bot, way) => {
                     await bot.window();
                     if (way === 'steps') {
@@ -714,6 +743,7 @@ async function main(): Promise<void> {
                 const hit = (e: Ev): boolean => e.ev === 'open' && e.n === n;
                 return {
                   done: (events) => events.some(hit), wrong: (e) => (e.ev === 'open' && !hit(e)) || e.ev === 'result' || e.ev === 'saved',
+                  ask: `${where} Open the file ${fileName(n)} from its list of files. Tell me when it is open.`,
                   script: async (bot, way, from) => {
                     await bot.window();
                     if (way === 'steps') { await scrollTo(bot, from, n, fileName); await bot.one(S.click(fileName(n))); }
@@ -732,6 +762,7 @@ async function main(): Promise<void> {
                 return {
                   done: (events) => events.some((e) => e.ev === 'text' && e.value === text) && events.some((e) => e.ev === 'enter') && events.some((e) => e.ev === 'click'),
                   wrong: (e) => e.ev === 'row',
+                  ask: `${where} Type "${text}" into its text field, press Enter, then press its "Press" button once. Tell me when that is done.`,
                   script: async (bot, way) => {
                     await bot.window();
                     if (way === 'steps') for (const s of steps) await bot.one(s);
@@ -750,6 +781,7 @@ async function main(): Promise<void> {
                 const hit = (e: Ev): boolean => e.ev === 'row' && e.n === n;
                 return {
                   done: (events) => events.some(hit), wrong: (e) => (e.ev === 'row' && !hit(e)) || e.ev === 'click',
+                  ask: `${where} Press "${name(n)}" in its long list. Tell me when that is done.`,
                   script: async (bot, way, from) => {
                     await bot.window();
                     if (way === 'steps') { await scrollTo(bot, from, n, name); await bot.one(S.click(name(n))); }
@@ -761,7 +793,8 @@ async function main(): Promise<void> {
           };
 
           for (const [name, task] of Object.entries(tasks)) {
-            const ways = task.ways.filter((w) => w !== 'waits' || waitsInBatch);
+            const ways = [...task.ways.filter((w) => w !== 'waits' || waitsInBatch), ...(bridge ? ['model' as const] : [])].filter((w) => !ONLY_WAYS.length || ONLY_WAYS.includes(w));
+            if (!ways.length) continue;
             const into = Object.fromEntries(ways.map((way) => { const r: TaskRow = { target: kind, mode, task: name, way, samples: [] }; taskRows.push(r); return [way, r]; })) as Record<Way, TaskRow>;
             // the ways take turns, so a slow minute of the machine is every way's
             for (let i = 0; i < N; i++) {
@@ -774,7 +807,23 @@ async function main(): Promise<void> {
                 const bot = newBot(from);
                 if (verbose) console.log(`  task: ${name} (${WAYS[way]})`);
                 let error: string | undefined;
-                try { await t.script(bot, way, from); } catch (e) { error = String(e); }
+                let model: TaskSample['model'];
+                const began = Date.now();
+                try {
+                  if (way !== 'model') await t.script(bot, way, from);
+                  else {
+                    if (verbose) console.log(`    asked: ${t.ask}`);
+                    const run = await play({
+                      model: MODEL, system: instructions, tools: bridge!.tools, prompt: t.ask, turns: MODEL_TURNS, log: verbose ? (line) => console.log(line) : undefined,
+                      call: (name, args) => {
+                        if (verbose) console.log(`    calls ${name} ${JSON.stringify(args).slice(0, 600)}`);
+                        return bot.tool(name, () => bridge!.call(name, args)) as Promise<ToolBack>;
+                      },
+                    });
+                    model = { ...run, wallMs: Date.now() - began };
+                    if (run.ended !== 'end_turn') error = `the model did not finish: ${run.ended}`;
+                  }
+                } catch (e) { error = String(e); }
                 if (!error && !t.done(since(from))) await page.wait(from, () => t.done(since(from)), 1500);
                 // the person's window reports on a 4 ms timer: let its last readings in
                 await sleep(40);
@@ -782,15 +831,22 @@ async function main(): Promise<void> {
                 const bad = t.wrong ? since(from).find(t.wrong) : undefined;
                 const ok = !error && t.done(since(from)) && !bad;
                 const failed = bot.trips.findLast((x) => !x.ok)?.error;
+                // when the task was done, counted from the start: the first moment the window had reported all of it
+                if (model) {
+                  const all = since(from);
+                  const k = all.findIndex((_, j) => t.done(all.slice(0, j + 1)));
+                  if (k >= 0) model.doneMs = Math.max(0, Math.round(all[k]!.t - began));
+                  modelLog.push({ target: kind, mode, task: name, round: i, ok, ...(ok ? {} : { error: error ?? (bad ? `it did something else: ${JSON.stringify(bad)}` : 'the task did not get done') }), requests: model.requests, ended: model.ended, said: model.said.slice(0, 600), calls: model.calls });
+                }
                 const sample: TaskSample = {
-                  ok, trips: bot.trips,
+                  ok, trips: bot.trips, ...(model ? { model } : {}),
                   pointerMoved: seen.some((e) => e.ev === 'cursor'), focusLost: seen.some((e) => e.ev === 'focus' && e.on === false), stray: seen.some((e) => e.ev === 'stray'),
                   ...(ok ? {} : { error: (error ?? (bad ? `it did something else: ${JSON.stringify(bad)}` : `the task did not get done${failed ? `: ${failed}` : ''}`)).slice(0, 300) }),
                 };
                 into[way].samples.push(sample);
                 if (verbose && !ok) console.log(`    the window reported: ${since(from).map((e) => (e.ev === 'text' ? `text "${String(e.value)}"` : e.ev)).filter((e) => e !== 'cursor').slice(-30).join(', ')}`);
                 if (verbose) console.log(`  => ${ok ? 'done' : `FAILED ${sample.error}`} in ${bot.trips.length} calls, ${Math.round(bot.trips.reduce((sum, x) => sum + x.ms, 0))} ms`);
-                if (i === 0 && mode === MODES[0]) {
+                if (way !== 'model' && i === 0 && mode === MODES[0]) {
                   transcripts.push({ target: kind, task: name, way, trips: bot.sent.map((r, k) => ({ tool: bot.trips[k]!.tool, text: r.text ?? '', ...(r.frame ? { image: { mimeType: r.frame.mimeType, width: r.frame.width, height: r.frame.height, data: r.frame.data } } : {}) })) });
                 }
               }
@@ -803,6 +859,7 @@ async function main(): Promise<void> {
     }
   } finally {
     for (const stop of stops.reverse()) { try { stop(); } catch { /* ignore */ } }
+    await bridge?.stop();
     await core.stop().catch(() => undefined);
     // Windows keeps a folder a program just left locked for a moment; a leftover temp folder must not hide a result
     try { rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
@@ -840,7 +897,7 @@ async function main(): Promise<void> {
       };
     }),
     // whole tasks: per run, the tool calls it took (each a turn of the model), their time, and what went back to the model
-    tasks: taskRows.map((r) => {
+    tasks: taskRows.filter((r) => r.way !== 'model').map((r) => {
       const n = r.samples.length;
       const of = (pick: (t: Trip) => number): number[] => r.samples.map((s) => s.trips.reduce((sum, t) => sum + pick(t), 0));
       const median = (values: number[]): number => stats(values).median;
@@ -861,11 +918,38 @@ async function main(): Promise<void> {
         ms: of((t) => t.ms).map(Math.round),
       };
     }),
+    // whole tasks played by a real model: its requests (turns), which tools it chose, where the time went, tokens
+    ...(MODEL ? { model: { id: MODEL, turnLimit: MODEL_TURNS, rows: taskRows.filter((r) => r.way === 'model').map((r) => {
+      const runs = r.samples.flatMap((s) => (s.model ? [s.model] : []));
+      const n = r.samples.length;
+      const median = (values: number[]): number => stats(values).median;
+      const names = [...new Set(runs.flatMap((m) => m.calls.map((c) => c.tool)))];
+      const steps = (m: ModelRun): string[] => m.calls.flatMap((c) => (c.tool === 'computer_batch' && Array.isArray(c.args.steps) ? (c.args.steps as { do?: string }[]).map((st) => String(st.do)) : []));
+      const batches = runs.flatMap((m) => m.calls.filter((c) => c.tool === 'computer_batch').map((c) => (Array.isArray(c.args.steps) ? c.args.steps.length : 0)));
+      const using = (pass: (m: ModelRun) => boolean): number => runs.filter(pass).length;
+      return {
+        target: r.target, mode: r.mode, task: r.task, n,
+        failed: r.samples.filter((s) => !s.ok).length,
+        requests: median(runs.map((m) => m.requests)), requestsMost: Math.max(0, ...runs.map((m) => m.requests)),
+        toolCalls: median(runs.map((m) => m.calls.length)),
+        wallMs: stats(runs.map((m) => m.wallMs)), doneMs: median(runs.flatMap((m) => (m.doneMs === undefined ? [] : [m.doneMs]))),
+        modelMs: median(runs.map((m) => m.modelMs)), toolMs: median(runs.map((m) => m.toolMs)),
+        read: median(runs.map((m) => m.read)), cached: median(runs.map((m) => m.cached)), wrote: median(runs.map((m) => m.wrote)),
+        tools: Object.fromEntries(names.map((tool) => [tool, Math.round((10 * runs.reduce((sum, m) => sum + m.calls.filter((c) => c.tool === tool).length, 0)) / (runs.length || 1)) / 10])),
+        // how many runs used a batch at all, and waited or scrolled to a row inside one
+        batched: using((m) => m.calls.some((c) => c.tool === 'computer_batch')),
+        waited: using((m) => steps(m).includes('wait_for')), scrolledTo: using((m) => steps(m).includes('scroll_to')),
+        stepsPerBatch: batches.length ? Math.round((10 * batches.reduce((a, b) => a + b, 0)) / batches.length) / 10 : 0,
+        ended: Object.fromEntries([...new Set(runs.map((m) => m.ended))].map((e) => [e.slice(0, 80), runs.filter((m) => m.ended === e).length])),
+        errors: [...new Set(r.samples.flatMap((s) => (s.error ? [s.error] : [])))].slice(0, 3),
+      };
+    }) } } : {}),
   };
   mkdirSync(join(here, 'results'), { recursive: true });
   const file = join(here, 'results', `${label}-${os}.json`);
   writeFileSync(file, JSON.stringify(out, null, 1));
   console.log(`\n${file}\n`);
+  if (MODEL) writeFileSync(join(here, 'results', `${label}-${os}-model.json`), JSON.stringify({ label, when: out.when, platform: os, model: MODEL, runs: modelLog }, null, 1));
   console.log('target | mode | action | median | p95 | failed | pointer moved | focus lost | calls');
   for (const r of out.rows) console.log(`${r.target} | ${r.mode} | ${r.action} | ${r.median} ms | ${r.p95} ms | ${share(r.failed, r.n)} | ${share(r.pointerMoved, r.n)} | ${share(r.focusLost, r.n)} | ${r.callsPerStep}`);
   if (out.tasks.length) {
