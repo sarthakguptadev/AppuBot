@@ -57,6 +57,8 @@ const verbose = argv.includes('--verbose');
 const diag = argv.includes('--diag');
 /** macOS: a left button the window server still holds down after a step is let go, as a person's next click would */
 const letGo = argv.includes('--let-go');
+/** macOS, to find what changes a covered page: input made once before the web page's background part (hid-click, hid-move, cua-click) */
+const poke = flag('poke', '');
 /** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
 const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 /** a real model plays every task too (model.mts), e.g. --model claude-haiku-5-5; it needs ANTHROPIC_API_KEY */
@@ -543,6 +545,14 @@ async function main(): Promise<void> {
         };
         const act = (a: Partial<ComputerAction> & { type: ComputerAction['type'] }) => () => computer.act({ ...at, ...a } as ComputerAction, THREAD);
 
+        if (poke && kind === 'web' && !tasksPage && mode === 'background') {
+          if (poke === 'cua-click') console.log(`  [poke: ${(await raw!.callTool('click', JSON.stringify({ x: TARGET_AT.x + 300, y: TARGET_AT.y + 40, scope: 'desktop' }))).text.slice(0, 120)}]`);
+          else {
+            const from = user.events.length;
+            user.send(`hid ${poke.replace('hid-', '')} ${PARK.x} ${PARK.y}`);
+            console.log(`  [poke: ${(await user.wait(from, (e) => e.ev === 'hid', 2000)) ? poke : 'no answer'}]`);
+          }
+        }
         console.log(`${kind}${tasksPage ? ' (tasks page)' : ''} / ${mode}`);
         if (diag) {
           const top = ((await probe<{ windows?: (Win & { z_index?: number; layer?: number })[] }>('list_windows', { on_screen_only: true }))?.windows ?? [])
