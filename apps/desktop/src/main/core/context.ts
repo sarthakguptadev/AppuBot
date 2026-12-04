@@ -55,6 +55,7 @@ import type { VaultService } from './services/vault';
 import type { ConnectorsService } from './services/connectors';
 import type { GitHubService, GitIo } from './services/github';
 import type { MacLinkService } from './services/macLink';
+import type { OutsideApiService } from './services/outsideApi';
 import type { MacFilesService } from './services/macFiles';
 import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
@@ -408,6 +409,8 @@ export interface Services {
   github: GitHubService;
   /** this computer's folders lent to the bots on another of the person's computers (`services/macLink.ts`) */
   macLink: MacLinkService;
+  /** the bots reached from outside the app: a key per bot, and the MCP mode (`services/outsideApi.ts`) */
+  api: OutsideApiService;
   /** the other end: another computer's lent folders, read for this one's bots (`services/macFiles.ts`) */
   macFiles: MacFilesService;
   /** the user's AppuBot Cloud account, on their own computer (sign-in, the meter, pairing, notices while hidden) */

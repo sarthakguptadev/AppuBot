@@ -27,6 +27,16 @@ import { mockLimits } from './mockLimits';
 import { mockCatalogs } from './mockCatalog';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 
+/**
+ * Settings › API in the mock: `?api=1` starts with two bots' keys and MCP on (a key's own characters are made up here,
+ * and a new one is too); `?api=slow` never answers and `?api=fail` refuses, for the loading and failed states.
+ */
+const mockApiParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('api') : null;
+const mockApiOn = mockApiParam === '1';
+let mockApi: { keys: { botId: string; hint: string; createdAt: number }[]; mcp: boolean; tailscale: boolean } = { keys: [], mcp: mockApiOn, tailscale: false };
+const MOCK_MCP_CONFIG = JSON.stringify({ mcpServers: { appubot: { command: '/Applications/AppuBot.app/Contents/MacOS/AppuBot', args: ['/Applications/AppuBot.app/Contents/Resources/bridge/outside.mjs'], env: { ELECTRON_RUN_AS_NODE: '1', APPUBOT_MCP_ACCESS: '~/Library/Application Support/AppuBot/mcp-access.json' } } } }, null, 2);
+const mockKey = (): string => `abk_${Array.from({ length: 43 }, () => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 56)]).join('')}`;
+
 /** AppuBot Connect in the mock: up, with an address of its own. */
 let mockConnect: ConnectStatus = { state: 'up', connectId: 'yj5mla3axvehyrfiphyv447zuu', connectKey: 'mock-key-not-real-0000000000000000000000000', since: Date.now() - 3600_000 };
 
@@ -933,6 +943,25 @@ export function createHandlers(g: MockGateway): Handlers {
         ...(p.sshKey ? { sshKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockMockMockMockMockMockMockMockMockMockMock ada@example.com (cloud)' } : {}),
       };
       return mockGit;
+    },
+    'api.status': async () => {
+      if (mockApiParam === 'slow') await new Promise(() => undefined);
+      if (mockApiParam === 'fail') throw new GatewayError('internal', 'API settings unavailable');
+      if (mockApiOn && !mockApi.keys.length && g.db.bots.length) mockApi = { ...mockApi, keys: g.db.bots.slice(0, 2).map((b, i) => ({ botId: b.id, hint: ['abk_…Q7fd', 'abk_…m2Kx'][i]!, createdAt: Date.now() - (i + 1) * 86_400_000 })) };
+      return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };
+    },
+    'api.createKey': (p) => {
+      const key = mockKey();
+      mockApi = { ...mockApi, keys: [...mockApi.keys.filter((k) => k.botId !== p.botId), { botId: p.botId, hint: `abk_…${key.slice(-4)}`, createdAt: Date.now() }] };
+      return { key, status: { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG } };
+    },
+    'api.revokeKey': (p) => {
+      mockApi = { ...mockApi, keys: mockApi.keys.filter((k) => k.botId !== p.botId) };
+      return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };
+    },
+    'api.set': (p) => {
+      mockApi = { ...mockApi, ...(p.mcp !== undefined ? { mcp: p.mcp } : {}), ...(p.tailscale !== undefined ? { tailscale: p.tailscale } : {}) };
+      return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };
     },
     'macLink.status': () => mockLink,
     'macLink.setFolders': (p) => { mockLink = { ...mockLink, folders: p.folders, writable: (mockLink.writable ?? []).filter((w) => p.folders.includes(w)) }; return mockLink; },

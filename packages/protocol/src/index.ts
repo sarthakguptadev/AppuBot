@@ -22,6 +22,7 @@ export * from './transfer';
 export * from './groups';
 export * from './freeModels';
 export * from './carry';
+export * from './outside';
 export * from './effortLevels';
 export * from './modelCatalog';
 export * from './agentModels';

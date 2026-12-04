@@ -219,4 +219,6 @@ export default {
   'composer.dictateStop': '받아쓰기 중지',
   'general.digest': '일일 요약',
   'general.digest.desc': '매일 아침 9시',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': '스크립트와 MCP 클라이언트에서 봇을 사용하세요.',
 } satisfies Translation<typeof en>;

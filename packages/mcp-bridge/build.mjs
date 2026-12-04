@@ -2,8 +2,9 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
 const result = await build({
-  entryPoints: ['src/bridge.ts'], bundle: true, platform: 'node', format: 'esm', target: 'node22', outfile: 'dist/bridge.mjs',
-  // it ships inside the app (electron-builder.yml extraResources): minified, like the app's own code
+  // the agents' bridge, and the MCP mode MCP clients start (outside.ts): one file each, nothing shared between them
+  entryPoints: { bridge: 'src/bridge.ts', outside: 'src/outside.ts' }, bundle: true, platform: 'node', format: 'esm', target: 'node22', outdir: 'dist', outExtension: { '.js': '.mjs' },
+  // they ship inside the app (electron-builder.yml extraResources): minified, like the app's own code
   minify: true,
   banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   logLevel: 'info',

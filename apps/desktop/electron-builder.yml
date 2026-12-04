@@ -25,6 +25,9 @@ afterPack: ./scripts/cua-driver.mjs
 extraResources:
   - from: ../../packages/mcp-bridge/dist/bridge.mjs
     to: bridge/bridge.mjs
+  # the MCP mode an MCP client on the computer starts (Settings › API)
+  - from: ../../packages/mcp-bridge/dist/outside.mjs
+    to: bridge/outside.mjs
   # the licenses of what the app is made with, as a plain file in the resources folder (written by every
   # `electron-vite build`: scripts/notices.mjs)
   - from: node_modules/.cache/appubot-notices/THIRD_PARTY_NOTICES.txt

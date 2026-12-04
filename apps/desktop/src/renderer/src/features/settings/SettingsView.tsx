@@ -34,6 +34,7 @@ import { BillingSection } from './sections/Billing';
 import { TeamSection } from './sections/Team';
 import { TransferSection } from './sections/Transfer';
 import { ImportSection } from './sections/Import';
+import { ApiSection } from './sections/Api';
 import { ComputerMenu } from '../cloud/ComputerMenu';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useMacName } from '../../lib/macName';
@@ -70,6 +71,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   team: TeamSection,
   transfer: TransferSection,
   import: ImportSection,
+  api: ApiSection,
 };
 
 /*
@@ -94,7 +96,7 @@ function useShownPages(): (id: SettingsSection) => boolean {
   // Transfer brings bots from this Mac to the AppuBot computer on screen: only there (one way)
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
   return (id) => !(id === 'voice' && lacks.voice && !speaks)
-    && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud);
+    && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud) && !(id === 'api' && onCloud);
 }
 
 /** The left column: the search field on top, the computer switcher, then the pages. */

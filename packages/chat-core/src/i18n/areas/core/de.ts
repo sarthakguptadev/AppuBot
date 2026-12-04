@@ -220,4 +220,6 @@ export default {
   'composer.dictateStop': 'Diktat beenden',
   'general.digest': 'Tägliche Übersicht',
   'general.digest.desc': 'Jeden Morgen um 9 Uhr',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Deine Bots aus Skripten und MCP-Clients erreichen.',
 } satisfies Translation<typeof en>;

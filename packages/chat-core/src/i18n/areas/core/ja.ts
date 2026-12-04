@@ -219,4 +219,6 @@ export default {
   'composer.dictateStop': '音声入力を停止',
   'general.digest': '毎日のまとめ',
   'general.digest.desc': '毎朝9時',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'スクリプトや MCP クライアントからボットを使えます。',
 } satisfies Translation<typeof en>;

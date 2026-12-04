@@ -219,4 +219,6 @@ export default {
   'composer.dictateStop': 'Dừng đọc chính tả',
   'general.digest': 'Tóm tắt hằng ngày',
   'general.digest.desc': 'Mỗi sáng lúc 9 giờ',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Dùng bot của bạn từ script và ứng dụng MCP.',
 } satisfies Translation<typeof en>;

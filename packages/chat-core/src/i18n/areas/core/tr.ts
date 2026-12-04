@@ -220,4 +220,6 @@ export default {
   'composer.dictateStop': 'Dikteyi durdur',
   'general.digest': 'Günlük özet',
   'general.digest.desc': 'Her sabah 9’da',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Botlarınıza betiklerden ve MCP istemcilerinden ulaşın.',
 } satisfies Translation<typeof en>;

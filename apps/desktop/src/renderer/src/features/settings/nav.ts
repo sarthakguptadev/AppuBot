@@ -1,6 +1,6 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
-  SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
+  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
   SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
@@ -79,6 +79,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('vault', SettingsVault),
   page('voice', SettingsMic),
   page('channels', SettingsChannels),
+  page('api', SettingsCode),
   page('transfer', SettingsUpload),
   page('import', SettingsDownload),
   page('general', SettingsGear),
@@ -116,6 +117,8 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('connections', 'vault'),
   row('connections', 'channels'),
   row('connections', 'devices'),
+  // scripts and MCP clients on the computer reaching the bots (the computer's own window only: SettingsView)
+  row('connections', 'api'),
   // only while an AppuBot computer is on screen (SettingsView): one way, from this Mac to it
   row('connections', 'transfer'),
   // bots from another assistant (Grok Bot, dots, Muse…): a prompt to send it, then the file it answers with
@@ -233,6 +236,11 @@ export let TRANSFER_SECRETS_TITLE = '';
 export let STORAGE_TITLE = '';
 export let KEEP_FILES_TITLE = '';
 export let KEEP_LOGS_TITLE = '';
+/** Settings › API's groups */
+export let API_KEYS_TITLE = '';
+export let API_MCP_TITLE = '';
+/** where the API and the MCP mode are written up */
+export const API_DOCS_URL = 'https://github.com/sarthakguptadev/AppuBot/blob/main/docs/api.md';
 
 function readTitles(): void {
   VAULT_TITLE = t('prefs.title.vault.saved');
@@ -281,6 +289,8 @@ function readTitles(): void {
   STORAGE_TITLE = t('prefs.title.storage.space');
   KEEP_FILES_TITLE = t('prefs.title.storage.keepFiles');
   KEEP_LOGS_TITLE = t('prefs.title.storage.keepLogs');
+  API_KEYS_TITLE = t('prefs.api.bots');
+  API_MCP_TITLE = t('prefs.api.mcp');
 }
 readTitles();
 onLocaleChange(readTitles);
@@ -369,6 +379,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('transfer', () => TRANSFER_GIT_TITLE, 'prefs.kw.transferGit'),
   entry('transfer', () => TRANSFER_FILES_TITLE, 'prefs.kw.transferFiles'),
   entry('channels', key('settings.page.channels'), 'prefs.kw.channels'),
+  entry('api', () => API_KEYS_TITLE, 'prefs.kw.apiKeys'),
+  entry('api', () => API_MCP_TITLE, 'prefs.kw.mcp'),
   entry('channels', key('prefs.channels.telegramBot'), 'prefs.kw.telegramBot'),
   entry('channels', key('prefs.channels.botToken'), 'prefs.kw.botToken'),
   entry('channels', key('prefs.channels.allowedUsers'), 'prefs.kw.allowedUsers'),

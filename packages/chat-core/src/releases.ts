@@ -136,6 +136,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Themes',
         description: 'Pick one of nine themes in Settings › Appearance, each in light and dark. Or describe one to your bot, and it designs the theme and switches the app to it.',
       },
+      {
+        id: 'bot-api',
+        title: 'Reach your bots from scripts and MCP clients',
+        description: 'Give a bot its own key in Settings › API, and any script on your computer can send it a message and get the reply, at once or as it’s written. Turn on MCP server, and Claude Desktop, Cursor or Codex can list your bots, send them work, wait for replies, read chats, stop a turn and switch a bot’s model. It stays on your computer unless you allow Tailscale.',
+      },
     ],
   },
   {

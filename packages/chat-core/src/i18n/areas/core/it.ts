@@ -220,4 +220,6 @@ export default {
   'composer.dictateStop': 'Interrompi dettatura',
   'general.digest': 'Riepilogo giornaliero',
   'general.digest.desc': 'Ogni mattina alle 9',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Raggiungi i tuoi bot da script e client MCP.',
 } satisfies Translation<typeof en>;

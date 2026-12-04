@@ -118,6 +118,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
+      // keys that reach the bots from outside the app are made, shown and ended on the computer alone
+      if (method.startsWith('api.')) deny();
       if (method === 'vault.saveMany' && ((params as { items?: unknown[] } | undefined)?.items ?? []).some((i) => carriesSecret(i, 'secrets'))) deny();
       // whose logins a bot runs on is an admin's call (§6.11)
       if (cx.member && method === 'bots.update' && params && typeof params === 'object' && 'memberId' in ((params as { patch?: object }).patch ?? {})) deny();
@@ -313,6 +315,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'github.status': (_p, cx) => s.github.status(scopeOf(cx)),
     'github.setup': (p, cx) => s.github.setup(p, scopeOf(cx)),
     // this computer's folders lent to the bots on another of the person's computers, and the other end
+    'api.status': () => s.api.status(),
+    'api.createKey': (p) => s.api.createKey(p.botId),
+    'api.revokeKey': (p) => s.api.revokeKey(p.botId),
+    'api.set': (p) => s.api.set(p),
     'macLink.status': () => s.macLink.status(),
     'macLink.setFolders': (p) => s.macLink.setFolders(p.folders),
     'macLink.create': (p) => s.macLink.create(p.name),

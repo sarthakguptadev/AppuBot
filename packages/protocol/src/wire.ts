@@ -21,6 +21,7 @@ import {
 } from './carry';
 import { GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
+import { ApiKeyGrantSchema, ApiStatusSchema } from './outside';
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -604,6 +605,13 @@ export const Methods = {
   'connectors.signIn': { params: z.object({ id: Id }), result: z.object({ redirectUrl: z.string() }) },
   /** Forgets its sign-in here. */
   'connectors.signOut': { params: z.object({ id: Id }), result: ConnectorSchema },
+
+  /* the bots reached from outside the app: a key per bot, and the MCP mode (outside.ts); the computer's own window only */
+  'api.status': { params: Empty, result: ApiStatusSchema },
+  /** a key for the bot (one replaces the one it had), shown once */
+  'api.createKey': { params: z.object({ botId: Id }), result: ApiKeyGrantSchema },
+  'api.revokeKey': { params: z.object({ botId: Id }), result: ApiStatusSchema },
+  'api.set': { params: z.object({ mcp: z.boolean().optional(), tailscale: z.boolean().optional() }), result: ApiStatusSchema },
 
   /* git and GitHub, carried from one of the person's computers to another (carry.ts): the computer's own window only */
   /** what this computer's git has to carry: its name and email, and whether a GitHub sign-in was found */

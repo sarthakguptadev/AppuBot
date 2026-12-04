@@ -60,6 +60,7 @@ import { CloudExportService } from './services/cloudExport';
 import { BotBundleService } from './services/botBundle';
 import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
+import { OutsideApiService } from './services/outsideApi';
 import { MacFilesService } from './services/macFiles';
 import { CloudAccountService } from './services/cloudAccount';
 import { DeviceLoginService } from './services/deviceLogin';
@@ -158,6 +159,7 @@ export function createCore(deps: CoreDeps): Core {
   s.botBundle = new BotBundleService(ctx);
   s.github = new GitHubService(ctx);
   s.macLink = new MacLinkService(ctx);
+  s.api = new OutsideApiService(ctx);
   s.macFiles = new MacFilesService(ctx);
   s.cloudAccount = new CloudAccountService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
@@ -191,6 +193,7 @@ export function createCore(deps: CoreDeps): Core {
       const port = await gateway.listen(deps.port ?? settings.gateway.port, { host: deps.host });
       if (deps.port === undefined && port !== settings.gateway.port) s.settings.update({ gateway: { ...settings.gateway, port } });
       log.info(`gateway listening on port ${port}`);
+      s.api.start();
       traceMark('core:gateway');
 
       // computer use starts beside the window rather than before it (Cua's driver and permission check take ~0.2s,
@@ -284,6 +287,7 @@ export function createCore(deps: CoreDeps): Core {
       s.digest.stop();
       await step('gateway', () => gateway.close());
       bus.dispose();
+      s.api.flush();
       await step('store', () => store.flush());
       started = false;
     },

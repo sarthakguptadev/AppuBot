@@ -242,4 +242,6 @@ export const en = {
   'composer.dictateStop': 'Stop dictating',
   'general.digest': 'Daily digest',
   'general.digest.desc': 'Every morning at 9',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Reach your bots from scripts and MCP clients.',
 } as const;

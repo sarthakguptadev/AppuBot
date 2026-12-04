@@ -220,4 +220,6 @@ export default {
   'composer.dictateStop': 'বলে লেখা বন্ধ করুন',
   'general.digest': 'দৈনিক সারাংশ',
   'general.digest.desc': 'প্রতিদিন সকাল ৯টায়',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'স্ক্রিপ্ট আর MCP ক্লায়েন্ট থেকে আপনার বটদের কাছে পৌঁছান।',
 } satisfies Translation<typeof en>;

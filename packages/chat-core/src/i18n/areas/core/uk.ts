@@ -222,4 +222,6 @@ export default {
   'composer.dictateStop': 'Зупинити диктування',
   'general.digest': 'Щоденний підсумок',
   'general.digest.desc': 'Щоранку о 9:00',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Доступ до ботів зі скриптів і MCP-клієнтів.',
 } satisfies Translation<typeof en>;

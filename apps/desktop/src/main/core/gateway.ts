@@ -50,6 +50,8 @@ import { controlKey, liveModeFor, type Watcher } from './services/liveView';
 import { STREAM_TAG_HEADER } from './services/connect';
 import { PAGE_HEADERS, pageDocument } from './pageDocument';
 import { UploadError, readUploadForm, type UploadedForm } from './uploadForm';
+import { outsideRoutes } from './outsideRoutes';
+import { API_PATH } from '@appubot/protocol';
 
 interface Conn {
   ws: WebSocket;
@@ -588,6 +590,9 @@ export class Gateway {
         return c.json(await this.ctx.s.macLink.put(c.req.query('path') ?? '', body, link.id, Number.isFinite(declared) && declared >= 0 && c.req.header('content-length') ? declared : undefined));
       } catch (e) { return linkError(c, e); }
     });
+
+    // the bots reached from outside the app, by a bot's key or the MCP mode's (outsideRoutes.ts)
+    app.route(API_PATH, outsideRoutes(this.ctx));
 
     app.notFound((c) => c.json({ error: 'Not found' }, 404));
     app.onError((e, c) => {

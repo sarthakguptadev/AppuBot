@@ -224,4 +224,6 @@ export default {
   'composer.dictateStop': 'إيقاف الإملاء',
   'general.digest': 'ملخص يومي',
   'general.digest.desc': 'كل صباح الساعة 9',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'الوصول إلى بوتاتك من السكربتات وعملاء MCP.',
 } satisfies Translation<typeof en>;

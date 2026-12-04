@@ -219,4 +219,6 @@ export default {
   'composer.dictateStop': 'หยุดพูดเพื่อพิมพ์',
   'general.digest': 'สรุปประจำวัน',
   'general.digest.desc': 'ทุกเช้าเวลา 9 โมง',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'เข้าถึงบอตของคุณจากสคริปต์และไคลเอนต์ MCP',
 } satisfies Translation<typeof en>;

@@ -219,4 +219,6 @@ export default {
   'composer.dictateStop': '停止听写',
   'general.digest': '每日摘要',
   'general.digest.desc': '每天早上 9 点',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': '从脚本和 MCP 客户端使用你的机器人。',
 } satisfies Translation<typeof en>;

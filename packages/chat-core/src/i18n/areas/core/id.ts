@@ -219,4 +219,6 @@ export default {
   'composer.dictateStop': 'Hentikan dikte',
   'general.digest': 'Ringkasan harian',
   'general.digest.desc': 'Setiap pagi pukul 9',
+  'settings.page.api': 'API',
+  'settings.page.api.desc': 'Jangkau bot Anda dari skrip dan klien MCP.',
 } satisfies Translation<typeof en>;
