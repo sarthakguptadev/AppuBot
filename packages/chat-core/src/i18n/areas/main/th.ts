@@ -306,6 +306,11 @@ export default {
   'main.liveCall.ended': 'วางสายแล้ว',
   'main.liveCall.replaced': 'เริ่มสายอื่นแล้ว',
   'main.liveCall.tooLong': 'วางสายหลังจากหนึ่งชั่วโมง',
+  'main.cloudVoice.noKey': 'เพิ่มคีย์ {name}',
+  'main.cloudVoice.badKey': 'ตรวจสอบคีย์ {name}',
+  'main.cloudVoice.limit': 'ใช้ {name} ครบโควตาแล้ว',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'ไม่มีเสียงของ {name}',
   // voice
   'main.voice.unavailable': 'เสียงไม่พร้อมใช้งานบนคอมพิวเตอร์เครื่องนี้',
   'main.voice.downloading': 'กำลังดาวน์โหลด {name}: ยกเลิกการดาวน์โหลดก่อน',

@@ -302,6 +302,8 @@ export const en = {
   'bots.panel.allow': 'Allow',
   'bots.panel.chief': 'Chief',
   'bots.panel.chief.aria': 'Chief: can message every bot and leads its groups',
+  'bots.panel.voice': 'Voice',
+  'bots.panel.voice.default': 'Default',
   'bots.panel.logins': 'Logins',
   'bots.panel.whoseLogins': 'Whose logins',
   'bots.panel.noOne': 'No one yet',

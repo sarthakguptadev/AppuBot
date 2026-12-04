@@ -273,6 +273,8 @@ export default {
   'bots.panel.allow': 'অনুমতি দিন',
   'bots.panel.chief': 'প্রধান',
   'bots.panel.chief.aria': 'প্রধান: যেকোনো বটকে বার্তা পাঠাতে পারে এবং নিজের গ্রুপগুলো চালায়',
+  'bots.panel.voice': 'ভয়েস',
+  'bots.panel.voice.default': 'ডিফল্ট',
   'bots.panel.logins': 'লগইন',
   'bots.panel.whoseLogins': 'কার লগইন',
   'bots.panel.noOne': 'এখনো কেউ নেই',

@@ -3,15 +3,15 @@
  * name and job are in the panel's top, features/bots/BotHero.tsx, and its threads are the tab before this one). One
  * card of one-line rows, the name at the left and its value or control at the end: the model with its effort, the
  * permission mode, computer use (and the way to allow it on a Mac that hasn't), chief, whose logins it uses on a team's
- * computer, its apps, its instructions (a row with a right arrow: it opens their editor in the tab, which saves by
+ * computer, the voice it reads replies in, its apps, its instructions (a row with a right arrow: it opens their editor in the tab, which saves by
  * itself), its backup models (the same, onto their list: BackupModels.tsx) and how full the chat's context is. A model or mode picked here is the chat's at once and becomes the bot's
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { offersFastMode, withModelOption, type Bot } from '@appubot/protocol';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
-import { AlertCircle, ChevronLeft, ChevronRight } from '../../components/ui/icons';
-import { EmptyState, Icon, MarkdownEditor, Select, SettingsCard, Switch, cn } from '../../components/ui';
+import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/icons';
+import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
@@ -21,11 +21,13 @@ import { ContextRing } from '../chat/ContextRing';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useComputerAccessMissing } from '../computer/PermissionRows';
-import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
+import { CHROME_TRIGGER, ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { PermissionPicker, genericMode } from '../providers/PermissionPicker';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
-import { useT } from '../../lib/i18n';
+import { thisMachineName, useT } from '../../lib/i18n';
 import { BackupModels } from './BackupModels';
+import { useCloudVoices } from '../voice/cloudVoices';
+import { VoiceWithMark } from '../voice/voiceServiceLogos';
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
@@ -39,6 +41,61 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <span className={ROW_LABEL}>{label}</span>
       <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5">{children}</span>
     </div>
+  );
+}
+
+/**
+ * The voice the bot reads its replies in: Settings › Voice's (Default), one of this computer's voice model's, or one
+ * of a speech service's whose key the Vault holds.
+ */
+function BotVoiceRow({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typeof updateBot>[1]) => void }) {
+  const t = useT();
+  const ttsModel = useStore((s) => s.settings?.voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL);
+  const services: Record<CloudReader, ReturnType<typeof useCloudVoices>['voices']> = {
+    elevenlabs: useCloudVoices('elevenlabs').voices, cartesia: useCloudVoices('cartesia').voices, deepgram: useCloudVoices('deepgram').voices,
+  };
+  const own = bot.voice || undefined;
+  const groups: { with: ReadWith; label: string; voices: readonly { id: string; name: string }[] }[] = [
+    { with: 'device' as const, label: thisMachineName(), voices: findVoiceModel(ttsModel)?.voices ?? [] },
+    ...(Object.keys(services) as CloudReader[]).map((p) => ({ with: p, label: CLOUD_VOICE_NAMES[p], voices: services[p] ?? [] })),
+  ].filter((g) => g.voices.length);
+  const listed = !own || groups.some((g) => g.with === own.with && g.voices.some((x) => x.id === own.voice));
+  const pick = (picked: string) => {
+    const at = picked.indexOf(':');
+    onSave({ voice: at < 0 ? '' : { with: picked.slice(0, at) as ReadWith, voice: picked.slice(at + 1) } });
+  };
+  const check = (on: boolean) => <Icon icon={Check} size={14} className={cn('shrink-0 text-fg', !on && 'invisible')} />;
+  const shown = own && groups.find((g) => g.with === own.with)?.voices.find((x) => x.id === own.voice)?.name;
+  const label = t('bots.panel.voice');
+  const items: (MenuItem | 'separator')[] = [
+    { label: t('bots.panel.voice.default'), current: !own, hint: check(!own), onSelect: () => { if (own) pick(''); } },
+    ...(listed ? [] : [{ label: own!.voice, leading: <VoiceWithMark with={own!.with} />, current: true, hint: check(true), onSelect: () => {} }]),
+    ...(groups.length ? ['separator' as const] : []),
+    ...groups.map((g): MenuItem => ({
+      label: g.label,
+      leading: <VoiceWithMark with={g.with} />,
+      onSelect: () => {},
+      items: g.voices.map((x) => {
+        const on = own?.with === g.with && own.voice === x.id;
+        return { label: x.name, current: on, hint: check(on), onSelect: () => { if (!on) pick(`${g.with}:${x.id}`); } };
+      }),
+    })),
+  ];
+  return (
+    <Row label={label}>
+      <Menu
+        align="end"
+        anchorClassName={ROW_PICKER}
+        items={items}
+        trigger={(p) => (
+          <button {...p} type="button" aria-label={label} className={CHROME_TRIGGER}>
+            {own ? <VoiceWithMark with={own.with} size={14} /> : null}
+            <span className="min-w-0 truncate">{own ? (shown ?? own.voice) : t('bots.panel.voice.default')}</span>
+            <Icon icon={ChevronDown} size={12} className="shrink-0 text-muted opacity-70" />
+          </button>
+        )}
+      />
+    </Row>
   );
 }
 
@@ -228,6 +285,7 @@ export function BotPanel() {
           <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label={t('bots.panel.chief.aria')} />
         </Row>
         <LoginsRow bot={bot} />
+        <BotVoiceRow bot={bot} onSave={save} />
         <button
           type="button"
           onClick={() => ui.openApps('connected')}

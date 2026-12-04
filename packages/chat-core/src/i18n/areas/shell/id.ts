@@ -270,6 +270,8 @@ export default {
   'bots.panel.allow': 'Izinkan',
   'bots.panel.chief': 'Kepala',
   'bots.panel.chief.aria': 'Kepala: bisa mengirim pesan ke semua bot dan memimpin grupnya',
+  'bots.panel.voice': 'Suara',
+  'bots.panel.voice.default': 'Default',
   'bots.panel.logins': 'Login',
   'bots.panel.whoseLogins': 'Login milik siapa',
   'bots.panel.noOne': 'Belum ada',

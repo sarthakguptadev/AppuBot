@@ -308,6 +308,11 @@ export default {
   'main.liveCall.ended': 'Arama bitti',
   'main.liveCall.replaced': 'Başka bir arama başladı',
   'main.liveCall.tooLong': 'Arama bir saat sonra bitti',
+  'main.cloudVoice.noKey': '{name} anahtarını ekle',
+  'main.cloudVoice.badKey': '{name} anahtarını kontrol et',
+  'main.cloudVoice.limit': '{name} sınırına ulaşıldı',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': '{name} sesi yok',
   // voice
   'main.voice.unavailable': 'Ses bu bilgisayarda kullanılamıyor.',
   'main.voice.downloading': '{name} indiriliyor: önce indirmeyi iptal edin.',

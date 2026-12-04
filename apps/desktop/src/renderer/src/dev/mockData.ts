@@ -12,7 +12,7 @@ import {
 import type { RightTab, SettingsSection } from '../lib/store';
 import { buildMessages } from './mockMessages';
 import { MOCK_REGISTRY } from './mockRegistry';
-import { mockVoiceStatus } from './mockVoice';
+import { mockCloudVoiceSettings, mockVoiceStatus } from './mockVoice';
 import { mockCharacters, mockCharactersWorn } from './mockCharacters';
 import { MOCK_LIMITS_STATES, mockLimits, type MockLimitsState } from './mockLimits';
 import { stressSnapshot } from './mockStress';
@@ -559,6 +559,7 @@ export function buildSeed(opts: MockOptions): Seed {
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   const settings = SettingsSchema.parse({
     onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { background }, cloudOnly: !!opts.cloudOnly,
+    ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
     ...(opts.backups === 'default' || opts.defaults ? { defaultBackups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'codex', modelId: 'gpt-6.2-sol', effort: 'medium' }] } : {}),
   });

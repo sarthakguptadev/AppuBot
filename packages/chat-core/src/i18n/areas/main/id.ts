@@ -306,6 +306,11 @@ export default {
   'main.liveCall.ended': 'Panggilan berakhir',
   'main.liveCall.replaced': 'Panggilan lain dimulai',
   'main.liveCall.tooLong': 'Panggilan berakhir setelah satu jam',
+  'main.cloudVoice.noKey': 'Tambahkan kunci {name}',
+  'main.cloudVoice.badKey': 'Periksa kunci {name}',
+  'main.cloudVoice.limit': 'Batas {name} tercapai',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'Tidak ada suara {name}',
   // voice
   'main.voice.unavailable': 'Suara tidak tersedia di komputer ini.',
   'main.voice.downloading': '{name} sedang diunduh: batalkan unduhan dulu.',

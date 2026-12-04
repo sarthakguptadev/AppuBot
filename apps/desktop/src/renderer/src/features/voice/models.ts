@@ -1,15 +1,20 @@
 // What voice needs downloaded with the current settings (the speech-to-text model picked in Settings › Voice and the
 // voice), and how far their downloads are. Pure, shared by the voice panel, dictation, the chat's notice and Settings.
-import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, isCloudHearer, isCloudReader, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
 import { t } from '../../lib/i18n';
 
 export type VoiceUse = 'converse' | 'dictate';
 
-/** The models a use needs: dictation only hears, a conversation also speaks (the voice model Settings picks). */
+/**
+ * The models a use needs: dictation only hears, a conversation also speaks (the voice model Settings picks). What a
+ * speech service does (`hearWith`, `readWith`) needs nothing here.
+ */
 export function neededModelIds(settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): VoiceModelId[] {
-  const stt = settings?.voice.sttModel ?? DEFAULT_VOICE_STT_MODEL;
+  const v = settings?.voice;
+  const stt = isCloudHearer(v?.hearWith) ? [] : [v?.sttModel ?? DEFAULT_VOICE_STT_MODEL];
   // a computer from before voice models had no `ttsModel`: Supertonic
-  return use === 'dictate' ? [stt] : [stt, settings?.voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL];
+  const tts = isCloudReader(v?.readWith) ? [] : [v?.ttsModel ?? DEFAULT_VOICE_TTS_MODEL];
+  return use === 'dictate' ? stt : [...stt, ...tts];
 }
 
 export function neededModels(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): VoiceModelStatus[] {

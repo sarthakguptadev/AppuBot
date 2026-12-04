@@ -689,7 +689,7 @@ class Session {
       r.spoken = cut;
       if (words) {
         r.language ??= readingLanguage(speakablePiece(text.slice(0, cut)));
-        speaker.enqueue(r.id, words, r.language, { live: true });
+        speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId });
         r.pieces++;
         r.clock?.mark('firstPiece');
       }

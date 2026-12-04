@@ -639,12 +639,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'voice.warm': (p) => s.voice.warm(p.only),
     'voice.convert': (p) => s.voice.convert(p.fileId),
+    'voice.cloud.keys': () => s.voice.cloudKeys(),
+    'voice.cloud.voices': (p) => s.voice.cloudVoices(p.provider),
     'liveCall.status': (p, cx) => s.liveCall.status(p.refresh, scopeOf(cx)),
     'liveCall.start': (p, cx) => s.liveCall.start(p, scopeOf(cx)),
     'liveCall.speak': (p) => s.liveCall.speak(p.callId, p.text),
     'liveCall.stop': (p) => s.liveCall.stop(p.callId),
     'voice.speak': async (p) => {
-      const o = { text: p.text, language: p.language, voice: p.voice, live: p.live };
+      const o = { text: p.text, language: p.language, voice: p.voice, live: p.live, botId: p.botId };
       const out = (r: Awaited<ReturnType<typeof s.voice.speak>>) => ({ audio: Buffer.from(r.audio.buffer, r.audio.byteOffset, r.audio.byteLength).toString('base64'), mimeType: r.mimeType, durationMs: r.durationMs, language: r.language });
       // a reading kept on a message is OGG whatever was asked: every client plays it again
       if (p.threadId && p.messageId) {

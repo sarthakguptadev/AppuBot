@@ -306,6 +306,11 @@ export default {
   'main.liveCall.ended': '통화 종료',
   'main.liveCall.replaced': '다른 통화가 시작됨',
   'main.liveCall.tooLong': '1시간 후 통화 종료',
+  'main.cloudVoice.noKey': '{name} 키를 추가하세요',
+  'main.cloudVoice.badKey': '{name} 키를 확인하세요',
+  'main.cloudVoice.limit': '{name} 한도 도달',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': '{name} 목소리 없음',
   // voice
   'main.voice.unavailable': '이 컴퓨터에서는 음성을 사용할 수 없습니다.',
   'main.voice.downloading': '{name}을(를) 다운로드하는 중입니다: 먼저 다운로드를 취소하세요.',

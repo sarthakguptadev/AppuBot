@@ -273,6 +273,8 @@ export default {
   'bots.panel.allow': 'Toestaan',
   'bots.panel.chief': 'Chef',
   'bots.panel.chief.aria': 'Chef: kan elke bot berichten sturen en leidt zijn groepen',
+  'bots.panel.voice': 'Stem',
+  'bots.panel.voice.default': 'Standaard',
   'bots.panel.logins': 'Logins',
   'bots.panel.whoseLogins': 'Wiens logins',
   'bots.panel.noOne': 'Nog niemand',

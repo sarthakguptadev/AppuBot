@@ -8,7 +8,7 @@
 // `useReading` tells what is being read now and how loud it is, for the voice panel's waveform.
 import { create } from 'zustand';
 import { SPEECH_FIRST_PART_MAX, SPEECH_PART_GROWTH, SPEECH_PART_MAX, speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
-import { SPEECH_LANGUAGES, type SpeechLanguage, type SpeechVoice } from '@appubot/protocol';
+import { SPEECH_LANGUAGES, isCloudReader, type SpeechLanguage, type SpeechVoice } from '@appubot/protocol';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { getState } from '../../lib/store';
 import { LEVEL_INTERVAL_MS } from './levels';
@@ -44,6 +44,8 @@ interface Job {
   text: string;
   language: SpeechLanguage;
   voice?: SpeechVoice;
+  /** the bot whose own voice reads, where it has one */
+  botId?: string;
   /** a live conversation's reading: sooner, a little less polish */
   live?: boolean;
   audio?: Promise<AudioBuffer | null>;
@@ -99,22 +101,27 @@ export class Speaker {
     return () => { this.listeners.delete(events); };
   }
 
-  /** Queue words to read (already plain text, as `speechText` gives); `live`: voice mode's conversation; `voice`: another than the settings' (a sample). */
-  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: SpeechVoice } = {}): void {
+  /**
+   * Queue words to read (already plain text, as `speechText` gives); `live`: voice mode's conversation; `voice`: another
+   * than the settings' (a sample); `botId`: the bot speaking, in its own voice where it has one.
+   */
+  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: SpeechVoice; botId?: string } = {}): void {
     const t = text.trim();
     if (!t) return;
-    const voice = o.voice ?? getState().settings?.voice.voice;
+    // a speech service reads in its own voice (Settings', the computer knows it)
+    const settings = getState().settings?.voice;
+    const voice = o.voice ?? (isCloudReader(settings?.readWith) ? undefined : settings?.voice);
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
-    for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, voice, ...(o.live ? { live: true } : {}) });
+    for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, voice, ...(o.botId ? { botId: o.botId } : {}), ...(o.live ? { live: true } : {}) });
     this.prefetch();
     void this.pump();
   }
 
-  /** Read a whole Markdown reply. */
-  read(owner: string, markdown: string): void {
+  /** Read a whole Markdown reply (`botId`'s, in its own voice where it has one). */
+  read(owner: string, markdown: string, botId?: string): void {
     const words = speechText(markdown);
-    this.enqueue(owner, words, readingLanguage(words));
+    this.enqueue(owner, words, readingLanguage(words), botId ? { botId } : {});
   }
 
   /** Something of `owner`'s (anyone's, without one) is queued or playing. */
@@ -206,7 +213,7 @@ export class Speaker {
   }
 
   private async speakOnce(job: Job): Promise<AudioBuffer> {
-    const res = await speakCall('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(job.voice ? { voice: job.voice } : {}) }, { timeoutMs: job.live ? 30_000 : 60_000 });
+    const res = await speakCall('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(job.voice ? { voice: job.voice } : {}), ...(job.botId ? { botId: job.botId } : {}) }, { timeoutMs: job.live ? 30_000 : 60_000 });
     const ac = playback();
     // the dev mock has no voice: a silence as long as the reading would be
     if (!res.audio) {

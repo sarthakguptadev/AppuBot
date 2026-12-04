@@ -270,6 +270,8 @@ export default {
   'bots.panel.allow': '허용',
   'bots.panel.chief': '총괄',
   'bots.panel.chief.aria': '총괄: 모든 봇에게 메시지를 보낼 수 있고 자신의 그룹을 이끕니다',
+  'bots.panel.voice': '목소리',
+  'bots.panel.voice.default': '기본값',
   'bots.panel.logins': '로그인',
   'bots.panel.whoseLogins': '누구의 로그인',
   'bots.panel.noOne': '아직 없음',

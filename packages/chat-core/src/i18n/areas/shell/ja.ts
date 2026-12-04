@@ -270,6 +270,8 @@ export default {
   'bots.panel.allow': '許可',
   'bots.panel.chief': 'チーフ',
   'bots.panel.chief.aria': 'チーフ: どのボットにもメッセージを送れ、グループを率います',
+  'bots.panel.voice': '声',
+  'bots.panel.voice.default': 'デフォルト',
   'bots.panel.logins': 'ログイン',
   'bots.panel.whoseLogins': '誰のログインか',
   'bots.panel.noOne': 'まだいません',

@@ -312,6 +312,11 @@ export default {
   'main.liveCall.ended': 'Звонок завершён',
   'main.liveCall.replaced': 'Начат другой звонок',
   'main.liveCall.tooLong': 'Звонок завершён через час',
+  'main.cloudVoice.noKey': 'Добавьте ключ {name}',
+  'main.cloudVoice.badKey': 'Проверьте ключ {name}',
+  'main.cloudVoice.limit': 'Лимит {name} исчерпан',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'Нет голосов {name}',
   // voice
   'main.voice.unavailable': 'Голос недоступен на этом компьютере.',
   'main.voice.downloading': '{name} скачивается: сначала отмените загрузку.',

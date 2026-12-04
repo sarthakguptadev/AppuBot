@@ -270,6 +270,8 @@ export default {
   'bots.panel.allow': 'Cho phép',
   'bots.panel.chief': 'Bot trưởng',
   'bots.panel.chief.aria': 'Bot trưởng: có thể nhắn cho mọi bot và dẫn dắt các nhóm của nó',
+  'bots.panel.voice': 'Giọng',
+  'bots.panel.voice.default': 'Mặc định',
   'bots.panel.logins': 'Đăng nhập',
   'bots.panel.whoseLogins': 'Đăng nhập của ai',
   'bots.panel.noOne': 'Chưa có ai',

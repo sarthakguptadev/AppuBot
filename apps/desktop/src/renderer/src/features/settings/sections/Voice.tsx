@@ -1,23 +1,27 @@
-// Settings › Voice, for people: live calls through Codex (on or off, whether they can be had, their voice), the model that hears you (picked from "All speech models", which downloads it), the
-// language it expects where it takes one, the model that reads replies and its voice (with a sample), Telegram voice
-// replies, and a folded Storage list of what's downloaded.
+// Settings › Voice, for people: live calls through Codex (on or off, whether they can be had, their voice); who hears
+// you, this computer or a speech service with your own key (typed in here, kept in the Vault), and on this computer the
+// model (picked from "All speech models", which downloads it) and the language it expects where it takes one; who reads
+// replies, likewise, with its voice (with a sample); Telegram voice replies, and a folded Storage list of what's downloaded.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
-  ASR_LEADERBOARD, findVoiceModel, voiceFor,
-  type LiveCallStatus, type Settings, type VoiceModelId, type VoiceModelStatus,
+  ASR_LEADERBOARD, CLOUD_HEARERS, CLOUD_READERS, CLOUD_VOICE_NAMES, findVoiceModel, isCloudHearer, isCloudReader, voiceFor,
+  type CloudReader, type CloudVoiceProvider, type HearWith, type LiveCallStatus, type ReadWith, type Settings, type VoiceModelId, type VoiceModelStatus,
 } from '@appubot/protocol';
 import { intlLocale, languageChoices, othersLabel, pickVoiceModel, pickedModel, shownLanguage, voiceModelFacts, voiceModelRows, voiceModelSize, type VoiceKind, type VoiceModelRow } from '@appubot/chat-core';
-import { Badge, Button, Icon, Select, Spinner, Switch, cn } from '../../../components/ui';
-import { ChevronLeft, ChevronRight, Download, Play, Square } from '../../../components/ui/icons';
+import { Badge, Button, Icon, Input, Menu, Select, Spinner, Switch, cn, type MenuItem } from '../../../components/ui';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Download, Play, Square } from '../../../components/ui/icons';
 import { call } from '../../../lib/actions';
-import { rpc } from '../../../lib/gateway';
+import { errorMessage, rpc } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
-import { machineParams, t, useT } from '../../../lib/i18n';
+import { machineParams, t, thisMachineName, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { pushToast, selectSelectedBot, setState, useStore } from '../../../lib/store';
 import { percent } from '../../voice/models';
 import { readingLanguage, speaker, useReading } from '../../voice/speech';
-import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, LIVE_CALLS_TITLE, LIVE_VOICE_TITLE, SPEECH_MODEL_TITLE, SPEECH_VOICE_TITLE, TELEGRAM_VOICE_TITLE, VOICE_MODEL_TITLE, VOICE_STORAGE_TITLE, WHICH_LANGUAGE_TITLE } from '../nav';
+import { removeCloudKey, saveCloudKey, useCloudKeys, useCloudVoices } from '../../voice/cloudVoices';
+import { VoiceWithMark } from '../../voice/voiceServiceLogos';
+import { FIELD_TRIGGER } from '../../providers/ModelPicker';
+import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, HEAR_WITH_TITLE, LIVE_CALLS_TITLE, READ_WITH_TITLE, LIVE_VOICE_TITLE, SPEECH_MODEL_TITLE, SPEECH_VOICE_TITLE, TELEGRAM_VOICE_TITLE, VOICE_MODEL_TITLE, VOICE_STORAGE_TITLE, WHICH_LANGUAGE_TITLE } from '../nav';
 import { storedLabel, storedModels } from '../voiceChoices';
 import {
   SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsCard, SettingsEmptyState,
@@ -144,6 +148,87 @@ function ListenButton({ botName }: { botName: string }) {
     >
       {t('prefs.voice.listen')}
     </Button>
+  );
+}
+
+const check = (on: boolean) => <Icon icon={Check} size={14} className={cn('shrink-0 text-fg', !on && 'invisible')} />;
+
+/** Who hears you or reads replies: this computer's models, or a speech service with the person's own key (its row follows). */
+function WithRow({ kind, v }: { kind: 'hear' | 'read'; v: VoiceSettings }) {
+  const title = kind === 'hear' ? HEAR_WITH_TITLE : READ_WITH_TITLE;
+  const value: HearWith = (kind === 'hear' ? v.hearWith : v.readWith) ?? 'device';
+  const services: readonly CloudVoiceProvider[] = kind === 'hear' ? CLOUD_HEARERS : CLOUD_READERS;
+  const pick = (w: HearWith) => updateVoice(v, kind === 'hear' ? { hearWith: w } : { readWith: w as ReadWith, cloudVoice: '' });
+  const item = (w: HearWith, label: string): MenuItem => ({ label, leading: <VoiceWithMark with={w} />, current: w === value, hint: check(w === value), onSelect: () => { if (w !== value) pick(w); } });
+  return (
+    <>
+      <SettingRow title={title}>
+        <Menu
+          align="end"
+          items={[item('device', thisMachineName()), 'separator', ...services.map((p) => item(p, CLOUD_VOICE_NAMES[p]))]}
+          trigger={(p) => (
+            <button {...p} type="button" aria-label={title} className={cn(FIELD_TRIGGER, 'aria-expanded:bg-surface-3')}>
+              <VoiceWithMark with={value} />
+              <span className="min-w-0 truncate">{value === 'device' ? thisMachineName() : CLOUD_VOICE_NAMES[value]}</span>
+              <Icon icon={ChevronDown} size={14} className="ms-auto shrink-0 text-muted" />
+            </button>
+          )}
+        />
+      </SettingRow>
+      {value !== 'device' && !(kind === 'read' && v.hearWith === value) ? <KeyRow provider={value} /> : null}
+    </>
+  );
+}
+
+/** A service's API key: typed in and kept in this computer's Vault, or, once there, hidden with Remove. */
+function KeyRow({ provider }: { provider: CloudVoiceProvider }) {
+  const keys = useCloudKeys();
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const label = t('prefs.voice.key', { name: CLOUD_VOICE_NAMES[provider] });
+  if (!keys) return null;
+  const saved = keys.includes(provider);
+  const run = (work: Promise<void>, failed: string) => {
+    setBusy(true);
+    void work.then(() => setKey(''), (e) => pushToast({ title: failed, body: errorMessage(e), level: 'error' })).finally(() => setBusy(false));
+  };
+  const save = () => { if (key.trim() && !busy) run(saveCloudKey(provider, key), t('prefs.voice.key.saveFailed')); };
+  return (
+    <SettingRow title={label}>
+      {saved ? (
+        <>
+          <span aria-hidden className="text-copy tracking-[0.2em] text-muted">••••••••</span>
+          <Button size="sm" variant="ghost" className="text-muted" disabled={busy} onClick={() => run(removeCloudKey(provider), t('prefs.voice.removeFailed'))}>{t('prefs.voice.remove')}</Button>
+        </>
+      ) : (
+        <>
+          <Input
+            type="password" autoComplete="off" spellCheck={false} value={key} aria-label={label} className="w-56"
+            onChange={(e) => setKey(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }}
+          />
+          <Button size="sm" variant="secondary" disabled={!key.trim() || busy} onClick={save}>{t('prefs.voice.key.save')}</Button>
+        </>
+      )}
+    </SettingRow>
+  );
+}
+
+/** The voice a speech service reads in, from the service's own list: a field-sized shimmer while it comes. */
+function CloudVoiceRow({ v, provider, botName }: { v: VoiceSettings; provider: CloudReader; botName: string }) {
+  const keys = useCloudKeys();
+  const { voices, error } = useCloudVoices(provider);
+  if (!keys?.includes(provider)) return null;
+  return (
+    <SettingRow title={SPEECH_VOICE_TITLE} description={error ? <span className="block truncate text-danger">{error}</span> : undefined}>
+      {voices?.length ? (
+        <>
+          <ListenButton botName={botName} />
+          <Select aria-label={SPEECH_VOICE_TITLE} fit value={v.cloudVoice || voices[0]!.id} onChange={(e) => updateVoice(v, { cloudVoice: e.target.value })}>
+            {voices.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </Select>
+        </>
+      ) : error ? null : <span role="status" aria-busy="true" aria-label={t('ui.loading')} className="ab-skeleton ab-pill squircle h-9 w-28 rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]" />}
+    </SettingRow>
   );
 }
 
@@ -345,6 +430,8 @@ export function VoiceSection() {
   const shown = shownLanguage(v);
   const voices = ttsInfo?.voices ?? [];
   const voice = voiceFor(ttsId, v.voice);
+  const hearsHere = !speaksOnly && !isCloudHearer(v.hearWith);
+  const cloudReader = isCloudReader(v.readWith) ? v.readWith : null;
   const picker = (kind: VoiceKind, name: string | undefined, label: string) => (
     <Button size="sm" variant="secondary" iconRight={ChevronRight} aria-label={`${label}: ${name ?? ''}`} onClick={() => setBrowsing(kind)}>
       {name ?? t('prefs.voice.choose')}
@@ -355,13 +442,14 @@ export function VoiceSection() {
     <div className="space-y-6">
       {speaksOnly ? null : <LiveCalls v={v} />}
       <SettingsGroup title={t('prefs.voice.speech')}>
-        {speaksOnly ? null : <SettingRow
+        {speaksOnly ? null : <WithRow kind="hear" v={v} />}
+        {hearsHere ? <SettingRow
           title={SPEECH_MODEL_TITLE}
           description={modelNote(hearing, sttId)}
         >
           {picker('stt', sttInfo?.name ?? hearing?.name, SPEECH_MODEL_TITLE)}
-        </SettingRow>}
-        {languages.length && !speaksOnly ? (
+        </SettingRow> : null}
+        {languages.length && hearsHere ? (
           <SettingRow title={WHICH_LANGUAGE_TITLE}>
             <Select aria-label={WHICH_LANGUAGE_TITLE} fit value={shown} onChange={(e) => updateVoice(v, { language: e.target.value })}>
               {languages.map((code) => ({ code, name: code === 'auto' ? t('prefs.voice.automatic') : languageName(code) }))
@@ -371,6 +459,8 @@ export function VoiceSection() {
           </SettingRow>
         ) : null}
 
+        <WithRow kind="read" v={v} />
+        {cloudReader ? <CloudVoiceRow v={v} provider={cloudReader} botName={botName} /> : <>
         <SettingRow
           title={VOICE_MODEL_TITLE}
           description={modelNote(voiceModel, ttsId)}
@@ -391,6 +481,7 @@ export function VoiceSection() {
             </Button>
           ) : null}
         </SettingRow>
+        </>}
 
         {/* a voice message has to be heard before it can be answered: only where the computer hears */}
         {speaksOnly ? null : <SettingRow title={TELEGRAM_VOICE_TITLE}>

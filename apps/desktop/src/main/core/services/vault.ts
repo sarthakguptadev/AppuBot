@@ -162,6 +162,12 @@ export class VaultService {
     return { value: this.open(s) };
   }
 
+  /** the computer's own API key saved as `envName`, for AppuBot's own use of it (cloud voices); null without one */
+  keyFor(envName: string): string | null {
+    const item = this.read('').find((i) => i.kind === 'apiKey' && i.envName === envName && i.secrets.key);
+    return item?.secrets.key ? this.open(item.secrets.key) : null;
+  }
+
   // ---------- bots ----------
 
   /** a bot sees the Vault of its own login scope (its person's, on a team's computer sorted by person) */

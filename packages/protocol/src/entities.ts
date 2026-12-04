@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ProviderOptionSelection } from './model/contracts';
-import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
+import { BotVoiceSchema, CloudVoiceId, DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, HearWith, ReadWith, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 
 /**
  * The wire protocol this build speaks, and the oldest peer it still speaks to. Bump PROTOCOL_VERSION for any wire change
@@ -259,6 +259,8 @@ export const BotSchema = z.object({
    * that is gone, draws `shape`. `''` in `bots.update` takes it off.
    */
   characterId: z.string().optional(),
+  /** its own voice (a speech service's or this computer's); unset, Settings › Voice's reads. `''` in `bots.update` takes it off. */
+  voice: z.union([BotVoiceSchema, z.literal('')]).optional(),
   /**
    * A team's AppuBot Cloud computer (`CloudInfo.logins`): the team member whose logins, keys, Vault and connected
    * apps this bot uses while the team's setting is "each person uses their own" (set from the device that made it;
@@ -1270,6 +1272,8 @@ export const SettingsSchema = z.object({
    * voice note too (`telegramVoiceReplies`; the text always goes). Absent `ttsModel`: Supertonic, from before.
    * `live` (absent: on): voice mode talks in real time through the Codex CLI's own sign-in where it can (`liveCall.*`), else on this
    * computer as above; `liveVoice` is the voice it speaks in (one of `LiveCallStatus.voices`; unsent: Codex's own).
+   * `hearWith` / `readWith` (absent: `device`): a speech service hears you or reads replies instead, with the person's
+   * own key in the Vault (`CLOUD_VOICE_KEY_ENV`); `cloudVoice` is the service's voice it reads in (its first unsent).
    */
   voice: z.object({
     sttModel: VoiceSttModelId.default(DEFAULT_VOICE_STT_MODEL),
@@ -1279,6 +1283,9 @@ export const SettingsSchema = z.object({
     telegramVoiceReplies: z.boolean().default(true),
     live: z.boolean().optional(),
     liveVoice: LiveVoice.optional(),
+    hearWith: HearWith.optional(),
+    readWith: ReadWith.optional(),
+    cloudVoice: CloudVoiceId.optional(),
   }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel: DEFAULT_VOICE_TTS_MODEL, voice: 'F1', telegramVoiceReplies: true }),
   /**
    * Clearing out what AppuBot keeps (Settings › Storage, `StorageService`): files in chats (attachments, files bots

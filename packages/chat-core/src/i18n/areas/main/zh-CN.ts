@@ -306,6 +306,11 @@ export default {
   'main.liveCall.ended': '通话已结束',
   'main.liveCall.replaced': '另一个通话已开始',
   'main.liveCall.tooLong': '通话一小时后已结束',
+  'main.cloudVoice.noKey': '添加你的 {name} 密钥',
+  'main.cloudVoice.badKey': '检查你的 {name} 密钥',
+  'main.cloudVoice.limit': '已达 {name} 上限',
+  'main.cloudVoice.failed': '{name}：{error}',
+  'main.cloudVoice.noVoices': '没有 {name} 声音',
   // voice
   'main.voice.unavailable': '这台电脑上无法使用语音。',
   'main.voice.downloading': '{name} 正在下载：请先取消下载。',

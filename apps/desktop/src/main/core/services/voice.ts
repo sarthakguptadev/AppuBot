@@ -13,10 +13,10 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceStatus, VoiceTtsModelId } from '@appubot/protocol';
+import type { CloudReader, CloudVoice, FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceStatus, VoiceTtsModelId } from '@appubot/protocol';
 import {
   DEFAULT_VOICE_TTS_MODEL, VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_PCM_RATE, VOICE_SPEAK_MAX_CHARS, VOICE_STT_MODEL_IDS, VOICE_TTS_MODEL_IDS, VOICE_WARM_MS,
-  sttLanguageFor, voiceFor, voiceModelInfo,
+  isCloudHearer, isCloudReader, sttLanguageFor, voiceFor, voiceModelInfo,
 } from '@appubot/protocol';
 import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
@@ -27,6 +27,7 @@ import { decodeOggOpus, encodeOggOpus } from '../audio/opus';
 import { VoiceModelsStore } from './voiceModels';
 import { HostVoiceEngine, VoiceEngineError } from './voiceEngine';
 import { TTS_LIVE_STEPS } from './voiceHostCore';
+import { CLOUD_READ_RATE, CloudVoices } from './cloudVoice';
 
 export interface TranscribeInput {
   audio: Uint8Array;
@@ -43,8 +44,10 @@ export interface SpeakInput {
   text: string;
   /** unsent: guessed from the text (chat-core `speechLanguage`) */
   language?: SpeechLanguage;
-  /** unsent: `settings.voice.voice` */
+  /** unsent: `settings.voice.voice` (a voice of this computer's voice model) */
   voice?: SpeechVoice;
+  /** the bot whose own voice reads, if it has one (`Bot.voice`) */
+  botId?: string;
   /** a live conversation's reading: fewer model passes (`TTS_LIVE_STEPS`), sooner */
   live?: boolean;
 }
@@ -99,8 +102,11 @@ export class VoiceService {
   private lastShape = '';
   private trailing: NodeJS.Timeout | undefined;
   private prefetchTimer: NodeJS.Timeout | undefined;
+  /** speech services with the person's own keys (`settings.voice.hearWith` / `readWith`, a bot's own voice) */
+  private cloud: CloudVoices;
 
   constructor(private ctx: CoreCtx) {
+    this.cloud = new CloudVoices(ctx);
     this.store = new VoiceModelsStore({
       root: join(ctx.paths.dataDir, 'voice-models'),
       fetch: () => ctx.deps.fetch ?? fetch,
@@ -219,7 +225,10 @@ export class VoiceService {
     const rt = this.runtime();
     if (!rt.speaks) return this.status();
     const v = this.ctx.s.settings.get().voice;
-    for (const id of [...(rt.supported && only !== 'voice' ? [v.sttModel] : []), ...(only !== 'speech' ? [v.ttsModel ?? DEFAULT_VOICE_TTS_MODEL] : [])] as VoiceModelId[]) {
+    // what a speech service does needs nothing downloaded here
+    const hears = rt.supported && only !== 'voice' && !isCloudHearer(v.hearWith);
+    const reads = only !== 'speech' && !isCloudReader(v.readWith);
+    for (const id of [...(hears ? [v.sttModel] : []), ...(reads ? [v.ttsModel ?? DEFAULT_VOICE_TTS_MODEL] : [])] as VoiceModelId[]) {
       const st = this.store.state(id).phase;
       if (st === 'missing' || st === 'error') this.fetchModel(id);
     }
@@ -227,18 +236,26 @@ export class VoiceService {
   }
 
   async transcribe(o: TranscribeInput): Promise<TranscribeResult> {
-    const rt = this.runtime();
-    // it only reads aloud: no speech model to download, so no "download it" either
-    if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? t('main.voice.noHearing'));
-    const model = rt.supported ? this.sttModel() : null;
-    if (!model) throw new RpcError('voice_not_ready', t('main.voice.speechModelMissing'));
+    const settings = this.ctx.s.settings.get().voice;
+    const service = isCloudHearer(settings.hearWith) ? settings.hearWith : null;
+    let model: VoiceSttModelId | null = null;
+    if (!service) {
+      const rt = this.runtime();
+      // it only reads aloud: no speech model to download, so no "download it" either
+      if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? t('main.voice.noHearing'));
+      model = rt.supported ? this.sttModel() : null;
+      if (!model) throw new RpcError('voice_not_ready', t('main.voice.speechModelMissing'));
+    }
     const pcm16 = await this.decode(o);
     const ms = durationMs(pcm16.length, VOICE_PCM_RATE);
     if (pcm16.length > VOICE_MAX_SECONDS * VOICE_PCM_RATE) {
       throw new RpcError('invalid_params', tn('main.voice.tooLong', VOICE_MAX_SECONDS / 60));
     }
     if (!pcm16.length) return { text: '', durationMs: 0 };
-    const text = await this.running('stt', () => this.engine().transcribe({ pcm16, model, modelDir: this.store.dir(model), language: this.sttLanguage(model, o.language) }));
+    const asked = o.language ?? settings.language;
+    const text = await this.running('stt', () => (service
+      ? this.cloud.transcribe(service, pcm16, asked === 'auto' ? '' : asked.split('-')[0]!)
+      : this.engine().transcribe({ pcm16, model: model!, modelDir: this.store.dir(model!), language: this.sttLanguage(model!, o.language) })));
     return { text: text.replace(/\s+/g, ' ').trim(), durationMs: ms };
   }
 
@@ -248,12 +265,15 @@ export class VoiceService {
    */
   async warm(only?: 'voice' | 'speech'): Promise<{ stt: boolean; tts: boolean }> {
     const rt = this.runtime();
-    if (!rt.speaks) return { stt: false, tts: false };
+    // a speech service needs nothing loaded here: it's ready
+    const v = this.ctx.s.settings.get().voice;
+    const cloud = { stt: isCloudHearer(v.hearWith), tts: isCloudReader(v.readWith) };
+    if (!rt.speaks) return cloud;
     // a client that hears you itself asks for the voice alone (no 2 GB speech model loaded for nothing), and one
     // that has the reply read elsewhere for the speech model alone
-    const model = rt.supported && only !== 'voice' ? this.sttModel() : null;
-    const tts = only !== 'speech' ? this.ttsModel() : null;
-    if (!model && !tts) return { stt: false, tts: false };
+    const model = rt.supported && only !== 'voice' && !cloud.stt ? this.sttModel() : null;
+    const tts = only !== 'speech' && !cloud.tts ? this.ttsModel() : null;
+    if (!model && !tts) return cloud;
     const engine = this.engine();
     engine.hold?.(VOICE_WARM_MS);
     const load = async (what: string, fn: (() => Promise<void>) | undefined): Promise<boolean> => {
@@ -264,7 +284,16 @@ export class VoiceService {
       model ? load('speech model', engine.warm && (() => engine.warm!({ kind: 'stt', model, modelDir: this.store.dir(model), language: this.sttLanguage(model) }))) : false,
       tts ? load('voice', engine.warm && (() => engine.warm!({ kind: 'tts', model: tts, voice: voiceFor(tts, this.ctx.s.settings.get().voice.voice), modelDir: this.store.dir(tts) }))) : false,
     ]);
-    return { stt, tts: voice };
+    return { stt: cloud.stt || stt, tts: cloud.tts || voice };
+  }
+
+  /** the speech services whose key this computer's Vault holds */
+  cloudKeys(): { providers: ReturnType<CloudVoices['keys']> } {
+    return { providers: this.cloud.keys() };
+  }
+
+  async cloudVoices(provider: CloudReader): Promise<{ voices: CloudVoice[] }> {
+    return { voices: await this.cloud.voices(provider) };
   }
 
   /** `o` read aloud: OGG/Opus (any client plays it, kept on messages), or a WAV that needs no encoding (`wav`) */
@@ -276,7 +305,7 @@ export class VoiceService {
   /** speaks and keeps the audio as a `voice` part (`kind: 'reply'`) of that message, so every client can play it again */
   async speakForMessage(threadId: string, messageId: string, o: SpeakInput): Promise<SpeakResult & { file: FileAttachment }> {
     if (!this.ctx.s.threads.findMessage(threadId, messageId)) throw new RpcError('not_found', `Message not found: ${messageId}`);
-    const { reading, words } = await this.read(o);
+    const { reading, words } = await this.read({ botId: this.ctx.s.threads.get(threadId)?.botId, ...o });
     const result = asOgg(reading);
     // no thread: a reply's reading is never copied into the bot's inbox
     const file = this.ctx.s.files.upload(result.audio, `reply-${new Date().toISOString().replace(/[:.]/g, '-')}.ogg`, 'audio/ogg');
@@ -354,8 +383,31 @@ export class VoiceService {
     }
   }
 
+  /**
+   * Who reads `o`: the bot's own voice, else the voice asked for (this computer's), else Settings › Voice's (a
+   * speech service's, or this computer's).
+   */
+  private reader(o: SpeakInput): { service: CloudReader; voice: string } | { voice?: string } {
+    const own = o.botId ? this.ctx.s.bots.get(o.botId)?.voice : undefined;
+    if (own) return isCloudReader(own.with) ? { service: own.with, voice: own.voice } : { voice: own.voice };
+    if (o.voice) return { voice: o.voice };
+    const v = this.ctx.s.settings.get().voice;
+    return isCloudReader(v.readWith) ? { service: v.readWith, voice: v.cloudVoice ?? '' } : {};
+  }
+
   /** what `o` says, as words and as samples */
   private async read(o: SpeakInput): Promise<{ reading: Reading; words: string }> {
+    const who = this.reader(o);
+    if ('service' in who) {
+      const words = cutText(speechText(o.text), VOICE_SPEAK_MAX_CHARS);
+      if (!words) throw new RpcError('invalid_params', t('main.voice.noWords'));
+      const language = o.language ?? speechLanguage(words, 'en');
+      const reading = await this.running('tts', async () => {
+        const pcm16 = await this.cloud.speak(who.service, { text: words, voice: who.voice || await this.cloud.firstVoice(who.service), language });
+        return { pcm16, sampleRate: CLOUD_READ_RATE, durationMs: durationMs(pcm16.length, CLOUD_READ_RATE), language };
+      });
+      return { reading, words };
+    }
     const rt = this.runtime();
     const model = rt.speaks ? this.ttsModel() : null;
     if (!model && rt.speaks && !rt.supported) {
@@ -370,7 +422,7 @@ export class VoiceService {
     // a model that reads only some languages reads the rest as its first (Kokoro: English)
     const asked = o.language ?? speechLanguage(words, 'en');
     const language = reads.includes(asked) ? asked : reads[0]!;
-    const voice = voiceFor(model, o.voice ?? this.ctx.s.settings.get().voice.voice);
+    const voice = voiceFor(model, who.voice || this.ctx.s.settings.get().voice.voice);
     const modelDir = this.store.dir(model);
     // all of it comes back as one recording, so nothing waits on a short first part: whole sentences, never a cut for
     // a sooner start (a cut inside a sentence is read as a line's end, a pause, and a new line)

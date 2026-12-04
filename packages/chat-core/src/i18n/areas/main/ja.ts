@@ -306,6 +306,11 @@ export default {
   'main.liveCall.ended': '通話終了',
   'main.liveCall.replaced': '別の通話が始まりました',
   'main.liveCall.tooLong': '1 時間で通話を終了しました',
+  'main.cloudVoice.noKey': '{name} のキーを追加',
+  'main.cloudVoice.badKey': '{name} のキーを確認',
+  'main.cloudVoice.limit': '{name} の上限に達しました',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': '{name} の音声がありません',
   // voice
   'main.voice.unavailable': 'このコンピューターでは音声を使えません。',
   'main.voice.downloading': '{name} をダウンロード中です: 先にダウンロードをキャンセルしてください。',

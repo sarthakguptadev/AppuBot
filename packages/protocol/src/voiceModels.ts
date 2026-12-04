@@ -171,3 +171,36 @@ export function tidyVoiceSettings(raw: unknown): unknown {
   if (typeof v.voice !== 'string' || voiceFor(tts, v.voice) !== v.voice) v.voice = voiceFor(tts, undefined);
   return v;
 }
+
+/*
+ * Cloud voices (Settings › Voice, a bot's own voice): hearing and reading aloud through a speech service with the
+ * person's own API key, kept in this computer's Vault under the service's usual variable name (`CLOUD_VOICE_KEY_ENV`).
+ * This computer's own models stay the default. OpenAI only hears: its speech API is shut down on 6 Jan 2027.
+ */
+export const CLOUD_HEARERS = ['elevenlabs', 'cartesia', 'deepgram', 'openai'] as const;
+export const CLOUD_READERS = ['elevenlabs', 'cartesia', 'deepgram'] as const;
+export const CloudVoiceProvider = z.enum(CLOUD_HEARERS);
+export type CloudVoiceProvider = z.infer<typeof CloudVoiceProvider>;
+export const CloudReader = z.enum(CLOUD_READERS);
+export type CloudReader = z.infer<typeof CloudReader>;
+/** who hears you (`settings.voice.hearWith`): this computer's speech model, or a service */
+export const HearWith = z.enum(['device', ...CLOUD_HEARERS]);
+export type HearWith = z.infer<typeof HearWith>;
+/** who reads replies aloud (`settings.voice.readWith`, a bot's `voice`): this computer's voice model, or a service */
+export const ReadWith = z.enum(['device', ...CLOUD_READERS]);
+export type ReadWith = z.infer<typeof ReadWith>;
+export const isCloudReader = (p: string | undefined): p is CloudReader => !!p && (CLOUD_READERS as readonly string[]).includes(p);
+export const isCloudHearer = (p: string | undefined): p is CloudVoiceProvider => !!p && (CLOUD_HEARERS as readonly string[]).includes(p);
+/** the Vault API key each service reads, by its variable name */
+export const CLOUD_VOICE_KEY_ENV: Record<CloudVoiceProvider, string> = {
+  elevenlabs: 'ELEVENLABS_API_KEY', cartesia: 'CARTESIA_API_KEY', deepgram: 'DEEPGRAM_API_KEY', openai: 'OPENAI_API_KEY',
+};
+/** the services' own names, not translated */
+export const CLOUD_VOICE_NAMES: Record<CloudVoiceProvider, string> = { elevenlabs: 'ElevenLabs', cartesia: 'Cartesia', deepgram: 'Deepgram', openai: 'OpenAI' };
+/** a service's voice, by its own id (ElevenLabs' and Cartesia's are generated, Deepgram's are model names) */
+export const CloudVoiceId = z.string().max(100);
+/** A bot's own voice: a service's voice or one of this computer's voice model's; unset, Settings' voice reads. */
+export const BotVoiceSchema = z.object({ with: ReadWith, voice: CloudVoiceId });
+export type BotVoice = z.infer<typeof BotVoiceSchema>;
+export const CloudVoiceSchema = z.object({ id: CloudVoiceId, name: z.string() });
+export type CloudVoice = z.infer<typeof CloudVoiceSchema>;

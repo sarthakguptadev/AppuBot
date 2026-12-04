@@ -273,6 +273,8 @@ export default {
   'bots.panel.allow': 'अनुमति दें',
   'bots.panel.chief': 'मुखिया',
   'bots.panel.chief.aria': 'मुखिया: हर बॉट को संदेश भेज सकता है और अपने ग्रुप चलाता है',
+  'bots.panel.voice': 'आवाज़',
+  'bots.panel.voice.default': 'डिफ़ॉल्ट',
   'bots.panel.logins': 'लॉगिन',
   'bots.panel.whoseLogins': 'किसके लॉगिन',
   'bots.panel.noOne': 'अभी कोई नहीं',

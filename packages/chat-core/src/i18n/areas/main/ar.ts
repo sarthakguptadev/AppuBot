@@ -316,6 +316,11 @@ export default {
   'main.liveCall.ended': 'انتهت المكالمة',
   'main.liveCall.replaced': 'بدأت مكالمة أخرى',
   'main.liveCall.tooLong': 'انتهت المكالمة بعد ساعة',
+  'main.cloudVoice.noKey': 'أضف مفتاح {name}',
+  'main.cloudVoice.badKey': 'تحقق من مفتاح {name}',
+  'main.cloudVoice.limit': 'بلغت حد {name}',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'لا توجد أصوات في {name}',
   // voice
   'main.voice.unavailable': 'الصوت غير متاح على هذا الحاسوب.',
   'main.voice.downloading': 'يجري تنزيل {name}: ألغِ التنزيل أولًا.',

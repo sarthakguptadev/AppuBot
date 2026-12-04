@@ -306,6 +306,11 @@ export default {
   'main.liveCall.ended': 'Đã kết thúc cuộc gọi',
   'main.liveCall.replaced': 'Một cuộc gọi khác đã bắt đầu',
   'main.liveCall.tooLong': 'Cuộc gọi kết thúc sau một giờ',
+  'main.cloudVoice.noKey': 'Thêm khóa {name}',
+  'main.cloudVoice.badKey': 'Kiểm tra khóa {name}',
+  'main.cloudVoice.limit': 'Đã hết giới hạn {name}',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'Không có giọng {name}',
   // voice
   'main.voice.unavailable': 'Giọng nói không khả dụng trên máy tính này.',
   'main.voice.downloading': '{name} đang tải xuống: hãy hủy tải xuống trước.',

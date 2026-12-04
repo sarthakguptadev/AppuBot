@@ -5,7 +5,7 @@ import {
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
 } from './entities';
-import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
+import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
 import { ProviderLimitsSchema } from './limits';
 import { AgentCatalogSchema } from './modelCatalog';
@@ -1100,6 +1100,8 @@ export const Methods = {
     params: z.object({
       text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS), language: SpeechLanguage.optional(), voice: SpeechVoice.optional(), threadId: Id.optional(), messageId: Id.optional(),
       format: z.enum(['ogg', 'wav']).default('ogg'), live: z.boolean().default(false),
+      /** the bot whose voice reads (its own `voice`, else Settings'); a chat's bot without it when `threadId` is sent */
+      botId: Id.optional(),
     }),
     result: z.object({ audio: z.string(), mimeType: z.enum(['audio/ogg', 'audio/wav']), durationMs: z.number(), language: SpeechLanguage, file: FileAttachmentSchema.optional() }),
   },
@@ -1109,6 +1111,10 @@ export const Methods = {
    * player that can't take the original (iPhones: Ogg, WebM). Fails with `unsupported` where it can't be decoded.
    */
   'voice.convert': { params: z.object({ fileId: Id, format: z.enum(['wav']).default('wav') }), result: FileAttachmentSchema },
+  /** Cloud voices (`CLOUD_HEARERS`): the services whose API key this computer's Vault holds. */
+  'voice.cloud.keys': { params: Empty, result: z.object({ providers: z.array(CloudVoiceProvider) }) },
+  /** A service's voices, read with the person's key; fails with `unavailable` (and what to do) without a key that works. */
+  'voice.cloud.voices': { params: z.object({ provider: CloudReader }), result: z.object({ voices: z.array(CloudVoiceSchema) }) },
   /**
    * Live calls (`LIVE_CALL_MIN_CODEX`): whether voice mode can talk in real time through this computer's Codex CLI
    * (`refresh`: look again now rather than answer from the last minute's look).

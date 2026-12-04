@@ -279,6 +279,8 @@ export default {
   'bots.panel.allow': 'Дозволити',
   'bots.panel.chief': 'Шеф',
   'bots.panel.chief.aria': 'Шеф: може писати будь-якому боту й керує його групами',
+  'bots.panel.voice': 'Голос',
+  'bots.panel.voice.default': 'Типовий',
   'bots.panel.logins': 'Входи',
   'bots.panel.whoseLogins': 'Чиї входи',
   'bots.panel.noOne': 'Поки нікого',

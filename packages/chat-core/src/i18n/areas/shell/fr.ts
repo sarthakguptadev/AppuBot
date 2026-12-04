@@ -273,6 +273,8 @@ export default {
   'bots.panel.allow': 'Autoriser',
   'bots.panel.chief': 'Chef',
   'bots.panel.chief.aria': 'Chef : peut écrire à tous les bots et dirige ses groupes',
+  'bots.panel.voice': 'Voix',
+  'bots.panel.voice.default': 'Par défaut',
   'bots.panel.logins': 'Identifiants',
   'bots.panel.whoseLogins': 'Identifiants de qui',
   'bots.panel.noOne': 'Personne pour l’instant',

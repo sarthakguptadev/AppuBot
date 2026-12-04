@@ -90,6 +90,12 @@ export function useI18n(): void {
 }
 
 /** The kind of computer this is, in the current language, for `{machine}` / `{thisMachine}` in strings. */
+/** this computer's kind as a name on its own, for a choice beside services' names: Mac, PC, Computer */
+export function thisMachineName(): string {
+  const { machine } = machineParams();
+  return machine.charAt(0).toLocaleUpperCase() + machine.slice(1);
+}
+
 export function machineParams(): { machine: string; thisMachine: string } {
   if (PLATFORM === 'darwin') return { machine: t('machine.mac'), thisMachine: t('machine.thisMac') };
   if (PLATFORM === 'win32') return { machine: t('machine.pc'), thisMachine: t('machine.thisPc') };

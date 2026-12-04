@@ -9,6 +9,16 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1204.2',
+    features: [
+      {
+        id: 'cloud-voices',
+        title: 'ElevenLabs, Cartesia, Deepgram and OpenAI voices',
+        description: 'Bots can read aloud with ElevenLabs, Cartesia or Deepgram, and hear you with any of those or OpenAI, using your own API key. Pick them in Settings › Voice, and give each bot its own voice in its Details. Your computer’s own speech stays the default.',
+      },
+    ],
+  },
+  {
     version: '2026.1204.1',
     features: [
       {

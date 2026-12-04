@@ -308,6 +308,11 @@ export default {
   'main.liveCall.ended': 'Gesprek beëindigd',
   'main.liveCall.replaced': 'Ander gesprek gestart',
   'main.liveCall.tooLong': 'Gesprek na een uur beëindigd',
+  'main.cloudVoice.noKey': 'Voeg je {name}-sleutel toe',
+  'main.cloudVoice.badKey': 'Controleer je {name}-sleutel',
+  'main.cloudVoice.limit': '{name}-limiet bereikt',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'Geen {name}-stemmen',
   // voice
   'main.voice.unavailable': 'Spraak is niet beschikbaar op deze computer.',
   'main.voice.downloading': '{name} wordt gedownload: annuleer eerst de download.',

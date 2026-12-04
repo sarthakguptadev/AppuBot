@@ -285,6 +285,8 @@ export default {
   'bots.panel.allow': 'السماح',
   'bots.panel.chief': 'الرئيس',
   'bots.panel.chief.aria': 'الرئيس: يمكنه مراسلة أي روبوت ويقود مجموعاته',
+  'bots.panel.voice': 'الصوت',
+  'bots.panel.voice.default': 'افتراضي',
   'bots.panel.logins': 'تسجيلات الدخول',
   'bots.panel.whoseLogins': 'تسجيلات دخول مَن',
   'bots.panel.noOne': 'لا أحد بعد',

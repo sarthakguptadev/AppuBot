@@ -418,6 +418,8 @@ export class BotsService {
     // a character from the library ('' takes it off: the bot wears its shape again)
     if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', t('main.bots.characterGone'));
     if (!next.characterId) delete next.characterId;
+    // its own voice ('' takes it off: Settings › Voice's reads)
+    if (!next.voice) delete next.voice;
     // an empty model is the agent's own default; another agent doesn't have the old one's model
     if (patch.modelId === '' || (next.providerId !== prev.providerId && patch.modelId === undefined)) delete next.modelId;
     // another model (or agent) starts without the old one's other options, unless they came along

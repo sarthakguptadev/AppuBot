@@ -279,6 +279,8 @@ export default {
   'bots.panel.allow': 'Zezwól',
   'bots.panel.chief': 'Szef',
   'bots.panel.chief.aria': 'Szef: może pisać do każdego bota i prowadzi jego grupy',
+  'bots.panel.voice': 'Głos',
+  'bots.panel.voice.default': 'Domyślny',
   'bots.panel.logins': 'Logowania',
   'bots.panel.whoseLogins': 'Czyje logowania',
   'bots.panel.noOne': 'Jeszcze nikt',

@@ -308,6 +308,11 @@ export default {
   'main.liveCall.ended': 'Chamada encerrada',
   'main.liveCall.replaced': 'Outra chamada começou',
   'main.liveCall.tooLong': 'Chamada encerrada após uma hora',
+  'main.cloudVoice.noKey': 'Adicione sua chave do {name}',
+  'main.cloudVoice.badKey': 'Verifique sua chave do {name}',
+  'main.cloudVoice.limit': 'Limite do {name} atingido',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': 'Nenhuma voz do {name}',
   // voice
   'main.voice.unavailable': 'A voz não está disponível neste computador.',
   'main.voice.downloading': '{name} está sendo baixado: cancele o download primeiro.',

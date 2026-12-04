@@ -273,6 +273,8 @@ export default {
   'bots.panel.allow': 'İzin ver',
   'bots.panel.chief': 'Şef',
   'bots.panel.chief.aria': 'Şef: her bota mesaj atabilir ve gruplarını yönetir',
+  'bots.panel.voice': 'Ses',
+  'bots.panel.voice.default': 'Varsayılan',
   'bots.panel.logins': 'Oturumlar',
   'bots.panel.whoseLogins': 'Kimin oturumları',
   'bots.panel.noOne': 'Henüz kimse',

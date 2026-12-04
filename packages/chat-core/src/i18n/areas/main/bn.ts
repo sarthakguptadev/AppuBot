@@ -308,6 +308,11 @@ export default {
   'main.liveCall.ended': 'কল শেষ',
   'main.liveCall.replaced': 'আরেকটি কল শুরু হয়েছে',
   'main.liveCall.tooLong': 'এক ঘণ্টা পর কল শেষ',
+  'main.cloudVoice.noKey': 'আপনার {name} কী যোগ করুন',
+  'main.cloudVoice.badKey': 'আপনার {name} কী যাচাই করুন',
+  'main.cloudVoice.limit': '{name}-এর সীমা শেষ',
+  'main.cloudVoice.failed': '{name}: {error}',
+  'main.cloudVoice.noVoices': '{name}-এ কোনো ভয়েস নেই',
   // voice
   'main.voice.unavailable': 'এই কম্পিউটারে ভয়েস উপলভ্য নয়।',
   'main.voice.downloading': '{name} ডাউনলোড হচ্ছে: আগে ডাউনলোড বাতিল করুন।',
