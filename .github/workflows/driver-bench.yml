@@ -1,0 +1,106 @@
+# Measures the Cua driver on its own (apps/desktop/bench/driver): each driver call's time with the arguments the app
+# passes and with options that could make it cheaper, for the npm package and for builds from source
+# (native/cua-driver), on one runner per system. Runs on a push to a branch named bench/driver-…; results are artifacts.
+# A branch name with -linux, -mac or -windows in it runs only those systems.
+name: Driver bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      n: { description: 'Times each call is measured', default: '15' }
+  push:
+    branches: ['bench/driver-**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: driver-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env: { BRANCH: '${{ github.ref_name }}' }
+        run: |
+          all='[{"name":"linux","runner":"ubuntu-latest"},{"name":"mac","runner":"macos-15"},{"name":"windows","runner":"windows-latest"}]'
+          names=$(echo "$BRANCH" | grep -o -E -- '-(linux|mac|windows)' | tr -d - | jq -R . | jq -s -c . || true)
+          if [ -z "$names" ] || [ "$names" = "[]" ]; then echo "include=$all" >> "$GITHUB_OUTPUT"
+          else echo "include=$(echo "$all" | jq -c --argjson n "$names" 'map(select(.name as $x | $n | index($x)))')" >> "$GITHUB_OUTPUT"; fi
+
+  bench:
+    needs: plan
+    name: Driver bench (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RUNS: ${{ inputs.n || '15' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: |
+            native/cua-driver/.build/cargo
+            native/cua-driver/.build/rustup
+            native/cua-driver/.build/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cua-driver-bench-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/cua-driver/*.sh', 'native/cua-driver/patches/**', 'apps/desktop/bench/driver/profile/**') }}
+          restore-keys: cua-driver-bench-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build the driver from source (as it is, and with timing)
+        run: |
+          build=native/cua-driver/build.sh
+          if [ "$RUNNER_OS" = Linux ]; then build=native/cua-driver/build-linux.sh; fi
+          mkdir -p "$RUNNER_TEMP/libs"
+          stash=native/cua-driver/patches.bench
+          mv native/cua-driver/patches "$stash" 2>/dev/null || true
+          $build "$RUNNER_TEMP/libs/plain"
+          echo "plain build: $SECONDS s"
+          mv "$stash" native/cua-driver/patches 2>/dev/null || true
+          if ls native/cua-driver/patches/*.patch >/dev/null 2>&1; then $build "$RUNNER_TEMP/libs/patched"; echo "patched build: $SECONDS s"; fi
+          EXTRA_PATCH_SCRIPT="$PWD/apps/desktop/bench/driver/profile/apply.pl" $build "$RUNNER_TEMP/libs/prof" || { echo "::warning::the timing build failed"; rm -rf "$RUNNER_TEMP/libs/prof"; }
+          echo "timing build: $SECONDS s"
+          ls -lR "$RUNNER_TEMP/libs"
+      - name: The newest npm version, for comparison
+        run: npm install --prefix "$RUNNER_TEMP/latest" --no-audit --no-fund @trycua/cua-driver@latest && echo "LATEST=$RUNNER_TEMP/latest/node_modules" >> "$GITHUB_ENV"
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q xvfb xfwm4 dbus-x11 at-spi2-core python3-gi gir1.2-gtk-3.0 libgtk-3-0
+      - name: Bench (Linux, on a virtual X11 desktop)
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        run: |
+          export DISPLAY=:99 XDG_SESSION_TYPE=x11 GTK_MODULES=gail:atk-bridge LIBS="$RUNNER_TEMP/libs"
+          Xvfb :99 -screen 0 1440x900x24 -nolisten tcp &
+          sleep 2
+          dbus-run-session -- bash -c 'xfwm4 --compositor=on & sleep 2; bash bench/driver/ci.sh'
+      - name: Bench
+        if: runner.os != 'Linux'
+        working-directory: apps/desktop
+        run: LIBS="$RUNNER_TEMP/libs" bash bench/driver/ci.sh
+      - if: always()
+        run: mkdir -p apps/desktop/bench/driver/results && cp "$RUNNER_TEMP/profile.jsonl" apps/desktop/bench/driver/results/ 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: driver-bench-${{ matrix.name }}
+          path: |
+            apps/desktop/bench/driver/results/
+            ${{ runner.temp }}/libs/
+          if-no-files-found: warn

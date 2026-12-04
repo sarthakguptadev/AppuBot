@@ -135,6 +135,28 @@ jobs:
             if [ "$try" -lt 3 ]; then echo "build failed (try $try): again in 40 s"; sleep 40; fi
           done
           exit 1
+      # the Cua driver's library built from source (native/cua-driver: the npm package's commit and Rust, with the
+      # patches in native/cua-driver/patches) goes into the app in place of the npm package's (scripts/cua-driver.mjs);
+      # should the build fail, the app ships the npm package's library. Windows has no build from source.
+      - if: runner.os != 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: |
+            native/cua-driver/.build/cargo
+            native/cua-driver/.build/rustup
+            native/cua-driver/.build/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cua-driver-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/cua-driver/*.sh', 'native/cua-driver/patches/**') }}
+          restore-keys: cua-driver-${{ runner.os }}-${{ runner.arch }}-
+      - if: runner.os != 'Windows'
+        run: |
+          build=native/cua-driver/build.sh
+          if [ "$RUNNER_OS" = Linux ]; then build=native/cua-driver/build-linux.sh; fi
+          if ! $build; then
+            echo "::warning::The Cua driver didn't build from source: this build ships the npm package's library"
+            rm -rf native/cua-driver/.build/out
+          fi
       # electron-builder's own fpm is an x86-64 binary
       - if: runner.os == 'Linux' && runner.arch == 'ARM64'
         run: |

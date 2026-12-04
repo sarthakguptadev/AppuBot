@@ -36,6 +36,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Scrolls and clicks that land where they should',
         description: 'On Linux desktops and AppuBot Cloud computers, a long scroll now arrives whole instead of stopping short. A click on something by its name finds it when the browser was behind another window, and a click right after a look no longer goes to a window you brought forward in between.',
       },
+      {
+        id: 'computer-use-faster-looks',
+        title: 'Bots read your windows faster on Mac and Linux',
+        description: 'Before a bot clicks in an app it reads the window: its buttons, fields and text. That read now takes a half to a third of the time on macOS and Linux, so every step that starts with a look is quicker.',
+      },
     ],
   },
   {
