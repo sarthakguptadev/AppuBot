@@ -677,6 +677,13 @@ export default {
   'main.macLink.maxLinks': 'Paling banyak {count} komputer bisa ditautkan. Hapus satu dulu.',
   'main.macLink.connectFailed': 'AppuBot Connect tidak bisa dimulai di komputer ini, jadi komputer AppuBot Anda tidak bisa menjangkaunya. Periksa Pengaturan › Perangkat.',
   'main.cloudExport.failed': 'Gagal membuat ekspor: {error}',
+  'main.backup.folder': 'Pilih jalur folder lengkap.',
+  'main.backup.cantRestore': 'Komputer ini belum bisa memulihkan cadangan.',
+  'main.backup.failed': 'Pencadangan gagal: {error}',
+  'main.backup.damaged': 'Cadangan ini rusak.',
+  'main.backup.notBackup': 'Ini bukan cadangan AppuBot.',
+  'main.backup.wrongPassword': 'Kata sandi salah.',
+  'main.backup.noPassword': 'Setel kata sandi cadangan dulu.',
   'main.cloudPages.tooBig': 'Halaman itu terlalu besar untuk disimpan.',
   // moving a bot to another computer
   'main.botBundle.notYours': 'Hanya pemilik bot ini (atau admin) yang bisa memindahkannya.',

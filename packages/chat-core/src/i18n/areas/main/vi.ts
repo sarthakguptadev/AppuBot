@@ -677,6 +677,13 @@ export default {
   'main.macLink.maxLinks': 'Chỉ có thể liên kết tối đa {count} máy tính. Hãy xóa một máy trước.',
   'main.macLink.connectFailed': 'AppuBot Connect không khởi động được trên máy tính này, nên máy tính AppuBot của bạn không thể truy cập nó. Hãy kiểm tra Cài đặt › Thiết bị.',
   'main.cloudExport.failed': 'Tạo bản xuất thất bại: {error}',
+  'main.backup.folder': 'Chọn đường dẫn thư mục đầy đủ.',
+  'main.backup.cantRestore': 'Máy tính này chưa thể khôi phục bản sao lưu.',
+  'main.backup.failed': 'Sao lưu thất bại: {error}',
+  'main.backup.damaged': 'Bản sao lưu này bị hỏng.',
+  'main.backup.notBackup': 'Đây không phải bản sao lưu AppuBot.',
+  'main.backup.wrongPassword': 'Sai mật khẩu.',
+  'main.backup.noPassword': 'Hãy đặt mật khẩu sao lưu trước.',
   'main.cloudPages.tooBig': 'Trang đó quá lớn để lưu giữ.',
   // moving a bot to another computer
   'main.botBundle.notYours': 'Chỉ chủ của bot này (hoặc quản trị viên) mới có thể chuyển nó.',

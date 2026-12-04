@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': '每次更新带来的内容，最新的在前。',
   'settings.page.storage': '存储',
   'settings.page.storage.desc': 'AppuBot 在{thisMachine}上保留的内容及保留时长。',
+  'settings.page.backups.desc': '{thisMachine}上的所有内容，用密码加密。',
+  'settings.page.backups': '备份',
   'general.language': '语言',
   'general.language.title': '界面语言',
   'general.language.desc': 'AppuBot 菜单、设置和按钮所用的语言。“自动”跟随{machine}的语言。',

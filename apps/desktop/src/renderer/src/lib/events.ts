@@ -4,6 +4,7 @@ import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
+import { remember } from './remembered';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
 
@@ -368,6 +369,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'liveCall.event':
       for (const fn of liveCallListeners) fn(payload as P<'liveCall.event'>);
+      return;
+    case 'backup.status':
+      remember('backup', payload);
       return;
     case 'notification': {
       const n = payload as P<'notification'>;

@@ -677,6 +677,13 @@ export default {
   'main.macLink.maxLinks': 'ลิงก์คอมพิวเตอร์ได้สูงสุด {count} เครื่อง ลบออกหนึ่งเครื่องก่อน',
   'main.macLink.connectFailed': 'AppuBot Connect เริ่มบนคอมพิวเตอร์เครื่องนี้ไม่ได้ คอมพิวเตอร์ AppuBot ของคุณจึงเข้าถึงเครื่องนี้ไม่ได้ ตรวจสอบ การตั้งค่า › อุปกรณ์',
   'main.cloudExport.failed': 'สร้างไฟล์ส่งออกไม่สำเร็จ: {error}',
+  'main.backup.folder': 'เลือกพาธโฟลเดอร์แบบเต็ม',
+  'main.backup.cantRestore': 'คอมพิวเตอร์เครื่องนี้ยังกู้คืนข้อมูลสำรองไม่ได้',
+  'main.backup.failed': 'สำรองข้อมูลไม่สำเร็จ: {error}',
+  'main.backup.damaged': 'ข้อมูลสำรองนี้เสียหาย',
+  'main.backup.notBackup': 'นี่ไม่ใช่ข้อมูลสำรองของ AppuBot',
+  'main.backup.wrongPassword': 'รหัสผ่านไม่ถูกต้อง',
+  'main.backup.noPassword': 'ตั้งรหัสผ่านสำรองข้อมูลก่อน',
   'main.cloudPages.tooBig': 'หน้านั้นใหญ่เกินกว่าจะเก็บไว้ได้',
   // moving a bot to another computer
   'main.botBundle.notYours': 'เฉพาะเจ้าของบอทนี้ (หรือผู้ดูแลระบบ) เท่านั้นที่ย้ายได้',

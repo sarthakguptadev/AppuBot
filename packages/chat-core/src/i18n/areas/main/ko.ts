@@ -677,6 +677,13 @@ export default {
   'main.macLink.maxLinks': '최대 {count}대의 컴퓨터만 연결할 수 있습니다. 먼저 하나를 제거하세요.',
   'main.macLink.connectFailed': '이 컴퓨터에서 AppuBot Connect를 시작할 수 없어 AppuBot 컴퓨터가 접근할 방법이 없습니다. 설정 › 기기를 확인하세요.',
   'main.cloudExport.failed': '내보내기를 만들지 못했습니다: {error}',
+  'main.backup.folder': '전체 폴더 경로를 입력하세요.',
+  'main.backup.cantRestore': '이 컴퓨터는 아직 백업을 복원할 수 없습니다.',
+  'main.backup.failed': '백업 실패: {error}',
+  'main.backup.damaged': '이 백업이 손상되었습니다.',
+  'main.backup.notBackup': 'AppuBot 백업이 아닙니다.',
+  'main.backup.wrongPassword': '비밀번호가 틀렸습니다.',
+  'main.backup.noPassword': '먼저 백업 비밀번호를 설정하세요.',
   'main.cloudPages.tooBig': '그 페이지는 너무 커서 저장할 수 없습니다.',
   // moving a bot to another computer
   'main.botBundle.notYours': '봇의 주인(또는 관리자)만 이 봇을 옮길 수 있습니다.',

@@ -41,5 +41,7 @@ export const SettingsInfo = lucide('SettingsInfo', circle(12, 12, 10), 'M12 16v-
 export const SettingsDrive = lucide('SettingsDrive', 'M22 12H2', 'M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z', 'M6 16h.01', 'M10 16h.01');
 export const SettingsSparkles = lucide('SettingsSparkles', 'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4', 'M4 17v2', 'M5 18H3');
 export const SettingsCode = lucide('SettingsCode', 'M16 18l6-6-6-6', 'M8 6l-6 6 6 6');
+/** a clock turned back: Backups */
+export const SettingsHistory = lucide('SettingsHistory', 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5', 'M12 7v5l4 2');
 export const SettingsSearch = lucide('SettingsSearch', circle(11, 11, 8), 'M21 21l-4.3-4.3');
 export const SettingsX = lucide('SettingsX', 'M18 6L6 18', 'M6 6l12 12');

@@ -61,6 +61,7 @@ import type { MacFilesService } from './services/macFiles';
 import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
+import type { BackupService } from './services/backup';
 import type { BotBundleService } from './services/botBundle';
 import type { CloudAccountService } from './services/cloudAccount';
 import type { LoginsService, LoginScope } from './services/logins';
@@ -260,6 +261,11 @@ export interface CoreDeps {
   /** the main window is out of sight (menu bar only): the relaunch after an update stays that way */
   windowHidden?: () => boolean;
   /**
+   * Stops AppuBot as on a quit and starts it again (a restored backup is put in place as it starts). Absent: this
+   * computer can't restore one.
+   */
+  relaunch?: () => void;
+  /**
    * How long since the user last touched the keyboard or mouse, in ms (Electron's powerMonitor: whole seconds). Background
    * computer use waits for a pause with it where the native helper can't say (Windows, Linux, an older helper).
    */
@@ -410,6 +416,8 @@ export interface Services {
   cloudExport: CloudExportService;
   /** one bot packed for another computer, and unpacked from one (`bots.export` / `bots.import`) */
   botBundle: BotBundleService;
+  /** backups of everything on this computer, sealed with a password, and restoring one (Settings › Backups) */
+  backup: BackupService;
   /** git's name and email and the GitHub sign-in, carried between the person's computers (`services/github.ts`) */
   github: GitHubService;
   /** this computer's folders lent to the bots on another of the person's computers (`services/macLink.ts`) */

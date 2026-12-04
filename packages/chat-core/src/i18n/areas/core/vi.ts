@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'Mỗi bản cập nhật mang đến gì, mới nhất trước.',
   'settings.page.storage': 'Lưu trữ',
   'settings.page.storage.desc': 'AppuBot giữ gì trên {thisMachine}, và trong bao lâu.',
+  'settings.page.backups.desc': 'Mọi thứ trên {thisMachine}, được khóa bằng mật khẩu.',
+  'settings.page.backups': 'Sao lưu',
   'general.language': 'Ngôn ngữ',
   'general.language.title': 'Ngôn ngữ giao diện',
   'general.language.desc': 'Ngôn ngữ của menu, cài đặt và nút bấm trong AppuBot. Tự động theo ngôn ngữ của {machine}.',

@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'Her güncellemenin getirdikleri, en yenisi önce.',
   'settings.page.storage': 'Depolama',
   'settings.page.storage.desc': 'AppuBot’un {thisMachine} üzerinde neleri ne kadar süre tuttuğu.',
+  'settings.page.backups.desc': '{thisMachine} üzerindeki her şey, parolayla korunur.',
+  'settings.page.backups': 'Yedekler',
   'general.language': 'Dil',
   'general.language.title': 'Arayüz dili',
   'general.language.desc': 'AppuBot’un menülerinin, ayarlarının ve düğmelerinin yazıldığı dil. Otomatik, {machine}’inizin dilini izler.',

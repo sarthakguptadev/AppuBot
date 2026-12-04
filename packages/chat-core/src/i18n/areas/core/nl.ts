@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'Wat elke update bracht, nieuwste eerst.',
   'settings.page.storage': 'Opslag',
   'settings.page.storage.desc': 'Wat AppuBot op {thisMachine} bewaart, en hoe lang.',
+  'settings.page.backups.desc': 'Alles op {thisMachine}, beveiligd met een wachtwoord.',
+  'settings.page.backups': 'Back-ups',
   'general.language': 'Taal',
   'general.language.title': 'Taal van de interface',
   'general.language.desc': 'De taal van de menu’s, instellingen en knoppen van AppuBot. Automatisch volgt de taal van je {machine}.',

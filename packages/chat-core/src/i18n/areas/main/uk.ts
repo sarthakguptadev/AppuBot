@@ -695,6 +695,13 @@ export default {
   'main.macLink.maxLinks': 'Максимум пов’язаних комп’ютерів: {count}. Спершу видаліть один.',
   'main.macLink.connectFailed': 'AppuBot Connect не запустився на цьому комп’ютері, тому ваш комп’ютер AppuBot не може до нього дістатися. Перевірте Налаштування › Пристрої.',
   'main.cloudExport.failed': 'Не вдалося створити експорт: {error}',
+  'main.backup.folder': 'Вкажіть повний шлях до теки.',
+  'main.backup.cantRestore': 'Цей комп’ютер ще не може відновлювати копії.',
+  'main.backup.failed': 'Не вдалося створити копію: {error}',
+  'main.backup.damaged': 'Ця копія пошкоджена.',
+  'main.backup.notBackup': 'Це не резервна копія AppuBot.',
+  'main.backup.wrongPassword': 'Хибний пароль.',
+  'main.backup.noPassword': 'Спершу задайте пароль копії.',
   'main.cloudPages.tooBig': 'Сторінка завелика, щоб її зберегти.',
   // moving a bot to another computer
   'main.botBundle.notYours': 'Перенести бота може лише його власник (або адміністратор).',

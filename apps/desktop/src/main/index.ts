@@ -249,6 +249,8 @@ async function main(): Promise<void> {
       }
     },
     nativeNotify: (title, body, onClick) => showNotification(title, body, onClick),
+    // a restored backup is put in place as AppuBot starts again
+    relaunch: () => { markQuitting(); app.relaunch(); app.quit(); },
     notificationAccess: () => notificationAccess(BUNDLE_ID, log),
     requestNotifications: () => requestNotifications(BUNDLE_ID, log),
     // only the real app registers itself to open at login (never dev builds or test instances)

@@ -677,6 +677,13 @@ export default {
   'main.macLink.maxLinks': '最多可关联 {count} 台电脑。请先移除一台。',
   'main.macLink.connectFailed': 'AppuBot Connect 无法在这台电脑上启动，因此你的 AppuBot 电脑无法访问它。请检查“设置 › 设备”。',
   'main.cloudExport.failed': '导出失败：{error}',
+  'main.backup.folder': '请选择完整的文件夹路径。',
+  'main.backup.cantRestore': '这台电脑暂时无法恢复备份。',
+  'main.backup.failed': '备份失败：{error}',
+  'main.backup.damaged': '此备份已损坏。',
+  'main.backup.notBackup': '这不是 AppuBot 备份。',
+  'main.backup.wrongPassword': '密码错误。',
+  'main.backup.noPassword': '请先设置备份密码。',
   'main.cloudPages.tooBig': '该页面太大，无法保存。',
   // moving a bot to another computer
   'main.botBundle.notYours': '只有机器人的主人（或管理员）可以移动它。',

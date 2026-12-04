@@ -683,6 +683,13 @@ export default {
   'main.macLink.maxLinks': 'En fazla {count} bilgisayar bağlanabilir. Önce birini kaldırın.',
   'main.macLink.connectFailed': 'AppuBot Connect bu bilgisayarda başlatılamadı, bu yüzden AppuBot bilgisayarınızın buraya ulaşma yolu yok. Ayarlar › Cihazlar’ı kontrol edin.',
   'main.cloudExport.failed': 'Dışa aktarma oluşturulamadı: {error}',
+  'main.backup.folder': 'Tam bir klasör yolu seçin.',
+  'main.backup.cantRestore': 'Bu bilgisayar henüz yedek geri yükleyemiyor.',
+  'main.backup.failed': 'Yedekleme başarısız: {error}',
+  'main.backup.damaged': 'Bu yedek hasarlı.',
+  'main.backup.notBackup': 'Bu bir AppuBot yedeği değil.',
+  'main.backup.wrongPassword': 'Yanlış parola.',
+  'main.backup.noPassword': 'Önce bir yedek parolası ayarlayın.',
   'main.cloudPages.tooBig': 'Bu sayfa saklanamayacak kadar büyük.',
   // moving a bot to another computer
   'main.botBundle.notYours': 'Bu botu yalnızca sahibi (veya bir yönetici) taşıyabilir.',

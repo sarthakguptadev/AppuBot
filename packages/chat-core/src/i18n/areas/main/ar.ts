@@ -707,6 +707,13 @@ export default {
   'main.macLink.maxLinks': 'الحد الأقصى لأجهزة الكمبيوتر المرتبطة: {count}. أزل واحدًا أولًا.',
   'main.macLink.connectFailed': 'تعذّر تشغيل AppuBot Connect على هذا الكمبيوتر، لذا لا يستطيع كمبيوتر AppuBot الخاص بك الوصول إليه. تحقّق من الإعدادات › الأجهزة.',
   'main.cloudExport.failed': 'فشل إنشاء التصدير: {error}',
+  'main.backup.folder': 'اختر مسار مجلد كاملًا.',
+  'main.backup.cantRestore': 'لا يمكن لهذا الكمبيوتر استعادة النسخ الاحتياطية بعد.',
+  'main.backup.failed': 'فشل النسخ الاحتياطي: {error}',
+  'main.backup.damaged': 'هذه النسخة الاحتياطية تالفة.',
+  'main.backup.notBackup': 'هذا ليس نسخة احتياطية من AppuBot.',
+  'main.backup.wrongPassword': 'كلمة المرور خاطئة.',
+  'main.backup.noPassword': 'عيّن كلمة مرور للنسخ الاحتياطي أولًا.',
   'main.cloudPages.tooBig': 'هذه الصفحة أكبر من أن تُحفظ.',
   // moving a bot to another computer
   'main.botBundle.notYours': 'لا ينقل هذا الروبوت إلا صاحبه (أو مسؤول).',

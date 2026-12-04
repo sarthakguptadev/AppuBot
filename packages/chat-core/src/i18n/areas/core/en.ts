@@ -106,6 +106,8 @@ export const en = {
   'settings.page.whats-new.desc': 'What each update brought, newest first.',
   'settings.page.storage': 'Storage',
   'settings.page.storage.desc': 'What AppuBot keeps on {thisMachine}, and for how long.',
+  'settings.page.backups': 'Backups',
+  'settings.page.backups.desc': 'Everything on {thisMachine}, sealed with a password.',
 
   // Settings › General
   'general.language': 'Language',

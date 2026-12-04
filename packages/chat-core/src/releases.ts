@@ -146,6 +146,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Logins from 1Password and Bitwarden',
         description: 'Connect 1Password or Bitwarden in Settings › Vault, then pick which of their vaults each bot may use in its Details. Bots sign in with those logins and their one-time codes, typed by AppuBot, so they never see the password.',
       },
+      {
+        id: 'backups',
+        title: 'Backups of everything, sealed with your password',
+        description: 'Settings › Backups saves your bots, chats, memory, skills, routines, settings and Vault in one file locked with a password you choose, now or every day or week, and keeps the newest few. Restore one on this computer or another, your cloud computer included.',
+      },
     ],
   },
   {

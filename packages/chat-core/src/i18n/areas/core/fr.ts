@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'Ce que chaque mise à jour a apporté, la plus récente en premier.',
   'settings.page.storage': 'Stockage',
   'settings.page.storage.desc': 'Ce qu’AppuBot garde sur {thisMachine}, et pour combien de temps.',
+  'settings.page.backups.desc': 'Tout ce qui est sur {thisMachine}, protégé par un mot de passe.',
+  'settings.page.backups': 'Sauvegardes',
   'general.language': 'Langue',
   'general.language.title': 'Langue de l’interface',
   'general.language.desc': 'La langue des menus, réglages et boutons d’AppuBot. Automatique suit la langue de votre {machine}.',

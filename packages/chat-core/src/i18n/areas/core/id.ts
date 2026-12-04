@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'Apa yang dibawa setiap pembaruan, terbaru lebih dulu.',
   'settings.page.storage': 'Penyimpanan',
   'settings.page.storage.desc': 'Apa yang disimpan AppuBot di {thisMachine}, dan berapa lama.',
+  'settings.page.backups.desc': 'Semua di {thisMachine}, diamankan dengan kata sandi.',
+  'settings.page.backups': 'Cadangan',
   'general.language': 'Bahasa',
   'general.language.title': 'Bahasa antarmuka',
   'general.language.desc': 'Bahasa menu, pengaturan, dan tombol AppuBot. Otomatis mengikuti bahasa {machine} Anda.',

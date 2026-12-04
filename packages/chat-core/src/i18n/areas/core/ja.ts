@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': '各アップデートの内容を、新しい順に。',
   'settings.page.storage': 'ストレージ',
   'settings.page.storage.desc': 'AppuBotが{thisMachine}に保存するものと、その保存期間。',
+  'settings.page.backups.desc': '{thisMachine}のすべてを、パスワードで保護します。',
+  'settings.page.backups': 'バックアップ',
   'general.language': '言語',
   'general.language.title': '表示言語',
   'general.language.desc': 'AppuBotのメニュー、設定、ボタンの言語。「自動」は{machine}の言語に従います。',

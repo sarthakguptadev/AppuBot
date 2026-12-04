@@ -683,6 +683,13 @@ export default {
   'main.macLink.maxLinks': 'সর্বোচ্চ {count}টি কম্পিউটার লিংক করা যায়। আগে একটি সরান।',
   'main.macLink.connectFailed': 'এই কম্পিউটারে AppuBot Connect চালু হতে পারেনি, তাই আপনার AppuBot কম্পিউটার এতে পৌঁছাতে পারছে না। সেটিংস › ডিভাইস দেখুন।',
   'main.cloudExport.failed': 'এক্সপোর্ট তৈরি ব্যর্থ হয়েছে: {error}',
+  'main.backup.folder': 'পূর্ণ ফোল্ডার পাথ দিন।',
+  'main.backup.cantRestore': 'এই কম্পিউটার এখনো ব্যাকআপ পুনরুদ্ধার করতে পারে না।',
+  'main.backup.failed': 'ব্যাকআপ ব্যর্থ: {error}',
+  'main.backup.damaged': 'এই ব্যাকআপ ক্ষতিগ্রস্ত।',
+  'main.backup.notBackup': 'এটি AppuBot-এর ব্যাকআপ নয়।',
+  'main.backup.wrongPassword': 'পাসওয়ার্ড ভুল।',
+  'main.backup.noPassword': 'আগে একটি ব্যাকআপ পাসওয়ার্ড সেট করুন।',
   'main.cloudPages.tooBig': 'পেজটি রাখার জন্য অনেক বড়।',
   // moving a bot to another computer
   'main.botBundle.notYours': 'শুধু যার বট (বা একজন অ্যাডমিন) এটি সরাতে পারেন।',

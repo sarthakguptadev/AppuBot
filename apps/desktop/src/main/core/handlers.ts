@@ -131,6 +131,10 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // a phone can't switch off or replace the tunnel it may be talking through
       if (method === 'connect.set' || method === 'connect.reset') deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
+      // a backup holds every person's work on a team's computer: its owner's call; a file or folder of the computer
+      // itself is named from its own window only
+      if (method.startsWith('backup.') && cx.member) deny();
+      if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
       return;
     }
   }
@@ -585,6 +589,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'usage.summary': (p) => s.usage.summary(p.range, p.scope),
     'storage.summary': () => s.storage.summary(),
     'storage.clean': () => s.storage.clean(),
+
+    'backup.status': () => s.backup.status(),
+    'backup.configure': (p) => s.backup.configure(p),
+    'backup.run': () => s.backup.run(),
+    'backup.delete': (p) => s.backup.delete(p.id),
+    'backup.download': (p) => s.backup.download(p.id),
+    'backup.restore': (p) => s.backup.restore(p),
 
     // the first switch-on asks for the Mac's password, so only the Mac itself can do that part
     'power.setLidClosed': (p, cx) => s.power.setLidClosed(p.on, { forgetRule: p.forgetRule, onMac: cx.role === 'owner' }),

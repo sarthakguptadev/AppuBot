@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'ما جلبه كل تحديث، الأحدث أولًا.',
   'settings.page.storage': 'التخزين',
   'settings.page.storage.desc': 'ما يحتفظ به AppuBot على {thisMachine}، ولكم من الوقت.',
+  'settings.page.backups.desc': 'كل ما على {thisMachine}، مؤمَّن بكلمة مرور.',
+  'settings.page.backups': 'النسخ الاحتياطية',
   'general.language': 'اللغة',
   'general.language.title': 'لغة الواجهة',
   'general.language.desc': 'اللغة التي تُكتب بها قوائم AppuBot وإعداداته وأزراره. «تلقائي» يتبع لغة {machine}.',

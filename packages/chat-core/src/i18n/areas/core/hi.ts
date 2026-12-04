@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': 'हर अपडेट क्या लाया, सबसे नया पहले।',
   'settings.page.storage': 'स्टोरेज',
   'settings.page.storage.desc': 'AppuBot {thisMachine} पर क्या रखता है, और कितने समय तक।',
+  'settings.page.backups.desc': '{thisMachine} की हर चीज़, पासवर्ड से सुरक्षित।',
+  'settings.page.backups': 'बैकअप',
   'general.language': 'भाषा',
   'general.language.title': 'इंटरफ़ेस की भाषा',
   'general.language.desc': 'AppuBot के मेनू, सेटिंग्स और बटन किस भाषा में हों। स्वचालित आपके {machine} की भाषा अपनाता है।',

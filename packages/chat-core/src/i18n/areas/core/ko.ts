@@ -93,6 +93,8 @@ export default {
   'settings.page.whats-new.desc': '각 업데이트의 내용, 최신 순.',
   'settings.page.storage': '저장 공간',
   'settings.page.storage.desc': 'AppuBot이 {thisMachine}에 보관하는 것과 보관 기간.',
+  'settings.page.backups.desc': '{thisMachine}의 모든 것을 비밀번호로 보호합니다.',
+  'settings.page.backups': '백업',
   'general.language': '언어',
   'general.language.title': '인터페이스 언어',
   'general.language.desc': 'AppuBot의 메뉴, 설정, 버튼에 쓰는 언어. 자동은 {machine}의 언어를 따릅니다.',

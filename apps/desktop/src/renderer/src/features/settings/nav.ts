@@ -1,6 +1,6 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
-  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
+  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsHistory, SettingsInfo,
   SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
@@ -90,6 +90,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('about', SettingsInfo),
   page('whats-new', SettingsSparkles),
   page('storage', SettingsDrive),
+  page('backups', SettingsHistory),
 ];
 
 export function settingsPage(id: SettingsSection): SettingsPage {
@@ -128,6 +129,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   ...(SHOW_COMPUTER_SETTINGS ? [row('computer', 'computer')] : []),
   row('computer', 'permissions'),
   row('computer', 'storage'),
+  row('computer', 'backups'),
   // the app itself
   row('app', 'appearance'),
   row('app', 'about'),
@@ -241,6 +243,9 @@ export let API_KEYS_TITLE = '';
 export let API_MCP_TITLE = '';
 /** where the API and the MCP mode are written up */
 export const API_DOCS_URL = 'https://github.com/sarthakguptadev/AppuBot/blob/main/docs/api.md';
+/** Settings › Backups' groups */
+export let BACKUPS_TITLE = '';
+export let BACKUPS_SAVED_TITLE = '';
 
 function readTitles(): void {
   VAULT_TITLE = t('prefs.title.vault.saved');
@@ -291,6 +296,8 @@ function readTitles(): void {
   KEEP_LOGS_TITLE = t('prefs.title.storage.keepLogs');
   API_KEYS_TITLE = t('prefs.api.bots');
   API_MCP_TITLE = t('prefs.api.mcp');
+  BACKUPS_TITLE = t('settings.page.backups');
+  BACKUPS_SAVED_TITLE = t('prefs.backup.saved');
 }
 readTitles();
 onLocaleChange(readTitles);
@@ -410,5 +417,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('storage', () => STORAGE_TITLE, 'prefs.kw.storage'),
   entry('storage', () => KEEP_FILES_TITLE, 'prefs.kw.keepFiles'),
   entry('storage', () => KEEP_LOGS_TITLE, 'prefs.kw.keepLogs'),
+  entry('backups', () => BACKUPS_TITLE, 'prefs.kw.backups'),
+  entry('backups', () => BACKUPS_SAVED_TITLE, 'prefs.kw.backupsSaved'),
   entry('voice', () => VOICE_STORAGE_TITLE, 'prefs.kw.voiceStorage'),
 ];

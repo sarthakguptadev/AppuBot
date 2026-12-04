@@ -684,6 +684,13 @@ export const en = {
   'main.macLink.maxLinks': 'At most {count} computers can be linked. Remove one first.',
   'main.macLink.connectFailed': 'AppuBot Connect couldn’t start on this computer, so your AppuBot computer has no way to reach it. Check Settings › Devices.',
   'main.cloudExport.failed': 'Making the export failed: {error}',
+  'main.backup.noPassword': 'Set a backup password first.',
+  'main.backup.wrongPassword': 'Wrong password.',
+  'main.backup.notBackup': 'This isn’t an AppuBot backup.',
+  'main.backup.damaged': 'This backup is damaged.',
+  'main.backup.failed': 'Backup failed: {error}',
+  'main.backup.cantRestore': 'This computer can’t restore backups yet.',
+  'main.backup.folder': 'Choose a full folder path.',
   'main.cloudPages.tooBig': 'That page is too big to keep.',
   // moving a bot to another computer
   'main.botBundle.notYours': 'Only the person whose bot this is (or an admin) can move it.',
