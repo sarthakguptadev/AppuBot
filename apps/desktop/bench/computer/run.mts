@@ -374,7 +374,7 @@ async function main(): Promise<void> {
     token: core.ctx.auth.issueAgentToken({ threadId: THREAD, botId: 'bot_bench' }), threadId: THREAD,
     log: verbose ? (line) => console.log(`    bridge: ${line}`) : undefined,
   }) : null;
-  const instructions = MODEL ? renderAgentInstructions({ id: 'bot_bench', name: 'Bench', job: 'Work in the apps on this computer', workspace: join(root, 'bots', 'bench'), computerUse: true } as Parameters<typeof renderAgentInstructions>[0]) : '';
+  const instructions = MODEL ? renderAgentInstructions({ id: 'bot_bench', name: 'Bench', job: 'Work in the apps on this computer', instructions: '', workspace: join(root, 'bots', 'bench'), computerUse: true } as Parameters<typeof renderAgentInstructions>[0]) : '';
   if (bridge) console.log(`model ${MODEL}: ${bridge.tools.length} computer tools from the bridge, instructions of ${instructions.length} chars`);
   const wantTasks = !ONLY.length || ONLY.includes('tasks');
   /** rows of single steps are wanted too (not only whole tasks) */
