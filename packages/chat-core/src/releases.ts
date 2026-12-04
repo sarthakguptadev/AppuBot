@@ -166,6 +166,21 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Cloud bots can use your own computer',
         description: 'Bots on your cloud computer can run commands, look at the screen, open apps and links, and work in apps on your Mac, Windows or Linux computer. Pick each bot’s level in Settings › Transfer: off, ask first, or full. A bar shows while a bot is at work, and Stop ends it at once.',
       },
+      {
+        id: 'computer-use-rows-further-down',
+        title: 'Rows further down a list, in one go',
+        description: 'A bot that clicks a row by its name now scrolls to it by itself when the row is further down the list, instead of failing first and looking again. Finding a row in a long list also reads the window fewer times on the way.',
+      },
+      {
+        id: 'computer-use-windows-steps',
+        title: 'Quicker steps on Windows',
+        description: 'On Windows, a bot\'s clicks, keys and scrolls are quicker: checking which window is in front no longer asks every open app.',
+      },
+      {
+        id: 'computer-use-right-place',
+        title: 'Typing and clicks that go where they should',
+        description: 'On Linux, typing after a click on another field no longer goes back into the field the bot typed into by name. A click by name no longer goes by an old look of a list that has since been scrolled, on a Mac it no longer lands on the window\'s corner when the row is out of sight, and select-all inside a run of steps no longer types the letter "a".',
+      },
     ],
   },
   {
