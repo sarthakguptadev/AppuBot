@@ -157,7 +157,11 @@ export function isWeb(g: WindowGeometry | undefined, px?: { x: number; y: number
 }
 
 /** Is this element on the window's picture (not a closed menu's item, which has no place on screen)? */
-const inPicture = (g: WindowGeometry, px: { x: number; y: number }) => px.x >= 0 && px.y >= 0 && px.x <= g.shotWidth && px.y <= g.shotHeight;
+/**
+ * On the window's picture, inside its edge: an app lists a row that is out of sight where its list or window ends
+ * (macOS puts it on the picture's corner), and an element with no place at the origin. Neither can be pointed at.
+ */
+const inPicture = (g: WindowGeometry, px: { x: number; y: number }) => px.x > 0.5 && px.y > 0.5 && px.x < g.shotWidth - 0.5 && px.y < g.shotHeight - 0.5;
 const norm = (s: string) => s.replace(/[\u200e\u200f]/g, '').trim().toLowerCase();
 
 /**

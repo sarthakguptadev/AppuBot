@@ -470,6 +470,16 @@ describe('scrolling until a row shows', () => {
     const one = await core.services.computer.act({ type: 'click', ...at, label: 'Row 120' }, chat, 'none');
     expect(one).toMatchObject({ ok: true });
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    // an app that lists a row out of sight on the edge of its picture: the row is not there to click, it is scrolled to
+    win.els = rows();
+    win.onlyShown = false;
+    win.clipped = true;
+    await look();
+    acted.length = 0;
+    const edge = await core.services.computer.act({ type: 'click', ...at, label: 'Row 150' }, chat, 'none');
+    expect(edge).toMatchObject({ ok: true, text: expect.stringContaining('Scrolled until "Row 150" showed.') });
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
+    win.clipped = false;
     // nothing says a label that isn't there is further along: no scroll goes out for it
     acted.length = 0;
     const miss = await core.services.computer.act({ type: 'click', ...at, label: 'Export' }, chat, 'none');
