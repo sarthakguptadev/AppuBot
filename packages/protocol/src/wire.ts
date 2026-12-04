@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineTriggerInputSchema, RoutineHookKeySchema, ChannelSchema, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
 } from './entities';
@@ -689,8 +689,14 @@ export const Methods = {
 
   /* routines */
   'routines.list': { params: Empty, result: z.array(RoutineSchema) },
-  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
-  'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true })) }), result: RoutineSchema },
+  /** `trigger`: what starts it besides a schedule (`schedule` is then empty); a webhook's key comes from `routines.hookKey` */
+  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }).extend({ trigger: RoutineTriggerInputSchema.optional() }), result: RoutineSchema },
+  'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true, trigger: true })).extend({ trigger: RoutineTriggerInputSchema.optional() }) }), result: RoutineSchema },
+  /**
+   * A webhook's whole address and its key: once, the first time it is asked for; `rotate` makes a new key (the old
+   * address stops working) and shows that one. Asked again without `rotate`, it is refused (`already_shown`).
+   */
+  'routines.hookKey': { params: z.object({ id: Id, rotate: z.boolean().optional() }), result: RoutineHookKeySchema },
   'routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'routines.runNow': { params: z.object({ id: Id }), result: ThreadSchema },
 
@@ -900,7 +906,7 @@ export const Methods = {
    */
   'agent.routines.list': { params: z.object({ botId: Id.optional() }).default({}), result: z.array(RoutineSchema.extend({ when: z.string() })) },
   'agent.routines.create': {
-    params: RoutineSchema.pick({ name: true, prompt: true, schedule: true }).extend({ botId: Id.optional(), deliverTo: RoutineSchema.shape.deliverTo.optional(), enabled: z.boolean().optional() }),
+    params: RoutineSchema.pick({ name: true, prompt: true }).extend({ schedule: z.string().default(''), botId: Id.optional(), deliverTo: RoutineSchema.shape.deliverTo.optional(), enabled: z.boolean().optional(), trigger: RoutineTriggerInputSchema.optional() }),
     result: RoutineSchema.extend({ when: z.string() }),
   },
   'agent.routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.pick({ name: true, prompt: true, schedule: true, enabled: true, deliverTo: true })) }), result: RoutineSchema.extend({ when: z.string() }) },

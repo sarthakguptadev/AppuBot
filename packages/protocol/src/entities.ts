@@ -558,10 +558,13 @@ export const PartSchema = z.discriminatedUnion('type', [
   /**
    * A line from AppuBot. `memory`: a line older versions added to say what the bot saved to its memory on its own;
    * memory works quietly now, so the chats leave such lines out (chat-core `isMemoryNotice`) and the core takes them out.
+   * `routine`: the bot set up a routine that starts from a webhook or an app (`create_routine` with a trigger); the
+   * apps draw it as a card with Edit, Pause and Undo (`undone` once undone), older ones show the text.
    */
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'),
     memory: z.object({ changeId: Id, undone: z.boolean().optional() }).optional(),
+    routine: z.object({ id: Id, name: z.string(), undone: z.boolean().optional() }).optional(),
   }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
@@ -973,15 +976,65 @@ export const BotImportResultSchema = z.object({
 export type BotImportResult = z.infer<typeof BotImportResultSchema>;
 
 /* ---------- routines ---------- */
+/** One condition on an app event's field (chat-core `APP_EVENTS` names the fields); case is ignored. */
+export const RoutineFilterSchema = z.object({
+  field: z.string().min(1).max(40),
+  op: z.enum(['contains', 'is', 'not_contains', 'starts_with']).catch('contains'),
+  value: z.string().max(200),
+});
+export type RoutineFilter = z.infer<typeof RoutineFilterSchema>;
+
+/**
+ * What starts a routine besides its schedule (absent: the schedule, `schedule` its cron; with a trigger `schedule` is
+ * empty). `webhook`: a POST to its address (protocol hooks.ts); `url` is the address without its key, which only the
+ * computer keeps and shows once. `app`: something new in one of the connected apps (chat-core `APP_EVENTS`: `app`
+ * and `event` name it, `params` are its fields such as the repository), looked for every `everyMin` minutes, and
+ * only what passes every filter starts it. `error`: why the last look or the address failed, cleared when it works.
+ */
+export const RoutineTriggerSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('webhook'),
+    hookId: z.string().min(1),
+    url: z.string().optional(),
+    lastCalledAt: Timestamp.optional(),
+    error: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal('app'),
+    app: z.string().min(1),
+    event: z.string().min(1),
+    params: z.record(z.string(), z.string().max(300)).default({}),
+    filters: z.array(RoutineFilterSchema).max(10).default([]),
+    everyMin: z.number().int().min(1).max(1440).default(5),
+    lastCheckedAt: Timestamp.optional(),
+    error: z.string().optional(),
+  }),
+]);
+export type RoutineTrigger = z.infer<typeof RoutineTriggerSchema>;
+
+/** A trigger as the apps ask for it: the computer makes a webhook's id and key itself; `schedule` takes it back off. */
+export const RoutineTriggerInputSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('schedule') }),
+  z.object({ kind: z.literal('webhook') }),
+  RoutineTriggerSchema.options[1].omit({ lastCheckedAt: true, error: true }),
+]);
+export type RoutineTriggerInput = z.infer<typeof RoutineTriggerInputSchema>;
+
 export const RoutineSchema = z.object({
   id: Id, botId: Id, name: z.string(), prompt: z.string(),
-  schedule: z.string(),          // cron expression (5 or 6 fields)
+  schedule: z.string(),          // cron expression (5 or 6 fields); empty when `trigger` starts it
   enabled: z.boolean().default(true),
   deliverTo: z.enum(['thread', 'notify']).default('notify'),
   lastRunAt: Timestamp.optional(), nextRunAt: Timestamp.optional(), lastThreadId: Id.optional(),
+  /** a trigger from a newer app than this one reads as none */
+  trigger: RoutineTriggerSchema.optional().catch(undefined),
   createdAt: Timestamp, updatedAt: Timestamp,
 });
 export type Routine = z.infer<typeof RoutineSchema>;
+
+/** A webhook's whole address and key, shown once (`routines.hookKey`). */
+export const RoutineHookKeySchema = z.object({ url: z.string(), key: z.string() });
+export type RoutineHookKey = z.infer<typeof RoutineHookKeySchema>;
 
 /* ---------- channels (Telegram etc.) ---------- */
 /**

@@ -4,6 +4,7 @@ export * from './util';
 export * from './net';
 export * from './connect';
 export * from './connectTicket';
+export * from './hooks';
 export * from './signIn';
 export * from './channelCipher';
 export * from './claudeModels';

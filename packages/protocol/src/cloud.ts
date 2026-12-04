@@ -791,6 +791,8 @@ export const CloudHeartbeatResponseSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the included credit (§6.13): its status every minute, the token when the computer's `creditKey` isn't the current one */
   credit: CloudCreditSettingsSchema.optional(),
+  /** where the computer's webhooks are called (protocol hooks.ts: `https://account.appubot.com/hook/<computer id>`) */
+  hookBase: z.string().url().optional(),
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
 
