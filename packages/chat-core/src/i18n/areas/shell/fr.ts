@@ -78,7 +78,6 @@ export default {
   'nav.group.edit': 'Modifier le groupe',
   'nav.group.delete': 'Supprimer le groupe',
   'nav.botThreads': 'Fils de {name}',
-  'nav.botThreads.main': 'Principal',
   'nav.botThreads.more_one': 'Afficher {count} de plus',
   'nav.botThreads.more_other': 'Afficher {count} de plus',
   'nav.account.upgrade': 'Changer d’offre',

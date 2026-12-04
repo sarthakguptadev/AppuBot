@@ -78,7 +78,6 @@ export default {
   'nav.group.edit': 'Edit grup',
   'nav.group.delete': 'Hapus grup',
   'nav.botThreads': 'Percakapan {name}',
-  'nav.botThreads.main': 'Utama',
   'nav.botThreads.more_other': 'Tampilkan {count} lagi',
   'nav.account.upgrade': 'Tingkatkan paket',
   'nav.account.invite': 'Undang rekan tim',

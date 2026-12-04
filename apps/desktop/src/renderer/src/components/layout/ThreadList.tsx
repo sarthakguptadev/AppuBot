@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { botThreads, threadActiveAt, type Bot, type Thread } from '@appubot/protocol';
 import { threadTitle, timeAgo } from '@appubot/chat-core';
-import { MoreHorizontal, Pencil, SquarePen, Star, Trash2 } from '../ui/icons';
-import { Button, Icon, Menu, Spinner, cn } from '../ui';
+import { MoreHorizontal, Pencil, SquarePen, Trash2 } from '../ui/icons';
+import { Button, Menu, Spinner, cn } from '../ui';
 import { deleteThread, openThread, renameThread, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { upsertThreads, useStore } from '../../lib/store';
@@ -41,11 +41,10 @@ export function StatusMark({ mark }: { mark: ThreadMark }) {
 
 /**
  * A bot's threads, opening under its row: the latest activity first, each ending in where it stands (waiting on you,
- * working, unread) or else when it was last active; its main thread (`mainId`) says Main with a star instead. Then
- * "Show more" while there are more. The open thread always shows, however far down it is. Opening it brings the
+ * working, unread) or else when it was last active. Then "Show more" while there are more. The open thread always shows, however far down it is. Opening it brings the
  * bot's whole list in (the snapshot carries 200 threads in all).
  */
-export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefined }) {
+export function BotThreads({ bot }: { bot: Bot }) {
   const tr = useT();
   const reduced = !!useReducedMotion();
   const all = useStore((s) => s.threads);
@@ -87,7 +86,7 @@ export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefin
                 className="relative"
               >
                 <ThreadRow
-                  t={t} main={t.id === mainId}
+                  t={t}
                   state={{
                     onScreen: t.id === onScreenId,
                     unread: !!unread[t.id],
@@ -118,11 +117,10 @@ export function BotThreads({ bot, mainId }: { bot: Bot; mainId: string | undefin
 
 /**
  * A thread under its bot: opens on click; its actions under the pointer and on right-click; Rename edits the title in
- * place. Its end says Main, with a star, on the bot's main thread; on the others, where it stands, else when it was last
- * active.
+ * place. Its end says where it stands, else when it was last active.
  */
-function ThreadRow({ t, state, main, renaming, onRename, onRenamed }: {
-  t: Thread; state: RowState; main: boolean;
+function ThreadRow({ t, state, renaming, onRename, onRenamed }: {
+  t: Thread; state: RowState;
   renaming: boolean; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
@@ -183,8 +181,8 @@ function ThreadRow({ t, state, main, renaming, onRename, onRenamed }: {
         >
           {title}
         </span>
-        <span className={cn('flex shrink-0 items-center gap-1 text-note transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0', main ? (state.onScreen ? 'text-fg-2' : 'text-muted') : 'tabular-nums text-muted/80')}>
-          {main ? <><Icon icon={Star} size={12} className="[&_path]:fill-current" />{tr('nav.botThreads.main')}</> : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
+        <span className="flex shrink-0 items-center text-note tabular-nums text-muted/80 transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0">
+          {markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">

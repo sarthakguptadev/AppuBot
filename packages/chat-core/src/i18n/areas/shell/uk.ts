@@ -78,7 +78,6 @@ export default {
   'nav.group.edit': 'Змінити групу',
   'nav.group.delete': 'Видалити групу',
   'nav.botThreads': 'Розмови {name}',
-  'nav.botThreads.main': 'Основний',
   'nav.botThreads.more_one': 'Показати ще {count}',
   'nav.botThreads.more_few': 'Показати ще {count}',
   'nav.botThreads.more_many': 'Показати ще {count}',

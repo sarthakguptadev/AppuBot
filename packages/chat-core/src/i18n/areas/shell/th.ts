@@ -78,7 +78,6 @@ export default {
   'nav.group.edit': 'แก้ไขกลุ่ม',
   'nav.group.delete': 'ลบกลุ่ม',
   'nav.botThreads': 'บทสนทนาของ {name}',
-  'nav.botThreads.main': 'หลัก',
   'nav.botThreads.more_other': 'แสดงอีก {count} รายการ',
   'nav.account.upgrade': 'อัปเกรดแพ็กเกจ',
   'nav.account.invite': 'เชิญเพื่อนร่วมทีม',

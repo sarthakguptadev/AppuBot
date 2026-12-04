@@ -78,7 +78,6 @@ export default {
   'nav.group.edit': 'Sửa nhóm',
   'nav.group.delete': 'Xóa nhóm',
   'nav.botThreads': 'Cuộc trò chuyện của {name}',
-  'nav.botThreads.main': 'Chính',
   'nav.botThreads.more_other': 'Hiện thêm {count}',
   'nav.account.upgrade': 'Nâng cấp gói',
   'nav.account.invite': 'Mời đồng đội',
