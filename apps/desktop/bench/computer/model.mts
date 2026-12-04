@@ -62,7 +62,8 @@ export async function startBridge(o: { bridge: string; port: number; token: stri
   };
 }
 
-export interface ModelCall { tool: string; args: Record<string, unknown>; ok: boolean; ms: number }
+/** A tool call the model made: `text` is the start of what it got back in words. */
+export interface ModelCall { tool: string; args: Record<string, unknown>; ok: boolean; ms: number; text: string }
 export interface ModelRun {
   /** requests to the model: its turns */
   requests: number;
@@ -142,7 +143,7 @@ export async function play(o: {
       catch (e) { const text = `Error: ${e instanceof Error ? e.message : String(e)}`; back = { ok: false, text, content: [{ type: 'text', text }] }; }
       const ms = performance.now() - t1;
       run.toolMs += ms;
-      run.calls.push({ tool: use.name, args: use.input ?? {}, ok: back.ok, ms: Math.round(ms) });
+      run.calls.push({ tool: use.name, args: use.input ?? {}, ok: back.ok, ms: Math.round(ms), text: (back.text ?? '').slice(0, 1500) });
       results.push({
         type: 'tool_result', tool_use_id: use.id, ...(back.ok ? {} : { is_error: true }),
         // a failed call's result may only be text for the API: its picture is left out
