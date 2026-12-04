@@ -83,6 +83,8 @@ const win = {
   glide: 0,
   /** how far a line of scrolling moves the rows (0: nothing scrolls) */
   perLine: 15,
+  /** a list scrolled by whole pages this high, never by lines (Windows, through the list's own element); 0: by lines */
+  page: 0,
   shots: [] as number[],
   /** is the window on top, how often it was brought there, and what that sets off */
   front: true, raises: 0, onRaise: undefined as (() => void) | undefined,
@@ -113,13 +115,15 @@ const backend: ComputerBackend = {
     acted.push(a);
     if (a.type === 'scroll') {
       const d = parseDetail(a.detail);
-      const by = Number(d.amount ?? 5) * win.perLine * (d.direction === 'up' ? -1 : 1);
+      const pages = win.page ? Math.max(1, Math.round((Number(d.amount ?? 5) * win.perLine) / win.page)) : 0;
+      const by = (pages ? pages * win.page : Number(d.amount ?? 5) * win.perLine) * (d.direction === 'up' ? -1 : 1);
       const move = (part: number): void => {
         for (const e of win.els) if (e.row) e.y -= part;
         if (part) win.pic = `scrolled ${win.els.find((e) => e.row)?.y}`;
       };
       if (!win.glide) move(by);
       else for (let i = 0; i < 20; i++) setTimeout(() => move(by / 20), (i * win.glide) / 20);
+      if (pages) return { text: 'ok', lines: (pages * win.page) / win.perLine };
     }
     return { text: 'ok' };
   },
@@ -188,7 +192,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, page: 0, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined });
   acted.length = 0;
 });
 
@@ -448,7 +452,8 @@ describe('scrolling until a row shows', () => {
     expect(parseDetail(scrolls[0]!.detail).amount).toBe(3);
     expect(scrolls.every((a) => a.x === 300 && Number(parseDetail(a.detail).amount) <= 50)).toBe(true);
     expect(lines()).toBe(280);
-    expect(win.walks).toBe(4);
+    // the look, and a read after each turn (the first read is the look: the window is as it saw it)
+    expect(win.walks).toBe(3);
     // the row is in the middle of the picture now, and that is where the click went
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
   });
@@ -487,6 +492,31 @@ describe('scrolling until a row shows', () => {
     expect(acted).toEqual([]);
   });
 
+  it('reads the window first when it is no longer as the look before saw it', async () => {
+    win.els = rows();
+    await look();
+    win.pic = 'something else';
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    expect(win.walks).toBe(4);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+  });
+
+  it('goes the whole way in one more turn in a list that scrolls by whole pages (measured by the lines the pages came to)', async () => {
+    win.els = rows();
+    win.page = 292;
+    await look();
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    expect(r.text).toContain('"Row 150" shows now.');
+    // one turn to measure by, one the whole way: no third turn back
+    expect(win.walks).toBe(3);
+    expect(Math.abs(win.els[150]!.y - 400)).toBeLessThanOrEqual(292);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
+  });
+
   it('works out where a numbered row is from the numbers that show, in a list that only makes the rows it shows', async () => {
     win.els = rows();
     win.onlyShown = true;
@@ -510,7 +540,7 @@ describe('scrolling until a row shows', () => {
     expect(Math.abs(win.els[150]!.y - 400)).toBeLessThanOrEqual(8);
     expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
     // as few looks as in a list that says where every row is
-    expect(win.walks).toBe(4);
+    expect(win.walks).toBe(3);
   });
 
   it('reads a list that glides to its place only once it has come to rest', async () => {
