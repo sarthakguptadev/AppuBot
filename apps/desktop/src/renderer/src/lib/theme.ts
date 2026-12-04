@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
+import { applyPalette, takeOldBackground } from './appearance';
 import { native } from './native';
 import { macSettingsOf, setState, useStore } from './store';
+import { updateMacSettings } from './thisMac';
 
 /** The colour scheme is this app's own: this Mac's setting, also with an AppuBot computer on screen (lib/thisMac.ts). */
 export function useIsDark(): boolean {
@@ -9,7 +11,10 @@ export function useIsDark(): boolean {
   return pref === 'dark' || (pref === 'system' && nativeDark);
 }
 
-/** Keeps `.dark` on <html> in sync with settings.theme + the OS appearance, and tells main about the choice. */
+/**
+ * Keeps `.dark` on <html> in sync with settings.theme + the OS appearance, and tells main about the choice; paints
+ * this computer's theme (settings.palette, also what a bot just picked or designed) once its settings are known.
+ */
 export function useThemeSync(): void {
   const pref = useStore((s) => macSettingsOf(s)?.theme ?? 'system');
   const dark = useIsDark();
@@ -29,6 +34,20 @@ export function useThemeSync(): void {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
+
+  const loaded = useStore((s) => !!macSettingsOf(s));
+  const palette = useStore((s) => macSettingsOf(s)?.palette);
+  const custom = useStore((s) => macSettingsOf(s)?.customThemes);
+  useEffect(() => {
+    if (loaded) applyPalette(palette, custom ?? []);
+  }, [loaded, palette, custom]);
+
+  // the Background picked before themes becomes its theme, once
+  useEffect(() => {
+    if (!loaded) return;
+    const old = takeOldBackground();
+    if (old && !palette) void updateMacSettings({ palette: old }).catch(() => undefined);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // glass needs the native vibrancy that only the macOS Electron window has; data-platform places the window chrome
   useEffect(() => {

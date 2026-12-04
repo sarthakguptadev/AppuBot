@@ -113,7 +113,17 @@ export interface MockOptions {
   agents?: 'signin' | 'installing';
   /** `?grok=on`: Grok installed and signed in (SuperGrok), its model list not read yet */
   grok?: boolean;
+  /** `?palette=<id>`: this computer's theme; `?customtheme=1`: a theme a bot designed (Harbor) is saved too */
+  palette?: string;
+  customTheme?: boolean;
 }
+
+/** a theme a bot designed from "navy and brass, like a harbour at night" */
+const HARBOR = {
+  id: 'custom-harbor', name: 'Harbor',
+  light: { side: '#eef1f4', page: '#f8fafb', raised: '#ffffff', ink: '#14202b', accent: '#b07a2a' },
+  dark: { side: '#0a0f14', page: '#0d131a', raised: '#17202a', ink: '#eef2f6', accent: '#c8963f' },
+};
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser'];
 const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'about-you', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import'];
@@ -161,6 +171,8 @@ export function readOptions(): MockOptions {
     limits: MOCK_LIMITS_STATES.find((x) => x === q.get('limits')),
     agents: (['signin', 'installing'] as const).find((x) => x === q.get('agents')),
     grok: q.get('grok') === 'on',
+    palette: q.get('palette') ?? undefined,
+    customTheme: q.get('customtheme') === '1',
   };
 }
 
@@ -560,6 +572,8 @@ export function buildSeed(opts: MockOptions): Seed {
   const settings = SettingsSchema.parse({
     onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { background }, cloudOnly: !!opts.cloudOnly,
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
+    ...(opts.palette ? { palette: opts.palette } : {}),
+    ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
     ...(opts.backups === 'default' || opts.defaults ? { defaultBackups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'codex', modelId: 'gpt-6.2-sol', effort: 'medium' }] } : {}),
   });

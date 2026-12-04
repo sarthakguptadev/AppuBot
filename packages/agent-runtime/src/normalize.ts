@@ -36,6 +36,7 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
   send_file: 'Send file to you',
   show_page: 'Show you a page',
   notify_user: 'Notify you',
+  set_theme: 'Change the theme',
   ask_user: 'Ask you',
   remember: 'Remember',
   update_memory: 'Update memory',

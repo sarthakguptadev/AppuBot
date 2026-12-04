@@ -1197,6 +1197,18 @@ export type LiveQuality = z.infer<typeof LiveQuality>;
 export const ChatView = z.enum(['answers', 'everything']);
 export type ChatView = z.infer<typeof ChatView>;
 
+/**
+ * Themes (Settings › Appearance › Theme, a bot's `set_theme`): the built-in ones by id (their colours are in
+ * @appubot/theme `PALETTES`), and one the person or a bot designed: five colours for light and for dark.
+ */
+export const BUILT_IN_THEMES = ['appubot', 'mono', 'paper', 'slate', 'ocean', 'moss', 'cocoa', 'rose', 'plum'] as const;
+export const CUSTOM_THEMES_MAX = 12;
+const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const ThemeTonesSchema = z.object({ side: HexColor, page: HexColor, raised: HexColor, ink: HexColor, accent: HexColor });
+export type ThemeTones = z.infer<typeof ThemeTonesSchema>;
+export const CustomThemeSchema = z.object({ id: z.string().min(1).max(48), name: z.string().min(1).max(32), light: ThemeTonesSchema, dark: ThemeTonesSchema });
+export type CustomTheme = z.infer<typeof CustomThemeSchema>;
+
 /** `settings.globalInstructions` at most: Telegram-sized, not a novel, so every bot's file stays readable for the agent. */
 export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 
@@ -1205,6 +1217,12 @@ export const LiveVoice = z.string().regex(/^[a-z0-9_-]{0,40}$/);
 
 export const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).default('system'),
+  /**
+   * This computer's app theme: a built-in one's id or one of `customThemes` (absent: `appubot`), and the themes
+   * designed here, newest first. The colour scheme stays `theme`.
+   */
+  palette: z.string().max(48).optional(),
+  customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),

@@ -131,6 +131,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Live voice calls on your ChatGPT plan',
         description: 'With Codex signed in to your ChatGPT account, voice mode now talks with you in real time: you can speak over it, and your bot still does the work and answers. Turn it off or pick its voice in Settings › Voice. Without Codex, voice mode runs on your computer’s own speech as before.',
       },
+      {
+        id: 'themes',
+        title: 'Themes',
+        description: 'Pick one of nine themes in Settings › Appearance, each in light and dark. Or describe one to your bot, and it designs the theme and switches the app to it.',
+      },
     ],
   },
   {

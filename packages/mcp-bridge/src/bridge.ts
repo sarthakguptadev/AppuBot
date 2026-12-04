@@ -172,6 +172,16 @@ server.registerTool('send_voice', { description: U.send_voice.description, input
 server.registerTool('notify_user', { description: U.notify_user.description, inputSchema: U.notify_user.input.shape }, async (a) => {
   try { await waitConnected(); await client.call('agent.notify', a); return text('Notification sent.'); } catch (e) { return err(e); }
 });
+// the app's look is the person's own computer's: an AppuBot Cloud computer has no window of theirs to theme
+if (process.env.APPUBOT_CLOUD !== '1') {
+  server.registerTool('set_theme', { description: U.set_theme.description, inputSchema: U.set_theme.input.shape }, async (a) => {
+    try {
+      await waitConnected();
+      const r = await client.call('agent.setTheme', a);
+      return text(`The app now shows the ${r.name} theme (${r.mode} mode).`);
+    } catch (e) { return err(e); }
+  });
+}
 server.registerTool('ask_user', { description: U.ask_user.description, inputSchema: U.ask_user.input.shape }, async (a) => {
   try { await waitConnected(); const r = await client.call('agent.ask', { question: a.question, options: a.options }); return text(r.answer === null ? 'The user did not answer in time. Proceed with your best judgement or stop and explain.' : `User answered: ${r.answer}`); } catch (e) { return err(e); }
 });

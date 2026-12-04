@@ -7,6 +7,7 @@ import { agentKind } from './services/analytics';
 import { RpcError } from './util';
 import { t } from './i18n';
 import { controlKey, type Watcher } from './services/liveView';
+import { setTheme } from './services/themes';
 import { encodeOggOpus } from './audio/opus';
 
 export interface CallCtx {
@@ -61,7 +62,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
@@ -511,6 +512,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return { ok: true as const };
     },
     'agent.notify': (p, cx) => s.agentBridge.notify(agentCtx(cx), p.title, p.body),
+    'agent.setTheme': (p) => setTheme(s.settings, p),
     'agent.apps.search': (p, cx) => botApps(cx).search(agentCtx(cx).botId, p.queries),
     'agent.apps.schemas': (p, cx) => botApps(cx).schemas(agentCtx(cx).botId, p.tool_slugs),
     'agent.apps.execute': (p, cx) => botApps(cx).execute(agentCtx(cx).botId, p),

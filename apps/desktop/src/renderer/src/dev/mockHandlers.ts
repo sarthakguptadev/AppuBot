@@ -864,6 +864,12 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'agent.sendFile': (p) => addFile(p.path, p.caption),
     'agent.showPage': (p) => ({ ok: true as const, bytes: p.html.length }),
+    'agent.setTheme': (p) => {
+      const theme = p.theme ?? g.db.settings.palette ?? 'appubot';
+      g.db.settings = { ...g.db.settings, palette: theme, ...(p.mode ? { theme: p.mode } : {}) };
+      g.emit('settings.updated', g.db.settings);
+      return { ok: true as const, theme, name: theme, mode: g.db.settings.theme };
+    },
     'agent.remember': (p) => {
       const res = appendMemory(appuMemory(), p.text, today());
       g.memory[IDS.appu] = res.memory;

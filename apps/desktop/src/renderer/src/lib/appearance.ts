@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { setClockStyle, type ClockStyle } from '@appubot/chat-core';
-import { DEFAULT_BACKGROUND, backgroundOf, isBackgroundId, type BackgroundId } from '@appubot/theme';
+import { paletteCss, paletteOf, type Palette } from '@appubot/theme';
 import { IS_MAC } from './platform';
 
 /*
@@ -13,8 +13,8 @@ import { IS_MAC } from './platform';
  *  - tooltips (components/ui/Tooltip.tsx): off unless turned on ('1' saved)
  *  - what a chat shows of the bot's work (features/chat/WorkTrail.tsx): its replies alone, or the work trail above
  *    them too; off unless turned on ('1' saved)
- *  - the background (packages/theme `backgrounds.ts`): the app's flat tones in a tint → `--ab-bg-*` on <html>, which
- *    tokens.css reads for the sidebar, the page and what is raised on them; `neutral` sets none
+ *  - the theme's colours (packages/theme `palettes.ts`): this computer's setting (`settings.palette`, lib/theme.ts), painted as a
+ *    stylesheet over tokens.css and kept here so the next start's first frame has them
  *  - the shape of controls (index.css `.ab-pill`): `round`, pills and circles (the default), or `squircle`, the
  *    rounded squares from before → html[data-shape]
  *  - the theme (themes/messages.css): `messages`, a messaging app's look (the default), or `classic`, AppuBot's
@@ -32,7 +32,9 @@ const ANIMATED_BACKGROUND_KEY = 'appubot:ascii-background';
 const TOOLTIPS_KEY = 'appubot:tooltips';
 const WORK_KEY = 'appubot:chat-work';
 const THEME_KEY = 'appubot:app-theme';
+/** the Background picker's choice from before themes: moved into `settings.palette` once (lib/theme.ts) */
 const BACKGROUND_KEY = 'appubot:background';
+const PALETTE_CSS_KEY = 'appubot:palette-css';
 const SHAPE_KEY = 'appubot:shape';
 /**
  * How buttons, one-line fields, chips, one-line rows (a menu's, Settings' list) and icon tiles are cut: `round` (the
@@ -81,14 +83,12 @@ export interface Appearance {
    */
   workTrail: boolean;
   theme: AppTheme;
-  /** the app's tones in a tint (Settings › Appearance › Background); `neutral` is the app's own */
-  background: BackgroundId;
   /** pills and circles, or squircles (Settings › Appearance › Buttons) */
   shape: ControlShape;
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, workTrail: false, theme: DEFAULT_THEME, background: DEFAULT_BACKGROUND, shape: DEFAULT_SHAPE };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -111,11 +111,6 @@ function read(): Appearance {
     // the mocks and screenshots: ?look=classic|messages (for this page only, nothing saved)
     const look = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('look');
     if (APP_THEMES.includes(look as AppTheme)) prefs.theme = look as AppTheme;
-    const background = localStorage.getItem(BACKGROUND_KEY);
-    if (isBackgroundId(background)) prefs.background = background;
-    // ?bg=slate|plum|…: a background for this page only (the mocks and screenshots)
-    const bg = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bg');
-    if (isBackgroundId(bg)) prefs.background = bg;
     if (localStorage.getItem(SHAPE_KEY) === 'squircle') prefs.shape = 'squircle';
     // ?shape=round|squircle: for this page only (the mocks and screenshots)
     const shape = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('shape');
@@ -127,17 +122,37 @@ function read(): Appearance {
   return prefs;
 }
 
-/** A background's tones as the custom properties tokens.css reads; the neutral one clears them. */
-function paintBackground(html: HTMLElement, id: BackgroundId): void {
-  const b = backgroundOf(id);
-  for (const scheme of ['light', 'dark'] as const) {
-    for (const tone of ['side', 'page', 'raised'] as const) {
-      const name = `--ab-bg-${tone}-${scheme}`;
-      if (b.id === DEFAULT_BACKGROUND) html.style.removeProperty(name);
-      else html.style.setProperty(name, b[scheme][tone]);
-    }
-  }
-  html.dataset.background = b.id;
+/** ?palette=<id>: a theme for this page only (the mocks and screenshots) */
+const PAGE_PALETTE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('palette');
+
+/** The theme's stylesheet, last in <head>; none for the default. */
+function paintPaletteCss(css: string): void {
+  let el = document.getElementById('ab-palette');
+  if (!css) { el?.remove(); return; }
+  if (!el) { el = document.createElement('style'); el.id = 'ab-palette'; }
+  el.textContent = css;
+  document.head.appendChild(el);
+}
+
+/** Paint this computer's theme (its id and the themes designed here) and keep it for the next start. */
+export function applyPalette(id: string | undefined, custom: readonly Palette[]): void {
+  const css = paletteCss(paletteOf(PAGE_PALETTE ?? id, custom));
+  try { paintPaletteCss(css); } catch { /* no document (tests) */ }
+  try { if (css) localStorage.setItem(PALETTE_CSS_KEY, css); else localStorage.removeItem(PALETTE_CSS_KEY); } catch { /* storage unavailable */ }
+  paintedPalette += 1;
+  listeners.forEach((l) => l());
+}
+/** counts the themes painted, so what reads the colours once (the dithered background) can read them again */
+let paintedPalette = 0;
+
+const OLD_BACKGROUND: Record<string, string> = { slate: 'slate', ocean: 'ocean', moss: 'moss', cocoa: 'cocoa', rose: 'rose', plum: 'plum', indigo: 'slate' };
+/** The theme matching the background picked before themes, once (it is forgotten here); null for none. */
+export function takeOldBackground(): string | null {
+  try {
+    const b = localStorage.getItem(BACKGROUND_KEY);
+    localStorage.removeItem(BACKGROUND_KEY);
+    return b ? OLD_BACKGROUND[b] ?? null : null;
+  } catch { return null; }
 }
 
 let current = read();
@@ -145,7 +160,9 @@ let current = read();
 try {
   document.documentElement.dataset.theme = current.theme;
   document.documentElement.dataset.shape = current.shape;
-  paintBackground(document.documentElement, current.background);
+  paintPaletteCss(PAGE_PALETTE ? paletteCss(paletteOf(PAGE_PALETTE)) : localStorage.getItem(PALETTE_CSS_KEY) ?? '');
+  // another window (the voice bar) painted a new theme
+  window.addEventListener('storage', (e) => { if (e.key === PALETTE_CSS_KEY) paintPaletteCss(e.newValue ?? ''); });
 } catch { /* no document (tests) */ }
 const listeners = new Set<() => void>();
 let platformGlass: string | undefined;
@@ -158,7 +175,6 @@ function apply(): void {
   else html.style.setProperty('--ab-solid-boost', String((current.solid - SOLID_DEFAULT) / SOLID_DEFAULT));
   html.dataset.theme = current.theme;
   html.dataset.shape = current.shape;
-  paintBackground(html, current.background);
   setClockStyle(current.clock);
   // remember what the platform chose so turning the switch back off restores it
   if (platformGlass === undefined) platformGlass = html.dataset.glass ?? (IS_MAC ? 'on' : 'off');
@@ -181,7 +197,6 @@ function update(patch: Partial<Appearance>): void {
     keep(SEND_KEY, current.sendKey === 'enter' ? null : current.sendKey);
     keep(CLOCK_KEY, current.clock === 'auto' ? null : current.clock);
     keep(THEME_KEY, current.theme === DEFAULT_THEME ? null : current.theme);
-    keep(BACKGROUND_KEY, current.background === DEFAULT_BACKGROUND ? null : current.background);
     keep(SHAPE_KEY, current.shape === DEFAULT_SHAPE ? null : current.shape);
   } catch { /* storage unavailable */ }
   apply();
@@ -201,7 +216,6 @@ export const appearance = {
   setSendKey(k: SendKey): void { update({ sendKey: k }); },
   setClock(c: ClockStyle): void { update({ clock: c }); },
   setTheme(theme: AppTheme): void { update({ theme }); },
-  setBackground(background: BackgroundId): void { update({ background }); },
   setShape(shape: ControlShape): void { update({ shape }); },
 };
 
@@ -228,6 +242,11 @@ export function useAppearancePrefs(): Appearance {
 /** Whether the Messages theme is on: the chat draws tails, times in the bubbles and neutral sent bubbles (re-renders on change). */
 export function useMessagesTheme(): boolean {
   return useSyncExternalStore(subscribe, () => current.theme === 'messages');
+}
+
+/** Changes each time a theme is painted (re-renders then, with its colours in place). */
+export function usePaintedPalette(): number {
+  return useSyncExternalStore(subscribe, () => paintedPalette);
 }
 
 /** Whether the chat shows the bot's work as a trail above its replies (re-renders on change). */

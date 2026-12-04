@@ -152,7 +152,7 @@ export const keepAwakeTitle = (): string => t('general.keepAwake', machineParams
 export const openAtLoginTitle = (): string => t('general.openAtLogin');
 /** Settings › Appearance's rows */
 export const colorSchemeTitle = (): string => t('appearance.colorScheme');
-export const backgroundTitle = (): string => t('appearance.background');
+export const themeTitle = (): string => t('appearance.theme');
 export const glassOpacityTitle = (): string => t('appearance.glassOpacity');
 export const mathTitle = (): string => t('appearance.math');
 export const sendShortcutTitle = (): string => t('appearance.sendShortcut');
@@ -310,7 +310,7 @@ const key = (k: string) => (): string => t(k);
 /** Every searchable setting. Titles must match the rendered SettingRow / SettingsGroup titles. */
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', colorSchemeTitle, 'prefs.kw.colorScheme'),
-  entry('appearance', backgroundTitle, 'prefs.kw.background'),
+  entry('appearance', themeTitle, 'prefs.kw.background'),
   ...(IS_MAC ? [
     entry('appearance', key('appearance.translucency'), 'prefs.kw.translucency'),
     entry('appearance', key('appearance.reduceTransparency'), 'prefs.kw.reduceTransparency'),

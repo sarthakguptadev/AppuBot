@@ -11,6 +11,7 @@
 // click ripples. Pure parts in ditherField.ts.
 import { useEffect, useRef } from 'react';
 import { useReducedMotion } from 'motion/react';
+import { usePaintedPalette } from '../../lib/appearance';
 import { useIsDark } from '../../lib/theme';
 import {
   BAYER8, FIELD_PATTERNS, RIPPLE_LIFETIME_MS, RIPPLE_SHOWS, RIPPLE_WOBBLE_PX, dotDensity, inkLevel, lerp, rippleAt,
@@ -94,8 +95,9 @@ export function DitherBackground({ colours }: { colours?: readonly string[] } = 
   palette.current = colours;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduce = !!useReducedMotion();
-  // the colours are read when the field is built; a scheme change rebuilds it
+  // the colours are read when the field is built; a scheme or theme change rebuilds it
   const dark = useIsDark();
+  const painted = usePaintedPalette();
 
   useEffect(() => {
     const container = containerRef.current;
@@ -334,7 +336,7 @@ export function DitherBackground({ colours }: { colours?: readonly string[] } = 
       if (frameId !== 0) cancelAnimationFrame(frameId);
       window.clearTimeout(timerId);
     };
-  }, [reduce, dark]);
+  }, [reduce, dark, painted]);
 
   return (
     <div

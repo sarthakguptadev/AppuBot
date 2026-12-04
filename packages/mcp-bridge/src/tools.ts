@@ -3,7 +3,7 @@
  * maps any tool whose name starts with `computer_` to ToolKind 'computer'.
  */
 import { z } from 'zod';
-import { BOT_COLORS, BOT_COLOR_NAMES, BotShape, machineName, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, BUILT_IN_THEMES, BotShape, machineName, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
 
 /*
  * Computer use works on app windows and leaves the user's own mouse pointer alone (AppuBot brings the window to the
@@ -154,6 +154,9 @@ export const browserTools = {
   },
 } as const;
 
+/** a colour as #rrggbb */
+const HEX = z.string().regex(/^#[0-9a-fA-F]{6}$/).describe('#rrggbb');
+
 export const userTools = {
   show_page: {
     description: 'Show the user a visual answer drawn right in their chat: a self-contained HTML page (a chart, a table, a diagram, a photo collage, a mockup). Use it when a picture says it better than text ("show my spending as a chart"), then add a short message of your own. The chat shows the page inside one card of its own, with nothing else round it: start straight with the content and never draw a card, panel, frame, shadow or background round the whole page, nor a title bar (a short heading is fine, and so are boxes for parts of it, like tiles in a grid). It already looks like the app: the font, text sizes, headings, tables, buttons and the space round the page are set, so add only what your content needs and keep it calm (no gradients, glows or emoji decoration; one accent colour). The page has no internet: put all CSS and JavaScript inline (draw charts with inline SVG or <canvas>, no libraries from the web); local images can be referenced by absolute path (src="/Users/…/photo.jpg", home or temp folder) and are built in. Use the chat\'s theme variables so it fits light and dark mode, never a hard-coded text or background colour: var(--fg) text, var(--muted) secondary text, var(--surface) and var(--surface-2) for tiles and panels inside the page, var(--border) lines, var(--radius) corners, var(--accent), var(--c1)…var(--c6) for chart series, var(--font) and var(--mono). Links open in the user\'s browser. On Telegram it arrives as an HTML file.',
@@ -195,6 +198,20 @@ export const userTools = {
       text: z.string().min(1).max(VOICE_SPEAK_MAX_CHARS).describe('What to say, as plain spoken sentences'),
       caption: z.string().max(1000).optional().describe('A short line shown with the voice message'),
       language: z.enum(SpeechLanguage.options).optional().describe('The language of the text; else it is detected'),
+    }),
+  },
+  set_theme: {
+    description: `Change how AppuBot looks on this ${MACHINE}: switch to a theme (${BUILT_IN_THEMES.join(', ')}, or one designed before, by name), design a new theme from what the user describes and switch to it, and/or set light, dark or system mode. ` +
+      'A design is five colours for light and five for dark: side (the sidebar, a step darker than page), page (the chat), raised (cards, the chat box and menus: white or almost white in light, a step lighter than page in dark), ink (text) and accent (buttons, links, what is chosen). ' +
+      'Keep the tones calm and close together, with only a hint of colour, and put the colour in the accent; text must read clearly on page and raised, and white text on the accent. If a colour doesn\'t work, the error says what to change. The design is saved under its name, so the user can pick it again in Settings › Appearance.',
+    input: z.object({
+      theme: z.string().optional().describe('A theme to switch to: a built-in id or a designed theme\'s name'),
+      design: z.object({
+        name: z.string().min(1).max(32).describe('A short name, e.g. "Sunset"'),
+        light: z.object({ side: HEX, page: HEX, raised: HEX, ink: HEX, accent: HEX }),
+        dark: z.object({ side: HEX, page: HEX, raised: HEX, ink: HEX, accent: HEX }),
+      }).optional().describe('A new theme to save and switch to'),
+      mode: z.enum(['system', 'light', 'dark']).optional().describe('Light, dark, or follow the system'),
     }),
   },
   notify_user: { description: `Show the user a notification on their ${MACHINE} and phone (short title + body). Use sparingly for important completions or when you are blocked.`, input: z.object({ title: z.string(), body: z.string().default('') }) },
