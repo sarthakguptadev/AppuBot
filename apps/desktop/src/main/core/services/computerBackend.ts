@@ -57,6 +57,11 @@ export interface ActOptions {
    * keep working beside them.
    */
   real?: boolean;
+  /**
+   * A wheel turn whose caller watches the window come to rest itself (a scroll to a row): where the pointer has to
+   * stay where the turn was sent for it to arrive whole (Linux), it stays until this settles, or the next input.
+   */
+  rested?: Promise<unknown>;
 }
 
 /** Sends input that needs the window in front without getting in the user's way (see ActOptions.borrow). */

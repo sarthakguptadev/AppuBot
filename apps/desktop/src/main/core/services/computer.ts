@@ -1141,11 +1141,16 @@ export class ComputerService {
       // (in pixels of the newest look's picture, where the step places it)
       const point = where ? { x: Math.round(where.x * g.shotWidth), y: Math.round(where.y * g.shotHeight) } : { x: Math.round(aim.x / now.kx), y: Math.round(aim.y / now.ky) };
       const before = glance ? await glance().catch(() => undefined) : undefined;
+      // the pointer a wheel turn needs where it was sent stays there until the watch below has seen the window at rest
+      let rest = (): void => undefined;
+      const rested = new Promise<void>((done) => { rest = done; });
       // a step scrolls 50 lines at most: a longer way goes as several, back to back
-      for (let left = lines; left > 0; left -= 50) {
-        const r = await this.step({ type: 'scroll', pid, windowId, ...point, front: a.front, detail: JSON.stringify({ direction: sideways ? (back ? 'left' : 'right') : back ? 'up' : 'down', amount: Math.min(50, left) }) }, threadId, false, call, { placed: true });
-        if (!r.ok) throw new Error(r.text ?? 'the scroll failed');
-      }
+      try {
+        for (let left = lines; left > 0; left -= 50) {
+          const r = await this.step({ type: 'scroll', pid, windowId, ...point, front: a.front, detail: JSON.stringify({ direction: sideways ? (back ? 'left' : 'right') : back ? 'up' : 'down', amount: Math.min(50, left) }) }, threadId, false, call, { placed: true, rested });
+          if (!r.ok) throw new Error(r.text ?? 'the scroll failed');
+        }
+      } catch (e) { rest(); throw e; }
       scrolledAt = Date.now();
       // the list is read again once the window has stopped moving (its picture, watched), not after a fixed time
       // (a list that is still gliding when it is read looks nearer or further than it will be, and the next scroll
@@ -1165,6 +1170,7 @@ export class ComputerService {
           prev = now;
         }
       } else await sleep(this.settleMs ?? SETTLE.scroll!);
+      rest();
       last = { places: now.places, lines, drew, far: !!perLine && far !== undefined, web: isWeb(g) };
     }
     throw new Error(`Scrolled, but "${label}" did not come into view. Scroll yourself and look.`);
@@ -1215,7 +1221,7 @@ export class ComputerService {
    * later steps). `o.placed`: x/y are pixels of the window's newest snapshot already, not of the bot's picture.
    * Never throws: a failure comes back as `ok: false`.
    */
-  private async step(action: ComputerAction, threadId: string | undefined, look: false | Exclude<Look, 'none' | 'auto'>, call: { waited: number }, o: { patient?: boolean; placed?: boolean } = {}): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened; waited?: boolean }> {
+  private async step(action: ComputerAction, threadId: string | undefined, look: false | Exclude<Look, 'none' | 'auto'>, call: { waited: number }, o: { patient?: boolean; placed?: boolean; rested?: Promise<unknown> } = {}): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string; ev: ComputerAction; opened?: Opened; waited?: boolean }> {
     const d = parseDetail(action.detail);
     const key = action.pid !== undefined && action.windowId !== undefined ? `${action.pid}:${action.windowId}` : undefined;
     let ev: ComputerAction = action;
@@ -1313,7 +1319,7 @@ export class ComputerService {
         try {
           const borrow: Borrow | undefined = bg ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId!, g?.target.app ?? action.app, send, call) : undefined;
           if (key) this.touched.set(key, 'input');
-          const r = await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}) });
+          const r = await backend.act(action, { desktop: !threadId, web, pt: loc.global, front: !!threadId && !bg, ...(borrow ? { borrow } : {}), ...(threadId && this.onScreenOnly ? { real: true } : {}), ...(o.rested ? { rested: o.rested } : {}) });
           text = r.text || undefined;
           opened = r.opened;
           acted = true;
