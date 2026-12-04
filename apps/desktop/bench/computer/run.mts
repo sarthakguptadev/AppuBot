@@ -51,6 +51,8 @@ const TARGETS = flag('targets', 'native,web').split(',').filter(Boolean) as ('na
 const MODES = flag('modes', 'onscreen,background').split(',').filter(Boolean) as ('onscreen' | 'background')[];
 const ONLY = flag('only', '').split(',').filter(Boolean);
 const verbose = argv.includes('--verbose');
+/** with --verbose: what the window settle saw, when a page is counted as shown or covered, and what is on top as each part starts */
+const diag = argv.includes('--diag');
 /** a bot's own time between two tool calls of a task (ms): a model takes seconds; the apps get this long, as with a real bot */
 const THINK = Math.max(0, Number(flag('think', '1000')) || 0);
 
@@ -166,7 +168,14 @@ async function webWindow(profile: string, file = 'page.html', place = TARGET_AT)
     if (req.method === 'POST' && req.url === '/ev') {
       let body = '';
       req.on('data', (c: Buffer) => { body += c.toString(); });
-      req.on('end', () => { try { page.push(JSON.parse(body) as Ev); } catch { /* ignore */ } res.writeHead(204).end(); });
+      req.on('end', () => {
+        try {
+          const e = JSON.parse(body) as Ev;
+          page.push(e);
+          if (diag && (e.ev === 'vis' || (e.ev === 'ready' && e.vis))) console.log(`  [${file}: ${String(e.state ?? e.vis)} at ${new Date(e.t).toISOString()}]`);
+        } catch { /* ignore */ }
+        res.writeHead(204).end();
+      });
     } else if (req.url === '/cmd') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       res.write(':\n\n');
@@ -192,7 +201,7 @@ async function webWindow(profile: string, file = 'page.html', place = TARGET_AT)
 
 /* ------------------------------------------------------------------ the core, with its calls counted */
 
-interface Call { name: string; ms: number }
+interface Call { name: string; ms: number; note?: string }
 const calls: Call[] = [];
 type Driver = { callTool(name: string, json: string): Promise<{ text: string; isError: boolean; structuredJson?: string }>; shutdown(): Promise<void> };
 let raw: Driver | undefined;
@@ -222,7 +231,11 @@ function countedHelper(path: string): HelperTransport | null {
   return {
     request: async <T,>(cmd: string, params?: Record<string, unknown>, timeoutMs?: number): Promise<T> => {
       const t = performance.now();
-      try { return await h.request<T>(cmd, params, timeoutMs); } finally { calls.push({ name: `helper:${cmd}`, ms: performance.now() - t }); }
+      let reply: unknown;
+      try { reply = await h.request<T>(cmd, params, timeoutMs); return reply as T; } finally {
+        const r = reply as { changed?: boolean; settled?: boolean } | undefined;
+        calls.push({ name: `helper:${cmd}`, ms: performance.now() - t, ...(diag && cmd === 'window_settle' ? { note: !r ? 'failed' : r.settled ? 'settled' : r.changed ? 'still changing' : 'unchanged' } : {}) });
+      }
     },
     onEvent: (fn) => h.onEvent(fn),
     close: () => h.close(),
@@ -450,7 +463,7 @@ async function main(): Promise<void> {
           };
           into.samples.push(sample);
           if (verbose) {
-            console.log(`  ${into.action} ${Math.round(ms)}ms ${sample.ok ? 'ok' : `FAILED ${sample.error}`}${sample.pointerMoved ? ' pointer-moved' : ''}${sample.focusLost ? ' focus-lost' : ''}${sample.stray ? ' stray-input' : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}`).join(', ')}]`);
+            console.log(`  ${into.action} ${Math.round(ms)}ms ${sample.ok ? 'ok' : `FAILED ${sample.error}`}${sample.pointerMoved ? ' pointer-moved' : ''}${sample.focusLost ? ' focus-lost' : ''}${sample.stray ? ' stray-input' : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}${c.note ? ` ${c.note}` : ''}`).join(', ')}]`);
             // a slow or failed step: which windows were on top when it ended
             if (!sample.ok || ms > 1500) {
               const top = ((await probe<{ windows?: (Win & { z_index?: number; layer?: number })[] }>('list_windows', { on_screen_only: true }))?.windows ?? [])
@@ -488,6 +501,12 @@ async function main(): Promise<void> {
         const act = (a: Partial<ComputerAction> & { type: ComputerAction['type'] }) => () => computer.act({ ...at, ...a } as ComputerAction, THREAD);
 
         console.log(`${kind}${tasksPage ? ' (tasks page)' : ''} / ${mode}`);
+        if (diag) {
+          const top = ((await probe<{ windows?: (Win & { z_index?: number; layer?: number })[] }>('list_windows', { on_screen_only: true }))?.windows ?? [])
+            .sort((a, b) => (b.z_index ?? 0) - (a.z_index ?? 0)).slice(0, 8);
+          const vis = page.events.findLast((e) => e.ev === 'vis' || e.ev === 'ready');
+          console.log(`  [${new Date().toISOString()}${kind === 'web' ? `, the page ${String(vis?.state ?? vis?.vis)}` : ''}; on top: ${top.map((w) => `${w.app_name ?? '?'} "${w.title ?? ''}" pid ${w.pid} layer ${w.layer ?? '?'}`).join(' | ')}]`);
+        }
         await fresh();
         if (wanted('look')) { const r = row('look'); for (let i = 0; i < N; i++) await measure(r, look); }
         if (wanted('screenshot') && kind === TARGETS[0]) { const r = row('screenshot'); for (let i = 0; i < N; i++) await measure(r, () => computer.act({ type: 'screenshot' }, THREAD)); }
@@ -611,7 +630,7 @@ async function main(): Promise<void> {
                 ...(r.ok ? {} : { error: ((r.text ?? '').split('\n').find((l) => l.includes('FAILED')) ?? r.text ?? 'failed').slice(0, 300) }),
               });
               sent.push(r);
-              if (verbose) console.log(`    ${tool} ${Math.round(ms)}ms ${r.ok ? 'ok' : `FAILED ${(r.text ?? '').slice(0, 200)}`} · ${r.text?.length ?? 0} chars${r.frame ? `, picture ${r.frame.width}x${r.frame.height}` : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}`).join(', ')}]`);
+              if (verbose) console.log(`    ${tool} ${Math.round(ms)}ms ${r.ok ? 'ok' : `FAILED ${(r.text ?? '').slice(0, 200)}`} · ${r.text?.length ?? 0} chars${r.frame ? `, picture ${r.frame.width}x${r.frame.height}` : ''} [${made.map((c) => `${c.name} ${Math.round(c.ms)}${c.note ? ` ${c.note}` : ''}`).join(', ')}]`);
               return r;
             };
             return {
