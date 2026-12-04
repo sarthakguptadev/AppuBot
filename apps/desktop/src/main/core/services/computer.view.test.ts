@@ -90,7 +90,13 @@ const win = {
   front: true, raises: 0, onRaise: undefined as (() => void) | undefined,
   /** what the backend last read of `front`, kept until a step starts */
   read: undefined as boolean | undefined,
+  /**
+   * a page behind other windows: its rows are listed where they were when the window last showed (`listed`), which a
+   * wheel turn to it makes it do before it turns, and showing it again does (`shows` counts those)
+   */
+  covered: false, listed: undefined as number[] | undefined, shows: 0,
 };
+const showed = (): void => { win.listed = win.els.map((e) => e.y); };
 const acted: ComputerAction[] = [];
 const size = (maxWidth: number): { k: number; width: number; height: number } => {
   const k = Math.min(1, maxWidth / Math.max(win.w, win.h));
@@ -114,6 +120,7 @@ const backend: ComputerBackend = {
   act: async (a) => {
     acted.push(a);
     if (a.type === 'scroll') {
+      if (win.covered) showed();
       const d = parseDetail(a.detail);
       const pages = win.page ? Math.max(1, Math.round((Number(d.amount ?? 5) * win.perLine) / win.page)) : 0;
       const by = (pages ? pages * win.page : Number(d.amount ?? 5) * win.perLine) * (d.direction === 'up' ? -1 : 1);
@@ -130,14 +137,15 @@ const backend: ComputerBackend = {
   windowSnapshot: async ({ pid, windowId, maxWidth }) => {
     const walk = `s${++win.walks}`;
     const { k, width, height } = size(maxWidth);
-    const shown = win.els.map((e, index) => ({ e, index })).filter(({ e }) => !win.onlyShown || (e.y >= 0 && e.y <= win.h));
+    if (win.covered && !win.listed) showed();
+    const shown = win.els.map((e, index) => ({ e: win.covered ? { ...e, y: win.listed![index] ?? e.y } : e, index })).filter(({ e }) => !win.onlyShown || (e.y >= 0 && e.y <= win.h));
     return {
       shot: { data: win.pic, mimeType: 'image/png', width, height },
       geometry: {
         target: { pid, windowId, app: 'Notes', title: 'Doc', bounds: { x: 0, y: 0, width: win.w, height: win.h } },
         shotWidth: width, shotHeight: height, snapshotId: walk,
         elements: new Map(shown.map(({ e, index }) => { const y = win.clipped && e.row ? clip(e.y) : e.y; return [`${walk}:${index}`, { px: { x: e.x * k, y: y * k }, pt: { x: e.x, y }, role: e.role, label: e.label }]; })),
-        web: [], browser: false,
+        web: [], browser: win.covered,
       },
       text: `the whole list (${shown.length})`,
       list: { title: 'Doc', app: 'Notes', shown: win.shown, rows: shown.map(({ e, index }) => ({ index, token: `${walk}:${index}`, role: e.role, label: e.label, value: e.value ?? '' })) },
@@ -150,6 +158,7 @@ const backend: ComputerBackend = {
   },
   glance: async () => { win.glances++; return win.pic; },
   unchanged: async ({ picture, bounds }) => { win.glances++; return picture === win.pic && bounds.width === win.w && bounds.height === win.h; },
+  showAgain: async () => { if (!win.covered) return false; win.shows++; showed(); return true; },
   raise: async () => { win.raises++; win.front = true; win.read = undefined; win.onRaise?.(); },
   restacked: () => { win.read = undefined; },
   isFront: async () => (win.read ??= win.front),
@@ -193,7 +202,7 @@ beforeEach(() => {
   n++;
   at = { pid: 500 + n, windowId: n };
   chat = `thr_view_${n}`;
-  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, page: 0, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined });
+  Object.assign(win, { els: form(), shown: '', pic: `p${n}`, w: 1000, h: 800, walks: 0, glances: 0, onlyShown: false, clipped: false, glide: 0, perLine: 15, page: 0, shots: [], front: true, raises: 0, onRaise: undefined, read: undefined, covered: false, listed: undefined, shows: 0 });
   acted.length = 0;
 });
 
@@ -510,6 +519,27 @@ describe('scrolling until a row shows', () => {
     const miss = await core.services.computer.act({ type: 'click', ...at, label: 'Export' }, chat, 'none');
     expect(miss).toMatchObject({ ok: false, text: expect.stringContaining('Nothing labelled "Export"') });
     expect(acted).toEqual([]);
+  });
+
+  it('shows a page that is behind other windows again after each turn: its list is as it was when it last showed', async () => {
+    win.els = rows();
+    win.covered = true;
+    await look();
+    acted.length = 0;
+    const r = await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }, { type: 'click', label: 'Row 150' }], 'none', chat);
+    expect(r).toMatchObject({ ok: true, done: 2 });
+    expect(r.text).toContain('"Row 150" shows now.');
+    // the same two turns as for a window in front, each followed by one moment in front (the longer turn went as six
+    // steps, and the list had only what the first five moved), and the click on the row
+    expect(lines()).toBe(280);
+    expect(win.shows).toBe(2);
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: 400 });
+    // a window whose list follows by itself is not shown again
+    win.covered = false;
+    win.els = rows();
+    win.shows = 0;
+    expect(await core.services.computer.batch([{ ...scrollTo('Row 150'), ...at }], 'none', chat)).toMatchObject({ ok: true });
+    expect(win.shows).toBe(0);
   });
 
   it('reads the window first when it is no longer as the look before saw it', async () => {

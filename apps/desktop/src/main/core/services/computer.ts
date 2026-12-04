@@ -1110,11 +1110,14 @@ export class ComputerService {
     for (let turn = 0; turn < 30 && Date.now() - started < 20_000; turn++) {
       // a page that went the whole way: the read that says where the row is waits for the browser (see WEB_PLACES_MS)
       if (last?.far && last.web) await sleep(Math.max(0, scrolledAt + WEB_PLACES_MS - Date.now()));
+      // a page behind other windows keeps its list as it was when it last showed (see ComputerBackend.showAgain): it
+      // shows for a moment before the read after a turn, which then has all the turn moved (no wait would bring that)
+      const again = !!last?.web && (await this.showAgain(pid, windowId, threadId, call));
       let now = await look(turn === 0);
       if (last) {
         let moved = shift(last.places, now.places);
         // the picture moved and no row has: the app's list of its elements is behind what it shows, so it is read again
-        for (const until = Date.now() + SCROLL_LAG_MS; last.drew && moved.same && !moved.moved.length && Date.now() < until;) {
+        for (const until = Date.now() + SCROLL_LAG_MS; !again && last.drew && moved.same && !moved.moved.length && Date.now() < until;) {
           await sleep(SCROLL_LAG_STEP_MS);
           now = await look();
           moved = shift(last.places, now.places);
@@ -1214,6 +1217,14 @@ export class ComputerService {
       last = { places: now.places, lines: went, drew, far: !!perLine && far !== undefined, web: isWeb(g) };
     }
     throw new Error(`Scrolled, but "${label}" did not come into view. Scroll yourself and look.`);
+  }
+
+  /** A covered page shows for a moment so its list is current (see ComputerBackend.showAgain); in background mode once the user pauses. */
+  private async showAgain(pid: number, windowId: number, threadId: string | undefined, call: { waited: number }): Promise<boolean> {
+    if (!this.backend?.showAgain) return false;
+    const app = this.windows.get(`${pid}:${windowId}`)?.target.app;
+    const borrow: Borrow | undefined = threadId && this.background ? <T>(send: () => Promise<T>) => this.borrowScreen(threadId, app, send, call) : undefined;
+    return this.backend.showAgain(pid, windowId, { desktop: !threadId, ...(borrow ? { borrow } : {}) }).catch((e) => { this.ctx.log.debug('showing a covered window again failed', errMsg(e)); return false; });
   }
 
   /**

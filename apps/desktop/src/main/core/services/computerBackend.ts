@@ -100,6 +100,13 @@ export interface ComputerBackend {
    */
   visibleAt?(pid: number, windowId: number, pt?: { x: number; y: number }): Promise<boolean>;
   /**
+   * Windows: a page that is behind other windows keeps its list of elements as it was when it last showed, so what a
+   * wheel turn moved is in the list only once the window has shown again. This shows it for a moment, the way a wheel
+   * turn to it does (in background mode through `o.borrow`, which gives the user's window the front back). False:
+   * nothing was done (the window is in front, or the system's lists follow a covered window by themselves).
+   */
+  showAgain?(pid: number, windowId: number, o: ActOptions): Promise<boolean>;
+  /**
    * A step is starting: which window is in front is read again for it, not taken from the step or look before (the
    * user may have brought another window forward since, and real input goes to whatever is on top).
    */

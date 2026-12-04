@@ -537,6 +537,15 @@ export class CuaBackend implements ComputerBackend {
     await sleep(WAKE_MS);
   }
 
+  async showAgain(pid: number, windowId: number, o: ActOptions): Promise<boolean> {
+    if (this.os !== 'win32') return false;
+    this.restacked();
+    if (await this.isFront(pid, windowId)) return false;
+    // (as long in front as a wheel turn leaves it: the page's list was current right after one)
+    await this.inFront(o, async () => { await this.forward(pid, windowId); await sleep(WAKE_MS); });
+    return true;
+  }
+
   /** Windows: the window on top in a list read within the last quarter second, if there is one. */
   private listedTop(): CuaWindowInfo | undefined {
     return this.listed && Date.now() - this.listed.at < 250 ? this.listed.windows[0] : undefined;
