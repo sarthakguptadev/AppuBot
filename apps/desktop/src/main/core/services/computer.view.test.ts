@@ -553,7 +553,7 @@ describe('reading a window less', () => {
     expect(win.walks).toBe(3);
   });
 
-  it("scrolls to a row of a big window from the bot's full-size look, though the reads after it are smaller pictures", async () => {
+  it("scrolls to a row of a big window from the bot's full-size look, and aims in a full-size read", async () => {
     Object.assign(win, { w: 2000, h: 1000 });
     win.els = rows();
     await look();
@@ -563,8 +563,8 @@ describe('reading a window less', () => {
     // straight there, as in a window whose pictures are all one size: 3 lines to measure by, then the rest (row 150 is
     // 4100 px below the window's middle, 15 px a line)
     expect(acted.filter((a) => a.type === 'scroll').reduce((sum, a) => sum + Number(parseDetail(a.detail).amount), 0)).toBe(273);
-    // (in pixels of the newest read, a 1280 px picture)
-    expect(acted.at(-1)).toMatchObject({ type: 'click', x: Math.round(300 * 0.64), y: Math.round(win.els[150]!.y * 0.64) });
+    // (in pixels of the newest read, at full size)
+    expect(acted.at(-1)).toMatchObject({ type: 'click', x: 300, y: win.els[150]!.y });
     expect(win.walks).toBeLessThanOrEqual(4);
     expect(Math.abs(win.els[150]!.y - 500)).toBeLessThanOrEqual(15);
   });

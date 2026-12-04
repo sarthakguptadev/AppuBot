@@ -106,9 +106,8 @@ export class ComputerService {
    * end of a call whose last step read the window (a wait for something to show) is that read
    */
   private recent = new Map<string, { snap: WindowSnapshot; maxElements: number; maxWidth: number; call: number }>();
-  /** the tool calls (act, batch) so far: the number of the one going on, and whether it ends with a whole look (`window`) */
+  /** the tool calls (act, batch) so far: the number of the one going on */
   private call = 0;
-  private wholeLook = false;
   /** windows whose content a step has moved since their last snapshot (a scroll, a drag, a paging key): its elements are no longer where it has them, so a label or number is looked up in a fresh one. With the time of that step. */
   private moved = new Map<string, number>();
   /** what last went to each window: a read of its elements (a snapshot) or input. After a read, nothing a step sent can still be on its way to the picture. */
@@ -622,15 +621,6 @@ export class ComputerService {
     return whole ? { maxElements: v.rows ? v.maxElements : 300, maxWidth: AGENT_DIM } : { maxElements: v.maxElements, maxWidth: this.followWidth(key) };
   }
 
-  /**
-   * How big the pictures of the reads a step makes on its way are (a label looked up, a scroll to a row): as big as the
-   * look the call ends with, so that look can be the last of those reads (see lookBack).
-   */
-  private readWidth(threadId: string | undefined, key: string): number {
-    const v = this.view(threadId, key);
-    return this.lookSize(v, key, this.wholeLook || !v.rows).maxWidth;
-  }
-
   /** What this chat's bot has read of a window (made on first use). */
   private view(threadId: string | undefined, key: string): WindowView {
     let views = this.views.get(key);
@@ -754,7 +744,6 @@ export class ComputerService {
       this.call++;
       this.setBusy(true, threadId);
       try {
-        this.wholeLook = look === 'window';
         const { ok, frame, text } = await this.step(action, threadId, look === 'none' ? false : look === 'auto' ? 'changes' : look ?? 'picture', { waited: 0 });
         return { ok, frame, text: ComputerService.withLine(this.withNote(text, threadId), waited) };
       } finally {
@@ -833,7 +822,6 @@ export class ComputerService {
       let last: ComputerAction | undefined;
       // background mode: the batch's steps share one budget for waiting until the user pauses
       const call = { waited: 0 };
-      this.wholeLook = look === 'window';
       try {
         for (const [i, step] of steps.entries()) {
           if (this.isPaused()) { ok = false; log.push(`${i + 1}. Stopped: the user paused computer use.`); break; }
@@ -913,7 +901,7 @@ export class ComputerService {
   private async kept(pid: number, windowId: number): Promise<WindowSnapshot | undefined> {
     const key = `${pid}:${windowId}`;
     const had = this.recent.get(key);
-    if (!had || this.moved.has(key) || !this.backend?.unchanged) return undefined;
+    if (!had || had.maxWidth !== AGENT_DIM || this.moved.has(key) || !this.backend?.unchanged) return undefined;
     const { snap } = had;
     const same = await this.backend.unchanged({ pid, windowId, maxWidth: had.maxWidth, picture: snap.shot.data, bounds: snap.geometry.target.bounds }).catch(() => false);
     return same ? snap : undefined;
@@ -1032,12 +1020,10 @@ export class ComputerService {
     const numbered = (s: string): { around: string; n: number } | undefined => { const m = /^(.*?)(\d+)(\D*)$/.exec(s); return m ? { around: `${m[1]}\u0000${m[3]}`, n: Number(m[2]) } : undefined; };
     const wantN = numbered(want);
     /** the window's labelled elements, and each label's place where only one of them has it */
-    // read at the size of the look that may follow (see lookBack), so that look can be the last of these reads
-    const size = { maxWidth: this.readWidth(threadId, `${pid}:${windowId}`) };
     const look = async (first = false) => {
       const at = Date.now();
       // the first: the window's newest snapshot, when nothing can have moved its elements since
-      const g = ((first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId, size)).geometry;
+      const g = ((first ? await this.kept(pid, windowId) : undefined) ?? await this.snapshot(pid, windowId)).geometry;
       // places in the window's own points, so looks taken at different picture sizes compare (`k`: points a pixel)
       const b = g.target.bounds;
       const kx = b.width / (g.shotWidth || 1);
@@ -1205,8 +1191,7 @@ export class ComputerService {
       // so a window that was behind gets that moment too
       const label = a.label;
       const raised = threadId ? await this.raiseFor(a) : false;
-      // at the size of a look that may follow (see lookBack): a batch that stops here has its look in this read
-      const seen = await this.watch(a.pid, a.windowId, { maxWidth: this.readWidth(threadId, key) }, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
+      const seen = await this.watch(a.pid, a.windowId, {}, patient || raised ? this.labelWaitMs ?? LABEL_WAIT_MS : 0, (s) => findLabel(s.geometry, label, process.platform) ?? undefined);
       g = seen.snap.geometry;
       hit = seen.hit ?? null;
     }
