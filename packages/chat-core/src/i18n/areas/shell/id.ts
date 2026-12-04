@@ -1037,4 +1037,13 @@ export default {
   'general.onScreen.mainScreen': 'Utama',
   'general.onScreen.left': 'Kiri',
   'general.onScreen.right': 'Kanan',
+  // the bot’s own browser
+  'nav.panel.browser': 'Browser',
+  'browser.tabCount': '{count} tab',
+  'browser.pageAria': 'Halaman browser {bot}',
+  'browser.starting': 'Memulai browser…',
+  'browser.close': 'Tutup',
+  'browser.forget': 'Keluar dari semua situs',
+  'browser.forgetConfirm': 'Keluarkan {bot} dari semua situs?',
+  'browser.forgetYes': 'Keluar',
 } satisfies Translation<typeof en>;

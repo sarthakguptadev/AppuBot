@@ -25,6 +25,7 @@ import { ProviderUpdatesService } from './services/providerUpdates';
 import { ComputerService } from './services/computer';
 import { BotScreens } from './services/botScreens';
 import { LiveViewService } from './services/liveView';
+import { BotBrowsers } from './services/browser/botBrowser';
 import { SkillsService } from './services/skills';
 import { TeachService } from './services/teach';
 import { RoutinesService } from './services/routines';
@@ -117,6 +118,7 @@ export function createCore(deps: CoreDeps): Core {
   s.computer = new ComputerService(ctx);
   s.screens = new BotScreens(ctx);
   s.liveView = new LiveViewService(ctx);
+  s.browsers = new BotBrowsers(ctx);
   s.devices = new DevicesService(ctx);
   s.connect = new ConnectService(ctx);
   s.push = new PushService(ctx);
@@ -190,6 +192,7 @@ export function createCore(deps: CoreDeps): Core {
       // turn of the event loop. The gateway's hello waits for it, so the first snapshot still says what it can do
       void s.computer.init({ after: deps.computerStartAfter ?? new Promise<void>((r) => setImmediate(r)) }).catch((e) => log.error('computer init failed', errMsg(e))).then(() => traceMark('core:computer'));
       s.screens.start();
+      s.browsers.start();
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.routines.start();
@@ -263,6 +266,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('runtime', () => Promise.race([ctx.runtime.shutdown(), new Promise((r) => setTimeout(r, 4000))]));
       s.liveView.shutdown();
       await step('bot screens', () => s.screens.shutdown());
+      await step('bot browsers', () => s.browsers.shutdown());
       await step('computer', () => s.computer.shutdown());
       await step('voice', () => s.voice.shutdown());
       await step('memory', () => s.memory.shutdown());

@@ -1064,4 +1064,13 @@ export default {
   'general.onScreen.mainScreen': 'Principal',
   'general.onScreen.left': 'Gauche',
   'general.onScreen.right': 'Droite',
+  // the bot’s own browser
+  'nav.panel.browser': 'Navigateur',
+  'browser.tabCount': '{count} onglets',
+  'browser.pageAria': 'Page du navigateur de {bot}',
+  'browser.starting': 'Démarrage du navigateur…',
+  'browser.close': 'Fermer',
+  'browser.forget': 'Se déconnecter de tous les sites',
+  'browser.forgetConfirm': 'Déconnecter {bot} de tous les sites ?',
+  'browser.forgetYes': 'Se déconnecter',
 } satisfies Translation<typeof en>;

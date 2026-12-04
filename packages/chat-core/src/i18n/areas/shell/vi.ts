@@ -1037,4 +1037,13 @@ export default {
   'general.onScreen.mainScreen': 'Chính',
   'general.onScreen.left': 'Trái',
   'general.onScreen.right': 'Phải',
+  // the bot’s own browser
+  'nav.panel.browser': 'Trình duyệt',
+  'browser.tabCount': '{count} thẻ',
+  'browser.pageAria': 'Trang trình duyệt của {bot}',
+  'browser.starting': 'Đang khởi động trình duyệt…',
+  'browser.close': 'Đóng',
+  'browser.forget': 'Đăng xuất khỏi mọi trang',
+  'browser.forgetConfirm': 'Đăng xuất {bot} khỏi mọi trang?',
+  'browser.forgetYes': 'Đăng xuất',
 } satisfies Translation<typeof en>;

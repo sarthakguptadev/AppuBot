@@ -1118,4 +1118,13 @@ export default {
   'general.onScreen.mainScreen': 'Основной',
   'general.onScreen.left': 'Слева',
   'general.onScreen.right': 'Справа',
+  // the bot’s own browser
+  'nav.panel.browser': 'Браузер',
+  'browser.tabCount': 'Вкладок: {count}',
+  'browser.pageAria': 'Страница браузера {bot}',
+  'browser.starting': 'Запуск браузера…',
+  'browser.close': 'Закрыть',
+  'browser.forget': 'Выйти со всех сайтов',
+  'browser.forgetConfirm': 'Выйти со всех сайтов для {bot}?',
+  'browser.forgetYes': 'Выйти',
 } satisfies Translation<typeof en>;

@@ -8,7 +8,9 @@ helper() { if [ "$(uname)" = Darwin ]; then (cd ../../native/appubot-helper && s
 bench() { pnpm exec tsx bench/computer/run.mts "$1" --n "$RUNS" $MORE; }
 # the code of one version exactly: files the other one added are gone, not left to build beside it
 code_of() { git ls-files -z -- "${code_paths[@]}" | xargs -0 rm -f && git checkout "$1" -- "${code_paths[@]}"; }
-if [ -z "${BEFORE:-}" ]; then bench "$LABEL"; exit; fi
+# the bot's own browser on the same page and machine (results/<label>-browser-<platform>.json)
+browser() { pnpm exec tsx bench/browser/run.mts "$1" --n "$RUNS" --sites $([[ "$MORE" == *--verbose* ]] && echo --verbose); }
+if [ -z "${BEFORE:-}" ]; then bench "$LABEL"; first=$?; browser "$LABEL"; exit $(( first || $? )); fi
 code_of "$BEFORE" && helper || exit 1
 bench before; first=$?
 code_of HEAD && helper || exit 1

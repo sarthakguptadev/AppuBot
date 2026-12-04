@@ -26,7 +26,7 @@
  * pixels of the display being the picture's own coordinates. Video stays the helper's. Nothing of it runs until a
  * device watches, and the source is stopped the moment the last one leaves.
  */
-import type { ComputerAction, LiveFrame, LiveInput, LiveQuality, LiveVideo, NetRoute } from '@appubot/protocol';
+import type { BrowserFrame, BrowserView, ComputerAction, LiveFrame, LiveInput, LiveQuality, LiveVideo, NetRoute } from '@appubot/protocol';
 import type { CoreCtx, ScreenFrame, ScreenSource } from '../context';
 import type { HelperTransport } from './nativeHelper';
 import type { ComputerService } from './computer';
@@ -83,8 +83,8 @@ export const SLOW_MS = 900;
 export const QUICK_MS = 350;
 export const QUICK_RUN = 15;
 
-type LiveEvent = 'computer.live' | 'computer.liveVideo' | 'computer.liveState';
-type LivePayload<E extends LiveEvent> = E extends 'computer.live' ? LiveFrame : E extends 'computer.liveVideo' ? LiveVideo : { blocked: 'locked' | null };
+type LiveEvent = 'computer.live' | 'computer.liveVideo' | 'computer.liveState' | 'browser.frame' | 'browser.state';
+type LivePayload<E extends LiveEvent> = E extends 'computer.live' ? LiveFrame : E extends 'computer.liveVideo' ? LiveVideo : E extends 'browser.frame' ? BrowserFrame : E extends 'browser.state' ? BrowserView : { blocked: 'locked' | null };
 
 export interface Watcher {
   id: number;

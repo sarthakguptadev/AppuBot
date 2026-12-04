@@ -1172,4 +1172,13 @@ export default {
   'general.onScreen.mainScreen': 'الرئيسية',
   'general.onScreen.left': 'يسار',
   'general.onScreen.right': 'يمين',
+  // the bot’s own browser
+  'nav.panel.browser': 'المتصفح',
+  'browser.tabCount': 'علامات التبويب: {count}',
+  'browser.pageAria': 'صفحة متصفح {bot}',
+  'browser.starting': 'جارٍ تشغيل المتصفح…',
+  'browser.close': 'إغلاق',
+  'browser.forget': 'تسجيل الخروج من كل المواقع',
+  'browser.forgetConfirm': 'هل تريد تسجيل خروج {bot} من كل المواقع؟',
+  'browser.forgetYes': 'تسجيل الخروج',
 } satisfies Translation<typeof en>;

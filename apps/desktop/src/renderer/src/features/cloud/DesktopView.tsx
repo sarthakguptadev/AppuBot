@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { cloudText, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
-import { Eye, Hand, RotateCw, X } from '../../components/ui/icons';
-import { Button, Icon, Spinner, Tooltip } from '../../components/ui';
+import { RotateCw } from '../../components/ui/icons';
+import { Button, Spinner } from '../../components/ui';
 import { cn } from '../../components/ui/cn';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
@@ -11,7 +10,7 @@ import { cloudClientIfAny } from './cloudClient';
 import {
   giveBack, keepControl, noteInput, placeSurface, refitScreen, releaseScreen, retryScreen, screenCanvas, takeControl, useCloudDesktop, useScreen, wantScreen,
 } from './screenSession';
-import { VIEWER_FULL, VIEWER_HEADER_H, VIEWER_MARGIN, VIEWER_PILL_H, fitScreen, fullRoom } from './screenView';
+import { ScreenViewerBody, ScreenViewerShell } from './ScreenViewerShell';
 
 /*
  * Open desktop (plan §4.4): your AppuBot computer's screen (a bot's own, where bots have one; or a team's computer's)
@@ -84,7 +83,6 @@ export function DesktopView() {
   const teach = useCloudDesktop((s) => s.teach);
   const signIn = useCloudDesktop((s) => s.signIn);
   const from = useCloudDesktop((s) => s.from);
-  const reduce = useReducedMotion();
   const title = useScreenTitle(team);
 
   // the full viewer wants the screen while it's open (closing it lets the preview, if any, carry on paced)
@@ -94,33 +92,10 @@ export function DesktopView() {
     return () => releaseScreen('viewer');
   }, [open, team, screen, teach, signIn]);
 
-  // grows out of the preview it was opened from: a clip opening from the preview's place, never a transform (noVNC
-  // measures its place with getBoundingClientRect, which a scale would shrink, and keeps the canvas that small)
-  const reveal = !reduce && from
-    ? `inset(${Math.max(0, from.top)}px ${Math.max(0, window.innerWidth - from.right)}px ${Math.max(0, window.innerHeight - from.bottom)}px ${Math.max(0, from.left)}px round 16px)`
-    : null;
-
   return (
-    <AnimatePresence>
-      {open ? (
-        <motion.div
-          key="desktop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={teach ? t('cloud.screen.showOn', { name: title }) : title}
-          initial={reveal ? { opacity: 0.6, clipPath: reveal } : { opacity: 0 }}
-          animate={reveal ? { opacity: 1, clipPath: 'inset(0px 0px 0px 0px round 0px)' } : { opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: reduce ? 0.12 : 0.28, ease: [0.25, 1, 0.5, 1] }}
-          className="fixed inset-0 z-[70] flex items-center justify-center"
-        >
-          {/* the whole window: one dark surface edge to edge, no card around it */}
-          <div className="no-drag relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden bg-[#161616] text-white">
-            <Viewer teach={teach} signIn={signIn} />
-          </div>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+    <ScreenViewerShell open={open} from={from} label={teach ? t('cloud.screen.showOn', { name: title }) : title}>
+      <Viewer teach={teach} signIn={signIn} />
+    </ScreenViewerShell>
   );
 }
 
@@ -161,30 +136,6 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
     if (!r || !r.width || !r.height) return null;
     return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
-  // the room for the screen and the pill (inside the edges), measured as it changes: window resizes, full screen;
-  // the screen's box follows it and the screen's own size (`fb`), and noVNC refits to the box
-  const roomRef = useRef<HTMLDivElement | null>(null);
-  const side = VIEWER_FULL.side;
-  const foot = VIEWER_FULL.bottom;
-  // first guess: the window less the top row and the edges (measured before the first paint anyway), so the picture lands at its size
-  const [room, setRoom] = useState(() => fullRoom({ w: window.innerWidth, h: window.innerHeight }));
-  useLayoutEffect(() => {
-    const el = roomRef.current;
-    if (!el) return;
-    const read = () => {
-      const w = el.clientWidth - 2 * side;
-      const h = el.clientHeight - foot;
-      setRoom((r) => (r.w === w && r.h === h ? r : { w, h }));
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [side, foot]);
-  const box = fitScreen(room, fb);
-  // noVNC would refit a frame later on its own: fit it before this paints
-  useLayoutEffect(() => { refitScreen(); }, [box.w, box.h]);
-
   const recording = teach && mine;
   // (capture: noVNC stops the events on its canvas)
   const onPointerDown = (e: React.PointerEvent) => {
@@ -226,88 +177,33 @@ function Viewer({ teach, signIn }: { teach: boolean; signIn?: string }) {
   ].filter(Boolean).join(' ');
 
   return (
-    <>
-      {/* the top: the traffic lights' row, which drags the window, and only ✕ at the right (left of Windows' and
-          Linux's window buttons) */}
-      <header className="drag relative flex shrink-0 items-center justify-end pr-[calc(8px+var(--wco-right))]" style={{ height: VIEWER_HEADER_H }}>
-        <Tooltip label={t('cloud.screen.closeEsc')}>
-          <button
-            type="button"
-            aria-label={t('common.close')}
-            onClick={close}
-            className="no-drag flex size-7 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/80 hover:bg-white/[0.14] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-          >
-            <Icon icon={X} size={15} />
-          </button>
-        </Tooltip>
-      </header>
-
-      {/* the screen and, right under it, the pill: one group centred in the room, an edge around it */}
-      <div
-        ref={roomRef}
-        className="flex min-h-0 flex-1 flex-col items-center justify-center"
-        style={{ padding: `0 ${side}px ${foot}px` }}
-        onPointerMoveCapture={() => noteInput()}
-        onPointerDownCapture={onPointerDown}
-        onKeyDownCapture={onKeyDown}
-        onWheelCapture={onWheel}
-      >
-        <div
-          className={cn(
-            'relative shrink-0 overflow-hidden rounded-[10px] shadow-[0_0_0_1px_rgba(255,255,255,0.08),0_16px_48px_rgba(0,0,0,0.5)]',
-            !live && !lastFrame && 'bg-white/[0.04]',
-          )}
-          style={{ width: box.w, height: box.h }}
-        >
-          <ScreenSurface slot="full" active={open} className="absolute inset-0" />
-          {phase === 'reconnecting' ? (
-            <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
-              <span className="ab-pill squircle flex items-center gap-2 rounded-control border border-white/10 bg-black/70 px-3 py-1.5 text-note text-white/80 backdrop-blur" role="status">
-                <Spinner size={12} /> {t('common.reconnecting')}
-              </span>
-            </div>
-          ) : null}
-          {!live && phase !== 'reconnecting' ? (
-            <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-copy text-white/70', lastFrame && 'bg-black/55')} role="status">
-              {busy ? <Spinner size={18} /> : null}
-              <span className="max-w-[420px]">
-                {phase === 'waking' ? t('cloud.screen.wakingUp')
-                  : busy ? t('cloud.screen.connecting')
-                    : phase === 'paused' ? t('cloud.screen.paused')
-                      : why || t('cloud.screen.didntOpen')}
-              </span>
-              {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={retryScreen}>{phase === 'paused' ? t('cloud.panel.keepWatching') : t('cloud.tryAgain')}</Button> : null}
-            </div>
-          ) : null}
+    <ScreenViewerBody
+      onClose={close}
+      fb={fb}
+      // noVNC would refit a frame later on its own: fit it before this paints
+      onFit={() => refitScreen()}
+      roomProps={{ onPointerMoveCapture: () => noteInput(), onPointerDownCapture: onPointerDown, onKeyDownCapture: onKeyDown, onWheelCapture: onWheel }}
+      boxClassName={!live && !lastFrame ? 'bg-white/[0.04]' : undefined}
+      surface={<ScreenSurface slot="full" active={open} className="absolute inset-0" />}
+      overlay={phase === 'reconnecting' ? (
+        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+          <span className="ab-pill squircle flex items-center gap-2 rounded-control border border-white/10 bg-black/70 px-3 py-1.5 text-note text-white/80 backdrop-blur" role="status">
+            <Spinner size={12} /> {t('common.reconnecting')}
+          </span>
         </div>
-
-        {/* Watching / Take control; its height is kept while it's away */}
-        <div className="flex shrink-0 items-center justify-center" style={{ height: VIEWER_PILL_H, marginTop: VIEWER_MARGIN }}>
-          {live || phase === 'reconnecting' ? (
-            <div
-              role="group"
-              aria-label={t('cloud.screen.controlAria')}
-              title={note}
-              className="ab-pill squircle flex h-10 max-w-full items-center gap-1 rounded-pop border border-white/[0.08] bg-[#1f1f1f] py-1 pe-1 ps-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
-            >
-              <span className={cn('flex min-w-0 items-center gap-2 pe-2 text-copy', pill.mode === 'mine' ? 'text-white' : 'text-white/55')}>
-                <Icon icon={pill.mode === 'mine' ? Hand : Eye} size={16} className="shrink-0" />
-                <span className="truncate tabular-nums">{pill.label}</span>
-              </span>
-              {pill.action ? (
-                <button
-                  type="button"
-                  disabled={pill.action.disabled || !live}
-                  onClick={onPill}
-                  className="ab-pill squircle h-8 shrink-0 rounded-control bg-[#f4f4f4] px-3.5 text-copy font-medium text-[#111] hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:bg-white/10 disabled:text-white/40"
-                >
-                  {pill.action.label}
-                </button>
-              ) : null}
-            </div>
-          ) : null}
+      ) : !live ? (
+        <div className={cn('absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-copy text-white/70', lastFrame && 'bg-black/55')} role="status">
+          {busy ? <Spinner size={18} /> : null}
+          <span className="max-w-[420px]">
+            {phase === 'waking' ? t('cloud.screen.wakingUp')
+              : busy ? t('cloud.screen.connecting')
+                : phase === 'paused' ? t('cloud.screen.paused')
+                  : why || t('cloud.screen.didntOpen')}
+          </span>
+          {!busy ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={retryScreen}>{phase === 'paused' ? t('cloud.panel.keepWatching') : t('cloud.tryAgain')}</Button> : null}
         </div>
-      </div>
-    </>
+      ) : null}
+      control={live || phase === 'reconnecting' ? { pill, disabled: !live, onAction: onPill, note } : null}
+    />
   );
 }

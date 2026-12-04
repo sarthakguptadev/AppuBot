@@ -1037,4 +1037,13 @@ export default {
   'general.onScreen.mainScreen': 'หลัก',
   'general.onScreen.left': 'ซ้าย',
   'general.onScreen.right': 'ขวา',
+  // the bot’s own browser
+  'nav.panel.browser': 'เบราว์เซอร์',
+  'browser.tabCount': '{count} แท็บ',
+  'browser.pageAria': 'หน้าเบราว์เซอร์ของ {bot}',
+  'browser.starting': 'กำลังเปิดเบราว์เซอร์…',
+  'browser.close': 'ปิด',
+  'browser.forget': 'ออกจากระบบทุกเว็บไซต์',
+  'browser.forgetConfirm': 'ให้ {bot} ออกจากระบบทุกเว็บไซต์ไหม',
+  'browser.forgetYes': 'ออกจากระบบ',
 } satisfies Translation<typeof en>;

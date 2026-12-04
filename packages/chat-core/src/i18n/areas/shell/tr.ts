@@ -1064,4 +1064,13 @@ export default {
   'general.onScreen.mainScreen': 'Ana',
   'general.onScreen.left': 'Sol',
   'general.onScreen.right': 'Sağ',
+  // the bot’s own browser
+  'nav.panel.browser': 'Tarayıcı',
+  'browser.tabCount': '{count} sekme',
+  'browser.pageAria': '{bot} tarayıcısının sayfası',
+  'browser.starting': 'Tarayıcı başlatılıyor…',
+  'browser.close': 'Kapat',
+  'browser.forget': 'Tüm sitelerden çıkış yap',
+  'browser.forgetConfirm': '{bot} tüm sitelerden çıkış yapsın mı?',
+  'browser.forgetYes': 'Çıkış yap',
 } satisfies Translation<typeof en>;

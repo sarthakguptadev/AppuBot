@@ -5,15 +5,15 @@
  *   APPUBOT_TOKEN        per-session agent token (role 'agent')
  *   APPUBOT_THREAD_ID, APPUBOT_BOT_ID, APPUBOT_BOT_NAME, APPUBOT_COMPUTER_USE=1|0, APPUBOT_APPS=1|0, APPUBOT_CLOUD=1 (an AppuBot Cloud computer),
  *   APPUBOT_MAC_FILES=<name> (one of the user's own computers lends this one its files),
- *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools)
+ *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools), APPUBOT_BROWSER=0 (no browser tools)
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import WebSocket from 'ws';
 import { z } from 'zod';
 import { GatewayClient } from '@appubot/client';
-import { MEMORY_LOAD_MAX, type ComputerAction, type MethodResult } from '@appubot/protocol';
-import { appsTools, botTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
+import { MEMORY_LOAD_MAX, type BrowserAction, type ComputerAction, type MethodResult } from '@appubot/protocol';
+import { appsTools, botTools, browserTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
 import { runFloorHook } from './floorHook';
 
@@ -24,6 +24,8 @@ const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
 const token = process.env.APPUBOT_TOKEN ?? '';
 const threadId = process.env.APPUBOT_THREAD_ID ?? '';
 const computerUse = (process.env.APPUBOT_COMPUTER_USE ?? '1') !== '0';
+/** the bot's own browser (every bot has one; `APPUBOT_BROWSER=0` leaves its tools out) */
+const browser = (process.env.APPUBOT_BROWSER ?? '1') !== '0';
 const apps = process.env.APPUBOT_APPS === '1';
 const connectors = process.env.APPUBOT_CONNECTORS === '1';
 /** one of the user's own computers lends this one its files: its name */
@@ -247,6 +249,40 @@ server.registerTool('save_skill', { description: U.save_skill.description, input
 });
 
 // the user's Vault: secrets are typed by AppuBot (vault_fill) or kept in a private file (vault_key), never shown
+/** a step in the bot's own browser: the page after it (and its picture, for a screenshot) */
+async function browse(action: BrowserAction): Promise<ToolResult> {
+  await waitConnected();
+  const r = await client.call('browser.act', { action, threadId: threadId || undefined });
+  const out: ToolResult = { content: [{ type: 'text', text: r.text || (r.ok ? 'ok' : 'failed') }] };
+  if (r.image) out.content.push({ type: 'image', data: r.image.data, mimeType: r.image.mimeType });
+  if (!r.ok) out.isError = true;
+  return out;
+}
+
+if (browser) {
+  const W = browserTools;
+  // loaded with the first tools (no tool search before a web task's first step)
+  const meta = { 'anthropic/alwaysLoad': true };
+  const tool = <S extends z.ZodRawShape>(name: string, d: { description: string; input: z.ZodObject<S> }, step: (a: z.infer<z.ZodObject<S>>) => BrowserAction) =>
+    server.registerTool(name, { description: d.description, inputSchema: d.input.shape, _meta: meta }, (async (a: z.infer<z.ZodObject<S>>) => browse(step(a)).catch(err)) as never);
+  tool('browser_open', W.browser_open, (a) => ({ do: 'open', url: a.url, ...(a.new_tab ? { newTab: true } : {}) }));
+  tool('browser_go', W.browser_go, (a) => ({ do: 'go', to: a.to }));
+  tool('browser_snapshot', W.browser_snapshot, () => ({ do: 'snapshot' }));
+  tool('browser_click', W.browser_click, (a) => ({ do: 'click', ref: a.ref, double: a.double, button: a.button }));
+  tool('browser_hover', W.browser_hover, (a) => ({ do: 'hover', ref: a.ref }));
+  tool('browser_type', W.browser_type, (a) => ({ do: 'type', ref: a.ref, text: a.text, submit: a.submit, replace: a.replace }));
+  tool('browser_fill', W.browser_fill, (a) => ({ do: 'fill', fields: a.fields }));
+  tool('browser_select', W.browser_select, (a) => ({ do: 'select', ref: a.ref, values: a.values }));
+  tool('browser_press', W.browser_press, (a) => ({ do: 'press', key: a.key }));
+  tool('browser_scroll', W.browser_scroll, (a) => ({ do: 'scroll', ref: a.ref, direction: a.direction, amount: a.amount }));
+  tool('browser_wait', W.browser_wait, (a) => ({ do: 'wait', text: a.text, gone: a.gone, ms: a.ms }));
+  tool('browser_tabs', W.browser_tabs, (a) => ({ do: 'tabs', action: a.action, index: a.index, url: a.url }));
+  tool('browser_screenshot', W.browser_screenshot, (a) => ({ do: 'screenshot', fullPage: a.full_page }));
+  tool('browser_upload', W.browser_upload, (a) => ({ do: 'upload', ref: a.ref, paths: a.paths }));
+  tool('browser_downloads', W.browser_downloads, () => ({ do: 'downloads' }));
+  tool('browser_use_user_browser', W.browser_use_user_browser, (a) => ({ do: 'handoff', reason: a.reason, url: a.url }));
+}
+
 const V = vaultTools;
 const vaultLine = (i: MethodResult<'agent.vault.list'>['items'][number]): string => {
   const c = i.contact;

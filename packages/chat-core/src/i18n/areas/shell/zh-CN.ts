@@ -1037,4 +1037,13 @@ export default {
   'general.onScreen.mainScreen': '主屏幕',
   'general.onScreen.left': '左',
   'general.onScreen.right': '右',
+  // the bot’s own browser
+  'nav.panel.browser': '浏览器',
+  'browser.tabCount': '{count} 个标签页',
+  'browser.pageAria': '{bot} 的浏览器页面',
+  'browser.starting': '正在启动浏览器…',
+  'browser.close': '关闭',
+  'browser.forget': '退出所有网站',
+  'browser.forgetConfirm': '让 {bot} 退出所有网站？',
+  'browser.forgetYes': '退出登录',
 } satisfies Translation<typeof en>;

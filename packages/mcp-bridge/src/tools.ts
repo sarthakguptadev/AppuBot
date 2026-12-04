@@ -101,6 +101,59 @@ export const computerTools = {
   computer_clipboard_write: { description: 'Write text to the clipboard.', input: z.object({ text: z.string() }) },
 } as const;
 
+/*
+ * The bot's own browser: a Chromium of its own, apart from the user's windows, that keeps its sign-ins. Every step
+ * answers with the page as it is after it (a snapshot: the page's elements as lines, each one the bot can act on with
+ * a ref like e12), so a task is a chain of steps without extra looks.
+ */
+const ref = z.string().describe('The element\'s ref from the latest snapshot, e.g. "e12"');
+
+export const browserTools = {
+  browser_open: {
+    description: 'Open a web page in YOUR OWN browser (a browser of your own, apart from the user\'s windows; it keeps your sign-ins between tasks). Use it for every web task unless the user asks for their own browser. Answers with the page as a snapshot: its elements as lines, the ones you can act on with a ref (e.g. [ref=e12]) for the other browser_ tools.',
+    input: z.object({ url: z.string().describe('The address, e.g. "github.com/settings" or "https://example.com"'), new_tab: z.boolean().optional().describe('Open it in a new tab and keep the current one') }),
+  },
+  browser_go: { description: 'Go back, forward or reload the page in your browser. Answers with the page after it.', input: z.object({ to: z.enum(['back', 'forward', 'reload']) }) },
+  browser_snapshot: { description: 'Look at the page in your browser again (its elements and refs). Every other step already answers with this, so call it only when the page may have changed on its own.', input: z.object({}) },
+  browser_click: {
+    description: 'Click an element of the page by its ref (a link, a button, a tab, a checkbox…). Answers with the page after it; a link that opens a new tab switches to it.',
+    input: z.object({ ref, double: z.boolean().optional().describe('Double-click'), button: z.enum(['left', 'right', 'middle']).optional() }),
+  },
+  browser_hover: { description: 'Move the pointer over an element (menus that open on hover). Answers with the page after it.', input: z.object({ ref }) },
+  browser_type: {
+    description: 'Type into a field by its ref. Replaces what is in it unless replace is false. submit presses Enter after it (a search box, a one-field form).',
+    input: z.object({ ref, text: z.string(), submit: z.boolean().optional(), replace: z.boolean().optional().describe('false: add to what the field holds') }),
+  },
+  browser_fill: {
+    description: 'Fill a whole form in one step: text fields, lists (an option\'s label), checkboxes and radios ("true" or "false"). Then click its button with browser_click.',
+    input: z.object({ fields: z.array(z.object({ ref, value: z.string() })).min(1).max(60) }),
+  },
+  browser_select: { description: 'Pick options of a list (a <select>) by their labels or values.', input: z.object({ ref, values: z.array(z.string()).min(1) }) },
+  browser_press: { description: 'Press a key or a shortcut on the page: "Enter", "Escape", "Tab", "ArrowDown", "ctrl+a", "shift+Tab".', input: z.object({ key: z.string() }) },
+  browser_scroll: {
+    description: 'Scroll the page (or the part of it at ref) up, down, left or right; or bring the element at ref into view when no direction is given.',
+    input: z.object({ ref: ref.optional(), direction: z.enum(['up', 'down', 'left', 'right']).optional(), amount: z.number().int().min(1).max(50).optional().describe('How far: 1 is a short step, 10 about a screen (default 5)') }),
+  },
+  browser_wait: {
+    description: 'Wait until a text shows on the page (text), or goes from it (gone), or for ms milliseconds. Only for slow things: each step already waits for the page it started to load.',
+    input: z.object({ text: z.string().optional(), gone: z.string().optional(), ms: z.number().int().min(50).max(30000).optional().describe('How long at most (default 10 s with text or gone, 1 s alone)') }),
+  },
+  browser_tabs: {
+    description: 'Your browser\'s tabs: list them, open a new one (url), switch to one or close one (index from the list).',
+    input: z.object({ action: z.enum(['list', 'new', 'select', 'close']), index: z.number().int().min(0).optional(), url: z.string().optional() }),
+  },
+  browser_screenshot: { description: 'A picture of the page in your browser, when what it looks like matters (a chart, a layout, an image). full_page: the whole page, not only what is in view.', input: z.object({ full_page: z.boolean().optional() }) },
+  browser_upload: {
+    description: 'Attach files to a file field of the page (aim at the field or its button). Paths are in your folder unless absolute.',
+    input: z.object({ ref, paths: z.array(z.string()).min(1).max(20) }),
+  },
+  browser_downloads: { description: 'What your browser downloaded in this session and where (your folder\'s Downloads).', input: z.object({}) },
+  browser_use_user_browser: {
+    description: 'When a site refuses your browser at sign-in (Google says "This browser or app may not be secure"), move this task to the user\'s own browser through computer use. It tells the user in the chat; say why in reason.',
+    input: z.object({ reason: z.string().describe('Why, in a few words, e.g. "Google refuses sign-in in my browser"'), url: z.string().optional().describe('Where to go on in their browser') }),
+  },
+} as const;
+
 export const userTools = {
   show_page: {
     description: 'Show the user a visual answer drawn right in their chat: a self-contained HTML page (a chart, a table, a diagram, a photo collage, a mockup). Use it when a picture says it better than text ("show my spending as a chart"), then add a short message of your own. The chat shows the page inside one card of its own, with nothing else round it: start straight with the content and never draw a card, panel, frame, shadow or background round the whole page, nor a title bar (a short heading is fine, and so are boxes for parts of it, like tiles in a grid). It already looks like the app: the font, text sizes, headings, tables, buttons and the space round the page are set, so add only what your content needs and keep it calm (no gradients, glows or emoji decoration; one accent colour). The page has no internet: put all CSS and JavaScript inline (draw charts with inline SVG or <canvas>, no libraries from the web); local images can be referenced by absolute path (src="/Users/…/photo.jpg", home or temp folder) and are built in. Use the chat\'s theme variables so it fits light and dark mode, never a hard-coded text or background colour: var(--fg) text, var(--muted) secondary text, var(--surface) and var(--surface-2) for tiles and panels inside the page, var(--border) lines, var(--radius) corners, var(--accent), var(--c1)…var(--c6) for chart series, var(--font) and var(--mono). Links open in the user\'s browser. On Telegram it arrives as an HTML file.',

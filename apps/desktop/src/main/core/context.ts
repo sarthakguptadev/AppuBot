@@ -15,6 +15,7 @@ import type { ProviderUpdatesService, UpdateIo } from './services/providerUpdate
 import type { ComputerService, ComputerBackend } from './services/computer';
 import type { BotScreenHost, BotScreens } from './services/botScreens';
 import type { LiveViewService } from './services/liveView';
+import type { BotBrowsers } from './services/browser/botBrowser';
 import type { TeachService } from './services/teach';
 import type { SkillsService } from './services/skills';
 import type { RoutinesService } from './services/routines';
@@ -338,6 +339,8 @@ export interface Services {
   /** which screen a bot's computer use goes to: its own (your AppuBot computer), else `computer` */
   screens: BotScreens;
   liveView: LiveViewService;
+  /** every bot's own browser (`services/browser/botBrowser.ts`) */
+  browsers: BotBrowsers;
   teach: TeachService;
   skills: SkillsService;
   routines: RoutinesService;

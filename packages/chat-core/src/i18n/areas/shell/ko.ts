@@ -1037,4 +1037,13 @@ export default {
   'general.onScreen.mainScreen': '기본',
   'general.onScreen.left': '왼쪽',
   'general.onScreen.right': '오른쪽',
+  // the bot’s own browser
+  'nav.panel.browser': '브라우저',
+  'browser.tabCount': '탭 {count}개',
+  'browser.pageAria': '{bot}의 브라우저 페이지',
+  'browser.starting': '브라우저를 시작하는 중…',
+  'browser.close': '닫기',
+  'browser.forget': '모든 사이트에서 로그아웃',
+  'browser.forgetConfirm': '{bot}을(를) 모든 사이트에서 로그아웃할까요?',
+  'browser.forgetYes': '로그아웃',
 } satisfies Translation<typeof en>;

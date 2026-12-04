@@ -335,6 +335,7 @@ export class ComputerService {
       ...(this.lease ? { screenThreadId: this.lease.threadId } : {}),
       ...(this.onScreenOnly ? { onScreenOnly: true } : {}),
       ...(!this.own && this.ctx.s.screens?.enabled ? { screens: this.ctx.s.screens.list() } : {}),
+      ...(!this.own && this.ctx.s.browsers?.list().length ? { browsers: this.ctx.s.browsers.list() } : {}),
     };
   }
 

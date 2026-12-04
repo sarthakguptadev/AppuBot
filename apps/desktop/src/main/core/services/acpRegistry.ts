@@ -103,7 +103,7 @@ export function unpackCommands(url: string, file: string, dir: string, platform:
 }
 
 /** Unpack with the first of `unpackCommands` that is installed. */
-async function unpack(url: string, file: string, dir: string, name: string): Promise<void> {
+export async function unpack(url: string, file: string, dir: string, name: string): Promise<void> {
   const tried: string[] = [];
   for (const c of unpackCommands(url, file, dir)) {
     try {

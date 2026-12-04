@@ -101,6 +101,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'A dock for your bots',
         description: 'Turn on the dock in Settings › General to keep your bots on the edge of the screen. Click one to chat with it there.',
       },
+      {
+        id: 'bot-browser',
+        title: 'A browser of its own for every bot',
+        description: 'Each bot now browses the web in its own Chrome, apart from your windows, and stays signed in to the sites you sign it in to. Watch it from the Browser tab, take control to sign in or solve a check, then hand it back. When a site refuses it, like a Google sign-in, the bot moves the task to your own browser.',
+      },
     ],
   },
   {

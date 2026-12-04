@@ -1118,4 +1118,13 @@ export default {
   'general.onScreen.mainScreen': 'Główny',
   'general.onScreen.left': 'Lewa',
   'general.onScreen.right': 'Prawa',
+  // the bot’s own browser
+  'nav.panel.browser': 'Przeglądarka',
+  'browser.tabCount': 'Karty: {count}',
+  'browser.pageAria': 'Strona przeglądarki {bot}',
+  'browser.starting': 'Uruchamianie przeglądarki…',
+  'browser.close': 'Zamknij',
+  'browser.forget': 'Wyloguj ze wszystkich stron',
+  'browser.forgetConfirm': 'Wylogować {bot} ze wszystkich stron?',
+  'browser.forgetYes': 'Wyloguj',
 } satisfies Translation<typeof en>;

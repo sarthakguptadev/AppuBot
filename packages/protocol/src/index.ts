@@ -16,6 +16,7 @@ export * from './vault';
 export * from './connectors';
 export * from './voiceModels';
 export * from './cloud';
+export * from './browser';
 export * from './viewerControl';
 export * from './transfer';
 export * from './groups';

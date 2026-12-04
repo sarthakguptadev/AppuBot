@@ -17,6 +17,7 @@ import { resumeAfterPermission, simulateReply } from './mockChat';
 import { createAppsHandlers } from './mockApps';
 import { createConnectorHandlers } from './mockConnectors';
 import { createVoiceHandlers } from './mockVoice';
+import { createBrowserHandlers } from './mockBrowser';
 import { createCharacterHandlers } from './mockCharacters';
 import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
@@ -766,6 +767,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createAppsHandlers(g),
     ...createConnectorHandlers(g),
     ...createVoiceHandlers(g),
+    ...createBrowserHandlers(g),
     ...createCharacterHandlers(g),
     ...createCloudHandlers(g),
     ...createDeviceLoginHandlers(g),

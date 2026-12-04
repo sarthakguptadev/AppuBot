@@ -1037,4 +1037,13 @@ export default {
   'general.onScreen.mainScreen': 'メイン',
   'general.onScreen.left': '左',
   'general.onScreen.right': '右',
+  // the bot’s own browser
+  'nav.panel.browser': 'ブラウザ',
+  'browser.tabCount': '{count} 個のタブ',
+  'browser.pageAria': '{bot}のブラウザページ',
+  'browser.starting': 'ブラウザを起動しています…',
+  'browser.close': '閉じる',
+  'browser.forget': 'すべてのサイトからサインアウト',
+  'browser.forgetConfirm': '{bot}をすべてのサイトからサインアウトしますか？',
+  'browser.forgetYes': 'サインアウト',
 } satisfies Translation<typeof en>;

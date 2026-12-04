@@ -1064,4 +1064,13 @@ export default {
   'general.onScreen.mainScreen': 'मुख्य',
   'general.onScreen.left': 'बाएँ',
   'general.onScreen.right': 'दाएँ',
+  // the bot’s own browser
+  'nav.panel.browser': 'ब्राउज़र',
+  'browser.tabCount': '{count} टैब',
+  'browser.pageAria': '{bot} का ब्राउज़र पेज',
+  'browser.starting': 'ब्राउज़र शुरू हो रहा है…',
+  'browser.close': 'बंद करें',
+  'browser.forget': 'सभी साइटों से साइन आउट करें',
+  'browser.forgetConfirm': '{bot} को सभी साइटों से साइन आउट करें?',
+  'browser.forgetYes': 'साइन आउट',
 } satisfies Translation<typeof en>;

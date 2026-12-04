@@ -833,6 +833,14 @@ export const BotScreenSchema = z.object({
 });
 export type BotScreen = z.infer<typeof BotScreenSchema>;
 
+/** A bot's own browser that is running (or starting): the app offers to watch it. `control`: someone holds it. */
+export const BotBrowserSummarySchema = z.object({
+  botId: Id,
+  state: z.enum(['starting', 'on']),
+  control: z.boolean().optional(),
+});
+export type BotBrowserSummary = z.infer<typeof BotBrowserSummarySchema>;
+
 export const ComputerStatusSchema = z.object({
   backend: z.enum(['cua-driver', 'native', 'none']),
   available: z.boolean(),
@@ -867,6 +875,8 @@ export const ComputerStatusSchema = z.object({
    * asleep). Absent where bots share one screen.
    */
   screens: z.array(BotScreenSchema).optional(),
+  /** the bots' own browsers that are running (`browser.*`); absent: none is */
+  browsers: z.array(BotBrowserSummarySchema).optional(),
 });
 export type ComputerStatus = z.infer<typeof ComputerStatusSchema>;
 

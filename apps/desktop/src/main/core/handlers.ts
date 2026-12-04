@@ -50,6 +50,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
+  // watching a bot's own browser (taking control of it stays with full access)
+  'browser.status', 'browser.watch',
   'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
@@ -67,6 +69,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.connectors.tools', 'agent.connectors.call',
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
+  'browser.act',
 ]);
 
 /** whether `params[key]` holds a secret to save: a non-empty string, or an object with one ('' only clears) */
@@ -381,6 +384,29 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       const view = cx.conn ? s.screens.watchedBy(cx.conn.id)?.view : undefined;
       return (view ?? s.liveView).input(p, cx.conn?.id, legacy);
     },
+    // a bot's own browser (services/browser/botBrowser.ts): its steps, and a device watching it or taking control
+    'browser.act': (p, cx) => {
+      const threadId = cx.agent?.threadId ?? p.threadId;
+      const botId = cx.agent?.botId ?? (threadId ? s.threads.get(threadId)?.botId : undefined);
+      if (!botId) throw new RpcError('invalid_params', 'browser.act needs the thread of a bot');
+      return s.browsers.act(botId, threadId, p.action);
+    },
+    'browser.status': (p) => s.browsers.status(p.botId),
+    'browser.watch': (p, cx) => {
+      if (!cx.conn) throw new RpcError('unavailable', 'Live view needs a connection of its own');
+      return s.browsers.watch(cx.conn, p.botId, p.on, p.start);
+    },
+    'browser.control': (p, cx) => {
+      if (!cx.conn) throw new RpcError('unavailable', 'Taking control needs a connection of its own');
+      const device = cx.deviceId ? s.devices.get(cx.deviceId) : undefined;
+      return s.browsers.control(cx.conn, p.botId, p.on, device?.name || ctx.deps.hostName || t('main.handlers.someone'));
+    },
+    'browser.input': async (p, cx) => {
+      if (!cx.conn) throw new RpcError('unavailable', 'Taking control needs a connection of its own');
+      await s.browsers.input(cx.conn.id, p.botId, p.input);
+      return { ok: true as const };
+    },
+    'browser.close': (p) => s.browsers.close(p.botId, p.forget),
     'computer.requestPermissions': () => s.computer.requestPermissions(),
     'computer.openSettings': (p) => s.computer.openSettings(p.pane),
 

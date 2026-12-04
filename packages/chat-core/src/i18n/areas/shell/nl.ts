@@ -1064,4 +1064,13 @@ export default {
   'general.onScreen.mainScreen': 'Hoofd',
   'general.onScreen.left': 'Links',
   'general.onScreen.right': 'Rechts',
+  // the bot’s own browser
+  'nav.panel.browser': 'Browser',
+  'browser.tabCount': '{count} tabbladen',
+  'browser.pageAria': 'Browserpagina van {bot}',
+  'browser.starting': 'Browser starten…',
+  'browser.close': 'Sluiten',
+  'browser.forget': 'Uitloggen bij alle sites',
+  'browser.forgetConfirm': '{bot} uitloggen bij alle sites?',
+  'browser.forgetYes': 'Uitloggen',
 } satisfies Translation<typeof en>;

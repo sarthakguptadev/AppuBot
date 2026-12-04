@@ -4,7 +4,8 @@
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
 import type { Bot, Thread } from '@appubot/protocol';
-import { BotAvatar, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, Tooltip, cn } from '../../components/ui';
+import { GlobeSimple } from '../../components/ui/icons';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { useT } from '../../lib/i18n';
@@ -32,6 +33,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   // the thread on screen's state
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
   const work = useWorkMood(bot.id, thread?.id);
+  // the bot's own browser is running: one press opens its live view (the side panel's Browser tab)
+  const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
   const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
   const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
@@ -60,8 +63,15 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         </button>
       </Tooltip>
       </div>
-      <div className="flex min-w-0 items-center justify-end">
+      <div className="flex min-w-0 items-center justify-end gap-2">
         {status ? <span className="min-w-0 shrink truncate text-note text-muted">{status}</span> : null}
+        {browsing ? (
+          <Tooltip label={t('nav.panel.browser')}>
+            <Button size="icon-sm" variant="secondary" icon={GlobeSimple} aria-label={t('nav.panel.browser')} className="no-drag relative shrink-0" onClick={() => ui.openRight('browser')}>
+              <span aria-hidden className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-accent" />
+            </Button>
+          </Tooltip>
+        ) : null}
       </div>
     </header>
   );

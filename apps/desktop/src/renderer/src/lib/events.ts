@@ -195,6 +195,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'computer.liveVideo':
     case 'computer.liveState':
       return;
+    // a bot's browser's live view: its own session listens (features/browser/browserSession.ts)
+    case 'browser.frame':
+    case 'browser.state':
+      return;
     case 'computer.status':
       setState({ computer: payload as P<'computer.status'> });
       return;

@@ -16,6 +16,7 @@ import { RightPanel } from './RightPanel';
 import { Sidebar } from './Sidebar';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
+import { BrowserViewer } from '../../features/browser/BrowserViewer';
 import { MoveBotDialog } from '../../features/bots/MoveBotDialog';
 import { useCloudLink, watchCloudCopies, watchCloudVisibility } from '../../features/cloud/cloudClient';
 import { CloudSyncStrip } from '../../features/cloud/CloudSyncStrip';
@@ -136,6 +137,7 @@ export function MainLayout() {
       </main>
       <SettingsHost />
       <DesktopView />
+      <BrowserViewer />
       <MoveBotDialog />
       <SupportWidget />
     </div>

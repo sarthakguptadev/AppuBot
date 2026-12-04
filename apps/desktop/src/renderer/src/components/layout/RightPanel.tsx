@@ -11,18 +11,20 @@ import { RoutinesPanel } from '../../features/routines/RoutinesPanel';
 import { FilesPanel } from '../../features/files/FilesPanel';
 import { ComputerPanel } from '../../features/cloud/ComputerPanel';
 import { ComputerPromo } from '../../features/cloud/ComputerPromo';
+import { BrowserPanel } from '../../features/browser/BrowserPanel';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
 import { PanelTabs } from '../ui/PanelTabs';
 import { useT } from '../../lib/i18n';
 
 /** The top row: Threads, Computer (on your AppuBot computer or a team's its screen; on This Mac, what a cloud computer
- * gives, `ComputerPromo`, since watching this Mac from itself makes no sense) and Advanced, whose own row of the rest
- * opens under it. */
-type TopTab = 'threads' | 'computer' | 'advanced';
+ * gives, `ComputerPromo`, since watching this Mac from itself makes no sense), Browser (the bot's own browser, live)
+ * and Advanced, whose own row of the rest opens under it. */
+type TopTab = 'threads' | 'computer' | 'browser' | 'advanced';
 const topTabs = (t: (k: string) => string): TabItem<TopTab>[] => [
   { id: 'threads', label: t('nav.panel.threads') },
   { id: 'computer', label: t('nav.panel.computer') },
+  { id: 'browser', label: t('nav.panel.browser') },
   { id: 'advanced', label: t('nav.panel.advanced') },
 ];
 /** under Advanced: the bot's setup and what it keeps */
@@ -33,7 +35,7 @@ const advancedTabs = (t: (k: string) => string): TabItem<RightTab>[] => [
   { id: 'routines', label: t('nav.panel.routines') },
   { id: 'files', label: t('nav.panel.files') },
 ];
-const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' ? t : 'advanced');
+const topOf = (t: RightTab): TopTab => (t === 'threads' || t === 'computer' || t === 'browser' ? t : 'advanced');
 /** the Advanced tab picked last in this run, so Advanced reopens where it was left */
 let lastAdvanced: RightTab = 'bot';
 /** dev: `?screen=<state>` shows the Computer tab in the browser mock (no remote computer there) */
@@ -69,6 +71,7 @@ function Body({ tab, remote }: { tab: RightTab; remote: boolean }) {
     case 'routines': return <RoutinesPanel />;
     case 'files': return <FilesPanel />;
     case 'computer': return remote ? <ComputerPanel /> : <ComputerPromo />;
+    case 'browser': return <BrowserPanel />;
   }
 }
 
@@ -88,9 +91,11 @@ export function RightPanel() {
   const inGroup = useStore((s) => s.selectedGroupId !== null);
   const bot = useStore(selectSelectedBot);
   const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
-  const tab: RightTab = chosen;
+  // the bot's own browser has a tab only while it shows a page
+  const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === s.selectedBotId));
+  const tab: RightTab = chosen === 'browser' && !browsing ? 'threads' : chosen;
   const top = topOf(tab);
-  const tops = topTabs(t);
+  const tops = topTabs(t).filter((x) => x.id !== 'browser' || browsing);
   if (top === 'advanced') lastAdvanced = tab;
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));

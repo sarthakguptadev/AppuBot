@@ -1,6 +1,7 @@
 # Measures computer use on real desktops (apps/desktop/bench/computer): one step's time, how often the input arrives,
 # whether the person's pointer or focus was touched, and what whole tasks cost (tool calls, time, what goes back to the
-# model), on Linux, macOS and Windows runners. Run it by hand
+# model), on Linux, macOS and Windows runners; then the bot's own browser on the same page (apps/desktop/bench/browser),
+# so the two compare on one machine. Run it by hand
 # (Actions → Computer-use bench → Run workflow), or push a branch named bench/…; the results are the run's artifacts.
 name: Computer-use bench
 
