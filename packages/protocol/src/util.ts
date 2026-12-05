@@ -15,13 +15,15 @@ export const threadActiveAt = (t: ActiveFields): number => t.lastActiveAt ?? t.c
 /**
  * A bot's current thread: of its threads that aren't Telegram chats, the one started or sent to last
  * (`threadActiveAt`). Turns that name no thread go there (routines, teach mode, a send without `threadId`), and the
- * apps open a bot on it. Starting a thread (`threads.start`) or sending in an older one makes it current. Shared by
+ * apps open a bot on it. Starting a thread (`threads.start`) or sending in an older one makes it current; a side thread
+ * (`Thread.task`) never is. Shared by
  * the desktop core (`threads.chatFor`), the desktop UI and mobile.
  */
-export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'>>(threads: readonly T[], botId: string): T | undefined {
+export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'> & { task?: unknown }>(threads: readonly T[], botId: string): T | undefined {
   let best: T | undefined;
   for (const t of threads) {
-    if (t.botId !== botId || t.source === 'channel' || t.source === 'group') continue;
+    // a side thread (`Thread.task`) belongs to the chat that started it, never the bot's current one
+    if (t.botId !== botId || t.source === 'channel' || t.source === 'group' || t.task) continue;
     if (!best) { best = t; continue; }
     const a = threadActiveAt(t);
     const b = threadActiveAt(best);

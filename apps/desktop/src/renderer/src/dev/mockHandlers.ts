@@ -3,7 +3,7 @@
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
 import { createBackupHandlers } from './mockBackup';
-import { messageRawText, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
+import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
@@ -285,6 +285,9 @@ export function createHandlers(g: MockGateway): Handlers {
       putBot(BotSchema.parse({ ...bot(t.botId), modelOptions, updatedAt: Date.now() }));
       return t;
     },
+    'threads.tree': (p) => treeOf(g.db.threads, g.thread(p.id).id),
+    'threads.task': (p) => g.thread(p.id),
+    'threads.startSide': () => { throw new GatewayError('unavailable', 'Side threads are not available in the mock yet'); },
     'threads.warm': (p) => {
       if (p.threadId) g.thread(p.threadId); else chatFor(p.botId);
       return OK;
@@ -936,6 +939,16 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.bots.broadcast': (p) => ({ replies: g.db.bots.filter((b) => b.id !== IDS.appu).map((b) => ({ bot: { id: b.id, name: b.name }, reply: `Heard: ${p.text}`, timedOut: false })) }),
     'agent.groups.list': () => (g.db.groups ?? []).map((grp) => ({ ...grp, members: grp.botIds.map((id) => g.db.bots.find((b) => b.id === id)).filter((b): b is Bot => !!b).map((b) => ({ id: b.id, name: b.name, chief: b.chief })) })),
     'agent.groups.post': (p) => { const grp = (g.db.groups ?? []).find((x) => x.id === p.group || x.name === p.group); if (!grp) throw notFound('Group'); const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, from: { kind: 'bot', botId: IDS.appu, name: 'Appu' }, text: p.text, mentions: [], hop: 1, createdAt: Date.now() }; groupMessages[grp.id] = [...(groupMessages[grp.id] ?? []), msg]; g.emit('group.message', msg); return msg; },
+    'agent.threads.start': () => ({ threadId: 'th_mock_side', state: 'working', agent: 'claude-code', depth: 1, slotsLeft: 2, threadsLeft: 19 }),
+    'agent.threads.list': () => [],
+    'agent.threads.read': () => { throw notFound('Thread'); },
+    'agent.threads.message': () => ({ delivered: 'queued' as const }),
+    'agent.threads.update': () => ({ agent: 'claude-code' }),
+    'agent.threads.stop': (p) => ({ stopped: [p.threadId] }),
+    'agent.threads.wait': () => ({ waiting: 0 }),
+    'agent.threads.agents': () => [],
+    'agent.threads.report': () => OK,
+    'agent.threads.ask': () => OK,
     'agent.goal.start': (p) => { const now = Date.now(); return { goal: { objective: p.objective, status: 'active' as const, turns: 0, maxTurns: p.maxTurns ?? 20, startedAt: now, updatedAt: now } }; },
     'agent.goal.finish': (p) => { const now = Date.now(); return { goal: { objective: 'Mock goal', status: p.status, turns: 3, maxTurns: 20, note: p.note, startedAt: now - 300_000, updatedAt: now } }; },
     'agent.groups.create': (p) => { const now = Date.now(); return putGroup({ id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now }); },
