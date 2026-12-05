@@ -34,12 +34,13 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
+import { gateEvent, gateThreads } from './sideThreadsGate';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { getLocale, isRtl } from '@appubot/chat-core';
@@ -84,6 +85,8 @@ interface Conn {
   desk?: boolean;
   /** its events and answers packed into fewer frames (a client that reads batches, on a route in BATCH_WINDOW_MS) */
   outbox?: Outbox;
+  /** the features it named in its connect frame (side threads go only to one that named `threads`: sideThreadsGate.ts) */
+  features?: readonly string[];
 }
 
 type Delta = EventPayload<'message.delta'>;
@@ -842,6 +845,8 @@ export class Gateway {
     if (a.kind === 'agent') conn.agent = a.agent;
     conn.isPairedDevice = a.kind === 'device';
     if (a.kind === 'device' && a.device.memberId && this.publicDoor) conn.member = a.device.memberId;
+    // side threads only while this computer runs them: it names `threads` back then
+    conn.features = (f.features ?? []).filter((x) => x !== THREADS_FEATURE || this.ctx.s.tasks.on);
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
     // signed in through a channel stream: that stream is a paired phone's, it keeps its place
@@ -862,7 +867,7 @@ export class Gateway {
     this.ctx.bus.flush();
     let snapshot;
     try {
-      snapshot = buildSnapshot(this.ctx, conn.role);
+      snapshot = buildSnapshot(this.ctx, conn.role, conn.features);
       if (this.ctx.deps.validate) snapshot = SnapshotSchema.parse(snapshot);
       // a paired device gets threads without their slash commands (`threads.commands` when it needs them)
       if (a.kind === 'device') snapshot = { ...snapshot, threads: snapshot.threads.map(leanThread) };
@@ -878,12 +883,13 @@ export class Gateway {
     const missed = resuming && (!f.bootId || f.bootId === bus.bootId) ? bus.since(f.lastSeq!) : null;
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
-      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: GATEWAY_FEATURES, snapshot,
+      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: this.ctx.s.tasks.on ? [...GATEWAY_FEATURES, THREADS_FEATURE] : GATEWAY_FEATURES, snapshot,
     });
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
       for (const e of missed) {
+        if (!this.shows(conn, e)) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
@@ -930,7 +936,11 @@ export class Gateway {
         result = r.data;
       }
       // thread lists to a paired device leave each thread's slash commands out (`threads.commands`)
-      if (m === 'threads.list' && conn.isPairedDevice && Array.isArray(result)) result = (result as Thread[]).map(leanThread);
+      if (m === 'threads.list' && Array.isArray(result)) {
+        // side threads only to a connection that reads them
+        result = gateThreads(result as Thread[], conn.features);
+        if (conn.isPairedDevice) result = (result as Thread[]).map(leanThread);
+      }
       this.send(conn, { type: 'res', id, ok: true, result });
     } catch (e) {
       if (e instanceof RpcError) return fail(e.code, e.message, e.data);
@@ -1031,7 +1041,7 @@ export class Gateway {
     let raw: string | null = null;
     let lean: string | null = null;
     for (const c of this.conns) {
-      if (!c.authed || c.role === 'agent') continue;
+      if (!c.authed || c.role === 'agent' || !this.shows(c, e)) continue;
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);
@@ -1040,6 +1050,11 @@ export class Gateway {
       raw ??= JSON.stringify({ type: 'event', event: e.event, payload: e.payload, seq: e.seq });
       this.deliver(c, raw, e);
     }
+  }
+
+  /** Whether `conn` gets an event: anything about a side thread only when it named `threads` (sideThreadsGate.ts). */
+  private shows(conn: Conn, e: Pick<BusEvent, 'event' | 'payload'>): boolean {
+    return gateEvent(e.event, e.payload, conn.features, (id) => this.ctx.s.tasks.isSideThread(id)) !== undefined;
   }
 
   /** An event's payload as `conn` gets it: a paired device's threads come without their slash commands. */

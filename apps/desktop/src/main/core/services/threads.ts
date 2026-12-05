@@ -3,7 +3,7 @@
  * session (ChatService); its current one (`chatFor`: started or sent to last) takes turns that name no thread, and
  * `history` still reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, currentChat, messagePreview, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
+import { ThreadSchema, currentChat, messagePreview, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +28,8 @@ export function autoTitle(text: string): string {
 export interface CreateThreadOptions {
   botId: string; title?: string; cwd?: string;
   source?: Thread['source']; routineId?: string; channel?: string; groupId?: string; groupChatId?: string;
+  /** a side thread's task (`TasksService`): it never becomes its bot's current chat */
+  task?: ThreadTask;
 }
 
 export class ThreadsService {
@@ -86,8 +88,8 @@ export class ThreadsService {
   /** The thread was sent to: it becomes (or stays) its bot's current one. */
   markActive(id: string, at = Date.now()): Thread {
     const t = this.require(id);
-    // a group thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either)
-    if (t.source === 'group') return t;
+    // a group thread or a side thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either)
+    if (t.source === 'group' || t.task) return t;
     return this.update(id, { lastActiveAt: Math.max(at, t.lastActiveAt ?? 0) });
   }
 
@@ -131,11 +133,12 @@ export class ThreadsService {
       channel: o.channel,
       groupId: o.groupId,
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
+      ...(o.task ? { task: o.task } : {}),
       createdAt: now,
       updatedAt: now,
-      // a thread started now is its bot's current one; a group thread never is: 0, which older apps (whose
-      // currentChat doesn't know group threads) sort last, so they never open one as the bot's chat
-      lastActiveAt: o.source === 'group' ? 0 : now,
+      // a thread started now is its bot's current one; a group thread or a side thread never is: 0, which older apps
+      // (whose currentChat knows neither) sort last, so they never open one as the bot's chat
+      lastActiveAt: o.source === 'group' || o.task ? 0 : now,
     });
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);
@@ -173,6 +176,8 @@ export class ThreadsService {
 
   async delete(id: string): Promise<{ ok: true }> {
     this.require(id);
+    // the side threads it started go with it (`TasksService`)
+    await this.ctx.s.tasks?.beforeDelete(id);
     await this.ctx.s.chat.closeThread(id);
     this.store.delete(id);
     this.ctx.bus.emit('thread.deleted', { id });
@@ -240,6 +245,8 @@ export class ThreadsService {
 
   touchMessage(threadId: string): void { this.store.scheduleSave(threadId); }
   flush(threadId: string): void { this.store.flushThread(threadId); }
+  /** The thread (its file and the index) on disk now, before what depends on it (a side thread's state, `TasksService`). */
+  persist(threadId: string): void { this.store.flushThread(threadId); this.store.flushIndex(); }
 
   refreshPreview(threadId: string, msg: Message): void {
     // a routine's prompt never is the preview: its reply becomes it, unless that had nothing to say (ChatService.finish)

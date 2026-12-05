@@ -10,6 +10,7 @@ import { t } from './i18n';
 import { controlKey, type Watcher } from './services/liveView';
 import { setTheme } from './services/themes';
 import { encodeOggOpus } from './audio/opus';
+import { gateSnapshot, snapshotThreads } from './sideThreadsGate';
 
 export interface CallCtx {
   role: Role;
@@ -47,7 +48,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
-  'threads.start', 'threads.warm', 'threads.goal',
+  'threads.start', 'threads.warm', 'threads.goal', 'threads.tree', 'threads.task', 'threads.startSide',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
@@ -276,13 +277,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     }),
     'threads.goal': (p) => s.goals.act(p.id, p.action),
     'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
-    // side threads: read only until the core starts them
+    // side threads (services/tasks.ts): `unavailable` while this computer doesn't run them
     'threads.tree': (p) => { s.threads.require(p.id); return treeOf(s.threads.list({ limit: 100_000 }), p.id); },
-    'threads.task': () => sideThreadsOff(),
-    'threads.startSide': () => sideThreadsOff(),
+    'threads.task': (p) => (s.tasks.on ? s.tasks.act(p.id, p.action) : sideThreadsOff()),
+    'threads.startSide': (p, cx) => (s.tasks.on ? s.tasks.startSide(p, cx.role === 'owner' ? 'desktop' : 'mobile') : sideThreadsOff()),
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
-    'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
+    'chat.cancel': (p) => {
+      // the person's Stop stops the chat's side threads too (a side thread's: everything under it)
+      if (!p.keepQueued) s.tasks.personStopped(p.threadId);
+      return s.chat.cancel(p.threadId, { keepQueued: p.keepQueued });
+    },
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId),
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
@@ -590,16 +595,16 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.groups.list': (_p, cx) => s.agentBridge.listGroups(agentCtx(cx)),
     'agent.groups.post': (p, cx) => s.agentBridge.postToGroup(agentCtx(cx), p.group, stripCitations(p.text)),
-    'agent.threads.start': () => sideThreadsOff(),
-    'agent.threads.list': () => sideThreadsOff(),
-    'agent.threads.read': () => sideThreadsOff(),
-    'agent.threads.message': () => sideThreadsOff(),
-    'agent.threads.update': () => sideThreadsOff(),
-    'agent.threads.stop': () => sideThreadsOff(),
-    'agent.threads.wait': () => sideThreadsOff(),
-    'agent.threads.agents': () => sideThreadsOff(),
-    'agent.threads.report': () => sideThreadsOff(),
-    'agent.threads.ask': () => sideThreadsOff(),
+    'agent.threads.start': (p, cx) => (s.tasks.on ? s.tasks.agentStart(agentCtx(cx), p) : sideThreadsOff()),
+    'agent.threads.list': (p, cx) => (s.tasks.on ? s.tasks.agentList(agentCtx(cx), p) : sideThreadsOff()),
+    'agent.threads.read': (p, cx) => (s.tasks.on ? s.tasks.agentRead(agentCtx(cx), p) : sideThreadsOff()),
+    'agent.threads.message': (p, cx) => (s.tasks.on ? s.tasks.agentMessage(agentCtx(cx), { ...p, text: stripCitations(p.text) }) : sideThreadsOff()),
+    'agent.threads.update': (p, cx) => (s.tasks.on ? s.tasks.agentUpdate(agentCtx(cx), p) : sideThreadsOff()),
+    'agent.threads.stop': (p, cx) => (s.tasks.on ? s.tasks.agentStop(agentCtx(cx), p) : sideThreadsOff()),
+    'agent.threads.wait': (p, cx) => (s.tasks.on ? s.tasks.agentWait(agentCtx(cx), p) : sideThreadsOff()),
+    'agent.threads.agents': (_p, cx) => (s.tasks.on ? s.tasks.agentAgents(agentCtx(cx)) : sideThreadsOff()),
+    'agent.threads.report': (p, cx) => (s.tasks.on ? s.tasks.agentReport(agentCtx(cx), { ...p, summary: stripCitations(p.summary) }) : sideThreadsOff()),
+    'agent.threads.ask': (p, cx) => (s.tasks.on ? s.tasks.agentAsk(agentCtx(cx), p) : sideThreadsOff()),
     'agent.goal.start': (p, cx) => s.agentBridge.startGoal(agentCtx(cx), p),
     'agent.goal.finish': (p, cx) => s.agentBridge.finishGoal(agentCtx(cx), p),
     'agent.groups.create': (p, cx) => s.agentBridge.createGroup(agentCtx(cx), p),
@@ -735,15 +740,19 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   };
 }
 
-export function buildSnapshot(ctx: CoreCtx, role: Role): Snapshot {
+/**
+ * What a connection gets in its hello. `features`: what it named in its connect frame; side threads only go to one
+ * that named `threads` (sideThreadsGate.ts), and never push its newest chats out.
+ */
+export function buildSnapshot(ctx: CoreCtx, role: Role, features?: readonly string[]): Snapshot {
   const s = ctx.s;
   const base = { computer: s.computer.status(), settings: s.settings.get(), system: s.system.info() };
   if (role === 'agent') {
     return { bots: [], threads: [], providers: [], pendingPermissions: [], devices: [], routines: [], channels: [], skills: [], ...base };
   }
-  return {
+  return gateSnapshot({
     bots: s.bots.list(),
-    threads: s.threads.list({ limit: 200 }),
+    threads: snapshotThreads(s.threads.list({ limit: 100_000 }), s.tasks.on ? features : undefined),
     providers: s.providers.list(),
     pendingPermissions: s.chat.listPermissions(),
     devices: s.devices.list(),
@@ -756,5 +765,5 @@ export function buildSnapshot(ctx: CoreCtx, role: Role): Snapshot {
     characters: s.characters.list(),
     limits: s.limits.list(),
     ...base,
-  };
+  }, s.tasks.on ? features : undefined, (id) => s.tasks.isSideThread(id));
 }

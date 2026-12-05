@@ -22,6 +22,7 @@ import type { RoutinesService } from './services/routines';
 import type { GroupsService } from './services/groups';
 import type { HandoffService } from './services/handoffs';
 import type { GoalsService } from './services/goals';
+import type { TasksService } from './services/tasks';
 import type { ChannelsService } from './services/channels';
 import type { MessengersService } from './services/messengers';
 import type { ComposioService } from './services/composio';
@@ -347,6 +348,16 @@ export interface CoreDeps {
   /** how long a thread is quiet before its bot is asked what to remember (20 minutes; tests shorten it) */
   memoryIdleSaveMs?: number;
   /**
+   * Whether this computer runs side threads (`services/tasks.ts`). Absent: only with `APPUBOT_SIDE_THREADS=1` in its
+   * env, read once as the core starts; off, every side-thread method answers `unavailable` and the hello doesn't
+   * name `threads`.
+   */
+  sideThreads?: boolean;
+  /** how long after the core starts side threads carry on (10 s; tests shorten it) */
+  taskResumeMs?: number;
+  /** each step of a side thread's report once it is on disk (tests: one that throws stops the report there, as a crash would) */
+  taskStep?: (step: 'reported' | 'posted' | 'woke', id: string) => void;
+  /**
    * Decodes a compressed recording (WebM/Opus, MP3, M4A, WAV…) to 16 kHz mono PCM (Electron offscreen window; absent
    * in tests, where only PCM and OGG/Opus are read).
    */
@@ -403,6 +414,8 @@ export interface Services {
   handoffs: HandoffService;
   /** goals bots work toward on their own (`services/goals.ts`) */
   goals: GoalsService;
+  /** side threads: chats a bot starts for parts of a task, and their reports (`services/tasks.ts`) */
+  tasks: TasksService;
   channels: ChannelsService;
   /** the bots' Slack and Discord accounts (`services/messengers.ts`); started and stopped with `channels` */
   messengers: MessengersService;

@@ -32,6 +32,7 @@ import { RoutinesService } from './services/routines';
 import { GroupsService } from './services/groups';
 import { HandoffService } from './services/handoffs';
 import { GoalsService } from './services/goals';
+import { TasksService } from './services/tasks';
 import { ChannelsService } from './services/channels';
 import { MessengersService } from './services/messengers';
 import { ComposioService } from './services/composio';
@@ -161,6 +162,7 @@ export function createCore(deps: CoreDeps): Core {
   s.groups = new GroupsService(ctx);
   s.handoffs = new HandoffService(ctx);
   s.goals = new GoalsService(ctx);
+  s.tasks = new TasksService(ctx);
   s.channels = new ChannelsService(ctx);
   s.messengers = new MessengersService(ctx);
   s.cloudExport = new CloudExportService(ctx);
@@ -191,7 +193,8 @@ export function createCore(deps: CoreDeps): Core {
       s.providers.migrateRetired();
       s.bots.ensureDefault();
       traceMark('core:stores');
-      // threads that were mid-turn when the app quit
+      // threads that were mid-turn when the app quit (a side thread's own state, `Thread.task`, is kept: TasksService
+      // carries it on once it is up)
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
       const retitled = s.threads.resetMemoryTitles();
       if (retitled) log.info(`threads: ${retitled} title(s) taken from memory turns reset`);
@@ -283,6 +286,7 @@ export function createCore(deps: CoreDeps): Core {
       s.desktopControl.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();
+      s.tasks.shutdown();
       await step('channels', () => s.channels.stop(false));
       await step('apps', () => s.composio.shutdown());
       await step('connectors', () => s.connectors.shutdown());

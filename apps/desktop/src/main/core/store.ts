@@ -462,6 +462,9 @@ export class ThreadStore {
     for (const id of [...this.timers.keys()]) this.flushThread(id);
     this.index.flush();
   }
+
+  /** The index of threads on disk now (a thread's own file: `flushThread`). */
+  flushIndex(): void { this.index.flush(); }
 }
 
 /** The messages without the memory lines older versions put in chats (chat-core `isMemoryNoticePart`); one left empty goes. */

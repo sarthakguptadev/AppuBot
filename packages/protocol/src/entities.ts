@@ -382,6 +382,13 @@ export const ThreadTaskSchema = z.object({
   brief: z.string().default(''),
   /** who started it: the bot (`start_thread`) or the person */
   by: z.string().default('bot'),
+  /** the starter's own key for this start (`start_thread` `key`): the same start again returns this thread */
+  key: z.string().max(120).optional(),
+  /**
+   * What it may use of its bot's tools, when its starter narrowed them (absent: the bot's own): computer use, its own
+   * browser, the connected apps it may use (by slug). Never more than the bot has.
+   */
+  tools: z.object({ computer: z.boolean().optional(), browser: z.boolean().optional(), apps: z.array(z.string()).max(100).optional() }).optional().catch(undefined),
   maxTurns: z.number().int().positive().default(SIDE_THREAD_DEFAULTS.turns),
   until: Timestamp.optional(),
   turns: z.number().int().nonnegative().default(0),
