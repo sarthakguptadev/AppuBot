@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { agentDisplayName, agentLimits, cacheHitRate, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsSourcesText, limitsStatusText, updatedAgoText, usageSourceNames, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
+import { agentDisplayName, agentLimits, cacheHitRate, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
 import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
@@ -214,7 +214,6 @@ function PlanLimitsGroup() {
   if (!supported) return null;
   const withLimits = limits.filter((l) => l.windows.length && l.status !== 'unavailable' && l.status !== 'signed_out');
   const without = limits.filter((l) => !withLimits.includes(l));
-  const newest = withLimits.reduce((m, l) => Math.max(m, l.updatedAt), 0);
   const name = (id: string) => { const p = providers.find((x) => x.id === id); return p ? agentDisplayName(p, providers) : id; };
   // the biggest card (most windows) on top at full width, the rest two to a row
   const sorted = [...withLimits].sort((a, b) => b.windows.length - a.windows.length);
@@ -224,7 +223,6 @@ function PlanLimitsGroup() {
   return (
     <SettingsGroup
       title={USAGE_LIMITS_TITLE}
-      description={`${limitsSourcesText(limits)}${newest ? ` ${updatedAgoText(newest, now).replace(/^./, (c) => c.toLocaleUpperCase())}.` : ''}`}
       action={<Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={() => void refresh()}>{t('prefs.common.refresh')}</Button>}
       bare
     >
@@ -281,7 +279,7 @@ function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
   const describe = (d: ActivityDay): string =>
     d.unknown ? t('prefs.usage.day.unknown', { date: dayText(d.date) }) : d.count ? t('prefs.usage.day.tokens', { tokens: formatTokens(d.count), date: dayText(d.date) }) : t('prefs.usage.day.none', { date: dayText(d.date) });
   return (
-    <SettingsGroup title={USAGE_ACTIVITY_TITLE} description={t('prefs.usage.activity.desc', { date: dayText(activity.since) })} bare>
+    <SettingsGroup title={USAGE_ACTIVITY_TITLE} bare>
       <SettingsCard divided={false}>
         <GitHubActivity
           fill
@@ -316,8 +314,6 @@ export function UsageSection() {
   const totals = data?.totals;
   const empty = !!data && data.sources.length === 0;
   const unused = !!data && !empty && totals!.requests === 0;
-  // the agents whose history was found here, as read (before the first answer: none named)
-  const found = data ? usageSourceNames(data.sources) : '';
   const asOf = data ? new Date(`${data.pricesAsOf}T12:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
   return (
@@ -325,7 +321,6 @@ export function UsageSection() {
       <PlanLimitsGroup />
       <SettingsGroup
         title={USAGE_TITLE}
-        description={found ? t('prefs.usage.desc.found', { computer: computer.name, found }) : t('prefs.usage.desc', { computer: computer.name })}
         action={(
           <div className="flex items-center gap-1">
             <SettingsSegmented label={t('prefs.usage.range')} value={range} onChange={setRange} options={usageRanges().map((r) => ({ value: r.id, label: r.label }))} />

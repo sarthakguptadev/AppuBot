@@ -65,29 +65,23 @@ function NotificationRow() {
 export function PermissionsGroup() {
   const t = useT();
   const computerMissing = useComputerMissing();
-  const needed = usePermissionsNeeded();
   // with an AppuBot computer on screen the page is this Mac's notifications alone: it is this Mac that shows them
   // (the page used to be hidden there, so they couldn't be allowed without switching back)
   const lacks = useCloudLacks();
   useEffect(() => { void refreshComputerStatus(); }, []);
 
-  const description = !needed ? t('prefs.permissions.allAllowed')
-    : !COMPUTER_USE || lacks.permissions ? t('prefs.permissions.notificationsOnly')
-      : IS_MAC ? t('prefs.permissions.desc.mac')
-        : PLATFORM === 'win32' ? t('prefs.permissions.desc.win')
-          : t('prefs.permissions.desc.linux');
   // two titled groups, like every other page: what bots reach the computer through, then notifications (the one
-  // group, with the page's line, where computer use doesn't exist)
+  // group where computer use doesn't exist)
   if (!COMPUTER_USE || lacks.permissions) {
     return (
-      <SettingsGroup title={t('general.notifications')} description={description} action={<CheckAgain />} bare>
+      <SettingsGroup title={t('general.notifications')} action={<CheckAgain />} bare>
         <NotificationRow />
       </SettingsGroup>
     );
   }
   return (
     <>
-      <SettingsGroup title={t('settings.page.computer')} description={description} action={<CheckAgain />} bare>
+      <SettingsGroup title={t('settings.page.computer')} action={<CheckAgain />} bare>
         <PermissionRows settings />
         {computerMissing && IS_MAC ? (
           <p className="px-4 text-note leading-snug text-muted">{t('prefs.permissions.restartNote')}</p>

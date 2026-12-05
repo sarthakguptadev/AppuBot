@@ -365,9 +365,6 @@ export function CloudSignInDialog({ provider, onClose }: { provider: Provider; o
   return <DeviceLoginDialog provider={provider} method={device} onClose={onClose} />;
 }
 
-/** What the cloud's Agents page says above its list. */
-export const cloudAgentsNote = (): string => t('cloud.agents.note', machineParams());
-
 /**
  * One press for an AI on the cloud computer: installs it first where it is missing (the
  * install runs there, a minute or two), then opens its sign-in in this Mac's browser or as a code; one already signed

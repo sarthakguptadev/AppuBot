@@ -149,7 +149,7 @@ function WhereGroup() {
     ? t('cloud.account.note.waiting', { mac: macName })
     : t('cloud.account.note', machineParams());
   return (
-    <SettingsGroup title={ACCOUNT_WHERE_TITLE} description={t('cloud.account.where.desc', machineParams())} bare>
+    <SettingsGroup title={ACCOUNT_WHERE_TITLE} bare>
       <div role="radiogroup" aria-label={ACCOUNT_WHERE_TITLE} className="grid gap-2.5 sm:grid-cols-2">
         {cards.map((o) => {
           const on = o.on === c.chosen;

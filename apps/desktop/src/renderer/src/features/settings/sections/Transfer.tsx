@@ -53,7 +53,7 @@ export function TransferSection() {
   const macName = useMacName();
   const target = useThisComputer();
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
-  const { mac, all, loadError, reload, refs, plan, pickOf, setPick, setAll, allSelected, shared, setShared, groups, groupRefs, groupPickOf, setGroupPick, rooms, limit, states, running, ran, failed, finished, run, startOver } = useTransfer();
+  const { mac, all, loadError, reload, refs, plan, pickOf, setPick, setAll, allSelected, shared, setShared, groups, groupRefs, groupPickOf, setGroupPick, limit, states, running, ran, failed, finished, run, startOver } = useTransfer();
 
   if (!onCloud) return <SettingsEmptyState>{t('prefs.transfer.switch', { mac: macName })}</SettingsEmptyState>;
   if (loadError) {
@@ -71,7 +71,6 @@ export function TransferSection() {
     <>
       <SettingsGroup
         title={TRANSFER_BOTS_TITLE}
-        description={t('prefs.transfer.bots.desc', { mac: macName, target: target.name })}
         action={mac.bots.length && !ran ? <Button size="xs" variant="ghost" onClick={() => setAll(!allSelected)}>{allSelected ? t('prefs.transfer.selectNone') : t('prefs.transfer.selectAll')}</Button> : undefined}
       >
         {mac.bots.length ? mac.bots.map((item) => {
@@ -91,7 +90,7 @@ export function TransferSection() {
         }) : <div className={cn(SETTINGS_ROW, 'text-copy text-muted')}>{t('prefs.transfer.noBots', { mac: macName })}</div>}
       </SettingsGroup>
 
-      <SettingsGroup title={TRANSFER_SKILLS_TITLE} description={t('prefs.transfer.skills.desc', { mac: macName, target: target.cap })}>
+      <SettingsGroup title={TRANSFER_SKILLS_TITLE}>
         {mac.sharedSkills.length ? (
           <>
             {mac.sharedSkills.map((k) => {
@@ -125,7 +124,6 @@ export function TransferSection() {
       {groups.length ? (
         <SettingsGroup
           title={TRANSFER_GROUPS_TITLE}
-          description={t(rooms ? 'prefs.transfer.groups.descChats' : 'prefs.transfer.groups.desc', { mac: macName, target: target.name })}
         >
           {groups.map((g) => {
             const key = `group:${g.id}`;

@@ -33,7 +33,7 @@ describe('Settings › Usage › Plan limits', async () => {
   it('shows a card per agent with limits, each window with what is left and when it resets', () => {
     const html = render(undefined);
     expect(html).toContain('Plan limits');
-    expect(html).toContain('Read from Claude and ChatGPT with your own sign-in.');
+    expect(html).not.toContain('Read from Claude and ChatGPT with your own sign-in.');
     expect(html).toMatch(/Claude Code\s+Max/);
     expect(html).toContain('62% left');
     expect(html).toMatch(/Resets in 3h (9|10)m/);

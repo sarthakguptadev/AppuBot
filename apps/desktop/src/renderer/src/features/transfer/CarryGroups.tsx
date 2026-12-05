@@ -113,7 +113,6 @@ export function VaultCarryGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_VAULT_TITLE}
-      description={tr('transfer.vault.desc', { mac: macName, computer: target.name })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
       {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.vault.reading')}</div>) : !dst.encrypted ? (
@@ -215,7 +214,6 @@ export function GitCarryGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_GIT_TITLE}
-      description={tr('transfer.git.desc', { computer: target.name, mac: macName })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
       {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.git.looking')}</div>) : !dst.git ? (
@@ -328,7 +326,6 @@ export function MacFilesGroup() {
   return (
     <SettingsGroup
       title={TRANSFER_FILES_TITLE}
-      description={tr('transfer.files.desc', { computer: target.name, mac: macName })}
     >
       {error ? <Note tone="warn">{error}</Note> : null}
       {!mac || !dst ? (error ? null : <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.files.checking')}</div>) : (

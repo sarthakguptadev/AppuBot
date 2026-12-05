@@ -135,7 +135,6 @@ export const en = {
   'cloud.agents.logIn': 'Log in',
   'cloud.agents.onDesktop': 'Sign in on its desktop',
   'cloud.agents.onDesktopHint': 'Its own login, on your AppuBot computer’s screen',
-  'cloud.agents.note': 'These agents run on your AppuBot computer and sign in with your own accounts, as on {thisMachine}. Logins made on this {machine} don’t carry over.',
   'cloud.agents.didntInstall': '{name} didn’t install',
   'cloud.agents.couldntInstall': 'Couldn’t install {name}',
   'cloud.agents.installing': 'Installing…',
@@ -267,7 +266,6 @@ export const en = {
   // AI sign-ins
   'cloud.teams.logins.own': 'Each person’s own',
   'cloud.teams.logins.shared': 'Shared for the team',
-  'cloud.teams.logins.desc': 'Which Claude, ChatGPT and other AI accounts the team’s bots use.',
   'cloud.teams.danger': 'Danger zone',
   'cloud.teams.leave': 'Leave {team}',
   'cloud.teams.leave.desc': 'Your devices lose {computer} at once. What you made stays with the team.',
@@ -363,7 +361,6 @@ export const en = {
   'billing.yourPlans': 'Your plans',
   'billing.startAgain': 'Start again',
   'billing.getComputer': 'Get your AppuBot computer',
-  'billing.getComputer.desc': 'Your bots keep working 24/7 in the cloud, even when this computer sleeps.',
   'billing.ownComputer': 'Your own AppuBot computer',
   'billing.ownComputer.desc': 'Bots of your own, running 24/7 in the cloud.',
   // a sentence after a description; {price} is money, like “$9”
@@ -410,7 +407,6 @@ export const en = {
   'cloud.account.both.line': 'Bots work in both places, each with its own routines and Telegram bots.',
   'cloud.account.note.waiting': 'None of your AppuBot computers can work right now, so {mac} runs its bots as before until one can.',
   'cloud.account.note': 'Nothing is deleted. Switch back any time and everything on this {machine} runs again as it was.',
-  'cloud.account.where.desc': 'Keep using this {machine} for bots, or let your AppuBot computer do it all.',
   'cloud.account.sharedWith_one': 'shared with {count} person',
   'cloud.account.sharedWith_other': 'shared with {count} people',
   'cloud.account.youAdmin': 'you’re an admin',

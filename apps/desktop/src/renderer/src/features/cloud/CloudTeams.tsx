@@ -593,7 +593,7 @@ export function LoginsGroup({ t: entry }: { t: CloudTeamView }) {
   const logins: CloudTeamLogins = team.logins ?? 'own';
   const busy = useCloud(isBusy('logins', team.id));
   return (
-    <SettingsGroup title={TEAM_LOGINS_TITLE} description={t('cloud.teams.logins.desc')} bare>
+    <SettingsGroup title={TEAM_LOGINS_TITLE} bare>
       <div role="radiogroup" aria-label={TEAM_LOGINS_TITLE} className="grid gap-2.5 sm:grid-cols-2">
         {teamLoginsOptions().map((o) => {
           const on = o.id === logins;

@@ -19,7 +19,6 @@ import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfile
 import { ACP_REGISTRY, PROFILE_HOME_ENV } from '@appubot/protocol';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { settingAnchorId } from '../nav';
-import { cloudAgentsNote } from '../../cloud/CloudAgentLogin';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
 
 /** where an agent that only installs with npm sends someone without Node.js */
@@ -272,7 +271,6 @@ export function ProvidersSection() {
       <SettingsGroup
         bare
         title={t('settings.page.providers')}
-        description={onCloud ? cloudAgentsNote() : t('prefs.providers.desc', machineParams())}
         action={
           <div className="flex items-center gap-2">
             <Button id={settingAnchorId(t('prefs.providers.addCustom'))} size="xs" variant="outline" icon={Plus} className="scroll-mt-24" onClick={() => setDialog('menu')}>
@@ -321,7 +319,6 @@ export function ProvidersSection() {
         <SettingsGroup
           bare
           title={t('prefs.providers.customModels')}
-          description={t('prefs.providers.customModels.desc')}
         >
           <SettingsCard>
             {endpoints.map((e) => <EndpointItem key={e.id} endpoint={e} onEdit={() => setDialog({ kind: 'endpoint', type: e.kind, edit: e })} />)}
@@ -330,7 +327,7 @@ export function ProvidersSection() {
       ) : null}
 
       {onCloud ? null : (
-        <SettingsGroup title={t('prefs.providers.services')} description={t('prefs.providers.services.desc', machineParams())}>
+        <SettingsGroup title={t('prefs.providers.services')}>
           <TailscaleSettingRow />
         </SettingsGroup>
       )}

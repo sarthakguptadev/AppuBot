@@ -17,9 +17,9 @@ export {
 /** "Show in Finder", "Show in File Explorer", "Show in folder": in the current language */
 export const showInFolderLabel = (): string => (PLATFORM === 'linux' ? t('prefs.common.showInFolder') : t('prefs.common.showIn', { app: fileManagerName(PLATFORM) }));
 
-/** A labelled group of settings: section label (+ optional action and blurb) above a card. */
-export function SettingsGroup({ title, leading, description, action, children, className, bare }: {
-  title?: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
+/** A labelled group of settings: section label (+ optional action) right above its card, nothing between them. */
+export function SettingsGroup({ title, leading, action, children, className, bare }: {
+  title?: string; action?: ReactNode; children: ReactNode; className?: string;
   /** before the title: a bot's avatar where the group is one bot's */
   leading?: ReactNode;
   /** render children without the card (they bring their own) */
@@ -33,7 +33,6 @@ export function SettingsGroup({ title, leading, description, action, children, c
           {action ? <div className="flex shrink-0 items-center justify-end gap-2">{action}</div> : null}
         </div>
       ) : null}
-      {description ? <p className="mb-0.5 px-[13px] text-[13px] leading-4 text-muted">{description}</p> : null}
       {bare ? children : <SettingsCard>{children}</SettingsCard>}
     </section>
   );

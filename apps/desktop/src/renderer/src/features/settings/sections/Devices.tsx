@@ -176,7 +176,6 @@ function ConnectionGroup() {
   return (
     <SettingsGroup
       title={t('prefs.devices.connection')}
-      description={t('prefs.devices.connection.desc', machineParams())}
     >
       <ConnectRow />
       <SettingRow
@@ -218,7 +217,6 @@ export function DevicesSection() {
     <div className="space-y-6">
       <SettingsGroup
         title={t('prefs.devices.paired')}
-        description={computer.remote ? t('prefs.devices.paired.remote', { name: computer.name }) : t('prefs.devices.paired.desc')}
         action={<Button size="xs" variant="outline" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
       >
         {sorted.map((d) => <DeviceRow key={d.id} device={d} self={d.id === selfId} now={now} />)}

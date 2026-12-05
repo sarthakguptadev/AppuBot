@@ -22,7 +22,6 @@ export function ConnectorsGroup() {
   return (
     <SettingsGroup
       title={CONNECTORS_TITLE}
-      description={t('prefs.connectors.desc')}
       action={<Button size="sm" variant="secondary" icon={Plus} disabled={!!unavailable} onClick={() => setOpen({ kind: 'menu' })}>{t('prefs.common.add')}</Button>}
       bare
     >

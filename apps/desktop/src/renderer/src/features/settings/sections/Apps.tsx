@@ -30,7 +30,7 @@ export function AppsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('prefs.apps.connected')} description={t('prefs.apps.connected.desc')} bare>
+      <SettingsGroup title={t('prefs.apps.connected')} bare>
         <SettingsCard>
           {total ? (
             <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>

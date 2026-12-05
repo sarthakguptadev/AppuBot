@@ -32,7 +32,7 @@ export function AboutYouSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('aboutYou.title')} description={t('aboutYou.desc')} bare>
+      <SettingsGroup title={t('aboutYou.title')} bare>
         <MarkdownEditor
           value={draft}
           onChange={setDraft}

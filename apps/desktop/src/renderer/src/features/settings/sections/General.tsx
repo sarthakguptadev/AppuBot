@@ -103,7 +103,7 @@ function PowerGroup({ settings }: { settings: Settings }) {
   };
 
   return (
-    <SettingsGroup title={t('general.power')} description={t('general.power.desc')}>
+    <SettingsGroup title={t('general.power')}>
       <SettingRow title={keepAwakeTitle()} description={t('general.keepAwake.desc')}>
         <Switch
           label={keepAwakeTitle()}

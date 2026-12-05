@@ -48,7 +48,7 @@ export function FixComputerGroup({ computer, team, admin = true, title = fixText
       <RepairDialog kind={open} team={team} version={version} onClose={() => setOpen(null)} />
     </>
   );
-  return inline ? rows : <SettingsGroup title={title} description={fixText('description')}>{rows}</SettingsGroup>;
+  return inline ? rows : <SettingsGroup title={title}>{rows}</SettingsGroup>;
 }
 
 /** A repair as it runs (the step and a bar) or as it ended (the result, what's left to do). */

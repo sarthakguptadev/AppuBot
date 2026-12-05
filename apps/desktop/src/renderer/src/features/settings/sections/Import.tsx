@@ -6,7 +6,7 @@
 // text only, nothing that grants power is read, and routines come switched off.
 import { useMemo, useRef, useState } from 'react';
 import {
-  IMPORT_FILE_NAME, IMPORT_SOURCES, IMPORT_TEXT_MAX, ImportError, importMemoryText, importName, importPrompt, importSource, importSummary, parseImport,
+  IMPORT_SOURCES, IMPORT_TEXT_MAX, ImportError, importMemoryText, importName, importPrompt, importSource, importSummary, parseImport,
   type ImportBot, type ImportFile,
 } from '@appubot/chat-core';
 import { BOT_COLORS, BOT_SHAPES_V1, type Bot } from '@appubot/protocol';
@@ -154,17 +154,17 @@ export function ImportSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('prefs.import.from')} description={t('prefs.import.from.desc')} bare>
+      <SettingsGroup title={t('prefs.import.from')} bare>
         <div role="radiogroup" aria-label={t('prefs.import.assistant')} className="grid grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-2">
           {IMPORT_SOURCES.map((s) => <SourceChip key={s.id} id={s.id} name={s.name} on={s.id === sourceId} onPick={() => setSourceId(s.id)} />)}
         </div>
       </SettingsGroup>
 
-      <SettingsGroup title={t('prefs.import.step1')} description={t('prefs.import.step1.desc', { who, file: IMPORT_FILE_NAME })} bare>
+      <SettingsGroup title={t('prefs.import.step1')} bare>
         <PromptBlock label={t('prefs.import.messageFor', { who })} text={prompt} />
       </SettingsGroup>
 
-      <SettingsGroup title={t('prefs.import.step2')} description={t('prefs.import.step2.desc')} bare>
+      <SettingsGroup title={t('prefs.import.step2')} bare>
         <SettingsCard>
           <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center gap-2')}>
             <input ref={chooser} type="file" accept=".json,.txt,.md,application/json,text/plain" className="hidden" onChange={(e) => { void onChosen(e.target.files?.[0]); e.target.value = ''; }} />
@@ -184,7 +184,6 @@ export function ImportSection() {
       {file ? (
         <SettingsGroup
           title={tn('prefs.import.step3', file.bots.length)}
-          description={t('prefs.import.step3.desc')}
           bare
         >
           <SettingsCard>

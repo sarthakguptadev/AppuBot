@@ -35,7 +35,7 @@ export function InstructionsSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('instructions.title')} description={t('instructions.desc')} bare>
+      <SettingsGroup title={t('instructions.title')} bare>
         <MarkdownEditor
           value={draft}
           onChange={setDraft}

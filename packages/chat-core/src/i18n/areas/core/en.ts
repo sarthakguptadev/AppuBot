@@ -66,7 +66,6 @@ export const en = {
 
   // Settings › Instructions
   'instructions.title': 'Instructions for every bot',
-  'instructions.desc': 'Who you are, how you like things done, what to avoid. Every bot gets these before its own instructions, so a bot’s own can refine them. Changes reach the bots at their next message.',
   'instructions.placeholder': 'I’m Sarthak, a product designer in Mumbai. Reply in English, keep it short, use metric units and 24-hour times. Never send emails without showing me the draft first…',
   'instructions.save': 'Save',
   'instructions.saved': 'Saved',
@@ -76,7 +75,6 @@ export const en = {
   'aboutYou.title': 'What your bots know about you',
   'settings.page.about-you': 'About you',
   'settings.page.about-you.desc': 'What every bot knows about you; bots add what they learn.',
-  'aboutYou.desc': 'Your name, the people in your life, where you live, what you like. Every bot reads this at the start of each chat, and bots add what they learn about you (the chat shows it, with Undo). Keep it short: about 3,000 characters reach the bots.',
   'aboutYou.placeholder': '- Name is Sarthak; lives in Mumbai with his wife Ananya\n- Vegetarian; allergic to peanuts',
   'settings.page.apps': 'Apps',
   'settings.page.apps.desc': 'Gmail, Slack, GitHub and the other apps your bots use.',
@@ -126,7 +124,6 @@ export const en = {
   'general.permissions': 'Permissions for new bots',
   'general.permissions.desc': 'Full access runs everything without asking. Approve for me asks before risky actions.',
   'general.power': 'Power',
-  'general.power.desc': 'Keep bots, routines, Telegram and your phone’s connection running while you’re away.',
   'general.keepAwake': 'Keep {thisMachine} awake',
   'general.keepAwake.desc': 'No idle sleep while AppuBot runs. The display can still turn off.',
   'general.lid': 'Stay awake with the lid closed',
@@ -154,7 +151,6 @@ export const en = {
 
   // Settings › Appearance
   'appearance.colorScheme': 'Color scheme',
-  'appearance.colorScheme.desc': 'System follows your {machine}’s light or dark mode.',
   'appearance.background': 'Background',
   'appearance.background.desc': 'The color behind the app, in light and in dark.',
   'appearance.background.neutral': 'Neutral',

@@ -165,7 +165,7 @@ export function AppearanceSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={colorSchemeTitle()} description={t('appearance.colorScheme.desc', machineParams())} bare>
+      <SettingsGroup title={colorSchemeTitle()} bare>
         <div className="pt-1"><SchemeTiles value={scheme} palette={palette} /></div>
       </SettingsGroup>
 

@@ -42,15 +42,12 @@ interface Pending { title: string; confirm: string; preview: CloudPlanChangePrev
 
 const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
-function Section({ id, title, description, action, children }: { id?: string; title: string; description?: string; action?: ReactNode; children: ReactNode }) {
+function Section({ id, title, action, children }: { id?: string; title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section id={id ?? settingAnchorId(title)} className="flex scroll-mt-24 flex-col gap-3">
-      <div>
-        <div className="flex min-h-7 items-center justify-between gap-4">
-          <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
-          {action}
-        </div>
-        {description ? <p className="text-ui leading-5 text-muted">{description}</p> : null}
+      <div className="flex min-h-7 items-center justify-between gap-4">
+        <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
+        {action}
       </div>
       {children}
     </section>
@@ -338,7 +335,7 @@ export function BillingSection() {
   );
 
   const plansGroup = plansOpen ? (
-    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? t('billing.startAgain') : t('billing.getComputer')} description={t('billing.getComputer.desc')}>
+    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? t('billing.startAgain') : t('billing.getComputer')}>
       {view.catalog ? (
         <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} code={{ value: code, onChange: setCode }} />
       ) : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>}

@@ -14,7 +14,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'settings-tidy',
         title: 'A tidier Settings',
-        description: 'Every row in a card is the same height, buttons and pickers are one size and one style, and empty lists are a quiet line. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',
+        description: 'Every row in a card is the same height, buttons and pickers are one size and one style, empty lists are a quiet line, and the explanations above each card are gone. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',
       },
     ],
   },

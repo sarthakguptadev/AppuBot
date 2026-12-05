@@ -109,7 +109,6 @@ export function RegistryCatalog({ registry }: { registry: Registry }) {
     <SettingsGroup
       bare
       title={tr('agents.registry.title')}
-      description={tr('agents.registry.desc')}
       action={
         <Button
           size="xs" variant="outline" icon={RefreshCw} loading={refreshing}

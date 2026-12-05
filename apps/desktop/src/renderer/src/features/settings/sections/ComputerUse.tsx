@@ -35,7 +35,7 @@ export function ComputerUseSection() {
 
   return (
     <div className="space-y-6">
-      <SettingsGroup title={t('prefs.computer.control')} description={t('prefs.computer.control.desc')}>
+      <SettingsGroup title={t('prefs.computer.control')}>
         <SettingRow title={t('prefs.computer.allow')} description={t('prefs.computer.allow.desc')}>
           <Switch label={t('prefs.computer.allow')} checked={c.enabled} onChange={(enabled) => updateComputer(c, { enabled })} />
         </SettingRow>
