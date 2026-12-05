@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'เปลี่ยนโมเดล…',
   'nav.palette.action.effort': 'ระดับการคิด…',
   'nav.connectApps': 'เชื่อมต่อแอป',
+  'nav.computers': 'คอมพิวเตอร์',
   'nav.palette.action.pair': 'จับคู่โทรศัพท์',
   'nav.palette.action.teach': 'สอนงาน',
   'nav.palette.action.onScreen': 'ทำงานบนหน้าจอ',

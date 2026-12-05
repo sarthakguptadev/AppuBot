@@ -77,6 +77,7 @@ export const en = {
   'nav.palette.action.model': 'Switch model…',
   'nav.palette.action.effort': 'Reasoning effort…',
   'nav.connectApps': 'Connect apps',
+  'nav.computers': 'Computers',
   'nav.palette.action.pair': 'Pair a phone',
   'nav.palette.action.teach': 'Teach a task',
   'nav.palette.action.onScreen': 'Work on screen',

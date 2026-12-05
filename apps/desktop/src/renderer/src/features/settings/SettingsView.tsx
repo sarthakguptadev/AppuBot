@@ -170,7 +170,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
       </div>
       <div className="no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
         {/* whose settings these are: this Mac, the person's cloud computer or a team's (nothing where there is only this one) */}
-        <div className="pb-2 empty:hidden"><ComputerMenu inSettings /></div>
+        <div className="pb-2 empty:hidden"><ComputerMenu /></div>
         {rows}
       </div>
     </nav>

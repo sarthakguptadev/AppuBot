@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Đổi mô hình…',
   'nav.palette.action.effort': 'Mức suy luận…',
   'nav.connectApps': 'Kết nối ứng dụng',
+  'nav.computers': 'Máy tính',
   'nav.palette.action.pair': 'Ghép đôi điện thoại',
   'nav.palette.action.teach': 'Dạy một việc',
   'nav.palette.action.onScreen': 'Làm việc trên màn hình',

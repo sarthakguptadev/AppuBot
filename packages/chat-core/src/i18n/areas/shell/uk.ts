@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Змінити модель…',
   'nav.palette.action.effort': 'Глибина міркувань…',
   'nav.connectApps': 'Підключити застосунки',
+  'nav.computers': 'Комп’ютери',
   'nav.palette.action.pair': 'Під\'єднати телефон',
   'nav.palette.action.teach': 'Навчити завдання',
   'nav.palette.action.onScreen': 'Працювати на екрані',

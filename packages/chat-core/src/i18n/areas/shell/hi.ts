@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'मॉडल बदलें…',
   'nav.palette.action.effort': 'सोचने की गहराई…',
   'nav.connectApps': 'ऐप्स जोड़ें',
+  'nav.computers': 'कंप्यूटर',
   'nav.palette.action.pair': 'फ़ोन जोड़ें',
   'nav.palette.action.teach': 'कोई काम सिखाएँ',
   'nav.palette.action.onScreen': 'स्क्रीन पर काम करें',

@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Modell wechseln…',
   'nav.palette.action.effort': 'Denkaufwand…',
   'nav.connectApps': 'Apps verbinden',
+  'nav.computers': 'Computer',
   'nav.palette.action.pair': 'Telefon koppeln',
   'nav.palette.action.teach': 'Aufgabe beibringen',
   'nav.palette.action.onScreen': 'Auf dem Bildschirm arbeiten',

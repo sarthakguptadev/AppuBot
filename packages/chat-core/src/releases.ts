@@ -26,6 +26,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Work from Today',
         description: 'Today is now a feed of what your bots did, with a new icon. Answer questions, allow or reject, try a failed message again and reply to a bot right on the page, then mark things done. Up and down move between items, Enter opens one and E marks it done.',
       },
+      {
+        id: 'computer-rail',
+        title: 'Your computers on the left',
+        description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it. Connect apps and your account moved there too.',
+      },
     ],
   },
   {

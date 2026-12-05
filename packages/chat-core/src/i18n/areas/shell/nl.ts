@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Ander model…',
   'nav.palette.action.effort': 'Denkinspanning…',
   'nav.connectApps': 'Apps koppelen',
+  'nav.computers': 'Computers',
   'nav.palette.action.pair': 'Telefoon koppelen',
   'nav.palette.action.teach': 'Een taak aanleren',
   'nav.palette.action.onScreen': 'Op het scherm werken',

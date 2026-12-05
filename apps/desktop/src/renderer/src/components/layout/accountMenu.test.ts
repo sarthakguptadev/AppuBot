@@ -46,22 +46,24 @@ describe('the account menu’s plan', () => {
 
 describe('the account row', () => {
   const row = () => {
-    const src = readFileSync(join(__dirname, 'Sidebar.tsx'), 'utf8');
-    return src.slice(src.indexOf('function AccountButton'), src.indexOf('export function Sidebar'));
+    const src = readFileSync(join(__dirname, 'Rail.tsx'), 'utf8');
+    const from = src.indexOf('function AccountButton');
+    expect(from).toBeGreaterThan(-1);
+    return src.slice(from, src.indexOf('export function Rail'));
   };
 
   it('has no fill behind it, under the pointer, pressed or open', () => {
     expect(row()).not.toMatch(/(?:hover|active|aria-expanded):bg-/);
   });
 
-  it('shows the name grey at rest and white under the pointer or while open', () => {
-    expect(row()).toMatch(/text-muted [^"]*hover:text-fg aria-expanded:text-fg/);
-    expect(row()).not.toMatch(/font-medium text-fg/);
+  it('names the person in its tooltip, with no name beside the picture', () => {
+    expect(row()).toContain("<Tooltip label={name ?? t('common.settings')} side=\"right\" always>");
+    expect(row()).not.toMatch(/truncate text-copy/);
   });
 
   it('draws the picture at the round buttons\' size, with their edge', () => {
-    const src = readFileSync(join(__dirname, 'Sidebar.tsx'), 'utf8');
-    const strip = /const STRIP_BUTTON = '[^']*size-\[(\d+)px\]/.exec(src)?.[1];
+    const src = readFileSync(join(__dirname, 'Rail.tsx'), 'utf8');
+    const strip = /const RAIL_BUTTON = '[^']*size-\[(\d+)px\]/.exec(src)?.[1];
     expect(strip).toBeTruthy();
     expect(row()).toContain(`relative grid size-[${strip}px] shrink-0`);
     expect(row()).toContain(`size={${strip}}`);

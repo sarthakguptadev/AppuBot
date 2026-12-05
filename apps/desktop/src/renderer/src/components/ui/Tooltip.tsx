@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { appearanceNow } from '../../lib/appearance';
 
 type TriggerProps = { onMouseEnter?: (e: React.MouseEvent) => void; onMouseLeave?: (e: React.MouseEvent) => void; onFocus?: (e: React.FocusEvent) => void; onBlur?: (e: React.FocusEvent) => void };
-type Side = 'top' | 'bottom';
+type Side = 'top' | 'bottom' | 'right';
 
 const DELAY = 380;
 const GAP = 6;
@@ -22,12 +22,18 @@ function TooltipBubble({ label, anchor, side }: { label: ReactNode; anchor: DOMR
     if (!el) return;
     const { width: w, height: h } = el.getBoundingClientRect();
     const vw = window.innerWidth, vh = window.innerHeight;
+    const clampTop = (y: number) => Math.min(Math.max(y, EDGE), Math.max(EDGE, vh - EDGE - h));
+    // beside the trigger (the sidebar's rail), centred on it
+    if (side === 'right') {
+      setAt({ left: Math.min(anchor.right + GAP, Math.max(EDGE, vw - EDGE - w)), top: clampTop(anchor.top + anchor.height / 2 - h / 2) });
+      return;
+    }
     let s = side;
     if (s === 'bottom' && anchor.bottom + GAP + h > vh - EDGE && anchor.top - GAP - h >= EDGE) s = 'top';
     else if (s === 'top' && anchor.top - GAP - h < EDGE && anchor.bottom + GAP + h <= vh - EDGE) s = 'bottom';
     const left = Math.min(Math.max(anchor.left + anchor.width / 2 - w / 2, EDGE), Math.max(EDGE, vw - EDGE - w));
     const top = s === 'bottom' ? anchor.bottom + GAP : anchor.top - GAP - h;
-    setAt({ left, top: Math.min(Math.max(top, EDGE), Math.max(EDGE, vh - EDGE - h)) });
+    setAt({ left, top: clampTop(top) });
   }, [anchor, side, label]);
 
   return createPortal(
@@ -63,15 +69,18 @@ function saysNothingNew(el: HTMLElement, label: string): boolean {
   return !cut(el) && ![...el.querySelectorAll('*')].some(cut);
 }
 
-/** A tooltip around one control: hover/focus after a short delay, below (or above) the trigger. No `label`, no tooltip. */
-export function Tooltip({ label, children, side = 'bottom' }: { label: ReactNode; children: ReactElement<TriggerProps>; side?: Side }) {
+/**
+ * A tooltip around one control: hover/focus after a short delay, below (or above, or beside) the trigger. No `label`,
+ * no tooltip. `always`: shown even with tooltips turned off, for a control whose name shows nowhere else (the rail's).
+ */
+export function Tooltip({ label, children, side = 'bottom', always = false }: { label: ReactNode; children: ReactElement<TriggerProps>; side?: Side; always?: boolean }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const show = (el: Element) => {
     if (timer.current) clearTimeout(timer.current);
     // off unless the person turned tooltips on (Settings › Appearance)
-    if (label === null || label === undefined || label === '' || !appearanceNow().tooltips) return;
+    if (label === null || label === undefined || label === '' || (!always && !appearanceNow().tooltips)) return;
     timer.current = setTimeout(() => { if (!isOpen(el)) setAnchor(el.getBoundingClientRect()); }, DELAY);
   };
   const hide = () => { if (timer.current) clearTimeout(timer.current); setAnchor(null); };

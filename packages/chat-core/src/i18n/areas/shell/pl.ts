@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Zmień model…',
   'nav.palette.action.effort': 'Wysiłek rozumowania…',
   'nav.connectApps': 'Połącz aplikacje',
+  'nav.computers': 'Komputery',
   'nav.palette.action.pair': 'Sparuj telefon',
   'nav.palette.action.teach': 'Naucz zadania',
   'nav.palette.action.onScreen': 'Pracuj na ekranie',

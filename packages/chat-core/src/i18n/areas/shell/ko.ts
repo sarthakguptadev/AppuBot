@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': '모델 바꾸기…',
   'nav.palette.action.effort': '추론 강도…',
   'nav.connectApps': '앱 연결',
+  'nav.computers': '컴퓨터',
   'nav.palette.action.pair': '휴대폰 페어링',
   'nav.palette.action.teach': '작업 가르치기',
   'nav.palette.action.onScreen': '화면에서 작업',

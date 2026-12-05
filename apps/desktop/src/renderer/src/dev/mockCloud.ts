@@ -3,8 +3,8 @@
  *   signed-out | no-plan | sold-out | provisioning | running | asleep | waking | on-hold | past-due | ending |
  *   scheduled (a downgrade waits for the period's end) | export-only | failed | suspended
  * `&on=cloud` starts with the cloud computer on screen (its bots, through a second mock gateway, which sends threads
- * without their slash commands as a real computer sends a paired device); `&menu=computer` opens the sidebar's computer
- * dropdown (signed out, no plan, sold out, provisioning and failed have none); `&catalog=0` answers without a catalog.
+ * without their slash commands as a real computer sends a paired device); `&teamcloud=<state>` puts the team's shared
+ * computer in that state (`suspended`, `on-hold`…; asleep by default); `&catalog=0` answers without a catalog.
  * Sign in, Subscribe, Change plan, Start now and Delete move the state along.
  * Teams (Work plans): `team-admin` (no plan of your own, admin of Acme on Team: 3 people + 1 invite of 5 seats),
  * `team-member` (the same team as a member: read-only), `team-invite` (an invite to Acme waiting), `personal-team`
@@ -71,8 +71,6 @@ export function mockCloudState(): MockCloudState {
 }
 /** `&on=cloud`: the cloud computer's bots on screen from the start */
 export const mockStartOnCloud = (): boolean => q().get('on') === 'cloud';
-/** `&menu=computer`: the sidebar's computer dropdown opens by itself (it shows in every state with a computer) */
-export const mockOpenComputerMenu = (): boolean => q().get('menu') === 'computer';
 
 const H = 3600;
 const DAY = 86_400_000;
@@ -254,7 +252,7 @@ function makeTeam(role: CloudTeamRole): MockTeam {
     person('acc_dev', 'dev@acme.com', 'member', 12),
     { id: 'inv_omar', email: 'omar@acme.com', role: 'member', status: 'invited', since: now - 2 * DAY, expiresAt: now + 12 * DAY, invitedBy: 'priya@acme.com' },
   ];
-  return { state: 'asleep', paired: true, team: recount({
+  return { state: (q().get('teamcloud') as MockTeam['state'] | null) ?? 'asleep', paired: true, team: recount({
     id: 'team_acme', name: 'Acme', role, plan: 'team', interval: 'monthly', status: 'active', seats: 5, members: 0, used: 0,
     minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://account.appubot.com/account/teams/team_acme',
     subscription: { status: 'active', plan: 'team', interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats: 5 },

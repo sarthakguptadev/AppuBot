@@ -2,24 +2,17 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Rss, Search, Settings, Smartphone, Trash2, User, UserPlus, Users } from '../ui/icons';
+import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Rss, Search, Settings, Trash2, Users } from '../ui/icons';
 import { useTodayFeed } from '../../features/today/TodayView';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
+import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { shortcut } from '../../lib/platform';
-import { useHeldFor } from '../../lib/connectionQuiet';
 import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
-import { ComputerMenu } from '../../features/cloud/ComputerMenu';
-import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
-import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { emailSupport, openSupport } from '../../features/support/support';
-import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
-import { accountPlan } from './accountMenu';
-import { PersonAvatar } from '../../features/cloud/CloudTeams';
+import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
 import { BotThreads, StatusMark } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
@@ -48,7 +41,6 @@ const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items
 const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
-/** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
 /**
  * the chevron right after a bot's name, the only thing that shows or hides its threads: a round 28px button over the
  * room the name line keeps for it, so a long name truncates before it. Hidden until the row is under the pointer or
@@ -301,88 +293,12 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 }
 
 /**
- * The sidebar's round buttons (search, +, Connect apps) are the app's secondary button (components/ui/Button.tsx): an
+ * The top strip's round buttons (Today, search, +) are the app's secondary button (components/ui/Button.tsx): an
  * ink fill with a hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
  * while pressed or while what they open is open.
  */
 const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-
-/** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. */
-function ConnectApps() {
-  const t = useT();
-  const open = useStore((s) => s.appsOpen);
-  return (
-    <Tooltip label={t('nav.connectApps')} side="top">
-      <button type="button" aria-label={t('nav.connectApps')} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
-        <Icon icon={AppsAdd} size={16} />
-      </button>
-    </Tooltip>
-  );
-}
-
-/**
- * Who is using AppuBot, at the foot's left: their picture (or initials) and name, signed in; else a person on the same
- * round fill, and the word Settings. Only a lost connection puts a dot on it. It opens the account menu, in three groups: the plan (Upgrade plan,
- * not on the top plan; Invite teammates, on a Work plan you run; how much is used lives in Settings › Usage, not here:
- * the owner's call, 2026-11-28), then AppuBot on your phone (a code to scan and the stores' badges), Support (a chat
- * with us or an email) and Settings, then Log out. The row has no fill of its own, under the pointer, pressed or open (the owner's call, 2026-11-27: "rm
- * this hover bro on name"). The name is grey at rest and turns white under the pointer and while the menu is open.
- * The picture is the round buttons' size with their edge, centred on their line, so the foot reads as one row of circles.
- */
-function AccountButton({ down }: { down: boolean }) {
-  const t = useT();
-  const view = useCloud((s) => s.view);
-  const supported = useCloud((s) => s.supported !== false);
-  const email = view?.signedIn ? view.account?.email : undefined;
-  const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
-  const plan = accountPlan(view);
-  const upgrade = () => {
-    paywallStart.kind = plan.upgrade ?? 'personal';
-    ui.openSettings('billing', plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
-  };
-  const planRows: MenuItem[] = !supported ? [] : [
-    ...(plan.upgrade ? [{ label: t('nav.account.upgrade'), icon: CircleArrowUp, onSelect: upgrade }] : []),
-    ...(plan.inviteTeam ? [{ label: t('nav.account.invite'), icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
-  ];
-  const items: (MenuItem | 'separator')[] = [
-    ...planRows,
-    ...(planRows.length ? ['separator' as const] : []),
-    { label: t('nav.account.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: t('nav.account.support'), icon: Headset, onSelect: () => {}, items: [
-      { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
-      { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
-    ] },
-    { label: t('common.settings'), icon: Settings, hint: <span className="text-note text-muted">{shortcut(',')}</span>, onSelect: () => ui.openSettings() },
-    ...(view?.signedIn ? ['separator' as const, { label: t('nav.account.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
-  ];
-  return (
-    <Menu
-      align="start"
-      anchorClassName="min-w-0 flex-1"
-      className="mb-1 min-w-[228px]"
-      items={items}
-      trigger={(p) => (
-        <Tooltip label={down ? t('common.reconnecting') : null} side="top">
-          <button
-            {...p}
-            type="button"
-            aria-label={name ? `${name}, ${t('common.settings')}` : t('common.settings')}
-            className="group/account ab-press ab-pill squircle no-drag flex h-[35px] w-full min-w-0 items-center gap-2.5 rounded-row text-start text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-          >
-            <span className="relative grid size-[35px] shrink-0 place-items-center">
-              {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
-                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2 group-hover/account:bg-surface-3 group-hover/account:text-fg group-aria-expanded/account:bg-surface-3"><Icon icon={User} size={16} /></span>}
-              <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
-              {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
-            </span>
-            <span className="min-w-0 truncate text-copy font-medium">{name ?? t('common.settings')}</span>
-          </button>
-        </Tooltip>
-      )}
-    />
-  );
-}
 
 /**
  * Today in the top strip, beside search: a round button like its neighbours with the feed's icon, darker while the page
@@ -411,10 +327,6 @@ export function Sidebar() {
   const width = useStore((s) => s.sidebarWidth);
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
-  const conn = useStore((s) => s.conn);
-  // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the account's dot shows
-  // only once the connection has been down a while, or at once for a refusal that waiting can't fix
-  const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   /** bots whose threads are listed under them: none when the app opens */
   const [openBots, setOpenBots] = useState(closedBots);
   const expanded = openBots.open;
@@ -447,10 +359,11 @@ export function Sidebar() {
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
-            palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
-            starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-[84px]">
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
+            apart: Today, search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster has no field)
+            and +, which makes a bot (a group starts from a bot's menu). The computers, Connect apps and the account are in
+            the rail. The room between drags the window. */}
+        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <TodayButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
@@ -501,12 +414,6 @@ export function Sidebar() {
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
-        {/* the foot: who you are (Settings and Account in its menu) at the left; the computer picker and Connect apps at the right */}
-        <div className="flex shrink-0 items-center gap-2 px-2 pt-1 pb-2">
-          <AccountButton down={down} />
-          <ComputerMenu />
-          <ConnectApps />
-        </div>
       </>
 
       <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />

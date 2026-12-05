@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': '切换模型…',
   'nav.palette.action.effort': '推理强度…',
   'nav.connectApps': '连接应用',
+  'nav.computers': '电脑',
   'nav.palette.action.pair': '配对手机',
   'nav.palette.action.teach': '教一项任务',
   'nav.palette.action.onScreen': '在屏幕上工作',

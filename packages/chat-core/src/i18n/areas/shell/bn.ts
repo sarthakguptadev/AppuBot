@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'মডেল বদলান…',
   'nav.palette.action.effort': 'ভাবনার গভীরতা…',
   'nav.connectApps': 'অ্যাপ যুক্ত করুন',
+  'nav.computers': 'কম্পিউটার',
   'nav.palette.action.pair': 'একটি ফোন যুক্ত করুন',
   'nav.palette.action.teach': 'একটি কাজ শেখান',
   'nav.palette.action.onScreen': 'স্ক্রিনে কাজ করুন',

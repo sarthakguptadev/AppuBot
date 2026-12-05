@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'تبديل النموذج…',
   'nav.palette.action.effort': 'مستوى التفكير…',
   'nav.connectApps': 'ربط التطبيقات',
+  'nav.computers': 'أجهزة الكمبيوتر',
   'nav.palette.action.pair': 'إقران هاتف',
   'nav.palette.action.teach': 'تعليم مهمة',
   'nav.palette.action.onScreen': 'العمل على الشاشة',

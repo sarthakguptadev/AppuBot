@@ -16,7 +16,7 @@
  *               ?characters=off|fail|worn (a computer without characters / Generate failing / Ledger wearing one)
  *               ?cloud=signed-out|no-plan|sold-out|provisioning|running|asleep|waking|on-hold|past-due|ending|scheduled|export-only|failed|suspended
  *               (AppuBot Cloud's account, dev/mockCloud.ts; &on=cloud starts on the cloud computer's bots, &catalog=0 hides the plans' prices,
- *               &menu=computer opens the sidebar's computer dropdown; teams: team-admin|team-member|team-invite|personal-team,
+ *               &teamcloud=<state> puts the team's shared computer in that state; teams: team-admin|team-member|team-invite|personal-team,
  *               &kind=work&members=12&billing=y opens the paywall on Work)
  */
 import { APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
@@ -37,7 +37,7 @@ import { mockPageUrl } from './mockDocuments';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
-import { mockCloudState, mockCredit, mockOpenComputerMenu, mockStartOnCloud } from './mockCloud';
+import { mockCloudState, mockCredit, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudClient';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -216,8 +216,6 @@ export class MockGateway implements GatewayLike {
     if (mockStartOnCloud()) this.later(() => void switchComputer('cloud'), 300);
     // `&on=team`: the team Acme's shared computer on screen (a team state)
     if (new URLSearchParams(location.search).get('on') === 'team') this.later(() => void switchComputer('cloud', 'team_acme'), 300);
-    // `&menu=computer`: the sidebar's computer dropdown opens by itself (screenshots of each `?cloud=` state)
-    if (mockOpenComputerMenu()) this.later(() => document.querySelector<HTMLButtonElement>('button[aria-label^="Computer:"]')?.click(), mockStartOnCloud() ? 2600 : 600);
     this.afterFirstHello();
   }
 
