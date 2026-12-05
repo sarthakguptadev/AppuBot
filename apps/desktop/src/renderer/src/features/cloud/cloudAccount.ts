@@ -14,6 +14,7 @@ import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
 import { teamComputerLong, yourComputerCap } from './names';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
+import { computerOfSlot, heldComputers, slotTarget, teamOfSlot } from '@appubot/chat-core';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
 
@@ -30,8 +31,11 @@ export function cloudConnection(team?: string): Promise<CloudConnection | null> 
   return cloudCall('cloudAccount.connection', target(team));
 }
 
-/** a method's `team` param: absent for the person's own cloud computer */
-const target = (team?: string): { team?: string } => (team ? { team } : {});
+/**
+ * A method's target: nothing for the person's own cloud computer, `{ team }` for a team's, `{ computer }` for one
+ * more of the person's own (`team` is then its slot, `c:<id>`: chat-core `computerSlot`).
+ */
+export const target = slotTarget;
 /** a busy key per computer, so one team's spinner doesn't spin another's */
 export const busyKey = (key: string, team?: string): string => (team ? `${key}:${team}` : key);
 
@@ -42,6 +46,8 @@ export interface CloudStore {
   loading: boolean;
   /** actions in flight, by name (their buttons spin) */
   busy: Partial<Record<string, true>>;
+  /** how many more computers the person held when the backend last said that is the most: none is offered until they hold fewer */
+  addRefusedAt?: number;
 }
 
 export const useCloud = create<CloudStore>()(() => ({ view: null, supported: null, loading: false, busy: {} }));
@@ -140,6 +146,33 @@ useCloud.subscribe((st, before) => {
   void buyCloud(pick.plan, pick.interval, pick.members, pick.code);
 });
 
+/**
+ * Opens the checkout for one more computer of the person's own (the Add a computer dialog), in the browser as a first
+ * plan's does; its return link reads the view again, and the computer joins the rail while it is set up. Refused at
+ * the most a person may hold: none is offered again until they hold fewer.
+ */
+export async function addComputer(plan: CloudPlanId, interval: CloudInterval): Promise<boolean> {
+  setBusy('addComputer', true);
+  try {
+    const r = await cloudCall('cloudAccount.addComputer', { plan, interval });
+    await native().openExternal(r.checkoutUrl);
+    return true;
+  } catch (e) {
+    if (e instanceof GatewayError && e.code === 'plan_limit') useCloud.setState((s) => ({ addRefusedAt: heldComputers(s.view) }));
+    pushToast({ title: t('cloud.account.err.checkout'), body: errorMessage(e), level: 'error' });
+    return false;
+  } finally {
+    setBusy('addComputer', false);
+  }
+}
+
+/** Renames one of the person's computers (their first by the account's id); the view follows. */
+export async function renameComputer(id: string, name: string): Promise<boolean> {
+  const r = await act(busyKey('rename', id), t('common.rename'), () => cloudCall('cloudAccount.renameComputer', { computer: id, name }));
+  if (r) await loadCloud();
+  return !!r;
+}
+
 /** What a plan change would do (the charge now, when it applies, the computer's size; a team's seats). */
 export function previewPlanChange(plan: CloudPlanId, interval: CloudInterval, team?: string, seats?: number): Promise<CloudPlanChangePreview | undefined> {
   return act(busyKey('previewPlanChange', team), t('cloud.account.err.preview'), () => cloudCall('cloudAccount.previewPlanChange', { plan, interval, ...target(team), ...(seats ? { seats } : {}) }));
@@ -171,6 +204,8 @@ function takeComputer(computer: CloudAccountView['computer'], team?: string): vo
   useCloud.setState((s) => {
     if (!s.view) return {};
     if (!team) return { view: { ...s.view, computer } };
+    const extra = computerOfSlot(team);
+    if (extra) return { view: { ...s.view, computers: (s.view.computers ?? []).map((c) => (c.id === extra ? { ...c, computer } : c)) } };
     return { view: { ...s.view, teams: (s.view.teams ?? []).map((t) => (t.team.id === team ? { ...t, computer } : t)) } };
   });
 }
@@ -199,19 +234,19 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
     replaced = (await cloudCall('cloudAccount.pair', target(team), { timeoutMs: 200_000 })).replaced ?? [];
   } catch (e) {
     if (e instanceof GatewayError && e.code === 'device_limit') {
-      const teamName = team ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
+      const teamName = teamOfSlot(team) ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
     }
-    pushToast({ title: team ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
+    pushToast({ title: teamOfSlot(team) ? t('cloud.account.err.connectTeam') : t('cloud.account.err.connect'), body: errorMessage(e), level: 'error' });
     return false;
   } finally {
     setBusy(key, false);
   }
   // the computer was full and made room: the device unused longest went, and its owner is told which
   if (replaced.length) {
-    const teamName = team ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
-    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, team ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info' });
+    const teamName = teamOfSlot(team) ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
+    pushToast({ ...madeRoomNotice(replaced, PAIRED_DEVICES_MAX, teamOfSlot(team) ? teamComputerLong(teamName) : yourComputerCap(), Date.now()), level: 'info' });
   }
   await loadCloud();
   return true;

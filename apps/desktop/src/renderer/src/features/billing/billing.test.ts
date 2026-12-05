@@ -196,5 +196,103 @@ describe('the Billing popup', async () => {
       draw(createElement(BillingView));
       expect(find(/^Change plan$/)).toBeDefined();
     });
+
+    describe("more computers of the person's own", async () => {
+      const { planCardTarget } = await import('../settings/nav');
+      type Mock = import('../../dev/mockCloud').MockComputer;
+      const withComputers = async (state: Parameters<typeof import('../../dev/mockCloud').mockCloudView>[0], list: Partial<Mock>[]) => {
+        vi.resetModules();
+        const m = await import('../../dev/mockCloud');
+        return { ...m.mockCloudView(state), computers: list.map((c, i) => m.mockComputerView({ id: `ws_${i + 1}`, name: `Box ${i + 1}`, plan: 'starter', interval: 'monthly', phase: 'asleep', paired: true, ...c })) };
+      };
+      const rowsOf = (menu: Row[]) => menu.filter((r): r is Exclude<Row, 'separator'> => r !== 'separator');
+
+      it('gives each a card of its own after the first and before a team\'s, with its name, plan and anchor', async () => {
+        cloudState.view = { ...(await withComputers('personal-team', [{ name: 'Research' }, { name: 'Client work', plan: 'ultra', interval: 'yearly' }])), computers: undefined };
+        const before = draw(createElement(BillingView));
+        cloudState.view = await withComputers('personal-team', [{ name: 'Research' }, { name: 'Client work', plan: 'ultra', interval: 'yearly' }]);
+        const html = draw(createElement(BillingView));
+        const at = (id: string) => html.indexOf(`id="${id}"`);
+        expect(at(planCardTarget())).toBeGreaterThan(-1);
+        expect(at(planCardTarget())).toBeLessThan(at(planCardTarget('c:ws_1')));
+        expect(at(planCardTarget('c:ws_1'))).toBeLessThan(at(planCardTarget('c:ws_2')));
+        expect(at(planCardTarget('c:ws_2'))).toBeLessThan(at(planCardTarget('team_acme')));
+        const card = html.slice(at(planCardTarget('c:ws_2')), at(planCardTarget('team_acme')));
+        expect(card).toContain('Client work');
+        expect(card).toContain('Ultra');
+        expect(card).toContain('Yearly');
+        expect(card).toContain('Change plan');
+        // nothing of them is drawn for an account that lists none
+        expect(before).not.toContain(planCardTarget('c:ws_1'));
+        expect(before).not.toContain('Research');
+      });
+
+      it('Manage billing, Cancel plan and Switch to yearly act on that computer alone', async () => {
+        cloudState.view = { ...(await withComputers('running', [{ name: 'Research' }])), teams: [] };
+        draw(createElement(BillingView));
+        const mine = menus.find((m) => rowsOf(m).some((r) => r.label === 'Manage billing'))!;
+        const its = menus.filter((m) => rowsOf(m).some((r) => r.label === 'Manage billing'))[1]!;
+        expect(its).not.toBe(mine);
+        rowsOf(its).find((r) => r.label === 'Manage billing')!.onSelect();
+        expect(calls.openBilling).toHaveBeenLastCalledWith('c:ws_1');
+        rowsOf(its).find((r) => r.label === 'Cancel plan')!.onSelect();
+        expect(calls.openBilling).toHaveBeenCalledTimes(2);
+        expect(calls.openBilling).toHaveBeenLastCalledWith('c:ws_1');
+        rowsOf(its).find((r) => /yearly/i.test(r.label))!.onSelect();
+        expect(calls.previewPlanChange).toHaveBeenLastCalledWith('starter', 'yearly', 'c:ws_1');
+        // the first computer's own menu still names nothing
+        rowsOf(mine).find((r) => r.label === 'Manage billing')!.onSelect();
+        expect(calls.openBilling).toHaveBeenLastCalledWith();
+      });
+
+      it('a payment to fix on one opens its own billing page', async () => {
+        cloudState.view = { ...(await withComputers('running', [{ phase: 'past-due' }])), teams: [] };
+        draw(createElement(BillingView));
+        find(/^Update card$/).click();
+        expect(calls.openBilling).toHaveBeenLastCalledWith('c:ws_1');
+      });
+
+      it('offers Add a computer beside the title while one more may be added, and it opens the dialog', async () => {
+        cloudState.view = { ...(await withComputers('running', [{}])), teams: [] };
+        draw(createElement(BillingView));
+        find(/^Add a computer$/).click();
+        expect(getState().modal).toEqual({ kind: 'add-computer' });
+        ui.closeModal();
+        cloudState.view = { ...(await withComputers('running', [{}, {}, {}, {}, {}])), teams: [] };
+        expect(draw(createElement(BillingView))).not.toContain('Add a computer');
+        cloudState.view = { ...(await withComputers('on-hold', [{}])), teams: [] };
+        expect(draw(createElement(BillingView))).not.toContain('Add a computer');
+      });
+
+      it('is Billing as it was while the account lists none', async () => {
+        cloudState.view = { ...(await mockView('running')), teams: [] };
+        const html = draw(createElement(BillingView));
+        expect(html).not.toContain('Add a computer');
+        expect(html).not.toContain('plan-card-c:');
+        expect(html).toContain(`>${BILLING_PLAN_TITLE}<`);
+        expect(menus.filter((m) => rowsOf(m).some((r) => r.label === 'Manage billing'))).toHaveLength(1);
+      });
+    });
+  });
+
+  describe('the Add a computer cards', async () => {
+    const { PlanCards, usePlanChoice } = await import('../cloud/Paywall');
+    const picked = vi.fn();
+    const Cards = ({ view }: { view: import('@appubot/protocol').CloudAccountView }) => createElement(PlanCards, { view, choice: usePlanChoice({ kind: 'personal' }), layout: 'site', mode: 'add', onPick: picked });
+
+    it('are Billing\'s own for the personal plans, each button adding that plan, with no trial, Free card or people', async () => {
+      const view = await mockView('running');
+      expect(view.catalog?.trialDays).toBeGreaterThan(0);
+      const html = draw(createElement(Cards, { view }));
+      expect(html).toContain('class="pw"');
+      expect(html).not.toContain('class="pw" data-row');
+      expect(clickables.filter((c) => /^Add /.test(c.name)).map((c) => [c.name, c.disabled])).toEqual([['Add Starter', false], ['Add Pro', false], ['Add Ultra', false]]);
+      expect(html).not.toMatch(/trial/i);
+      expect(html).not.toContain('aria-label="Free plan"');
+      expect(html).not.toContain('Current plan');
+      expect(html).toContain('Yearly');
+      find(/^Add Pro$/).click();
+      expect(picked).toHaveBeenCalledWith(expect.objectContaining({ id: 'pro' }), 'monthly', expect.anything());
+    });
   });
 });

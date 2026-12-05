@@ -2,7 +2,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   cloudText, customCard, freeCard, paywallIntervalLabel, paywallKindLabel,
   clampMembers, paywallCss, paywallIconPaths, paywallView, stepPeople, stepperText, trialDaysOf, trialPriceOf,
-  type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PlanGroup,
+  type CurrentPlan, type PaywallMode, type PaywallCell, type PaywallIcon, type PaywallKind, type PlanGroup,
 } from '@appubot/chat-core';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
@@ -52,8 +52,12 @@ export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut
   /** `row`: one row at every width, shrinking (first-run setup); `site`: laid out as the site's /pricing lays them out, the whole row
    * at full size where it fits and two across below it (the Billing popup) */
   layout?: 'row' | 'site';
-  /** `buy`: no plan yet (the Personal | Work switch, Free first); `personal`: changing one's own plan; `team`: a team's (the stepper is its seats) */
-  mode: 'buy' | 'personal' | 'team';
+  /**
+   * `buy`: no plan yet (the Personal | Work switch, Free first); `personal`: changing one's own plan; `team`: a team's
+   * (the stepper is its seats); `add`: one more computer for someone with a plan (the personal plans, each button
+   * "Add Starter", no trial)
+   */
+  mode: PaywallMode | 'add';
   current?: CurrentPlan;
   soldOut?: boolean;
   /** why no card can be picked right now (a team smaller than its people), shown under the grid */
@@ -68,12 +72,14 @@ export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut
 }) {
   const t = useT();
   // a first plan starts with the trial: a signed-in person's own (none once they've had a plan), else the catalog's; its days cost what the catalog says ("$1")
-  const trialDays = trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
-  const trialPrice = trialPriceOf(view.catalog);
-  const v = paywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays, ...(trialPrice ? { trialPrice } : {}) });
+  const add = mode === 'add';
+  const cards: PaywallMode = add ? 'personal' : mode;
+  const trialDays = add ? 0 : trialDaysOf(view.catalog, view.signedIn ? (view.account ?? {}) : null);
+  const trialPrice = add ? undefined : trialPriceOf(view.catalog);
+  const v = paywallView(view.catalog, { mode: cards, ...(add ? { add } : {}), kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays, ...(trialPrice ? { trialPrice } : {}) });
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const setPeople = (n: number) => {
-    const next = stepPeople(mode, v.kind, n, bounds);
+    const next = stepPeople(cards, v.kind, n, bounds);
     if (next.kind !== v.kind) choice.setKind(next.kind);
     if (next.members !== undefined) choice.setMembers(next.members);
   };

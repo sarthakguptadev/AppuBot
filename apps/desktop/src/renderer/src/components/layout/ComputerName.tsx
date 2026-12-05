@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useT } from '../../lib/i18n';
-import { ChevronDown, CreditCard, Pencil, Settings, Smartphone } from '../ui/icons';
+import { cloudText } from '@appubot/chat-core';
+import { ChevronDown, CreditCard, Pencil, Plus, Settings, Smartphone } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
 import { ui } from '../../lib/store';
 import { useCloud } from '../../features/cloud/cloudAccount';
 import { useComputers } from '../../features/cloud/ComputerMenu';
-import { RenameDialog } from '../../features/cloud/CloudTeams';
+import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTeams';
+import { addComputer } from '../../features/cloud/computers';
 import { computerMenuRows } from './computerMenu';
 
 /**
@@ -19,21 +21,24 @@ const NAME_BUTTON_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hov
  * The computer on screen, by name, at the left of the sidebar's top strip: "This Mac", "Cloud", a team's name (cut
  * with an ellipsis where the strip is narrow; the whole name is in its tooltip and the rail's). Shown once the rail
  * lists two computers or more. Its menu holds what belongs to that computer: Rename (a team's, for who manages the
- * team), Plan (a cloud computer's, with the plan's name; its card in Billing), Devices and Settings.
+ * team; the person's own cloud computers', where the account lists more of them), Plan (a cloud computer's, with the
+ * plan's name; its card in Billing), Devices and Settings; then Add a computer, while one more may be added.
  */
 export function ComputerName() {
   const t = useT();
   const { computers } = useComputers();
   const view = useCloud((s) => s.view);
+  const addRefusedAt = useCloud((s) => s.addRefusedAt);
   const [renaming, setRenaming] = useState(false);
   const on = computers.find((c) => c.current);
   if (!on || computers.length < 2) return null;
-  const rows = computerMenuRows(on, view);
-  const items: MenuItem[] = [
-    ...(rows.rename ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => setRenaming(true) }] : []),
+  const rows = computerMenuRows(on, view, addRefusedAt);
+  const items: (MenuItem | 'separator')[] = [
+    ...(rows.rename || rows.renameComputer ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => setRenaming(true) }] : []),
     ...(rows.plan ? [{ label: t('cloud.teams.fact.plan'), icon: CreditCard, hint: rows.plan.name ? <span className="text-note text-muted">{rows.plan.name}</span> : undefined, onSelect: () => ui.openBilling(rows.plan!.target) }] : []),
     { label: t('settings.page.devices'), icon: Smartphone, onSelect: () => ui.openSettings('devices') },
     { label: t('common.settings'), icon: Settings, onSelect: () => ui.openSettings('general') },
+    ...(rows.add ? ['separator' as const, { label: cloudText('addAComputer'), icon: Plus, onSelect: addComputer }] : []),
   ];
   return (
     <>
@@ -51,6 +56,7 @@ export function ComputerName() {
         )}
       />
       {rows.rename ? <RenameDialog t={rows.rename} open={renaming} onClose={() => setRenaming(false)} /> : null}
+      {rows.renameComputer ? <RenameComputerDialog computer={rows.renameComputer} open={renaming} onClose={() => setRenaming(false)} /> : null}
     </>
   );
 }

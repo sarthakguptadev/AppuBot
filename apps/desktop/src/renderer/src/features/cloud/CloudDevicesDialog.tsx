@@ -16,6 +16,7 @@ import { cloudCall } from './cloudAccount';
 import { switchComputer } from './cloudClient';
 import { deviceRows, devicesFullLine } from './devicesFull';
 import { teamComputerLong, yourComputerCap } from './names';
+import { slotTarget, teamOfSlot } from '@appubot/chat-core';
 
 type DevicesModal = Extract<Modal, { kind: 'cloud-devices' }>;
 
@@ -37,7 +38,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
     setList(null);
     setFailed(null);
     setRemoving(null);
-    cloudCall('cloudAccount.devices', team ? { team } : {}, { timeoutMs: 250_000 })
+    cloudCall('cloudAccount.devices', slotTarget(team), { timeoutMs: 250_000 })
       .then((r) => { if (!gone) setList(r); })
       .catch((e) => { if (!gone) setFailed(errorMessage(e)); });
     return () => { gone = true; };
@@ -46,7 +47,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
   const remove = async (id: string): Promise<void> => {
     setRemoving(id);
     try {
-      await cloudCall('cloudAccount.removeDevice', { id, ...(team ? { team } : {}) }, { timeoutMs: 250_000 });
+      await cloudCall('cloudAccount.removeDevice', { id, ...slotTarget(team) }, { timeoutMs: 250_000 });
     } catch (e) {
       setRemoving(null);
       pushToast({ title: t('cloud.devices.removeFailed'), body: errorMessage(e), level: 'error' });
@@ -57,7 +58,7 @@ export function CloudDevicesDialog({ modal }: { modal: DevicesModal | null }) {
     void switchComputer('cloud', team);
   };
 
-  const computer = team ? teamComputerLong(m?.teamName) : yourComputerCap();
+  const computer = teamOfSlot(team) ? teamComputerLong(m?.teamName) : yourComputerCap();
   const { thisMachine } = machineParams();
   const rows = list ? deviceRows(list.devices, Date.now()) : [];
   return (

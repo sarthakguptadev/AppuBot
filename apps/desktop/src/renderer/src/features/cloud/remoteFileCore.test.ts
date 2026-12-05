@@ -128,6 +128,15 @@ describe('lostComputers', () => {
     expect(lostComputers(view(false), view(false))).toEqual([]);
     expect(lostComputers(view(true), null)).toEqual([]);
   });
+  test('one more computer of the person\'s own that the account lists no more drops its copies; nothing while the account lists none', () => {
+    const own = (computers?: string[], teams?: string[]) => ({ ...view(true, teams), ...(computers ? { computers: computers.map((id) => ({ id })) } : {}) });
+    expect(lostComputers(own(['ws_1', 'ws_2'], ['a']), own(['ws_2'], ['a']))).toEqual([computerKey('c:ws_1')]);
+    expect(computerKey('c:ws_1')).toBe('computer-ws_1');
+    expect(lostComputers(own(['ws_1'], ['a']), own([], []))).toEqual(['team-a', 'computer-ws_1']);
+    expect(lostComputers(own(['ws_1']), own())).toEqual([]);
+    expect(lostComputers(own(), own(['ws_1']))).toEqual([]);
+    expect(lostComputers(own(['ws_1']), view(false))).toBe('all');
+  });
 });
 
 describe('thumbnails', () => {

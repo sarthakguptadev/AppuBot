@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { cloudText, controlNote, controlPill, computerDisplayName } from '@appubot/chat-core';
+import { cloudText, controlNote, controlPill, computerDisplayName, computerOfSlot } from '@appubot/chat-core';
+import { ownComputerName } from './cloudView';
 import { RotateCw } from '../../components/ui/icons';
 import { Button, Spinner } from '../../components/ui';
 import { cn } from '../../components/ui/cn';
@@ -66,11 +67,14 @@ export function ScreenSurface({ slot, className, active = true }: { slot: 'previ
   return <div ref={ref} className={cn('relative', className)} />;
 }
 
-/** The computer's name: "Sarthak’s Cloud Computer", or the team's "Acme Cloud Computer". */
+/** The computer's name: "Sarthak’s Cloud Computer", the team's "Acme Cloud Computer", or the name of one more of the person's own. */
 export function useScreenTitle(team: string | undefined): string {
   return useCloud((s) => {
+    const extra = computerOfSlot(team);
+    const c = extra ? s.view?.computers?.find((x) => x.id === extra) : undefined;
+    if (c) return c.name;
     const t = team ? s.view?.teams?.find((x) => x.team.id === team) : undefined;
-    return t ? computerDisplayName({ team: t.team.name }) : computerDisplayName({ person: s.view?.account?.name });
+    return t ? computerDisplayName({ team: t.team.name }) : ownComputerName(s.view);
   });
 }
 

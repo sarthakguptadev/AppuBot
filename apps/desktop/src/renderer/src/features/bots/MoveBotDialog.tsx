@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { GatewayClient, uploadFile } from '@appubot/client';
 import { transferLimit, type Bot, type BotImportResult } from '@appubot/protocol';
-import { bytes } from '@appubot/chat-core';
+import { bytes, computerOfSlot, computerSlot } from '@appubot/chat-core';
 import { sizeRefusalText } from '../transfer/transferPlan';
 import { AlertTriangle, ArrowRight, CircleCheck, Laptop, Monitor } from '../../components/ui/icons';
 import { Button, Dialog, Icon, ROW_HOVER, ROW_PRESS, Spinner, Switch, cn } from '../../components/ui';
@@ -35,12 +35,13 @@ export function openMoveBot(bot: Bot): void {
 /** `label` on its own (a list), `inText` inside a sentence ("From this Mac to your AppuBot computer") */
 export interface MoveTarget { key: ComputerKey; label: string; inText: string; team?: string }
 
-/** Every computer a bot could move to from `from`: this Mac, your AppuBot computer (once paired or bought), each team's. */
-export function moveTargets(from: ComputerKey, view: { paired?: boolean; computer?: { state?: string } | null; teams?: { team: { id: string; name: string }; paired?: boolean }[] } | null | undefined): MoveTarget[] {
+/** Every computer a bot could move to from `from`: this Mac, your AppuBot computer (once paired or bought), each more of your own by its name, each team's. */
+export function moveTargets(from: ComputerKey, view: { paired?: boolean; computer?: { state?: string } | null; teams?: { team: { id: string; name: string }; paired?: boolean }[]; computers?: { id: string; name: string; kind: string; computer?: { state?: string; computer?: unknown } | undefined }[] | undefined } | null | undefined): MoveTarget[] {
   // moving is one way: a bot on an AppuBot computer goes only to another one, never back to this Mac (as Transfer)
   const here = t(PLATFORM === 'darwin' ? 'app.thisMac' : PLATFORM === 'win32' ? 'app.thisPc' : 'app.thisComputer');
   const out: MoveTarget[] = from === 'local' ? [{ key: 'local', label: here, inText: machineParams().thisMachine }] : [];
   if (view && (view.paired || (view.computer?.state && view.computer.state !== 'none' && view.computer.state !== 'deleted'))) out.push({ key: 'cloud', label: t('bots.move.yourCloud'), inText: t('machine.yourCloud') });
+  for (const c of view?.computers ?? []) { if (c.kind === 'cloud' && c.computer?.computer) out.push({ key: `cloud:${computerSlot(c.id)}`, label: c.name, inText: c.name, team: computerSlot(c.id) }); }
   for (const x of view?.teams ?? []) { const name = t('bots.move.teamCloud', { team: x.team.name }); out.push({ key: `cloud:${x.team.id}`, label: name, inText: name, team: x.team.id }); }
   return out.filter((t) => t.key !== from);
 }
@@ -95,7 +96,9 @@ export function MoveBotDialog() {
   const close = () => { if (step !== 'idle') return; useMoveBot.setState({ bot: null }); };
   const to = targets.find((t) => t.key === target) ?? targets[0];
   const team = from.startsWith('cloud:') ? view?.teams?.find((x) => x.team.id === from.slice('cloud:'.length))?.team.name : undefined;
-  const fromLabel = from === 'local' ? machineParams().thisMachine : from === 'cloud' ? tr('machine.yourCloud') : team ? tr('bots.move.teamCloud', { team }) : tr('bots.move.yourTeamCloud');
+  const extra = from.startsWith('cloud:') ? computerOfSlot(from.slice('cloud:'.length)) : null;
+  const named = extra ? view?.computers?.find((c) => c.id === extra)?.name : undefined;
+  const fromLabel = from === 'local' ? machineParams().thisMachine : from === 'cloud' ? tr('machine.yourCloud') : named ? named : team ? tr('bots.move.teamCloud', { team }) : tr('bots.move.yourTeamCloud');
 
   const run = async () => {
     if (!bot || !to) return;

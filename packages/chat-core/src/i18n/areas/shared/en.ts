@@ -817,6 +817,7 @@ export const en = {
   'shared.paywall.changeSeats': 'Change seats',
   'shared.paywall.yourPlan': 'Your plan',
   'shared.paywall.choose': 'Choose {name}',
+  'shared.paywall.add': 'Add {name}',
   // for screen readers: {label} is a button's words ("Start 3-day free trial"), {name} the plan
   'shared.paywall.spokenOf': '{label} of {name}',
   'shared.paywall.forMembers_one': '{label} for {count} member',
@@ -1127,6 +1128,7 @@ export const en = {
   'shared.cloud.botLogins.owner': 'Uses {email}’s logins',
   'shared.cloud.botLogins.none': 'Uses no one’s logins yet',
   'shared.cloud.addComputer': 'Add a cloud computer',
+  'shared.cloud.addAComputer': 'Add a computer',
   'shared.cloud.inviteExpired': 'Invite expired',
   'shared.cloud.invited': 'Invited · expires {date}',
   // removing someone from a team: whether to lower the number of paid seats too

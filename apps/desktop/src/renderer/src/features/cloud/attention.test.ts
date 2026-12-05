@@ -108,6 +108,14 @@ describe('a cloud computer\'s notices', () => {
     expect(noticeSources(unpaired).map((s) => s.key)).toEqual(['cloud']);
     expect(noticeSources(await mockCloudView('signed-out'))).toEqual([]);
   });
+
+  it('follows each more computer of the person\'s own this Mac is paired with, by its own key', async () => {
+    const view = counted(await mockCloudView('personal-team'), 4, 2);
+    const { mockComputerView } = await import('../../dev/mockCloud');
+    const extra = (id: string, paired: boolean, noticeSeq: number) => { const c = mockComputerView({ id, name: id, plan: 'starter', interval: 'monthly', phase: 'asleep', paired }); return { ...c, computer: { ...c.computer!, noticeSeq } }; };
+    const more = { ...view, computers: [extra('ws_1', true, 7), extra('ws_2', false, 9), { id: 'srv_1', name: 'Home server', kind: 'server', paired: true }] } as CloudAccountView;
+    expect(noticeSources(more)).toEqual([{ key: 'cloud', noticeSeq: 4 }, { key: 'cloud:c:ws_1', team: 'c:ws_1', noticeSeq: 7 }, { key: 'cloud:team_acme', team: 'team_acme', noticeSeq: 2 }]);
+  });
 });
 
 describe('watchAttention', () => {
@@ -164,6 +172,24 @@ describe('watchAttention', () => {
     useCloud.setState({ view: counted(view, 4, 4) });
     await settle();
     expect(noticeCalls.at(-1)).toEqual({ after: 3, team: 'team_acme' });
+    expect(useAttention.getState().needs).toEqual({});
+  });
+
+  it('reads the notices of one more computer of the person\'s own by its id, and marks it under its own key', async () => {
+    const base = counted(await mockCloudView('running'), 4, 0);
+    const { mockComputerView } = await import('../../dev/mockCloud');
+    const withExtra = (noticeSeq: number): CloudAccountView => { const c = mockComputerView({ id: 'ws_1', name: 'Research', plan: 'starter', interval: 'monthly', phase: 'asleep', paired: true }); return { ...base, computers: [{ ...c, computer: { ...c.computer!, noticeSeq } }] }; };
+    useCloud.setState({ view: withExtra(2) });
+    start();
+    await settle();
+    expect(noticeCalls).toEqual([]);
+    clock = 2000;
+    noticeAnswer = () => ({ seq: 3, items: [notice(3, 'needs-you', 1500)] });
+    useCloud.setState({ view: withExtra(3) });
+    await settle();
+    expect(noticeCalls).toEqual([{ after: 2, computer: 'ws_1' }]);
+    expect(useAttention.getState().needs).toEqual({ 'cloud:c:ws_1': true });
+    show('cloud', 'c:ws_1');
     expect(useAttention.getState().needs).toEqual({});
   });
 

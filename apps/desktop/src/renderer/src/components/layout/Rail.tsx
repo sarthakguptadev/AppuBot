@@ -7,7 +7,7 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
-import { addCloudComputer, pickComputer, type ComputerEntry } from '../../features/cloud/computers';
+import { addCloudComputer, addComputer, pickComputer, type ComputerEntry } from '../../features/cloud/computers';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { emailSupport, openSupport } from '../../features/support/support';
@@ -116,12 +116,12 @@ function AccountButton() {
 /**
  * The window's left edge, a quiet column of circles beside the bots: AppuBot's icon at the top, drawn flat (under macOS's traffic
  * lights, which share the column's top), then every computer the app can switch to with the one on screen filled,
- * and Add a cloud computer where the person has no plan of their own; at the foot, who is signed in (Settings and
- * the account in its menu). No words: each name is in its tooltip. The room between drags the window.
+ * and Add a cloud computer where the person has no plan of their own (Add a computer, its dialog, for someone with a
+ * plan where the account sells more of them); at the foot, who is signed in (Settings and the account in its menu). No words: each name is in its tooltip. The room between drags the window.
  */
 export function Rail() {
   const t = useT();
-  const { computers, canAdd, switching } = useComputers();
+  const { computers, canAdd, canAddMore, switching } = useComputers();
   const conn = useStore((s) => s.conn);
   // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the dot turns only once
   // the connection has been down a while, or at once for a refusal that waiting can't fix
@@ -131,10 +131,10 @@ export function Rail() {
       <FlatLogo size={28} className="pointer-events-none select-none" />
       <ul aria-label={t('nav.computers')} className="mt-[18px] flex flex-col items-center gap-2">
         {computers.map((c) => <li key={c.key} className="flex"><ComputerButton c={c} switching={switching} down={down} /></li>)}
-        {canAdd ? (
+        {canAdd || canAddMore ? (
           <li className="flex">
-            <Tooltip label={cloudText('addComputer')} side="right" always>
-              <button type="button" aria-label={cloudText('addComputer')} onClick={addCloudComputer} className={RAIL_BUTTON}>
+            <Tooltip label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} side="right" always>
+              <button type="button" aria-label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} onClick={canAddMore ? addComputer : addCloudComputer} className={RAIL_BUTTON}>
                 <Icon icon={Plus} size={16} />
               </button>
             </Tooltip>

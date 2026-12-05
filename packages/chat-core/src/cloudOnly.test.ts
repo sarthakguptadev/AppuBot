@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { CloudAccountView, CloudComputer, CloudSubscription, CloudTeamView } from '@appubot/protocol';
-import { cloudOnlyInEffect, cloudOnlyOffered, launchComputer, listsThisComputer, savedCloudComputer, workingClouds, type CloudOnlyState } from './cloudOnly';
+import type { CloudAccountView, CloudComputer, CloudSubscription, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
+import {
+  EXTRA_COMPUTERS_MAX, cloudOnlyInEffect, cloudOnlyOffered, cloudPhase, computerAsView, extraComputers, firstComputerName, heldComputers, launchComputer, listsThisComputer, mayAddComputer,
+  savedCloudComputer, viewOfSlot, workingClouds, type CloudOnlyState,
+} from './cloudOnly';
 
 const NOW = Date.UTC(2026, 10, 15);
 const DAY = 86_400_000;
@@ -121,5 +124,87 @@ describe('launchComputer', () => {
   it('stays on this computer when no cloud computer can work', () => {
     expect(launchComputer('cloud', s(true, []))).toBeNull();
     expect(launchComputer('local', s(false, []))).toBeNull();
+  });
+});
+
+describe('more computers of the person’s own', () => {
+  /** one more computer as the account lists it */
+  const extra = (id: string, o: { state?: CloudComputer['state'] | 'none'; status?: CloudWorkspaceView['status']; kind?: string; name?: string } = {}): CloudWorkspaceView => ({
+    id, name: o.name ?? `Computer ${id}`, kind: o.kind ?? 'cloud', status: o.status ?? 'active', plan: 'starter', interval: 'monthly',
+    subscription: sub({ plan: 'starter', ...(o.status === 'on_hold' ? { status: 'on_hold' as const } : {}) }),
+    ...(o.state === 'none' ? {} : { computer: { ...computer(o.state ?? 'asleep'), computer: { ...computer().computer!, hostName: o.name ?? `Computer ${id}` } } }),
+    paired: false,
+  });
+  const withExtras = (computers: CloudWorkspaceView[] | undefined, o: Parameters<typeof view>[0] & { accountStatus?: NonNullable<CloudAccountView['account']>['status']; name?: string } = {}): CloudAccountView => {
+    const v = view(o);
+    return { ...v, account: { ...v.account!, status: o.accountStatus ?? 'active', ...(o.name ? { name: o.name } : {}) }, ...(computers ? { computers } : {}) };
+  };
+
+  it('lists the ones AppuBot hosts and leaves out a kind it doesn’t know; none where the account lists none', () => {
+    const v = withExtras([extra('ws_1'), extra('srv_1', { kind: 'server' }), extra('ws_2')]);
+    expect(extraComputers(v).map((c) => c.id)).toEqual(['ws_1', 'ws_2']);
+    expect(extraComputers(withExtras(undefined))).toEqual([]);
+    expect(extraComputers({ ...v, signedIn: false })).toEqual([]);
+    expect(extraComputers(null)).toEqual([]);
+  });
+
+  it('reads each as an account view of its own: its plan, its state, its pairing', () => {
+    const v = withExtras([extra('ws_1', { state: 'running' }), extra('ws_2', { state: 'on-hold', status: 'on_hold' })]);
+    const one = computerAsView(v, v.computers![0]!);
+    expect(one).toMatchObject({ signedIn: true, paired: false, account: { id: 'ws_1', status: 'active', plan: 'starter', subscription: { plan: 'starter' } }, computer: { state: 'running' } });
+    expect(cloudPhase(one)).toBe('running');
+    expect(cloudPhase(viewOfSlot(v, 'c:ws_2'))).toBe('on-hold');
+    // a team's id reads the team; no slot, or one the account doesn't list, the account itself
+    const withTeam = { ...v, teams: [team('acme', 'on-hold', { status: 'on_hold' })] };
+    expect(viewOfSlot(withTeam, 'acme')?.account?.subscription?.plan).toBe('team');
+    expect(viewOfSlot(v, undefined)).toBe(v);
+    expect(viewOfSlot(v, 'c:gone')).toBe(v);
+    expect(viewOfSlot(null, 'c:ws_1')).toBeNull();
+  });
+
+  it('works on them after the person’s first and before a team’s', () => {
+    const v = { ...withExtras([extra('ws_1'), extra('ws_2', { state: 'on-hold', status: 'on_hold' }), extra('ws_3', { state: 'provisioning' }), extra('srv', { kind: 'server' })]), teams: [team('acme')] };
+    expect(workingClouds(v)).toEqual([{}, { team: 'c:ws_1' }, { team: 'acme' }]);
+    expect(launchComputer('cloud:c:ws_1', { chosen: false, usable: workingClouds(v) })).toEqual({ team: 'c:ws_1' });
+    expect(savedCloudComputer('cloud:c:ws_1')).toEqual({ team: 'c:ws_1' });
+  });
+
+  it('names the first computer by the name it was given only where the account lists more computers', () => {
+    const named = withExtras([], { name: 'Sarthak Gupta' });
+    expect(firstComputerName(named)).toBe('Sarthak’s Cloud Computer');
+    const renamed = { ...named, computer: { ...named.computer!, computer: { ...named.computer!.computer!, hostName: 'Work box' } } };
+    expect(firstComputerName(renamed)).toBe('Work box');
+    // set up before the person had a name
+    const nameless = { ...named, computer: { ...named.computer!, computer: { ...named.computer!.computer!, hostName: 'My Cloud Computer' } } };
+    expect(firstComputerName(nameless)).toBe('Sarthak’s Cloud Computer');
+    // the account lists none: as before, whatever its host is called
+    const { computers: _none, ...before } = renamed;
+    expect(firstComputerName(before)).toBe('Sarthak’s Cloud Computer');
+    expect(firstComputerName(null)).toBe('My Cloud Computer');
+  });
+
+  it('offers one more only where the account lists them, the person’s own plan is live and they hold fewer than the most', () => {
+    expect(mayAddComputer(withExtras([]))).toBe(true);
+    expect(mayAddComputer(withExtras([extra('ws_1')], { accountStatus: 'cancelling' }))).toBe(true);
+    expect(mayAddComputer(withExtras([extra('ws_1')], { accountStatus: 'past_due' }))).toBe(true);
+    // the account lists none
+    expect(mayAddComputer(withExtras(undefined))).toBe(false);
+    // no live plan of their own, on hold, paused
+    for (const accountStatus of ['on_hold', 'suspended', 'ended'] as const) expect(mayAddComputer(withExtras([], { accountStatus }))).toBe(false);
+    expect(mayAddComputer({ ...withExtras([]), signedIn: false })).toBe(false);
+    expect(mayAddComputer(null)).toBe(false);
+    // the most a person may hold
+    const full = withExtras(Array.from({ length: EXTRA_COMPUTERS_MAX }, (_, i) => extra(`ws_${i}`)));
+    expect(heldComputers(full)).toBe(5);
+    expect(mayAddComputer(full)).toBe(false);
+    // one that ended frees its place; one on hold keeps it
+    const ended = withExtras([...full.computers!.slice(1), extra('ws_x', { status: 'ended' })]);
+    expect(heldComputers(ended)).toBe(4);
+    expect(mayAddComputer(ended)).toBe(true);
+    expect(heldComputers(withExtras([extra('ws_1', { status: 'on_hold' })]))).toBe(1);
+    // the backend said two is the most: none is offered until they hold fewer
+    const two = withExtras([extra('ws_1'), extra('ws_2')]);
+    expect(mayAddComputer(two, 2)).toBe(false);
+    expect(mayAddComputer(withExtras([extra('ws_1')]), 2)).toBe(true);
   });
 });

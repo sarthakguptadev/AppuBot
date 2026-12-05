@@ -85,7 +85,7 @@ export const WATCHING_KEEPS_AWAKE = 'Watching keeps it awake';
  * `WATCHING_KEEPS_AWAKE`, `DROP_SEAT_QUESTION`).
  */
 export type CloudTextKey = 'yearlySaving' | 'watchingKeepsAwake' | 'onHold' | 'exportOnly' | 'membersLabel' | 'fitsYourTeam'
-  | 'teamLoginsTermsNote' | 'teamLoginsMemberNote' | 'addComputer' | 'dropSeatQuestion' | 'creditName' | 'creditNote' | 'creditSharedNote' | 'creditEnded';
+  | 'teamLoginsTermsNote' | 'teamLoginsMemberNote' | 'addComputer' | 'addAComputer' | 'dropSeatQuestion' | 'creditName' | 'creditNote' | 'creditSharedNote' | 'creditEnded';
 export function cloudText(key: CloudTextKey): string {
   if (key === 'onHold') return t('shared.cloud.onHold', { days: keepDaysText(CLOUD_KEEP_DAYS) });
   if (key === 'exportOnly') return t('shared.cloud.exportOnly', { days: keepDaysText(CLOUD_ENDED_KEEP_DAYS) });

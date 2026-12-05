@@ -13,7 +13,7 @@ import { ui } from '../../lib/store';
 import { SettingsGroup } from '../settings/sections/shared';
 import { TEAM_LOGINS_TITLE, TEAM_PEOPLE_TITLE } from '../settings/nav';
 import {
-  acceptInvite, busyKey, changePlan, declineInvite, inviteToTeam, leaveTeam, loadTeam, openBilling, previewPlanChange, removeMember, renameTeam, resendInvite,
+  acceptInvite, busyKey, changePlan, declineInvite, inviteToTeam, leaveTeam, loadTeam, openBilling, previewPlanChange, removeMember, renameComputer, renameTeam, resendInvite,
   revokeInvite, setMemberRole, setTeamLogins, useCloud,
 } from './cloudAccount';
 import { forgetTeamCloud } from './cloudClient';
@@ -235,22 +235,49 @@ export function TeamHeader({ view, t: entry, onInvite, onSeats }: { view: CloudA
 /** The team's name, changed by someone who manages it (the Team page's pencil, and the menu under a team computer's name). */
 export function RenameDialog({ t: entry, open, onClose }: { t: CloudTeamView; open: boolean; onClose: () => void }) {
   const t = useT();
-  const [name, setName] = useState(entry.team.name);
   const busy = useCloud(isBusy('rename', entry.team.id));
-  useEffect(() => { if (open) setName(entry.team.name); }, [open, entry.team.name]);
-  const ok = !!name.trim() && name.trim().length <= 60 && name.trim() !== entry.team.name;
-  const save = async () => { if (ok && await renameTeam(entry.team.id, name.trim())) onClose(); };
+  return (
+    <NameDialog
+      open={open} onClose={onClose} current={entry.team.name} busy={busy}
+      title={t('cloud.teams.rename')} description={t('cloud.teams.rename.desc')} label={t('cloud.teams.name')}
+      onSave={(name) => renameTeam(entry.team.id, name)}
+    />
+  );
+}
+
+/** The name of one of the person's own cloud computers, changed from the menu under its name (the team's dialog, with no line under its title). */
+export function RenameComputerDialog({ computer, open, onClose }: { computer: { id: string; name: string }; open: boolean; onClose: () => void }) {
+  const t = useT();
+  const busy = useCloud(isBusy('rename', computer.id));
+  return (
+    <NameDialog
+      open={open} onClose={onClose} current={computer.name} busy={busy}
+      title={t('common.rename')} label={t('bots.name')}
+      onSave={(name) => renameComputer(computer.id, name)}
+    />
+  );
+}
+
+/** One field for a name (a team's, a computer's): Save once it is a new name of 60 characters at most. */
+function NameDialog({ open, onClose, current, busy, title, description, label, onSave }: {
+  open: boolean; onClose: () => void; current: string; busy: boolean; title: string; description?: string; label: string; onSave: (name: string) => Promise<boolean>;
+}) {
+  const t = useT();
+  const [name, setName] = useState(current);
+  useEffect(() => { if (open) setName(current); }, [open, current]);
+  const ok = !!name.trim() && name.trim().length <= 60 && name.trim() !== current;
+  const save = async () => { if (ok && await onSave(name.trim())) onClose(); };
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="sm"
-      title={t('cloud.teams.rename')}
-      description={t('cloud.teams.rename.desc')}
+      title={title}
+      {...(description ? { description } : {})}
       footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!ok} loading={busy} onClick={() => void save()}>{t('cloud.teams.save')}</Button></>}
     >
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={t('cloud.teams.name')} autoFocus className="w-full" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={label} autoFocus className="w-full" />
       </form>
     </Dialog>
   );

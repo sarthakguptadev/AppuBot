@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { repairActive } from '@appubot/chat-core';
 import { loadCloud, useCloud } from './cloudAccount';
-import { cloudPhase } from './cloudView';
+import { cloudPhase, computerAsView, extraComputers } from './cloudView';
 
 /** how often a page watching something in progress (set up, woken, fixed) asks while the window shows */
 const QUICK_MS = 5_000;
@@ -16,8 +16,9 @@ const QUICK_MS = 5_000;
 export function useCloudRefresh(): void {
   const view = useCloud((s) => s.view);
   const phase = cloudPhase(view);
-  const fixing = repairActive(view?.computer?.repair) || (view?.teams ?? []).some((t) => repairActive(t.computer?.repair));
-  const quick = phase === 'provisioning' || phase === 'waking' || fixing;
+  const extras = extraComputers(view);
+  const fixing = repairActive(view?.computer?.repair) || (view?.teams ?? []).some((t) => repairActive(t.computer?.repair)) || extras.some((c) => repairActive(c.computer?.repair));
+  const quick = phase === 'provisioning' || phase === 'waking' || fixing || (!!view && extras.some((c) => cloudPhase(computerAsView(view, c)) === 'provisioning'));
   useEffect(() => { void loadCloud(); }, []);
   useEffect(() => {
     if (!quick) return;

@@ -12,7 +12,9 @@
  * The account's phase (`cloudPhase`, `hasComputer`, `canWork`, `teamAsView`) lives here too, so the core reads a
  * computer as the window does; the desktop's `features/cloud/cloudView.ts` re-exports it.
  */
-import type { CloudAccountView, CloudTeamView } from '@appubot/protocol';
+import type { CloudAccountView, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
+import { computerOfSlot, computerSlot } from './cloudCache';
+import { computerDisplayName } from './cloud';
 
 export type CloudPhase =
   /** this Mac's AppuBot predates the cloud (`unknown_method`), or its status hasn't been read yet */
@@ -80,9 +82,80 @@ export function teamAsView(v: CloudAccountView, t: CloudTeamView): CloudAccountV
   };
 }
 
+/**
+ * The person's computers beyond their first that this app knows how to show: the ones AppuBot hosts (`kind` cloud).
+ * An entry of a kind added later is left out of every list. None where the account lists none (`computers` absent).
+ */
+export function extraComputers(v: CloudAccountView | null | undefined): CloudWorkspaceView[] {
+  return v?.signedIn ? (v.computers ?? []).filter((c) => c.kind === 'cloud') : [];
+}
+
+/**
+ * What the person's first cloud computer is called: "Sarthak’s Cloud Computer" from their account's name; where the
+ * account lists more computers (`computers`), the name it was given (a rename lands on its host name).
+ */
+export function firstComputerName(v: CloudAccountView | null | undefined): string {
+  const given = v?.computers ? v.computer?.computer?.hostName?.trim() : undefined;
+  // set up before the person had a name, it was called "My Cloud Computer": that isn't a name it was given
+  return given && given !== computerDisplayName({ person: null }) ? given : computerDisplayName({ person: v?.account?.name });
+}
+
+/** How many computers a person may hold beside their first. The backend's own count decides; the apps only stop offering one it would refuse. */
+export const EXTRA_COMPUTERS_MAX = 5;
+
+/**
+ * Whether one more computer can be offered to this person: the account lists `computers` (the backend sells them
+ * here), their own plan is live (not on hold, paused or ended: the backend refuses those), and they hold fewer than
+ * the most allowed (`refusedAt`: the count at which the backend last said they hold the most, when it is lower).
+ */
+export function mayAddComputer(v: CloudAccountView | null | undefined, refusedAt?: number | null): boolean {
+  if (!v?.signedIn || !v.computers) return false;
+  const status = v.account?.status;
+  if (status !== 'active' && status !== 'past_due' && status !== 'cancelling') return false;
+  const held = heldComputers(v);
+  return held < EXTRA_COMPUTERS_MAX && (refusedAt == null || held < refusedAt);
+}
+
+/** how many of the person's computers beyond their first hold a place: paid for, owed for, or paused */
+export function heldComputers(v: CloudAccountView | null | undefined): number {
+  return extraComputers(v).filter((c) => c.status === 'active' || c.status === 'past_due' || c.status === 'cancelling' || c.status === 'on_hold' || c.status === 'suspended').length;
+}
+
+/** One more computer of the person's own as an account view, so `cloudPhase` and the rest read its plan and state as they read their first one's. */
+export function computerAsView(v: CloudAccountView, c: CloudWorkspaceView): CloudAccountView {
+  return {
+    signedIn: true, paired: c.paired,
+    account: {
+      id: c.id, email: v.account?.email ?? 'computer@appubot.com', createdAt: 0, signupsOpen: true,
+      ...(c.status ? { status: c.status } : {}), ...(c.plan ? { plan: c.plan } : {}), ...(c.interval ? { interval: c.interval } : {}),
+      ...(c.subscription ? { subscription: c.subscription } : {}),
+    },
+    ...(c.computer ? { computer: c.computer } : {}),
+    ...(v.catalog ? { catalog: v.catalog } : {}),
+  };
+}
+
+/**
+ * The account as one of its cloud computers reads (`slot`, cloudCache.ts `computerSlot`): a team's by its id, one
+ * more computer of the person's own by its slot; with no slot, or one the account doesn't list, the account itself.
+ */
+export function viewOfSlot<V extends CloudAccountView | null | undefined>(v: V, slot?: string | null): CloudAccountView | V {
+  if (!v || !slot) return v;
+  const computer = computerOfSlot(slot);
+  if (computer) {
+    const c = extraComputers(v).find((x) => x.id === computer);
+    return c ? computerAsView(v, c) : v;
+  }
+  const t = v.teams?.find((x) => x.team.id === slot);
+  return t ? teamAsView(v, t) : v;
+}
+
 /* ------------------------------------------------------------------ the choice */
 
-/** An AppuBot computer: the person's own (no team) or a team's. */
+/**
+ * An AppuBot computer: the person's own first one (no team), a team's, or one more of the person's own (its slot,
+ * `c:<id>`, in `team`: cloudCache.ts `computerSlot`).
+ */
 export interface CloudSpot { team?: string }
 
 /** The AppuBot computers the person can work on now (set up, and not on hold, ended or suspended), their own first. */
@@ -90,6 +163,10 @@ export function workingClouds(v: CloudAccountView | null | undefined): CloudSpot
   if (!v?.signedIn) return [];
   const out: CloudSpot[] = [];
   if (hasComputer(v) && canWork(cloudPhase(v))) out.push({});
+  for (const c of extraComputers(v)) {
+    const cv = computerAsView(v, c);
+    if (hasComputer(cv) && canWork(cloudPhase(cv))) out.push({ team: computerSlot(c.id) });
+  }
   for (const t of v.teams ?? []) {
     const tv = teamAsView(v, t);
     if (hasComputer(tv) && canWork(cloudPhase(tv))) out.push({ team: t.team.id });
