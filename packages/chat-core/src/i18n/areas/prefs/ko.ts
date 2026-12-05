@@ -790,4 +790,5 @@ export default {
   "prefs.api.loadFailed": "API 설정을 불러오지 못했습니다",
   "prefs.kw.apiKeys": "api 키 토큰 스크립트 http curl 자동화 연동",
   "prefs.kw.mcp": "mcp 서버 claude desktop cursor codex 도구",
+  "prefs.kw.replyLanguage": "언어 답장 답변 쓰기 봇 전역",
 } satisfies Translation<typeof en>;

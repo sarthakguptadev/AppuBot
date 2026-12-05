@@ -219,4 +219,9 @@ export default {
   'general.digest.desc': 'Setiap pagi pukul 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Jangkau bot Anda dari skrip dan klien MCP.',
+  'settings.page.global': 'Global',
+  'settings.page.global.desc': 'Yang dipakai setiap bot kecuali punya sendiri.',
+  'global.bots': 'Setiap bot',
+  'global.reset': 'Pakai Global',
+  'global.instructions.placeholder': 'Cara setiap bot bekerja',
 } satisfies Translation<typeof en>;

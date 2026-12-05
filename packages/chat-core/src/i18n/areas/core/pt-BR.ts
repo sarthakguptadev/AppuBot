@@ -220,4 +220,9 @@ export default {
   'general.digest.desc': 'Toda manhã às 9h',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Acesse seus bots a partir de scripts e clientes MCP.',
+  'settings.page.global': 'Global',
+  'settings.page.global.desc': 'O que todo bot usa, a menos que tenha o seu.',
+  'global.bots': 'Todo bot',
+  'global.reset': 'Usar Global',
+  'global.instructions.placeholder': 'Como todo bot deve trabalhar',
 } satisfies Translation<typeof en>;

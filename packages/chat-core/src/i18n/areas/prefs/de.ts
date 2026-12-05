@@ -811,4 +811,5 @@ export default {
   "prefs.api.loadFailed": "API-Einstellungen konnten nicht geladen werden",
   "prefs.kw.apiKeys": "api schlüssel token skript http curl automatisierung integration",
   "prefs.kw.mcp": "mcp server claude desktop cursor codex werkzeuge",
+  "prefs.kw.replyLanguage": "sprache antwort antworten schreiben bots global",
 } satisfies Translation<typeof en>;

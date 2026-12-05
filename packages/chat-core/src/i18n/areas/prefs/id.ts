@@ -790,4 +790,5 @@ export default {
   "prefs.api.loadFailed": "Tidak bisa memuat pengaturan API",
   "prefs.kw.apiKeys": "api kunci token skrip http curl otomatisasi integrasi",
   "prefs.kw.mcp": "mcp server claude desktop cursor codex alat",
+  "prefs.kw.replyLanguage": "bahasa balasan menjawab menulis bot global",
 } satisfies Translation<typeof en>;

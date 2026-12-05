@@ -17,6 +17,7 @@ import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptio
 import type { ProviderSpec } from '@appubot/agent-runtime';
 import type { Logger } from './util';
 import { silentLogger } from './util';
+import { followsOf } from './services/globalDefaults';
 
 let tmpCounter = 0;
 /**
@@ -514,7 +515,10 @@ export class Store {
     this.bots = new JsonFile<Bot[]>(f('bots.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).map((b: unknown) => {
       const p = BotSchema.safeParse(b);
       // a bot on a mode AppuBot no longer offers (Ask permissions…) moves to Auto
-      return p.success ? creditTidyBot({ ...p.data, modeId: toOfferedMode(p.data.providerId, p.data.modeId) }) : (b as Bot);
+      if (!p.success) return b as Bot;
+      const bot = creditTidyBot({ ...p.data, modeId: toOfferedMode(p.data.providerId, p.data.modeId) });
+      // a bot from before Settings › Global follows each value that is Settings' already (so it works as it did)
+      return bot.follows ? bot : { ...bot, follows: followsOf(bot, this.settings.get()) };
     }));
     // owner-only: token hashes and phones' push tokens
     this.devices = new JsonFile<DevicesFile>(join(systemDir, 'devices.json'), () => ({ devices: [], revoked: [] }), 150, log, undefined, 0o600);

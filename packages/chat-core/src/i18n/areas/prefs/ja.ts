@@ -790,4 +790,5 @@ export default {
   "prefs.api.loadFailed": "API の設定を読み込めませんでした",
   "prefs.kw.apiKeys": "api キー トークン スクリプト http curl 自動化 連携",
   "prefs.kw.mcp": "mcp サーバー claude desktop cursor codex ツール",
+  "prefs.kw.replyLanguage": "言語 返信 回答 書く ボット グローバル",
 } satisfies Translation<typeof en>;

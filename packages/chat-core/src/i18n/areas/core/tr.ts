@@ -220,4 +220,9 @@ export default {
   'general.digest.desc': 'Her sabah 9’da',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Botlarınıza betiklerden ve MCP istemcilerinden ulaşın.',
+  'settings.page.global': 'Küresel',
+  'settings.page.global.desc': 'Kendi ayarı olmayan her botun kullandığı.',
+  'global.bots': 'Her bot',
+  'global.reset': 'Küreseli kullan',
+  'global.instructions.placeholder': 'Her bot nasıl çalışmalı',
 } satisfies Translation<typeof en>;

@@ -811,4 +811,5 @@ export default {
   "prefs.api.loadFailed": "API ayarları yüklenemedi",
   "prefs.kw.apiKeys": "api anahtar token betik http curl otomasyon entegrasyon",
   "prefs.kw.mcp": "mcp sunucu claude desktop cursor codex araçlar",
+  "prefs.kw.replyLanguage": "dil yanıt cevap yazmak botlar küresel",
 } satisfies Translation<typeof en>;

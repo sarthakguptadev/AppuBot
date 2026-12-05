@@ -811,4 +811,5 @@ export default {
   "prefs.api.loadFailed": "API সেটিংস লোড করা যায়নি",
   "prefs.kw.apiKeys": "api কী টোকেন স্ক্রিপ্ট http curl অটোমেশন",
   "prefs.kw.mcp": "mcp সার্ভার claude desktop cursor codex টুল",
+  "prefs.kw.replyLanguage": "ভাষা উত্তর লেখা বট সার্বিক",
 } satisfies Translation<typeof en>;

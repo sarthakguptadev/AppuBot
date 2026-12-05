@@ -26,8 +26,8 @@ describe('settings nav', () => {
 
   it('puts the pages that were tabs on rows of their own', () => {
     const row = (id: string) => SETTINGS_NAV_ITEMS.find((s) => s.id === id);
-    expect(['vault', 'usage', 'instructions', 'permissions', 'whats-new'].map((id) => [row(id)?.id, row(id)?.label])).toEqual([
-      ['vault', 'Vault'], ['usage', 'Usage'], ['instructions', 'Instructions'], ['permissions', 'Permissions'], ['whats-new', 'What’s new'],
+    expect(['vault', 'usage', 'permissions', 'whats-new'].map((id) => [row(id)?.id, row(id)?.label])).toEqual([
+      ['vault', 'Vault'], ['usage', 'Usage'], ['permissions', 'Permissions'], ['whats-new', 'What’s new'],
     ]);
     expect(row('vault')?.icon).toBe(SETTINGS_PAGES.find((p) => p.id === 'vault')?.icon);
     // Apps › Vault is the Vault row now, About › What’s new the What’s new row
@@ -78,10 +78,26 @@ describe('the groups', () => {
   it('are named for what is in them, the account first and the app last', () => {
     expect(SETTINGS_NAV_GROUPS.map((g) => [g.id, g.label])).toEqual([['account', 'Account'], ['ai', 'AI'], ['connections', 'Connections'], ['computer', 'Computer'], ['app', 'App']]);
     const group = (id: string) => settingsNavItem(id as never).group;
-    expect(['providers', 'usage', 'instructions', 'voice'].map(group)).toEqual(['ai', 'ai', 'ai', 'ai']);
+    expect(['global', 'providers', 'usage', 'voice'].map(group)).toEqual(['ai', 'ai', 'ai', 'ai']);
     expect(['apps', 'vault', 'channels', 'devices', 'transfer', 'import'].map(group)).toEqual(Array(6).fill('connections'));
     expect(['general', 'permissions', 'storage'].map(group)).toEqual(Array(3).fill('computer'));
     expect(['appearance', 'about', 'whats-new'].map(group)).toEqual(Array(3).fill('app'));
+  });
+});
+
+describe('Global', () => {
+  it('leads the AI group, with Instructions and About you inside it', () => {
+    expect(SETTINGS_NAV_ITEMS.filter((s) => s.group === 'ai').map((s) => s.id)[0]).toBe('global');
+    expect(SETTINGS_NAV_ITEMS.some((s) => (s.id as string) === 'instructions' || (s.id as string) === 'about-you')).toBe(false);
+  });
+
+  it('is where the search finds the model, About you and Instructions', () => {
+    for (const [q, title] of [['about you', 'About you'], ['instructions', 'Instructions'], ['model', 'Model'], ['full access', 'Every bot']] as const) {
+      const r = searchSettings(settingRows(), q).find((x) => x.section === 'global');
+      expect(r, q).toMatchObject({ section: 'global', label: title, anchor: settingAnchorId(title) });
+    }
+    expect(rankSettingsSearch('about you', 1)[0]).toMatchObject({ section: 'global', title: 'About you' });
+    expect(rankSettingsSearch('instructions', 1)[0]).toMatchObject({ section: 'global', title: 'Instructions' });
   });
 });
 

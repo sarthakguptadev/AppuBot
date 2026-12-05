@@ -15,7 +15,7 @@ export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'f
 export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
 export type AppsView = 'browse' | 'connected';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'about-you' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'backups';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'global' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'backups';
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 export type ComputerActionEvent = EventPayload<'computer.action'>;

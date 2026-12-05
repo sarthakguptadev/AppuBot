@@ -23,6 +23,8 @@ export const SettingsVault = lucide('SettingsVault',
   'M9 9q3 1.6 6 0q-1.6 3 0 6q-3-1.6-6 0q1.6-3 0-6z', 'M7.5 7.5L9 9', 'M16.5 7.5L15 9', 'M16.5 16.5L15 15', 'M7.5 16.5L9 15');
 export const SettingsChart = lucide('SettingsChart', 'M5 21v-6', 'M12 21V3', 'M19 21V9');
 export const SettingsUser = lucide('SettingsUser', 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', circle(12, 7, 4));
+/** the globe: Settings › Global, what every bot takes */
+export const SettingsGlobe = lucide('SettingsGlobe', circle(12, 12, 10), 'M12 2a14.5 14.5 0 0 0 0 20a14.5 14.5 0 0 0 0-20', 'M2 12h20');
 export const SettingsUserRound = lucide('SettingsUserRound', circle(12, 12, 10), 'M18 20a6 6 0 0 0-12 0', circle(12, 10, 4));
 export const SettingsUsers = lucide('SettingsUsers', 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', circle(9, 7, 4), 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75');
 export const SettingsCard = lucide('SettingsCard', 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M2 10h20');

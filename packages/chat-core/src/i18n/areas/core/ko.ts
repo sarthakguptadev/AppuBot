@@ -219,4 +219,9 @@ export default {
   'general.digest.desc': '매일 아침 9시',
   'settings.page.api': 'API',
   'settings.page.api.desc': '스크립트와 MCP 클라이언트에서 봇을 사용하세요.',
+  'settings.page.global': '전역',
+  'settings.page.global.desc': '자체 설정이 없는 모든 봇이 쓰는 설정.',
+  'global.bots': '모든 봇',
+  'global.reset': '전역 사용',
+  'global.instructions.placeholder': '모든 봇이 일하는 방식',
 } satisfies Translation<typeof en>;

@@ -790,4 +790,5 @@ export default {
   "prefs.api.loadFailed": "โหลดการตั้งค่า API ไม่ได้",
   "prefs.kw.apiKeys": "api คีย์ โทเค็น สคริปต์ http curl อัตโนมัติ",
   "prefs.kw.mcp": "mcp เซิร์ฟเวอร์ claude desktop cursor codex เครื่องมือ",
+  "prefs.kw.replyLanguage": "ภาษา ตอบกลับ เขียน บอท ส่วนกลาง",
 } satisfies Translation<typeof en>;

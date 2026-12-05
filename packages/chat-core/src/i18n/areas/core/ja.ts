@@ -219,4 +219,9 @@ export default {
   'general.digest.desc': '毎朝9時',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'スクリプトや MCP クライアントからボットを使えます。',
+  'settings.page.global': 'グローバル',
+  'settings.page.global.desc': '個別の設定がないボットすべてが使う設定。',
+  'global.bots': 'すべてのボット',
+  'global.reset': 'グローバルを使う',
+  'global.instructions.placeholder': 'すべてのボットの働き方',
 } satisfies Translation<typeof en>;

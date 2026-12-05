@@ -220,4 +220,9 @@ export default {
   'general.digest.desc': 'প্রতিদিন সকাল ৯টায়',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'স্ক্রিপ্ট আর MCP ক্লায়েন্ট থেকে আপনার বটদের কাছে পৌঁছান।',
+  'settings.page.global': 'সার্বিক',
+  'settings.page.global.desc': 'প্রতিটি বট যা ব্যবহার করে, যদি না তার নিজের থাকে।',
+  'global.bots': 'প্রতিটি বট',
+  'global.reset': 'সার্বিক ব্যবহার করুন',
+  'global.instructions.placeholder': 'প্রতিটি বট কীভাবে কাজ করবে',
 } satisfies Translation<typeof en>;

@@ -8,10 +8,10 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/icons';
-import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
+import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from '../../components/ui/icons';
+import { Button, EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
@@ -44,6 +44,28 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5">{children}</span>
     </div>
   );
+}
+
+/** Before a value the bot has of its own instead of Settings › Global's: a circle that puts Global's back. */
+function ResetToGlobal({ onReset }: { onReset: () => void }) {
+  const t = useT();
+  return <Button size="icon-xs" variant="ghost" icon={RotateCcw} aria-label={t('global.reset')} title={t('global.reset')} className="shrink-0 rounded-full text-muted" onClick={onReset} />;
+}
+
+/**
+ * What the bot on screen has of its own where Settings › Global has a value too (`Bot.follows`; on a computer from
+ * before Global, nothing), and a way to follow Global's again. A hook, so it runs before the panel's early return.
+ */
+function useOwnValues(bot: Bot | undefined): { model: boolean; mode: boolean; follow: (key: BotFollow) => void } | undefined {
+  const global = useStore((s) => !!s.system?.globalDefaults);
+  const t = useT();
+  if (!bot) return undefined;
+  const follows = global ? bot.follows : undefined;
+  return {
+    model: !!follows && !follows.includes('model'),
+    mode: !!follows && !follows.includes('mode'),
+    follow: (key) => void updateBot(bot, { follows: [...(follows ?? []), key] }, { errorTitle: t('bots.saveFailed') }),
+  };
 }
 
 /**
@@ -85,6 +107,7 @@ function BotVoiceRow({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typ
   ];
   return (
     <Row label={label}>
+      {own ? <ResetToGlobal onReset={() => pick('')} /> : null}
       <Menu
         align="end"
         anchorClassName={ROW_PICKER}
@@ -265,6 +288,7 @@ export function BotPanel() {
   const [backupsFor, setBackupsFor] = useState<string | null>(null);
   const backupModels = useStore((s) => !!s.system?.backupModels);
   const defaultBackups = useStore((s) => s.settings?.defaultBackups?.length ?? 0);
+  const own = useOwnValues(bot);
   if (!bot) return <EmptyState title={t('bots.panel.none')} body={t('bots.panel.none.body')} />;
   // the chat on screen, when it is this bot's
   const chat = thread?.botId === bot.id ? thread : undefined;
@@ -282,6 +306,7 @@ export function BotPanel() {
           shrink-0 on every card: a card clips its content, so in a short window it would shrink instead of the tab scrolling */}
       <SettingsCard className="@container shrink-0">
         <Row label={t('bots.panel.model')}>
+          {own?.model ? <ResetToGlobal onReset={() => own.follow('model')} /> : null}
           {chat
             // the chat's at once, and the bot's own from then on
             ? <ThreadModelPicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onModel={(modelId) => save({ modelId })} />
@@ -290,11 +315,13 @@ export function BotPanel() {
         {chat ? (
           chat.modes.length > 1 ? (
             <Row label={t('bots.panel.permissions')}>
+              {own?.mode ? <ResetToGlobal onReset={() => own.follow('mode')} /> : null}
               <ModePicker thread={chat} side="bottom" align="end" className={ROW_PICKER} onMode={(modeId) => save({ modeId })} />
             </Row>
           ) : null
         ) : (
           <Row label={t('bots.panel.permissions')}>
+            {own?.mode ? <ResetToGlobal onReset={() => own.follow('mode')} /> : null}
             <PermissionPicker variant="chrome" side="bottom" align="end" className={ROW_PICKER} providerId={bot.providerId} value={bot.modeId ?? ''} onChange={(modeId) => save({ modeId })} />
           </Row>
         )}

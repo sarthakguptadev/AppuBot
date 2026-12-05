@@ -6,7 +6,7 @@ import {
   SettingsSchema,
   messagePreview,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
-  type Provider, type Routine, type Skill, type Snapshot, type SystemInfo, type Thread,
+  type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread,
   type Group, type GroupMessage,
 } from '@appubot/protocol';
 import type { RightTab, SettingsSection } from '../lib/store';
@@ -90,6 +90,8 @@ export interface MockOptions {
   backups?: 'some' | 'none' | 'default' | 'nothing';
   /** `?defaults=1`: Settings has a default list of backup models too */
   defaults?: boolean;
+  /** `?custom=1`: Appu has a model of its own instead of Settings › Global's */
+  custom?: boolean;
   /** `?longname=1`: Appu has a very long name (truncation in the header, roster and composer) */
   longName: boolean;
   /**
@@ -130,7 +132,13 @@ const HARBOR = {
 };
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser'];
-const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'about-you', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'api', 'backups'];
+const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'global', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'api', 'backups'];
+
+/** What a mock bot takes from Settings › Global: each value that is Global's (`Bot.follows`). */
+export function mockFollows(b: Bot, s: Settings): string[] {
+  const model = b.providerId === s.defaultProviderId && (b.modelId ?? '') === s.defaultModelId && b.effort === s.defaultEffort && b.fast === s.defaultFast && !b.modelOptions?.length;
+  return [...(model ? ['model'] : []), ...((b.modeId ?? '') === s.defaultModeId ? ['mode'] : [])];
+}
 
 export function readOptions(): MockOptions {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
@@ -170,6 +178,7 @@ export function readOptions(): MockOptions {
     thread: (['media', 'routines', 'work', 'failed', 'handoff', 'note', 'question', 'waits', 'backup', 'docs'] as const).find((x) => x === q.get('thread')),
     backups: q.get('backups') === '1' ? 'some' : q.get('backups') === 'none' ? 'none' : q.get('backups') === 'default' ? 'default' : q.get('backups') === 'nothing' ? 'nothing' : undefined,
     defaults: q.get('defaults') === '1',
+    custom: q.get('custom') === '1',
     longName: q.get('longname') === '1',
     followUps: Math.max(0, Math.min(4, Number(q.get('followups')) || 0)),
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
@@ -429,6 +438,7 @@ export const computerStatus: ComputerStatus = {
 
 const system: SystemInfo = {
   backupModels: true,
+  globalDefaults: true,
   groupPins: true,
   messageSearch: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
@@ -576,11 +586,14 @@ export function buildSeed(opts: MockOptions): Seed {
   const background = !!opts.computer && opts.computer !== 'on-screen';
   const prof = opts.profile ? withProfile(opts.profile) : null;
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
+  if (opts.custom) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { modelId: 'opus', effortId: 'high' });
   const settings = SettingsSchema.parse({
     onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { background }, cloudOnly: !!opts.cloudOnly,
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(opts.palette ? { palette: opts.palette } : {}),
     ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),
+    // Settings › Global: Appu is on it, Ledger has a model of its own (`?custom=1`: Appu too)
+    defaultModelId: 'sonnet', defaultEffort: 'medium', defaultModeId: 'auto',
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
     ...(opts.backups === 'default' || opts.defaults ? { defaultBackups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'codex', modelId: 'gpt-6.2-sol', effort: 'medium' }] } : {}),
   });
@@ -597,7 +610,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : opts.threadList && b.id === IDS.appu ? { ...b, pinned: false }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' }
         : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
-        : { ...b })),
+        : { ...b })).map((b) => (opts.custom && b.id === IDS.appu ? { ...b, modelId: 'opus', effort: 'high' } : b)).map((b) => ({ ...b, follows: mockFollows(b, settings) })),
       threads,
       providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
       pendingPermissions: opts.approval ? [permissionRequest(opts.purchase)] : [],

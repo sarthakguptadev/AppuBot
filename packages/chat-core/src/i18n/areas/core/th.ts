@@ -219,4 +219,9 @@ export default {
   'general.digest.desc': 'ทุกเช้าเวลา 9 โมง',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'เข้าถึงบอตของคุณจากสคริปต์และไคลเอนต์ MCP',
+  'settings.page.global': 'ส่วนกลาง',
+  'settings.page.global.desc': 'สิ่งที่บอททุกตัวใช้ หากไม่ได้ตั้งค่าเอง',
+  'global.bots': 'บอททุกตัว',
+  'global.reset': 'ใช้ส่วนกลาง',
+  'global.instructions.placeholder': 'วิธีที่บอททุกตัวควรทำงาน',
 } satisfies Translation<typeof en>;

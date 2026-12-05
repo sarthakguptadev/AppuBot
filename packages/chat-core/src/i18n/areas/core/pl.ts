@@ -222,4 +222,9 @@ export default {
   'general.digest.desc': 'Każdego ranka o 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Korzystaj z botów ze skryptów i klientów MCP.',
+  'settings.page.global': 'Globalne',
+  'settings.page.global.desc': 'To, czego używa każdy bot, jeśli nie ma własnego.',
+  'global.bots': 'Każdy bot',
+  'global.reset': 'Użyj globalnych',
+  'global.instructions.placeholder': 'Jak ma działać każdy bot',
 } satisfies Translation<typeof en>;

@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
-  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsHistory, SettingsInfo,
-  SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUserRound, SettingsUsers, SettingsVault,
+  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsGear, SettingsGlobe, SettingsHistory, SettingsInfo,
+  SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -73,8 +73,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('team', SettingsUsers),
   page('providers', SettingsBlocks),
   page('usage', SettingsChart),
-  page('instructions', SettingsFileText),
-  page('about-you', SettingsUserRound),
+  page('global', SettingsGlobe),
   page('apps', AppsAdd),
   page('vault', SettingsVault),
   page('voice', SettingsMic),
@@ -107,11 +106,10 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('account', 'account'),
   row('account', 'billing'),
   row('account', 'team'),
-  // what bots think and speak with: the agents, how much of their plans is left, what every bot is told, their voice
+  // what bots think and speak with: what every bot takes unless it has its own, the agents, how much of their plans is left, their voice
+  row('ai', 'global'),
   row('ai', 'providers'),
   row('ai', 'usage'),
-  row('ai', 'instructions'),
-  row('ai', 'about-you'),
   row('ai', 'voice'),
   // what bots reach and what reaches them: apps and the Vault's saved logins beside them first
   row('connections', 'apps'),
@@ -343,16 +341,18 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', tooltipsTitle, 'prefs.kw.tooltips'),
   entry('appearance', shapeTitle, 'prefs.kw.shape'),
   entry('general', key('general.language.title'), 'prefs.kw.language'),
-  entry('general', key('general.model'), 'prefs.kw.model'),
-  entry('general', key('general.permissions'), 'prefs.kw.newBotPermissions'),
   entry('general', keepAwakeTitle, 'prefs.kw.keepAwake'),
   entry('general', key('general.lid'), 'prefs.kw.lid'),
   entry('general', key('general.desktopNotifications'), 'prefs.kw.desktopNotifications'),
   entry('general', key('general.phoneNotifications'), 'prefs.kw.phoneNotifications'),
   entry('general', openAtLoginTitle, 'prefs.kw.openAtLogin'),
   entry('providers', key('settings.page.providers'), 'prefs.kw.agents'),
-  entry('instructions', key('instructions.title'), 'prefs.kw.instructions'),
-  entry('about-you', key('settings.page.about-you'), 'prefs.kw.aboutYou'),
+  entry('global', key('bots.panel.model'), 'prefs.kw.model'),
+  // Permissions is the Permissions page's title: Global's row is found by its card, by the same words
+  entry('global', key('global.bots'), 'prefs.kw.newBotPermissions'),
+  entry('global', key('general.language'), 'prefs.kw.replyLanguage'),
+  entry('global', key('settings.page.about-you'), 'prefs.kw.aboutYou'),
+  entry('global', key('settings.page.instructions'), 'prefs.kw.instructions'),
   ...(ACP_REGISTRY ? [entry('providers', () => MORE_AGENTS_TITLE, 'prefs.kw.moreAgents')] : []),
   entry('providers', () => 'Tailscale', 'prefs.kw.tailscale'),
   entry('apps', () => DISCONNECT_APPS_TITLE, 'prefs.kw.disconnectApps'),

@@ -217,6 +217,10 @@ export type BackupModel = z.infer<typeof BackupModelSchema>;
 export const BackupReason = z.enum(['limit', 'sign-in', 'down']);
 export type BackupReason = z.infer<typeof BackupReason>;
 
+/** What a bot can take from Settings › Global (`Bot.follows`). */
+export const BOT_FOLLOWS = ['model', 'mode'] as const;
+export type BotFollow = (typeof BOT_FOLLOWS)[number];
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -277,6 +281,14 @@ export const BotSchema = z.object({
   backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   /** password manager vaults whose logins this bot may use (`passwordVaultRef`); absent or empty: none */
   passwordVaults: z.array(z.string()).optional(),
+  /**
+   * What the bot takes from Settings › Global instead of keeping its own (`BOT_FOLLOWS`): `model` (agent, model,
+   * effort, fast mode and the model's options) and `mode` (permissions). The bot's fields always hold the values in
+   * effect; a followed one is rewritten when Settings' changes. Setting a followed value to something else makes it
+   * the bot's own; listing a key again (`bots.update`) resets it to Settings'. Absent: an older computer, where every
+   * value is the bot's own. Plain strings, so a key a newer version adds still parses.
+   */
+  follows: z.array(z.string()).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
@@ -1286,6 +1298,8 @@ export const SettingsSchema = z.object({
    * bot's file and restarts its agents (with resume) at their next turn, like editing a bot.
    */
   globalInstructions: z.string().max(GLOBAL_INSTRUCTIONS_MAX).default(''),
+  /** the language every bot writes to the user in (a language tag, Settings › Global); absent or empty: the device's */
+  replyLanguage: z.string().max(35).optional(),
   /**
    * Speech on this computer (voice mode, dictation, Telegram voice notes): which speech-to-text model hears you
    * (`sttModel`, see `VOICE_MODELS`), the language it should expect (`auto`: the model finds it; it applies only to
@@ -1611,6 +1625,8 @@ export const SystemInfoSchema = z.object({
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */
   backupModels: z.boolean().optional(),
+  /** its bots take their model and permissions from Settings › Global (`Bot.follows`): absent from computers that predate it */
+  globalDefaults: z.boolean().optional(),
   /** it searches every chat's messages (`search.messages`): absent from computers that predate it */
   messageSearch: z.boolean().optional(),
 });

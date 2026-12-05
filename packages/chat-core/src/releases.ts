@@ -12,6 +12,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
     version: '2026.1205.1',
     features: [
       {
+        id: 'settings-global',
+        title: 'Set things once for every bot',
+        description: 'Settings › Global holds the model, permissions, language, backup models, About you and instructions every bot uses. A bot can still have its own model, permissions or voice: its Details then show a reset button that takes it back to Global. Your bots keep their current settings.',
+      },
+      {
         id: 'settings-tidy',
         title: 'A tidier Settings',
         description: 'Every row in a card is the same height, buttons and pickers are one size and one style, empty lists are a quiet line, and the explanations above each card are gone. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',

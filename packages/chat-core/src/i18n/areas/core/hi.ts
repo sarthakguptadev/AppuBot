@@ -220,4 +220,9 @@ export default {
   'general.digest.desc': 'हर सुबह 9 बजे',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'स्क्रिप्ट और MCP क्लाइंट से अपने बॉट तक पहुँचें।',
+  'settings.page.global': 'ग्लोबल',
+  'settings.page.global.desc': 'हर बॉट यही इस्तेमाल करता है, जब तक उसका अपना न हो।',
+  'global.bots': 'हर बॉट',
+  'global.reset': 'ग्लोबल इस्तेमाल करें',
+  'global.instructions.placeholder': 'हर बॉट कैसे काम करे',
 } satisfies Translation<typeof en>;

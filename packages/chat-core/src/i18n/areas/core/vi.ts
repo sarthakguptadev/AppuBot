@@ -219,4 +219,9 @@ export default {
   'general.digest.desc': 'Mỗi sáng lúc 9 giờ',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Dùng bot của bạn từ script và ứng dụng MCP.',
+  'settings.page.global': 'Toàn cục',
+  'settings.page.global.desc': 'Thứ mọi bot dùng, trừ khi có thiết lập riêng.',
+  'global.bots': 'Mọi bot',
+  'global.reset': 'Dùng toàn cục',
+  'global.instructions.placeholder': 'Cách mọi bot nên làm việc',
 } satisfies Translation<typeof en>;

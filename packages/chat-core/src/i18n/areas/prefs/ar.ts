@@ -895,4 +895,5 @@ export default {
   "prefs.api.loadFailed": "تعذّر تحميل إعدادات API",
   "prefs.kw.apiKeys": "api مفتاح رمز سكربت http curl أتمتة تكامل",
   "prefs.kw.mcp": "mcp خادم claude desktop cursor codex أدوات",
+  "prefs.kw.replyLanguage": "لغة الرد الكتابة الإجابة الروبوتات شامل",
 } satisfies Translation<typeof en>;

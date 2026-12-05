@@ -1,4 +1,4 @@
-// Settings › Instructions: instructions for every bot on this computer (`settings.globalInstructions`). They
+// Settings › Global › Instructions: instructions for every bot on this computer (`settings.globalInstructions`). They
 // go into each bot's generated CLAUDE.md/AGENTS.md before the bot's own, so a bot's own can refine them; saving
 // regenerates every bot's file and its agents pick the change up at their next turn (the core's BotsService).
 // Drawn in the code view's card like every Markdown field (components/ui MarkdownEditor), the count and the buttons
@@ -12,7 +12,8 @@ import { SectionLoading, SettingsGroup, updateSettings } from './shared';
 
 export { GLOBAL_INSTRUCTIONS_MAX };
 
-export function InstructionsSection() {
+/** The editor alone, its section label above it (Settings › Global). */
+export function InstructionsEditor({ title }: { title: string }) {
   const t = useT();
   const saved = useStore((s) => s.settings?.globalInstructions);
   const [draft, setDraft] = useState(saved ?? '');
@@ -34,30 +35,28 @@ export function InstructionsSection() {
   };
 
   return (
-    <div className="space-y-6">
-      <SettingsGroup title={t('instructions.title')} bare>
-        <MarkdownEditor
-          value={draft}
-          onChange={setDraft}
-          maxLength={GLOBAL_INSTRUCTIONS_MAX}
-          label={t('instructions.title')}
-          ariaLabel={t('instructions.title')}
-          placeholder={t('instructions.placeholder')}
-          lineNumbers={false}
-          spellCheck
-          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && dirty && !busy) { e.preventDefault(); void save(); } }}
-          className="max-h-[32rem] min-h-[15rem]"
-          footer={(
-            <div className="flex shrink-0 items-center gap-2 border-t border-(--cb-border) px-3.5 py-2">
-              <span className="text-note tabular-nums text-muted">{t('instructions.count', { count: draft.length })}</span>
-              {justSaved && !dirty ? <span role="status" className="text-note text-muted">· {t('instructions.saved')}</span> : null}
-              <span className="flex-1" />
-              {dirty ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(saved)}>{t('instructions.revert')}</Button> : null}
-              <Button size="sm" variant="primary" disabled={!dirty} loading={busy} onClick={() => void save()}>{t('instructions.save')}</Button>
-            </div>
-          )}
-        />
-      </SettingsGroup>
-    </div>
+    <SettingsGroup title={title} bare>
+      <MarkdownEditor
+        value={draft}
+        onChange={setDraft}
+        maxLength={GLOBAL_INSTRUCTIONS_MAX}
+        label={t('instructions.title')}
+        ariaLabel={t('instructions.title')}
+        placeholder={t('global.instructions.placeholder')}
+        lineNumbers={false}
+        spellCheck
+        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && dirty && !busy) { e.preventDefault(); void save(); } }}
+        className="max-h-[32rem] min-h-[12rem]"
+        footer={(
+          <div className="flex shrink-0 items-center gap-2 border-t border-(--cb-border) px-3.5 py-2">
+            <span className="text-note tabular-nums text-muted">{t('instructions.count', { count: draft.length })}</span>
+            {justSaved && !dirty ? <span role="status" className="text-note text-muted">· {t('instructions.saved')}</span> : null}
+            <span className="flex-1" />
+            {dirty ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft(saved)}>{t('instructions.revert')}</Button> : null}
+            <Button size="sm" variant="secondary" disabled={!dirty} loading={busy} onClick={() => void save()}>{t('instructions.save')}</Button>
+          </div>
+        )}
+      />
+    </SettingsGroup>
   );
 }

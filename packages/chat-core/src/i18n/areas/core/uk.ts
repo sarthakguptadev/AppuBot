@@ -222,4 +222,9 @@ export default {
   'general.digest.desc': 'Щоранку о 9:00',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Доступ до ботів зі скриптів і MCP-клієнтів.',
+  'settings.page.global': 'Глобальні',
+  'settings.page.global.desc': 'Що використовує кожен бот, якщо не має свого.',
+  'global.bots': 'Кожен бот',
+  'global.reset': 'Використати глобальні',
+  'global.instructions.placeholder': 'Як має працювати кожен бот',
 } satisfies Translation<typeof en>;

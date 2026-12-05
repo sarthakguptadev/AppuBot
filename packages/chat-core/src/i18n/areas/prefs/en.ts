@@ -74,6 +74,7 @@ export const en = {
   'prefs.kw.openAtLogin': 'startup login launch boot autostart start automatically',
   'prefs.kw.agents': 'providers acp refresh install',
   'prefs.kw.instructions': 'global custom instructions every bot all agents shared rules system prompt preferences behaviour behavior',
+  'prefs.kw.replyLanguage': 'language reply replies write answer speak bots global',
   'prefs.kw.aboutYou': 'about me profile personal facts name family memory what bots know who i am',
   'prefs.kw.moreAgents': 'acp registry add install gemini goose amp cline qwen kimi droid junie agents subscription',
   'prefs.kw.tailscale': 'tailnet network ip dns phone integrations',

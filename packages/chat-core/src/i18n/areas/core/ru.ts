@@ -222,4 +222,9 @@ export default {
   'general.digest.desc': 'Каждое утро в 9:00',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Доступ к ботам из скриптов и MCP-клиентов.',
+  'settings.page.global': 'Глобальные',
+  'settings.page.global.desc': 'Что использует каждый бот, если у него нет своего.',
+  'global.bots': 'Каждый бот',
+  'global.reset': 'Использовать глобальные',
+  'global.instructions.placeholder': 'Как должен работать каждый бот',
 } satisfies Translation<typeof en>;

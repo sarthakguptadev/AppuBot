@@ -184,7 +184,14 @@ export class FreeAgentService {
       moves = () => false;
     }
     try {
-      if (how !== 'kept' && settings.defaultProviderId !== FREE_AGENT_ID) s.settings.update({ defaultProviderId: FREE_AGENT_ID, defaultModelId: '' });
+      if (how !== 'kept' && settings.defaultProviderId !== FREE_AGENT_ID) {
+        // a bot that stays where it is keeps its model as its own, rather than following Settings › Global onto OpenCode
+        for (const bot of s.bots.list()) {
+          if (isFreeAgent(bot.providerId) || moves(bot.providerId, bot.id) || !bot.follows?.includes('model')) continue;
+          s.bots.update(bot.id, { follows: bot.follows.filter((k) => k !== 'model') });
+        }
+        s.settings.update({ defaultProviderId: FREE_AGENT_ID, defaultModelId: '' });
+      }
       for (const bot of s.bots.list()) {
         if (isFreeAgent(bot.providerId) || !moves(bot.providerId, bot.id)) continue;
         try {

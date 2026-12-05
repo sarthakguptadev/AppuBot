@@ -224,4 +224,9 @@ export default {
   'general.digest.desc': 'كل صباح الساعة 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'الوصول إلى بوتاتك من السكربتات وعملاء MCP.',
+  'settings.page.global': 'شامل',
+  'settings.page.global.desc': 'ما يستخدمه كل روبوت ما لم يكن له إعداده الخاص.',
+  'global.bots': 'كل روبوت',
+  'global.reset': 'استخدم الإعداد الشامل',
+  'global.instructions.placeholder': 'كيف يجب أن يعمل كل روبوت',
 } satisfies Translation<typeof en>;

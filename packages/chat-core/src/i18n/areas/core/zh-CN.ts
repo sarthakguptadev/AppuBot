@@ -219,4 +219,9 @@ export default {
   'general.digest.desc': '每天早上 9 点',
   'settings.page.api': 'API',
   'settings.page.api.desc': '从脚本和 MCP 客户端使用你的机器人。',
+  'settings.page.global': '全局',
+  'settings.page.global.desc': '每个机器人默认使用的设置，除非它有自己的。',
+  'global.bots': '每个机器人',
+  'global.reset': '使用全局',
+  'global.instructions.placeholder': '每个机器人该如何工作',
 } satisfies Translation<typeof en>;

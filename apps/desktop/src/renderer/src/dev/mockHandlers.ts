@@ -176,7 +176,20 @@ export function createHandlers(g: MockGateway): Handlers {
       return putBot(b);
     },
     'bots.update': (p) => {
-      const next = BotSchema.parse({ ...bot(p.id), ...p.patch, id: p.id, updatedAt: Date.now() });
+      const prev = bot(p.id);
+      const st = g.db.settings;
+      // Settings › Global: a key listed again takes Global's value; a value set otherwise is the bot's own
+      const back = (p.patch.follows ?? []).filter((k) => !prev.follows?.includes(k));
+      const global = {
+        ...(back.includes('model') ? { providerId: st.defaultProviderId, modelId: st.defaultModelId, effort: st.defaultEffort, fast: st.defaultFast, modelOptions: [] } : {}),
+        ...(back.includes('mode') ? { modeId: st.defaultModeId } : {}),
+      };
+      const own = [
+        ...(['providerId', 'modelId', 'effort', 'fast', 'modelOptions'].some((k) => k in p.patch) ? ['model'] : []),
+        ...('modeId' in p.patch ? ['mode'] : []),
+      ];
+      const follows = (p.patch.follows ?? prev.follows)?.filter((k) => !own.includes(k));
+      const next = BotSchema.parse({ ...prev, ...p.patch, ...global, ...(follows ? { follows } : {}), id: p.id, updatedAt: Date.now() });
       // '' takes a character off
       if (!next.characterId) delete next.characterId;
       return putBot(next);

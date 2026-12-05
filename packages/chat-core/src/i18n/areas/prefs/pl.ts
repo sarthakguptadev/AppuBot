@@ -853,4 +853,5 @@ export default {
   "prefs.api.loadFailed": "Nie udało się wczytać ustawień API",
   "prefs.kw.apiKeys": "api klucz token skrypt http curl automatyzacja integracja",
   "prefs.kw.mcp": "mcp serwer claude desktop cursor codex narzędzia",
+  "prefs.kw.replyLanguage": "język odpowiedź odpowiadać pisać boty globalne",
 } satisfies Translation<typeof en>;

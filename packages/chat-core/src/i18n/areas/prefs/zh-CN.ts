@@ -790,4 +790,5 @@ export default {
   "prefs.api.loadFailed": "无法加载 API 设置",
   "prefs.kw.apiKeys": "api 密钥 令牌 脚本 http curl 自动化 集成",
   "prefs.kw.mcp": "mcp 服务器 claude desktop cursor codex 工具",
+  "prefs.kw.replyLanguage": "语言 回复 回答 写 机器人 全局",
 } satisfies Translation<typeof en>;

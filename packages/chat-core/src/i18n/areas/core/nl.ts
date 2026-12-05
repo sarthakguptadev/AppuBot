@@ -220,4 +220,9 @@ export default {
   'general.digest.desc': 'Elke ochtend om 9 uur',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Bereik je bots vanuit scripts en MCP-clients.',
+  'settings.page.global': 'Globaal',
+  'settings.page.global.desc': 'Wat elke bot gebruikt, tenzij hij iets eigens heeft.',
+  'global.bots': 'Elke bot',
+  'global.reset': 'Globaal gebruiken',
+  'global.instructions.placeholder': 'Hoe elke bot moet werken',
 } satisfies Translation<typeof en>;
