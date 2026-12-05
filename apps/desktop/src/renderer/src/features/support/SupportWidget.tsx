@@ -1,11 +1,11 @@
 /**
  * The support chat: a panel at the bottom left of the window, over the sidebar's foot, opened from the account menu's
  * Support › Chat with us (and the quick switcher, Settings › About, the Help menu and the tray). There is no floating
- * bubble (the owner's call, 2026-11-27). The panel here is only a frame: main lays Crisp's hosted page over it as a view
+ * bubble (the owner's call, 2026-11-27). The panel here is only a frame: main lays Chatwoot's chat page over it as a view
  * of its own (electron/supportChat.ts), shown once the frame has finished opening and hidden (kept loaded) when it
  * closes. Escape or a press anywhere else in the window closes it.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Spinner } from '../../components/ui';
 import { native } from '../../lib/native';
@@ -39,7 +39,6 @@ export function SupportWidget() {
   const vp = useViewport();
   /** the frame has finished opening: the chat may show over it */
   const [ready, setReady] = useState(false);
-  const sentUser = useRef(false);
 
   const width = Math.min(PANEL_W, vp.w - LEFT * 2);
   const height = Math.max(PANEL_MIN_H, Math.min(PANEL_H, vp.h - BOTTOM - TOP_ROOM));
@@ -60,9 +59,8 @@ export function SupportWidget() {
       open: true,
       bounds: { x: LEFT + 1, y: vp.h - BOTTOM - height + 1, width: width - 2, height: height - 2 },
       radius: RADIUS - 1,
-      ...(sentUser.current ? {} : { user: supportUser() }),
+      ...supportUser(),
     });
-    sentUser.current = true;
   }, [open, ready, vp.h, width, height]);
 
   // Escape closes it while the window's page has the keys (in the chat itself main does it), and so does a press on

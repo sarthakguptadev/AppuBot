@@ -200,41 +200,106 @@ export const ACP_REGISTRY = true;
 export const POSTHOG = { host: 'https://us.i.posthog.com' } as const;
 
 /**
- * Crisp: the support chat ("Chat with Sarthak") everywhere: the website's widget, the desktop's chat window
- * (electron/supportChat.ts) and the phone's support page. The website id is public (it is in every page's widget).
+ * Chatwoot (its cloud, app.chatwoot.com): the support chat ("Chat with Sarthak") everywhere: the website's widget, the
+ * desktop's chat panel (electron/supportChat.ts) and the phone's support page. The website token is public (it is in
+ * every page's widget). Web pages run its `script`; the apps open its chat page (`chatwootChatUrl`) and talk to it
+ * with its `chatwoot-widget:` messages, the way Chatwoot's own React Native widget does.
  */
-export const CRISP = {
-  websiteId: 'b64a1400-d30b-4de3-b7c1-89b542162d68',
+export const CHATWOOT = {
+  baseUrl: 'https://app.chatwoot.com',
+  websiteToken: 'nd36TyFxqtNLGLkxSsz5kuhs',
   /** the widget's loader, for web pages */
-  script: 'https://client.crisp.chat/l.js',
-  /** Crisp's hosted chat page: the apps open this rather than running Crisp's script themselves */
-  chatPage: 'https://go.crisp.chat/chat/embed/',
+  script: 'https://app.chatwoot.com/packs/js/sdk.js',
 } as const;
 
-/** Who is writing, when the app knows: filled in on Crisp's side, so they aren't asked again. */
+/** Who is writing, when the app knows: filled in on Chatwoot's side, so they aren't asked again. */
 export interface SupportUser {
+  /** the AppuBot account's id, when signed in: Chatwoot's identifier for the person */
+  id?: string;
   email?: string;
   name?: string;
 }
 
-/** Crisp's hosted chat page for AppuBot, with what's known about the user (Crisp's `user_email` / `user_nickname`). */
-export function crispChatUrl(user: SupportUser = {}): string {
-  const q = new URLSearchParams({ website_id: CRISP.websiteId });
-  const email = user.email?.trim();
-  const name = user.name?.trim();
-  if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) q.set('user_email', email);
-  if (name) q.set('user_nickname', name.slice(0, 80));
-  return `${CRISP.chatPage}?${q.toString()}`;
+/** What the team sees beside a conversation: which app, its version, the platform, the plan. Never a path or a name. */
+export type SupportAttributes = Record<string, string | number | boolean>;
+
+/** A message to or from Chatwoot's chat page is a string with this in front of its JSON. */
+export const CHATWOOT_PREFIX = 'chatwoot-widget:';
+
+/**
+ * Chatwoot's chat page for AppuBot (its widget on a page of its own). `conversation` is the token the page gave on an
+ * earlier visit (its `loaded` and `setAuthCookie` messages, `chatwootToken`), so the same conversation comes back.
+ */
+export function chatwootChatUrl(opts: { conversation?: string } = {}): string {
+  const q = new URLSearchParams({ website_token: CHATWOOT.websiteToken, locale: 'en' });
+  const token = opts.conversation?.trim();
+  if (token && /^[\w.-]+$/.test(token)) q.set('cw_conversation', token);
+  return `${CHATWOOT.baseUrl}/widget?${q.toString()}`;
 }
 
-/** Pages the support chat may show in its own window or view: Crisp's hosted chat and Crisp's own pages. */
-export function isCrispPage(url: string): boolean {
+/** Pages the support chat may show in its own view: Chatwoot's chat page and the rest of app.chatwoot.com. */
+export function isChatwootPage(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === 'https:' && (u.hostname === 'crisp.chat' || u.hostname.endsWith('.crisp.chat'));
+    return u.protocol === 'https:' && u.hostname === new URL(CHATWOOT.baseUrl).hostname;
   } catch {
     return false;
   }
+}
+
+/** One message for Chatwoot's chat page (it reads them with `window.postMessage`). */
+export function chatwootMessage(event: string, data: Record<string, unknown> = {}): string {
+  return `${CHATWOOT_PREFIX}${JSON.stringify({ ...data, event })}`;
+}
+
+/**
+ * The messages that tell Chatwoot's chat page who is writing and from where: `set-user` (Chatwoot's identifier is the
+ * account's id, else the email; with the email and name) when anything is known, then `set-custom-attributes`.
+ */
+export function chatwootSetup(user: SupportUser = {}, attributes: SupportAttributes = {}): string[] {
+  const out: string[] = [];
+  const email = user.email?.trim();
+  const validEmail = email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : undefined;
+  const name = user.name?.trim().slice(0, 80) || undefined;
+  const identifier = user.id?.trim() || validEmail;
+  if (identifier) {
+    out.push(chatwootMessage('set-user', {
+      identifier,
+      user: { ...(validEmail ? { email: validEmail } : {}), ...(name ? { name } : {}) },
+    }));
+  }
+  if (Object.keys(attributes).length) out.push(chatwootMessage('set-custom-attributes', { customAttributes: attributes }));
+  return out;
+}
+
+/** A message from Chatwoot's chat page, read; null for anything else. */
+export function readChatwootMessage(data: unknown): ({ event?: unknown } & Record<string, unknown>) | null {
+  if (typeof data !== 'string' || !data.startsWith(CHATWOOT_PREFIX)) return null;
+  try {
+    const m: unknown = JSON.parse(data.slice(CHATWOOT_PREFIX.length));
+    return m && typeof m === 'object' && !Array.isArray(m) ? (m as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The conversation token in a message from the chat page (`loaded`, or `setAuthCookie` once it changes). */
+export function chatwootToken(m: Record<string, unknown> | null): string | undefined {
+  const pick = (o: unknown, k: string): unknown => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined);
+  const t = m?.event === 'loaded' ? pick(m.config, 'authToken') : m?.event === 'setAuthCookie' ? pick(m.data, 'widgetAuthToken') : undefined;
+  return typeof t === 'string' && t ? t : undefined;
+}
+
+/** True for the chat page's own close button (its ✕, shown when an app opens it): the app closes the chat. */
+export function isChatwootClose(m: Record<string, unknown> | null): boolean {
+  return m?.type === 'close-widget';
+}
+
+/** True for a message from the chat page saying the team wrote (a reply, not the person's own message). */
+export function isChatwootReply(m: Record<string, unknown> | null): boolean {
+  if (m?.event !== 'onEvent' || m.eventIdentifier !== 'chatwoot:on-message') return false;
+  const d = m.data as Record<string, unknown> | undefined;
+  return d?.message_type === 1 || d?.message_type === 'outgoing';
 }
 
 /**

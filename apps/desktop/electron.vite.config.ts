@@ -32,7 +32,8 @@ export default defineConfig({
   },
   preload: {
     plugins: [externalizeDepsPlugin(), noticesPlugin('preload')],
-    build: { rollupOptions: { input: { index: resolve('src/preload/index.ts') } }, minify: true },
+    // supportChat: the support chat's page (main's electron/supportChat.ts)
+    build: { rollupOptions: { input: { index: resolve('src/preload/index.ts'), supportChat: resolve('src/preload/supportChat.ts') } }, minify: true },
   },
   renderer: {
     plugins: [react(), tailwindcss(), pureProtocol(), mockPages(process.env.VITE_APPUBOT_MOCK === '1'), noticesPlugin('renderer', { write: true })],

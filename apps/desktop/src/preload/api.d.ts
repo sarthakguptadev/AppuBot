@@ -22,10 +22,11 @@ export interface AppuBotDesktopApi {
   authRelay?(req: { url: string; port: number; path: string }): Promise<string>;
   authRelayCancel?(port: number): Promise<void>;
   /**
-   * The support chat widget's panel (main's electron/supportChat.ts lays Crisp's hosted page over it): open with its
-   * place in the page (CSS px) and corner radius, or closed (hidden, kept loaded). `user` fills in who is writing.
+   * The support chat widget's panel (main's electron/supportChat.ts lays Chatwoot's chat page over it): open with its
+   * place in the page (CSS px) and corner radius, or closed (hidden, kept loaded). `user` and `plan` tell the chat who
+   * is writing.
    */
-  supportPanel(state: { open: boolean; bounds?: { x: number; y: number; width: number; height: number }; radius?: number; user?: { email?: string; name?: string } }): void;
+  supportPanel(state: { open: boolean; bounds?: { x: number; y: number; width: number; height: number }; radius?: number; user?: { id?: string; email?: string; name?: string }; plan?: string }): void;
   /** Main asks the widget to open or close (Escape in the chat, the Help menu, the tray). */
   onSupportToggle(cb: (to: { open: boolean }) => void): () => void;
   /** Replies waiting in the collapsed chat. */

@@ -1,23 +1,30 @@
 /**
- * "Chat with Sarthak": the support chat as a widget in the main window, like the website's. The renderer draws the
- * bubble and the panel's frame (features/support/SupportWidget.tsx); Crisp's hosted chat page (protocol
- * `crispChatUrl`) is a `WebContentsView` of its own laid over the panel, so Crisp's script never runs in the window's
- * page (it holds the gateway's owner token). The view has no preload, a sandboxed page and a session of its own
- * (`persist:` so the conversation is still there next time), may only show Crisp's pages (any other link opens in the
- * browser) and gets no permission but notifications and copying. Collapsing only hides it, so the conversation isn't
- * loaded again; while hidden its unread count is read every few seconds for the bubble's dot.
+ * "Chat with Sarthak": the support chat as a panel in the main window. The renderer draws the panel's frame
+ * (features/support/SupportWidget.tsx); Chatwoot's chat page (protocol `chatwootChatUrl`) is a `WebContentsView` of its
+ * own laid over the panel, so Chatwoot's script never runs in the window's page (it holds the gateway's owner token).
+ * The view has a sandboxed page, a session of its own (`persist:`), may only show Chatwoot's pages (any other link
+ * opens in the browser) and gets no permission but notifications and copying. Its preload (preload/supportChat.ts)
+ * only passes the page's `chatwoot-widget:` messages here, the way Chatwoot's React Native widget hears them: the
+ * conversation's token (kept in `support-chat.json`, so the conversation is still there next time), its ✕ (closes the
+ * panel) and the team's replies. Once the page has loaded it is told who is writing (Chatwoot's `set-user`: the
+ * account's id, email and name when signed in) and what the team sees beside the conversation (the app, its version,
+ * the OS and the plan). Collapsing only hides it, so the conversation isn't loaded again; replies that come while it is
+ * hidden are counted for the page.
  *
- * Wire: the renderer sends `appubot:supportPanel {open, bounds (CSS px), radius, user}`; main sends
+ * Wire: the renderer sends `appubot:supportPanel {open, bounds (CSS px), radius, user, plan}`; main sends
  * `appubot:supportToggle {open}` (Escape in the chat, the Help menu, the tray) and `appubot:supportUnread {count}`.
  */
 import { BrowserWindow, WebContentsView, app, ipcMain, nativeTheme, session, shell } from 'electron';
-import { crispChatUrl, isCrispPage, type SupportUser } from '@appubot/protocol';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  chatwootChatUrl, chatwootMessage, chatwootSetup, chatwootToken, isChatwootClose, isChatwootPage, isChatwootReply,
+  readChatwootMessage, type SupportUser,
+} from '@appubot/protocol';
 import { browserMayOpen, mainWindow, showMainWindow } from './window';
 
 const PARTITION = 'persist:support-chat';
 const ALLOWED_PERMISSIONS = new Set(['notifications', 'clipboard-sanitized-write']);
-/** how often a collapsed chat's unread count is read */
-const UNREAD_POLL_MS = 5_000;
 
 interface PanelState {
   open: boolean;
@@ -25,13 +32,34 @@ interface PanelState {
   bounds?: { x: number; y: number; width: number; height: number };
   radius?: number;
   user?: SupportUser;
+  /** the account's plan ("pro", "team"; "free" without one) */
+  plan?: string;
 }
 
 let view: WebContentsView | null = null;
 let host: BrowserWindow | null = null;
 let sessionReady = false;
-let unreadTimer: NodeJS.Timeout | null = null;
-let lastUnread = 0;
+/** the page has loaded and listens for messages */
+let pageReady = false;
+/** who the page was last told about, so it is told again only when that changes */
+let toldUser = '';
+let user: SupportUser = {};
+let plan: string | undefined;
+let unread = 0;
+
+const tokenFile = (): string => join(app.getPath('userData'), 'support-chat.json');
+
+function savedToken(): string | undefined {
+  try {
+    const t = (JSON.parse(readFileSync(tokenFile(), 'utf8')) as { conversation?: unknown }).conversation;
+    return typeof t === 'string' ? t : undefined;
+  } catch { return undefined; }
+}
+
+function saveToken(token: string): void {
+  if (token === savedToken()) return;
+  try { writeFileSync(tokenFile(), JSON.stringify({ conversation: token })); } catch { /* the next visit starts a new conversation */ }
+}
 
 function supportSession(): Electron.Session {
   const s = session.fromPartition(PARTITION);
@@ -53,38 +81,58 @@ function tellPage(channel: string, payload: unknown): void {
   if (w && !w.isDestroyed()) w.webContents.send(channel, payload);
 }
 
-/**
- * Runs in Crisp's own page once its `$crisp` is ready (a queue pushed earlier is replaced): what the team sees beside
- * the conversation, the app's version and OS, never a path or a name.
- */
-function addSessionData(v: WebContentsView): void {
-  const data = [['app', 'desktop'], ['app_version', app.getVersion()], ['os', process.platform], ['arch', process.arch]];
-  const js = `(() => {
-    let tries = 0;
-    const t = setInterval(() => {
-      const c = window.$crisp;
-      if (c && typeof c.is === 'function') { clearInterval(t); try { c.push(["set", "session:data", [${JSON.stringify(data)}]]); } catch (e) {} }
-      else if (++tries > 80) clearInterval(t);
-    }, 250);
-  })();`;
-  void v.webContents.executeJavaScript(js, true).catch(() => undefined);
+function post(messages: string[]): void {
+  if (!view || view.webContents.isDestroyed() || !messages.length) return;
+  const js = messages.map((m) => `window.postMessage(${JSON.stringify(m)}, location.origin);`).join('');
+  void view.webContents.executeJavaScript(js, true).catch(() => undefined);
 }
 
-function makeView(win: BrowserWindow, user: SupportUser): WebContentsView {
+/** Who is writing and from where, once the page listens; the user again only when it has changed. */
+function tellChat(): void {
+  if (!pageReady) return;
+  const key = JSON.stringify(user);
+  const fresh = key !== toldUser;
+  toldUser = key;
+  const attributes = { app: 'desktop', app_version: app.getVersion(), platform: process.platform, arch: process.arch, ...(plan ? { plan } : {}) };
+  post(chatwootSetup(fresh ? user : {}, attributes));
+}
+
+function onWidgetMessage(raw: unknown): void {
+  const m = readChatwootMessage(raw);
+  if (!m) return;
+  const token = chatwootToken(m);
+  if (token) saveToken(token);
+  if (m.event === 'loaded') {
+    pageReady = true;
+    toldUser = '';
+    post([chatwootMessage('set-color-scheme', { darkMode: nativeTheme.shouldUseDarkColors ? 'dark' : 'light' })]);
+    tellChat();
+  } else if (isChatwootClose(m)) {
+    tellPage('appubot:supportToggle', { open: false });
+  } else if (isChatwootReply(m) && view && !view.getVisible()) {
+    unread += 1;
+    tellPage('appubot:supportUnread', { count: unread });
+  }
+}
+
+function makeView(win: BrowserWindow): WebContentsView {
   const v = new WebContentsView({
-    webPreferences: { session: supportSession(), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true },
+    webPreferences: {
+      session: supportSession(), preload: join(__dirname, '../preload/supportChat.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true,
+    },
   });
   v.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1a1a1a' : '#ffffff');
   v.setVisible(false);
   const wc = v.webContents;
   wc.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
   wc.on('will-navigate', (e, url) => {
-    if (isCrispPage(url)) return;
+    if (isChatwootPage(url)) return;
     e.preventDefault();
     openOutside(url);
   });
-  wc.on('will-redirect', (e, url) => { if (!isCrispPage(url)) e.preventDefault(); });
-  wc.on('did-finish-load', () => addSessionData(v));
+  wc.on('will-redirect', (e, url) => { if (!isChatwootPage(url)) e.preventDefault(); });
+  wc.on('did-start-loading', () => { pageReady = false; });
   // Escape in the chat collapses it, like Escape in the window
   wc.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') { e.preventDefault(); tellPage('appubot:supportToggle', { open: false }); }
@@ -92,35 +140,18 @@ function makeView(win: BrowserWindow, user: SupportUser): WebContentsView {
   wc.on('render-process-gone', () => dropView());
   win.contentView.addChildView(v);
   win.once('closed', () => { if (host === win) dropView(); });
-  void wc.loadURL(crispChatUrl(user));
+  void wc.loadURL(chatwootChatUrl({ conversation: savedToken() }));
   return v;
 }
 
 function dropView(): void {
-  stopUnreadPoll();
   if (view) {
     try { host?.contentView.removeChildView(view); } catch { /* window gone */ }
     if (!view.webContents.isDestroyed()) view.webContents.close();
   }
   view = null;
   host = null;
-}
-
-function readUnread(): void {
-  if (!view || view.webContents.isDestroyed()) return;
-  void view.webContents.executeJavaScript('(() => { try { return Number(window.$crisp.get("chat:unread:count")) || 0; } catch (e) { return 0; } })()', true)
-    .then((n: unknown) => {
-      const count = typeof n === 'number' && n > 0 ? n : 0;
-      if (count !== lastUnread) { lastUnread = count; tellPage('appubot:supportUnread', { count }); }
-    })
-    .catch(() => undefined);
-}
-function startUnreadPoll(): void {
-  if (!unreadTimer) unreadTimer = setInterval(readUnread, UNREAD_POLL_MS);
-}
-function stopUnreadPoll(): void {
-  if (unreadTimer) clearInterval(unreadTimer);
-  unreadTimer = null;
+  pageReady = false;
 }
 
 function applyPanel(win: BrowserWindow, state: PanelState): void {
@@ -129,14 +160,17 @@ function applyPanel(win: BrowserWindow, state: PanelState): void {
       const hadFocus = view.webContents.isFocused();
       view.setVisible(false);
       if (hadFocus && !win.isDestroyed()) win.webContents.focus();
-      startUnreadPoll();
     }
     return;
   }
+  if (state.user) user = state.user;
+  if (state.plan !== undefined) plan = state.plan || undefined;
   if (!view || host !== win) {
     if (view) dropView();
-    view = makeView(win, state.user ?? {});
+    view = makeView(win);
     host = win;
+  } else {
+    tellChat();
   }
   if (state.bounds) {
     // the page's CSS pixels are the window's points times its zoom (100% unless the person zoomed)
@@ -149,8 +183,7 @@ function applyPanel(win: BrowserWindow, state: PanelState): void {
     view.setVisible(true);
     view.webContents.focus();
   }
-  stopUnreadPoll();
-  if (lastUnread) { lastUnread = 0; tellPage('appubot:supportUnread', { count: 0 }); }
+  if (unread) { unread = 0; tellPage('appubot:supportUnread', { count: 0 }); }
 }
 
 export function registerSupportChatIpc(): void {
@@ -160,16 +193,25 @@ export function registerSupportChatIpc(): void {
     const p = raw as Record<string, unknown>;
     const b = p.bounds as Record<string, unknown> | undefined;
     const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+    const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
     const u = p.user as Record<string, unknown> | undefined;
     applyPanel(win, {
       open: p.open === true,
       ...(b ? { bounds: { x: num(b.x), y: num(b.y), width: num(b.width), height: num(b.height) } } : {}),
       radius: num(p.radius),
-      user: {
-        ...(typeof u?.email === 'string' ? { email: u.email } : {}),
-        ...(typeof u?.name === 'string' ? { name: u.name } : {}),
-      },
+      ...(u && typeof u === 'object' ? {
+        user: {
+          ...(str(u.id, 120) ? { id: str(u.id, 120) } : {}),
+          ...(str(u.email, 320) ? { email: str(u.email, 320) } : {}),
+          ...(str(u.name, 200) ? { name: str(u.name, 200) } : {}),
+        },
+      } : {}),
+      ...(typeof p.plan === 'string' ? { plan: str(p.plan, 40) ?? '' } : {}),
     });
+  });
+  // the chat page's messages, from its preload: only the view's own page is heard
+  ipcMain.on('appubot:supportWidget', (e, raw: unknown) => {
+    if (view && e.sender === view.webContents) onWidgetMessage(raw);
   });
 }
 

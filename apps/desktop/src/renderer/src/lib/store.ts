@@ -226,9 +226,9 @@ export interface AppState {
   quitPrompt: { id: number; working: number } | null;
   toasts: Toast[];
   nativeDark: boolean;
-  /** the support chat widget is open (features/support: its bubble at the bottom right expands into Crisp's chat) */
+  /** the support chat widget is open (features/support: its bubble at the bottom right expands into Chatwoot's chat) */
   supportOpen: boolean;
-  /** replies waiting in the collapsed support chat (main reads them from Crisp's page) */
+  /** replies waiting in the collapsed support chat (main counts them from Chatwoot's page) */
   supportUnread: number;
   /**
    * Voice mode is on for this bot's chat (features/voice): its panel sits above the composer. `threadId` is null until
