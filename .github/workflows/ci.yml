@@ -16,7 +16,6 @@ jobs:
       matrix:
         include:
           - { name: rebased, ref: 65b7c277b8f71763f9a2e2268dab778130bc17d9 }
-          - { name: original, ref: e7c677e2e7ec3b342f1809e19f7c90bffe0c3115 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,13 +46,28 @@ jobs:
           EOF
           node -e "const f='apps/desktop/package.json';const p=require('./'+f);p.scripts.envdump='node spawn-timing.mjs';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
           node -e "const f='turbo.json';const p=require('./'+f);p.tasks.envdump={cache:false};require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
-      - name: Spawn timing, plain node
-        working-directory: apps/desktop
-        run: node spawn-timing.mjs
-      - name: Spawn timing, under turbo (strict env)
-        run: npx turbo run envdump --filter=@appubot/desktop --output-logs=full
-      - name: Spawn timing, under turbo (loose env)
-        run: npx turbo run envdump --filter=@appubot/desktop --output-logs=full --env-mode=loose
-      - name: desktopControl under turbo (strict env)
-        run: npx turbo run test --filter=@appubot/desktop --output-logs=full -- src/main/core/services/desktopControl.test.ts
-        continue-on-error: true
+      - name: "Strict + PSModulePath"
+        shell: bash
+        run: |
+          node -e "const f='turbo.json';const p=require('./'+f);p.globalPassThroughEnv=['PSModulePath'];require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npx turbo run envdump --filter=@appubot/desktop --output-logs=full 2>&1 | grep -E 'SPAWN|ENV' | cut -c1-80
+      - name: "Strict + PSModuleAnalysisCachePath"
+        shell: bash
+        run: |
+          node -e "const f='turbo.json';const p=require('./'+f);p.globalPassThroughEnv=['PSModuleAnalysisCachePath'];require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npx turbo run envdump --filter=@appubot/desktop --output-logs=full 2>&1 | grep -E 'SPAWN|ENV' | cut -c1-80
+      - name: "Strict + both PSModule vars"
+        shell: bash
+        run: |
+          node -e "const f='turbo.json';const p=require('./'+f);p.globalPassThroughEnv=['PSModulePath','PSModuleAnalysisCachePath'];require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npx turbo run envdump --filter=@appubot/desktop --output-logs=full 2>&1 | grep -E 'SPAWN|ENV' | cut -c1-80
+      - name: "Strict + processor and user vars"
+        shell: bash
+        run: |
+          node -e "const f='turbo.json';const p=require('./'+f);p.globalPassThroughEnv=['PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS','COMPUTERNAME','USERNAME','USERDOMAIN','OS'];require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npx turbo run envdump --filter=@appubot/desktop --output-logs=full 2>&1 | grep -E 'SPAWN|ENV' | cut -c1-80
+      - name: "Strict + all Windows system vars"
+        shell: bash
+        run: |
+          node -e "const f='turbo.json';const p=require('./'+f);p.globalPassThroughEnv=['PSModulePath','PSModuleAnalysisCachePath','PROCESSOR_ARCHITECTURE','PROCESSOR_IDENTIFIER','PROCESSOR_LEVEL','PROCESSOR_REVISION','NUMBER_OF_PROCESSORS','COMPUTERNAME','USERNAME','USERDOMAIN','OS','ALLUSERSPROFILE','PUBLIC','CommonProgramFiles','CommonProgramFiles(x86)','CommonProgramW6432','ProgramW6432'];require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npx turbo run envdump --filter=@appubot/desktop --output-logs=full 2>&1 | grep -E 'SPAWN|ENV' | cut -c1-80
