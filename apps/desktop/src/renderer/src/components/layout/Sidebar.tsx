@@ -306,18 +306,21 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
-/** Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it. */
+/**
+ * Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it.
+ * It and the rail's account circle sit level with the chat's one-line composer: its height (43px) and its 16px off the window's bottom.
+ */
 function ConnectApps() {
   const t = useT();
   const open = useStore((s) => s.appsOpen);
   return (
-    <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-2">
+    <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-4">
       <button
         type="button"
         aria-haspopup="dialog"
         onClick={() => ui.openApps()}
         className={cn(
-          'ab-press ab-pill squircle no-drag flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
+          'ab-press ab-pill squircle no-drag flex h-[43px] min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
           RAISED, open && RAISED_ON,
         )}
       >
