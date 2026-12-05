@@ -516,7 +516,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 {quotes.map((q) => (
                   <div key={q} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
                     <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{q}</p>
-                    <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+                    <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
                       <Icon icon={X} size={11} />
                     </button>
                   </div>
