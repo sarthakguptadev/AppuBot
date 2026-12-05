@@ -39,6 +39,17 @@ describe('a new bot setting itself up', () => {
   });
 });
 
+describe('a new bot with a title', () => {
+  it('fits its setup questions to the title it was given', () => {
+    const p = renderIntroPrompt(BotSchema.parse({ id: 'b', slug: 'n', name: 'New Bot', title: 'Accountant', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
+    expect(p).toContain('as their new Accountant');
+    expect(p).toContain('What they want from you as their Accountant');
+    expect(p).not.toContain("What they'd like you for");
+    expect(p).toContain('fit your title (Accountant)');
+    expect(p).toContain('that fits your title, Accountant');
+  });
+});
+
 describe("OpenCode's names for AppuBot's tools", () => {
   it('reads "appubot_ask_user" as ask_user, one of its own tools', () => {
     expect(bridgeTool('appubot_ask_user')).toBe('ask_user');

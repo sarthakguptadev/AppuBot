@@ -3,7 +3,7 @@
 // is in it (folders.ts), so it needs one pick to be made.
 import { useEffect, useState, type FormEvent } from 'react';
 import { FOLDER_NAME_MAX } from '@appubot/protocol';
-import { BotAvatar, Button, CardSection, Dialog, FIELD_HINT, Switch, cn } from '../../components/ui';
+import { BotAvatar, Button, CardSection, Dialog, FIELD_HINT, Switch, TitleTag, cn } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -75,7 +75,7 @@ export function FolderDialog({ modal, onClose }: { modal: { name?: string; withB
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-center gap-1.5 text-copy font-medium text-fg">
                   <span className="truncate">{b.name}</span>
-                  {b.title ? <span className="shrink-0 truncate text-note font-normal text-muted">{b.title}</span> : null}
+                  {b.title ? <TitleTag title={b.title} /> : null}
                 </span>
                 {b.folder && b.folder !== editing ? <span className="truncate text-note text-muted">{t('folders.inOther', { name: b.folder })}</span> : null}
               </span>

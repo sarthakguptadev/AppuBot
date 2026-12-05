@@ -4,7 +4,7 @@
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
 import type { Bot, Thread } from '@appubot/protocol';
-import { BotAvatar, Button, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, TitleTag, Tooltip, cn } from '../../components/ui';
 import { GlobeSimple } from '../../components/ui/icons';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
@@ -60,7 +60,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           <BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />
           <span key={bot.id} className={cn(CRUMB_TEXT, 'ab-fade-in max-w-[16rem]')}>{bot.name}</span>
           {/* its title, as in the roster ("Atlas · Team lead") */}
-          {bot.title ? <span key={`title:${bot.id}`} className="ab-fade-in max-w-[10rem] truncate text-ui text-muted">{bot.title}</span> : null}
+          {bot.title ? <TitleTag key={`title:${bot.id}`} title={bot.title} className="ab-fade-in max-w-[10rem]" /> : null}
           {unreadDot}
         </button>
       </Tooltip>

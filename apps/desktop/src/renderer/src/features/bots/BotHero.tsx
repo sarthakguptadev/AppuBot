@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { BOT_TITLE_MAX, type Bot } from '@appubot/protocol';
-import { BotAvatar, Popover, cn } from '../../components/ui';
+import { BotAvatar, Popover, TitleTag, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
 import { useT } from '../../lib/i18n';
@@ -59,7 +59,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
 }
 
 /** A line of the hero that is a field once clicked: the name, the job. */
-function InlineField({ value, placeholder, label, max, required, onSave, className }: {
+function InlineField({ value, placeholder, label, max, required, tag, onSave, className }: {
   value: string;
   /** what an empty one reads (a job not written yet) */
   placeholder?: string;
@@ -67,6 +67,8 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
   max: number;
   /** an empty edit is put back instead of saved (a bot keeps its name) */
   required?: boolean;
+  /** shown as the title tag it is everywhere else (the roster, the chat header) */
+  tag?: boolean;
   onSave: (next: string) => void;
   /** the line's type, on both the text and the field */
   className: string;
@@ -111,7 +113,7 @@ function InlineField({ value, placeholder, label, max, required, onSave, classNa
       aria-label={t('bots.field.change', { label, value: value || placeholder || '' })}
       className={cn('no-drag squircle min-h-7 max-w-full rounded-control-sm px-2 py-0.5 text-center outline-none hover:bg-fg/5 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', className)}
     >
-      {value ? <span className="line-clamp-2 [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted/70">{placeholder}</span>}
+      {value ? tag ? <TitleTag title={value} className="max-w-full rounded-[6px] px-2 text-ui leading-[22px]" /> : <span className="line-clamp-2 [overflow-wrap:anywhere]">{value}</span> : <span className="text-muted/70">{placeholder}</span>}
     </button>
   );
 }
@@ -137,6 +139,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           placeholder={t('bots.title.placeholder')}
           label={t('bots.title')}
           max={BOT_TITLE_MAX}
+          tag
           onSave={(title) => void updateBot(bot, { title }, { errorTitle: t('bots.title.saveFailed') })}
           className="text-ui leading-snug font-medium text-fg-2"
         />

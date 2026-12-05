@@ -4,7 +4,7 @@ import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
 import { AppsAdd, Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
 import { useTodayItems } from '../../features/today/TodayView';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
+import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
@@ -47,8 +47,6 @@ const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[in
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
-/** a bot's title beside its name ("Team lead"): a small grey tag, cut short before the name is */
-const TITLE_TAG = 'squircle min-w-0 max-w-[55%] shrink truncate rounded-[5px] bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] px-1.5 text-[11px] leading-[16px] font-medium text-muted';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
@@ -231,7 +229,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{bot.name}</span>
-            {bot.title ? <span dir="auto" className={TITLE_TAG}>{bot.title}</span> : null}
+            {bot.title ? <TitleTag title={bot.title} /> : null}
             <span className="min-w-1 flex-1" />
             {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
             {expanded === undefined ? null : <span aria-hidden className="w-4 shrink-0" />}
@@ -308,7 +306,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
         </span>
         <span className="flex max-w-full min-w-0 flex-col items-center">
           <span className={cn(TILE_NAME, 'max-w-full')}>{bot.name}</span>
-          {bot.title ? <span dir="auto" className="max-w-full truncate text-[11px] leading-[14px] text-muted">{bot.title}</span> : null}
+          {bot.title ? <TitleTag title={bot.title} className="mt-0.5 max-w-full" /> : null}
         </span>
       </button>
       <BotRowMenu bot={bot} className="top-1.5 end-1.5" />
@@ -512,7 +510,7 @@ function RailLabel({ anchor, name, title }: { anchor: DOMRect | null; name: stri
           className="pointer-events-none fixed z-[70] flex -translate-y-1/2 items-center gap-1.5 rounded-[8px] bg-[var(--ab-popover)] px-2.5 py-1.5 whitespace-nowrap shadow-[0_4px_16px_rgba(0,0,0,.18)] ab-edge"
         >
           <span className="text-ui font-semibold text-fg">{name}</span>
-          {title ? <span className={TITLE_TAG}>{title}</span> : null}
+          {title ? <TitleTag title={title} className="max-w-[12rem]" /> : null}
         </motion.span>
       ) : null}
     </AnimatePresence>
