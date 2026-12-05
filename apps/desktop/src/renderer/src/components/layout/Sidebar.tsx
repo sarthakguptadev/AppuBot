@@ -301,7 +301,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
         className={TILE_BUTTON}
       >
         <span className="relative">
-          <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+          <span className="ab-lean grid place-items-center"><BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} /></span>
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}

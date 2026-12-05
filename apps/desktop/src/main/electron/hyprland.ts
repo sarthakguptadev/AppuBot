@@ -39,7 +39,7 @@ export const titlePattern = (title: string): string => `^(${title.replace(/[.*+?
  * The rules for a window with this title, before it is shown. `focusable` off: it never takes the keyboard as it
  * comes up (the dock and push to talk take it on a click inside them).
  */
-export async function floatWindowRules(title: string, o: { focusable: boolean }): Promise<void> {
+export async function floatWindowRules(title: string, o: { focusable: boolean; noFocus?: boolean }): Promise<void> {
   if (!ON) return;
   const re = titlePattern(title);
   if (await lua()) {
@@ -47,14 +47,15 @@ export async function floatWindowRules(title: string, o: { focusable: boolean })
       `match = { title = ${luaString(re)} }`,
       'float = true', 'pin = true', 'no_initial_focus = true',
       'border_size = 0', 'rounding = 0', 'no_shadow = true', 'no_blur = true', 'no_anim = true', 'no_dim = true',
+      // a window that is only ever looked at (the bots at the top) never takes the focus, nor the bar's title
+      ...(o.noFocus ? ['no_focus = true'] : []),
     ].join(', ');
     // one rule per call: a property this Hyprland doesn't know fails its own call, not the others
     await hyprctl(['eval', `hl.window_rule({ ${rule} })`]);
     return;
   }
-  const rules = ['float', 'pin', 'noinitialfocus', 'noborder', 'norounding', 'noshadow', 'noblur', 'noanim', 'nodim'];
+  const rules = ['float', 'pin', 'noinitialfocus', 'noborder', 'norounding', 'noshadow', 'noblur', 'noanim', 'nodim', ...(o.noFocus ? ['nofocus'] : [])];
   await hyprctl(['--batch', rules.map((r) => `keyword windowrulev2 ${r},title:${re}`).join(' ; ')]);
-  void o;
 }
 
 const pending = new Map<string, { rect: Rectangle; timer: ReturnType<typeof setTimeout> }>();

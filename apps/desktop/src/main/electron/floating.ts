@@ -35,6 +35,8 @@ export interface FloatingOptions {
   max: { width: number; height: number };
   /** takes the keyboard (push to talk, the dock's chat); off: it never takes focus from the app in front */
   focusable: boolean;
+  /** Hyprland: never focused at all, not even by a click or a workspace change (hyprland.ts) */
+  noFocus?: boolean;
   /** macOS window level: over the menu bar and under system alerts (`pop-up-menu`, the notch) or over ordinary windows (`floating`) */
   level?: 'floating' | 'pop-up-menu';
   /** shown over full-screen apps too (default); off: it steps aside while one has the screen */
@@ -82,7 +84,7 @@ export function createFloatingWindow(o: FloatingOptions): BrowserWindow {
   // its title stays the one given (the page's <title> would replace it): Hyprland's rules find the window by it
   w.on('page-title-updated', (e) => e.preventDefault());
   // Hyprland tiles every Wayland window unless told otherwise (hyprland.ts): its rules go in before it is shown
-  if (onHyprland()) void floatWindowRules(o.title, { focusable: o.focusable });
+  if (onHyprland()) void floatWindowRules(o.title, { focusable: o.focusable, noFocus: o.noFocus });
   open.set(id, { win: w, anchor: o.anchor, max: o.max, want: o.bounds });
   w.setAlwaysOnTop(true, o.level ?? 'floating');
   w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: o.overFullScreen ?? true, skipTransformProcessType: true });

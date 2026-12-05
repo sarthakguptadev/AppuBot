@@ -1158,4 +1158,5 @@ export default {
   'folders.remove': 'Расформировать папку',
   'folders.newGroup': 'Новая группа',
   'folders.newMenu': 'Создать',
+  'general.onScreen.glance.desc': 'Ваши боты в полосе вверху по центру экрана, поверх других приложений (окно «AppuBot bots»).',
 } satisfies Translation<typeof en>;

@@ -1077,4 +1077,5 @@ export default {
   'folders.remove': '解散文件夹',
   'folders.newGroup': '新建群组',
   'folders.newMenu': '新建',
+  'general.onScreen.glance.desc': '在屏幕顶部中央的一条栏中显示你的机器人，位于其他应用之上（“AppuBot bots”窗口）。',
 } satisfies Translation<typeof en>;

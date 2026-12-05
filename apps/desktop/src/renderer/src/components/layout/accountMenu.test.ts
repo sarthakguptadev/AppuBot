@@ -47,7 +47,9 @@ describe('the account menu’s plan', () => {
 describe('the account row', () => {
   const row = () => {
     const src = readFileSync(join(__dirname, 'Sidebar.tsx'), 'utf8');
-    return src.slice(src.indexOf('function AccountButton'), src.indexOf('export function Sidebar'));
+    const start = src.indexOf('function AccountButton');
+    // to the next top-level declaration (its doc comment), whatever comes after it
+    return src.slice(start, src.indexOf('\n/**', start));
   };
 
   it('has no fill behind it, under the pointer, pressed or open', () => {

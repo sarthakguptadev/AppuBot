@@ -1077,4 +1077,5 @@ export default {
   'folders.remove': 'フォルダを解除',
   'folders.newGroup': '新しいグループ',
   'folders.newMenu': '新規',
+  'general.onScreen.glance.desc': '画面上部中央の帯にボットを表示し、他のアプリの上に重ねます（「AppuBot bots」ウィンドウ）。',
 } satisfies Translation<typeof en>;

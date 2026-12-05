@@ -1153,4 +1153,5 @@ export const en = {
   'folders.remove': 'Remove folder',
   'folders.newGroup': 'New group',
   'folders.newMenu': 'New',
+  'general.onScreen.glance.desc': 'Your bots in a strip at the top centre of the screen, over your other apps (the “AppuBot bots” window).',
 } as const;

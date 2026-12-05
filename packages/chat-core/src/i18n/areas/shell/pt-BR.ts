@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'Remover pasta',
   'folders.newGroup': 'Novo grupo',
   'folders.newMenu': 'Novo',
+  'general.onScreen.glance.desc': 'Seus bots em uma faixa no topo, no centro da tela, sobre seus outros apps (a janela “AppuBot bots”).',
 } satisfies Translation<typeof en>;

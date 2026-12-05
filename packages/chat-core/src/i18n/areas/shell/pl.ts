@@ -1158,4 +1158,5 @@ export default {
   'folders.remove': 'Usuń folder',
   'folders.newGroup': 'Nowa grupa',
   'folders.newMenu': 'Nowy',
+  'general.onScreen.glance.desc': 'Twoje boty na pasku u góry, na środku ekranu, nad innymi aplikacjami (okno „AppuBot bots”).',
 } satisfies Translation<typeof en>;

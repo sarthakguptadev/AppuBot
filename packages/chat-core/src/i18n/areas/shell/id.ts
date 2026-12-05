@@ -1077,4 +1077,5 @@ export default {
   'folders.remove': 'Hapus folder',
   'folders.newGroup': 'Grup baru',
   'folders.newMenu': 'Baru',
+  'general.onScreen.glance.desc': 'Bot Anda dalam sebuah strip di tengah atas layar, di atas aplikasi lain (jendela “AppuBot bots”).',
 } satisfies Translation<typeof en>;

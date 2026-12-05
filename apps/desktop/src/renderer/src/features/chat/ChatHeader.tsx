@@ -58,7 +58,9 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           className={cn(CRUMB, CRUMB_LEAD)}
         >
           <BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />
-          <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
+          <span key={bot.id} className={cn(CRUMB_TEXT, 'ab-fade-in max-w-[16rem]')}>{bot.name}</span>
+          {/* its title, as in the roster ("Atlas · Team lead") */}
+          {bot.title ? <span key={`title:${bot.id}`} className="ab-fade-in max-w-[10rem] truncate text-ui text-muted">{bot.title}</span> : null}
           {unreadDot}
         </button>
       </Tooltip>

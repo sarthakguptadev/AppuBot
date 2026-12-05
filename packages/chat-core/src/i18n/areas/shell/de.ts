@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'Ordner auflösen',
   'folders.newGroup': 'Neue Gruppe',
   'folders.newMenu': 'Neu',
+  'general.onScreen.glance.desc': 'Deine Bots in einer Leiste oben in der Bildschirmmitte, über deinen anderen Apps (das Fenster „AppuBot bots“).',
 } satisfies Translation<typeof en>;

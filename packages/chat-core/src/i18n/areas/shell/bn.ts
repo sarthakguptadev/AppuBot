@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'ফোল্ডার সরান',
   'folders.newGroup': 'নতুন গ্রুপ',
   'folders.newMenu': 'নতুন',
+  'general.onScreen.glance.desc': 'আপনার বটগুলো স্ক্রিনের উপরের মাঝখানে একটি স্ট্রিপে, অন্য অ্যাপের উপরে (“AppuBot bots” উইন্ডো)।',
 } satisfies Translation<typeof en>;

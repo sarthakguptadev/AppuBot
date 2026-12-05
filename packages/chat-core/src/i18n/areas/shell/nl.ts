@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'Map opheffen',
   'folders.newGroup': 'Nieuwe groep',
   'folders.newMenu': 'Nieuw',
+  'general.onScreen.glance.desc': 'Je bots in een strook bovenaan in het midden van het scherm, boven je andere apps (het venster “AppuBot bots”).',
 } satisfies Translation<typeof en>;

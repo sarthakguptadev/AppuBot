@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'फ़ोल्डर हटाएँ',
   'folders.newGroup': 'नया समूह',
   'folders.newMenu': 'नया',
+  'general.onScreen.glance.desc': 'आपके बॉट स्क्रीन के ऊपर बीच में एक पट्टी में, दूसरे ऐप्स के ऊपर (“AppuBot bots” विंडो)।',
 } satisfies Translation<typeof en>;

@@ -78,6 +78,8 @@ function create(d: Display): void {
     anchor: 'top',
     max: SIZE,
     focusable: true,
+    // Hyprland would hand it the focus on each workspace change (and the bar its title): it is never focused there
+    noFocus: true,
     level: 'pop-up-menu',
     overFullScreen: false,
     onClosed: () => { if (islands.get(d.id)?.win === w) islands.delete(d.id); },

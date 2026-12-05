@@ -444,3 +444,41 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
   .chat-bubble--fresh, .chat-send[data-ready] { animation: none !important; }
   .ab-lean { transition: none !important; transform: none !important; }
 }
+
+/* ---------------------------------------------------------------- motion: surfaces and small things
+   Short entrances everywhere something appears (the owner's call, 2026-12-05: animations all over, smooth), each a
+   CSS animation that runs once as the element mounts; Reduce motion turns them all off at the end of this block. */
+@keyframes surface-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(.955); } to { opacity: 1; transform: none; } }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chip-in { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes dot-in { 0% { transform: scale(0); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* every popover, menu, submenu and tooltip */
+.glass-popover { animation: surface-in 170ms var(--ease-out-quint) both; transform-origin: top center; }
+/* dialogs: the backdrop fades, the card rises */
+.ab-backdrop-in { animation: backdrop-in 220ms ease-out both; }
+.ab-dialog-in { animation: dialog-in 300ms var(--ease-emphasized) both; }
+/* suggestion and follow-up chips under a reply, one after another */
+.group\/pill { animation: chip-in 340ms var(--ease-emphasized) both; }
+.group\/pill:nth-child(2) { animation-delay: 50ms; } .group\/pill:nth-child(3) { animation-delay: 100ms; }
+.group\/pill:nth-child(4) { animation-delay: 150ms; } .group\/pill:nth-child(5) { animation-delay: 200ms; }
+.group\/pill > :first-child { transition: transform 200ms var(--ease-emphasized); }
+.group\/pill:hover > :first-child { transform: translateY(-1px); }
+/* an unread or attention dot pops in */
+.bg-unread, .bg-attention { animation: dot-in 360ms var(--ease-emphasized) both; }
+/* a page or a section that changes (Settings' sections, the chat header's bot) */
+.ab-fade-up { animation: fade-up 260ms var(--ease-out-quint) both; }
+.ab-fade-in { animation: fade-in 200ms ease-out both; }
+/* a pinned tile's character leans like a row's */
+.group\/tile:hover .ab-lean { transform: translateY(-2px) scale(1.05); }
+/* the switch's track glows a little when it turns on */
+[data-slot="switch"][aria-checked="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ab-primary) 18%, transparent); transition: box-shadow 300ms var(--ease-out-quint), background-color 200ms; }
+[data-slot="switch"][aria-checked="false"] { box-shadow: 0 0 0 0 transparent; transition: box-shadow 300ms var(--ease-out-quint), background-color 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-popover, .ab-backdrop-in, .ab-dialog-in, .group\/pill, .bg-unread, .bg-attention, .ab-fade-up, .ab-fade-in { animation: none !important; }
+  .group\/pill > :first-child, .ab-lean { transform: none !important; }
+}

@@ -25,11 +25,17 @@ describe('instant surfaces', () => {
     expect(readFileSync(join(SRC, 'index.css'), 'utf8')).toMatch(/\.ab-press \{ transition: transform 150ms var\(--ease-t3\); \}/);
   });
 
-  it('opens dialogs, Settings, the palette, popovers, menus and tooltips with no fade, scale or blur', () => {
-    const files = ['components/ui/Dialog.tsx', 'features/settings/SettingsView.tsx', 'components/ui/Popover.tsx', 'components/ui/Menu.tsx', 'components/ui/Tooltip.tsx', 'components/layout/QuickSwitcher.tsx', 'features/chat/MentionMenu.tsx', 'features/chat/SlashMenu.tsx', 'features/apps/BotAccess.tsx'];
-    for (const f of files) {
-      const text = readFileSync(join(SRC, f), 'utf8');
-      expect(text, f).not.toMatch(/animate-\[pop-in|backdrop-blur|from 'motion\/react'|AnimatePresence/);
+  // The owner's call changed (2026-12-05): surfaces now come in with a short entrance instead of at once. Each is a CSS
+  // animation in index.css (none of them through motion, which a menu opened on every keystroke would pay for), and
+  // Reduce motion turns every one off.
+  it('brings popovers, menus, tooltips and dialogs in with a short CSS entrance that Reduce motion turns off', () => {
+    const css = readFileSync(join(SRC, 'index.css'), 'utf8');
+    expect(css).toMatch(/\.glass-popover \{ animation: surface-in \d+ms/);
+    expect(readFileSync(join(SRC, 'components/ui/Dialog.tsx'), 'utf8')).toMatch(/ab-dialog-in/);
+    const reduced = css.slice(css.lastIndexOf('@media (prefers-reduced-motion: reduce)'));
+    for (const cls of ['.glass-popover', '.ab-backdrop-in', '.ab-dialog-in']) expect(reduced, cls).toContain(cls);
+    for (const f of ['components/ui/Dialog.tsx', 'components/ui/Popover.tsx', 'components/ui/Menu.tsx', 'components/ui/Tooltip.tsx']) {
+      expect(readFileSync(join(SRC, f), 'utf8'), f).not.toMatch(/from 'motion\/react'|AnimatePresence/);
     }
   });
 });

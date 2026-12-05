@@ -1077,4 +1077,5 @@ export default {
   'folders.remove': 'เลิกใช้โฟลเดอร์',
   'folders.newGroup': 'กลุ่มใหม่',
   'folders.newMenu': 'ใหม่',
+  'general.onScreen.glance.desc': 'บอทของคุณในแถบกลางด้านบนของหน้าจอ อยู่เหนือแอปอื่น (หน้าต่าง “AppuBot bots”)',
 } satisfies Translation<typeof en>;

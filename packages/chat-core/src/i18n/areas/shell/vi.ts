@@ -1077,4 +1077,5 @@ export default {
   'folders.remove': 'Bỏ thư mục',
   'folders.newGroup': 'Nhóm mới',
   'folders.newMenu': 'Mới',
+  'general.onScreen.glance.desc': 'Các bot của bạn trong một dải ở giữa phía trên màn hình, đè lên các ứng dụng khác (cửa sổ “AppuBot bots”).',
 } satisfies Translation<typeof en>;

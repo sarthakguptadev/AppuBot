@@ -38,11 +38,12 @@ describe('sidebar foot', async () => {
     expect(render()).toContain('aria-label="Settings"');
   });
 
-  it('keeps only Today, search and + in the top strip', () => {
+  it('keeps only fold, Today, search and + in the top strip', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     const strip = render().split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(3);
+    expect(strip.match(/<button/g)?.length).toBe(4);
     expect(strip).toContain('aria-label="Today"');
+    expect(strip).toContain('aria-label="Fold the sidebar"');
     expect(strip).not.toContain('Computer:');
   });
 });

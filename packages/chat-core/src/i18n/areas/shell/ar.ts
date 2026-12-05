@@ -1212,4 +1212,5 @@ export default {
   'folders.remove': 'إلغاء المجلد',
   'folders.newGroup': 'مجموعة جديدة',
   'folders.newMenu': 'جديد',
+  'general.onScreen.glance.desc': 'بوتاتك في شريط أعلى منتصف الشاشة فوق تطبيقاتك الأخرى (نافذة “AppuBot bots”).',
 } satisfies Translation<typeof en>;

@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'Quitar carpeta',
   'folders.newGroup': 'Nuevo grupo',
   'folders.newMenu': 'Nuevo',
+  'general.onScreen.glance.desc': 'Tus bots en una franja arriba en el centro de la pantalla, sobre tus otras apps (la ventana «AppuBot bots»).',
 } satisfies Translation<typeof en>;

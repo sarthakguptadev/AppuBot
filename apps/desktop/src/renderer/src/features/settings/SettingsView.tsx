@@ -258,13 +258,14 @@ function SettingsContent() {
       <div className="relative me-1.5 shrink-0 overflow-clip pt-8 [scrollbar-gutter:stable]">
         <header className="mx-auto flex w-full max-w-4xl flex-col pe-14 ps-[45px]">
           {/* the title alone (each page's line stays its tooltip and the search's) */}
-          <h1 title={section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description} className="text-[18px] leading-6 font-medium text-fg">{title}</h1>
+          <h1 key={section} title={section === 'general' && onCloud ? t('settings.page.general.desc.cloud') : page.description} className="ab-fade-in text-[18px] leading-6 font-medium text-fg">{title}</h1>
         </header>
       </div>
       {/* inset from the window's bottom edge and rounded corners: the scrollbar floats inside, like the chat's */}
       <div ref={scroller} tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
         <div className="settings-page mx-auto flex w-full max-w-4xl flex-col gap-7 pt-[27px] pe-4 pb-9 ps-8">
-          <Page key={section} />
+          {/* a section that changes comes in from just below (index.css .ab-fade-up) */}
+          <div key={section} className="ab-fade-up flex flex-col gap-7"><Page /></div>
         </div>
       </div>
     </div>

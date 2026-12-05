@@ -293,7 +293,7 @@ function OnScreenGroup() {
         ) : null}
         <Switch label={t('general.onScreen.talk')} checked={floating.talk} onChange={(talk) => set({ talk })} />
       </SettingRow>
-      <SettingRow title={t('general.onScreen.glance')}>
+      <SettingRow title={t('general.onScreen.glance')} description={t('general.onScreen.glance.desc')}>
         {floating.glance ? (
           <SettingsSegmented
             label={t('general.onScreen.screens')}

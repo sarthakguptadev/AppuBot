@@ -4,6 +4,8 @@
  * `floating.ts›'s windows. Settings are applied at start and whenever they change. Their pages open a bot in the main
  * window (`appubot:openInApp›) and Settings asks which push-to-talk shortcut is in use (`appubot:talkStatus›).
  */
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ipcMain } from 'electron';
 import type { Settings } from '@appubot/protocol';
 import type { Core } from '../core/app';
@@ -37,6 +39,18 @@ export function startFloating(core: Core, log: Logger): () => void {
   ipcMain.handle('appubot:talkStatus', () => talkStatus());
   // the dev harness's invisible app puts nothing on the screen
   if (isHeadless()) return () => undefined;
+  // Linux: the bots at the top can't follow the pointer outside AppuBot's windows under Wayland (they open on hover on a
+  // Mac), so they start off there, once; Settings › General › On your screen turns them back on
+  if (process.platform === 'linux') {
+    const marker = join(core.ctx.paths.dataDir, 'glance-linux-default');
+    if (!existsSync(marker)) {
+      try {
+        writeFileSync(marker, '1');
+        const f = core.services.settings.get().floating;
+        if (f.glance) core.services.settings.update({ floating: { ...f, glance: false } });
+      } catch (e) { log.warn('floating: could not turn the bots at the top off', String(e)); }
+    }
+  }
   let last = '';
   const check = (): void => {
     const f = core.services.settings.get().floating;

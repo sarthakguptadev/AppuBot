@@ -1104,4 +1104,5 @@ export default {
   'folders.remove': 'Klasörü kaldır',
   'folders.newGroup': 'Yeni grup',
   'folders.newMenu': 'Yeni',
+  'general.onScreen.glance.desc': 'Botlarınız ekranın üst ortasında, diğer uygulamaların üzerinde bir şeritte (“AppuBot bots” penceresi).',
 } satisfies Translation<typeof en>;

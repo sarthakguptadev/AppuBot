@@ -1077,4 +1077,5 @@ export default {
   'folders.remove': '폴더 해제',
   'folders.newGroup': '새 그룹',
   'folders.newMenu': '새로 만들기',
+  'general.onScreen.glance.desc': '화면 위쪽 가운데 띠에 봇을 표시해 다른 앱 위에 띄웁니다(“AppuBot bots” 창).',
 } satisfies Translation<typeof en>;
