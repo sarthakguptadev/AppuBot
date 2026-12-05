@@ -238,7 +238,8 @@ export class ThreadsService {
     return { partIndex };
   }
 
-  touchMessage(threadId: string): void { this.store.scheduleSave(threadId); }
+  /** a message changed; `streaming`: its text is coming in (saved less often: ThreadStoreOptions.streamingDebounceMs) */
+  touchMessage(threadId: string, o: { streaming?: boolean } = {}): void { this.store.scheduleSave(threadId, o); }
   flush(threadId: string): void { this.store.flushThread(threadId); }
 
   refreshPreview(threadId: string, msg: Message): void {

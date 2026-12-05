@@ -1698,7 +1698,8 @@ export class ChatService {
     const idx = this.mapIdx(idxMap, msg, runtimeIdx, { type: partType, text: '' });
     applyDelta(msg, idx, partType, delta);
     this.ctx.bus.emit('message.delta', { threadId: msg.threadId, messageId: msg.id, partIndex: idx, partType, delta });
-    this.ctx.s.threads.touchMessage(msg.threadId);
+    // the reply's text: saved now and then while it streams, and at once when the turn ends (`finish` flushes)
+    this.ctx.s.threads.touchMessage(msg.threadId, { streaming: true });
   }
 
   /**
@@ -1745,7 +1746,8 @@ export class ChatService {
     let out = (c.output ?? '') + chunk;
     if (out.length > TERMINAL_MAX) out = out.slice(out.length - TERMINAL_MAX);
     c.output = out;
-    this.ctx.s.threads.touchMessage(msg.threadId);
+    // a command's output as it runs: saved now and then, like a reply's text
+    this.ctx.s.threads.touchMessage(msg.threadId, { streaming: true });
     const key = `${msg.id}:${idx}`;
     let t = run.termThrottle.get(key);
     if (!t) { t = { last: 0, timer: null, msg, idx }; run.termThrottle.set(key, t); }

@@ -3,7 +3,7 @@
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -21,6 +21,7 @@ import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 import { useT } from '../../lib/i18n';
+import { markdownBlocks } from './markdownBlocks';
 
 export function CopyButton({ text, className, label: own, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
   const t = useT();
@@ -209,7 +210,8 @@ export type MarkdownVariant = 'assistant' | 'user' | 'muted';
  * list) skips the parse; its code blocks find their highlighting in highlight.ts's cache and paint highlighted in the
  * first frame, and Mermaid diagrams in MermaidDiagram's. Streaming text is never kept (it changes every frame).
  */
-const TREES_MAX = 600;
+// (a streaming reply's finished blocks are kept here too: `StreamingMarkdown`)
+const TREES_MAX = 1500;
 const trees = new MemoryLru<ReactElement>(TREES_MAX);
 
 /**
@@ -250,16 +252,18 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   const mathLoaded = useMathLoaded(typeset);
   // a finished text's tree is parsed once a run (`markdownTree`)
   const tree = useMemo(() => (isStreaming ? null : markdownTree(normalized, math)), [isStreaming, normalized, math, mathLoaded]);
+  // streaming: the blocks already written come parsed from the cache, only the last (still growing) is parsed again
+  const blocks = useMemo(() => (isStreaming ? markdownBlocks(rendered) : null), [isStreaming, rendered]);
   return (
     <div className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
       <StreamingCtx.Provider value={isStreaming}>
-        {isStreaming ? (
-          typeset && mathPlugins ? (
-            <ReactMarkdown remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{rendered}</ReactMarkdown>
-          ) : (
-            <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{rendered}</ReactMarkdown>
-          )
-        ) : tree}
+        {blocks ? blocks.map((block, i) => (i < blocks.length - 1 ? (
+          <Fragment key={i}>{markdownTree(block, math)}</Fragment>
+        ) : math && hasMath(block) && mathPlugins ? (
+          <ReactMarkdown key={i} remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{block}</ReactMarkdown>
+        ) : (
+          <ReactMarkdown key={i} remarkPlugins={remarkPlugins} components={components}>{block}</ReactMarkdown>
+        ))) : tree}
       </StreamingCtx.Provider>
     </div>
   );
