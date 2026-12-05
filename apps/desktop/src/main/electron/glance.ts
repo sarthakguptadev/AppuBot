@@ -11,7 +11,7 @@
  * pointer arriving until its close has settled (`appubot:glanceActive`: it isn't moved meanwhile, isn't throttled,
  * and on a Mac holds the keyboard without bringing AppuBot forward), and shows its window only while there are bots
  * (`appubot:floatShow`). The windows sit above the menu bar but under system alerts, and step aside for full-screen
- * apps on their screen.
+ * apps on their screen, but not for AppuBot's own: with its window full screen they join every full-screen Space.
  */
 import { ipcMain, screen, type BrowserWindow, type Display } from 'electron';
 import type { Settings } from '@appubot/protocol';
@@ -19,6 +19,7 @@ import { t } from '../core/i18n';
 import { createFloatingWindow } from './floating';
 import { glanceShape, ownNotch, type GlanceShape, type NotchSize } from './floatingGeometry';
 import { measureNotches } from './notch';
+import { mainWindow, onMainFullScreen } from './window';
 
 type Screens = Settings['floating']['glanceScreens'];
 
@@ -43,6 +44,9 @@ let notches = new Map<number, NotchSize | null>();
 let measuredFor = '';
 let ipcReady = false;
 let pointerTimer: NodeJS.Timeout | null = null;
+/** AppuBot's own window is full screen: the islands show over full-screen Spaces too */
+let overFullScreen = false;
+let offFullScreen: (() => void) | null = null;
 
 const measuredOf = (d: Display): NotchSize | null | undefined => (notches.has(d.id) ? notches.get(d.id) : undefined);
 
@@ -79,7 +83,7 @@ function create(d: Display): void {
     max: SIZE,
     focusable: true,
     level: 'pop-up-menu',
-    overFullScreen: false,
+    overFullScreen,
     onClosed: () => { if (islands.get(d.id)?.win === w) islands.delete(d.id); },
   });
   w.setIgnoreMouseEvents(true, { forward: true });
@@ -147,8 +151,18 @@ function registerIpc(): void {
   });
 }
 
+function setOverFullScreen(full: boolean): void {
+  if (full === overFullScreen) return;
+  overFullScreen = full;
+  for (const { win } of islands.values()) {
+    if (!win.isDestroyed()) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: full, skipTransformProcessType: true });
+  }
+}
+
 function start(): void {
   registerIpc();
+  overFullScreen = mainWindow()?.isFullScreen() ?? false;
+  offFullScreen = onMainFullScreen(setOverFullScreen);
   screen.on('display-added', changed);
   screen.on('display-removed', changed);
   screen.on('display-metrics-changed', changed);
@@ -170,6 +184,8 @@ function stop(): void {
   screen.off('display-removed', changed);
   screen.off('display-metrics-changed', changed);
   if (pointerTimer) { clearInterval(pointerTimer); pointerTimer = null; }
+  offFullScreen?.();
+  offFullScreen = null;
   for (const { win } of islands.values()) if (!win.isDestroyed()) win.destroy();
   islands.clear();
 }

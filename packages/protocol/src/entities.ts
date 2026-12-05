@@ -200,10 +200,14 @@ export function botShapesOf(system: { botShapes?: readonly string[] } | null | u
   if (!listed) return BOT_SHAPES_V1;
   return BotShape.options.filter((s) => listed.includes(s));
 }
-/** Avatar palette for bots (blob colours). */
-export const BOT_COLORS = ['#FF4A5A', '#E87031', '#FFA826', '#16C47A', '#1FBFAE', '#2E8EFF', '#9A68FF', '#FF4FA8', '#A0764F', '#8E8E93'] as const;
+/** Avatar palette for bots (blob colours). The orange is the app icon's, flat (desktop Logo.tsx `FLAT_ORANGE`). */
+export const BOT_COLORS = ['#FF4A5A', '#F28327', '#FFA826', '#16C47A', '#1FBFAE', '#2E8EFF', '#9A68FF', '#FF4FA8', '#A0764F', '#8E8E93'] as const;
 /** The palette's names, in order (what a bot calls its colours; any #RRGGBB works too). */
 export const BOT_COLOR_NAMES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'grey'] as const;
+/** the palette's oranges from before (the default bot's until 2026-11-28, then until 2026-12-05) */
+const OLD_BOT_ORANGES: readonly string[] = ['#FF7A1F', '#E87031'];
+/** A bot's colour as it is drawn today: one of the palette's old oranges is the palette's orange. */
+export const currentBotColor = (color: string): string => (OLD_BOT_ORANGES.includes(color.toUpperCase()) ? BOT_COLORS[1] : color);
 
 /** the most backup models a bot keeps */
 export const BACKUP_MODELS_MAX = 8;
@@ -245,7 +249,7 @@ export const BotSchema = z.object({
   slug: z.string(),
   name: z.string(),
   emoji: z.string().default('🤖'),
-  color: z.string().default('#ee7944'),
+  color: z.string().overwrite(currentBotColor).default(BOT_COLORS[1]),
   shape: BotShape.default('circle'),
   job: z.string().default(''),            // one-line primary job
   instructions: z.string().default(''),   // system prompt / CLAUDE.md body

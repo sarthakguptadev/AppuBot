@@ -7,6 +7,7 @@ import { sendMessage } from '../../lib/actions';
 import { machineParams, t, useT } from '../../lib/i18n';
 import { COMPUTER_USE, PLATFORM } from '../../lib/platform';
 import { ui, useStore } from '../../lib/store';
+import { APPU_ORANGE } from './art';
 import { StepShell } from './StepShell';
 
 const SHEETS = PLATFORM === 'darwin' ? 'Numbers' : PLATFORM === 'win32' ? 'Excel' : 'LibreOffice Calc';
@@ -56,7 +57,7 @@ export function DoneStep({ onBack, onFinish, finishing, onCloud, trialDays = 0, 
       title={t('onboarding.done.title')}
       body={bot ? t('onboarding.done.ready', { name: bot.name }) : t('onboarding.done.tryOne')}
       hero={
-        <BotAvatar bot={bot} color={bot ? undefined : '#E87031'} size={124} cheerKey={cheer} />
+        <BotAvatar bot={bot} color={bot ? undefined : APPU_ORANGE} size={124} cheerKey={cheer} />
       }
       onBack={onBack}
       primary={{ title: bot ? t('onboarding.done.sayHi', { name: bot.name }) : t('onboarding.done.start'), loading: finishing && !sending, disabled: !!sending, onClick: () => { if (bot) ui.selectBot(bot.id); void onFinish(); } }}
