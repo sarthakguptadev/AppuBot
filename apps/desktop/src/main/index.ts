@@ -36,7 +36,7 @@ import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchS
 import { relaunchHidden } from './core/services/updateRestart';
 import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
-import { createTray } from './electron/tray';
+import { createTray, openPlace } from './electron/tray';
 import { startFloating } from './electron/floatingViews';
 import { computerName, onComputerName } from './electron/computerName';
 import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showMainWindow } from './electron/window';
@@ -303,7 +303,10 @@ async function main(): Promise<void> {
     threadOpeners: true,
     // in front of the user: shown (not hidden to the tray or minimized) and the window they're using, on every OS
     isAppFocused: () => { const w = mainWindow(); return !!w && w.isVisible() && !w.isMinimized() && w.isFocused(); },
-    showApp: () => showMainWindow(),
+    showApp: (threadId, computer) => {
+      if (computer) openPlace({ to: 'computer', id: computer, ...(threadId ? { threadId } : {}) });
+      else showMainWindow();
+    },
     voiceCallOpen: () => voiceBarBot() !== null,
     windowHidden: () => { const w = mainWindow(); return !w || !w.isVisible() || w.isMinimized(); },
     // background computer use waits for the user to pause by it; not on Linux without X11, whose idle count (what

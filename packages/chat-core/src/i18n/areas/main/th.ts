@@ -926,4 +926,6 @@ export default {
   'main.browser.handoffDefault': 'เว็บไซต์ปฏิเสธเบราว์เซอร์ของบอท',
   'today.digest.title': 'วันนี้',
   'today.digest.body': 'รอคุณอยู่: {needs} · เสร็จแล้ว: {done}',
+  'tray.computerOffline': '{name} (ออฟไลน์)',
+  'tray.noBots': 'ยังไม่มีบอต',
 } satisfies Translation<typeof en>;

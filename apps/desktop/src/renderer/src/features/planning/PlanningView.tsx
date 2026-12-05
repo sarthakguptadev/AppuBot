@@ -143,7 +143,7 @@ export function PlanningView() {
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
-        <header className="drag flex flex-wrap items-end gap-x-6 gap-y-3 px-8 pt-10 pb-4">
+        <header className="drag flex shrink-0 flex-wrap items-end gap-x-6 gap-y-3 px-8 pt-10 pb-4">
           <div className="ab-fade-up min-w-0 flex-1">
             <h1 className="font-display text-[34px] leading-none font-semibold tracking-heading text-fg">{t('nav.page.planning')}</h1>
             <p className="mt-2 text-copy text-muted">{t('planning.subtitle')}</p>
@@ -153,7 +153,7 @@ export function PlanningView() {
           </div>
         </header>
 
-        <div className="flex flex-wrap items-center gap-2 px-8 pb-3">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 px-8 pb-3">
           <div className="flex items-center gap-1">
             <button type="button" aria-label={t('planning.previous')} onClick={() => step(-1)} className="ab-press no-drag grid size-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronLeft} size={16} /></button>
             <button type="button" aria-label={t('planning.next')} onClick={() => step(1)} className="ab-press no-drag grid size-8 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-fg"><Icon icon={ChevronRight} size={16} /></button>
@@ -187,7 +187,7 @@ export function PlanningView() {
         </div>
 
         {withRoutines.length > 1 ? (
-          <div role="group" aria-label={t('library.bots')} className="flex gap-1.5 overflow-x-auto px-8 pb-3 [scrollbar-width:none]">
+          <div role="group" aria-label={t('library.bots')} className="flex shrink-0 gap-1.5 overflow-x-auto px-8 pb-3 [scrollbar-width:none]">
             {withRoutines.map((b, i) => (
               <button
                 key={b.id}

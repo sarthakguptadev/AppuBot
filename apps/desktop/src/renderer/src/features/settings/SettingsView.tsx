@@ -3,16 +3,17 @@ import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, ty
 import { X } from '../../components/ui/icons';
 import { SettingsSearch, SettingsX } from './settingsIcons';
 import './settings.css';
-import { Button, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
+import { Button, Icon, Kbd, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
 import { ui, useStore, type SettingsSection } from '../../lib/store';
 import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage } from './nav';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
-import { shortcut } from '../../lib/platform';
+import { IS_MAC, shortcut } from '../../lib/platform';
 
 type SettingResult = ReturnType<typeof searchSettings<SettingRow>>[number];
 import { AboutSection } from './sections/About';
+import { ServerSection } from './sections/Server';
 import { AppearanceSection } from './sections/Appearance';
 import { PermissionsSection } from './sections/Permissions';
 import { WhatsNewSection } from '../whatsNew/WhatsNew';
@@ -42,11 +43,9 @@ import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
 
 /*
- * Settings is a centred overlay over the dimmed app, about 898×700 (the owner's call
- * 2026-11-27; settings.css holds its colours): Esc, ✕ or a click outside closes it, and
- * it opens and closes in one frame. A 197px nav down its left (search with "/", 32px rows, 14px labels, Lucide's
- * 16px icons at a 1.5px line) and the section's page beside it: an 18px title, then small grey labels over rounded cards
- * of 38px rows; ✕ at the top right.
+ * Settings is a page (settings.css holds its colours): a nav down its left (search with "/", 32px rows, 14px labels,
+ * Lucide's 16px icons at a 1.5px line) and the section's page beside it: an 18px title, then small grey labels over
+ * rounded cards of 38px rows; ✕ at the top right.
  */
 
 const PAGES: Record<SettingsSection, ComponentType> = {
@@ -72,6 +71,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   transfer: TransferSection,
   import: ImportSection,
   api: ApiSection,
+  server: ServerSection,
 };
 
 /*
@@ -138,10 +138,11 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   );
 
   return (
-    <nav aria-label={t('settings.nav.aria')} className="flex w-[197px] shrink-0 flex-col border-e border-[var(--st-divider)]">
+    <nav aria-label={t('settings.nav.aria')} className="flex w-[232px] shrink-0 flex-col border-e border-[var(--st-divider)]">
       {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), a nav
           row's size and shape with a hairline round it */}
-      <div className="shrink-0 px-3 pt-[17px] pb-2">
+      {/* macOS: under the window's traffic lights, which sit over this corner now Settings is a page */}
+      <div className={cn('shrink-0 px-3 pb-2', IS_MAC ? 'pt-[46px]' : 'pt-[17px]')}>
         <label className="no-drag flex h-8 w-full items-center gap-2 rounded-[10px] px-[9px] text-[14px] text-muted shadow-[inset_0_0_0_1px_var(--st-field-edge)] hover:bg-[var(--st-hover)] focus-within:bg-[var(--st-hover)]">
           <Icon icon={SettingsSearch} size={16} className="shrink-0" />
           <input
@@ -182,7 +183,7 @@ const RESULTS_ID = 'settings-search-results';
 /**
  * Settings' search, the ⌘K palette's list over every setting on every page (features/settings/settingsSearch.ts):
  * each row its page's icon, its name with the matched words in semibold and where it is, the highlight moved by the
- * arrows and the pointer; Enter or a click opens it (SettingsModal `pick`).
+ * arrows and the pointer; Enter or a click opens it (SettingsPage `pick`).
  */
 function SettingsResults({ results, at, setAt, onPick }: {
   results: SettingResult[]; at: number; setAt: (i: number) => void; onPick: (r: SettingResult) => void;
@@ -272,17 +273,14 @@ function SettingsContent() {
   );
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 /**
- * Settings over the dimmed app (the owner's call 2026-11-27; from 2026-11-14 it filled the window):
- * an ≈898×700 panel, smaller windows keep a 24px margin. It opens and closes in one frame. Escape (once a field has
- * let go), ✕ or a click on the dimmed app closes it, and Tab stays inside it.
+ * Settings as a page of its own (2026-12-05, the owner's call; from 2026-11-27 it was an overlay): it takes the whole
+ * window beside the activity bar, with what it covers kept as it was underneath. Escape (once a field has let go),
+ * ✕ or another page on the bar closes it.
  */
-export function SettingsModal() {
+export function SettingsPage() {
   const t = useT();
   const open = useStore((s) => s.settingsSection !== null);
-  const popup = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const shown = useShownPages();
   const [query, setQuery] = useState('');
@@ -338,33 +336,15 @@ export function SettingsModal() {
     }
   };
 
-  // Tab goes round the panel's own controls, never to the app behind it
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Tab' || e.defaultPrevented || !popup.current) return;
-    const items = Array.from(popup.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.offsetParent !== null && x.tabIndex >= 0);
-    if (!items.length) return;
-    const first = items[0]!, last = items[items.length - 1]!;
-    const at = document.activeElement;
-    if (e.shiftKey && (at === first || at === popup.current)) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
-  };
-
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
-      <div aria-hidden className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
-      <div
-        ref={popup}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('common.settings')}
-        tabIndex={-1}
-        onKeyDown={onKey}
-        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-48px))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
-      >
+    <div className="app-settings absolute inset-0 flex py-[3px] pr-[3px]">
+      <div aria-label={t('common.settings')} role="region" className="settings-sheet ab-fade-in relative flex min-h-0 min-w-0 flex-1 overflow-clip bg-[var(--ab-content)] text-fg">
+        {/* the window is dragged by the page's top, as by a header */}
+        <div aria-hidden className="drag absolute inset-x-0 top-0 h-7" />
         <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
         {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}
-        <Button variant="ghost" size="icon-sm" icon={SettingsX} aria-label={t('common.close')} onClick={ui.closeSettings} className="absolute top-2.5 end-2.5" />
+        <Button variant="ghost" size="icon-sm" icon={SettingsX} aria-label={t('common.close')} onClick={ui.closeSettings} className="no-drag absolute top-2.5" style={{ insetInlineEnd: 'calc(10px + var(--wco-right))' }} />
       </div>
     </div>
   );

@@ -1,14 +1,21 @@
-// The bot chat header: no bar, a clear drag strip with one capsule in its middle and nothing but the thread's state at
-// its right. The capsule is the bot alone (its avatar and name; no thread beside it since 2026-11-17, the owner's "no
-// threads display on top"): it opens and closes the side panel, whose first tab lists the bot's threads, and a dot on
-// it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
-// the same strip and capsule (GroupView).
+// The bot chat's top bar (2026-12-05: a row of tabs, the owner's picture): the chat's tab, the subagents opened as
+// tabs, + for a new chat; at the right the agent's background work, the model, pin and the side panel. The group
+// room's header keeps the older strip and capsule (CRUMB, HEADER_STRIP below; GroupView).
+import { useEffect, useMemo } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
-import { BotAvatar, Button, TitleTag, Tooltip, cn } from '../../components/ui';
-import { GlobeSimple } from '../../components/ui/icons';
+import { BotAvatar, Button, DotAvatar, Icon, Menu, Tooltip, cn } from '../../components/ui';
+import { GlobeSimple, PanelRight, Pin, Plus, SquarePen, X } from '../../components/ui/icons';
+import { shortcut } from '../../lib/platform';
+import { botTabs, useBotTabs } from './botTabs';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { useT } from '../../lib/i18n';
+import { setPinned, startThread, updateBot } from '../../lib/actions';
+import { ThreadModelPicker } from './ComposerBar';
+import { ThreadActivity } from './ThreadActivity';
+import { subTabs, useThreadTabs } from './subTabs';
+import { subagents } from './turnExtras';
+import { useThreadMessages } from './useThreadMessages';
 
 /**
  * the capsule's one crumb is the capsule's whole face: the raised fill of the sidebar's own controls, a shade deeper
@@ -27,53 +34,124 @@ export const CRUMB_CAPSULE = 'no-drag flex min-w-0 max-w-full items-center';
 export const CRUMB_LEAD = 'shrink-0 pe-[13.5px] ps-[7.5px]';
 /** the name in it */
 export const CRUMB_TEXT = 'truncate text-copy font-medium leading-5 text-fg';
+/** a tab of the top bar: the chat, or a subagent opened from the menu */
+const TAB = 'ab-press squircle no-drag group/tab relative flex h-9 min-w-0 shrink-0 items-center gap-2 rounded-[10px] ps-2 pe-2.5 text-ui outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const TAB_ON = 'ab-edge bg-surface-2 text-fg';
+const TAB_OFF = 'text-muted hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] hover:text-fg-2';
+/** the bar's square buttons (+, pin, the side panel) */
+const BAR_BUTTON = 'ab-press squircle no-drag grid size-8 shrink-0 place-items-center rounded-[9px] text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+
+const TAB_X = 'grid size-5 shrink-0 place-items-center rounded-[6px] text-muted opacity-60 hover:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] hover:text-fg hover:opacity-100';
+
+/** A bot's tab: its avatar and name (its title on the one on screen, room allowing); × closes it, as does a middle click. */
+function BotTab({ bot, on, here, solo, onOpen, onClose }: { bot: Bot; on: boolean; here: boolean; solo: boolean; onOpen: () => void; onClose: () => void }) {
+  const t = useT();
+  const work = useWorkMood(bot.id);
+  const presence = useStore((s) => s.threads.some((x) => x.botId === bot.id && x.status === 'waiting') ? 'needs-you' : s.threads.some((x) => x.botId === bot.id && x.status === 'running') ? 'working' : null);
+  const unread = useStore((s) => !here && s.threads.some((x) => x.botId === bot.id && !!s.unread[x.id]));
+  return (
+    <div
+      role="tab"
+      aria-selected={on}
+      onAuxClick={(e) => { if (e.button === 1 && !solo) { e.preventDefault(); onClose(); } }}
+      className={cn(TAB, 'pe-1', here ? 'min-w-[44px] shrink-[0.4]' : 'min-w-[36px] shrink', on || here ? TAB_ON : TAB_OFF)}
+    >
+      <button type="button" onClick={onOpen} title={bot.name} className="flex min-w-0 items-center gap-2 outline-none">
+        <BotAvatar bot={bot} size={20} compact mood={presence === 'needs-you' ? 'needs-you' : presence === 'working' ? work ?? 'working' : 'rest'} className="ab-bot-calm" />
+        <span className="min-w-0 truncate font-medium">{bot.name}</span>
+        {here && bot.title ? <span className="hidden min-w-0 truncate text-muted @[720px]:inline">· {bot.title}</span> : null}
+        {unread ? <span role="img" aria-label={t('sidebar.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
+        {presence === 'needs-you' && !here ? <span role="img" aria-label={t('chat.header.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
+      </button>
+      {solo ? <span className="w-1" /> : (
+        <button type="button" aria-label={t('chat.tabs.close', { name: bot.name })} onClick={onClose} className={cn(TAB_X, !here && 'opacity-0 group-hover/tab:opacity-60')}>
+          <Icon icon={X} size={12} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The bot chat's top bar (2026-12-05, as a row of tabs): the chat's tab (the bot, its title), a tab per subagent opened
+ * from the subagents' menu (read only, closable), + for a new chat; at the right what the agent has running, the
+ * model, pin and the side panel.
+ */
 export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefined }) {
   const t = useT();
   const panelOpen = useStore((s) => s.rightOpen);
-  // the thread on screen's state
-  const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
-  const work = useWorkMood(bot.id, thread?.id);
-  // the bot's own browser is running: one press opens its live view (the side panel's Browser tab)
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
-  const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
-  /** a reply waits in one of the bot's other threads */
-  const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
-
-  // no "Working…" up here (the owner's call, 2026-11-17): the working row under the last message and the avatar's
-  // motion already say it; nor a failed turn: its card in the chat is the one place that says so
-  const status = needsYou ? <span className="text-warning">{t('chat.header.needsYou')}</span> : null;
+  const tabs = useThreadTabs(thread?.id);
+  const messages = useThreadMessages(tabs.open.length ? thread?.id : undefined);
+  const agents = useMemo(() => new Map(subagents(messages).map((a) => [a.toolCallId, a])), [messages]);
+  const onChat = !tabs.active;
+  // the bots open as tabs: this one always (botTabs.ts)
+  const bots = useStore((s) => s.bots);
+  const tabIds = useBotTabs((s) => s.ids);
+  useEffect(() => { botTabs.ensure(bot.id); }, [bot.id]);
+  const tabBots = useMemo(() => {
+    const byId = new Map(bots.map((b) => [b.id, b]));
+    const list = tabIds.map((id) => byId.get(id)).filter((b): b is Bot => !!b);
+    return list.some((b) => b.id === bot.id) ? list : [...list, bot];
+  }, [bots, tabIds, bot]);
 
   return (
-    <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
-      {/* the left third stays empty: room to drag the window by */}
-      <span aria-hidden />
-      <div className={CRUMB_CAPSULE}>
-      {/* the bot opens the side panel on its first tab (its threads; its settings are the next one) and closes it again */}
-      <Tooltip label={panelOpen ? t('chat.header.hideDetails') : t('chat.header.botDetails')}>
-        <button
-          type="button"
-          onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
-          aria-label={t('chat.header.detailsOf', { name: bot.name })}
-          aria-expanded={panelOpen}
-          className={cn(CRUMB, CRUMB_LEAD)}
-        >
-          <BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />
-          <span key={bot.id} className={cn(CRUMB_TEXT, 'ab-fade-in max-w-[16rem]')}>{bot.name}</span>
-          {/* its title, as in the roster ("Atlas · Team lead") */}
-          {bot.title ? <TitleTag key={`title:${bot.id}`} title={bot.title} className="ab-fade-in max-w-[10rem]" /> : null}
-          {unreadDot}
-        </button>
-      </Tooltip>
+    <header className="@container app-header drag flex h-14 shrink-0 items-center gap-1 ps-3" style={{ paddingRight: panelOpen ? '12px' : 'calc(12px + var(--wco-right))' }}>
+      <div role="tablist" aria-label={t('chat.tabs.label')} className="no-drag flex min-w-[96px] shrink items-center gap-1 overflow-hidden">
+        {tabBots.map((b) => <BotTab key={b.id} bot={b} on={b.id === bot.id && onChat} here={b.id === bot.id} solo={tabBots.length === 1}
+          onOpen={() => (b.id === bot.id ? thread && subTabs.show(thread.id, null) : ui.selectBot(b.id))}
+          onClose={() => botTabs.close(b.id, bot.id, bots.map((x) => x.id))} />)}
+        {thread ? tabs.open.map((id) => {
+          const a = agents.get(id);
+          if (!a) return null;
+          const on = tabs.active === id;
+          return (
+            <div key={id} role="tab" aria-selected={on} className={cn(TAB, 'min-w-[36px] shrink pe-1', on ? TAB_ON : TAB_OFF)}>
+              <button type="button" onClick={() => subTabs.show(thread.id, id)} className="flex min-w-0 items-center gap-2 outline-none">
+                <DotAvatar look={a.look} color={a.color} size={20} state={a.state === 'running' ? 'thinking' : a.state === 'failed' ? 'error' : 'idle'} still={!on} />
+                <span className="min-w-0 truncate font-medium">{a.name}</span>
+              </button>
+              <button type="button" aria-label={t('chat.tabs.close', { name: a.name })} onClick={() => subTabs.close(thread.id, id)} className={TAB_X}>
+                <Icon icon={X} size={12} />
+              </button>
+            </div>
+          );
+        }) : null}
+        <Menu
+          align="start"
+          trigger={(p) => (
+            <button {...p} type="button" aria-label={t('chat.tabs.open')} className={BAR_BUTTON}><Icon icon={Plus} size={16} /></button>
+          )}
+          items={[
+            { label: t('sidebar.newThread'), icon: SquarePen, onSelect: () => void startThread(bot.id), hint: <span className="text-note text-muted">{shortcut('N')}</span> },
+            ...(bots.length > 1 ? ['separator' as const, ...bots.map((b) => ({ label: b.name, leading: <BotAvatar bot={b} size={16} still />, onSelect: () => ui.selectBot(b.id), current: b.id === bot.id }))] : []),
+          ]}
+        />
       </div>
-      <div className="flex min-w-0 items-center justify-end gap-2">
-        {status ? <span className="min-w-0 shrink truncate text-note text-muted">{status}</span> : null}
+      {/* the room between drags the window */}
+      <span aria-hidden className="min-w-4 flex-1" />
+      <div className="no-drag flex min-w-0 shrink items-center justify-end gap-1">
+        {thread ? <ThreadActivity threadId={thread.id} /> : null}
+        {/* the chat's model, at hand: a pick here is the bot's own from then on */}
+        {thread ? <span className="hidden min-w-0 shrink @[480px]:flex"><ThreadModelPicker thread={thread} side="bottom" align="end" className="no-drag min-w-0 shrink" onModel={(modelId) => void updateBot(bot, { modelId })} /></span> : null}
         {browsing ? (
           <Tooltip label={t('nav.panel.browser')}>
-            <Button size="icon-sm" variant="secondary" icon={GlobeSimple} aria-label={t('nav.panel.browser')} className="no-drag relative shrink-0" onClick={() => ui.openRight('browser')}>
+            <Button size="icon-sm" variant="ghost" icon={GlobeSimple} aria-label={t('nav.panel.browser')} className="no-drag relative shrink-0" onClick={() => ui.openRight('browser')}>
               <span aria-hidden className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-accent" />
             </Button>
           </Tooltip>
         ) : null}
+        <Tooltip label={bot.pinned ? t('sidebar.unpin') : t('sidebar.pin')}>
+          <button type="button" aria-pressed={!!bot.pinned} aria-label={bot.pinned ? t('sidebar.unpin') : t('sidebar.pin')} onClick={() => void setPinned(bot, !bot.pinned)} className={cn(BAR_BUTTON, bot.pinned && 'text-fg')}>
+            <Icon icon={Pin} size={16} strokeWidth={bot.pinned ? 2.2 : 1.6} />
+          </button>
+        </Tooltip>
+        <span aria-hidden className="mx-1 h-5 w-px bg-[var(--ab-hairline)]" />
+        <Tooltip label={panelOpen ? t('chat.header.hideDetails') : t('chat.header.botDetails')}>
+          <button type="button" aria-expanded={panelOpen} aria-label={t('chat.header.detailsOf', { name: bot.name })} onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))} className={cn(BAR_BUTTON, panelOpen && 'text-fg')}>
+            <Icon icon={PanelRight} size={16} />
+          </button>
+        </Tooltip>
       </div>
     </header>
   );

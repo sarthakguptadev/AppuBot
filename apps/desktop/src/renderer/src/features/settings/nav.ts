@@ -87,6 +87,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('computer', SettingsMonitor),
   page('permissions', SettingsShield),
   page('devices', SettingsDevices),
+  page('server', SettingsDrive),
   page('about', SettingsInfo),
   page('whats-new', SettingsSparkles),
   page('storage', SettingsDrive),
@@ -128,6 +129,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   ...(SHOW_COMPUTER_SETTINGS ? [row('computer', 'computer')] : []),
   row('computer', 'permissions'),
   row('computer', 'storage'),
+  row('computer', 'server'),
   // the app itself
   row('app', 'appearance'),
   row('app', 'about'),

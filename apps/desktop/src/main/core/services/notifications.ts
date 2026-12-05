@@ -68,6 +68,8 @@ export class NotificationsService {
       } catch (e) { this.ctx.log.warn('push failed', String(e)); }
     }
     const inApp = () => this.ctx.bus.emit('notification', payload);
+    // a headless server has no screen of its own: its notices go to the apps connected to it, which raise them
+    if (this.ctx.deps.selfHosted) return inApp();
     const s = this.ctx.s.settings.get();
     if (this.ctx.deps.isAppFocused?.() || o.native === false || !s.notifications.desktop || this.lastAccess === 'off') return inApp();
     try {

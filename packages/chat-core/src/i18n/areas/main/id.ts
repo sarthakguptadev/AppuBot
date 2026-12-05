@@ -926,4 +926,6 @@ export default {
   'main.browser.handoffDefault': 'situs menolak browsernya',
   'today.digest.title': 'Hari ini',
   'today.digest.body': 'Perlu kamu: {needs} · Selesai: {done}',
+  'tray.computerOffline': '{name} (luring)',
+  'tray.noBots': 'Belum ada bot',
 } satisfies Translation<typeof en>;

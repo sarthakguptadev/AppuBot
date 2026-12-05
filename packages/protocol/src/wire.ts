@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, SystemStatsSchema, ServerStatusSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, LibraryItemSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
@@ -854,7 +854,8 @@ export const Methods = {
   /** Where a visual reply (`page` part) loads from: the gateway path with a viewing key for that page only (this run). */
   'files.pageView': { params: z.object({ id: Id }), result: z.object({ path: z.string() }) },
   /** every picture and clip shared with the bots or by them, newest first (the Library page) */
-  'files.library': { params: z.object({ limit: z.number().int().min(1).max(5000).default(2000) }).default({ limit: 2000 }), result: z.array(LibraryItemSchema) },
+  /** `all`: every file shared (documents, audio…), not only pictures and clips (2026-12-05) */
+  'files.library': { params: z.object({ limit: z.number().int().min(1).max(5000).default(2000), all: z.boolean().optional() }).default({ limit: 2000 }), result: z.array(LibraryItemSchema) },
   'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50) }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
@@ -962,6 +963,12 @@ export const Methods = {
    * A bot's routines (prompts it runs on a schedule, in its current chat): its own without `botId`. Creating one, and
    * changing what one runs or when (or turning it on), wait for the user's "Allow" in the caller's chat.
    */
+  /** every bot's routine runs on some days (the Planning page's calendar), as text for the model */
+  'agent.planning': { params: z.object({ from: z.string().optional(), days: z.number().int().min(1).max(31).optional(), bot: z.string().optional(), paused: z.boolean().optional() }).default({}), result: z.object({ text: z.string() }) },
+  /** files shared in the chats (the Library), as text with their paths */
+  'agent.library': { params: z.object({ query: z.string().optional(), kind: z.enum(['any', 'image', 'video', 'audio', 'document']).optional(), from: z.enum(['any', 'user', 'bots']).optional(), bot: z.string().optional(), days: z.number().int().min(1).max(3650).optional(), limit: z.number().int().min(1).max(100).optional() }).default({}), result: z.object({ text: z.string() }) },
+  /** apps of the Marketplace's directory */
+  'agent.market': { params: z.object({ query: z.string().min(1).max(200), limit: z.number().int().min(1).max(30).optional() }), result: z.object({ text: z.string() }) },
   'agent.routines.list': { params: z.object({ botId: Id.optional() }).default({}), result: z.array(RoutineSchema.extend({ when: z.string() })) },
   'agent.routines.create': {
     params: RoutineSchema.pick({ name: true, prompt: true, schedule: true }).extend({ botId: Id.optional(), deliverTo: RoutineSchema.shape.deliverTo.optional(), enabled: z.boolean().optional() }),
@@ -1157,6 +1164,13 @@ export const Methods = {
   'settings.get': { params: Empty, result: SettingsSchema },
   'settings.update': { params: patchOf(SettingsSchema), result: SettingsSchema },
   'system.info': { params: Empty, result: SystemInfoSchema },
+  /** the computer's processor, memory and disk right now */
+  'system.stats': { params: Empty, result: SystemStatsSchema },
+  /** a headless server's version and updates (`server: false` from the desktop app) */
+  'server.status': { params: Empty, result: ServerStatusSchema },
+  'server.configure': { params: z.object({ autoUpdate: z.boolean().optional(), everyMin: z.number().int().min(5).max(1440).optional() }), result: ServerStatusSchema },
+  /** looks for new commits now; `apply` pulls them in and restarts */
+  'server.update': { params: z.object({ apply: z.boolean().default(false) }), result: ServerStatusSchema },
   'system.openPath': { params: z.object({ path: z.string() }), result: z.object({ ok: z.literal(true) }) },
   'system.ping': { params: Empty, result: z.object({ pong: z.literal(true), ts: Timestamp }) },
   /** a test notification: `shown` once the OS took it, else `error` (macOS: AppuBot not allowed to notify) */

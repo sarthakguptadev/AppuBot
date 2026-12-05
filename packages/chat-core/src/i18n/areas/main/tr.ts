@@ -933,4 +933,6 @@ export default {
   'main.browser.handoffDefault': 'site onun tarayıcısını reddetti',
   'today.digest.title': 'Bugün',
   'today.digest.body': 'Seni bekliyor: {needs} · Bitti: {done}',
+  'tray.computerOffline': '{name} (çevrimdışı)',
+  'tray.noBots': 'Henüz bot yok',
 } satisfies Translation<typeof en>;

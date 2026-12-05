@@ -59,6 +59,7 @@ import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BotBundleService } from './services/botBundle';
 import { SelfHostedService } from './services/selfHosted';
+import { RemoteWatchService } from './services/remoteWatch';
 import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
 import { OutsideApiService } from './services/outsideApi';
@@ -164,6 +165,7 @@ export function createCore(deps: CoreDeps): Core {
   s.macFiles = new MacFilesService(ctx);
   s.cloudAccount = new CloudAccountService(ctx);
   s.selfHosted = new SelfHostedService(ctx);
+  s.remotes = new RemoteWatchService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
   s.digest = new TodayDigestService(ctx);
 
@@ -240,10 +242,13 @@ export function createCore(deps: CoreDeps): Core {
         // every chat's messages into the search index, in the background
         s.search.start();
         s.digest.start();
+        // the person's other computers: their notices and their bots in the tray
+        s.remotes.start();
       }
     },
 
     async stop() {
+      s.remotes.stop();
       const step = async (name: string, fn: () => unknown) => {
         try { await fn(); } catch (e) { log.warn(`shutdown: ${name} failed`, errMsg(e)); }
       };

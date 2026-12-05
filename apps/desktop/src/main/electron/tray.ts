@@ -7,6 +7,7 @@
  * (`trayGlyph.ts`); elsewhere it is the app icon, which a dark or light taskbar both show (a black template glyph would
  * vanish on a dark one).
  */
+import { selfHostedTarget } from '@appubot/protocol';
 import { Menu, Tray, app, nativeImage, shell, type MenuItemConstructorOptions, type NativeImage } from 'electron';
 import { onLocaleChange, t, tn } from '@appubot/chat-core';
 import { computerUseSupported, type EventName, type PowerStatus } from '@appubot/protocol';
@@ -45,14 +46,14 @@ const SHOWN_BOTS = 5;
 const header = (label: string): MenuItemConstructorOptions =>
   process.platform === 'darwin' ? { type: 'header', label } : { label, enabled: false };
 
-/** Opens the window on a place in it (Settings, a bot). */
-function go(to: { to: 'settings' | 'bot'; id?: string }): void {
+/** Opens the window on a place in it (Settings, a bot, another computer). */
+export function openPlace(to: { to: 'settings' | 'bot' | 'computer'; id?: string; botId?: string; threadId?: string }): void {
   const w = showMainWindow();
   const send = () => mainWindow()?.webContents.send('appubot:navigate', to);
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 
-const REBUILD_ON = new Set<EventName>(['computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.updated', 'bot.deleted', 'cloudAccount.updated']);
+const REBUILD_ON = new Set<EventName>(['selfHosted.updated', 'permission.requested', 'permission.resolved', 'bot.updated', 'computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.deleted', 'cloudAccount.updated']);
 
 const LID_LINE: Record<PowerStatus['lidClosed'], string> = {
   on: 'tray.lid.on',
@@ -70,8 +71,13 @@ export function createTray(core: Core, quit: () => void): Tray {
   tray.setToolTip('AppuBot');
   const rebuild = (): void => {
     const cs = core.services.computer.status();
-    const running = core.services.threads.list({ limit: 200 }).filter((t) => t.status !== 'idle').length;
-    const status = running ? tn('tray.working', running) : t('tray.idle');
+    const running = core.services.threads.list({ limit: 200 }).filter((t) => t.status === 'running').length;
+    // the other computers' bots count too
+    const remotes = core.services.remotes.list();
+    const working = running + remotes.reduce((n, r) => n + r.bots.filter((b) => b.state === 'working').length, 0);
+    const needs = remotes.reduce((n, r) => n + r.bots.filter((b) => b.state === 'needs-you').length, 0)
+      + core.services.threads.list({ limit: 200 }).filter((x) => x.status === 'waiting').length;
+    const status = working ? tn('tray.working', working) : t('tray.idle');
     const power = core.services.settings.get().power;
     const ps = core.services.power.status();
     const lid = ps && power.keepAwake && power.lidClosed ? t(LID_LINE[ps.lidClosed]) : null;
@@ -95,6 +101,19 @@ export function createTray(core: Core, quit: () => void): Tray {
         ...byRecent.slice(0, SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })),
         ...(byRecent.length > SHOWN_BOTS ? [{ label: t('tray.moreBots'), submenu: byRecent.slice(SHOWN_BOTS).map((b) => ({ label: b.name, click: call(b.id) })) }] : []),
       ];
+    // each of the other computers: whether it answers, and its bots with what they are doing; a click opens one there
+    const stateMark = (state: 'working' | 'needs-you' | null) => (state === 'working' ? `  •••  ${t('shared.roster.working')}` : state === 'needs-you' ? `  ●  ${t('sidebar.needsYou')}` : '');
+    const elsewhere: MenuItemConstructorOptions[] = remotes.flatMap((r) => {
+      const computer = selfHostedTarget(r.id);
+      return [
+        header(r.up ? r.name : t('tray.computerOffline', { name: r.name })),
+        ...r.bots.slice(0, SHOWN_BOTS).map((b) => ({ label: `${b.name}${stateMark(b.state)}`, click: () => openPlace({ to: 'computer' as const, id: computer, botId: b.id }) })),
+        ...(r.bots.length > SHOWN_BOTS ? [{ label: t('tray.moreBots'), submenu: r.bots.slice(SHOWN_BOTS).map((b) => ({ label: `${b.name}${stateMark(b.state)}`, click: () => openPlace({ to: 'computer' as const, id: computer, botId: b.id }) })) }] : []),
+        ...(r.up && !r.bots.length ? [{ label: t('tray.noBots'), enabled: false }] : []),
+        { type: 'separator' as const },
+      ];
+    });
+    tray.setToolTip(needs ? `AppuBot — ${t('sidebar.needsYou')}` : working ? `AppuBot — ${status}` : 'AppuBot');
     const quick: MenuItemConstructorOptions[] = [
       // computer use: macOS, Windows and Linux
       ...(computerUseSupported(process.platform) ? [{
@@ -122,18 +141,19 @@ export function createTray(core: Core, quit: () => void): Tray {
       { type: 'separator' },
       // "Only in the cloud": this computer's bots aren't offered for a call (one already on stays, to be ended)
       ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? t('tray.onCall') : t('tray.talkTo')), ...talk, { type: 'separator' as const }] : []),
+      ...elsewhere,
       { label: t('tray.open'), accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
       ...(quick.length ? [{ label: t('tray.quickSettings'), submenu: quick }] : []),
-      { label: t('tray.settings'), accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
+      { label: t('tray.settings'), accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => openPlace({ to: 'settings' }) },
       { type: 'separator' },
-      { label: t('tray.about', { app: app.getName() }), click: () => go({ to: 'settings', id: 'about' }) },
+      { label: t('tray.about', { app: app.getName() }), click: () => openPlace({ to: 'settings', id: 'about' }) },
       {
         label: t('tray.feedback'),
         submenu: [
           { label: t('menu.chatWithSarthak'), click: () => { openSupportChat(); } },
           { label: t('menu.email', { address: 'sarthak@appubot.com' }), click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
           { type: 'separator' },
-          { label: t('tray.whatsNew'), click: () => go({ to: 'settings', id: 'whats-new' }) },
+          { label: t('tray.whatsNew'), click: () => openPlace({ to: 'settings', id: 'whats-new' }) },
           { label: 'appubot.com', click: () => void shell.openExternal('https://appubot.com') },
         ],
       },
@@ -149,9 +169,10 @@ export function createTray(core: Core, quit: () => void): Tray {
   let timer: NodeJS.Timeout | null = null;
   onVoiceBarChange(() => { if (!tray.isDestroyed()) rebuild(); });
   onLocaleChange(() => { if (!tray.isDestroyed()) rebuild(); });
-  core.ctx.bus.on(({ event }) => {
-    if (!REBUILD_ON.has(event)) return;
+  const soon = () => {
     if (!timer) timer = setTimeout(() => { timer = null; if (!tray.isDestroyed()) rebuild(); }, 250);
-  });
+  };
+  core.ctx.bus.on(({ event }) => { if (REBUILD_ON.has(event)) soon(); });
+  core.services.remotes.onChange(soon);
   return tray;
 }

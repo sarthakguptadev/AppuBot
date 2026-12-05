@@ -143,7 +143,8 @@ export function DotsEditor({ value, color, onChange, wide }: {
     if (k[e.key]) { e.preventDefault(); set(k[e.key]!, true); }
   };
 
-  const sliders: { key: 'size' | 'gap' | 'height' | 'tilt'; label: string }[] = [
+  const sliders: { key: 'scale' | 'size' | 'gap' | 'height' | 'tilt'; label: string }[] = [
+    { key: 'scale', label: t('dots.scale') },
     { key: 'size', label: t('dots.size') }, { key: 'gap', label: t('dots.gap') },
     { key: 'height', label: t('dots.height') }, { key: 'tilt', label: t('dots.tilt') },
   ];
@@ -229,9 +230,9 @@ export function DotsEditor({ value, color, onChange, wide }: {
           <div key={key} className="flex min-w-0 flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2 text-note">
               <span className="truncate font-semibold text-muted">{label}</span>
-              <span className="text-muted tabular-nums">{key === 'tilt' ? `${draft.tilt}°` : key === 'height' ? draft.height : `${draft[key]}%`}</span>
+              <span className="text-muted tabular-nums">{key === 'tilt' ? `${draft.tilt}°` : key === 'height' ? draft.height : `${draft[key] ?? 100}%`}</span>
             </div>
-            <Slider value={draft[key]} min={DOT_LIMITS[key][0]} max={DOT_LIMITS[key][1]} step={1} label={label} onChange={(v) => set({ [key]: v }, true)} className="w-full" />
+            <Slider value={draft[key] ?? 100} min={DOT_LIMITS[key][0]} max={DOT_LIMITS[key][1]} step={1} label={label} onChange={(v) => set({ [key]: v }, true)} className="w-full" />
           </div>
         ))}
       </div>

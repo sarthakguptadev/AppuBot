@@ -916,4 +916,6 @@ export default {
   'main.browser.handoffDefault': 'die Website hat seinen Browser abgelehnt',
   'today.digest.title': 'Heute',
   'today.digest.body': 'Braucht dich: {needs} · Erledigt: {done}',
+  'tray.computerOffline': '{name} (offline)',
+  'tray.noBots': 'Noch keine Bots',
 } satisfies Translation<typeof en>;

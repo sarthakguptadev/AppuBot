@@ -933,4 +933,6 @@ export default {
   'main.browser.handoffDefault': 'de site weigerde zijn browser',
   'today.digest.title': 'Vandaag',
   'today.digest.body': 'Wacht op jou: {needs} · Klaar: {done}',
+  'tray.computerOffline': '{name} (offline)',
+  'tray.noBots': 'Nog geen bots',
 } satisfies Translation<typeof en>;

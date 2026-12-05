@@ -8,7 +8,6 @@ import { motion } from 'motion/react';
 import { ActivityBar } from './ActivityBar';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
-import { TodayView } from '../../features/today/TodayView';
 import { SearchView } from '../../features/search/SearchView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
@@ -70,6 +69,7 @@ function useReadTracking(): void {
 // the activity bar's pages: their code loads when one is first opened
 const LibraryView = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
 const PlanningView = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
+const UsageView = lazyComponent(() => import('../../features/usage/UsageView').then((m) => m.UsageView));
 const MarketplaceView = lazyComponent(() => import('../../features/marketplace/MarketplaceView').then((m) => m.MarketplaceView));
 
 /** A page coming on screen: it rises and fades in (no exit: the next one simply takes its place). Transform and
@@ -88,7 +88,7 @@ function PageIn({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
+const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
 
 function SettingsHost() {
   const open = useStore((s) => s.settingsSection !== null);
@@ -98,14 +98,15 @@ function SettingsHost() {
     const id = requestIdleCallback(() => setWanted(true), { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, []);
-  // once loaded it stays mounted: it opens and closes (with its fade) by itself
-  return wanted ? <SettingsModal /> : null;
+  // once loaded it stays mounted: it opens and closes by itself
+  return wanted ? <SettingsPage /> : null;
 }
 
 export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
   const mainPage = useStore((s) => s.mainPage);
+  const settingsOpen = useStore((s) => s.settingsSection !== null);
   useShortcuts();
   useReadTracking();
   useWhatsNewAutoOpen();
@@ -142,6 +143,9 @@ export function MainLayout() {
   return (
     <div className="app-shell flex h-full">
       <ActivityBar />
+      <div className="relative flex min-w-0 flex-1">
+      {/* under Settings the page stays as it was (a chat's scroll, a draft), hidden and out of reach */}
+      <div className={settingsOpen ? 'invisible contents' : 'contents'} inert={settingsOpen}>
       {mainPage && WIDE_PAGES.has(mainPage) ? null : <Sidebar />}
       <main className="app-main flex min-w-0 flex-1 py-[3px] pr-[3px]">
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -152,10 +156,10 @@ export function MainLayout() {
             <CloudPane />
           ) : mainPage ? (
             <PageIn id={mainPage}>
-              {mainPage === 'today' ? <TodayView />
-                : mainPage === 'library' ? <LibraryView />
+              {mainPage === 'library' ? <LibraryView />
                 : mainPage === 'planning' ? <PlanningView />
                 : mainPage === 'marketplace' ? <MarketplaceView />
+                : mainPage === 'usage' ? <UsageView />
                 : <SearchView />}
             </PageIn>
           ) : groupOpen ? (
@@ -170,7 +174,9 @@ export function MainLayout() {
         </section>
         <RightPanel />
       </main>
+      </div>
       <SettingsHost />
+      </div>
       <DesktopView />
       <BrowserViewer />
       <MoveBotDialog />

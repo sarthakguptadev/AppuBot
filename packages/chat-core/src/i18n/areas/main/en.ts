@@ -934,4 +934,6 @@ export const en = {
   'main.dock.title': 'AppuBot dock',
   'today.digest.title': 'Today',
   'today.digest.body': 'Needs you: {needs} · Done: {done}',
+  'tray.computerOffline': '{name} (offline)',
+  'tray.noBots': 'No bots yet',
 } as const;

@@ -2,7 +2,8 @@ import { arch, homedir, platform } from 'node:os';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo } from '@appubot/protocol';
+import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo, type SystemStats } from '@appubot/protocol';
+import { systemStats } from './stats';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import { RpcError, errMsg } from '../util';
@@ -189,6 +190,14 @@ export class SystemService {
   }
 
   ping(): { pong: true; ts: number } { return { pong: true, ts: Date.now() }; }
+
+  stats(): Promise<SystemStats> {
+    return systemStats({
+      dataDir: this.ctx.paths.dataDir,
+      hostName: this.ctx.deps.hostName,
+      busy: this.ctx.store.threads.list().filter((t) => this.ctx.s.chat.isBusy(t.id)).length,
+    });
+  }
 
   /**
    * Opening at login (`settings.launchAtLogin`, on by default). The first launch registers it; after that only the

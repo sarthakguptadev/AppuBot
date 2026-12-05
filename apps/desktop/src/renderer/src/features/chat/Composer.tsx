@@ -8,14 +8,14 @@ import { useT } from '../../lib/i18n';
 // slash commands, per-chat drafts, pasted/dropped images and files, and attached files carry over.
 // Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
+import type { Bot, Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
-import { call } from '../../lib/actions';
+import { call, startThread } from '../../lib/actions';
 import { basename, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
-import { getState, pushToast, useStore } from '../../lib/store';
+import { getState, pushToast, ui, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
 import { DictateButton } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
@@ -23,18 +23,19 @@ import { drafts, withFileLines, type PendingImage } from './attachments';
 import { fitImage, isImageFile } from './imageFit';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
-import { SlashMenu, filterCommands } from './SlashMenu';
+import { SlashMenu, filterSlash, type SlashItem } from './SlashMenu';
+import { loadConnections, useAppsUi, useConnectedApps } from '../apps/appsData';
 import { MentionMenu, caretPoint, mentionName, type MentionItem } from './MentionMenu';
 
-/** the composer's "/" menu of the agent's commands */
-const SHOW_SLASH_MENU = false;
+/** the composer's "/" menu: the agent's commands, the bot's skills and AppuBot's shortcuts (on again 2026-12-05) */
+const SHOW_SLASH_MENU = true;
 /**
  * The row of pickers under the pill (permission mode, model and effort, the context ring). Off since 2026-11-17: the
  * composer is one box, and those live in the side panel's Bot tab, which the chat header's bot name opens. Turning this
  * on brings the row back as it was.
  */
 const COMPOSER_PICKERS = false;
-const NO_COMMANDS: SlashCommand[] = [];
+const NO_COMMANDS: SlashItem[] = [];
 const NO_BOTS: Bot[] = [];
 const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
@@ -281,12 +282,27 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   }, [thread?.id]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
 
-  // the "/" menu of the agent's commands is off (owner's call, 2026-11-07): a "/" is just text, and a typed command
-  // still reaches the agent as it is; the context ring's Compact sends /compact itself
-  const slash = SHOW_SLASH_MENU && text.startsWith('/');
+  // "/" opens the menu of commands (SlashMenu): the agent's, the bot's skills, AppuBot's shortcuts
+  const slash = SHOW_SLASH_MENU && !plain && text.startsWith('/');
   // a cloud thread comes without its commands: asked for once "/" is typed
   useEffect(() => { if (slash) wantCommands(thread?.id); }, [slash, thread?.id]);
-  const commands = slash ? filterCommands(thread?.commands ?? [], text) : NO_COMMANDS;
+  const skills = useStore((s) => s.skills);
+  const slashItems = useMemo((): SlashItem[] => {
+    if (!slash) return NO_COMMANDS;
+    const agent = (thread?.commands ?? []).map((c): SlashItem => ({ kind: 'agent', name: c.name, description: c.description, ...(c.hint ? { hint: c.hint } : {}) }));
+    const names = new Set(agent.map((c) => c.name));
+    const own = skills.filter((s) => (!s.botId || s.botId === bot?.id) && !names.has(s.name)).map((s): SlashItem => ({ kind: 'skill', name: s.name, description: s.description }));
+    const go = (fn: () => void) => () => { setText(''); fn(); };
+    const app: SlashItem[] = [
+      ...(bot ? [{ kind: 'app' as const, name: 'new', description: t('chat.slash.new'), run: go(() => void startThread(bot.id)) }] : []),
+      { kind: 'app', name: 'planning', description: t('nav.page.planning'), run: go(() => ui.openPage('planning')) },
+      { kind: 'app', name: 'library', description: t('nav.page.library'), run: go(() => ui.openPage('library')) },
+      { kind: 'app', name: 'usage', description: t('nav.page.usage'), run: go(() => ui.openPage('usage')) },
+      { kind: 'app', name: 'settings', description: t('common.settings'), run: go(() => ui.openSettings()) },
+    ];
+    return [...agent, ...own, ...app.filter((a) => !names.has(a.name))];
+  }, [slash, thread?.commands, skills, bot, t]);
+  const commands = slash ? filterSlash(slashItems, text) : NO_COMMANDS;
   useEffect(() => setActive(0), [commands.length]);
 
   // "@" opens a menu at the caret: in a bot's chat the user's other bots, to hand one the message (chat-core
@@ -296,15 +312,21 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const bots = useStore((s) => s.bots);
   const candidates = useMemo(() => mentionable ?? (plain || !bot ? NO_BOTS : bots.filter((b) => b.id !== bot.id)), [mentionable, plain, bot, bots]);
   const everyone = !!mentionable && mentionable.length > 1;
-  const at = candidates.length && !slash ? mentionQuery(text, caret) : null;
+  const connectedApps = useConnectedApps().toolkits;
+  const appsKnown = useAppsUi((s) => s.connections !== null);
+  const at = (candidates.length || !plain) && !slash ? mentionQuery(text, caret) : null;
+  // the connected apps are read once an @ is typed, when no page read them yet
+  useEffect(() => { if (at && !plain && !appsKnown) void loadConnections(); }, [!!at, plain, appsKnown]); // eslint-disable-line react-hooks/exhaustive-deps
   const mentions = useMemo((): MentionItem[] => {
     if (!at || at.start === dismissed) return NO_MENTIONS;
     const q = at.query.toLowerCase();
     return [
       ...mentionChoices(candidates, at.query).map((b): MentionItem => ({ kind: 'bot', bot: b })),
       ...(everyone && ('everyone'.startsWith(q) || 'all'.startsWith(q)) ? [{ kind: 'everyone' } as const] : []),
+      // the connected apps, in a bot's chat: "@Gmail" points the bot at one
+      ...(plain || mentionable ? [] : connectedApps.filter((a) => a.name.toLowerCase().startsWith(q) || a.slug.startsWith(q) || (q.length > 1 && a.name.toLowerCase().includes(q))).slice(0, 8).map((app): MentionItem => ({ kind: 'app', app }))),
     ];
-  }, [at?.start, at?.query, dismissed, candidates, everyone]);
+  }, [at?.start, at?.query, dismissed, candidates, everyone, connectedApps, plain, mentionable]);
   const [mentionActive, setMentionActive] = useState(0);
   useEffect(() => setMentionActive(0), [mentions.length, at?.query]);
   /** where the menu floats: over the @ itself, from the composer's left and bottom */
@@ -392,7 +414,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
   }, []);
   const plainItems = useMemo(() => addItems?.(insert) ?? [], [addItems, insert]);
-  const pick = useCallback((c: SlashCommand) => { setText(`/${c.name} `); ta.current?.focus(); }, []);
+  const pick = useCallback((c: SlashItem) => {
+    if (c.kind === 'app') { c.run(); return; }
+    // a skill the agent doesn't list as a command is asked for in words
+    setText(c.kind === 'skill' ? `${t('chat.slash.useSkill', { name: c.name })} ` : `/${c.name} `);
+    ta.current?.focus();
+  }, [t]);
   /** the @ being typed becomes "@Name ", the caret after it */
   const pickBot = (it: MentionItem) => {
     if (!at) return;

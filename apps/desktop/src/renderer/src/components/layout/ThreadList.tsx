@@ -4,10 +4,11 @@ import { AnimatePresence, motion, useReducedMotion, type Transition } from 'moti
 import { botThreads, threadActiveAt, type Bot, type Thread } from '@appubot/protocol';
 import { threadTitle, timeAgo } from '@appubot/chat-core';
 import { MoreHorizontal, Pencil, SquarePen, Trash2 } from '../ui/icons';
-import { Button, Menu, Spinner, cn } from '../ui';
+import { Button, Menu, cn } from '../ui';
 import { deleteThread, openThread, renameThread, startThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { upsertThreads, useStore } from '../../lib/store';
+import { WorkingDots } from '../ui/PresenceDot';
 
 /** threads an expanded bot shows at first, and how many more each "Show more" adds */
 const THREADS_SHOWN = 5;
@@ -33,7 +34,7 @@ const markOf = (s: Omit<RowState, 'onScreen'>): ThreadMark => (s.waiting ? 'wait
 /** A small mark at the end of a row: the attention colour while it waits on you, turning while it works, blue when unread. */
 export function StatusMark({ mark }: { mark: ThreadMark }) {
   const tr = useT();
-  if (mark === 'working') return <span role="img" aria-label={tr('shared.roster.working')} className="grid size-[11px] shrink-0 place-items-center"><Spinner size={11} className="text-fg-2" /></span>;
+  if (mark === 'working') return <span role="img" aria-label={tr('shared.roster.working')} className="flex h-[11px] shrink-0 items-center text-fg-2"><WorkingDots size={3.5} /></span>;
   if (mark === 'waiting') return <span role="img" aria-label={tr('sidebar.needsYou')} className="size-[7px] shrink-0 rounded-full bg-attention" />;
   if (mark === 'unread') return <span role="img" aria-label={tr('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" />;
   return null;

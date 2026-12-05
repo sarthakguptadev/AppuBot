@@ -926,4 +926,6 @@ export default {
   'main.browser.handoffDefault': 'trang web đã từ chối trình duyệt của nó',
   'today.digest.title': 'Hôm nay',
   'today.digest.body': 'Cần bạn: {needs} · Xong: {done}',
+  'tray.computerOffline': '{name} (ngoại tuyến)',
+  'tray.noBots': 'Chưa có bot',
 } satisfies Translation<typeof en>;

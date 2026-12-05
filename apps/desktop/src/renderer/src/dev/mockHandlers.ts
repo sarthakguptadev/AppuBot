@@ -867,7 +867,7 @@ export function createHandlers(g: MockGateway): Handlers {
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
-    'files.library': () => g.files.filter((f) => /^(image|video)\//.test(f.mimeType)).map((f, i) => ({ ...f, createdAt: Date.now() - i * 7_200_000, from: i % 2 ? 'you' as const : 'bot' as const })),
+    'files.library': (p) => g.files.filter((f) => p?.all || /^(image|video)\//.test(f.mimeType)).map((f, i) => ({ ...f, createdAt: Date.now() - i * 7_200_000, from: i % 2 ? 'you' as const : 'bot' as const })),
     'files.sendToDevices': (p) => addFile(p.path, p.caption),
 
     /* ---------- agent bridge ---------- */
@@ -1026,6 +1026,13 @@ export function createHandlers(g: MockGateway): Handlers {
     'system.info': () => ({ ...g.db.system, uptimeSec: g.db.system.uptimeSec + Math.round(performance.now() / 1000) }),
     'system.openPath': () => OK,
     'system.ping': () => ({ pong: true, ts: Date.now() }),
+    'agent.planning': () => ({ text: '' }),
+    'agent.library': () => ({ text: '' }),
+    'agent.market': () => ({ text: '' }),
+    'system.stats': () => ({ hostName: 'vps', platform: 'linux', arch: 'x64', osRelease: '6.12', cpuModel: 'AMD EPYC', cores: 4, cpuPct: 20 + Math.round(Math.random() * 30), load: [0.8, 0.6, 0.5], memTotal: 8e9, memUsed: 3.1e9 + Math.random() * 4e8, diskTotal: 150e9, diskUsed: 61e9, uptimeSec: 86_400 * 3, appMem: 2.4e8, appUptimeSec: 7200, busy: 1 }),
+    'server.status': () => ({ server: true, commit: 'e5c84a3', branch: 'self-hosted-computers', upstream: 'origin/self-hosted-computers', commitAt: Date.now() - 3_600_000, autoUpdate: true, everyMin: 30, behind: 0, checking: false, lastCheckAt: Date.now() - 120_000, lastResult: { kind: 'current' as const } }),
+    'server.configure': (p) => ({ server: true, autoUpdate: p.autoUpdate ?? true, everyMin: p.everyMin ?? 30, behind: 0, checking: false }),
+    'server.update': () => ({ server: true, autoUpdate: true, everyMin: 30, behind: 0, checking: false, lastResult: { kind: 'current' as const } }),
     'system.testNotification': () => ({ shown: true }),
     'system.openNotificationSettings': () => ({ ok: true as const }),
     // ?notifications=off|not-asked previews the chat's "notifications are off" notice

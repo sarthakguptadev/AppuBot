@@ -42,10 +42,17 @@ describe("the chief's badge", () => {
     }
   });
 
-  it('keeps its corner while the presence dot shows: the dot moves to the top corner at the end', () => {
-    const html = draw({ bot: chief, size: 36, presence: 'needs-you', badge: true });
-    expect(badges(html)).toHaveLength(1);
-    expect(html).toMatch(/class="absolute -end-px rounded-full -top-px ring-2[^"]*bg-attention/);
-    expect(draw({ bot: chief, size: 36, presence: 'needs-you' })).toMatch(/class="absolute -end-px rounded-full -bottom-px[^"]*bg-attention/);
+  it('keeps its corner while the presence dot shows: the dot is at the other one', () => {
+    for (const badge of [true, false]) {
+      const html = draw({ bot: chief, size: 36, presence: 'needs-you', badge });
+      expect(badges(html)).toHaveLength(badge ? 1 : 0);
+      expect(html).toMatch(/data-presence="needs-you" class="absolute -start-px -bottom-px[^"]*bg-attention/);
+    }
+  });
+
+  it('shows three dots while the bot works', () => {
+    const html = draw({ bot: chief, size: 36, presence: 'working', badge: true });
+    expect(html).toContain('data-presence="working"');
+    expect(html.match(/<i /g)).toHaveLength(3);
   });
 });

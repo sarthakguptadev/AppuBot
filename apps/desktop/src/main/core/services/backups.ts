@@ -8,7 +8,7 @@
  * a backup instead of failing again, and the chat's own model is tried again once none of that holds.
  */
 import { agentDisplayName, failureKind, limitsForModel } from '@appubot/chat-core';
-import type { BackupModel, BackupReason, Bot, Thread } from '@appubot/protocol';
+import { isFreeModel, type BackupModel, type BackupReason, type Bot, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { LoginScope } from './logins';
 
@@ -62,6 +62,10 @@ export class Backups {
   }
 
   private limitOut(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>, now: number): Blocked | undefined {
+    // a free model of the free agent spends nothing of the account's plan: a used-up OpenCode Go or Zen balance (its
+    // `spendLimitReached`, its windows) doesn't hold it back (2026-12-05: every turn went to the backup)
+    const name = this.ctx.s.providers.catalog.model(m.providerId, m.modelId)?.name;
+    if (m.modelId && isFreeModel(m.providerId, m.modelId, name)) return undefined;
     const limits = this.ctx.s.limits.list(scope).find((l) => l.providerId === m.providerId);
     const left = limitsForModel(limits, { id: m.modelId ?? '', name: this.ctx.s.providers.catalog.model(m.providerId, m.modelId)?.name }, now);
     if (left?.tone !== 'out') return undefined;

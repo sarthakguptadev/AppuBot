@@ -926,4 +926,6 @@ export default {
   'main.browser.handoffDefault': '사이트가 봇의 브라우저를 거부했습니다',
   'today.digest.title': '오늘',
   'today.digest.body': '확인 필요: {needs} · 완료: {done}',
+  'tray.computerOffline': '{name} (오프라인)',
+  'tray.noBots': '아직 봇이 없어요',
 } satisfies Translation<typeof en>;

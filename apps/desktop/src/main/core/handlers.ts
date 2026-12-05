@@ -1,4 +1,5 @@
 /** RPC method table + role gating + hello snapshot. */
+import { library, market, planning } from './services/agentLook';
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
@@ -56,7 +57,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.library', 'files.pageView',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
-  'settings.get', 'system.info', 'system.ping',
+  'settings.get', 'system.info', 'system.ping', 'system.stats',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
@@ -65,6 +66,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
+  'agent.planning', 'agent.library', 'agent.market',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
@@ -128,6 +130,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if ((method === 'endpoints.save' || method === 'endpoints.probe') && carriesSecret(params, 'apiKey')) deny();
       // the person's shared skills are files of the computer's home: read and packed for the computer's own window only
       if (method === 'skills.getShared' || (method === 'bots.export' && Array.isArray((params as { sharedSkills?: unknown[] } | undefined)?.sharedSkills) && (params as { sharedSkills: unknown[] }).sharedSkills.length)) deny();
+      // updating a server restarts it: its owner's call (the computer's own window), as is how it updates
+      if (method === 'server.configure' || method === 'server.update') deny();
       // a phone can't switch off or replace the tunnel it may be talking through
       if (method === 'connect.set' || method === 'connect.reset') deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
@@ -176,6 +180,8 @@ function agentCtx(cx: CallCtx): AgentContext {
 
 export function buildHandlers(ctx: CoreCtx): Handlers {
   const s = ctx.s;
+  const serverControl = () => ctx.deps.serverControl?.();
+  const NOT_A_SERVER = { server: false, autoUpdate: false, everyMin: 30, behind: 0, checking: false };
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
   const scopeOf = (cx: CallCtx): string => s.logins.scopeOfCall(cx);
   /** the connected apps of the caller's scope */
@@ -507,7 +513,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'pairing.cancel': () => s.devices.cancelPairing(),
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
-    'files.library': (p) => s.files.library(p.limit),
+    'files.library': (p) => s.files.library(p.limit, !!p.all),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),
@@ -543,6 +549,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.bots.update': (p, cx) => s.agentBridge.updateBot(agentCtx(cx), p.id, p.patch),
     'agent.bots.history': (p, cx) => s.agentBridge.botHistory(agentCtx(cx), p.id, p.before, p.limit),
     'agent.bots.create': (p, cx) => s.agentBridge.createBot(agentCtx(cx), p),
+    'agent.planning': (p, cx) => planning(ctx, agentCtx(cx), p),
+    'agent.library': (p, cx) => { agentCtx(cx); return library(ctx, p); },
+    'agent.market': (p, cx) => market(ctx, agentCtx(cx), p),
     'agent.routines.list': (p, cx) => s.agentBridge.listRoutines(agentCtx(cx), p.botId),
     'agent.routines.create': (p, cx) => s.agentBridge.createRoutine(agentCtx(cx), p),
     'agent.routines.update': (p, cx) => s.agentBridge.updateRoutine(agentCtx(cx), p.id, p.patch),
@@ -571,6 +580,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'system.info': () => s.system.info(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),
+    'system.stats': () => s.system.stats(),
+    'server.status': () => serverControl()?.status() ?? NOT_A_SERVER,
+    'server.configure': (p) => serverControl()?.configure(p) ?? NOT_A_SERVER,
+    'server.update': (p) => serverControl()?.check(p.apply) ?? NOT_A_SERVER,
     'system.testNotification': () => s.notifications.test(),
     'system.openNotificationSettings': () => s.notifications.openSettings(),
     'system.notificationAccess': () => s.notifications.access(),

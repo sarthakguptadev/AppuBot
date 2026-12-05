@@ -926,4 +926,6 @@ export default {
   'main.browser.handoffDefault': '该网站拒绝了它的浏览器',
   'today.digest.title': '今天',
   'today.digest.body': '需要你：{needs} · 已完成：{done}',
+  'tray.computerOffline': '{name}（离线）',
+  'tray.noBots': '还没有机器人',
 } satisfies Translation<typeof en>;

@@ -1,17 +1,18 @@
 // The composer's @ menu, at the @ being typed (like Slack's or Discord's): in a bot's chat the user's other bots, to
-// hand one a task (chat-core handoff.ts); in a group room its members and @everyone, who answer the message. Rows as a
+// hand one a task (chat-core handoff.ts), and the connected apps, to point the bot at one (2026-12-05); in a group room its members and @everyone, who answer the message. Rows as a
 // group's + menu has them ("Ask Ada"); more letters filter it, ↑↓ move, Enter or Tab puts "@Name " in, Esc closes it.
 // A popover (lib/motion.ts): a 150ms fade from 98%.
 import { memo } from 'react';
-import type { Bot } from '@appubot/protocol';
+import type { AppToolkit, Bot } from '@appubot/protocol';
+import { AppLogo } from '../apps/AppRow';
 import { Users } from '../../components/ui/icons';
 import { BotAvatar, Icon, MENU_ITEM, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
 /** one row: a bot, or everyone in a group room */
-export type MentionItem = { kind: 'bot'; bot: Bot } | { kind: 'everyone' };
+export type MentionItem = { kind: 'bot'; bot: Bot } | { kind: 'everyone' } | { kind: 'app'; app: AppToolkit };
 
-export const mentionName = (it: MentionItem): string => (it.kind === 'bot' ? it.bot.name : 'everyone');
+export const mentionName = (it: MentionItem): string => (it.kind === 'bot' ? it.bot.name : it.kind === 'app' ? it.app.name.replace(/\s+/g, '') : 'everyone');
 
 /** The choices for what was typed after @, floating over the @ itself (`at`: from the composer's left and bottom). */
 export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick, onHover }: { items: MentionItem[]; active: number; at: { left: number; bottom: number }; onPick: (it: MentionItem) => void; onHover: (i: number) => void }) {
@@ -26,7 +27,7 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
     >
       {items.map((it, i) => (
         <button
-          key={it.kind === 'bot' ? it.bot.id : 'everyone'}
+          key={it.kind === 'bot' ? it.bot.id : it.kind === 'app' ? `app:${it.app.slug}` : 'everyone'}
           type="button"
           role="option"
           aria-selected={i === active}
@@ -35,8 +36,9 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
           onMouseDown={(e) => { e.preventDefault(); onPick(it); }}
           className={cn(MENU_ITEM, 'text-fg', ROW_PRESS, i === active && ROW_ON)}
         >
-          {it.kind === 'bot' ? <BotAvatar bot={it.bot} size={16} still /> : <Icon icon={Users} size={16} className="text-muted" />}
-          <span className="flex-1 truncate">{it.kind === 'bot' ? t('chat.mention.ask', { name: it.bot.name }) : t('chat.mention.askEveryone')}</span>
+          {it.kind === 'bot' ? <BotAvatar bot={it.bot} size={16} still /> : it.kind === 'app' ? <AppLogo toolkit={it.app} size={16} /> : <Icon icon={Users} size={16} className="text-muted" />}
+          <span className="flex-1 truncate">{it.kind === 'bot' ? t('chat.mention.ask', { name: it.bot.name }) : it.kind === 'app' ? it.app.name : t('chat.mention.askEveryone')}</span>
+          {it.kind === 'app' ? <span className="shrink-0 text-note text-muted">{t('chat.mention.app')}</span> : null}
         </button>
       ))}
     </div>

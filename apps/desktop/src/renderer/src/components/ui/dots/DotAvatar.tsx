@@ -165,6 +165,7 @@ export function DotAvatar({ look, color, size = 32, state = 'idle', still, seed 
       <g className="d-hop">
         <g className="d-sway">
           <g className="d-breathe">
+            <g transform={look.scale && look.scale !== 100 ? `scale(${(look.scale / 100).toFixed(3)})` : undefined}>
             {body.handle ? <path d={body.handle} fill="none" stroke={color} strokeWidth={6} strokeLinecap="round" /> : null}
             <path d={body.d} fill={color} />
             <g transform={`translate(0 ${fy.toFixed(2)}) rotate(${look.tilt})`}>
@@ -177,6 +178,7 @@ export function DotAvatar({ look, color, size = 32, state = 'idle', still, seed 
                 ))}
                 <Mouth kind={face.mouth} F={F} ink={ink} />
               </g>
+            </g>
             </g>
           </g>
         </g>

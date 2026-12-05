@@ -113,13 +113,13 @@ export class FilesService {
    * before `from` was kept is the bot's when the bot sent it from a place of its own (`path` outside its inbox), and
    * yours when it was attached (no path, or one in a bot's inbox).
    */
-  library(limit = 2000): LibraryItem[] {
+  library(limit = 2000, every = false): LibraryItem[] {
     const inbox = `${sep}inbox${sep}`;
     const out: LibraryItem[] = [];
     const all = this.ctx.store.files.get();
     for (let i = all.length - 1; i >= 0 && out.length < limit; i--) {
       const f = all[i]!;
-      if (f.internal || !/^(image|video)\//.test(f.mimeType)) continue;
+      if (f.internal || (!every && !/^(image|video)\//.test(f.mimeType))) continue;
       const botId = f.threadId ? this.ctx.s.threads.get(f.threadId)?.botId : undefined;
       const from = f.from ?? (f.path && !f.path.includes(inbox) ? 'bot' : 'you');
       out.push({ ...this.toAttachment(f), createdAt: f.createdAt, ...(f.threadId ? { threadId: f.threadId } : {}), ...(botId ? { botId } : {}), from });

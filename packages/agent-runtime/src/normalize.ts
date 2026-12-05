@@ -7,6 +7,13 @@ import { tidyModels, type Part, type SessionMode, type SessionModel, type SlashC
 import type { ClaudeRateLimitInfo, TurnOp } from './types';
 
 export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
+
+/** The subagent call a step belongs to, where the agent says (Claude Code: `_meta.claudeCode.parentToolUseId`). */
+function parentOf(update: { _meta?: unknown }): string | undefined {
+  const meta = update._meta as { claudeCode?: { parentToolUseId?: unknown } } | null | undefined;
+  const id = meta?.claudeCode?.parentToolUseId;
+  return typeof id === 'string' && id ? id : undefined;
+}
 export type ToolKindValue = ToolCallPart['kind'];
 export type ToolStatusValue = ToolCallPart['status'];
 type PlanPart = Extract<Part, { type: 'plan' }>;
@@ -575,6 +582,7 @@ export class TurnAssembler {
       locations: (update.locations ?? []).map((l) => ({ path: l.path, ...(typeof l.line === 'number' ? { line: l.line } : {}) })),
       ...(update.rawInput !== undefined ? { rawInput: update.rawInput } : {}),
       ...(update.rawOutput !== undefined ? { rawOutput: update.rawOutput } : {}),
+      ...(parentOf(update) ? { parent: parentOf(update) } : {}),
       startedAt: now,
       ...(status === 'completed' || status === 'failed' ? { endedAt: now } : {}),
     };
@@ -603,9 +611,11 @@ export class TurnAssembler {
         ...(update.locations != null ? { locations: update.locations } : {}),
         ...(update.rawInput !== undefined && update.rawInput !== null ? { rawInput: update.rawInput } : {}),
         ...(update.rawOutput !== undefined && update.rawOutput !== null ? { rawOutput: update.rawOutput } : {}),
+        ...((update as { _meta?: unknown })._meta ? { _meta: (update as { _meta?: Record<string, unknown> })._meta } : {}),
       });
     }
     const part = existing;
+    if (!part.parent && parentOf(update)) part.parent = parentOf(update);
     if (update.title != null) part.title = friendlyToolTitle(update.title);
     const bridge = bridgeToolName(update.title);
     if (bridge) this.bridgeTools.set(update.toolCallId, bridge);

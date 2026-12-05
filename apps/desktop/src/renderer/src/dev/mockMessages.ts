@@ -146,6 +146,12 @@ function mainThread(opts: MockOptions): Message[] {
         },
       ]
     : [
+        // a dev server left running in the background, and a subagent that checked the templates (ThreadActivity)
+        { type: 'tool_call', toolCallId: 'tc_bg', title: 'npm run preview', kind: 'execute', status: 'completed', content: [{ type: 'text', text: 'Command running in background with ID: bash_7' }], locations: [], rawInput: { command: 'npm run preview -- --port 4173', run_in_background: true, description: 'Preview the templates' }, startedAt: ago(170_000) },
+        { type: 'tool_call', toolCallId: 'tc_bg_read', title: 'BashOutput', kind: 'other', status: 'completed', content: [{ type: 'text', text: '<status>running</status>\n<stdout>  ➜  Local:   http://localhost:4173/\n  ➜  press h + enter to show help</stdout>' }], locations: [], rawInput: { bash_id: 'bash_7' } },
+        { type: 'tool_call', toolCallId: 'tc_sub', title: 'Task', kind: 'think', status: 'completed', content: [{ type: 'text', text: 'All **6 templates** render the GST line. `minimal.html` still loads an unused font.' }], locations: [], rawInput: { description: 'Check every template', prompt: 'Open each template in templates/ and confirm the GST line shows.', subagent_type: 'explore' }, startedAt: ago(160_000), endedAt: ago(120_000) },
+        { type: 'tool_call', toolCallId: 'tc_sub_1', title: 'Read templates/minimal.html', kind: 'read', status: 'completed', content: [], locations: [{ path: 'templates/minimal.html' }], parent: 'tc_sub' },
+        { type: 'tool_call', toolCallId: 'tc_sub_2', title: 'Search for "GST"', kind: 'search', status: 'completed', content: [], locations: [], parent: 'tc_sub' },
         text('Done - all 6 invoice templates were rebuilt and now include the GST line. I left the old PDFs untouched.'),
         { type: 'system', level: 'warning', text: 'Build finished with 2 warnings: unused font `Inter-Light.ttf` in templates/minimal.html.' },
       ];

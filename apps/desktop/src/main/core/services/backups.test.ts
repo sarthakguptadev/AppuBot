@@ -10,7 +10,8 @@ import type { Message, Part } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { backupReason } from './backups';
+import { Backups, backupReason } from './backups';
+import type { CoreCtx } from '../context';
 
 let core: Core | undefined;
 let runtime: FakeRuntime;
@@ -199,5 +200,19 @@ describe('backup models', () => {
     const reply = c.services.threads.messages(thread.id).find((m) => m.role === 'agent')!;
     expect(reply.error).toBe(LIMIT);
     expect(runtime.prompts).toHaveLength(1);
+  });
+
+  // an OpenCode account with its paid balance used up: its free models still answer, so a chat stays on them
+  it("doesn't hold a free model back for a paid plan that is used up", () => {
+    const limits = { providerId: 'opencode', status: 'ok', spendLimitReached: true, windows: [{ id: 'zen', label: 'Zen', usedPct: 100, scope: { kind: 'rest' } }] };
+    const ctx = {
+      s: {
+        providers: { list: () => [{ id: 'opencode', enabled: true, installed: true, authStatus: 'authenticated' }], catalog: { model: () => undefined } },
+        limits: { list: () => [limits] },
+      },
+    } as unknown as CoreCtx;
+    const b = new Backups(ctx);
+    expect(b.blocked('', { providerId: 'opencode', modelId: 'opencode/hy4-flash-free' })).toBeUndefined();
+    expect(b.blocked('', { providerId: 'opencode', modelId: 'opencode/claude-sonnet-5-5' })?.reason).toBe('limit');
   });
 });

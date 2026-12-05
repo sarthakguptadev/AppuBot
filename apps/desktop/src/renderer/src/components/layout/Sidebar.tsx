@@ -2,8 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
-import { useTodayItems } from '../../features/today/TodayView';
+import { Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
@@ -25,6 +24,7 @@ import { loadOpenBots, saveOpenBots } from './openBots';
 import { AnimatePresence, motion } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { folderNames, loadClosedFolders, removeFolder, saveClosedFolders, setBotFolder, setGroupFolder } from '../../features/folders/folders';
+import { DROP_OVER, botDragProps, useBotDrag, useBotDrop } from '../../features/folders/botDrag';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -41,7 +41,7 @@ const TILE = 'squircle relative min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
-const TILE_UNREAD = 'absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const TILE_UNREAD = 'absolute -start-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
@@ -52,9 +52,6 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the chevron at the end of a bot's name line: shows or hides its threads; a small rounded square, never a circle */
 const CHEVRON = 'ab-press squircle no-drag absolute top-[9px] end-1 grid size-[22px] place-items-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-
-/** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
-const STRIP_DOT = 'absolute -end-px -top-px size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 /** The chosen row's wash, in place (nothing slides between rows). */
 function RowWash() {
@@ -210,6 +207,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
+      {...botDragProps(bot)}
       // right-click opens the bot's actions (the menu button only shows for keyboard focus)
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
       className={cn(
@@ -281,13 +279,14 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
 /**
  * A pinned bot at the top of the roster: its avatar large with its presence, its name under it; the open one filled
  * like a selected row. A reply you haven't seen puts a blue dot where the presence dot sits, at the avatar's
- * bottom-right, while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
+ * bottom-left (the chief's badge has the right), while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
 function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
   const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
+      {...botDragProps(bot)}
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
       className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
@@ -319,7 +318,6 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
  * while pressed or while what they open is open.
  */
 const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
 /**
  * Who is using AppuBot, at the foot's left: their picture (or initials) and name, signed in; else the Settings gear and
@@ -392,30 +390,14 @@ export function AccountButton({ compact }: { compact?: boolean }) {
 }
 
 /**
- * Today in the top strip, beside search: a round button like its neighbours, darker while the page is open, with the
- * roster's attention dot while a chat needs you (features/today).
- */
-function TodayButton({ on }: { on: boolean }) {
-  const t = useT();
-  const needs = useTodayItems().some((x) => x.group === 'needs');
-  return (
-    <Tooltip label={t('today.title')}>
-      <button type="button" aria-label={t('today.title')} aria-pressed={on} onClick={() => ui.openPage('today')} className={cn(STRIP_BUTTON, RAISED, on && cn(RAISED_ON, 'text-fg'))}>
-        <Icon icon={Sun} size={16} />
-        {needs ? <span role="img" aria-label={t('sidebar.needsYou')} className={STRIP_DOT} /> : null}
-      </button>
-    </Tooltip>
-  );
-}
-
-/**
  * A folder in the roster (features/folders): its name on a quiet header line that folds it, and its bots and groups
  * under it. Right-click the header (or its button, for the keyboard) to edit what is in it or take everything out.
  */
 function FolderSection({ name, open, onToggle, children }: { name: string; open: boolean; onToggle: () => void; children: ReactNode }) {
   const t = useT();
+  const drop = useBotDrop({ folder: name });
   return (
-    <li>
+    <li {...drop.props} className={cn('squircle rounded-row transition-shadow', drop.over && DROP_OVER)}>
       <div
         onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-folder-actions]')?.click(); }}
         className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}
@@ -634,10 +616,7 @@ export function Sidebar() {
     saveOpenBots(next);
     return next;
   });
-  // opening a thread opens its bot's list, so the thread shows where it sits; closing it after that sticks
-  const onScreenThreadId = useStore((s) => (s.selectedGroupId === null ? s.selectedThreadId : null));
-  const onScreenBotId = threads.find((x) => x.id === onScreenThreadId)?.botId;
-  useEffect(() => { if (onScreenBotId) setOpen(onScreenBotId, true); }, [onScreenThreadId, onScreenBotId]);
+  // a bot's threads open only from its chevron (2026-12-05, the owner's call): opening a bot or a thread leaves the list as it is
   /** bots with threads to list: the others get no chevron */
   const withThreads = useMemo(() => new Set(threads.filter((x) => x.source !== 'group').map((x) => x.botId)), [threads]);
 
@@ -652,7 +631,6 @@ export function Sidebar() {
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
   const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
-  const mainPage = useStore((s) => s.mainPage);
   const sortedGroups = useMemo(() => (groupsSupported ? [...allGroups] : []).sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [allGroups, groupsSupported]);
   // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
@@ -668,6 +646,9 @@ export function Sidebar() {
     saveClosedFolders(next);
     return next;
   });
+  const dragging = useBotDrag((d) => d.id !== null);
+  const pinDrop = useBotDrop({ pin: true });
+  const listDrop = useBotDrop({ folder: '' });
   const botItem = (r: (typeof rows)[number]) => (
     <li key={r.bot.id}>
       <BotRow
@@ -702,7 +683,6 @@ export function Sidebar() {
             starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-[84px]">
           <span className={cn('me-auto', !IS_MAC && '-ms-[72px]')}><FoldButton folded={false} /></span>
-          <TodayButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
@@ -714,8 +694,9 @@ export function Sidebar() {
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
-          {pinned.length || pinnedGroups.length ? (
-            <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
+          {pinned.length || pinnedGroups.length || dragging ? (
+            <ul {...pinDrop.props} className={cn('squircle mb-2 grid min-h-14 grid-cols-3 gap-1 rounded-row transition-shadow', dragging && !pinned.length && !pinnedGroups.length && 'border border-dashed border-[var(--ab-hairline)]', pinDrop.over && DROP_OVER)} aria-label={t('sidebar.pinned')}>
+              {dragging && !pinned.length && !pinnedGroups.length ? <li className="col-span-3 grid place-items-center text-note text-muted">{t('sidebar.dropToPin')}</li> : null}
               {pinned.map((r) => (
                 <li key={r.bot.id} className="min-w-0">
                   <BotTile bot={r.bot} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} />
@@ -726,7 +707,7 @@ export function Sidebar() {
               ))}
             </ul>
           ) : null}
-          <ul className="flex flex-col gap-px">
+          <ul {...listDrop.props} className={cn('squircle flex min-h-10 flex-col gap-px rounded-row transition-shadow', listDrop.over && DROP_OVER)}>
             {folders.map((f) => (
               <FolderSection key={`folder:${f}`} name={f} open={!closedFolders.has(f)} onToggle={() => toggleFolder(f)}>
                 {listed.filter((r) => r.bot.folder === f).map(botItem)}

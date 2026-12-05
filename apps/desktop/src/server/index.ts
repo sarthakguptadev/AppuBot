@@ -18,6 +18,8 @@
  *   APPUBOT_DEBUG=1       debug lines in the log
  *   APPUBOT_AUTO_UPDATE=0 don't update itself (by default, run from a git checkout, it follows its branch: autoUpdate.ts)
  *   APPUBOT_UPDATE_EVERY_MIN  how often it looks for updates (default 30)
+ *   APPUBOT_COMPUTER_USE=0    no computer use; else it works on $DISPLAY, or a virtual screen it starts (virtualScreen.ts)
+ *   APPUBOT_DISPLAY, APPUBOT_SCREEN  the virtual screen's number (:99) and size (1440x900)
  *
  * The first device paired from a link printed here is its `owner`: with no window of its own, the server takes its
  * agents' keys, Vault secrets and settings from that device. Keep the link to yourself, it is good for 10 minutes and
@@ -31,7 +33,8 @@ import { createCore, type Core } from '../main/core/app';
 import type { CorePaths } from '../main/core/context';
 import { errMsg } from '../main/core/util';
 import { fileLogger } from '../main/electron/logger';
-import { UPDATE_EXIT_CODE, startAutoUpdate } from './autoUpdate';
+import { UPDATE_EXIT_CODE, startAutoUpdate, type ServerControl } from './autoUpdate';
+import { virtualScreen } from './virtualScreen';
 
 // this file's folder (`src/server`), from the script Node was given: the same under tsx and as a bundle
 const here = dirname(realpathSync(process.argv[1] ?? '.'));
@@ -95,7 +98,13 @@ async function main(): Promise<void> {
   const log = fileLogger(p.logsDir, process.env.APPUBOT_DEBUG === '1');
   if (!existsSync(p.bridgePath)) log.warn(`the MCP bridge isn't built (${p.bridgePath}): run \`pnpm -C packages/mcp-bridge build\` first, or the bots have no tools`);
 
+  // a screen for computer use: the display there is, else a virtual one (virtualScreen.ts)
+  const screen = await virtualScreen(log);
+  // what drives the updates is made once the core is up; its `server.*` methods reach it through this
+  let updates: ServerControl | undefined;
   const core = createCore({
+    serverControl: () => updates,
+    ...(screen ? { importCua: (entry: '' | '/electron') => (entry ? import('@trycua/cua-driver/electron') : import('@trycua/cua-driver')) } : {}),
     paths: p,
     runtime: (hooks) => createAgentRuntime({ hooks, dataDir }),
     openExternal: (url) => { log.info(`a link to open (no browser here): ${url}`); },
@@ -134,6 +143,7 @@ async function main(): Promise<void> {
     stopping = true;
     log.info(`stopping (${sig})`);
     void Promise.race([core.stop(), new Promise((r) => setTimeout(r, 8000))]).finally(() => {
+      screen?.stop();
       try { if (readFileSync(pidFile, 'utf8').trim() === String(process.pid)) writeFileSync(pidFile, ''); } catch { /* fine */ }
       process.exit(code);
     });
@@ -142,8 +152,9 @@ async function main(): Promise<void> {
   process.on('SIGTERM', () => stop('SIGTERM'));
 
   // new commits on its branch: pulled and set up while no bot is at work, then a restart by the service manager
-  startAutoUpdate({
+  updates = startAutoUpdate({
     repoRoot,
+    dataDir,
     log,
     busy: () => core.ctx.store.threads.list().some((t) => core.ctx.s.chat.isBusy(t.id)),
     restart: () => stop('update', UPDATE_EXIT_CODE),

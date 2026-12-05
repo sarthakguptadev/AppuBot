@@ -961,4 +961,6 @@ export default {
   'main.browser.handoffDefault': 'رفض الموقع متصفحه',
   'today.digest.title': 'اليوم',
   'today.digest.body': 'بانتظارك: {needs} · تم: {done}',
+  'tray.computerOffline': '{name} (غير متصل)',
+  'tray.noBots': 'لا بوتات بعد',
 } satisfies Translation<typeof en>;

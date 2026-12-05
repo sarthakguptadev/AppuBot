@@ -21,6 +21,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Bot, BotShape, Character, DotLook, DotState } from '@appubot/protocol';
 import { DotAvatar } from './dots/DotAvatar';
+import { PresenceDot } from './PresenceDot';
 import {
   BOT_BLINK_MS, BOT_GLANCE_BEATS, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker,
   characterKey, chiefBadgeSvg, motionSeed, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood,
@@ -280,19 +281,13 @@ function DotBotAvatar({ bot, dot, color, size, presence, mood, still, cheer, che
   const quiet = useQuiet(bot?.id, dot.moves !== 'calm' && shown === 'rest');
   const state = dot.moves === 'calm' && shown === 'rest' ? 'idle' : dotStateOf(shown, quiet);
   const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
-  const dotPx = Math.max(7, Math.round(size * 0.24));
   return (
     <span className={cn('ab-bot relative inline-block shrink-0 select-none', className)} data-mood={shown} style={{ width: size, height: size }}>
       <DotAvatar look={dot} color={color} size={size} state={state} still={still} seed={bot?.id ?? uid} />
       {badge ? (
         <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 start-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
       ) : null}
-      {presence ? (
-        <span
-          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention')}
-          style={{ width: dotPx, height: dotPx }}
-        />
-      ) : null}
+      {presence ? <PresenceDot presence={presence} avatar={size} /> : null}
     </span>
   );
 }
@@ -339,7 +334,7 @@ function BlobAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorPro
   cheer?: boolean;
   /** cheer once now, and again whenever this changes (the character picker's Happy) */
   cheerKey?: number;
-  /** a chief wears its badge here (only the sidebar's bot list asks); none under CHIEF_BADGE.min px. With it, presence sits top-right */
+  /** a chief wears its badge here (only the sidebar's bot list asks); none under CHIEF_BADGE.min px. Presence sits at the start corner, clear of it */
   badge?: boolean;
   className?: string;
 }) {
@@ -364,7 +359,6 @@ function BlobAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorPro
   useLookAt(ref, moving && !calmed && shown === 'rest' && size >= 16);
   useMoments(ref, moving && shown === 'rest' && size >= 16);
   const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
-  const dot = Math.max(7, Math.round(size * 0.24));
   const style = { width: size, height: size, ...BOT_MOTION_VARS, ...botVariety(motionSeed(uid)), '--ab-cy': middle } as CSSProperties;
   return (
     <span
@@ -382,12 +376,7 @@ function BlobAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorPro
       {badge ? (
         <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 start-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
       ) : null}
-      {presence ? (
-        <span
-          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention')}
-          style={{ width: dot, height: dot }}
-        />
-      ) : null}
+      {presence ? <PresenceDot presence={presence} avatar={size} /> : null}
     </span>
   );
 }

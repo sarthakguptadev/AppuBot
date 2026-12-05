@@ -470,6 +470,15 @@ server.registerTool('create_group', { description: B.create_group.description, i
     return text(`Made the group ${g.name} (${g.id}) with ${g.botIds.length} bot${g.botIds.length === 1 ? '' : 's'}.`);
   } catch (e) { return err(e); }
 });
+server.registerTool('planning', { description: B.planning.description, inputSchema: B.planning.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.planning', a)).text); } catch (e) { return err(e); }
+});
+server.registerTool('library', { description: B.library.description, inputSchema: B.library.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.library', a)).text); } catch (e) { return err(e); }
+});
+server.registerTool('marketplace', { description: B.marketplace.description, inputSchema: B.marketplace.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.market', a)).text); } catch (e) { return err(e); }
+});
 server.registerTool('list_routines', { description: B.list_routines.description, inputSchema: B.list_routines.input.shape }, async ({ bot_id }) => {
   try {
     await waitConnected();

@@ -136,7 +136,7 @@ html[data-glass="off"] body { background-image: none; }
 /* Right to left (Arabic): the window's frame keeps its places (the sidebar by macOS's traffic lights, the side panel
    and the window buttons on the right) and everything inside each part reads right to left. */
 html[dir='rtl'] .app-shell, html[dir='rtl'] .app-main { direction: ltr; }
-html[dir='rtl'] .app-shell > *, html[dir='rtl'] .app-main > * { direction: rtl; }
+html[dir='rtl'] .app-shell > *, html[dir='rtl'] .app-main > *, html[dir='rtl'] .app-settings { direction: rtl; }
 /* an arrow that points the way the text reads (Continue →, Back ←) turns round with it */
 html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 /* what people and bots wrote takes the direction of its own words (dir set per block); code reads left to right */

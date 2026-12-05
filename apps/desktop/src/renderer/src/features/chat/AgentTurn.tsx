@@ -14,12 +14,13 @@ import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
+import { RoutineCards } from './RoutineCards';
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
 import { VoiceNote } from '../voice/VoiceNote';
-import { Notice, PlanChecklist } from './Notices';
+import { Notice } from './Notices';
 import { FailureCard } from './FailureCard';
 import { QuestionCard } from './QuestionCard';
 import { FormCard } from './FormCard';
@@ -127,7 +128,8 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'page': return <PagePart part={part} />;
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': return <VoiceNote part={part} color={ctx.botColor} className="self-start" />;
-    case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
+    // the to-do list sits above the composer (PlanDock), not in the chat (2026-12-05)
+    case 'plan': return null;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} />;
     case 'system': return isMemoryNoticePart(part) ? null : <Notice part={part} />;
     default: return null;
@@ -461,6 +463,8 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
             <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
           </HandoffAnswer>
         ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
+      {/* the routines the bot listed, made, changed or deleted, as cards under the reply */}
+      {!streaming ? <RoutineCards msg={msg} botId={botId} /> : null}
     </div>
   );
 });

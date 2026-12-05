@@ -604,6 +604,8 @@ export const PartSchema = z.discriminatedUnion('type', [
     computer: z.object({ action: ComputerActionSchema.optional(), frameId: z.string().optional() }).optional(),
     startedAt: Timestamp.optional(),
     endedAt: Timestamp.optional(),
+    /** a step of a subagent: the tool call that started it (Claude Code's `parentToolUseId`) */
+    parent: z.string().optional(),
   }),
   z.object({ type: z.literal('plan'), entries: z.array(PlanEntrySchema) }),
   /**
@@ -1599,6 +1601,41 @@ export const TransferTakesSchema = z.object({
   groupRooms: z.boolean(),
 });
 export type TransferTakes = z.infer<typeof TransferTakesSchema>;
+
+/** A headless server's version and updates (`server.status`); `server: false` from the desktop app. */
+export const ServerStatusSchema = z.object({
+  server: z.boolean(),
+  commit: z.string().optional(),
+  branch: z.string().optional(),
+  upstream: z.string().optional(),
+  commitAt: z.number().optional(),
+  autoUpdate: z.boolean(),
+  /** why updates can't be on: turned off by the environment, or not run from a git checkout */
+  blocked: z.enum(['env', 'not-git']).optional(),
+  everyMin: z.number(),
+  behind: z.number(),
+  checking: z.boolean(),
+  lastCheckAt: z.number().optional(),
+  lastResult: z.object({ kind: z.enum(['current', 'available', 'updated', 'dirty', 'ahead', 'busy', 'failed', 'no-upstream']), detail: z.string().optional() }).optional(),
+});
+export type ServerStatus = z.infer<typeof ServerStatusSchema>;
+
+/** The computer's state right now (`system.stats`, the Usage page). */
+export const SystemStatsSchema = z.object({
+  hostName: z.string(), platform: z.string(), arch: z.string(), osRelease: z.string(),
+  cpuModel: z.string(), cores: z.number(),
+  /** all cores together, 0 to 100, over the last moments */
+  cpuPct: z.number(),
+  load: z.array(z.number()),
+  memTotal: z.number(), memUsed: z.number(),
+  diskTotal: z.number(), diskUsed: z.number(),
+  uptimeSec: z.number(),
+  /** AppuBot's own process */
+  appMem: z.number(), appUptimeSec: z.number(),
+  /** chats with a bot at work */
+  busy: z.number(),
+});
+export type SystemStats = z.infer<typeof SystemStatsSchema>;
 
 export const SystemInfoSchema = z.object({
   version: z.string(), hostName: z.string(), platform: z.string(), arch: z.string(), homeDir: z.string(), dataDir: z.string(),

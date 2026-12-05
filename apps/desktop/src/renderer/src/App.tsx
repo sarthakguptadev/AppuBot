@@ -18,6 +18,7 @@ import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
+import { openElsewhere, watchElsewhere } from './features/cloud/elsewhere';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
 
@@ -32,12 +33,16 @@ export default function App() {
   useQuitPrompt();
   // a call opened from the menu bar ends voice mode here (one conversation at a time)
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
+  // what bots on the other computers say while the app is in front (features/cloud/elsewhere.ts)
+  useEffect(() => watchElsewhere(), []);
   // the menu bar menu's Settings… and bot items open their place here
-  useEffect(() => native().onNavigate(({ to, id }) => {
+  useEffect(() => native().onNavigate(({ to, id, botId, threadId }) => {
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
+    // a bot or a chat on one of the other computers (the tray, a notification): that computer first
+    else if (to === 'computer') { if (id) void openElsewhere(id, { botId, threadId }); }
     else if (id) openBot(id);
   }), []);
   const hydrated = useStore((s) => s.hydrated);

@@ -75,6 +75,8 @@ export interface AppuBotDesktopApi {
    */
   usedApp?(): void;
   relaunch(): void;
+  /** the window's zoom (1 = 100%), as Chromium keeps it: Settings › Appearance (absent in older shells and the web mock) */
+  zoom?: { get(): number; set(factor: number): void };
   /** Main asks before quitting (`working`: bots mid-turn). Ack at once if the dialog can show, then answer. */
   onQuitRequest(cb: (req: { id: number; working: number }) => void): () => void;
   /** Main stopped waiting for that request (no ack in time, the window hung, or the app is stopping): drop its dialog. */
@@ -115,7 +117,7 @@ export interface AppuBotDesktopApi {
   /** The main window: a menu bar call opened, so voice mode here ends (one conversation at a time). */
   onEndVoice(cb: () => void): () => void;
   /** the menu bar menu opens a place in the window: Settings, the support chat or a bot */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot'; id?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'computer'; id?: string; botId?: string; threadId?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type { AppuBotDesktopApi, GlanceShape } from './api';
 
 const api: AppuBotDesktopApi = {
@@ -43,6 +43,7 @@ const api: AppuBotDesktopApi = {
   atComputer: () => ipcRenderer.invoke('appubot:atComputer'),
   usedApp: () => { ipcRenderer.send('appubot:usedApp'); },
   relaunch: () => ipcRenderer.send('appubot:relaunch'),
+  zoom: { get: () => webFrame.getZoomFactor(), set: (factor) => webFrame.setZoomFactor(Math.min(3, Math.max(0.5, factor))) },
   onQuitRequest: (cb) => {
     const h = (_e: unknown, req: { id: number; working: number }) => cb(req);
     ipcRenderer.on('appubot:quitRequest', h);
@@ -96,7 +97,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot'; id?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'computer'; id?: string; botId?: string; threadId?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },

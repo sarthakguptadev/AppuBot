@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Routine } from '@appubot/protocol';
-import { Button, CardRow, Dialog, FIELD_HINT, FIELD_LABEL, Field, Input, Select, SettingsCard, Switch, Textarea, TimePicker, cn } from '../../components/ui';
+import { BotAvatar, Button, CardRow, Dialog, FIELD_HINT, FIELD_LABEL, Field, Input, Select, SettingsCard, Switch, Textarea, TimePicker, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { cronToHuman, shortDayName, cronToSpec, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
@@ -55,11 +55,12 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
   const t = useT();
   const computer = useThisComputer();
   const routine = useStore((s) => (routineId ? s.routines.find((r) => r.id === routineId) : undefined));
-  const botName = useStore((s) => {
-    const id = routine?.botId ?? s.selectedBotId;
-    return s.bots.find((b) => b.id === id)?.name;
-  });
+  const bots = useStore((s) => s.bots);
   const isNew = !routineId;
+  // a new routine's bot: picked here (2026-12-05: Planning's "New routine" had no bot to choose), the one on screen first
+  const [pickedBot, setPickedBot] = useState<string | null>(null);
+  const botId = routine?.botId ?? pickedBot;
+  const botName = bots.find((b) => b.id === botId)?.name;
 
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -78,12 +79,14 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
     setDeliverTo(r?.deliverTo ?? 'notify');
     setEnabled(r?.enabled ?? true);
     setSaving(false);
+    const s = getState();
+    setPickedBot(s.bots.some((b) => b.id === s.selectedBotId) ? s.selectedBotId : s.bots[0]?.id ?? null);
   }, [open, routineId]);
 
   const schedule = cronOf(sched) ?? '';
   const cronOk = !!schedule;
   const human = cronOk ? cronToHuman(schedule) : '';
-  const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!getState().selectedBotId);
+  const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!botId);
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -92,7 +95,6 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
     const fields = { name: name.trim(), prompt: prompt.trim(), schedule, deliverTo, enabled };
     let res: Routine | undefined;
     if (isNew) {
-      const botId = getState().selectedBotId;
       if (!botId) { setSaving(false); return; }
       res = await call('routines.create', { botId, ...fields }, { errorTitle: t('routines.error.create'), success: t('routines.created') });
     } else {
@@ -122,6 +124,29 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
       }
     >
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+        {isNew && bots.length > 1 ? (
+          <div className="flex flex-col gap-2">
+            <span className={FIELD_LABEL}>{t('routines.dialog.bot')}</span>
+            <div role="radiogroup" aria-label={t('routines.dialog.bot')} className="flex flex-wrap gap-1.5">
+              {bots.map((b) => {
+                const on = b.id === botId;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setPickedBot(b.id)}
+                    className={cn('ab-press squircle flex h-8 items-center gap-1.5 rounded-full ps-1 pe-3 text-ui font-medium outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', on ? 'bg-fg text-[var(--ab-content)]' : 'bg-surface-2 text-fg-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)]')}
+                  >
+                    <BotAvatar bot={b} size={24} still />
+                    <span className="max-w-[10rem] truncate">{b.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         <Field label={t('routines.dialog.name')}>
           <Input autoFocus data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('routines.dialog.namePlaceholder')} maxLength={80} />
         </Field>

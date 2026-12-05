@@ -947,4 +947,6 @@ export default {
   'main.browser.handoffDefault': 'сайт отклонил его браузер',
   'today.digest.title': 'Сегодня',
   'today.digest.body': 'Ждёт вас: {needs} · Готово: {done}',
+  'tray.computerOffline': '{name} (не в сети)',
+  'tray.noBots': 'Ботов пока нет',
 } satisfies Translation<typeof en>;

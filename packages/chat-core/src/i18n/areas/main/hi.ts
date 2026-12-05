@@ -933,4 +933,6 @@ export default {
   'main.browser.handoffDefault': 'साइट ने उसका ब्राउज़र अस्वीकार कर दिया',
   'today.digest.title': 'आज',
   'today.digest.body': 'आपका इंतज़ार: {needs} · हो गया: {done}',
+  'tray.computerOffline': '{name} (ऑफ़लाइन)',
+  'tray.noBots': 'अभी कोई बॉट नहीं',
 } satisfies Translation<typeof en>;

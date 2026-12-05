@@ -125,3 +125,17 @@ sign in on the other PC first. The headless server needs no account.
 Bots, chats, agents (sign in to Claude Code, Codex… from the app once the server is on screen), routines, groups,
 Telegram and the other channels, files, memory. A server has no screen, so computer use (clicking in apps) and the
 Computer panel's live view aren't available there; voice and teach mode neither.
+
+## Computer use on a server
+
+A server has no screen. When `Xvfb` is installed (`sudo apt install xvfb openbox`) and no `DISPLAY` is set, the
+server starts a virtual screen at launch and its bots use the computer there, like on a desktop; the app can watch it
+and take control. Already in an X session (or under `xvfb-run`), it uses that display.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `APPUBOT_COMPUTER_USE` | on | `0`: no screen, no computer use |
+| `APPUBOT_DISPLAY` | `:99` | the virtual screen's number |
+| `APPUBOT_SCREEN` | `1440x900` | its size |
+
+Its version and automatic updates are also in the app: Settings › Server, with the server on screen.

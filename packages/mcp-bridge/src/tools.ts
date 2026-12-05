@@ -469,6 +469,30 @@ export const botTools = {
       lead_id: z.string().optional().describe('The member that leads it (a chief bot); the first chief member when left out'),
     }),
   },
+  planning: {
+    description: "The routines' calendar (the Planning page): every bot's routine runs on a day or a few, in time order, with which bot runs each and what it sends. Use it for \"what's planned tomorrow?\", \"what runs this week?\". Days are this computer's.",
+    input: z.object({
+      from: z.string().optional().describe('First day, YYYY-MM-DD (default today)'),
+      days: z.number().int().min(1).max(31).optional().describe('How many days from it (default 1)'),
+      bot: z.string().optional().describe("One bot's only: its name or id"),
+      paused: z.boolean().optional().describe('Include paused routines'),
+    }),
+  },
+  library: {
+    description: 'The Library: every file shared in the chats with any bot (pictures, clips, audio, documents), newest first, each with its path on this computer so you can read it or send_file it. Search it when the user mentions a file, picture or document they or a bot shared before.',
+    input: z.object({
+      query: z.string().optional().describe('Words in the file name or caption'),
+      kind: z.enum(['any', 'image', 'video', 'audio', 'document']).optional(),
+      from: z.enum(['any', 'user', 'bots']).optional().describe('Who shared it'),
+      bot: z.string().optional().describe("Shared in one bot's chats: its name or id"),
+      days: z.number().int().min(1).max(3650).optional().describe('Only the last N days'),
+      limit: z.number().int().min(1).max(100).optional(),
+    }),
+  },
+  marketplace: {
+    description: "The Marketplace: the directory of apps that can be connected to AppuBot (Gmail, Notion, Slack…). Search it for an app that would do the job; apps_request asks the user to connect one.",
+    input: z.object({ query: z.string().min(1).max(200), limit: z.number().int().min(1).max(30).optional() }),
+  },
   list_routines: {
     description: "Your routines (or another bot's with bot_id): prompts that run on a schedule in your current chat, as if the user sent them. Each with its id, schedule (cron and in words), whether it is on, and where its results go.",
     input: z.object({ bot_id: botId }),

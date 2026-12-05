@@ -947,4 +947,6 @@ export default {
   'main.browser.handoffDefault': 'strona odrzuciła jego przeglądarkę',
   'today.digest.title': 'Dziś',
   'today.digest.body': 'Czeka na ciebie: {needs} · Gotowe: {done}',
+  'tray.computerOffline': '{name} (offline)',
+  'tray.noBots': 'Brak botów',
 } satisfies Translation<typeof en>;

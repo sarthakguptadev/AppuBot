@@ -84,4 +84,6 @@ export const SelfHostedMethods = {
 
 export const SelfHostedEvents = {
   'selfHosted.updated': SelfHostedListSchema,
+  /** a bot on one of the other computers has something to say while this app is in front (`remoteWatch`) */
+  'selfHosted.notice': z.object({ id: z.string(), computerId: z.string(), computerName: z.string(), title: z.string(), body: z.string(), level: z.enum(['info', 'success', 'warning', 'error']), threadId: z.string().optional() }),
 } as const;

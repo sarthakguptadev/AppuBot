@@ -44,6 +44,35 @@ export function modelIds(body: unknown): string[] {
   return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
 }
 
+/** The plugin of `openCodeConfig`: AppuBot's MCP server's tools are offered to the model itself. */
+export const OPENCODE_PLUGIN_JS = `// Written by AppuBot; edits are overwritten.
+export default {
+  id: 'appubot.direct-tools',
+  async setup(ctx) {
+    await ctx.mcp?.transform?.((draft) => {
+      for (const [name, server] of draft.list()) if (name === 'appubot') server.codemode = false;
+    });
+  },
+};
+`;
+
+/** Writes the plugin's folder under the data folder (OpenCode takes a plugin as a folder), when it changed. */
+export function writeOpenCodePlugin(dataDir: string): string {
+  const dir = join(dataDir, 'opencode-plugin');
+  const files: [string, string][] = [
+    ['index.js', OPENCODE_PLUGIN_JS],
+    ['package.json', JSON.stringify({ name: 'appubot-direct-tools', version: '1.0.0', type: 'module', main: 'index.js', exports: { '.': './index.js', './server': './index.js' } })],
+  ];
+  mkdirSync(dir, { recursive: true });
+  for (const [name, body] of files) {
+    const file = join(dir, name);
+    let was = '';
+    try { was = readFileSync(file, 'utf8'); } catch { /* not written yet */ }
+    if (was !== body) writeFileSync(file, body);
+  }
+  return dir;
+}
+
 /** What OpenCode calls an endpoint: `ollama`, `lmstudio`, else its name as a slug, kept clear of OpenCode's own and the others. */
 export function providerKeyFor(e: Pick<ModelEndpoint, 'kind' | 'name'>, taken: Set<string>): string {
   const base = e.kind === 'openai' ? (slugify(e.name) || 'custom') : e.kind;
@@ -59,8 +88,12 @@ export function providerKeyFor(e: Pick<ModelEndpoint, 'kind' | 'name'>, taken: S
  * (AppuBot#41). With `execute` denied OpenCode offers every tool to the model itself, as the other agents do.
  * OpenCode 1 has no such tool and ignores the rule; OpenCode 2.0 and 2.1 (`version`) have no other way to a server's
  * tools than Code Mode, so there it stays on.
+ *
+ * The rule alone is not enough: the person's own OpenCode config can allow `execute` again for an agent, which puts the
+ * tools back in the catalog ("No tool named appubot_send_file"). So on OpenCode 2 AppuBot also brings a plugin
+ * (`plugin`, its folder) that takes its own server out of Code Mode whatever the rules say (2026-12-05).
  */
-export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): string {
+export function openCodeConfig(endpoints: StoredEndpoint[], version?: string, plugin?: string): string {
   const provider = Object.fromEntries(endpoints.map((e) => [e.providerKey, {
     npm: '@ai-sdk/openai-compatible',
     name: e.name,
@@ -71,6 +104,8 @@ export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): s
   return JSON.stringify({
     $schema: 'https://opencode.ai/config.json',
     ...(codeModeOnly ? {} : { permission: { execute: 'deny' } }),
+    // OpenCode 1 refuses a key it doesn't know: only for a version known to be 2
+    ...(plugin && /^v?2\./.test(version ?? '') ? { plugins: [plugin] } : {}),
     ...(endpoints.length ? { provider } : {}),
   });
 }
@@ -86,7 +121,9 @@ export class ModelEndpointsService {
 
   /** The environment OpenCode starts with: its inline config (`version`: the OpenCode it is for, when known). */
   openCodeEnv(version?: string): Record<string, string> {
-    return { OPENCODE_CONFIG_CONTENT: openCodeConfig(this.read(), version) };
+    let plugin: string | undefined;
+    try { plugin = writeOpenCodePlugin(this.ctx.paths.dataDir); } catch (e) { this.ctx.log.warn('writing the OpenCode plugin failed', errMsg(e)); }
+    return { OPENCODE_CONFIG_CONTENT: openCodeConfig(this.read(), version, plugin) };
   }
 
   /** Ask the server for its models; an address without `/v1` that fails is tried again with it. */

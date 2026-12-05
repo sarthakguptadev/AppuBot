@@ -153,6 +153,8 @@ export interface ScreenFrame {
 
 export interface CoreDeps {
   paths: CorePaths;
+  /** the headless server's updates (`server.*`): absent in the desktop app, which updates itself */
+  serverControl?: () => import('../../server/autoUpdate').ServerControl | undefined;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
   runtime: (hooks: RuntimeHooks) => AgentRuntime;
   imageCodec?: ImageCodec;
@@ -254,7 +256,8 @@ export interface CoreDeps {
   /** bind host override (default '::' falling back to 0.0.0.0) */
   host?: string;
   isAppFocused?: () => boolean;
-  showApp?: (threadId?: string) => void;
+  /** brings the app forward; `computer` (a self-hosted target) puts that computer on screen, on the thread */
+  showApp?: (threadId?: string, computer?: string) => void;
   /** a voice call from the menu bar is open (`electron/voiceBar.ts`): a downloaded update doesn't restart meanwhile */
   voiceCallOpen?: () => boolean;
   /** the main window is out of sight (menu bar only): the relaunch after an update stays that way */
@@ -431,6 +434,7 @@ export interface Services {
   cloudAccount: CloudAccountService;
   /** other AppuBots this one pairs with and the window switches to: a VPS, another PC (`services/selfHosted.ts`) */
   selfHosted: SelfHostedService;
+  remotes: import('./services/remoteWatch').RemoteWatchService;
   /** an agent's CLI login run here for a phone (`providers.deviceLogin.*`) */
   deviceLogin: DeviceLoginService;
 }

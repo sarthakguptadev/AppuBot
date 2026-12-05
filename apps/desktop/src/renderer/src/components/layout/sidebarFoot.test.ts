@@ -1,7 +1,7 @@
 /**
  * The foot (2026-12-05: from the sidebar's foot to the activity bar's): the computer picker, and who is signed in, their
  * picture with Settings and Account in its menu. No Connect apps button any more (the Marketplace's icon opens it). The
- * sidebar's top strip keeps only fold, Today, search and +.
+ * sidebar's top strip keeps only fold, search and + (Today went, 2026-12-05).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -40,11 +40,11 @@ describe('sidebar foot', async () => {
     expect(bar()).toContain('aria-label="Settings"');
   });
 
-  it('keeps only fold, Today, search and + in the top strip', () => {
+  it('keeps only fold, search and + in the top strip', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     const strip = render().split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(4);
-    expect(strip).toContain('aria-label="Today"');
+    expect(strip.match(/<button/g)?.length).toBe(3);
+    expect(strip).not.toContain('aria-label="Today"');
     expect(strip).toContain('aria-label="Fold the sidebar"');
     expect(strip).not.toContain('Computer:');
   });

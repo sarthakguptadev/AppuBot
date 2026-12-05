@@ -926,4 +926,6 @@ export default {
   'main.browser.handoffDefault': 'サイトがボットのブラウザを拒否しました',
   'today.digest.title': '今日',
   'today.digest.body': '対応が必要: {needs} · 完了: {done}',
+  'tray.computerOffline': '{name}（オフライン）',
+  'tray.noBots': 'まだボットがいません',
 } satisfies Translation<typeof en>;

@@ -24,7 +24,7 @@ export function setSidebarFolded(folded: boolean): void {
 }
 /** The Connect apps popup's two views. */
 export type AppsView = 'browse' | 'connected';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'about-you' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api';
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'about-you' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'server';
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
 export type ComputerActionEvent = EventPayload<'computer.action'>;
@@ -239,9 +239,9 @@ export interface AppState {
  * The pages that take the chat's place: what the bots did lately, every chat searched, and the activity bar's pages
  * (components/layout/ActivityBar.tsx): the Library of pictures, the Planning calendar, the Marketplace.
  */
-export type MainPage = 'today' | 'search' | 'library' | 'planning' | 'marketplace';
+export type MainPage = 'search' | 'library' | 'planning' | 'marketplace' | 'usage';
 /** the activity bar's pages, which take the whole window beside it (the bots' list steps aside) */
-export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['library', 'planning', 'marketplace']);
+export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['library', 'planning', 'marketplace', 'usage']);
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;

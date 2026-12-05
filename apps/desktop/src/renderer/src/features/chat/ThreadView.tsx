@@ -3,12 +3,15 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
-import { Button, EmptyState, Icon } from '../../components/ui';
+import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
 import { GoalBar } from './GoalBar';
+import { PlanDock } from './PlanDock';
+import { SubagentView } from './SubagentView';
+import { useThreadTabs } from './subTabs';
 import { ChatHeader } from './ChatHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
@@ -89,6 +92,8 @@ export function ThreadView() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const thread = useStore(selectSelectedThread);
+  // a subagent's tab on screen in the top bar (ChatHeader): its chat in place of this one
+  const subTab = useThreadTabs(thread?.id).active;
   const threads = useStore((s) => s.threads);
   const allPending = useStore((s) => s.pendingPermissions);
   // docked: the thread on screen's and a Telegram chat's (the same bot asking, answered here); others: a notice
@@ -242,8 +247,10 @@ export function ThreadView() {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.15, ease: 'easeOut' }}
           >
+            {/* a subagent's tab on screen: its chat, to read (SubagentView), in place of the chat and the composer */}
+            {thread && subTab ? <SubagentView threadId={thread.id} id={subTab} /> : null}
             {/* no landing: the bot opens every thread itself (`openEmpty` above), so an empty one is only a moment */}
-            {isEmpty || !thread ? (
+            {thread && subTab ? null : isEmpty || !thread ? (
               <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} />
             ) : (
               <>
@@ -253,7 +260,7 @@ export function ThreadView() {
               </>
             )}
             {/* the composer in the chat's column (the messages' edges), a 20px gutter at least, 16px under it */}
-            <div className="relative shrink-0 px-5 pb-4">
+            <div className={cn('relative shrink-0 px-5 pb-4', thread && subTab && 'hidden')}>
               <div className="chat-column">
                 <AnimatePresence initial={false}>
                   {elsewhere.length && !docked.length ? <ElsewhereNotice key="elsewhere" requests={elsewhere} /> : null}
@@ -266,6 +273,8 @@ export function ThreadView() {
                       : voiceDownload !== null ? <VoiceDownloadNotice key="voice-download" progress={voiceDownload} />
                         : null
                   ) : null}
+                  {/* the agent's to-do list, folded to a line (PlanDock) */}
+                  {thread && !docked.length ? <PlanDock key="plan" threadId={thread.id} /> : null}
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
                 </AnimatePresence>

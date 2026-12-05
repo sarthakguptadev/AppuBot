@@ -12,16 +12,17 @@ import { useT } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
 import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
 import { Icon, Tooltip, cn } from '../ui';
-import { Album, Calendar, Chats, Store, type LucideIcon } from '../ui/icons';
+import { Album, Calendar, Chats, Gauge, Store, type LucideIcon } from '../ui/icons';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { AccountButton } from './Sidebar';
 
-export type ActivityPage = 'chats' | 'library' | 'planning' | 'marketplace';
+export type ActivityPage = 'chats' | 'library' | 'planning' | 'usage' | 'marketplace';
 
 const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
   { id: 'chats', icon: Chats, label: 'nav.page.chats' },
   { id: 'library', icon: Album, label: 'nav.page.library' },
   { id: 'planning', icon: Calendar, label: 'nav.page.planning' },
+  { id: 'usage', icon: Gauge, label: 'nav.page.usage' },
   { id: 'marketplace', icon: Store, label: 'nav.page.marketplace' },
 ];
 
@@ -29,14 +30,15 @@ const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
 export const activityOf = (p: MainPage | null): ActivityPage => (p && WIDE_PAGES.has(p) ? (p as ActivityPage) : 'chats');
 
 export function openActivity(page: ActivityPage): void {
-  if (page === 'chats') { setState({ mainPage: null }); return; }
+  if (page === 'chats') { setState({ mainPage: null, settingsSection: null, settingsTarget: null }); return; }
   if (page === 'marketplace') { ui.openApps(); return; }
   ui.openPage(page);
 }
 
 export function ActivityBar() {
   const t = useT();
-  const on = useStore((s) => activityOf(s.mainPage));
+  // Settings opens from the account picture at the foot, not a page of the bar: no icon lights up while it is open
+  const on = useStore((s) => (s.settingsSection !== null ? null : activityOf(s.mainPage)));
   // what needs the person on the chats' icon: a question or an approval waiting, else unread replies
   const needs = useStore((s) => s.pendingPermissions.length > 0);
   const unread = useStore((s) => Object.keys(s.unread).length > 0);

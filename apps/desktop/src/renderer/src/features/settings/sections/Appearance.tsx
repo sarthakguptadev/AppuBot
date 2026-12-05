@@ -5,7 +5,8 @@
 // The scheme and the theme are this computer's settings; everything else stays on this device (lib/appearance.ts).
 import type { Settings } from '@appubot/protocol';
 import { DEFAULT_PALETTE, PALETTES, isBuiltInPalette, paletteOf, type Palette, type PaletteScheme } from '@appubot/theme';
-import { Button, Icon, Switch, cn } from '../../../components/ui';
+import { useEffect, useState } from 'react';
+import { Button, Icon, Select, Switch, cn } from '../../../components/ui';
 import { X } from '../../../components/ui/icons';
 import { GLASS_DEFAULT, GLASS_MAX, GLASS_MIN, SOLID_DEFAULT, appearance, useAppearancePrefs } from '../../../lib/appearance';
 import { IS_MAC, shortcut } from '../../../lib/platform';
@@ -140,6 +141,33 @@ const SEND_KEYS = [
   { value: 'enter' as const, label: 'Enter' },
   { value: 'mod-enter' as const, label: shortcut('↵') },
 ];
+const ZOOMS = [80, 90, 100, 110, 125, 150] as const;
+
+/** The window's zoom, kept by Chromium itself; ⌘/Ctrl +, − and 0 change the same one, and the picker follows. */
+function ZoomGroup() {
+  const t = useT();
+  const zoom = window.appubot?.zoom;
+  const read = () => Math.round((zoom?.get() ?? 1) * 100);
+  const [percent, setPercent] = useState(read);
+  useEffect(() => {
+    // a zoom from the keyboard resizes the page's own pixels
+    const on = () => setPercent(read());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  if (!zoom) return null;
+  const options = (ZOOMS as readonly number[]).includes(percent) ? [...ZOOMS] : [...ZOOMS, percent].sort((a, b) => a - b);
+  return (
+    <SettingsGroup title={t('appearance.zoom')}>
+      <SettingRow title={t('appearance.zoom.size')} description={t('appearance.zoom.desc', { keys: `${shortcut('+')} / ${shortcut('−')} / ${shortcut('0')}` })}>
+        <Select fit aria-label={t('appearance.zoom.size')} value={percent} onChange={(e) => { const next = Number(e.target.value); zoom.set(next / 100); setPercent(next); }}>
+          {options.map((z) => <option key={z} value={z}>{z} %</option>)}
+        </Select>
+      </SettingRow>
+    </SettingsGroup>
+  );
+}
+
 export function AppearanceSection() {
   const t = useT();
   const loaded = useStore((s) => !!s.settings);
@@ -168,6 +196,8 @@ export function AppearanceSection() {
       <SettingsGroup title={colorSchemeTitle()} description={t('appearance.colorScheme.desc', machineParams())} bare>
         <div className="pt-1"><SchemeTiles value={scheme} palette={palette} /></div>
       </SettingsGroup>
+
+      <ZoomGroup />
 
       <SettingsGroup title={themeTitle()} bare>
         <div className="pt-1"><ThemeTiles value={palette.id} custom={custom} dark={dark} /></div>

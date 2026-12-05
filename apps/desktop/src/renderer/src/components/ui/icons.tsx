@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { Album02Icon, Calendar03Icon, CallEnd01Icon, Chatting01Icon, ClipboardPasteIcon, DiceFaces03Icon, Store01Icon } from '@hugeicons/core-free-icons';
+import { SidebarRightIcon, CpuIcon, DashboardSpeed01Icon, Album02Icon, Calendar03Icon, CallEnd01Icon, Chatting01Icon, ClipboardPasteIcon, DiceFaces03Icon, Store01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -161,6 +161,8 @@ export const Headset = createIcon(CustomerSupportIcon, 'Headset');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
 export const Wrench = createIcon(Wrench01Icon, 'Wrench');
 export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
+export const Cpu = createIcon(CpuIcon, 'Cpu');
+export const Gauge = createIcon(DashboardSpeed01Icon, 'Gauge');
 
 /* ---------- status ---------- */
 export const Info = createIcon(InformationCircleIcon, 'Info');
@@ -188,6 +190,7 @@ export const FileEdit = createIcon(FileEditIcon, 'FileEdit');
 export const FolderOpen = createIcon(FolderOpenIcon, 'FolderOpen');
 export const Folder = createIcon(Folder01Icon, 'Folder');
 export const PanelLeft = createIcon(SidebarLeftIcon, 'PanelLeft');
+export const PanelRight = createIcon(SidebarRightIcon, 'PanelRight');
 export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
 export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
 export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');

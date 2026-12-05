@@ -393,6 +393,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* self-hosted computers: features/cloud/selfHosted reads the list again after each change it makes */
     case 'selfHosted.updated':
       return;
+    /* a bot on another computer said something: features/cloud/elsewhere.ts toasts it */
+    case 'selfHosted.notice':
+      return;
 
     default: {
       const exhaustive: never = event;

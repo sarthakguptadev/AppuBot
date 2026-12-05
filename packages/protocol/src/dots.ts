@@ -38,7 +38,8 @@ export const DOT_STATES = ['idle', 'listening', 'thinking', 'writing', 'success'
 export type DotState = (typeof DOT_STATES)[number];
 
 export const DOT_LIMITS = {
-  size: [60, 150],
+  size: [60, 180],
+  scale: [70, 140],
   gap: [55, 160],
   tilt: [-15, 15],
   height: [-30, 30],
@@ -59,7 +60,9 @@ export const DotLookSchema = z.object({
   /** the face's height: up (negative) or down, % of the body */
   height: z.number().int().min(DOT_LIMITS.height[0]).max(DOT_LIMITS.height[1]).default(0),
   moves: DotMoves.default('auto'),
+  /** the whole body's size in its box, % (2026-12-05): up to 140% fills it */
+  scale: z.number().int().min(DOT_LIMITS.scale[0]).max(DOT_LIMITS.scale[1]).default(100),
 });
 export type DotLook = z.infer<typeof DotLookSchema>;
 
-export const DEFAULT_DOT: DotLook = { shape: 'round', eyes: 'toon', brows: 'none', mouth: 'none', ink: 'auto', size: 100, gap: 100, tilt: 0, height: 0, moves: 'auto' };
+export const DEFAULT_DOT: DotLook = { shape: 'round', eyes: 'toon', brows: 'none', mouth: 'none', ink: 'auto', size: 100, gap: 100, tilt: 0, height: 0, moves: 'auto', scale: 100 };

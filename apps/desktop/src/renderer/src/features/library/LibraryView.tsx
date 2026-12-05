@@ -1,5 +1,6 @@
 /**
- * The Library (the activity bar's second page, 2026-12-05): every picture and clip shared in the chats, the ones you
+ * The Library (the activity bar's second page, 2026-12-05): every file shared in the chats (pictures and clips as
+ * pictures, documents and audio as cards since the same day), the ones you
  * attached and the ones the bots sent (`files.library`), newest first, a day at a time. Filters on top: who shared it,
  * which bots, when, photos or clips, and a search through names and captions. Each day opens on a big tile, then a
  * grid of square ones; a picture opens the gallery (every picture on the page, ← → between them), a clip opens in its
@@ -11,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Bot, LibraryItem } from '@appubot/protocol';
 import { getLocale } from '@appubot/chat-core';
-import { Album, MessageCircle, Play, Search, User, X } from '../../components/ui/icons';
+import { Album, FileText, MessageCircle, Music, Play, Search, User, X } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Spinner, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { openThread } from '../../lib/actions';
@@ -23,7 +24,11 @@ import { galleryProps, openGalleryAt } from '../chat/imageGallery';
 import { useFileSrc } from '../cloud/remoteFiles';
 
 type From = 'all' | 'you' | 'bot';
-type Kind = 'all' | 'image' | 'video';
+type Kind = 'all' | 'image' | 'video' | 'audio' | 'file';
+
+/** what kind of file it is, for the filter and its tile */
+const kindOf = (mime: string): Exclude<Kind, 'all'> => (mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'file');
+const sizeText = (n: number): string => (n < 1024 ? `${n} B` : n < 1024 ** 2 ? `${Math.round(n / 1024)} KB` : n < 1024 ** 3 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${(n / 1024 ** 3).toFixed(1)} GB`);
 type When = 'all' | 'today' | 'week' | 'month' | 'year';
 
 const PAGE = 120;
@@ -62,7 +67,7 @@ function useLibrary(): { items: LibraryItem[] | null; failed: boolean; outdated:
   const latest = useStore((s) => s.files[0]?.id);
   const conn = useStore((s) => s.conn);
   const load = () => {
-    rpc('files.library', { limit: 2000 }).then((list) => { setItems(list); setFailed(false); setOutdated(false); }, (e: unknown) => {
+    rpc('files.library', { limit: 2000, all: true }).then((list) => { setItems(list); setFailed(false); setOutdated(false); }, (e: unknown) => {
       const unknown = (e as { code?: string } | null)?.code === 'unknown_method' || /Unknown method/.test(String((e as Error)?.message ?? e));
       setOutdated(unknown);
       setFailed(!unknown);
@@ -98,7 +103,7 @@ export function LibraryView() {
     const q = query.trim().toLowerCase();
     return (items ?? []).filter((it) =>
       (from === 'all' || it.from === from)
-      && (kind === 'all' || it.mimeType.startsWith(kind))
+      && (kind === 'all' || kindOf(it.mimeType) === kind)
       && it.createdAt >= after
       && (!picked.size || (it.botId && picked.has(it.botId)))
       && (!q || it.name.toLowerCase().includes(q) || (it.caption ?? '').toLowerCase().includes(q)));
@@ -152,7 +157,7 @@ export function LibraryView() {
               {query ? <button type="button" aria-label={t('library.clearSearch')} onClick={() => setQuery('')} className="grid size-5 place-items-center rounded-full hover:bg-fg/10"><Icon icon={X} size={12} /></button> : null}
             </label>
             <Segments value={from} onChange={setFrom} items={[['all', t('library.from.all')], ['you', t('library.from.you')], ['bot', t('library.from.bots')]]} label={t('library.from.label')} />
-            <Segments value={kind} onChange={setKind} items={[['all', t('library.kind.all')], ['image', t('library.kind.photos')], ['video', t('library.kind.videos')]]} label={t('library.kind.label')} />
+            <Segments value={kind} onChange={setKind} items={[['all', t('library.kind.all')], ['image', t('library.kind.photos')], ['video', t('library.kind.videos')], ['audio', t('library.kind.audio')], ['file', t('library.kind.files')]]} label={t('library.kind.label')} />
             <Segments value={when} onChange={setWhen} items={[['all', t('library.when.all')], ['today', t('library.today')], ['week', t('library.when.week')], ['month', t('library.when.month')], ['year', t('library.when.year')]]} label={t('library.when.label')} />
             {filtering ? <button type="button" onClick={clear} className="ab-pop-up no-drag h-8 rounded-full px-3 text-ui font-medium text-muted hover:bg-surface-2 hover:text-fg">{t('library.clear')}</button> : null}
           </div>
@@ -200,7 +205,9 @@ export function LibraryView() {
                   <span className="text-note font-medium text-muted tabular-nums">{list.length}</span>
                 </h2>
                 <div className="grid grid-flow-dense grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2.5">
-                  {list.map((it, i) => <Tile key={it.id} item={it} bot={it.botId ? botsById.get(it.botId) : undefined} big={i === 0 && list.length >= 5} i={i} />)}
+                  {list.map((it, i) => (kindOf(it.mimeType) === 'image' || kindOf(it.mimeType) === 'video'
+                    ? <Tile key={it.id} item={it} bot={it.botId ? botsById.get(it.botId) : undefined} big={i === 0 && list.length >= 5 && kindOf(list[0]!.mimeType) === 'image'} i={i} />
+                    : <FileTile key={it.id} item={it} bot={it.botId ? botsById.get(it.botId) : undefined} i={i} />))}
                 </div>
               </section>
             ))
@@ -221,6 +228,43 @@ function Segments<T extends string>({ value, onChange, items, label }: { value: 
           <span className="relative">{text}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A document, a song, an archive…: its kind's icon, its name, size and who shared it; a click opens it in its app. */
+function FileTile({ item, bot, i }: { item: LibraryItem; bot: Bot | undefined; i: number }) {
+  const t = useT();
+  const kind = kindOf(item.mimeType);
+  const ext = (/\.([a-z0-9]{1,6})$/i.exec(item.name)?.[1] ?? '').toUpperCase();
+  const time = new Date(item.createdAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
+  return (
+    <div style={{ animationDelay: `${Math.min(i, 18) * 22}ms` }} className="ab-tile-in group/tile relative aspect-square overflow-hidden rounded-[16px] bg-surface-2">
+      <button
+        type="button"
+        onClick={() => openFile(item)}
+        aria-label={t('files.preview', { name: item.name })}
+        className="absolute inset-0 flex flex-col items-start justify-between p-3 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+      >
+        <span className="flex w-full items-center justify-between">
+          <span className="grid size-10 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--ab-accent)_16%,transparent)] text-accent transition-transform duration-300 group-hover/tile:scale-110">
+            <Icon icon={kind === 'audio' ? Music : FileText} size={20} />
+          </span>
+          {ext ? <span className="rounded-md bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-muted">{ext}</span> : null}
+        </span>
+        <span className="flex w-full min-w-0 flex-col gap-0.5">
+          <span className="line-clamp-2 text-ui font-medium break-words text-fg">{item.caption?.trim() || item.name}</span>
+          <span className="flex min-w-0 items-center gap-1.5 text-note text-muted">
+            {item.from === 'bot' && bot ? <BotAvatar bot={bot} size={16} still /> : <Icon icon={User} size={12} />}
+            <span className="truncate">{sizeText(item.size)} · {time}</span>
+          </span>
+        </span>
+      </button>
+      {item.threadId ? (
+        <button type="button" aria-label={t('library.openChat')} title={t('library.openChat')} onClick={() => void openThread(item.threadId!)} className="absolute end-2 bottom-2 grid size-7 place-items-center rounded-full bg-surface-3 text-fg-2 opacity-0 transition-opacity group-hover/tile:opacity-100 focus-visible:opacity-100">
+          <Icon icon={MessageCircle} size={14} />
+        </button>
+      ) : null}
     </div>
   );
 }

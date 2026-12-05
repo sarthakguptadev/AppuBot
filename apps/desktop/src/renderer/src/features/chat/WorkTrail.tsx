@@ -34,7 +34,6 @@ import { useStore } from '../../lib/store';
 import { DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
 import { ChatMarkdown } from './Markdown';
-import { PlanChecklist } from './Notices';
 import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import './workTrail.css';
 import { t, useT } from '../../lib/i18n';
@@ -467,7 +466,8 @@ function ItemView({ item, opts, active, lastIndex, initialThinking }: { item: Tr
       if (initialThinking) return <InitialThinking live={!opts.settled} />;
       return <ActivityGroup steps={item.steps} opts={opts} active={active} lastIndex={lastIndex} />;
     case 'note': return <NoteStep text={item.item.part.text} />;
-    case 'plan': return <div className="py-1"><PlanChecklist part={item.item.part} live={!opts.settled} /></div>;
+    // the to-do list sits above the composer (PlanDock)
+    case 'plan': return null;
   }
 }
 
