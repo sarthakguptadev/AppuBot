@@ -6,6 +6,9 @@
 // storage): a chat the person had in front of them never wakes the island, and one they open anywhere stops counting.
 // Every unread reply wakes it; a turn of two minutes or more shows as a long task done.
 //
+// It shows whether the main window is hidden, open or in front. Only the chat the person is reading (on screen in the
+// focused window, also shared through storage) is left out, asks included: they have it in front of them.
+//
 // Every screen has its own window, and they keep one another current over a channel of this origin: an ask answered on
 // one leaves them all at once, news looked at on one is seen on all, and a window that opens later takes what the
 // others count as old news.
@@ -14,8 +17,8 @@ import { botWorkMood, wantsTo } from '@appubot/chat-core';
 import type { Bot, Message, PermissionRequest } from '@appubot/protocol';
 import { loadConversation, usePendingAnswers } from '../../lib/actions';
 import { t } from '../../lib/i18n';
-import { useStore } from '../../lib/store';
-import { newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
+import { IN_FRONT_KEY, useStore } from '../../lib/store';
+import { besideChatInFront, newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
 
 /** the main window's unread marks (lib/store.ts) */
 const UNREAD_KEY = 'appubot:unread:v1';
@@ -79,6 +82,21 @@ function useMainUnread(): Record<string, unknown> {
   return marks;
 }
 
+function readInFront(): string | null {
+  try { return localStorage.getItem(IN_FRONT_KEY); } catch { return null; }
+}
+
+/** The chat the person is reading in the main window, kept current as it changes. */
+function useChatInFront(): string | null {
+  const [id, setId] = useState(readInFront);
+  useEffect(() => {
+    const on = (e: StorageEvent) => { if (e.key === IN_FRONT_KEY || e.key === null) setId(readInFront()); };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
+  }, []);
+  return id;
+}
+
 /** The question a thread's running reply is waiting on, if the person hasn't answered it yet. */
 function waitingQuestion(messages: readonly Message[], answered: Record<string, string>) {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -110,6 +128,8 @@ export function useGlance(seed?: GlanceSeed): Glance {
   const mainUnread = useMainUnread();
   // the browser preview has no main window: its own marks stand in
   const unread = MOCK ? ownUnread : mainUnread;
+  const mainInFront = useChatInFront();
+  const inFront = MOCK ? null : mainInFront;
   const answered = usePendingAnswers();
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   // marks from before this window opened are old news
@@ -210,8 +230,8 @@ export function useGlance(seed?: GlanceSeed): Glance {
       return { bot, botId: bot.id, name: bot.name, state, at: top?.at ?? lastAt, asks: mine.length, busy: !!running, fresh: freshBots.has(bot.id), lastAt };
     });
 
-    return { cells: rankCells(cells), wakes: rankWakes([...asks, ...news]), asks: rankWakes(asks) };
-  }, [bots, threads, pending, convo, unread, answered, dismissed, gone, seed]);
+    return { cells: rankCells(cells), wakes: besideChatInFront(rankWakes([...asks, ...news]), inFront), asks: besideChatInFront(rankWakes(asks), inFront) };
+  }, [bots, threads, pending, convo, unread, answered, dismissed, gone, seed, inFront]);
 
   const seen = useMemo(() => (keys: readonly string[]) => {
     const news = keys.filter((k) => k.startsWith('n:'));

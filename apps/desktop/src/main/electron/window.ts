@@ -48,6 +48,13 @@ export function browserMayOpen(url: string): boolean {
   return !ownerSecret || !url.includes(ownerSecret);
 }
 
+/** The main window going in or out of full screen (glance.ts: the bots at the top of the screen join its Space). */
+const fullScreenWatchers = new Set<(full: boolean) => void>();
+export function onMainFullScreen(fn: (full: boolean) => void): () => void {
+  fullScreenWatchers.add(fn);
+  return () => { fullScreenWatchers.delete(fn); };
+}
+
 /** Closing the window only hides it: the first time on Windows and Linux, a notification says AppuBot is still there. */
 let onHidden: (() => void) | null = null;
 export function onFirstHide(fn: () => void): void { onHidden = fn; }
@@ -134,6 +141,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     if (headless) { win.setOpacity(0); win.setIgnoreMouseEvents(true); win.showInactive(); }
     else if (!opts.hidden) { shownOnce.add(win); if (startMaximized) win.maximize(); win.show(); }
   });
+  win.on('enter-full-screen', () => { for (const fn of fullScreenWatchers) fn(true); });
+  win.on('leave-full-screen', () => { for (const fn of fullScreenWatchers) fn(false); });
   for (const change of ['resize', 'move', 'maximize', 'unmaximize'] as const) {
     win.on(change as 'resize', () => { if (win && shownOnce.has(win)) saveWindowStateSoon(win); });
   }

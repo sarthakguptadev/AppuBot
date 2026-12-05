@@ -23,6 +23,11 @@ export function rankWakes<W extends Wake>(wakes: readonly W[]): W[] {
   return [...wakes].sort((a, b) => REASONS.indexOf(a.reason) - REASONS.indexOf(b.reason) || b.at - a.at || a.botName.localeCompare(b.botName));
 }
 
+/** Leaves out what the chat the person is reading says (`chatInFront`): they have it in front of them already. */
+export function besideChatInFront<W extends { threadId: string }>(wakes: readonly W[], inFront: string | null): W[] {
+  return inFront ? wakes.filter((w) => w.threadId !== inFront) : [...wakes];
+}
+
 /** What a bot is doing, for its cell in the open panel, most urgent first. */
 export type BotState = 'question' | 'approval' | 'ask' | 'failed' | 'replying' | 'working' | 'thinking' | 'replied' | 'idle';
 const STATES: readonly BotState[] = ['question', 'approval', 'ask', 'failed', 'replying', 'working', 'thinking', 'replied', 'idle'];

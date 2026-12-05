@@ -85,6 +85,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         summary: 'Opens once after an update with a picture for the release and its biggest changes.',
         description: 'After an update, What’s new opens once with a picture made for the release, its biggest changes with an icon each, and buttons to step to earlier and later versions. Open it any time from Settings › What’s new.',
       },
+      {
+        id: 'notch-app-open',
+        icon: 'bell',
+        title: 'The notch shows with AppuBot open',
+        summary: 'Replies and questions come out of the notch while AppuBot is open, except for the chat you are reading.',
+        description: 'The bots at the top of the screen now come out while AppuBot is open too, also when its window is full screen on a Mac. Only the chat you are reading stays quiet there, since you can already see it.',
+      },
     ],
   },
   {
