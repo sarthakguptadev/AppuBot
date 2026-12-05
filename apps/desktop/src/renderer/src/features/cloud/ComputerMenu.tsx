@@ -66,7 +66,9 @@ function CloudMark({ team, size, warn }: { team?: string; size: number; warn?: b
  * of their own: Billing's plan cards, Personal), a check on the one on screen (no state beside it: only on hold or
  * suspended turns its cloud amber). No "Settings…" (the owner's call, 2026-11-24).
  */
-export function ComputerMenu({ inSettings = false }: {
+export function ComputerMenu({ inSettings = false, rail = false }: {
+  /** in the activity bar, at the window's left edge: the menu opens toward the window */
+  rail?: boolean;
   /**
    * Settings' own switcher (the head of its per-computer half): a full-width row with the whole name, the same
    * computers to pick from. Nothing where there is only this computer.
@@ -200,7 +202,7 @@ export function ComputerMenu({ inSettings = false }: {
   // a blue dot always on its top-right edge so it reads as a switch (the owner, 2026-11-27: "so able to look switch")
   return (
     <Menu
-      align="end"
+      align={rail ? 'start' : 'end'}
       className="min-w-[248px] whitespace-nowrap"
       anchorClassName="flex shrink-0"
       items={items}

@@ -45,7 +45,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('bots.look.of', { name: bot.name })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
           <CharacterPicker
-            value={{ shape: bot.shape, characterId: bot.characterId ?? '', color: bot.color }}
+            value={{ shape: bot.shape, characterId: bot.characterId ?? '', color: bot.color, dot: bot.dot ?? '' }}
             onChange={pick}
             providerId={bot.providerId}
             modelId={bot.modelId}

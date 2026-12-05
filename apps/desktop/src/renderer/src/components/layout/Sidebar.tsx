@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
+import { Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
 import { useTodayItems } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -13,7 +13,6 @@ import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
-import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
 import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { emailSupport, openSupport } from '../../features/support/support';
@@ -322,19 +321,6 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
-/** Opens the Marketplace's Apps page: a round button at the foot's right, its name in its tooltip. */
-function ConnectApps() {
-  const t = useT();
-  const open = useStore((s) => s.mainPage === 'marketplace');
-  return (
-    <Tooltip label={t('nav.connectApps')} side="top">
-      <button type="button" aria-label={t('nav.connectApps')} onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
-        <Icon icon={AppsAdd} size={16} />
-      </button>
-    </Tooltip>
-  );
-}
-
 /**
  * Who is using AppuBot, at the foot's left: their picture (or initials) and name, signed in; else the Settings gear and
  * its word. Only a lost connection puts a dot on it. It opens the account menu, in three groups: the plan (Upgrade plan,
@@ -344,8 +330,12 @@ function ConnectApps() {
  * this hover bro on name"). The name is grey at rest and turns white under the pointer and while the menu is open.
  * The picture is the round buttons' size with their edge, centred on their line, so the foot reads as one row of circles.
  */
-function AccountButton({ down }: { down: boolean }) {
+export function AccountButton({ compact }: { compact?: boolean }) {
   const t = useT();
+  const conn = useStore((s) => s.conn);
+  // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the dot shows only once
+  // the connection has been down a while, or at once for a refusal that waiting can't fix
+  const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported !== false);
   const email = view?.signedIn ? view.account?.email : undefined;
@@ -373,16 +363,19 @@ function AccountButton({ down }: { down: boolean }) {
   return (
     <Menu
       align="start"
-      anchorClassName="min-w-0 flex-1"
+      anchorClassName={compact ? 'flex shrink-0' : 'min-w-0 flex-1'}
       className="mb-1 min-w-[248px]"
       items={items}
       trigger={(p) => (
-        <Tooltip label={down ? t('common.reconnecting') : null} side="top">
+        <Tooltip label={down ? t('common.reconnecting') : compact ? (name ?? t('common.settings')) : null} side={compact ? 'right' : 'top'}>
           <button
             {...p}
             type="button"
             aria-label={name ? `${name}, ${t('common.settings')}` : t('common.settings')}
-            className="ab-press ab-pill squircle no-drag flex h-[43px] w-full min-w-0 items-center gap-2.5 rounded-row px-1 text-start text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+            className={cn(
+              'ab-press ab-pill squircle no-drag flex items-center text-start text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
+              compact ? 'size-10 justify-center rounded-full' : 'h-[43px] w-full min-w-0 gap-2.5 rounded-row px-1',
+            )}
           >
             <span className="relative grid size-[35px] shrink-0 place-items-center">
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
@@ -390,7 +383,7 @@ function AccountButton({ down }: { down: boolean }) {
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
               {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>
-            <span className="min-w-0 truncate text-copy font-medium">{name ?? t('common.settings')}</span>
+            {compact ? null : <span className="min-w-0 truncate text-copy font-medium">{name ?? t('common.settings')}</span>}
           </button>
         </Tooltip>
       )}
@@ -589,14 +582,6 @@ function BotRail({ rows, groups }: { rows: ReturnType<typeof buildRoster>; group
           ))}
         </ul>
       </nav>
-      <div className="flex shrink-0 flex-col items-center gap-2 pt-1 pb-2">
-        <ComputerMenu />
-        <Tooltip label={t('common.settings')}>
-          <button type="button" aria-label={t('common.settings')} onClick={() => ui.openSettings()} className={cn(STRIP_BUTTON, RAISED)}>
-            <Icon icon={Settings} size={16} />
-          </button>
-        </Tooltip>
-      </div>
     </>
   );
 }
@@ -639,10 +624,6 @@ export function Sidebar() {
   }, []);
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
-  const conn = useStore((s) => s.conn);
-  // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the account's dot shows
-  // only once the connection has been down a while, or at once for a refusal that waiting can't fix
-  const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   /** bots whose threads are listed under them, kept across restarts */
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadOpenBots);
   const setOpen = (id: string, open: boolean) => setExpanded((prev) => {
@@ -765,12 +746,8 @@ export function Sidebar() {
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
-        {/* the foot: who you are (Settings and Account in its menu) at the left; the computer picker and Connect apps at the right */}
-        <div className="flex shrink-0 items-center gap-2 px-2 pt-1 pb-2">
-          <AccountButton down={down} />
-          <ComputerMenu />
-          <ConnectApps />
-        </div>
+        {/* who you are and the computer picker live at the foot of the activity bar (ActivityBar) */}
+        <div className="h-2 shrink-0" />
       </>
 
       <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />

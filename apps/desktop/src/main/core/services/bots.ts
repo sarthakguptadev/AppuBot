@@ -408,6 +408,7 @@ export class BotsService {
     });
     // a character from the library, or none
     if (!bot.characterId || !this.ctx.s.characters?.get(bot.characterId)) delete bot.characterId;
+    if (!bot.dot) delete bot.dot;
     this.scaffold(bot, true);
     this.ctx.store.bots.update((l) => [...l, bot]);
     this.ctx.bus.emit('bot.updated', bot);
@@ -430,6 +431,8 @@ export class BotsService {
     // a character from the library ('' takes it off: the bot wears its shape again)
     if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', t('main.bots.characterGone'));
     if (!next.characterId) delete next.characterId;
+    // its look from parts ('' takes it off)
+    if (!next.dot) delete next.dot;
     // its own voice ('' takes it off: Settings › Voice's reads)
     if (!next.voice) delete next.voice;
     // an empty model is the agent's own default; another agent doesn't have the old one's model

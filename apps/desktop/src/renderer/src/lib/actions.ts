@@ -389,7 +389,7 @@ export async function createBot(params: MethodParams<'bots.create'>): Promise<Bo
 export async function updateBot(bot: { id: string; name: string }, patch: MethodParams<'bots.update'>['patch'], opts: { errorTitle?: string } = {}): Promise<Bot | undefined> {
   const fields = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as Record<string, unknown>;
   // `''` clears these on the computer (protocol `patchOf`): the bot has none until it says otherwise
-  for (const k of ['characterId', 'modelId', 'modeId']) if (fields[k] === '') fields[k] = undefined;
+  for (const k of ['characterId', 'modelId', 'modeId', 'dot']) if (fields[k] === '') fields[k] = undefined;
   return optimistic(
     [{ kind: 'patch', coll: 'bots', id: bot.id, fields }],
     () => whenUp(() => rpc('bots.update', { id: bot.id, patch })),

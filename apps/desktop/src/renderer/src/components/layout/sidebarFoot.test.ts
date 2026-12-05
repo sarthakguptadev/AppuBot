@@ -1,7 +1,7 @@
 /**
- * The sidebar's foot (2026-11-27): who is signed in at the left, their picture and name, with Settings
- * and Account in its menu; the computer picker and a round Connect apps button at the right. The top strip keeps only
- * Today, search and +.
+ * The foot (2026-12-05: from the sidebar's foot to the activity bar's): the computer picker, and who is signed in, their
+ * picture with Settings and Account in its menu. No Connect apps button any more (the Marketplace's icon opens it). The
+ * sidebar's top strip keeps only fold, Today, search and +.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -20,22 +20,24 @@ describe('sidebar foot', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
   const { mockCloudView } = await import('../../dev/mockCloud');
   const { Sidebar } = await import('./Sidebar');
+  const { ActivityBar } = await import('./ActivityBar');
   const render = () => renderToStaticMarkup(createElement(Sidebar));
+  const bar = () => renderToStaticMarkup(createElement(ActivityBar));
 
-  it('shows the signed-in person, a round Connect apps button and no gear of its own', () => {
+  it('shows the signed-in person and the computer in the activity bar, and no Connect apps button anywhere', () => {
     const view = mockCloudView('running');
     Object.assign(cloudState, { view, supported: true });
-    const html = render();
+    const html = bar();
     const who = view.account?.name ?? view.account?.email;
     expect(who).toBeTruthy();
     expect(html).toContain(`aria-label="${who}, Settings"`);
-    expect(html).toContain('aria-label="Connect apps"');
-    expect(html).not.toMatch(/<span class="truncate">Connect apps<\/span>/);
+    expect(html).toContain('aria-label="Computer:');
+    expect(html + render()).not.toContain('aria-label="Connect apps"');
   });
 
   it('says Settings where nobody is signed in', () => {
     Object.assign(cloudState, { view: mockCloudView('signed-out'), supported: true });
-    expect(render()).toContain('aria-label="Settings"');
+    expect(bar()).toContain('aria-label="Settings"');
   });
 
   it('keeps only fold, Today, search and + in the top strip', () => {

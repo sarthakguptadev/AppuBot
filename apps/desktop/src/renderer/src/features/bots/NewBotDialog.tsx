@@ -13,7 +13,7 @@
  * Everything else about it is changed afterwards in its side panel.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, BOT_TITLE_MAX, botShapesOf } from '@appubot/protocol';
+import { BOT_COLORS, BOT_TITLE_MAX, botShapesOf, type DotLook } from '@appubot/protocol';
 import { randomBotName } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
@@ -24,6 +24,7 @@ import { GenerateTab, ImageTab, LOOK_TABS, type LookTab } from './CharacterPicke
 import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
 import { useT } from '../../lib/i18n';
 import { LookTile } from './LookTile';
+import { DOT_FALLBACK, DotsEditor } from './DotsEditor';
 
 const botNames = () => getState().bots.map((b) => b.name);
 
@@ -40,6 +41,8 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [look, setLook] = useState(() => randomLook(botShapesOf(getState().system)));
   // a character worn instead of the shape (an image or a generated one); '' is the shape
   const [characterId, setCharacterId] = useState('');
+  // a dot worn over both (the Dots tab), or none
+  const [dot, setDot] = useState<DotLook | null>(null);
   const [tab, setTab] = useState<LookTab>('bot');
   const characters = useStore((s) => s.characters);
   const charactersOn = useStore((s) => s.charactersSupported);
@@ -54,16 +57,24 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     setTitle('');
     setLook(randomLook(botShapesOf(getState().system)));
     setCharacterId('');
+    setDot(null);
     setTab('bot');
     setCheer(undefined);
   }, [open]);
 
   const picked = (patch: Partial<typeof look>) => {
     setLook((l) => ({ ...l, ...patch }));
-    if (patch.shape) setCharacterId('');
+    if (patch.shape) { setCharacterId(''); setDot(null); }
     setCheer((n) => (n ?? 0) + 1);
   };
-  const wear = (id: string) => { setCharacterId(id); setTab('bot'); setCheer((n) => (n ?? 0) + 1); };
+  const wear = (id: string) => { setCharacterId(id); setDot(null); setTab('bot'); setCheer((n) => (n ?? 0) + 1); };
+  const wearDot = (d: DotLook) => {
+    setDot(d);
+    setCharacterId('');
+    // the nearest shape too, for the apps that draw no dots
+    const near = DOT_FALLBACK[d.shape];
+    if (shapes.includes(near)) setLook((l) => ({ ...l, shape: near }));
+  };
 
   const reroll = () => {
     setName((n) => randomBotName(botNames(), n));
@@ -82,7 +93,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     // a name emptied by hand is "New Bot", and the bot asks what to call it in its first chat
     // shows at once (lib/actions.ts takes it back with an error if the computer refuses); the bot greets and sets itself up
     const titled = title.replace(/\s+/g, ' ').trim();
-    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(titled ? { title: titled } : {}), greet: true });
+    void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), ...(dot ? { dot } : {}), ...(titled ? { title: titled } : {}), greet: true });
     onClose();
   };
 
@@ -102,7 +113,8 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     >
         <form onSubmit={create} className="flex flex-col items-center pb-1">
           <div className="flex h-[112px] shrink-0 items-center justify-center">
-            {worn ? <BotAvatar figure={worn} color={look.color} size={96} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} size={96} cheerKey={cheer} />}
+            {dot ? <BotAvatar dot={dot} color={look.color} size={96} cheerKey={cheer} />
+              : worn ? <BotAvatar figure={worn} color={look.color} size={96} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} size={96} cheerKey={cheer} />}
           </div>
 
           {/* the name sits under the bot like a caption, a random one to start; the dice picks another */}
@@ -142,22 +154,24 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
             style={{ width: `${Math.min(Math.max(title.length, t('bots.title.placeholder').length) + 4, 34)}ch` }}
           />
 
-          {charactersOn ? <div className="mt-4"><PanelTabs<LookTab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
+          <div className="mt-4"><PanelTabs<LookTab> items={LOOK_TABS(charactersOn)} value={tab} onChange={setTab} /></div>
           {/* one height for the three tabs, so the dialog never changes size between them (the shapes scroll inside it
               once saved characters add rows) */}
           {/* 4px inside the scroller each way, so a field's focus ring or a tile's outline is never cut at its edge */}
-          <div className="-mx-1 mt-2 h-[196px] w-[calc(100%+8px)] shrink-0 overflow-y-auto p-1">
-          {tab === 'generate' && charactersOn ? (
+          <div className={cn('-mx-1 mt-2 w-[calc(100%+8px)] shrink-0 overflow-y-auto p-1', tab === 'dots' ? 'h-[340px]' : 'h-[196px]')}>
+          {tab === 'dots' ? (
+            <div className="w-full px-1"><DotsEditor value={dot} color={look.color} onChange={wearDot} wide /></div>
+          ) : tab === 'generate' && charactersOn ? (
             <div className="w-full"><GenerateTab color={look.color} providerId={settings?.defaultProviderId ?? 'claude-code'} modelId={settings?.defaultModelId || undefined} open={open} onPicked={wear} /></div>
           ) : tab === 'image' && charactersOn ? (
             <div className="w-full"><ImageTab onPicked={wear} /></div>
           ) : (
             <div role="radiogroup" aria-label={t('bots.look.shape')} className="mx-auto grid w-max grid-cols-6 gap-x-1.5 gap-y-1">
               {shapes.map((s) => (
-                <LookTile key={s} figure={s} color={look.color} size={32} label={shapeLabel(s)} selected={!characterId && s === look.shape} onClick={() => picked({ shape: s })} />
+                <LookTile key={s} figure={s} color={look.color} size={32} label={shapeLabel(s)} selected={!characterId && !dot && s === look.shape} onClick={() => picked({ shape: s })} />
               ))}
               {charactersOn ? characters.map((c) => (
-                <LookTile key={c.id} figure={c} color={look.color} size={32} label={c.name} selected={c.id === characterId} onClick={() => wear(c.id)} />
+                <LookTile key={c.id} figure={c} color={look.color} size={32} label={c.name} selected={!dot && c.id === characterId} onClick={() => wear(c.id)} />
               )) : null}
             </div>
           )}

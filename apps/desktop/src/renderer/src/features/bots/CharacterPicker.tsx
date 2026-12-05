@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from 'react';
 import { IMAGE_SOURCE_MAX, isHeic } from '@appubot/chat-core';
-import { BOT_COLORS, BotShape, botShapesOf, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
+import { BOT_COLORS, BotShape, botShapesOf, type DotLook, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PHOTO_PX, CHARACTER_PROMPT_MAX, newId, type Character, type CharacterDraft } from '@appubot/protocol';
 import { AlertTriangle, Image, Pencil, Sparkles, X } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
 import { BotAvatar, Button, Icon, Input, SETTINGS_CARD, Spinner, cn } from '../../components/ui';
@@ -18,14 +18,17 @@ import { setState, useStore } from '../../lib/store';
 import { Slider } from '../settings/Slider';
 import { shapeLabel } from './botForm';
 import { LookTile } from './LookTile';
+import { DOT_FALLBACK, DotsEditor } from './DotsEditor';
 import { t, tn, useT } from '../../lib/i18n';
 
 
-export interface Look { shape: BotShape; characterId: string; color: string }
-export type LookTab = 'bot' | 'generate' | 'image';
+/** a look: its shape, or a character worn over it, or a dot worn over both (`''`: none) */
+export interface Look { shape: BotShape; characterId: string; color: string; dot?: DotLook | '' }
+export type LookTab = 'bot' | 'dots' | 'generate' | 'image';
 type Tab = LookTab;
 /** the look pickers' switcher (New bot, the side panel's avatar): the side panel's own tabs */
-export const LOOK_TABS = (): { id: LookTab; label: string }[] => [{ id: 'bot', label: t('bots.look.tab.shapes') }, { id: 'generate', label: t('bots.look.tab.generate') }, { id: 'image', label: t('bots.look.tab.image') }];
+export const LOOK_TABS = (characters = true): { id: LookTab; label: string }[] => [{ id: 'bot', label: t('bots.look.tab.shapes') }, { id: 'dots', label: t('bots.look.tab.dots') }, ...(characters ? LOOK_TABS_CHARACTERS() : [])];
+const LOOK_TABS_CHARACTERS = (): { id: LookTab; label: string }[] => [{ id: 'generate', label: t('bots.look.tab.generate') }, { id: 'image', label: t('bots.look.tab.image') }];
 
 /** How long Generate may take on the computer (its own limit is 90 s), with room for the trip. */
 const GENERATE_WAIT_MS = 110_000;
@@ -52,28 +55,36 @@ export function CharacterPicker({ value, onChange, providerId, modelId, botId, o
   const t = useT();
   const characters = useStore((s) => s.characters);
   const supported = useStore((s) => s.charactersSupported);
-  const [tab, setTab] = useState<Tab>('bot');
+  const [tab, setTab] = useState<Tab>(value.dot ? 'dots' : 'bot');
+  const listedShapes = useStore((s) => s.system?.botShapes);
   const worn = value.characterId ? characters.find((c) => c.id === value.characterId) : undefined;
 
-  useEffect(() => { if (open) setTab('bot'); }, [open]);
+  useEffect(() => { if (open) setTab(value.dot ? 'dots' : 'bot'); }, [open]);
+  /** wear a dot: over any character, with the nearest shape the computer takes for the apps that draw no dots */
+  const wearDot = (dot: DotLook) => {
+    const near = DOT_FALLBACK[dot.shape];
+    onChange({ dot, characterId: '', ...(botShapesOf({ botShapes: listedShapes }).includes(near) ? { shape: near } : {}) });
+  };
   // the character it wore was deleted (here or on another device): back to its shape
   useEffect(() => {
     if (value.characterId && supported && !worn) onChange({ characterId: '' });
   }, [value.characterId, worn, supported]);
-  useEffect(() => { if (!supported) setTab('bot'); }, [supported]);
+  useEffect(() => { if (!supported) setTab((x) => (x === 'dots' ? x : 'bot')); }, [supported]);
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      {supported ? <div className="self-start"><PanelTabs<Tab> items={LOOK_TABS()} value={tab} onChange={setTab} /></div> : null}
+      <div className="self-start"><PanelTabs<Tab> items={LOOK_TABS(supported)} value={tab} onChange={setTab} /></div>
 
-      {/* one height for the three tabs, so the popover never changes size between them */}
-      <div className={cn(supported && '-m-1 h-[184px] overflow-y-auto p-1')}>
-      {tab === 'bot' || !supported ? (
+      {/* one height for Shapes, Generate and Image, so the popover keeps its size between them; Dots has more to set */}
+      <div className={cn('-m-1 overflow-y-auto p-1', tab === 'dots' ? 'h-[360px]' : 'h-[184px]')}>
+      {tab === 'dots' ? (
+        <DotsEditor value={value.dot || null} color={value.color} onChange={wearDot} />
+      ) : tab === 'bot' || !supported ? (
         <BotTab value={value} characters={supported ? characters : []} supported={supported} onChange={onChange} />
       ) : tab === 'generate' ? (
-        <GenerateTab color={value.color} providerId={providerId} modelId={modelId} botId={botId} open={open} onPicked={(id) => { onChange({ characterId: id }); setTab('bot'); }} />
+        <GenerateTab color={value.color} providerId={providerId} modelId={modelId} botId={botId} open={open} onPicked={(id) => { onChange({ characterId: id, dot: '' }); setTab('bot'); }} />
       ) : (
-        <ImageTab onPicked={(id) => { onChange({ characterId: id }); setTab('bot'); }} />
+        <ImageTab onPicked={(id) => { onChange({ characterId: id, dot: '' }); setTab('bot'); }} />
       )}
       </div>
 
@@ -116,14 +127,14 @@ function BotTab({ value, characters, supported, onChange }: {
       <div className="grid grid-cols-7 items-center gap-1" role="radiogroup" aria-label={t('bots.look.look')}>
         {shapes.map((s) => (
           <LookTile key={s} figure={s} color={value.color} size={30} label={shapeLabel(s)}
-            selected={!value.characterId && s === value.shape} onClick={() => onChange({ shape: s, characterId: '' })} />
+            selected={!value.characterId && !value.dot && s === value.shape} onClick={() => onChange({ shape: s, characterId: '', dot: '' })} />
         ))}
         {characters.map((c) => {
           const on = value.characterId === c.id;
           return (
             <span key={c.id} className="group/ch relative inline-flex">
               <LookTile figure={c} color={value.color} size={30} label={c.name} title={t('bots.char.tileTitle', { name: c.name })}
-                selected={on || managing === c.id} onClick={() => onChange({ characterId: c.id })}
+                selected={(on && !value.dot) || managing === c.id} onClick={() => onChange({ characterId: c.id, dot: '' })}
                 onContextMenu={(e) => { e.preventDefault(); setManaging(c.id); }} />
               <button type="button" aria-label={t('bots.char.manage', { name: c.name })} onClick={() => setManaging(c.id)}
                 className="absolute -top-1 -end-1 hidden size-[18px] items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_12%,var(--ab-surface))] text-muted shadow-[0_0_0_.5px_var(--ab-hairline),0_1px_3px_rgba(0,0,0,.15)] hover:text-fg group-hover/ch:flex">

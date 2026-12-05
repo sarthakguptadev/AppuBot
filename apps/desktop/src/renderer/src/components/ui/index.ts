@@ -9,6 +9,7 @@ export { Badge, StatusDot, type BadgeTone } from './Badge';
 export { TitleTag, TITLE_TAG } from './TitleTag';
 export { Kbd } from './Kbd';
 export { BotAvatar, type BotPresence } from './BotAvatar';
+export { DotAvatar, dotFace } from './dots/DotAvatar';
 export { Logo, LogoMark } from './Logo';
 export { Dialog, isDialogOpen, useDialogOpen, useModalPresence, MODAL_BACKDROP, MODAL_SURFACE, type DialogProps } from './Dialog';
 export {

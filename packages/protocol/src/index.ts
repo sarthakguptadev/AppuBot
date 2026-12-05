@@ -10,6 +10,7 @@ export * from './claudeModels';
 export * from './usage';
 export * from './limits';
 export * from './characters';
+export * from './dots';
 export * from './push';
 export * from './endpoints';
 export * from './vault';

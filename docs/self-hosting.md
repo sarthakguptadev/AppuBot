@@ -49,6 +49,8 @@ pnpm server:pair
 | `APPUBOT_BOTS_ROOT` | The bots' workspaces (default `~/AppuBot`). |
 | `APPUBOT_NAME` | The name the apps show (default the host name). |
 | `APPUBOT_DEBUG=1` | Debug lines in the log (`<data dir>/logs`). |
+| `APPUBOT_AUTO_UPDATE=0` | Don't update itself (see below). |
+| `APPUBOT_UPDATE_EVERY_MIN` | How often it looks for updates, in minutes (default 30). |
 
 ### Keep it running (systemd)
 
@@ -63,7 +65,8 @@ User=appubot
 WorkingDirectory=/home/appubot/AppuBot
 Environment=APPUBOT_PUBLIC_HOSTS=203.0.113.9
 ExecStart=/usr/bin/env pnpm server
-Restart=on-failure
+Restart=always
+RestartSec=3
 
 [Install]
 WantedBy=multi-user.target
@@ -72,6 +75,18 @@ WantedBy=multi-user.target
 ```bash
 sudo systemctl enable --now appubot
 journalctl -u appubot -f      # the pairing link is in the log
+```
+
+### Automatic updates
+
+Run from a git checkout, the server follows its branch by itself: every 30 minutes it fetches, and when there are new
+commits it waits until no bot is at work, pulls them (fast-forward only), runs `pnpm install` and builds the MCP
+bridge, then exits with code 75 so systemd starts the new version (`Restart=always` or `on-failure` above). If
+installing fails it goes back to the version it was running. It leaves a checkout alone that has local changes or
+commits of its own (it says so in the log), and does nothing with `APPUBOT_AUTO_UPDATE=0`.
+
+```bash
+journalctl -u appubot | grep auto-update   # what it did
 ```
 
 ## 2. Pair your app

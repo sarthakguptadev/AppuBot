@@ -19,7 +19,8 @@
  * surface behind it (BADGE below).
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import type { Bot, BotShape, Character } from '@appubot/protocol';
+import type { Bot, BotShape, Character, DotLook, DotState } from '@appubot/protocol';
+import { DotAvatar } from './dots/DotAvatar';
 import {
   BOT_BLINK_MS, BOT_GLANCE_BEATS, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker,
   characterKey, chiefBadgeSvg, motionSeed, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood,
@@ -227,8 +228,97 @@ export type BotPresence = 'working' | 'needs-you' | null;
 /** A picture character (a photo the user cropped): drawn round, no face. */
 const photoOf = (f: BotFigure): string | undefined => (typeof f === 'object' && (f as Partial<Character>).photo ? (f as Character).id : undefined);
 
-export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, className }: {
-  bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { chief?: boolean }) | null;
+/** How long without a message before a bot wearing a dot falls asleep. */
+export const DOT_SLEEP_AFTER_MS = 3 * 60 * 60 * 1000;
+
+/** The act a dot plays for an avatar's mood (and, resting, its chats: asleep after a long quiet, upset by an error). */
+export function dotStateOf(mood: BotMood, quiet: { asleep: boolean; error: boolean }): DotState {
+  switch (mood) {
+    case 'happy': return 'success';
+    case 'listening': return 'listening';
+    case 'thinking': case 'working': case 'tool': return 'thinking';
+    case 'typing': return 'writing';
+    case 'needs-you': return 'alert';
+    default: return quiet.error ? 'error' : quiet.asleep ? 'asleep' : 'idle';
+  }
+}
+
+/** A bot's chats, for its dot at rest: its last message long ago, or its last chat ended in an error. */
+function useQuiet(botId: string | undefined, on: boolean): { asleep: boolean; error: boolean } {
+  const key = useStore((s) => {
+    if (!on || !botId) return '';
+    let last = 0;
+    let error = false;
+    for (const th of s.threads) {
+      if (th.botId !== botId) continue;
+      if (th.updatedAt > last) { last = th.updatedAt; error = th.status === 'error'; }
+    }
+    return `${last}|${error ? 1 : 0}`;
+  });
+  // the clock moves on without the store: look again every few minutes
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) return;
+    const id = window.setInterval(() => setNow(Date.now()), 5 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [on]);
+  const [last, err] = key.split('|');
+  const at = Number(last) || 0;
+  return { asleep: !!at && now - at > DOT_SLEEP_AFTER_MS, error: err === '1' };
+}
+
+/**
+ * The avatar of a bot that wears a dot (Bot.dot): DotAvatar acting out its mood, with the same presence dot and
+ * chief badge as the others. Work ending cheers (success) for a while, as the blobs do.
+ */
+function DotBotAvatar({ bot, dot, color, size, presence, mood, still, cheer, cheerKey, badge: badgeProp, className }: {
+  bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { id?: string; chief?: boolean }) | null;
+  dot: DotLook; color: string; size: number; presence?: BotPresence; mood?: BotMood; still?: boolean; cheer: boolean; cheerKey?: number; badge?: boolean; className?: string;
+}) {
+  const uid = useId();
+  const { shown } = useShownMood(mood ?? botMood(presence), cheer && !still, cheerKey);
+  const quiet = useQuiet(bot?.id, dot.moves !== 'calm' && shown === 'rest');
+  const state = dot.moves === 'calm' && shown === 'rest' ? 'idle' : dotStateOf(shown, quiet);
+  const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
+  const dotPx = Math.max(7, Math.round(size * 0.24));
+  return (
+    <span className={cn('ab-bot relative inline-block shrink-0 select-none', className)} data-mood={shown} style={{ width: size, height: size }}>
+      <DotAvatar look={dot} color={color} size={size} state={state} still={still} seed={bot?.id ?? uid} />
+      {badge ? (
+        <svg viewBox="0 0 100 100" overflow="visible" width={size} height={size} className="ab-bot-badge pointer-events-none absolute top-0 start-0" style={{ color: BADGE_RING }} aria-hidden dangerouslySetInnerHTML={{ __html: BADGE }} />
+      ) : null}
+      {presence ? (
+        <span
+          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention')}
+          style={{ width: dotPx, height: dotPx }}
+        />
+      ) : null}
+    </span>
+  );
+}
+
+type BotAvatarProps = Parameters<typeof BlobAvatar>[0] & {
+  /** a dot to draw (the look pickers' previews); '' or null draws the figure, the shape or the bot's own look */
+  dot?: DotLook | '' | null;
+};
+
+/** A bot's avatar: its dot where it wears one (or `dot` asks), else its character or shape (BlobAvatar). */
+export function BotAvatar(props: BotAvatarProps) {
+  const { dot: dotProp, ...rest } = props;
+  // the bot's own dot, unless the place draws a given shape or figure (the pickers' tiles)
+  const own = !rest.figure && !rest.shape && rest.bot && 'dot' in rest.bot ? (rest.bot as { dot?: DotLook | '' }).dot : undefined;
+  const dot = dotProp === undefined ? own : dotProp;
+  if (dot) {
+    return (
+      <DotBotAvatar bot={rest.bot} dot={dot} color={rest.color ?? rest.bot?.color ?? '#8E8E93'} size={rest.size ?? 32} presence={rest.presence}
+        mood={rest.mood} still={rest.still} cheer={rest.cheer ?? true} cheerKey={rest.cheerKey} badge={rest.badge} className={rest.className} />
+    );
+  }
+  return <BlobAvatar {...rest} />;
+}
+
+function BlobAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, className }: {
+  bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { id?: string; dot?: Bot['dot']; chief?: boolean }) | null;
   shape?: BotShape;
   /** what to draw, over the bot's own: a shape or a character (the look pickers' previews) */
   figure?: BotFigure;

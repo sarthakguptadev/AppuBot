@@ -16,6 +16,8 @@
  *                         server's key, which the pairing link carries. Unset: Tailscale and the local network only.
  *   APPUBOT_NAME          the name the apps show for it (default the host name)
  *   APPUBOT_DEBUG=1       debug lines in the log
+ *   APPUBOT_AUTO_UPDATE=0 don't update itself (by default, run from a git checkout, it follows its branch: autoUpdate.ts)
+ *   APPUBOT_UPDATE_EVERY_MIN  how often it looks for updates (default 30)
  *
  * The first device paired from a link printed here is its `owner`: with no window of its own, the server takes its
  * agents' keys, Vault secrets and settings from that device. Keep the link to yourself, it is good for 10 minutes and
@@ -29,6 +31,7 @@ import { createCore, type Core } from '../main/core/app';
 import type { CorePaths } from '../main/core/context';
 import { errMsg } from '../main/core/util';
 import { fileLogger } from '../main/electron/logger';
+import { UPDATE_EXIT_CODE, startAutoUpdate } from './autoUpdate';
 
 // this file's folder (`src/server`), from the script Node was given: the same under tsx and as a bundle
 const here = dirname(realpathSync(process.argv[1] ?? '.'));
@@ -126,17 +129,25 @@ async function main(): Promise<void> {
   process.on('SIGUSR2', () => { void printPairing(core); });
 
   let stopping = false;
-  const stop = (sig: string): void => {
+  const stop = (sig: string, code = 0): void => {
     if (stopping) return;
     stopping = true;
     log.info(`stopping (${sig})`);
     void Promise.race([core.stop(), new Promise((r) => setTimeout(r, 8000))]).finally(() => {
       try { if (readFileSync(pidFile, 'utf8').trim() === String(process.pid)) writeFileSync(pidFile, ''); } catch { /* fine */ }
-      process.exit(0);
+      process.exit(code);
     });
   };
   process.on('SIGINT', () => stop('SIGINT'));
   process.on('SIGTERM', () => stop('SIGTERM'));
+
+  // new commits on its branch: pulled and set up while no bot is at work, then a restart by the service manager
+  startAutoUpdate({
+    repoRoot,
+    log,
+    busy: () => core.ctx.store.threads.list().some((t) => core.ctx.s.chat.isBusy(t.id)),
+    restart: () => stop('update', UPDATE_EXIT_CODE),
+  });
 }
 
 if (process.argv[2] === 'pair') void pairCommand();

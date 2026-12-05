@@ -4,6 +4,8 @@
  * shared with the bots or by them), Planning (the routines on a calendar) and the Marketplace (Apps, more to come).
  * The page on screen has a pill behind its icon that slides from one to the next (motion's shared layout), and a bar
  * at the edge. The bots' list shows with Discussions only; the other pages take the whole window beside the bar.
+ * At its foot, the computer picker and the account (once the sidebar's foot, 2026-12-05; Connect apps went: the
+ * Marketplace's icon opens the same page).
  */
 import { motion } from 'motion/react';
 import { useT } from '../../lib/i18n';
@@ -11,6 +13,8 @@ import { IS_MAC } from '../../lib/platform';
 import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
 import { Icon, Tooltip, cn } from '../ui';
 import { Album, Calendar, Chats, Store, type LucideIcon } from '../ui/icons';
+import { ComputerMenu } from '../../features/cloud/ComputerMenu';
+import { AccountButton } from './Sidebar';
 
 export type ActivityPage = 'chats' | 'library' | 'planning' | 'marketplace';
 
@@ -80,6 +84,16 @@ export function ActivityBar() {
           </Tooltip>
         );
       })}
+      {/* at the foot: the computer on screen (its menu switches) and who you are (Settings, the account) */}
+      <motion.div
+        className="no-drag mt-auto flex flex-col items-center gap-2.5 pb-3"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.2, type: 'spring', stiffness: 380, damping: 30 }}
+      >
+        <ComputerMenu rail />
+        <AccountButton compact />
+      </motion.div>
     </nav>
   );
 }

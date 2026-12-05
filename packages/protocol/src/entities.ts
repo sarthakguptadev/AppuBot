@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ProviderOptionSelection } from './model/contracts';
+import { DotLookSchema } from './dots';
 import { BotVoiceSchema, CloudVoiceId, DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, HearWith, ReadWith, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 
 /**
@@ -268,6 +269,8 @@ export const BotSchema = z.object({
    * that is gone, draws `shape`. `''` in `bots.update` takes it off.
    */
   characterId: z.string().optional(),
+  /** a look built from parts (dots.ts) it wears over `characterId` and `shape`; `''` in `bots.update` takes it off */
+  dot: z.union([DotLookSchema, z.literal('')]).optional(),
   /** its own voice (a speech service's or this computer's); unset, Settings › Voice's reads. `''` in `bots.update` takes it off. */
   voice: z.union([BotVoiceSchema, z.literal('')]).optional(),
   /**
