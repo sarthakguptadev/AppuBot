@@ -302,6 +302,7 @@ export default {
   'main.liveCall.oldCodex': 'Codex को {min} पर अपडेट करें',
   'main.liveCall.signedOut': 'Codex में साइन इन करें',
   'main.liveCall.notIncluded': 'आपके ChatGPT प्लान में नहीं',
+  'main.liveCall.paidPlan': 'पेड ChatGPT प्लान चाहिए',
   'main.liveCall.limit': 'ChatGPT वॉइस की सीमा पूरी',
   'main.liveCall.failed': 'कॉल विफल: {error}',
   'main.liveCall.noAnswer': 'Codex ने जवाब नहीं दिया',

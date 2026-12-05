@@ -300,6 +300,7 @@ export default {
   'main.liveCall.oldCodex': 'Perbarui Codex ke {min}',
   'main.liveCall.signedOut': 'Masuk ke Codex',
   'main.liveCall.notIncluded': 'Tidak ada di paket ChatGPT Anda',
+  'main.liveCall.paidPlan': 'Perlu paket ChatGPT berbayar',
   'main.liveCall.limit': 'Batas suara ChatGPT tercapai',
   'main.liveCall.failed': 'Panggilan gagal: {error}',
   'main.liveCall.noAnswer': 'Codex tidak menjawab',

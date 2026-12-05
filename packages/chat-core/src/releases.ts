@@ -22,6 +22,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Every row in a card is the same height, buttons and pickers are one size and one style, empty lists are a quiet line, and the explanations above each card are gone. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',
       },
       {
+        id: 'today-feed',
+        title: 'Work from Today',
+        description: 'Today is now a feed of what your bots did, with a new icon. Answer questions, allow or reject, try a failed message again and reply to a bot right on the page, then mark things done. Up and down move between items, Enter opens one and E marks it done.',
+      },
+      {
         id: 'no-citation-marks',
         title: 'No more stray source marks in replies',
         description: 'Bots that search the web no longer leave marks like “citeturn0search0” in their replies, previews, notifications, copied text or messages on Telegram, Slack, Discord and WhatsApp. Chats you already have are cleaned too. A quote above the message box is a plain grey card.',

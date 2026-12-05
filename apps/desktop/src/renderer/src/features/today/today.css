@@ -1,0 +1,38 @@
+/* The Today page's cards (TodayView.tsx): the chat question card's fill and corners (index.css .gen-q), so an item
+   reads as the card it would be in the chat. A card focused from the keyboard takes the darker fill. */
+.today-card {
+  padding: 14px 16px 14px 14px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-content));
+  transition: background-color 120ms;
+}
+.dark .today-card { background: #1f1f1f; }
+.dark:has(#ab-palette) .today-card { background: var(--ab-tone-raised); }
+.today-card:focus-visible { background: color-mix(in srgb, var(--ab-fg) 8.5%, var(--ab-content)); }
+.dark .today-card:focus-visible { background: #262626; }
+.dark:has(#ab-palette) .today-card:focus-visible { background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-tone-raised)); }
+
+/* Open and Done take the time's place under the pointer or the keyboard */
+.today-actions { opacity: 0; pointer-events: none; transition: opacity 120ms; }
+.today-time { transition: opacity 120ms; }
+.today-card:hover .today-actions, .today-card:focus-within .today-actions { opacity: 1; pointer-events: auto; }
+.today-card:hover .today-time, .today-card:focus-within .today-time { opacity: 0; }
+.today-card[data-sent] .today-actions { display: none; }
+.today-card[data-sent] .today-time { opacity: 1; }
+
+/* icon-only buttons: circles, a light fill under the pointer and a darker one pressed */
+.today-icon {
+  display: grid; width: 26px; height: 26px; place-items: center; border-radius: 999px;
+  color: var(--ab-muted); outline: none; transition: background-color 120ms, color 120ms;
+}
+.today-icon:hover, .today-icon:focus-visible { background: color-mix(in srgb, var(--ab-fg) 7%, transparent); color: var(--ab-fg); }
+.today-icon:active { background: color-mix(in srgb, var(--ab-fg) 12%, transparent); }
+
+/* a long reply fades out at its foot until it is opened up */
+.today-clamp-fade { mask-image: linear-gradient(to bottom, #000 62%, transparent); }
+.today-clamp > :first-child { margin-top: 0; }
+.today-more { outline: none; transition: color 120ms; }
+.today-more:focus-visible { color: var(--ab-fg); }
+
+.today-field { min-height: 40px; }
+.today-group + .today-group { margin-top: 10px; }

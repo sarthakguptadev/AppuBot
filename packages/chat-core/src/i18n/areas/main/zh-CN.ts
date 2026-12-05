@@ -300,6 +300,7 @@ export default {
   'main.liveCall.oldCodex': '将 Codex 更新到 {min}',
   'main.liveCall.signedOut': '登录 Codex',
   'main.liveCall.notIncluded': '你的 ChatGPT 套餐不包含',
+  'main.liveCall.paidPlan': '需要付费的 ChatGPT 套餐',
   'main.liveCall.limit': '已达 ChatGPT 语音上限',
   'main.liveCall.failed': '通话失败：{error}',
   'main.liveCall.noAnswer': 'Codex 未应答',

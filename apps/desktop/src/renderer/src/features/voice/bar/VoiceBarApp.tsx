@@ -27,6 +27,7 @@ export function VoiceBarApp({ botId }: { botId: string }) {
   const needsYou = useStore((st) => st.pendingPermissions.some((p) => p.threadId === threadId));
   const status = useVoiceState((v) => v.phase);
   const voiceError = useVoiceState((v) => v.error);
+  const fallback = useVoiceState((v) => v.fallback);
   const download = useStore((st) => { const r = readiness(st.voice, st.settings); return r.state === 'downloading' ? r.progress : null; });
   const [ending, setEnding] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -90,7 +91,9 @@ export function VoiceBarApp({ botId }: { botId: string }) {
           ? { text: t('voice.call.gettingReady', { percent: percent(download) }), open: false }
           : status === 'offline'
             ? { text: t('common.reconnecting'), open: false }
-            : null;
+            : fallback
+              ? { text: fallback, open: false }
+              : null;
 
   return (
     <MotionConfig reducedMotion="user">

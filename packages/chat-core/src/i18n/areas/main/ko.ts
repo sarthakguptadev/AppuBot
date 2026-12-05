@@ -300,6 +300,7 @@ export default {
   'main.liveCall.oldCodex': 'Codex를 {min}(으)로 업데이트',
   'main.liveCall.signedOut': 'Codex에 로그인',
   'main.liveCall.notIncluded': 'ChatGPT 요금제에 포함되지 않음',
+  'main.liveCall.paidPlan': '유료 ChatGPT 요금제 필요',
   'main.liveCall.limit': 'ChatGPT 음성 한도 도달',
   'main.liveCall.failed': '통화 실패: {error}',
   'main.liveCall.noAnswer': 'Codex가 응답하지 않음',

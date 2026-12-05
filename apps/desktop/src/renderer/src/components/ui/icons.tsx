@@ -18,7 +18,7 @@ import {
   MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
   Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
   Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
-  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon,
+  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon, RssIcon, ArrowUpRight01Icon,
   TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
   ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, CircleArrowUp01Icon, CustomerSupportIcon,
   KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
@@ -109,6 +109,7 @@ export const ArrowLeft = createIcon(ArrowLeft02Icon, 'ArrowLeft', true);
 export const ArrowRight = createIcon(ArrowRight02Icon, 'ArrowRight', true);
 export const ArrowUp = createIcon(ArrowUp02Icon, 'ArrowUp');
 export const ArrowDown = createIcon(ArrowDown02Icon, 'ArrowDown');
+export const ArrowUpRight = createIcon(ArrowUpRight01Icon, 'ArrowUpRight', true);
 export const ExternalLink = createIcon(LinkSquare02Icon, 'ExternalLink');
 export const RefreshCw = createIcon(ReloadIcon, 'RefreshCw');
 export const Dice = createIcon(DiceFaces03Icon, 'Dice');
@@ -247,6 +248,7 @@ export const ScrollText = createIcon(ScrollTextIcon, 'ScrollText');
 
 /* ---------- appearance ---------- */
 export const Sun = createIcon(Sun03Icon, 'Sun');
+export const Rss = createIcon(RssIcon, 'Rss');
 export const Moon = createIcon(Moon02Icon, 'Moon');
 
 /**

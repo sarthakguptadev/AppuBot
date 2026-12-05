@@ -300,6 +300,7 @@ export default {
   'main.liveCall.oldCodex': 'Codex を {min} に更新',
   'main.liveCall.signedOut': 'Codex にサインイン',
   'main.liveCall.notIncluded': 'ChatGPT プランに含まれていません',
+  'main.liveCall.paidPlan': '有料の ChatGPT プランが必要です',
   'main.liveCall.limit': 'ChatGPT の音声上限に達しました',
   'main.liveCall.failed': '通話に失敗しました: {error}',
   'main.liveCall.noAnswer': 'Codex が応答しません',

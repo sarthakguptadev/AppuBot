@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import type { LiveCallEvent } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
-import { RpcError, silentLogger } from '../util';
-import { codexVersionOf, voicePrompt } from './liveCall';
+import { RpcError, silentLogger, type Logger } from '../util';
+import { codexVersionOf, friendly, httpStatusOf, planHasRealtime, voicePrompt } from './liveCall';
 
 /** A stand-in for `codex`: `--version`, and an app-server speaking just enough of the protocol, writing down what it was asked. */
 const FAKE = String.raw`
@@ -29,12 +29,12 @@ process.stdin.on('data', (d) => {
     const p = m.params || {};
     switch (m.method) {
       case 'initialize': send({ id: m.id, result: { userAgent: 'fake' } }); break;
-      case 'account/read': send({ id: m.id, result: process.env.FAKE_SIGNED_OUT ? { account: null, requiresOpenaiAuth: true } : { account: { type: 'chatgpt', email: 'a@b.c' }, requiresOpenaiAuth: true } }); break;
+      case 'account/read': send({ id: m.id, result: process.env.FAKE_SIGNED_OUT ? { account: null, requiresOpenaiAuth: true } : { account: { type: 'chatgpt', email: 'a@b.c', planType: process.env.FAKE_PLAN || 'plus' }, requiresOpenaiAuth: true } }); break;
       case 'thread/realtime/listVoices': send({ id: m.id, result: { voices: { v1: ['cove'], v2: ['alloy', 'marin'], v3: ['marin', 'juniper', 'Bad Voice'], defaultV1: 'cove', defaultV2: 'marin' } } }); break;
       case 'thread/start': send({ id: m.id, result: { thread: { id: 't1' } } }); break;
       case 'thread/realtime/start':
         send({ id: m.id, result: {} });
-        if (process.env.FAKE_REFUSE) { send({ method: 'thread/realtime/error', params: { threadId: 't1', message: 'unexpected status ' + process.env.FAKE_REFUSE + ' Unauthorized' } }); break; }
+        if (process.env.FAKE_REFUSE) { send({ method: 'thread/realtime/error', params: { threadId: 't1', message: process.env.FAKE_REFUSE === '404' ? 'unexpected status 404 Not Found: https://chatgpt.com/backend-api/codex/realtime/calls' : 'unexpected status ' + process.env.FAKE_REFUSE + ' Unauthorized' } }); break; }
         send({ method: 'thread/realtime/started', params: { threadId: 't1', realtimeSessionId: 's1', version: 'v3' } });
         send({ method: 'thread/realtime/sdp', params: { threadId: 'other', sdp: 'not ours' } });
         send({ method: 'thread/realtime/sdp', params: { threadId: 't1', sdp: 'answer to ' + p.transport.sdp } });
@@ -59,6 +59,8 @@ let root: string;
 let core: Core;
 let logFile: string;
 const events: LiveCallEvent[] = [];
+const warned: string[] = [];
+const log: Logger = { ...silentLogger, warn: (msg) => { warned.push(msg); } };
 
 async function boot(env: Record<string, string> = {}, command = process.execPath) {
   const dataDir = join(root, 'data');
@@ -74,7 +76,7 @@ async function boot(env: Record<string, string> = {}, command = process.execPath
     nativeNotify: () => undefined,
     version: '0.0.0-test',
     hostName: 'test-mac',
-    log: silentLogger,
+    log,
     validate: true,
     port: 0,
     quiet: true,
@@ -95,7 +97,7 @@ const until = async (fn: () => boolean, ms = 3000) => {
   while (!fn()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };
 
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'appubot-live-')); events.length = 0; });
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'appubot-live-')); events.length = 0; warned.length = 0; });
 afterEach(async () => { await core?.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); });
 
 describe('LiveCallService', () => {
@@ -162,6 +164,33 @@ describe('LiveCallService', () => {
     live = await boot({ FAKE_REFUSE: '401' });
     await expect(live.start({ botId: bot(), sdp: 'o' })).rejects.toThrow('Sign in to Codex');
     expect(events.filter((e) => e.kind !== 'error')).toEqual([]);
+  });
+
+  it('says a free ChatGPT plan has no live calls, and refuses its call before starting one', async () => {
+    const live = await boot({ FAKE_PLAN: 'free' });
+    expect(await live.status()).toEqual({ available: false, reason: 'Needs a paid ChatGPT plan', codexVersion: '0.174.0', voices: [] });
+    await expect(live.start({ botId: core.services.bots.list()[0]!.id, sdp: 'o' })).rejects.toThrow('Needs a paid ChatGPT plan');
+    expect(asked().some((l) => l.method === 'thread/realtime/start')).toBe(false);
+    expect(warned).toContain('live call: not started: Needs a paid ChatGPT plan');
+  });
+
+  it('says the plan has no live calls when OpenAI answers the start with a 404, and logs why', async () => {
+    const live = await boot({ FAKE_REFUSE: '404' });
+    await expect(live.start({ botId: core.services.bots.list()[0]!.id, sdp: 'o' })).rejects.toThrow('Needs a paid ChatGPT plan');
+    expect(warned).toEqual(['live call: not started (status 404): Needs a paid ChatGPT plan']);
+  });
+
+  it('reads plan refusals as the plan (a workspace that turned voice off as not on it), and finds their status', () => {
+    expect(planHasRealtime('free')).toBe(false);
+    for (const plan of ['plus', 'pro', 'team', undefined]) expect(planHasRealtime(plan)).toBe(true);
+    for (const m of ['unexpected status 404 Not Found: https://chatgpt.com/backend-api/codex/realtime/calls', '402 Payment Required'])
+      expect(friendly(m)).toBe('Needs a paid ChatGPT plan');
+    expect(friendly('unexpected status 403 Forbidden')).toBe('Not on your ChatGPT plan');
+    expect(friendly('unexpected status 401 Unauthorized')).toBe('Sign in to Codex');
+    expect(friendly('socket hang up')).toBe('Call failed: socket hang up');
+    expect(httpStatusOf('unexpected status 404 Not Found: https://chatgpt.com/x')).toBe(404);
+    expect(httpStatusOf('402 Payment Required')).toBe(402);
+    expect(httpStatusOf('socket hang up')).toBeUndefined();
   });
 
   it('ends the last call when a new one starts', async () => {

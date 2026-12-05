@@ -310,6 +310,7 @@ export default {
   'main.liveCall.oldCodex': 'حدّث Codex إلى {min}',
   'main.liveCall.signedOut': 'سجّل الدخول إلى Codex',
   'main.liveCall.notIncluded': 'غير متاح في خطة ChatGPT',
+  'main.liveCall.paidPlan': 'يتطلب خطة ChatGPT مدفوعة',
   'main.liveCall.limit': 'بلغت حد صوت ChatGPT',
   'main.liveCall.failed': 'فشلت المكالمة: {error}',
   'main.liveCall.noAnswer': 'لم يرد Codex',

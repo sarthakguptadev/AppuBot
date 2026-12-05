@@ -300,6 +300,7 @@ export default {
   'main.liveCall.oldCodex': 'Cập nhật Codex lên {min}',
   'main.liveCall.signedOut': 'Đăng nhập Codex',
   'main.liveCall.notIncluded': 'Không có trong gói ChatGPT của bạn',
+  'main.liveCall.paidPlan': 'Cần gói ChatGPT trả phí',
   'main.liveCall.limit': 'Đã hết giới hạn giọng nói ChatGPT',
   'main.liveCall.failed': 'Cuộc gọi thất bại: {error}',
   'main.liveCall.noAnswer': 'Codex không trả lời',

@@ -2,8 +2,8 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, User, UserPlus, Users } from '../ui/icons';
-import { useTodayItems } from '../../features/today/TodayView';
+import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Rss, Search, Settings, Smartphone, Trash2, User, UserPlus, Users } from '../ui/icons';
+import { useTodayFeed } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { shortcut } from '../../lib/platform';
@@ -385,16 +385,16 @@ function AccountButton({ down }: { down: boolean }) {
 }
 
 /**
- * Today in the top strip, beside search: a round button like its neighbours, darker while the page is open, with the
- * roster's attention dot while a chat needs you (features/today).
+ * Today in the top strip, beside search: a round button like its neighbours with the feed's icon, darker while the page
+ * is open, with the roster's attention dot while a chat needs you (features/today).
  */
 function TodayButton({ on }: { on: boolean }) {
   const t = useT();
-  const needs = useTodayItems().some((x) => x.group === 'needs');
+  const needs = useTodayFeed().some((x) => x.feed === 'needs');
   return (
     <Tooltip label={t('today.title')}>
       <button type="button" aria-label={t('today.title')} aria-pressed={on} onClick={() => ui.openPage('today')} className={cn(STRIP_BUTTON, RAISED, on && cn(RAISED_ON, 'text-fg'))}>
-        <Icon icon={Sun} size={16} />
+        <Icon icon={Rss} size={16} />
         {needs ? <span role="img" aria-label={t('sidebar.needsYou')} className={STRIP_DOT} /> : null}
       </button>
     </Tooltip>
