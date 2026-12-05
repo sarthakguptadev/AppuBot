@@ -79,6 +79,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Bots that search the web no longer leave marks like “citeturn0search0” in their replies, previews, notifications, copied text or messages on Telegram, Slack, Discord and WhatsApp. Chats you already have are cleaned too. A quote above the message box is a plain grey card.',
       },
       {
+        id: 'agent-profiles-found',
+        icon: 'users',
+        title: 'Your other Claude Code and Codex accounts show up',
+        summary: 'Agents lists the other Claude Code and Codex accounts already on your computer.',
+        description: 'Settings › Agents finds the other Claude Code and Codex accounts on your computer, like ~/.claude-work or a folder set in CLAUDE_CONFIG_DIR or CODEX_HOME, and adds each one under its agent with its login. Nothing is copied: each runs from its own folder. Remove one and it stays removed.',
+      },
+      {
         id: 'update-dialog',
         icon: 'sparkles',
         title: 'What’s new after every update',

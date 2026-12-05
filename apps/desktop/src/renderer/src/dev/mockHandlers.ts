@@ -84,6 +84,23 @@ export function createHandlers(g: MockGateway): Handlers {
     return b;
   };
   const putBot = (b: Bot): Bot => { g.db.bots = g.db.bots.some((x) => x.id === b.id) ? g.db.bots.map((x) => (x.id === b.id ? b : x)) : [...g.db.bots, b]; g.emit('bot.updated', b); return b; };
+  /** profile folders the user removed: not added back when Agents opens (`providers.profiles`) */
+  const removedProfiles = new Set<string>();
+  /** the folders in MOCK_FOUND_PROFILES become agents, as the computer adds them (ProvidersService.adoptFound) */
+  const adoptFound = () => {
+    const now = Date.now();
+    for (const f of MOCK_FOUND_PROFILES) {
+      if (removedProfiles.has(f.home) || g.db.providers.some((p) => p.profile?.home === f.home)) continue;
+      const base = g.db.providers.find((x) => x.id === f.of);
+      if (!base) continue;
+      putProvider(ProviderSchema.parse({
+        ...base, id: `${f.of}@${f.name}`, name: `${base.name} · ${f.name}`, builtin: false, enabled: true,
+        profile: { of: f.of, name: f.name, home: f.home, source: f.source },
+        authStatus: f.auth.state === 'logged_in' ? 'authenticated' : 'needs_auth', auth: { ...f.auth, checkedAt: now },
+        latestVersion: undefined, updateAvailable: undefined, update: undefined,
+      }));
+    }
+  };
   const putProvider = (p: Provider): Provider => { g.db.providers = g.db.providers.some((x) => x.id === p.id) ? g.db.providers.map((x) => (x.id === p.id ? p : x)) : [...g.db.providers, p]; g.emit('provider.updated', p); return p; };
   if (g.opts.control === 'paused') mockControl = { ...mockControl, paused: true, active: undefined };
   if (g.opts.control === 'idle' && mockControl.active) mockControl = { ...mockControl, active: { ...mockControl.active, kind: 'open', what: 'Safari', busy: false } };
@@ -372,7 +389,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'providers.list': () => g.db.providers,
     'providers.choices': (p) => (p.id === 'codex' ? { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }, { id: 'gpt-5.5-mini', name: 'GPT-5.5 mini' }], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: [] } : { models: [], efforts: [{ id: 'low', name: 'Low' }, { id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], modes: MODES }),
     'providers.catalog': (p) => ({ catalogs: mockCatalogs(g.db.providers, p?.ids) }),
-    'providers.refresh': () => {
+    'providers.refresh': (p) => {
+      if (!p?.ids) adoptFound();
       const now = Date.now();
       g.db.providers = g.db.providers.map((p) => (p.auth ? { ...p, auth: { ...p.auth, checkedAt: now } } : p));
       g.emit('providers.updated', g.db.providers);
@@ -407,6 +425,8 @@ export function createHandlers(g: MockGateway): Handlers {
       return OK;
     },
     'providers.delete': (p) => {
+      const home = g.db.providers.find((x) => x.id === p.id)?.profile?.home;
+      if (home) removedProfiles.add(home);
       g.db.providers = g.db.providers.filter((x) => x.id !== p.id);
       g.emit('providers.updated', g.db.providers);
       return OK;
@@ -438,15 +458,17 @@ export function createHandlers(g: MockGateway): Handlers {
       putProvider({ ...prev, keysSaved: [] });
       return { ok: true };
     },
-    'providers.profiles': () => ({
-      found: MOCK_FOUND_PROFILES.filter((f) => !g.db.providers.some((p) => p.profile?.home === f.home)),
-    }),
+    'providers.profiles': () => {
+      adoptFound();
+      return { found: [] };
+    },
     'providers.addProfile': (p) => {
       const base = g.db.providers.find((x) => x.id === p.of);
       if (!base) throw notFound('Provider');
       const slug = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'profile';
       const home = p.home ?? `/Users/sarthak/Library/Application Support/AppuBot/profiles/${p.of}/${slug}`;
       const found = MOCK_FOUND_PROFILES.find((f) => f.home === home);
+      if (found) removedProfiles.delete(found.home);
       return putProvider(ProviderSchema.parse({
         ...base, id: `${p.of}@${slug}`, name: `${base.name} · ${p.name.trim()}`, builtin: false, enabled: true,
         profile: { of: p.of, name: p.name.trim(), home, source: found?.source ?? 'appubot' },

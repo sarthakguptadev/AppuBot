@@ -34,6 +34,11 @@ describe('providerLogin', () => {
     expect(providerLoginLine(p({ auth: { state: 'logged_in', plan: 'API key', checkedAt: 1 } }))).toBe('Logged in · API key');
     expect(providerLoginLine(p({ auth: { state: 'logged_in', checkedAt: 1 } }))).toBe('Logged in');
   });
+  it('logged out, with the account its folder was last signed in to', () => {
+    expect(providerLogin(p({ auth: { state: 'logged_out', account: 's***@example.com', checkedAt: 1 } }))).toEqual({ kind: 'logged_out', label: 'Not logged in', tone: 'warning', login: 'primary', detail: 's***@example.com' });
+    expect(providerLoginLine(p({ auth: { state: 'logged_out', account: 's***@example.com', checkedAt: 1 } }))).toBe('Not logged in · s***@example.com');
+    expect(providerLoginLine(p({ auth: { state: 'logged_out', checkedAt: 1 } }))).toBe('Not logged in');
+  });
   it('the CLI check beats a stale ACP verdict; without a check the ACP verdict stands in', () => {
     expect(providerLogin(p({ authStatus: 'authenticated', auth: { state: 'logged_out', checkedAt: 1 } })).kind).toBe('logged_out');
     expect(providerLogin(p({ authStatus: 'needs_auth' }))).toMatchObject({ kind: 'logged_out', label: 'Not logged in', login: 'primary' });

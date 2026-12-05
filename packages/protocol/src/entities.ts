@@ -88,7 +88,7 @@ export const ProviderProfileSchema = z.object({
 });
 export type ProviderProfile = z.infer<typeof ProviderProfileSchema>;
 
-/** A profile folder on this Mac that isn't an agent in AppuBot yet (`providers.profiles`). */
+/** A profile folder on this computer that isn't an agent in AppuBot yet (`providers.profiles`). */
 export const FoundProfileSchema = ProviderProfileSchema.extend({ source: z.enum(['synara', 'folder']) });
 export type FoundProfile = z.infer<typeof FoundProfileSchema>;
 

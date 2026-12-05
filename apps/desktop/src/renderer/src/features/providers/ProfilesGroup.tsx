@@ -1,8 +1,9 @@
 /**
  * Profile rows in Settings › Providers' agent list: more than one account of Claude Code, Codex or Google Antigravity.
- * Each profile is the same agent with a config folder of its own (its own login, settings and sessions). Under an agent that has them come its profiles (ProviderItem), then the folders found on this Mac
- * (Synara's, `~/.claude-*`, `~/.codex-*`) with Add, which keeps them as they are, already signed in; then "Add
- * profile", which makes an empty folder and opens its login (in Terminal, or Antigravity's own in the browser).
+ * Each profile is the same agent with a config folder of its own (its own login, settings and sessions). Under an agent that has them come its profiles (ProviderItem):
+ * the folders found on this computer (Synara's, `~/.claude-*`, `~/.codex-*`…) are added on their own when this page
+ * opens, as they are; one that couldn't be is offered with Add. Then "Add profile", which makes an empty folder and
+ * opens its login (in Terminal, or Antigravity's own in the browser).
  */
 import { useEffect, useState } from 'react';
 import { Plus, X } from '../../components/ui/icons';
@@ -30,7 +31,7 @@ function added(p: Provider): void {
   setState((s) => ({ providers: upsertBy(s.providers, p, byId) }));
 }
 
-/** Profile folders on this Mac not added yet, looked for again whenever a profile comes or goes. */
+/** Profile folders on this computer: asking adds the new ones as agents and lists any left; asked again whenever a profile comes or goes. */
 export function useFoundProfiles(): FoundProfile[] {
   const profileCount = useStore((s) => s.providers.filter((p) => p.profile).length);
   const [found, setFound] = useState<FoundProfile[]>([]);

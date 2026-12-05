@@ -1,5 +1,5 @@
 /** Dev-only: a few ACP registry entries for the mock gateway's Settings › Agents › More agents. */
-import type { FoundProfile, RegistryAgent } from '@appubot/protocol';
+import type { FoundProfile, ProviderAuth, RegistryAgent } from '@appubot/protocol';
 
 const svg = (d: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="currentColor" d="${d}"/></svg>`;
 const STAR = svg('M8 0q0 4 2 6t6 2q-4 0-6 2t-2 6q0-4-2-6T0 8q4 0 6-2t2-6');
@@ -15,9 +15,9 @@ export const MOCK_REGISTRY: RegistryAgent[] = [
   { id: 'claude-acp', name: 'Claude Agent', version: '0.90.0', description: 'ACP wrapper for Anthropic\'s Claude', install: 'npx', builtinId: 'claude-code' },
 ];
 
-/** Synara's Claude profiles and a `~/.claude-work`, as `providers.profiles` finds them on a Mac that has them */
-export const MOCK_FOUND_PROFILES: FoundProfile[] = [
-  { of: 'claude-code', name: 'sarthakfour', source: 'synara', home: '/Users/sarthak/.synara/userdata/provider-homes/claude/instance-636c617564655f7361727468616b666f7572/.claude' },
-  { of: 'claude-code', name: 'sarthakthree', source: 'synara', home: '/Users/sarthak/.synara/userdata/provider-homes/claude/instance-636c617564655f7361727468616b7468726565/.claude' },
-  { of: 'claude-code', name: 'work', source: 'folder', home: '/Users/sarthak/.claude-work' },
+/** Profile folders on a Mac that has them (`~/.claude-*`, `~/.codex-*`), added as agents when Agents opens, with the login each one's check finds */
+export const MOCK_FOUND_PROFILES: (FoundProfile & { auth: ProviderAuth })[] = [
+  { of: 'claude-code', name: 'sarthakfour', source: 'folder', home: '/Users/sarthak/.claude-sarthakfour', auth: { state: 'logged_in', account: 's***@gmail.com', plan: 'Max', checkedAt: 0 } },
+  { of: 'claude-code', name: 'sarthakthree', source: 'folder', home: '/Users/sarthak/.claude-sarthakthree', auth: { state: 'logged_out', account: 's***@appgrowthkit.com', checkedAt: 0 } },
+  { of: 'codex', name: 'work', source: 'folder', home: '/Users/sarthak/.codex-work', auth: { state: 'logged_in', account: 's***@appgrowthkit.com', plan: 'ChatGPT Plus', checkedAt: 0 } },
 ];

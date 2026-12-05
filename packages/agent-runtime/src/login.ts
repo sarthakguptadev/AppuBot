@@ -174,6 +174,15 @@ export function claudeSoftLoggedOut(r: CliResult): boolean {
 
 const CODEX_LOGIN_REQUIRED = /not logged in|login required|authentication required|run `?codex login`?/;
 
+/** The account in a Claude config folder's `.claude.json` (`oauthAccount.emailAddress`), masked. */
+export function claudeAccountFromConfig(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  try {
+    const o = JSON.parse(text) as { oauthAccount?: { emailAddress?: unknown } };
+    return maskEmail(o?.oauthAccount?.emailAddress);
+  } catch { return undefined; }
+}
+
 /** `codex login status`: "Logged in using ChatGPT", "Logged in using an API key - sk-…", "Not logged in". */
 export function parseCodexLoginStatus(r: CliResult): Login {
   const text = lowerOutput(r);
@@ -422,7 +431,11 @@ export async function checkLogin(providerId: string, cli: CliInvocation | undefi
           await sleep(1000);
           r = await run(cli, ['auth', 'status'], env, TIMEOUT.claude);
         }
-        return parseClaudeAuthStatus(r);
+        const login = parseClaudeAuthStatus(r);
+        if (login.state !== 'logged_out') return login;
+        // whose folder it is: the account it was last signed in to (the email only, masked)
+        const account = claudeAccountFromConfig(await readText(env.CLAUDE_CONFIG_DIR ? join(env.CLAUDE_CONFIG_DIR, '.claude.json') : join(home(env), '.claude.json')));
+        return account ? { ...login, account } : login;
       });
     }
     case 'codex': {

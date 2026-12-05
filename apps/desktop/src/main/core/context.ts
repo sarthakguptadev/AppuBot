@@ -228,6 +228,8 @@ export interface CoreDeps {
   packageRunner?: Partial<PackageRunner>;
   /** override the home folder searched for agent profiles (`~/.claude-*`, Synara's) and for the agents' logs Usage reads (tests) */
   homeDir?: string;
+  /** whether a macOS Keychain item with this service name exists (`providerProfiles.ts`'s `keychainItem`), swapped in tests */
+  keychainItem?: (service: string) => boolean;
   /** override Composio's MCP and sign-in (tests) */
   composioConnect?: () => ComposioConnect;
   /** override the client for apps on their own servers (tests) */
