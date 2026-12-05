@@ -601,6 +601,12 @@ export const CloudCheckoutRequestSchema = z.object({
   members: z.number().int().min(CLOUD_TEAM_MEMBERS.min).max(CLOUD_TEAM_MEMBERS.max).optional(),
   teamName: z.string().trim().min(1).max(60).optional(),
   code: z.string().trim().min(1).max(64).optional(),
+  /**
+   * `extra`: this plan is for one more computer of the person's own, beside their first (`CloudWorkspace`), and
+   * `name` is what that computer is called. A backend from before more computers ignores both.
+   */
+  name: z.string().trim().min(1).max(60).optional(),
+  extra: z.literal(true).optional(),
 });
 export type CloudCheckoutRequest = z.infer<typeof CloudCheckoutRequestSchema>;
 export const CloudCheckoutResponseSchema = z.object({
@@ -699,6 +705,25 @@ export const CloudTeamSchema = CloudTeamSummarySchema.extend({
 export type CloudTeam = z.infer<typeof CloudTeamSchema>;
 
 /**
+ * One more computer on a person's account, beside their first (`CloudOverview.computers`, `GET /v1/computers/:id`).
+ * `id` is what every `/v1/computers/:id/...` call names it by. `kind` says what it is: `cloud`, a computer AppuBot
+ * hosts, with its own plan, billing and Claude allowance (`status`, `plan`, `interval`, `region`, `subscription`
+ * as on `CloudAccount`, `computer` as the person's first one reads). `kind` is a plain word and everything after it
+ * is optional, so a kind added later, with fields of its own, reads here as an entry of a kind this app doesn't
+ * know: show the ones you know and leave the rest out. A field that doesn't read is dropped, never the whole answer.
+ */
+export const CloudWorkspaceSchema = z.object({
+  id: z.string(), name: z.string(), kind: z.string(),
+  status: CloudAccountStatus.optional().catch(undefined),
+  plan: CloudPlanId.optional().catch(undefined), interval: CloudInterval.optional().catch(undefined), region: CloudRegion.optional().catch(undefined),
+  subscription: CloudSubscriptionSchema.optional().catch(undefined),
+  computer: CloudComputerSchema.optional().catch(undefined),
+});
+export type CloudWorkspace = z.infer<typeof CloudWorkspaceSchema>;
+/** `POST /v1/computers/:id/rename` */
+export const CloudComputerRenameRequestSchema = z.object({ name: z.string().trim().min(1).max(60) });
+
+/**
  * `GET /v1/overview`: everything the apps' account views read, in one request (one session check on the backend):
  * the account, the person's own computer, and each team they are on with its computer (a team that failed to read is
  * left out of `teams` and named in `failedTeams`, so the apps keep what they read before). A backend from before it
@@ -709,6 +734,12 @@ export const CloudOverviewSchema = z.object({
   computer: CloudComputerSchema,
   teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional() })),
   failedTeams: z.array(z.string()).optional(),
+  /**
+   * The person's computers beyond their first (`computer` above stays the first). Absent from a backend from before
+   * them, and from one that offers none to a person who has none; a list that doesn't read is dropped rather than
+   * failing the whole answer.
+   */
+  computers: z.array(CloudWorkspaceSchema).optional().catch(undefined),
 });
 export type CloudOverview = z.infer<typeof CloudOverviewSchema>;
 
@@ -926,9 +957,15 @@ export const CloudAccountViewSchema = z.object({
    * (the switcher shows This Mac / My cloud / each team by name). Absent from a core from before teams.
    */
   teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional(), paired: z.boolean() })).optional(),
+  /**
+   * The person's computers beyond their first (`computer` above), each as last read and whether this Mac is paired
+   * to it. Absent from a core from before more computers, and where the backend lists none.
+   */
+  computers: z.array(CloudWorkspaceSchema.extend({ paired: z.boolean() })).optional(),
 });
 export type CloudAccountView = z.infer<typeof CloudAccountViewSchema>;
 export type CloudTeamView = NonNullable<CloudAccountView['teams']>[number];
+export type CloudWorkspaceView = NonNullable<CloudAccountView['computers']>[number];
 
 /**
  * What the Mac's window needs to open the cloud computer's end-to-end channel as this Mac's owner device
@@ -940,11 +977,16 @@ export const CloudConnectionSchema = z.object({
   role: z.enum(['owner', 'full']), pairedAt: Ms,
   /** a team's computer: which team (absent: the person's own cloud computer) */
   team: z.string().optional(),
+  /** one of the person's computers beyond their first: which (`CloudWorkspace.id`) */
+  computer: z.string().optional(),
 });
 export type CloudConnection = z.infer<typeof CloudConnectionSchema>;
 
-/** which cloud computer a method is about: absent = the person's own, else a team's id (`CloudTeamSummary.id`) */
-const Target = { team: z.string().min(1).max(80).optional() };
+/**
+ * Which cloud computer a method is about: absent = the person's own first one, a team's id (`CloudTeamSummary.id`),
+ * or `computer`: one of the person's computers beyond their first (`CloudWorkspace.id`).
+ */
+const Target = { team: z.string().min(1).max(80).optional(), computer: z.string().min(1).max(80).optional() };
 /** the most a window's saved copy of a cloud computer may hold (`cloudAccount.cacheSet`) */
 export const CLOUD_CACHE_MAX_CHARS = 8_000_000;
 /** the most one kept page may hold (`cloudAccount.pageSet`: a bot's page with its pictures built in, ≤24 MB of them) */

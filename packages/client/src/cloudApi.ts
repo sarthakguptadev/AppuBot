@@ -8,8 +8,8 @@ import { z } from 'zod';
 import {
   CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudCreditSettingsSchema, CloudPromoSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
   ConnectTicketResponseSchema, type ConnectTicketResponse,
-  CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
-  type CloudCreditSettings, type CloudPromo, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
+  CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema, CloudWorkspaceSchema,
+  type CloudCreditSettings, type CloudPromo, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession, type CloudWorkspace,
 } from '@appubot/protocol';
 
 /** how long `pair` may take: the backend wakes the computer and waits for its gateway before it asks for the code */
@@ -23,6 +23,13 @@ export class CloudApiError extends Error {
   /** the backend refused because of the computer's state: the apps explain instead of retrying */
   get isState(): boolean { return ['on_hold', 'export_only', 'suspended', 'not_ready', 'no_subscription'].includes(this.code); }
 }
+
+/**
+ * Which computer a call is about: nothing, the person's own first one; a team's id (or `{ team }`), that team's
+ * shared computer; `{ computer }`, one of the person's computers by its id (`CloudWorkspace.id`; their first one's
+ * is the account's own id).
+ */
+export type CloudScope = string | { team?: string; computer?: string };
 
 export interface CloudApiOptions {
   /** the backend's origin; default `CLOUD_API_URL` (staging: https://account-staging.appubot.com) */
@@ -113,7 +120,7 @@ export class CloudApi {
   // --- the account and the computer ---
   // Every computer and billing call takes an optional `team`: absent, the person's own cloud computer; a team's id,
   // that team's shared computer (`/v1/teams/:id/...`, §6.11; the backend checks the person is on it, and an admin for
-  // billing).
+  // billing); `{ computer }`, one of the person's computers by its id (`/v1/computers/:id/...`; `CloudScope`).
   account(): Promise<CloudAccount> { return this.call('GET', '/account', CloudAccountSchema); }
   /**
    * The account, the person's own computer and each team with its computer in one request (`GET /v1/overview`). A
@@ -138,31 +145,31 @@ export class CloudApi {
     return { account, computer, teams, ...(failedTeams.length ? { failedTeams } : {}) };
   }
   /** the computer's state, plan and awake time; never wakes it */
-  computer(team?: string): Promise<CloudComputer> { return this.call('GET', `${scope(team)}/computer`, CloudComputerSchema); }
-  start(team?: string): Promise<CloudComputer> { return this.call('POST', `${scope(team)}/computer/start`, CloudComputerSchema, {}); }
+  computer(team?: CloudScope): Promise<CloudComputer> { return this.call('GET', `${scope(team)}/computer`, CloudComputerSchema); }
+  start(team?: CloudScope): Promise<CloudComputer> { return this.call('POST', `${computerPath(team)}/start`, CloudComputerSchema, {}); }
   /** a pairing on the cloud computer (wakes it); the client then pairs over `/secure` with the pinned key */
   /** a pairing wakes a sleeping computer and waits for it (the backend polls its health for up to `CLOUD_PAIR_WAIT_MS`), so the call waits longer than the rest */
   /** `identity`: the id this device pairs as, so a computer that is full knows it from a new device (which takes the place of the one unused longest) */
-  pair(device: CloudDevice, role?: 'owner' | 'full', team?: string, identity?: string): Promise<CloudPairResponse> { return this.call('POST', `${scope(team)}/computer/pair`, CloudPairResponseSchema, { device, ...(role ? { role } : {}), ...(identity ? { identity } : {}) }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
+  pair(device: CloudDevice, role?: 'owner' | 'full', team?: CloudScope, identity?: string): Promise<CloudPairResponse> { return this.call('POST', `${computerPath(team)}/pair`, CloudPairResponseSchema, { device, ...(role ? { role } : {}), ...(identity ? { identity } : {}) }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /**
    * The devices paired with the cloud computer, and one of them removed: for a device the computer refused as one too
    * many, which can't reach its Settings › Devices. Both wake the computer and wait for it like a pairing. A backend
    * from before answers 404.
    */
-  pairedDevices(team?: string): Promise<CloudPairedDevices> { return this.call('GET', `${scope(team)}/computer/devices`, CloudPairedDevicesSchema, undefined, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
+  pairedDevices(team?: CloudScope): Promise<CloudPairedDevices> { return this.call('GET', `${computerPath(team)}/devices`, CloudPairedDevicesSchema, undefined, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /** a relay pass for this computer's AppuBot Connect key (`publicKey`: base64url), protocol connectTicket.ts */
   connectTicket(publicKey: string): Promise<ConnectTicketResponse> { return this.call('POST', '/connect/ticket', ConnectTicketResponseSchema, { publicKey }); }
-  removePairedDevice(id: string, team?: string): Promise<CloudPairedDevices> { return this.call('POST', `${scope(team)}/computer/devices/remove`, CloudPairedDevicesSchema, { id }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
+  removePairedDevice(id: string, team?: CloudScope): Promise<CloudPairedDevices> { return this.call('POST', `${computerPath(team)}/devices/remove`, CloudPairedDevicesSchema, { id }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /** a 60 s signed noVNC link (counts as awake time) */
-  desktopLink(team?: string): Promise<CloudDesktopLink> { return this.call('POST', `${scope(team)}/computer/desktop`, CloudDesktopLinkSchema, {}); }
-  notices(after: number, team?: string): Promise<CloudNotices> { return this.call('GET', `${scope(team)}/computer/notices?after=${after}`, CloudNoticesSchema); }
-  accessLog(team?: string): Promise<CloudAccessLog> { return this.call('GET', `${scope(team)}/computer/access-log`, CloudAccessLogSchema); }
+  desktopLink(team?: CloudScope): Promise<CloudDesktopLink> { return this.call('POST', `${computerPath(team)}/desktop`, CloudDesktopLinkSchema, {}); }
+  notices(after: number, team?: CloudScope): Promise<CloudNotices> { return this.call('GET', `${computerPath(team)}/notices?after=${after}`, CloudNoticesSchema); }
+  accessLog(team?: CloudScope): Promise<CloudAccessLog> { return this.call('GET', `${computerPath(team)}/access-log`, CloudAccessLogSchema); }
   /** wakes a live computer for "Download my bots" (refused on hold or after the plan ended) */
-  exportStart(team?: string): Promise<CloudComputer> { return this.call('POST', `${scope(team)}/computer/export-start`, CloudComputerSchema, {}); }
+  exportStart(team?: CloudScope): Promise<CloudComputer> { return this.call('POST', `${computerPath(team)}/export-start`, CloudComputerSchema, {}); }
   /** Fix your computer (owners; a team's admins): its saved copies, newest first (an Agent37 read: never wakes it) */
-  backups(team?: string): Promise<CloudBackupList> { return this.call('GET', `${scope(team)}/computer/backups`, CloudBackupListSchema); }
+  backups(team?: CloudScope): Promise<CloudBackupList> { return this.call('GET', `${computerPath(team)}/backups`, CloudBackupListSchema); }
   /** Update, Recover or Reset; it runs on the backend and its progress rides `computer().repair` (a retry with the same `requestId` is the same repair) */
-  repair(req: CloudRepairRequest, team?: string): Promise<CloudRepairResponse> { return this.call('POST', `${scope(team)}/computer/repair`, CloudRepairResponseSchema, req, { timeoutMs: 40_000 }); }
+  repair(req: CloudRepairRequest, team?: CloudScope): Promise<CloudRepairResponse> { return this.call('POST', `${computerPath(team)}/repair`, CloudRepairResponseSchema, req, { timeoutMs: 40_000 }); }
 
   // --- the free Claude day ---
   /** whether a free Claude day is on (public: a signed-out app asks too) */
@@ -175,13 +182,20 @@ export class CloudApi {
   catalog(): Promise<CloudCatalog> { return this.call('GET', `/billing/catalog?v=${CLOUD_CATALOG_VERSION}`, z.preprocess(knownCatalogPlans, CloudCatalogSchema) as z.ZodType<CloudCatalog>); }
   /** a hosted checkout for a plan at an interval (a Work plan with `members`: the buyer becomes the team's first admin) */
   checkout(req: CloudCheckoutRequest): Promise<CloudCheckoutResponse> { return this.call('POST', '/billing/checkout', CloudCheckoutResponseSchema, req); }
-  portal(team?: string): Promise<CloudPortalResponse> { return this.call('POST', `${scope(team)}/billing/portal`, CloudPortalResponseSchema, {}); }
+  portal(team?: CloudScope): Promise<CloudPortalResponse> { return this.call('POST', `${scope(team)}/billing/portal`, CloudPortalResponseSchema, {}); }
   /** what a plan change would do: charged now (an upgrade, more seats) or when it applies (a downgrade, fewer seats), and the computer's new size */
-  previewPlanChange(req: CloudPlanChangeRequest, team?: string): Promise<CloudPlanChangePreview> { return this.call('POST', `${scope(team)}/billing/change-plan/preview`, CloudPlanChangePreviewSchema, req); }
+  previewPlanChange(req: CloudPlanChangeRequest, team?: CloudScope): Promise<CloudPlanChangePreview> { return this.call('POST', `${scope(team)}/billing/change-plan/preview`, CloudPlanChangePreviewSchema, req); }
   /** change the plan: an upgrade now with proration, a downgrade at the period's end */
-  changePlan(req: CloudPlanChangeRequest, team?: string): Promise<CloudPlanChangeResponse> { return this.call('POST', `${scope(team)}/billing/change-plan`, CloudPlanChangeResponseSchema, req); }
+  changePlan(req: CloudPlanChangeRequest, team?: CloudScope): Promise<CloudPlanChangeResponse> { return this.call('POST', `${scope(team)}/billing/change-plan`, CloudPlanChangeResponseSchema, req); }
   /** call a scheduled downgrade off */
-  cancelPlanChange(team?: string): Promise<{ ok: true }> { return this.call('POST', `${scope(team)}/billing/change-plan/cancel`, okSchema, {}); }
+  cancelPlanChange(team?: CloudScope): Promise<{ ok: true }> { return this.call('POST', `${scope(team)}/billing/change-plan/cancel`, okSchema, {}); }
+
+  // --- more computers on one account ---
+  /** a hosted checkout for one more computer of the person's own (a personal plan; `name` is what it is called) */
+  addComputer(req: Pick<CloudCheckoutRequest, 'plan' | 'interval' | 'region' | 'name' | 'code'>): Promise<CloudCheckoutResponse> { return this.call('POST', '/computers', CloudCheckoutResponseSchema, req); }
+  /** one of the person's computers by its id, as `overview().computers` lists it (their first one too, by the account's id) */
+  workspace(id: string): Promise<CloudWorkspace> { return this.call('GET', `/computers/${enc(id)}`, CloudWorkspaceSchema); }
+  renameComputer(id: string, name: string): Promise<CloudWorkspace> { return this.call('POST', `/computers/${enc(id)}/rename`, CloudWorkspaceSchema, { name }); }
 
   // --- teams (§6.11) ---
   team(team: string): Promise<CloudTeam> { return this.call('GET', `/teams/${enc(team)}`, CloudTeamSchema); }
@@ -203,8 +217,13 @@ export class CloudApi {
 }
 
 const enc = encodeURIComponent;
-/** the path prefix for a team's computer and billing (none: the person's own) */
-const scope = (team?: string): string => (team ? `/teams/${enc(team)}` : '');
+/** the path prefix for a team's computer and billing, or for one of the person's computers (none: the person's own first one) */
+const scope = (on?: CloudScope): string => {
+  const o = typeof on === 'string' ? { team: on } : on;
+  return o?.computer ? `/computers/${enc(o.computer)}` : o?.team ? `/teams/${enc(o.team)}` : '';
+};
+/** where a computer's own calls live: `/computer/start`, a team's `/teams/:id/computer/start`, one by id `/computers/:id/start` */
+const computerPath = (on?: CloudScope): string => (typeof on === 'object' && on.computer ? scope(on) : `${scope(on)}/computer`);
 
 const okSchema = z.object({ ok: z.literal(true) });
 
