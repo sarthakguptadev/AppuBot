@@ -6,6 +6,7 @@ export * from './citations';
 export * from './net';
 export * from './connect';
 export * from './connectTicket';
+export * from './pairGrant';
 export * from './signIn';
 export * from './channelCipher';
 export * from './claudeModels';

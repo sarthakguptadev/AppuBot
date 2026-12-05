@@ -24,6 +24,7 @@ import {
 import { GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 import { ApiKeyGrantSchema, ApiStatusSchema } from './outside';
+import { PAIR_GRANT_MAX } from './pairGrant';
 
 /**
  * Patch schema for `*.update` methods: same (partial) type as `schema.partial()`, but with every `.default()`
@@ -1332,6 +1333,14 @@ export type EventPayload<E extends EventName> = z.output<(typeof Events)[E]>;
  * code crosses the Wi-Fi in the clear (this computer, Tailscale and AppuBot Connect are reached as before).
  * ===================================================================== */
 export const PairRequestSchema = z.object({ code: z.string().length(6), device: DeviceIdentitySchema });
+/**
+ * The other body `POST /api/pair` takes, on a computer that runs on a person's own server: a pairing grant the account
+ * service signed for this device (pairGrant.ts) in place of a code. Only sent inside the server's end-to-end channel,
+ * and `device.id` must be the one the grant names. A computer that takes no grants answers it as it does any body
+ * without a code.
+ */
+export const PairGrantRequestSchema = z.object({ grant: z.string().min(1).max(PAIR_GRANT_MAX), device: DeviceIdentitySchema });
+export type PairGrantRequest = z.infer<typeof PairGrantRequestSchema>;
 /**
  * The most devices one computer keeps paired (on a team's AppuBot computer, per person): a new one past it is refused
  * at `/api/pair` (409) until one is removed; a device paired before (the same `device.id`) pairs again in its own place.

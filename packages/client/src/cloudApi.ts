@@ -11,6 +11,7 @@ import {
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema, CloudWorkspaceSchema,
   type CloudCreditSettings, type CloudPromo, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession, type CloudWorkspace,
 } from '@appubot/protocol';
+import { CloudServerClaimSchema, CloudServerClaimStatusSchema, CloudServerGrantSchema, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerGrant } from '@appubot/protocol';
 
 /** how long `pair` may take: the backend wakes the computer and waits for its gateway before it asks for the code */
 export const CLOUD_PAIR_WAIT_MS = 240_000;
@@ -214,6 +215,24 @@ export class CloudApi {
   /** accept an invite: by its id (listed in `account().invites`) or the link's token */
   acceptInvite(by: { inviteId?: string; token?: string }): Promise<CloudTeam> { return this.call('POST', '/invites/accept', CloudTeamSchema, by); }
   declineInvite(inviteId: string): Promise<{ ok: true }> { return this.call('POST', '/invites/decline', okSchema, { inviteId }); }
+
+  // --- a person's own servers ---
+  /** a claim code for one server and the line to run on it (refused without a paid plan, or with no place left on it) */
+  serverClaim(): Promise<CloudServerClaim> { return this.call('POST', '/servers/claims', CloudServerClaimSchema, {}); }
+  /** whether the server has used the code yet; once it has, what it says it is and the check number it printed */
+  serverClaimStatus(id: string): Promise<CloudServerClaimStatus> { return this.call('GET', `/servers/claims/${enc(id)}`, CloudServerClaimStatusSchema); }
+  /** the found server is the person's: it joins their computers under `name` */
+  serverClaimConfirm(id: string, name: string): Promise<CloudWorkspace> { return this.call('POST', `/servers/claims/${enc(id)}/confirm`, CloudWorkspaceSchema, { name }); }
+  /** not theirs, or not now: the code stops working and a server found for it is forgotten */
+  serverClaimCancel(id: string): Promise<{ ok: true }> { return this.call('POST', `/servers/claims/${enc(id)}/cancel`, okSchema, {}); }
+  /**
+   * A pairing grant for this device on one of the person's servers, with the room to open and the key to pin; the
+   * device then posts the grant to the server's `/api/pair` inside that channel. `identity`: the id it pairs as, which
+   * the grant names. Nothing is woken, so this waits no longer than any other call.
+   */
+  serverGrant(id: string, device: CloudDevice, identity: string, role?: 'owner' | 'full'): Promise<CloudServerGrant> { return this.call('POST', `/servers/${enc(id)}/grant`, CloudServerGrantSchema, { device, identity, ...(role ? { role } : {}) }); }
+  /** take a server off the account (it stops by itself within minutes; its files stay on it) */
+  serverRemove(id: string): Promise<{ ok: true }> { return this.call('POST', `/servers/${enc(id)}/remove`, okSchema, {}); }
 }
 
 const enc = encodeURIComponent;

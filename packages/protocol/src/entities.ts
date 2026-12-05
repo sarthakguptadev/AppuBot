@@ -1556,6 +1556,12 @@ export const CloudInfoSchema = z.object({
   credit: CloudCreditStatusSchema.optional(),
   /** Claude Code being installed at the computer's first start (absent once it's there; absent from computers that predate it) */
   agentSetup: CloudAgentSetupSchema.optional(),
+  /**
+   * Where this computer runs when that is not AppuBot's own hosting: `self`, a person's own server (it has no
+   * `publicUrl`: its devices reach it through AppuBot Connect). A plain word, so one added later still reads; absent
+   * on a computer AppuBot hosts.
+   */
+  host: z.string().optional().catch(undefined),
 });
 export type CloudInfo = z.infer<typeof CloudInfoSchema>;
 

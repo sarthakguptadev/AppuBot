@@ -14,6 +14,8 @@
 import { z } from 'zod';
 import { AppConnectionSchema, AppToolkitSchema, CloudTeamLogins } from './entities';
 import { withoutRetired } from './freeModels';
+import { ROOM_ID_RE } from './connect';
+import { PAIR_GRANT_MAX } from './pairGrant';
 
 /** the backend's public origin (staging: account-staging.appubot.com) */
 export const CLOUD_API_URL = 'https://account.appubot.com';
@@ -652,6 +654,88 @@ export const CloudPortalResponseSchema = z.object({ url: z.string().url(), expir
 export type CloudPortalResponse = z.infer<typeof CloudPortalResponseSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------
+// A person's own servers: AppuBot running on a machine of theirs, so many included with a paid plan. The person asks
+// an app for a claim code and runs one command on the server; the server redeems the code with keys it made itself
+// and shows a check number; the app shows the same number beside the server's name and the person confirms it. A
+// server has no public address: its devices reach it through AppuBot Connect and pair with a grant the account
+// service signs (pairGrant.ts), never a code. The service can pause a server; it cannot read or run anything on it.
+
+/** what a server says its machine is: processors, memory in MB, disk in GB, and the system's name ("Ubuntu 24.04") */
+export const CloudServerSpecsSchema = z.object({
+  cpu: z.number().int().positive().max(65_536), memoryMb: z.number().int().positive().max(1_000_000_000),
+  diskGb: z.number().int().nonnegative().max(1_000_000_000), os: z.string().max(120),
+});
+export type CloudServerSpecs = z.infer<typeof CloudServerSpecsSchema>;
+/**
+ * A server's own part of its entry in the person's computers (`CloudWorkspace.server`): `online` says it has been
+ * heard from in the last few minutes, `lastSeenAt` when it last was, `version` the AppuBot it runs.
+ */
+export const CloudServerInfoSchema = z.object({
+  hostName: z.string(), specs: CloudServerSpecsSchema, online: z.boolean(),
+  lastSeenAt: Ms.optional().catch(undefined), version: z.string().optional().catch(undefined),
+});
+export type CloudServerInfo = z.infer<typeof CloudServerInfoSchema>;
+/** how many servers the person's plans include, and how many they have (`CloudOverview.servers`) */
+export const CloudServerSlotsSchema = z.object({ slots: z.number().int().nonnegative(), used: z.number().int().nonnegative() });
+export type CloudServerSlots = z.infer<typeof CloudServerSlotsSchema>;
+
+/**
+ * `POST /v1/servers/claims`: a code for one server, good until `expiresAt`, and the one line to run there
+ * (`command`, which carries the code). Refused without a paid plan (`no_subscription`) or a free place (`plan_limit`).
+ */
+export const CloudServerClaimSchema = z.object({ id: z.string(), code: z.string(), expiresAt: Ms, command: z.string() });
+export type CloudServerClaim = z.infer<typeof CloudServerClaimSchema>;
+/**
+ * `GET /v1/servers/claims/:id`: `waiting` for the server to use the code; `found`, with what the server said it is
+ * and the check number it printed, until the person confirms or cancels; `done` once confirmed; `expired`.
+ */
+export const CloudServerClaimState = z.enum(['waiting', 'found', 'done', 'expired']);
+export type CloudServerClaimState = z.infer<typeof CloudServerClaimState>;
+export const CloudServerClaimStatusSchema = z.object({
+  state: CloudServerClaimState,
+  server: z.object({ id: z.string(), hostName: z.string(), specs: CloudServerSpecsSchema, check: z.string() }).optional(),
+});
+export type CloudServerClaimStatus = z.infer<typeof CloudServerClaimStatusSchema>;
+/** `POST /v1/servers/claims/:id/confirm`: the found server is the person's, under this name; answers its `CloudWorkspace` */
+export const CloudServerConfirmRequestSchema = z.object({ name: z.string().trim().min(1).max(60) });
+export type CloudServerConfirmRequest = z.infer<typeof CloudServerConfirmRequestSchema>;
+/** a 32-byte public key, base64url */
+const PublicKey = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+/**
+ * `POST /v1/servers/claim`, sent by the server itself with the code as its only credential: its Ed25519 public key
+ * (`edPublic`: its room and what its pushes are signed with), its X25519 public key (`key`: what its devices pin),
+ * and `proof`, an Ed25519 signature that it holds the room it registers. A code works once.
+ */
+export const CloudServerRedeemRequestSchema = z.object({
+  code: z.string().trim().min(1).max(64),
+  edPublic: PublicKey, key: PublicKey, proof: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
+  hostName: z.string().trim().min(1).max(120), specs: CloudServerSpecsSchema, version: z.string().min(1).max(40),
+  /** the image it runs (`sha256:` and 64 hex digits) */
+  imageDigest: z.string().regex(/^sha256:[0-9a-f]{64}$/).optional(),
+});
+export type CloudServerRedeemRequest = z.infer<typeof CloudServerRedeemRequestSchema>;
+/**
+ * What the server keeps from the answer: who it is (`computerId`) and whose (`ownerId`), the token its heartbeats
+ * carry (given this once), where the account service is, and the public keys pairing grants are checked against
+ * (`grantKeys`, base64url). `check` is the number it prints for the person to compare.
+ */
+export const CloudServerRedeemResponseSchema = z.object({
+  computerId: z.string(), ownerId: z.string(), backendToken: z.string(), backendUrl: z.string().url(),
+  grantKeys: z.array(PublicKey).min(1).max(8), check: z.string(),
+});
+export type CloudServerRedeemResponse = z.infer<typeof CloudServerRedeemResponseSchema>;
+/**
+ * `POST /v1/servers/:id/grant` (the body is `CloudPairRequestSchema`): a pairing grant for this device, and what it
+ * needs to open the server's channel first: its room and the X25519 key to pin. Refused while the server is paused
+ * (`on_hold`) or out of reach (`not_ready`).
+ */
+export const CloudServerGrantSchema = z.object({
+  grant: z.string().min(1).max(PAIR_GRANT_MAX), room: z.string().regex(ROOM_ID_RE), key: z.string(), hostName: z.string(),
+  role: z.enum(['owner', 'full']), expiresAt: Ms,
+});
+export type CloudServerGrant = z.infer<typeof CloudServerGrantSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
 // Teams (Work plans): one cloud computer a team shares. The buyer is the first admin;
 // admins invite and remove people, manage billing and the plan; members use the team's bots, routines and apps but
 // can't change the plan or billing. Everyone signs in with their own email; a removed member's devices lose the
@@ -718,6 +802,8 @@ export const CloudWorkspaceSchema = z.object({
   plan: CloudPlanId.optional().catch(undefined), interval: CloudInterval.optional().catch(undefined), region: CloudRegion.optional().catch(undefined),
   subscription: CloudSubscriptionSchema.optional().catch(undefined),
   computer: CloudComputerSchema.optional().catch(undefined),
+  /** kind `server`, a machine of the person's own: what it is and whether it is in reach (its `computer` carries only the state) */
+  server: CloudServerInfoSchema.optional().catch(undefined),
 });
 export type CloudWorkspace = z.infer<typeof CloudWorkspaceSchema>;
 /** `POST /v1/computers/:id/rename` */
@@ -740,6 +826,8 @@ export const CloudOverviewSchema = z.object({
    * failing the whole answer.
    */
   computers: z.array(CloudWorkspaceSchema).optional().catch(undefined),
+  /** own servers: the places the person's plans include and how many are taken. Absent where servers are not offered. */
+  servers: CloudServerSlotsSchema.optional().catch(undefined),
 });
 export type CloudOverview = z.infer<typeof CloudOverviewSchema>;
 
@@ -804,6 +892,10 @@ export const CloudHeartbeatSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the fingerprint of the credit token it holds (`CloudCreditSettings.key`; '' for none): the answer carries the token when it differs */
   creditKey: z.string().max(64).optional(),
+  /** a person's own server: its machine as it is now */
+  specs: CloudServerSpecsSchema.optional().catch(undefined),
+  /** a person's own server: the image it runs (`digest`), and one it tried to move to and put back (`failed`) */
+  image: z.object({ digest: z.string().max(100).optional(), failed: z.string().max(100).optional() }).optional().catch(undefined),
 });
 export type CloudHeartbeat = z.infer<typeof CloudHeartbeatSchema>;
 /** what the backend answers: the state to show, so the gateway needs no second call */
@@ -822,6 +914,8 @@ export const CloudHeartbeatResponseSchema = z.object({
   logins: CloudTeamLogins.optional(),
   /** the included credit (§6.13): its status every minute, the token when the computer's `creditKey` isn't the current one */
   credit: CloudCreditSettingsSchema.optional(),
+  /** a person's own server: the image it should run (`sha256:` and 64 hex digits); it moves to it by itself when idle */
+  update: z.object({ digest: z.string().max(100) }).optional().catch(undefined),
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
 
@@ -962,6 +1056,8 @@ export const CloudAccountViewSchema = z.object({
    * to it. Absent from a core from before more computers, and where the backend lists none.
    */
   computers: z.array(CloudWorkspaceSchema.extend({ paired: z.boolean() })).optional(),
+  /** own servers: the places the person's plans include and how many are taken (`CloudOverview.servers`, as last read) */
+  servers: CloudServerSlotsSchema.optional().catch(undefined),
 });
 export type CloudAccountView = z.infer<typeof CloudAccountViewSchema>;
 export type CloudTeamView = NonNullable<CloudAccountView['teams']>[number];
@@ -981,6 +1077,19 @@ export const CloudConnectionSchema = z.object({
   computer: z.string().optional(),
 });
 export type CloudConnection = z.infer<typeof CloudConnectionSchema>;
+
+/**
+ * The same for one of the person's own servers (`cloudAccount.serverConnection`, owner only, never in an event). A
+ * server has no public address, so there is its AppuBot Connect room in place of one: the window opens the room,
+ * pins `key` and sends the device token this Mac's pairing got.
+ */
+export const CloudServerConnectionSchema = z.object({
+  /** which server (`CloudWorkspace.id`) */
+  computer: z.string(),
+  room: z.string().regex(ROOM_ID_RE), key: z.string(), token: z.string(), deviceId: z.string(), hostName: z.string(),
+  role: z.enum(['owner', 'full']), pairedAt: Ms,
+});
+export type CloudServerConnection = z.infer<typeof CloudServerConnectionSchema>;
 
 /**
  * Which cloud computer a method is about: absent = the person's own first one, a team's id (`CloudTeamSummary.id`),
@@ -1076,6 +1185,19 @@ export const CloudGatewayMethods = {
   /** accept or decline an invite addressed to this person's email */
   'cloudAccount.acceptInvite': { params: z.object({ inviteId: z.string() }), result: CloudTeamSchema },
   'cloudAccount.declineInvite': { params: z.object({ inviteId: z.string() }), result: ok },
+  // --- a person's own servers ---
+  /** a claim code and the line to run on the server (refused without a paid plan, or with no place left on it) */
+  'cloudAccount.serverClaim': { params: z.object({}), result: CloudServerClaimSchema },
+  /** whether the server has used the code yet, and what it says it is (the window asks every few seconds while it waits) */
+  'cloudAccount.serverClaimStatus': { params: z.object({ id: z.string().min(1).max(80) }), result: CloudServerClaimStatusSchema },
+  /** the found server is mine: it joins the person's computers under `name` */
+  'cloudAccount.serverClaimConfirm': { params: CloudServerConfirmRequestSchema.extend({ id: z.string().min(1).max(80) }), result: CloudWorkspaceSchema },
+  /** not mine, or not now: the code stops working and a server found for it is forgotten */
+  'cloudAccount.serverClaimCancel': { params: z.object({ id: z.string().min(1).max(80) }), result: ok },
+  /** take a server off the account: this Mac forgets its pairing and the server stops by itself (its files stay on it) */
+  'cloudAccount.serverRemove': { params: z.object({ computer: z.string().min(1).max(80) }), result: ok },
+  /** how the window reaches a server's channel (null until paired); owner only */
+  'cloudAccount.serverConnection': { params: z.object({ computer: z.string().min(1).max(80) }), result: CloudServerConnectionSchema.nullable() },
   /** on the cloud gateway: a zip of `~/AppuBot` and the store (secrets left out), as a file to download over `/files/:id` */
   'cloud.export': { params: z.object({}), result: z.object({ fileId: z.string(), name: z.string(), size: z.number().int().nonnegative() }) },
 } as const;

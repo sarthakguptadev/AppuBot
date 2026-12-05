@@ -91,3 +91,85 @@ describe('CloudApi: one of the person’s computers by its id', () => {
     expect(o.computers).toEqual([workspace, { id: 'srv_1', name: 'Rack', kind: 'server' }]);
   });
 });
+
+describe('CloudApi: a person’s own servers', () => {
+  const specs = { cpu: 4, memoryMb: 7964, diskGb: 160, os: 'Ubuntu 24.04' };
+  const claim = { id: 'clm_1', code: 'K7QM-9TDW-X2PH', expiresAt: 9, command: 'curl -fsSL https://account.example.com/server | sh -s -- K7QM-9TDW-X2PH' };
+  const found = { state: 'found', server: { id: 'srv_1', hostName: 'rack-1', specs, check: '4821' } };
+  const server = { id: 'srv_1', name: 'Rack', kind: 'server', status: 'active', computer: { state: 'running', noticeSeq: 0 }, server: { hostName: 'rack-1', specs, online: true, lastSeenAt: 5, version: '2026.1210.1' } };
+  const grant = { grant: 'g1.payload.signature', room: 'abcdefghijklmnopqrstuvwxyz', key: 'k', hostName: 'rack-1', role: 'owner', expiresAt: 9 };
+  function recorder(refuse?: { status: number; code: string }) {
+    const calls: { method: string; path: string; body: unknown }[] = [];
+    const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const path = url.pathname.replace(/^\/v1/, '') + url.search;
+      calls.push({ method: init?.method ?? 'GET', path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (refuse) return json({ error: { code: refuse.code, message: 'No.' } }, refuse.status);
+      if (path === '/overview') return json({ account, computer, teams: [], computers: [server], servers: { slots: 2, used: 1 } });
+      if (path === '/servers/claims') return json(claim);
+      if (path === '/servers/claims/clm_1') return json(found);
+      if (path.endsWith('/confirm')) return json(server);
+      if (path.endsWith('/grant')) return json(grant);
+      return json({ ok: true });
+    }) as typeof globalThis.fetch;
+    return { calls, api: new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch }) };
+  }
+
+  it('asks for a code, reads how the claim stands, confirms it under a name, or calls it off', async () => {
+    const r = recorder();
+    expect(await r.api.serverClaim()).toEqual(claim);
+    expect(await r.api.serverClaimStatus('clm_1')).toEqual(found);
+    expect(await r.api.serverClaimConfirm('clm_1', 'Rack')).toEqual(server);
+    expect(await r.api.serverClaimCancel('clm_1')).toEqual({ ok: true });
+    expect(r.calls).toEqual([
+      { method: 'POST', path: '/servers/claims', body: {} },
+      { method: 'GET', path: '/servers/claims/clm_1', body: undefined },
+      { method: 'POST', path: '/servers/claims/clm_1/confirm', body: { name: 'Rack' } },
+      { method: 'POST', path: '/servers/claims/clm_1/cancel', body: {} },
+    ]);
+  });
+
+  it('gets a pairing grant for this device, naming the id it pairs as, and removes a server', async () => {
+    const r = recorder();
+    const device = { name: 'Ada’s Mac', platform: 'macos' as const };
+    expect(await r.api.serverGrant('srv_1', device, 'dev_1')).toEqual(grant);
+    await r.api.serverGrant('srv_1', device, 'dev_1', 'full');
+    expect(await r.api.serverRemove('srv_1')).toEqual({ ok: true });
+    expect(r.calls).toEqual([
+      { method: 'POST', path: '/servers/srv_1/grant', body: { device, identity: 'dev_1' } },
+      { method: 'POST', path: '/servers/srv_1/grant', body: { device, identity: 'dev_1', role: 'full' } },
+      { method: 'POST', path: '/servers/srv_1/remove', body: {} },
+    ]);
+  });
+
+  it('an id is one path segment, whatever is in it', async () => {
+    const r = recorder();
+    await r.api.serverClaimCancel('a/b?c');
+    await r.api.serverRemove('../x');
+    expect(r.calls.map((c) => c.path)).toEqual(['/servers/claims/a%2Fb%3Fc/cancel', '/servers/..%2Fx/remove']);
+  });
+
+  it('the overview carries a server with its own part, and the places the plans include', async () => {
+    const o = await recorder().api.overview();
+    expect(o.computers).toEqual([server]);
+    expect(o.servers).toEqual({ slots: 2, used: 1 });
+  });
+
+  it('a refusal comes back with the backend’s own code, none of them new', async () => {
+    for (const [status, code] of [[409, 'no_subscription'], [409, 'plan_limit'], [403, 'suspended'], [429, 'rate_limited']] as const) {
+      await expect(recorder({ status, code }).api.serverClaim()).rejects.toMatchObject({ name: 'CloudApiError', code, status });
+    }
+    await expect(recorder({ status: 409, code: 'on_hold' }).api.serverGrant('srv_1', { name: 'Mac', platform: 'macos' }, 'dev_1')).rejects.toMatchObject({ code: 'on_hold', isState: true });
+    await expect(recorder({ status: 409, code: 'not_ready' }).api.serverGrant('srv_1', { name: 'Mac', platform: 'macos' }, 'dev_1')).rejects.toMatchObject({ code: 'not_ready', isState: true });
+    await expect(recorder({ status: 404, code: 'not_found' }).api.serverClaimStatus('clm_9')).rejects.toMatchObject({ code: 'not_found', status: 404 });
+    await expect(recorder({ status: 409, code: 'conflict' }).api.serverClaimConfirm('clm_1', 'Rack')).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('an answer in another shape is a bad answer, not a server', async () => {
+    const fetch = (async () => new Response(JSON.stringify({ state: 'somewhere' }), { status: 200 })) as typeof globalThis.fetch;
+    const api = new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch });
+    await expect(api.serverClaimStatus('clm_1')).rejects.toMatchObject({ code: 'bad_answer' });
+    await expect(api.serverGrant('srv_1', { name: 'Mac', platform: 'macos' }, 'dev_1')).rejects.toMatchObject({ code: 'bad_answer' });
+  });
+});

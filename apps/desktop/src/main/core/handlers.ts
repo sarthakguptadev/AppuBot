@@ -178,6 +178,9 @@ function agentCtx(cx: CallCtx): AgentContext {
   return cx.agent;
 }
 
+/** the answer to every `cloudAccount.server*` method until this app has servers of the person's own */
+const noServers = (): never => { throw new RpcError('unsupported', 'Servers of your own are not in this version of AppuBot.'); };
+
 export function buildHandlers(ctx: CoreCtx): Handlers {
   const s = ctx.s;
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
@@ -648,6 +651,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.declineInvite': (p) => s.cloudAccount.declineInvite(p.inviteId),
     'cloudAccount.backups': (p) => s.cloudAccount.backups(p.team),
     'cloudAccount.repair': (p) => s.cloudAccount.repair(p),
+    // a person's own servers: the methods are in the protocol, this app does not offer them yet
+    'cloudAccount.serverClaim': noServers,
+    'cloudAccount.serverClaimStatus': noServers,
+    'cloudAccount.serverClaimConfirm': noServers,
+    'cloudAccount.serverClaimCancel': noServers,
+    'cloudAccount.serverRemove': noServers,
+    'cloudAccount.serverConnection': noServers,
     'cloud.export': async () => {
       if (!ctx.deps.cloud) throw new RpcError('unsupported', t('main.handlers.exportCloudOnly'));
       const r = await s.cloudExport.export();
