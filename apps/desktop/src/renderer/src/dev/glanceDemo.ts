@@ -60,18 +60,19 @@ function apply(state: GlanceDemoState): void {
   const failed = () => { const t = patch('Tally', { status: 'error', updatedAt: now - 60_000 }); unread[t.id] = true; };
   if (state === 'question') question();
   if (state === 'approval') approval();
-  if (state === 'signin') {
+  const signin = () => {
     const t = patch('Quill', { status: 'waiting' });
     convo[t.id] = convoOf([{ id: 'm_v', threadId: t.id, role: 'agent', status: 'streaming', via: 'desktop', createdAt: now - 30_000, updatedAt: now - 30_000,
       parts: [{ type: 'question', questionId: 'q_vault', question: 'Sign in to the airline', options: [], form: { kind: 'vault', fields: [], vault: { kind: 'login', saved: [] } } }] } as Message]);
-  }
+  };
+  if (state === 'signin') signin();
   if (state === 'failed') failed();
   if (state === 'finished') { const t = patch('Scout', { updatedAt: now - 30_000 }); unread[t.id] = true; }
   if (state === 'routine') { const t = patch('Pixel', { source: 'routine', updatedAt: now - 30_000 }); unread[t.id] = true; }
-  if (state === 'many') { question(); approval(); failed(); }
+  if (state === 'many') { question(); approval(); signin(); failed(); }
   // a fresh reply that never woke it (a quick one): the panel shows it as Replied
   unread[patch('Quill', {}).id] ??= true;
-  if (state === 'signin') delete unread[patch('Quill', {}).id];
+  if (state === 'signin' || state === 'many') delete unread[patch('Quill', {}).id];
   setState({ bots, threads, convo, unread, pendingPermissions: pending });
 }
 

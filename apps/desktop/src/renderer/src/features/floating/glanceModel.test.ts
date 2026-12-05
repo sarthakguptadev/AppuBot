@@ -21,8 +21,8 @@ describe('islandSize', () => {
 describe('corners and ears', () => {
   it('grows the bottom corners with the height as the panel drops', () => {
     expect(cornerRadius(notch, 37, 237)).toBe(14);
-    expect(cornerRadius(notch, 137, 237)).toBe(20);
-    expect(cornerRadius(notch, 237, 237)).toBe(26);
+    expect(cornerRadius(notch, 137, 237)).toBe(22);
+    expect(cornerRadius(notch, 237, 237)).toBe(30);
     expect(cornerRadius(drawn, 32, 232)).toBe(12);
   });
   it('shows no ears inside the housing and full ones once past it', () => {

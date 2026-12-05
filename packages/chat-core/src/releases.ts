@@ -104,7 +104,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'bots-at-the-top',
         title: 'Your bots at the top of the screen',
-        description: 'On a MacBook, your bots wait out of sight in the notch and come out only when one has a question, needs your OK, hits a problem or finishes a long task. Point at it to see every bot and answer right there. It shows on every screen at once, with a notch drawn the same size on screens that have none; Settings can keep it to the main screen.',
+        description: 'On a MacBook, your bots wait out of sight in the notch and come out only when one has a question, needs your OK, hits a problem or finishes a long task. Point at it to answer right there, in a box like the one you type in, with every bot under it. It shows on every screen at once, with a notch drawn the same size on screens that have none; Settings can keep it to the main screen.',
       },
       {
         id: 'bot-dock',

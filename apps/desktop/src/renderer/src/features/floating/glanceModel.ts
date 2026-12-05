@@ -41,7 +41,7 @@ const OPEN_EXTRA = 48;
 /** the concave ears where it meets the top edge, at full size once it is this far past the housing */
 export const EAR = 10;
 const EAR_SPAN = 20;
-const OPEN_RADIUS = 26;
+const OPEN_RADIUS = 30;
 /** the open panel never reaches the window's bottom edge */
 const BOTTOM_ROOM = 20;
 

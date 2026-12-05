@@ -1,18 +1,18 @@
 // The bots at the top of the screen (`?view=glance`, main's `electron/glance.ts`). On a MacBook it hides in the camera
 // housing, the same black, and comes out only when something deserves a look: a question, an approval, a sign-in, a
 // failure, a long task done or a routine's result. Then it shows the bot it's about on the left and one mark for why on
-// the right (+N when more wait); a bot at work never wakes it. Under the pointer it drops into a panel of every bot,
-// with the questions and approvals waiting, answered in place. When the last one is handled it smiles for a moment and
-// tucks back in. A screen without a notch gets one drawn the size of the Mac's own, the same black in every theme.
+// the right (+N when more wait); a bot at work never wakes it. Under the pointer it drops into a panel: what waits on
+// the person first, answered in place in the chat's own prompt box, then every bot. When the last one is handled it
+// smiles for a moment and tucks back in. A screen without a notch gets one drawn the size of the Mac's own, the same black in every theme.
 //
 // The window is fixed and see-through; the island is one black layer the size of the open panel, revealed by a single
 // animated clip, so its width, height and corners move together without a layout per frame.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue, type TargetAndTransition } from 'motion/react';
 import { sentBubble, timeAgo } from '@appubot/chat-core';
 import type { BotMood } from '@appubot/chat-core';
-import { BotAvatar } from '../../components/ui';
-import { ArrowUp, Check, Plus } from '../../components/ui/icons';
+import { BotAvatar, Button, Icon, cn } from '../../components/ui';
+import { ArrowUp, KeyRound, Plus } from '../../components/ui/icons';
 import { answerQuestion } from '../../lib/actions';
 import { useGatewayBoot } from '../../lib/boot';
 import { native } from '../../lib/native';
@@ -20,6 +20,10 @@ import { optimisticCall } from '../../lib/optimistic';
 import { useThemeSync } from '../../lib/theme';
 import { t, useT } from '../../lib/i18n';
 import { useGlanceDemo, type GlanceDemo } from '../../dev/glanceDemo';
+import { ApprovalPreview } from '../chat/ApprovalBar';
+import { SEND } from '../chat/Composer';
+import { Chip } from '../chat/FormCard';
+import { SENT_BUBBLE } from '../chat/UserMessage';
 import type { GlanceShape } from '../../../../preload/api';
 import { EAR, WINDOW, cornerRadius, earSize, islandSize, onIsland, openWidth, type IslandState, type Reason, type Wake } from './glanceModel';
 import { useGlance, type Ask, type BotCell, type Glance } from './glanceNews';
@@ -147,7 +151,7 @@ function Compact({ wake, clear, cells, count, still, slots }: {
   );
 }
 
-/** One bot in the open panel: its mascot with its marks, its name and one word. */
+/** One bot in the open panel: its mascot with the app's own marks, its name and one word. */
 function Cell({ cell, index, cheer, onOpen }: { cell: BotCell; index: number; cheer: number; onOpen: (c: BotCell) => void }) {
   const [cheerKey, setCheerKey] = useState(0);
   useEffect(() => {
@@ -155,7 +159,7 @@ function Cell({ cell, index, cheer, onOpen }: { cell: BotCell; index: number; ch
     const timer = setTimeout(() => setCheerKey(cheer), Math.min(index, 6) * 60);
     return () => clearTimeout(timer);
   }, [cheer, index]);
-  const word = stateWord(cell);
+  const waiting = cell.state === 'question' || cell.state === 'approval' || cell.state === 'ask';
   return (
     <motion.button
       type="button"
@@ -168,108 +172,169 @@ function Cell({ cell, index, cheer, onOpen }: { cell: BotCell; index: number; ch
       whileTap="press"
     >
       <motion.span className="glance-mascot" variants={{ hover: { y: -1, scale: 1.06, transition: { duration: 0.22, ease: OUT } }, press: { scale: 0.96, transition: { duration: 0.16 } } }}>
-        <BotAvatar bot={cell.bot} size={28} compact mood={cell.state === 'question' || cell.state === 'approval' || cell.state === 'ask' ? 'needs-you' : cell.busy ? 'working' : 'rest'} cheerKey={cheerKey || undefined} />
-        {cell.asks > 0 ? <span className="glance-bubble">{cell.asks}</span> : cell.state === 'failed' ? <span className="glance-bubble" data-failed="">!</span> : null}
-        {cell.busy ? <span className="glance-dot" data-tone="busy" /> : cell.fresh && cell.state === 'replied' ? <span className="glance-dot" data-tone="fresh" /> : null}
+        <BotAvatar bot={cell.bot} size={28} compact presence={waiting ? 'needs-you' : cell.busy ? 'working' : null} mood={waiting ? 'needs-you' : cell.busy ? 'working' : 'rest'} cheerKey={cheerKey || undefined} />
+        {waiting || cell.busy ? null : cell.state === 'failed' ? <span className="glance-dot" data-tone="failed" /> : cell.fresh && cell.state === 'replied' ? <span className="glance-dot" data-tone="fresh" /> : null}
       </motion.span>
       <span dir="auto" className="glance-name">{cell.name}</span>
-      <span className="glance-state">{word}</span>
+      <span className="glance-state">{stateWord(cell)}</span>
     </motion.button>
   );
 }
 
-function Pressable({ className, onClick, children, style, label }: { className: string; onClick: () => void; children: ReactNode; style?: React.CSSProperties; label?: string }) {
-  return (
-    <motion.button type="button" aria-label={label} className={className} style={style} onClick={onClick} whileTap={{ scale: 0.96, transition: { duration: 0.16 } }}>
-      {children}
-    </motion.button>
-  );
-}
+/** An ask answered here, shown answered for a moment before it folds away. */
+interface Sent { ask: Ask; answer: string }
 
-/** A question or approval waiting on the person, answered here; anything else opens in the app. */
-function AskRow({ ask, color, sent, draftAtStart, onSent, onPin }: {
-  ask: Ask; color: string; sent: boolean; draftAtStart: string | null; onSent: (a: Ask) => void; onPin: (on: boolean) => void;
+/**
+ * One ask in the chat's prompt box: the bot, what it asks, then the answers. A question gets the chat's answer chips
+ * and the composer's own field and send circle in the bot's colour; an approval the chat card's preview with Allow once
+ * and Reject; anything else Open. Answered, the answer shows as the person's own bubble and the question dims.
+ */
+function AskBox({ ask, bot, others, sent, draftAtStart, onPage, onSent, onPin }: {
+  ask: Ask; bot: BotCell['bot'] | undefined; others: { key: string; botName: string; bot: BotCell['bot'] | undefined }[]; sent: string | null; draftAtStart: string | null;
+  onPage: (key: string) => void; onSent: (s: Sent) => void; onPin: (on: boolean) => void;
 }) {
-  const [typing, setTyping] = useState(draftAtStart !== null);
   const [draft, setDraft] = useState(draftAtStart ?? '');
-  const tone = sentBubble(color);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (draftAtStart !== null) field.current?.focus(); }, [draftAtStart]);
+  const tone = sentBubble(bot?.color ?? '#8E8E93');
   const send = (answer: string) => {
     if (ask.kind !== 'question' || !answer.trim()) return;
     onPin(false);
-    onSent(ask);
+    onSent({ ask, answer: answer.trim() });
     void answerQuestion(ask.questionId, answer.trim());
   };
   const respond = (kind: 'allow' | 'reject') => {
     if (ask.kind !== 'approval') return;
     const option = ask.req.options.find((o) => o.kind === `${kind}_once`) ?? ask.req.options.find((o) => o.kind.startsWith(kind));
     if (!option) return;
-    onSent(ask);
+    onSent({ ask, answer: kind === 'allow' ? allowLabel(ask) : t('chat.approval.reject') });
     void optimisticCall('permissions.respond', { id: ask.req.id, optionId: option.optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: ask.req.id }], { errorTitle: t('chat.approval.sendFailed') });
   };
   return (
+    <section aria-label={ask.text} className="glance-box chat-composer-surface squircle" data-sent={sent !== null || undefined}>
+      <div className="glance-box-ask">
+        <div className="glance-box-head">
+          <BotAvatar bot={bot} size={20} compact mood={sent !== null ? 'happy' : 'needs-you'} />
+          <span dir="auto" className="min-w-0 flex-1 truncate text-ui font-medium text-fg-2">{ask.botName}</span>
+          {others.map((o) => (
+            <motion.button key={o.key} type="button" className="glance-page" aria-label={o.botName} onClick={() => onPage(o.key)} whileTap={{ scale: 0.92 }}>
+              <BotAvatar bot={o.bot} size={16} compact still />
+            </motion.button>
+          ))}
+        </div>
+        <p dir="auto" className={cn('glance-box-q text-copy font-display font-semibold tracking-[-0.04em]', sent !== null ? 'text-muted' : 'text-fg')}>{ask.text}</p>
+        {sent !== null ? (
+          <motion.div className="glance-box-sent" initial={{ opacity: 0, y: 4, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={LIVELY}>
+            <span dir="auto" className={cn(SENT_BUBBLE, 'max-w-[85%] truncate')} style={{ backgroundColor: tone.fill, color: tone.ink }}>{sent}</span>
+          </motion.div>
+        ) : ask.kind === 'question' ? (
+          ask.options.length ? (
+            <div className="glance-box-actions">
+              {ask.options.map((o) => <Chip key={o} on={false} disabled={false} onClick={() => send(o)}>{o}</Chip>)}
+            </div>
+          ) : null
+        ) : ask.kind === 'approval' ? (
+          <>
+            {ask.req.purchase ? null : <div className="mt-2.5"><ApprovalPreview req={ask.req} /></div>}
+            <div className="glance-box-actions">
+              <Button size="sm" variant="primary" onClick={() => respond('allow')}>{allowLabel(ask)}</Button>
+              <Button size="sm" variant="danger" onClick={() => respond('reject')}>{t('chat.approval.reject')}</Button>
+            </div>
+          </>
+        ) : (
+          <div className="glance-box-actions">
+            <Button size="sm" variant="primary" icon={ask.reason === 'signin' ? KeyRound : undefined} onClick={() => native().openInApp({ botId: ask.botId })}>{t('floating.glance.open')}</Button>
+          </div>
+        )}
+      </div>
+      {sent === null && ask.kind === 'question' ? (
+        <form className="glance-box-field" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+          <input
+            ref={field}
+            dir="auto"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={() => onPin(true)}
+            onBlur={() => { if (!draft.trim()) onPin(false); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setDraft(''); e.currentTarget.blur(); onPin(false); } }}
+            placeholder={t('floating.glance.typeAnswer')}
+            aria-label={t('floating.glance.typeAnswer')}
+            className="min-w-0 flex-1 bg-transparent text-copy leading-[1.5] text-fg outline-none placeholder:text-muted/50 placeholder:opacity-100"
+          />
+          <button type="submit" aria-label={t('floating.send')} disabled={!draft.trim()} className={cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90')} style={{ backgroundColor: tone.fill, color: tone.ink }}>
+            <Icon icon={ArrowUp} size={15} />
+          </button>
+        </form>
+      ) : null}
+    </section>
+  );
+}
+
+const allowLabel = (ask: Ask): string => (ask.kind === 'approval' && ask.req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce'));
+
+/**
+ * What waits on the person, one prompt box at a time: the most urgent first, the others as their bots' avatars in its
+ * corner and as the edges of a deck under it. Answering one shows it answered, then the next comes up.
+ */
+function Asks({ asks, cells, sent, demo, onSent, onPin }: {
+  asks: Ask[]; cells: BotCell[]; sent: Sent[]; demo: GlanceDemo | null; onSent: (s: Sent) => void; onPin: (on: boolean) => void;
+}) {
+  const [page, setPage] = useState<string | null>(null);
+  const done = sent[0];
+  const current = done?.ask ?? asks.find((a) => a.key === page) ?? asks[0];
+  if (!current) return null;
+  const waiting = asks.filter((a) => a.key !== current.key);
+  const botOf = (a: Ask) => cells.find((c) => c.botId === a.botId)?.bot;
+  return (
     <motion.div
-      className="glance-ask"
+      className="glance-asks"
       initial={{ height: 0, opacity: 0 }}
       animate={{ height: 'auto', opacity: 1, transition: { height: OPEN_SPRING, opacity: { duration: 0.16 } } }}
       exit={{ height: 0, opacity: 0, transition: { height: OPEN_SPRING, opacity: { duration: 0.1 } } }}
     >
-      <div className="glance-ask-in">
-        <p className="glance-ask-line" dir="auto">
-          <span className="glance-ask-name">{ask.botName}</span> {sent ? <span className="glance-sent"><Check size={13} strokeWidth={2} />{t('floating.glance.sent')}</span> : ask.text}
-        </p>
-        {sent ? null : ask.kind === 'question' ? (
-          typing ? (
-            <form className="glance-field" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-              <input
-                autoFocus={draftAtStart === null}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onFocus={() => onPin(true)}
-                onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setTyping(false); onPin(false); } }}
-                placeholder={t('floating.glance.typeAnswer')}
-                aria-label={t('floating.glance.typeAnswer')}
-              />
-              <button type="submit" className="glance-send" aria-label={t('floating.send')} disabled={!draft.trim()} style={{ backgroundColor: tone.fill, color: tone.ink }}>
-                <ArrowUp size={15} strokeWidth={2} />
-              </button>
-            </form>
-          ) : (
-            <div className="glance-choices">
-              {ask.options.map((o) => <Pressable key={o} className="glance-choice" onClick={() => send(o)}>{o}</Pressable>)}
-              <Pressable className="glance-choice" onClick={() => setTyping(true)}><span className="glance-ghost">{t('floating.glance.typeAnswer')}</span></Pressable>
-            </div>
-          )
-        ) : ask.kind === 'approval' ? (
-          <div className="glance-choices">
-            <Pressable className="glance-choice" onClick={() => respond('allow')}><span className="glance-primary">{t('floating.glance.allow')}</span></Pressable>
-            <Pressable className="glance-choice" onClick={() => respond('reject')}>{t('floating.glance.deny')}</Pressable>
-          </div>
-        ) : (
-          <div className="glance-choices">
-            <Pressable className="glance-choice" onClick={() => native().openInApp({ botId: ask.botId })}>{t('floating.glance.open')}</Pressable>
-          </div>
-        )}
+      <div className="glance-asks-in">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={current.key}
+            initial={{ opacity: 0, y: 8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: { ...OPEN_SPRING, opacity: { duration: 0.16, ease: OUT } } }}
+            exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.14, ease: OUT } }}
+          >
+            <AskBox
+              ask={current}
+              bot={botOf(current)}
+              others={done ? [] : waiting.slice(0, 3).map((a) => ({ key: a.key, botName: a.botName, bot: botOf(a) }))}
+              sent={done && done.ask.key === current.key ? done.answer : null}
+              draftAtStart={demo?.answer === 'typing' && current.key === demo.askKey ? demo.draft : null}
+              onPage={setPage}
+              onSent={onSent}
+              onPin={onPin}
+            />
+          </motion.div>
+        </AnimatePresence>
+        {waiting.slice(0, 2).map((a, i) => <span key={a.key} className="glance-deck" data-depth={i + 1} />)}
       </div>
     </motion.div>
   );
 }
 
-/** The open panel: every bot, then what waits on the person. */
+/** The open panel: what waits on the person, then every bot. */
 function Panel({ g, shape, measure, cheer, demo, onOpen, onPin }: {
   g: Glance; shape: GlanceShape; measure: (el: HTMLElement | null) => void; cheer: number; demo: GlanceDemo | null;
   onOpen: (c: BotCell) => void; onPin: (on: boolean) => void;
 }) {
-  const [sent, setSent] = useState<Ask[]>([]);
+  const [sent, setSent] = useState<Sent[]>([]);
   const { handled } = g;
-  const onSent = useCallback((a: Ask) => {
-    handled([a.key]);
-    setSent((s) => [...s, a]);
-    setTimeout(() => setSent((s) => s.filter((x) => x.key !== a.key)), NUDGE_MS);
+  const onSent = useCallback((s: Sent) => {
+    handled([s.ask.key]);
+    setSent((list) => [...list, s]);
+    setTimeout(() => setSent((list) => list.filter((x) => x.ask.key !== s.ask.key)), NUDGE_MS);
   }, [handled]);
   // the preview's answered question stays answered
   const demoAsk = demo?.answer === 'sent' ? g.asks.find((a) => a.key === demo.askKey) : undefined;
-  useEffect(() => { if (demoAsk) setSent((s) => (s.some((x) => x.key === demoAsk.key) ? s : [...s, demoAsk])); }, [demoAsk]);
-  const rows = [...g.asks.filter((a) => !sent.some((s) => s.key === a.key)), ...sent];
+  const demoSent = demoAsk ? [{ ask: demoAsk, answer: demoAsk.kind === 'question' ? demoAsk.options[1] ?? demo!.draft : demo!.draft }] : [];
+  const shownSent = demoSent.length ? demoSent : sent;
+  const open = g.asks.filter((a) => !shownSent.some((s) => s.ask.key === a.key));
   const width = openWidth(shape);
   return (
     <motion.div
@@ -280,6 +345,9 @@ function Panel({ g, shape, measure, cheer, demo, onOpen, onPin }: {
       animate={{ opacity: 1, y: 0, transition: { opacity: { duration: 0.16, ease: OUT, delay: 0.05 }, y: OPEN_SPRING } }}
       exit={{ opacity: 0, y: -6, transition: { opacity: { duration: 0.2, ease: OUT }, y: { duration: 0.42, ease: SOFT } } }}
     >
+      <AnimatePresence initial={false}>
+        {open.length || shownSent.length ? <Asks key="asks" asks={open} cells={g.cells} sent={shownSent} demo={demo} onSent={onSent} onPin={onPin} /> : null}
+      </AnimatePresence>
       <div className="glance-grid">
         {g.cells.map((c, i) => <Cell key={c.botId} cell={c} index={i} cheer={cheer} onOpen={onOpen} />)}
         <motion.button
@@ -295,19 +363,6 @@ function Panel({ g, shape, measure, cheer, demo, onOpen, onPin }: {
           <span className="glance-new"><Plus size={16} strokeWidth={1.5} /></span>
         </motion.button>
       </div>
-      <AnimatePresence initial={false}>
-        {rows.map((a) => (
-          <AskRow
-            key={a.key}
-            ask={a}
-            color={g.cells.find((c) => c.botId === a.botId)?.bot.color ?? '#8E8E93'}
-            sent={sent.some((s) => s.key === a.key)}
-            draftAtStart={demo?.answer === 'typing' && a.key === demo.askKey ? demo.draft : null}
-            onSent={onSent}
-            onPin={onPin}
-          />
-        ))}
-      </AnimatePresence>
     </motion.div>
   );
 }

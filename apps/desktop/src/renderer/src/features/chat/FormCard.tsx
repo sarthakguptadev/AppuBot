@@ -199,7 +199,7 @@ function FieldInput({ field, id, value, onChange, invalid, disabled }: { field: 
   }
 }
 
-function Chip({ on, disabled, check, onClick, children }: { on: boolean; disabled: boolean; check?: boolean; onClick: () => void; children: ReactNode }) {
+export function Chip({ on, disabled, check, onClick, children }: { on: boolean; disabled: boolean; check?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

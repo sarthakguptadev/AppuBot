@@ -11,6 +11,8 @@
   --g-ok: #00ba69;
   --g-fail: #d93a3a;
   --ab-coat-solid: #000;
+  /* the prompt box is drawn solid: the composer's glass over the island's black would turn grey */
+  --ab-composer: var(--ab-tone-raised);
   position: fixed;
   inset: 0 auto auto 0;
   color: var(--g-ink);
@@ -77,29 +79,95 @@
 
 .glance-panel {
   position: absolute;
-  padding: 4px 10px 10px;
+  padding: 4px 8px 8px;
 }
+
+/* what waits on the person: the chat's prompt box (index.css .chat-composer-surface), in the app's own theme, its
+   corners concentric with the island's (30 = 22 + the panel's 8) */
+.glance-asks { overflow: hidden; }
+.glance-asks-in { position: relative; display: flex; flex-direction: column; padding-bottom: 4px; }
+.glance-box {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 6.5px;
+  color: var(--ab-fg);
+  color-scheme: light;
+  user-select: none;
+}
+:root.dark .glance-box { color-scheme: dark; }
+html:not([data-shape='squircle']) .glance-box { border-radius: 22px; }
+.glance-box-ask { padding: 8px 8px 4px; }
+.glance-box[data-sent] .glance-box-ask { padding-bottom: 2px; }
+.glance-box-head { display: flex; height: 22px; align-items: center; gap: 8px; }
+.glance-box-q {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  margin-top: 6px;
+  line-height: 1.35;
+  transition: color 200ms;
+}
+.glance-box-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.glance-box-sent { display: flex; justify-content: flex-end; margin-top: 10px; }
+/* the composer's own row: the field, then the send circle in the bot's colour */
+.glance-box-field { display: flex; align-items: flex-end; gap: 8px; margin-top: 6px; padding-inline-start: 10px; }
+.glance-box-field input { height: 28px; user-select: text; }
+/* the other asks: their bots, round, a light fill under the pointer and a darker one pressed */
+.glance-page {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  outline: none;
+  transition: background-color 120ms;
+}
+.glance-page:hover { background: color-mix(in srgb, var(--ab-fg) 8%, transparent); }
+.glance-page:active { background: color-mix(in srgb, var(--ab-fg) 14%, transparent); }
+.glance-page:focus-visible { box-shadow: 0 0 0 2px var(--ab-ring); }
+/* the asks behind it: the edges of a deck */
+.glance-deck {
+  position: relative;
+  z-index: 1;
+  height: 6px;
+  margin: -1px 14px 0;
+  border: 1px solid var(--ab-surface-border);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: var(--ab-composer);
+  opacity: 0.55;
+}
+.glance-deck[data-depth='2'] { z-index: 0; margin-inline: 28px; opacity: 0.3; }
+
 .glance-grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  column-gap: 6px;
-  row-gap: 12px;
-  max-height: 304px;
+  gap: 4px;
+  max-height: 296px;
   overflow-y: auto;
-  padding: 6px 4px;
+  padding: 8px 0 0;
   scrollbar-width: thin;
   scrollbar-color: rgb(245 245 245 / 0.18) transparent;
 }
+/* a bot: a rounded tile, a light fill under the pointer and a darker one pressed */
 .glance-cell {
   display: flex;
-  width: 48px;
-  height: 64px;
+  width: 52px;
+  height: 68px;
   flex-direction: column;
   align-items: center;
-  border-radius: 10px;
+  padding-top: 4px;
+  border-radius: 14px;
   outline: none;
+  transition: background-color 120ms;
 }
+.glance-cell:hover { background: var(--g-raised); }
+.glance-cell:active { background: var(--g-hover); }
 .glance-cell:focus-visible { box-shadow: 0 0 0 1.5px rgb(245 245 245 / 0.55); }
 .glance-mascot {
   position: relative;
@@ -118,112 +186,28 @@
 .glance-name { font-size: 11px; line-height: 13px; font-weight: 500; }
 .glance-state { font-size: 10px; line-height: 12px; color: var(--g-ink-3); font-variant-numeric: tabular-nums; }
 .glance-state::first-letter { text-transform: uppercase; }
-.glance-bubble {
-  position: absolute;
-  left: -3px;
-  top: -3px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--g-ask);
-  box-shadow: 0 0 0 2px #000;
-  font-size: 10px;
-  font-weight: 650;
-  line-height: 16px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.glance-bubble[data-failed] { background: var(--g-fail); }
+/* a failure or a reply not seen: the app's own corner dot (BotAvatar's presence), in its colours */
 .glance-dot {
   position: absolute;
   right: 3px;
   bottom: 3px;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   box-shadow: 0 0 0 2px #000;
 }
-.glance-dot[data-tone='busy'] { background: var(--g-busy); }
-.glance-dot[data-tone='fresh'] { background: var(--g-ok); }
+.glance-dot[data-tone='failed'] { background: var(--ab-danger); }
+.glance-dot[data-tone='fresh'] { background: var(--ab-unread); }
 .glance-new {
   display: grid;
   width: 36px;
   height: 36px;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 999px;
   background: var(--g-raised);
   color: var(--g-ink-3);
   transition: background-color 120ms, color 120ms;
 }
 .glance-cell:hover .glance-new { background: var(--g-hover); color: var(--g-ink-2); }
 .glance-cell:active .glance-new { background: var(--g-press); }
-
-.glance-ask { overflow: hidden; }
-.glance-ask-in { padding-top: 12px; }
-.glance-ask-line {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  padding: 0 4px;
-  font-size: 13px;
-  line-height: 17px;
-  color: var(--g-ink-2);
-}
-.glance-ask-name { font-weight: 550; color: var(--g-ink); }
-.glance-sent { display: inline-flex; align-items: center; gap: 4px; vertical-align: top; color: var(--g-ok); }
-.glance-choices { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; }
-/* pills: a light fill at rest, lighter under the pointer, stronger pressed */
-.glance-choice {
-  display: inline-flex;
-  height: 28px;
-  align-items: center;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--g-hover);
-  color: var(--g-ink);
-  font-size: 12px;
-  font-weight: 500;
-  outline: none;
-  transition: background-color 120ms;
-}
-.glance-choice:hover { background: rgb(245 245 245 / 0.15); }
-.glance-choice:active { background: var(--g-press); }
-.glance-choice:focus-visible { box-shadow: 0 0 0 1.5px rgb(245 245 245 / 0.55); }
-.glance-choice:has(.glance-ghost) { background: rgb(245 245 245 / 0.07); color: var(--g-ink-2); }
-.glance-choice:has(.glance-ghost):hover { background: var(--g-hover); }
-.glance-choice:has(.glance-primary) { background: var(--g-ink); color: #0c0c0c; }
-.glance-choice:has(.glance-primary):hover { background: rgb(245 245 245 / 0.88); }
-.glance-choice:has(.glance-primary):active { background: rgb(245 245 245 / 0.78); }
-.glance-field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 3px 3px 3px 12px;
-  border-radius: 999px;
-  background: var(--g-raised);
-}
-.glance-field input {
-  height: 26px;
-  min-width: 0;
-  flex: 1;
-  background: transparent;
-  color: var(--g-ink);
-  font-size: 13px;
-  outline: none;
-  user-select: text;
-}
-.glance-field input::placeholder { color: var(--g-ink-3); }
-.glance-send {
-  display: grid;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  place-items: center;
-  border-radius: 999px;
-  transition: filter 100ms, opacity 100ms;
-}
-.glance-send:hover { filter: brightness(0.9); }
-.glance-send:disabled { opacity: 0.3; }
+.glance-cell:has(.glance-new):hover, .glance-cell:has(.glance-new):active { background: transparent; }

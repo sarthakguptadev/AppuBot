@@ -161,7 +161,7 @@ function Tile({ onRemove, label, children }: { onRemove: () => void; label: stri
  * (themes/messages.css), which draws the composer as floating pieces: send and stop a larger solid circle, the voice
  * button and + round glass, the field a pill of its own.
  */
-const SEND = cn(
+export const SEND = cn(
   // Rare UI's send button: a circle (the bot's colour, set by the composer; ink where there is no bot) that gives under
   // the pointer and springs back, faint while there is nothing to send
   'chat-send ab-press ab-pill squircle flex shrink-0 items-center justify-center rounded-control bg-fg text-[color:var(--ab-inverse)]',

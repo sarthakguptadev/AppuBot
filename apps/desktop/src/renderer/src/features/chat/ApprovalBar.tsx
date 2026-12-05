@@ -15,7 +15,7 @@ import { Trans } from '../../lib/Trans';
 
 const MONO = 'selectable max-h-32 overflow-auto rounded-card bg-code-bg px-3 py-2 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2';
 
-function Preview({ req }: { req: PermissionRequest }) {
+export function ApprovalPreview({ req }: { req: PermissionRequest }) {
   const command = rawCommand(req.rawInput);
   const diff = req.content.find((c) => c.type === 'diff');
   if (diff?.type === 'diff') return <DiffBlock path={diff.path} oldText={diff.oldText} newText={diff.newText} maxHeight={180} />;
@@ -66,7 +66,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
         <p className="min-w-0 flex-1 truncate text-fg-2"><Trans k="chat.approval.wantsTo" params={{ name: <span className="font-medium text-fg">{botName}</span>, action: wantsTo(req) }} /></p>
         {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">{t('chat.approval.position', { count: requests.length })}</span> : null}
       </div>
-      {req.purchase ? null : <div className="mt-2"><Preview req={req} /></div>}
+      {req.purchase ? null : <div className="mt-2"><ApprovalPreview req={req} /></div>}
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {allowOnce ? (
           <Button size="sm" variant="primary" onClick={() => void respond(allowOnce.optionId)}>
