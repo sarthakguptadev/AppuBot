@@ -34,7 +34,8 @@
  * seen elsewhere) the relay must answer a ping within PROBE_MS.
  *
  * The relay only runs while `settings.connect.enabled` and a phone is paired (or a pairing is open), so computers that
- * never pair a phone never dial it. Status rides `SystemInfo.connect` and `connect.status` (the key always, the room
+ * never pair a phone never dial it. A person's own server is the exception: the relay is the only way to it, so it
+ * runs from the claim on and neither the switch nor a new identity is offered there. Status rides `SystemInfo.connect` and `connect.status` (the key always, the room
  * while the relay runs); the key joins every pairing QR, the room while Connect is on.
  */
 import { join } from 'node:path';
@@ -42,6 +43,7 @@ import { WebSocket, type RawData } from 'ws';
 import { CONNECT_PEER_HEADER, CONNECT_RELAY_URL, CONNECT_TICKET_RENEW_MS, RELAY_HEADER, RelayFrame, SECURE_PEER_HEADER, ackPayload, createIdentity, decodeRelayFrame, encodeRelayFrame, fromBase64Url, identityFromSecrets, parseAck, roomIdForPublicKey, signChallenge, toBase64Url, UPLOAD_MAX, writeRelayHeader, type ConnectStatus, type Identity } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
+import { publicDoor, relayReached, serverClaim } from '../mode';
 import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
 import { isTailscaleIp } from './tailscale';
@@ -136,6 +138,9 @@ const BODY_WAIT_MS = 60_000;
 /** at most one "dropping a phone" line this often (a stranger who knows the room can open streams of junk) */
 const DROP_LOG_MS = 10_000;
 
+/** `connect.set` and `connect.reset` on a person's own server (no screen offers either there) */
+const SERVER_RELAY = 'A server is always reached through AppuBot Connect.';
+
 /** What the relay's refusal means, in words. */
 function relayError(reason: string | undefined): string | undefined {
   switch (reason) {
@@ -194,6 +199,8 @@ export class ConnectService {
     const l = ctx.deps.connect?.limits;
     this.limits = { requestBody: l?.requestBody ?? MAX_REQUEST_BODY, streamHold: l?.streamHold ?? STREAM_HOLD_MAX, totalHold: l?.totalHold ?? TOTAL_HOLD_MAX };
     ctx.s.settings.onChange((next, prev) => {
+      // a person's own server: no setting starts or stops its relay (`wanted`)
+      if (relayReached(ctx.deps)) return;
       if (next.connect.enabled !== prev.connect.enabled) void (next.connect.enabled ? this.start('switched on') : this.stop('switched off'));
       // the gateway for this computer only: nothing reaches it through the relay
       else if ((next.gateway.bind === 'loopback') !== (prev.gateway.bind === 'loopback')) void (this.wanted() ? this.start('the gateway admits phones again') : this.stop('the gateway is for this computer only'));
@@ -250,7 +257,10 @@ export class ConnectService {
     if (process.env.VITEST && !this.ctx.deps.connect) return false;
     // an AppuBot Cloud computer has a public door of its own: phones reach it there, never through the relay (which
     // couldn't wake it: its traffic is outbound). Its identity is still made and used, for the channel and for pushes.
-    if (this.ctx.deps.cloud) return false;
+    if (publicDoor(this.ctx.deps)) return false;
+    // a person's own server: the relay is the only way in, so it runs from the claim on, whatever the settings say and
+    // before any device is paired (the first one pairs through it)
+    if (relayReached(this.ctx.deps)) return !!serverClaim(this.ctx.deps);
     const s = this.ctx.s.settings.get();
     // `bind: loopback` admits only this computer: no phone through the relay either
     if (!s.connect.enabled || s.gateway.bind === 'loopback') return false;
@@ -338,6 +348,7 @@ export class ConnectService {
   }
 
   async set(enabled: boolean): Promise<ConnectStatus> {
+    if (relayReached(this.ctx.deps)) throw new RpcError('unsupported', SERVER_RELAY);
     const cur = this.ctx.s.settings.get();
     if (cur.connect.enabled !== enabled) this.ctx.s.settings.update({ connect: { ...cur.connect, enabled } });
     return this.info();
@@ -348,6 +359,8 @@ export class ConnectService {
    * Tailscale or an existing Connect session (which tells them the new key) or pair again.
    */
   async reset(): Promise<ConnectStatus> {
+    // its room and key are the ones the account service holds from the claim: new ones would leave it out of reach
+    if (relayReached(this.ctx.deps)) throw new RpcError('unsupported', SERVER_RELAY);
     if (!this.ctx.s.settings.get().connect.enabled) throw new RpcError('invalid_params', t('main.connect.off'));
     await this.stop('reset');
     // a new room: whatever held the old one (another computer with this key) no longer applies

@@ -20,6 +20,7 @@ import { appOn, appsOn, type AppConnection, type AppsStatus, type Bot, type Meth
 import { appCardState, searchApps } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
+import { publicDoor } from '../mode';
 import type { JsonFile, StoredApps } from '../store';
 import type { StoredComposioAuth } from '../store';
 import { errMsg, notFound, RpcError, sleep } from '../util';
@@ -250,7 +251,7 @@ export class ComposioService {
    * to `finishSignIn`.
    */
   async signInForWeb(returnUrl: string): Promise<{ url: string }> {
-    if (!this.ctx.deps.cloud || !/^https:\/\/[^\s<>"']+$/i.test(returnUrl)) throw new RpcError('invalid_params', t('main.composio.badReturn'));
+    if (!publicDoor(this.ctx.deps) || !/^https:\/\/[^\s<>"']+$/i.test(returnUrl)) throw new RpcError('invalid_params', t('main.composio.badReturn'));
     const url = await this.beginSignIn(returnUrl, true);
     this.emit();
     return { url };

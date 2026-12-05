@@ -10,7 +10,8 @@
  * through the screen (`teach.support` says `how: 'live'`, and the apps open the screen to show it on).
  */
 import { machineName, newId, slugify, type LiveInput, type TeachInput, type TeachSession } from '@appubot/protocol';
-import type { CoreCtx } from '../context';
+import type { CoreCtx, CoreDeps } from '../context';
+import { headless, relayReached } from '../mode';
 import { errMsg, notFound, RpcError, truncate } from '../util';
 import { machineParams, t } from '../i18n';
 import { InputRecorder } from './inputRecorder';
@@ -68,6 +69,15 @@ export function evenlySpaced<T>(items: T[], n: number): T[] {
   const out: T[] = [];
   for (let i = 0; i < n; i++) out.push(items[Math.round((i * (items.length - 1)) / (n - 1))]!);
   return out;
+}
+
+/**
+ * Where a recording was made, as the bot is told: a Mac or a PC by name; a computer without a window through its
+ * screen, a person's own server called what it is.
+ */
+export function taughtOn(deps: Pick<CoreDeps, 'cloud'>, platform: string = process.platform): string {
+  if (relayReached(deps)) return 'server (my own server, through its screen)';
+  return headless(deps) ? 'computer (my AppuBot computer, through its screen)' : machineName(platform);
 }
 
 export class TeachService {
@@ -237,7 +247,7 @@ export class TeachService {
       const lines = [
         manual
           ? `I want to teach you a reusable skill called "${s.name}". I couldn't record my screen, so work from this description.`
-          : `I just showed you how to do a task on this ${this.ctx.deps.cloud ? 'computer (my AppuBot computer, through its screen)' : machineName(process.platform)}. Turn my recording into a reusable skill called "${s.name}".`,
+          : `I just showed you how to do a task on this ${taughtOn(this.ctx.deps)}. Turn my recording into a reusable skill called "${s.name}".`,
         s.goal ? `\nGoal: ${s.goal}` : '',
         steps.length ? `\nRecorded steps (${steps.length}):\n${steps.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : '',
         shots.length ? `\n${shots.length} screenshot(s) taken at key clicks are attached in order.` : '',

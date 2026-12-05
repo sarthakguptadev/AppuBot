@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type PromoStatus, type SystemInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
+import { headless, publicDoor, relayReached } from '../mode';
 import { RpcError, errMsg } from '../util';
 import { writeFileAtomic } from '../store';
 import { lanAdmitted } from './devices';
@@ -51,7 +52,9 @@ export class SystemService {
     const credit = this.ctx.s.credit?.status();
     const setup = this.ctx.s.agentSetup?.status();
     return {
-      state: this.cloud.state, ...(this.cloud.resetsAt !== undefined ? { resetsAt: this.cloud.resetsAt } : {}), ...(c.publicUrl ? { publicUrl: c.publicUrl } : {}),
+      state: this.cloud.state, ...(this.cloud.resetsAt !== undefined ? { resetsAt: this.cloud.resetsAt } : {}), ...(publicDoor(this.ctx.deps) && c.publicUrl ? { publicUrl: c.publicUrl } : {}),
+      // a person's own server says so, and has no public address
+      ...(relayReached(this.ctx.deps) ? { host: 'self' } : {}),
       // a team's computer (the backend said which logins it is on): the setting and the people whose devices are paired
       ...(logins ? { logins, members: this.ctx.s.devices.members() } : {}),
       // the included Claude credit (§6.13), while the plan has it
@@ -164,7 +167,7 @@ export class SystemService {
       ...(power ? { power } : {}),
       connect: this.ctx.s.connect?.info(),
       update: this.ctx.s.appUpdate.status(),
-      ...(this.ctx.deps.cloud ? { cloud: this.cloudInfo() } : {}),
+      ...(headless(this.ctx.deps) ? { cloud: this.cloudInfo() } : {}),
       ...(this.promoInfo()),
       // what a transfer may send here: the gateway's uploads and the channel's request bodies, the smaller
       transfer: { uploadMax: Math.min(UPLOAD_MAX, this.ctx.s.connect?.limits.requestBody ?? UPLOAD_MAX), groupRooms: true },
