@@ -6,7 +6,7 @@ import { useHotkey } from '../../lib/hooks';
 import { getState, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
-import { TodayView } from '../../features/today/TodayView';
+import { HomeView } from '../../features/home/HomeView';
 import { SearchView } from '../../features/search/SearchView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
@@ -130,7 +130,7 @@ export function MainLayout() {
             <CloudPane />
           ) : mainPage ? (
             <div className="flex min-h-0 flex-1">
-              {mainPage === 'today' ? <TodayView /> : <SearchView />}
+              {mainPage === 'today' ? <HomeView /> : <SearchView />}
             </div>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">

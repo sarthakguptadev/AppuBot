@@ -1,21 +1,21 @@
-// Today: what the bots did in the last day, as a feed you work from (todayFeed.ts): what needs you, replies you haven't
-// read, what's worth a look, and what's done. Each item is one chat, as a card with its bot, and is handled right there
-// with the chat's own parts: a question's answer chips and a field with the send circle in the bot's colour, an
-// approval's preview with Allow once and Reject, a sign-in's Open, a failure's Try again, a reply in full with a field
-// to answer it. Handled, it shows the person's answer as their own bubble for a moment, then folds into Done.
+// The day's cards on the Home page (features/home): what the bots did in the last day, as a feed you work from
+// (todayFeed.ts): what needs you, replies you haven't read and what's worth a look (Done is Home's own compact list).
+// Each item is one chat, as a card with its bot, and is handled right there with the chat's own parts: a question's
+// answer chips and a field with the send circle in the bot's colour, an approval's preview with Allow once and Reject,
+// a sign-in's Open, a failure's Try again, a reply in full with a field to answer it. Handled, it shows the person's
+// answer as their own bubble for a moment, then folds into Done.
 // Up and down move between cards, Enter opens one's chat, E marks it done.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import { shownPreview, stripMarkdown, type Message } from '@appubot/protocol';
 import { isDefaultThreadTitle, rosterTime, sentBubble, todayItems, turnFailure, wantsTo, type TodayItem } from '@appubot/chat-core';
-import { ArrowUp, ArrowUpRight, Check, KeyRound, RefreshCw, Rss } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, Icon, Kbd, Spinner, Tooltip, cn } from '../../components/ui';
-import { PAGE_COLUMN, PAGE_LABEL, PageHeader } from '../../components/layout/PageHeader';
+import { ArrowUp, ArrowUpRight, Check, KeyRound, RefreshCw } from '../../components/ui/icons';
+import { BotAvatar, Button, Icon, Kbd, Tooltip, cn } from '../../components/ui';
+import { PAGE_LABEL } from '../../components/layout/PageHeader';
 import { loadConversation, usePendingAnswers } from '../../lib/actions';
 import { useHotkey, useNow } from '../../lib/hooks';
 import { useStore } from '../../lib/store';
 import { t, useT } from '../../lib/i18n';
-import { useTodayDemo } from '../../dev/todayDemo';
 import { ApprovalPreview } from '../chat/ApprovalBar';
 import { SEND } from '../chat/Composer';
 import { Chip } from '../chat/FormCard';
@@ -57,12 +57,13 @@ export function useTodayFeed(): FeedItem[] {
 /** An item answered here, held in its place with the answer until it folds away. */
 interface Held { item: FeedItem; sent: string }
 
-export function TodayView() {
+/** The groups the Home page shows as cards; Done is its own compact list there. */
+const CARD_GROUPS = FEED_GROUPS.filter((g) => g !== 'done');
+
+/** The day's cards (all but Done), each handled in place, with the keyboard moving between them. */
+export function TodayFeed() {
   const t = useT();
-  useTodayDemo();
   const live = useTodayFeed();
-  // until the computer's first snapshot, an empty page would say "All clear" for nothing
-  const hydrated = useStore((s) => s.hydrated);
   const convo = useStore((s) => s.convo);
   const now = useNow();
   const [held, setHeld] = useState<Record<string, Held>>({});
@@ -82,7 +83,7 @@ export function TodayView() {
   const items = useMemo(() => {
     const out = live.map((x) => (held[x.threadId] ? held[x.threadId]!.item : x));
     for (const h of Object.values(held)) if (!live.some((x) => x.threadId === h.item.threadId)) out.push(h.item);
-    return out.sort((a, b) => FEED_GROUPS.indexOf(a.feed) - FEED_GROUPS.indexOf(b.feed) || b.at - a.at);
+    return out.filter((x) => x.feed !== 'done').sort((a, b) => FEED_GROUPS.indexOf(a.feed) - FEED_GROUPS.indexOf(b.feed) || b.at - a.at);
   }, [live, held]);
 
   // a card shows its chat's words in full: their messages come in once
@@ -109,53 +110,43 @@ export function TodayView() {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); move(at, e.key === 'ArrowDown' ? 1 : -1); return; }
     const id = card.dataset.thread!;
     if (e.key === 'Enter' && target === card) { e.preventDefault(); act.open(id); return; }
-    if ((e.key === 'e' || e.key === 'E') && card.dataset.group !== 'done') {
+    if (e.key === 'e' || e.key === 'E') {
       e.preventDefault();
       act.done(id);
       requestAnimationFrame(() => move(Math.max(0, at - 1), at > 0 ? 1 : 0));
     }
   };
 
+  if (!items.length) return null;
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <PageHeader icon={Rss} title={t('today.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto pb-24">
-        {!hydrated ? (
-          <div className="flex justify-center py-16"><Spinner size={14} className="text-muted" /></div>
-        ) : items.length ? (
-          <div ref={list} className={cn(PAGE_COLUMN, 'max-w-[680px]')} onKeyDown={onKeyDown}>
-            <LayoutGroup>
-              {FEED_GROUPS.map((g) => {
-                const rows = items.filter((x) => x.feed === g);
-                return rows.length ? (
-                  <motion.section key={g} layout="position" aria-label={t(GROUP_KEY[g])} className="today-group">
-                    <h2 className={cn(PAGE_LABEL, 'px-3.5')}>{t(GROUP_KEY[g])}</h2>
-                    <ul className="flex flex-col gap-2">
-                      <AnimatePresence initial={false} mode="popLayout">
-                        {rows.map((x) => (
-                          <motion.li
-                            key={x.threadId}
-                            layoutId={x.threadId}
-                            layout="position"
-                            initial={{ opacity: 0, scale: 0.98 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14, ease: OUT } }}
-                            transition={SPRING}
-                          >
-                            <FeedCard item={x} now={now} sent={held[x.threadId]?.sent ?? null} onSent={(s) => onSent(x, s)} />
-                          </motion.li>
-                        ))}
-                      </AnimatePresence>
-                    </ul>
-                  </motion.section>
-                ) : null;
-              })}
-            </LayoutGroup>
-          </div>
-        ) : (
-          <EmptyState icon={Rss} title={t('today.empty')} className="h-full" />
-        )}
-      </div>
+    <div ref={list} onKeyDown={onKeyDown}>
+      <LayoutGroup>
+        {CARD_GROUPS.map((g) => {
+          const rows = items.filter((x) => x.feed === g);
+          return rows.length ? (
+            <motion.section key={g} layout="position" aria-label={t(GROUP_KEY[g])} className="today-group">
+              <h2 className={cn(PAGE_LABEL, 'px-3.5')}>{t(GROUP_KEY[g])}</h2>
+              <ul className="flex flex-col gap-2">
+                <AnimatePresence initial={false} mode="popLayout">
+                  {rows.map((x) => (
+                    <motion.li
+                      key={x.threadId}
+                      layoutId={x.threadId}
+                      layout="position"
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14, ease: OUT } }}
+                      transition={SPRING}
+                    >
+                      <FeedCard item={x} now={now} sent={held[x.threadId]?.sent ?? null} onSent={(s) => onSent(x, s)} />
+                    </motion.li>
+                  ))}
+                </AnimatePresence>
+              </ul>
+            </motion.section>
+          ) : null;
+        })}
+      </LayoutGroup>
     </div>
   );
 }
@@ -178,7 +169,6 @@ function FeedCard({ item, now, sent, onSent }: { item: FeedItem; now: number; se
   const what = sent === null ? live : asked.current;
   const name = bot?.name ?? '';
   const title = item.routine ?? (thread && !isDefaultThreadTitle(thread.title) ? thread.title.trim() : null);
-  const done = item.feed === 'done';
   const tone = sentBubble(bot?.color ?? '#8E8E93');
 
   return (
@@ -187,6 +177,8 @@ function FeedCard({ item, now, sent, onSent }: { item: FeedItem; now: number; se
       data-feed-card
       data-thread={item.threadId}
       data-group={item.feed}
+      data-reason={item.reason}
+      data-routine={item.routine ? '' : undefined}
       data-sent={sent !== null || undefined}
       aria-label={title ? `${name}, ${title}` : name}
       className="today-card group/card squircle flex gap-3 outline-none"
@@ -204,20 +196,14 @@ function FeedCard({ item, now, sent, onSent }: { item: FeedItem; now: number; se
                 <Icon icon={ArrowUpRight} size={15} />
               </button>
             </Tooltip>
-            {done ? null : (
-              <Tooltip label={<span className="flex items-center gap-1.5">{t('today.markDone')}<Kbd className="h-4 text-[11px]">E</Kbd></span>}>
-                <button type="button" aria-label={t('today.markDone')} onClick={() => act.done(item.threadId)} className="today-icon">
-                  <Icon icon={Check} size={15} />
-                </button>
-              </Tooltip>
-            )}
+            <Tooltip label={<span className="flex items-center gap-1.5">{t('today.markDone')}<Kbd className="h-4 text-[11px]">E</Kbd></span>}>
+              <button type="button" aria-label={t('today.markDone')} onClick={() => act.done(item.threadId)} className="today-icon">
+                <Icon icon={Check} size={15} />
+              </button>
+            </Tooltip>
           </span>
         </header>
-        {done ? (
-          <p dir="auto" className="mt-0.5 truncate text-ui text-muted">{preview}</p>
-        ) : (
-          <Body item={item} what={what} name={name} sent={sent} onSent={onSent} />
-        )}
+        <Body item={item} what={what} name={name} sent={sent} onSent={onSent} />
         <AnimatePresence initial={false}>
           {sent !== null ? (
             <motion.div key="sent" className="mt-2.5 flex justify-end" initial={{ opacity: 0, y: 4, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={SPRING}>

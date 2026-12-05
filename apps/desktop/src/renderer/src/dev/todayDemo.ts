@@ -1,14 +1,14 @@
-// The browser preview's Today page (`?main=today&today=demo`): a crew of bots with one of everything the page shows (a
-// question, an approval, a sign-in, a failure, replies not read, a routine's result, a long task, things done), set
-// into the mock store once it is up. `&today=empty`: nothing today.
+// The browser preview's Home page (`?main=today&today=demo`): a crew of bots with one of everything the page shows (a
+// question, an approval, a sign-in, a failure, replies not read, a routine's result, a long task, things done, bots
+// thinking, working and replying, routines due), set into the mock store once it is up. `&today=empty`: nothing today.
 import { useEffect } from 'react';
-import type { Bot, Message, PermissionRequest, Thread } from '@appubot/protocol';
+import type { Bot, Message, PermissionRequest, Routine, Thread } from '@appubot/protocol';
 import { getState, setState, useStore, type Conversation } from '../lib/store';
 import { newThreadFor } from './mockData';
 
 const CREW: [string, string, Bot['shape']][] = [
   ['Juno', '#EC4899', 'cloud'], ['Rivet', '#F97316', 'hex'], ['Quill', '#8B5CF6', 'drop'], ['Tally', '#10B981', 'squircle'],
-  ['Nova', '#3B82F6', 'circle'], ['Scout', '#14B8A6', 'egg'], ['Pixel', '#EAB308', 'flower'],
+  ['Nova', '#3B82F6', 'circle'], ['Scout', '#14B8A6', 'egg'], ['Pixel', '#EAB308', 'flower'], ['Echo', '#06B6D4', 'pill'],
 ];
 const MIN = 60_000;
 
@@ -47,7 +47,7 @@ function apply(empty: boolean): void {
     convos[id] = convo(messages.map((m) => ({ ...m, threadId: id, via: 'desktop', updatedAt: m.createdAt }) as Message));
     return t;
   };
-  if (empty) { setState({ bots, threads: [], convo: {}, unread: {}, pendingPermissions: [] }); return; }
+  if (empty) { setState({ bots, threads: [], convo: {}, unread: {}, pendingPermissions: [], routines: [] }); return; }
 
   add('Juno', 't_juno', 'Flights home for Diwali', { status: 'waiting', lastActiveAt: now - 9 * MIN, updatedAt: now - 2 * MIN, lastMessagePreview: 'Aisle or window for the flight home?' }, [
     { id: 'm_juno_q', role: 'agent', status: 'streaming', createdAt: now - 2 * MIN, parts: [{ type: 'question', questionId: 'q_seat', question: 'Aisle or window for the flight home?', options: ['Aisle', 'Window', 'No preference'] }] },
@@ -78,7 +78,30 @@ function apply(empty: boolean): void {
   ]);
   add('Rivet', 't_rivet_fix', 'Fix the signup typo', { lastActiveAt: now - 4 * 60 * MIN, updatedAt: now - 4 * 60 * MIN + 40_000, lastMessagePreview: 'Fixed and pushed.' });
   add('Juno', 't_juno_cab', 'Cab to the airport', { lastActiveAt: now - 6 * 60 * MIN, updatedAt: now - 6 * 60 * MIN + 30_000, lastMessagePreview: 'Booked for 6:15 am, pickup at home.' });
-  setState({ bots, threads, convo: convos, unread, pendingPermissions: pending });
+  // the Home page's bots at work: thinking, at a step, replying
+  add('Nova', 't_nova_week', 'Plan next week', { status: 'running', lastActiveAt: now - 3 * MIN, updatedAt: now - 10_000, lastMessagePreview: 'Plan next week around the board meeting' }, [
+    { id: 'm_nova_wu', role: 'user', status: 'complete', createdAt: now - 3 * MIN, parts: [{ type: 'text', text: 'Plan next week around the board meeting' }] },
+    { id: 'm_nova_wa', role: 'agent', status: 'streaming', createdAt: now - 3 * MIN + 2000, parts: [{ type: 'thought', text: 'The board meeting is on Wednesday…' }] },
+  ]);
+  add('Pixel', 't_pixel_banners', 'Banners for the launch', { status: 'running', lastActiveAt: now - 18 * MIN, updatedAt: now - 5_000, lastMessagePreview: 'Make the launch banners in three sizes' }, [
+    { id: 'm_pixel_bu', role: 'user', status: 'complete', createdAt: now - 18 * MIN, parts: [{ type: 'text', text: 'Make the launch banners in three sizes' }] },
+    { id: 'm_pixel_ba', role: 'agent', status: 'streaming', createdAt: now - 18 * MIN + 2000, parts: [{ type: 'tool_call', toolCallId: 'tc_banner', title: 'Edit banner-wide.svg', kind: 'edit', status: 'in_progress', content: [], locations: [{ path: '/Users/me/Launch/banner-wide.svg' }] }] },
+  ]);
+  add('Scout', 't_scout_visa', 'Visa checklist for Japan', { status: 'running', lastActiveAt: now - 6 * MIN, updatedAt: now - 2_000, lastMessagePreview: 'What do I need for a Japan visa?' }, [
+    { id: 'm_scout_vu', role: 'user', status: 'complete', createdAt: now - 6 * MIN, parts: [{ type: 'text', text: 'What do I need for a Japan visa?' }] },
+    { id: 'm_scout_va', role: 'agent', status: 'streaming', createdAt: now - 6 * MIN + 2000, parts: [{ type: 'tool_call', toolCallId: 'tc_visa', title: 'Search', kind: 'fetch', status: 'completed', content: [], locations: [], rawInput: { query: 'Japan tourist visa India' } }, { type: 'text', text: 'You need five things for the tourist visa:' }] },
+  ]);
+  const routine = (name: string, botName: string, extra: Partial<Routine>): Routine =>
+    ({ id: `r_${name.toLowerCase().replace(/\W+/g, '_')}`, botId: bot(botName).id, name, prompt: name, schedule: '0 8 * * *', enabled: true, deliverTo: 'thread', createdAt: now - 9 * 86_400_000, updatedAt: now - 86_400_000, ...extra });
+  const at = (h: number, m = 0, days = 0) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d.getTime(); };
+  const routines: Routine[] = [
+    routine('Morning brief', 'Nova', { lastRunAt: now - 95 * MIN, lastThreadId: 't_nova', nextRunAt: at(8, 0, 1) }),
+    routine('Flight prices', 'Juno', { lastRunAt: now - 4 * 60 * MIN, nextRunAt: now + 25 * MIN }),
+    routine('Inbox sweep', 'Scout', { lastRunAt: now - 2 * 60 * MIN, nextRunAt: now + 2 * 60 * MIN }),
+    routine('Invoices due', 'Tally', { lastRunAt: now - 7 * 60 * MIN, nextRunAt: now + 5 * 60 * MIN }),
+    routine('Design digest', 'Pixel', { nextRunAt: at(10, 0, 3) }),
+  ];
+  setState({ bots, threads, convo: convos, unread, pendingPermissions: pending, routines });
   // the mock computer holds them too, so answers, approvals and replies sent from the page go through
   void import('./MockGateway').then(({ mockGateway }) => {
     const g = mockGateway();

@@ -22,9 +22,9 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Every row in a card is the same height, buttons and pickers are one size and one style, empty lists are a quiet line, and the explanations above each card are gone. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',
       },
       {
-        id: 'today-feed',
-        title: 'Work from Today',
-        description: 'Today is now a feed of what your bots did, with a new icon. Answer questions, allow or reject, try a failed message again and reply to a bot right on the page, then mark things done. Up and down move between items, Enter opens one and E marks it done.',
+        id: 'home',
+        title: 'Home: your day at a glance',
+        description: 'Today is now Home, with a house icon. What needs you comes first: answer questions, allow or reject, try a failed message again and reply to a bot right on the page, then mark things done. Beside it, each bot shows what it is doing and for how long, your plan limits and today\'s usage by model, the routines due next, what got done today and whether your computer is awake. Click a number at the top to jump to what it counts.',
       },
       {
         id: 'computer-rail',

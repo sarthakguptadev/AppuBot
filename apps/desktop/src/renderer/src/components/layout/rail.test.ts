@@ -1,7 +1,7 @@
 /**
  * The rail at the window's left edge: AppuBot's icon, every computer to switch to (the one on screen filled, with its
  * connection's dot), Add a cloud computer without a plan of their own, then Connect apps and who is signed in (Settings
- * and the account in its menu). The sidebar's top strip keeps only Today, search and +, and the sidebar no foot.
+ * and the account in its menu). The sidebar's top strip keeps only Home, search and +, and the sidebar no foot.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -94,12 +94,12 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps only Today, search and + in the top strip, and no account, computer or apps button in the sidebar', async () => {
+  it('keeps only Home, search and + in the top strip, and no account, computer or apps button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
     expect(strip.match(/<button/g)?.length).toBe(3);
-    expect(strip).toContain('aria-label="Today"');
+    expect(strip).toContain('aria-label="Home"');
     expect(html).not.toContain('Computer:');
     expect(html).not.toContain('aria-label="Connect apps"');
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);

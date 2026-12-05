@@ -18,7 +18,7 @@ import {
   MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
   Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
   Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
-  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon, RssIcon, ArrowUpRight01Icon,
+  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon, Home01Icon, ArrowUpRight01Icon,
   TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
   ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, CircleArrowUp01Icon, CustomerSupportIcon,
   KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
@@ -248,7 +248,7 @@ export const ScrollText = createIcon(ScrollTextIcon, 'ScrollText');
 
 /* ---------- appearance ---------- */
 export const Sun = createIcon(Sun03Icon, 'Sun');
-export const Rss = createIcon(RssIcon, 'Rss');
+export const House = createIcon(Home01Icon, 'House');
 export const Moon = createIcon(Moon02Icon, 'Moon');
 
 /**
