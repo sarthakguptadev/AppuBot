@@ -3,10 +3,11 @@
 // threads display on top"): it opens and closes the side panel, whose first tab lists the bot's threads, and a dot on
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
+import { useState, type FocusEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { BotAvatar, Button, Icon, Tooltip, cn } from '../../components/ui';
-import { ChevronLeft, GlobeSimple } from '../../components/ui/icons';
+import { ChevronLeft, ChevronRight, GlobeSimple } from '../../components/ui/icons';
 import { openThread } from '../../lib/actions';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
@@ -29,12 +30,26 @@ export const CRUMB_CAPSULE = 'no-drag flex min-w-0 max-w-full items-center';
 export const CRUMB_LEAD = 'shrink-0 pe-[13.5px] ps-[7.5px]';
 /** the name in it */
 export const CRUMB_TEXT = 'truncate text-copy font-medium leading-5 text-fg';
+/**
+ * under the pointer or keyboard focus a chevron follows the name (18px, muted: its stroke 10px after the name and 15px
+ * before the capsule's end) and the avatar looks up toward it; at rest neither. Keyboard focus gets the hover's fill too.
+ */
+export const CRUMB_CHEVRON = 'hidden -me-[4.5px] -ms-1 text-muted group-hover/crumb:block group-focus-visible/crumb:block rtl:-scale-x-100';
+/** the 17.5px the chevron adds grow the capsule past its end, so the avatar and the name stay where they are */
+export const CRUMB_OPENS = 'focus-visible:bg-surface-3 hover:-me-[17.5px] focus-visible:-me-[17.5px]';
+/** where the avatar looks while the chevron shows: up and toward it */
+const GLANCE: readonly [number, number] = [1, -1];
+const GLANCE_RTL: readonly [number, number] = [-1, -1];
 export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefined }) {
   const t = useT();
   const panelOpen = useStore((s) => s.rightOpen);
   // the thread on screen's state
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
   const work = useWorkMood(bot.id, thread?.id);
+  // under the pointer or keyboard focus (the chevron's own states, below): the avatar glances toward the chevron
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const onFocus = (e: FocusEvent<HTMLButtonElement>) => setFocused(e.currentTarget.matches(':focus-visible'));
   // the bot's own browser is running: one press opens its live view (the side panel's Browser tab)
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
   const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
@@ -57,11 +72,23 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
           aria-label={t('chat.header.detailsOf', { name: bot.name })}
           aria-expanded={panelOpen}
-          className={cn(CRUMB, CRUMB_LEAD)}
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={onFocus}
+          onBlur={() => setFocused(false)}
+          className={cn('group/crumb', CRUMB, CRUMB_LEAD, CRUMB_OPENS)}
         >
-          <BotAvatar bot={bot} size={24} compact mood={needsYou ? 'needs-you' : work ?? 'rest'} className="ab-bot-calm" />
+          <BotAvatar
+            bot={bot}
+            size={24}
+            compact
+            mood={needsYou ? 'needs-you' : work ?? 'rest'}
+            glance={hovered || focused ? (document.documentElement.dir === 'rtl' ? GLANCE_RTL : GLANCE) : null}
+            className="ab-bot-calm"
+          />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
           {unreadDot}
+          <Icon icon={ChevronRight} size={18} className={CRUMB_CHEVRON} />
         </button>
       </Tooltip>
       </div>

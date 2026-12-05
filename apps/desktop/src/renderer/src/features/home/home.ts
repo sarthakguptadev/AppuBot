@@ -1,8 +1,7 @@
-// What the Home page (HomeView.tsx) shows beside the day's cards, worked out from what the app already holds: each
-// bot's state right now, the day's numbers, the routines due next.
-import { botWorkMood, formatResetDuration, isDefaultThreadTitle, liveStepLabel, t } from '@appubot/chat-core';
+// What the Home page (Dashboard.tsx) shows beside the day's cards, worked out from what the app already holds: each
+// bot's state right now and its share of the usage, the routines due next and where they sit on the day's timeline.
+import { botWorkMood, isDefaultThreadTitle, liveStepLabel } from '@appubot/chat-core';
 import type { Bot, Message, Routine, Thread } from '@appubot/protocol';
-import type { FeedItem } from '../today/todayFeed';
 
 export type BotState = 'waiting' | 'replying' | 'thinking' | 'working' | 'idle';
 
@@ -69,21 +68,6 @@ export function botsNow(i: {
   return rows.map((r, n) => ({ r, n })).sort((a, b) => ORDER.indexOf(a.r.state) - ORDER.indexOf(b.r.state) || a.n - b.n).map((x) => x.r);
 }
 
-export interface Glance { running: number; done: number; failed: number; routines: number }
-
-/**
- * The day's numbers, each counting what the page shows: bots at work (Bots), finished chats in Done today, failed
- * chats among the cards, and chats whose newest activity is a routine's run (on a card or in Done today).
- */
-export function glance(i: { bots: readonly Pick<BotNow, 'state'>[]; feed: readonly Pick<FeedItem, 'feed' | 'reason' | 'routine'>[] }): Glance {
-  return {
-    running: i.bots.filter((b) => b.state === 'replying' || b.state === 'thinking' || b.state === 'working').length,
-    done: i.feed.filter((x) => x.feed === 'done').length,
-    failed: i.feed.filter((x) => x.feed !== 'done' && x.reason === 'error').length,
-    routines: i.feed.filter((x) => !!x.routine).length,
-  };
-}
-
 /** The next routines due: on, with a time ahead (or just due), soonest first. */
 export function comingUp<R extends Pick<Routine, 'enabled' | 'nextRunAt'>>(routines: readonly R[], now: number, max = 4): R[] {
   return routines
@@ -92,10 +76,35 @@ export function comingUp<R extends Pick<Routine, 'enabled' | 'nextRunAt'>>(routi
     .slice(0, max);
 }
 
-/** How long something has run, short: "45s", "12m", "1h 5m". */
-export function elapsedText(since: number, now: number): string {
-  const ms = Math.max(0, now - since);
-  return ms < 60_000 ? t('shared.time.seconds', { count: Math.floor(ms / 1000) }) : formatResetDuration(ms);
+/** The folder a bot works in, by name: its workspace's last part (how the usage read names a bot). */
+export const botDir = (workspace: string): string => workspace.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
+
+export interface BotUsage { tokens: number; costUsd: number; series: readonly number[] }
+
+/** Each bot's part of a usage summary, by bot id (a bot with none isn't there). */
+export function botUsage(bots: readonly Pick<Bot, 'id' | 'workspace'>[], rows: readonly { dir: string; tokens: number; costUsd: number; series: readonly number[] }[] | undefined): Map<string, BotUsage> {
+  const out = new Map<string, BotUsage>();
+  if (!rows?.length) return out;
+  // bot folders are lower-case slugs, and Windows logs a folder in whatever case
+  const byDir = new Map(rows.map((r) => [r.dir.toLowerCase(), r]));
+  for (const b of bots) {
+    const r = byDir.get(botDir(b.workspace).toLowerCase());
+    if (r && r.tokens > 0) out.set(b.id, { tokens: r.tokens, costUsd: r.costUsd, series: r.series });
+  }
+  return out;
+}
+
+/** Where each routine due in the next `span` sits on a line from now (0) to the span's end (1), and the row it takes so markers never overlap. */
+export function timelineMarks<R extends Pick<Routine, 'nextRunAt'>>(due: readonly R[], now: number, span: number, minGap: number): { r: R; at: number; lane: number }[] {
+  const lanes: number[] = [];
+  return due
+    .filter((r) => r.nextRunAt !== undefined && r.nextRunAt - now <= span)
+    .map((r) => {
+      const at = Math.min(1, Math.max(0, (r.nextRunAt! - now) / span));
+      let lane = lanes.findIndex((end) => at - end >= minGap);
+      if (lane < 0) { lane = lanes.length; lanes.push(at); } else lanes[lane] = at;
+      return { r, at, lane };
+    });
 }
 
 /** The greeting for the hour: morning till noon, afternoon till six, evening after. */

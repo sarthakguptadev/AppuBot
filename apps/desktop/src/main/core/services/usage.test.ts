@@ -8,7 +8,7 @@ import { checkRole } from '../handlers';
 import { silentLogger } from '../util';
 import { UsageService, readJsonLines } from './usage';
 import {
-  GROK_TICKS_PER_USD, PI_OTHER_MODEL, bucketStarts, codexState, costOf, inBotsRoot, cacheSavingsOf, modelName, normalizeModel, parseClaudeLine, parseCodexLine,
+  GROK_TICKS_PER_USD, PI_OTHER_MODEL, botPlace, bucketStarts, codexState, costOf, inBotsRoot, cacheSavingsOf, modelName, normalizeModel, parseClaudeLine, parseCodexLine,
   parseCopilotRow, parseGeminiFile, parseGeminiLine, parseGrokLine, parseOpenCodeMessage, parsePiLine, piState, priceOf, rangeStart, summarize,
   type UsageRecord,
 } from './usageLogs';
@@ -51,6 +51,14 @@ describe('parseClaudeLine', () => {
   it('marks a request made in a bot’s folder', () => {
     expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBot/appu' }), '/Users/me/AppuBot')?.bot).toBe(true);
     expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBotOther' }), '/Users/me/AppuBot')?.bot).toBe(false);
+  });
+  it('names the bot folder a request ran in', () => {
+    expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBot/appu/site' }), '/Users/me/AppuBot')).toMatchObject({ bot: true, dir: 'appu' });
+    expect(parseClaudeLine(claudeLine({ cwd: '/Users/me/AppuBot' }), '/Users/me/AppuBot')?.dir).toBeUndefined();
+    expect(botPlace('/Users/me/AppuBot/rivet/', '/Users/me/AppuBot/', 'darwin')).toEqual({ bot: true, dir: 'rivet' });
+    expect(botPlace('C:\\Users\\me\\AppuBot\\Rivet\\src', 'C:\\Users\\me\\AppuBot', 'win32')).toEqual({ bot: true, dir: 'rivet' });
+    expect(botPlace('/Users/me/code', '/Users/me/AppuBot', 'darwin')).toEqual({ bot: false });
+    expect(botPlace(undefined, '/Users/me/AppuBot', 'darwin')).toEqual({ bot: false });
   });
   it('knows a bot’s folder on Windows whatever its slashes and case', () => {
     expect(inBotsRoot('c:/users/me/appubot/appu', 'C:\\Users\\me\\AppuBot', 'win32')).toBe(true);
@@ -152,6 +160,24 @@ describe('summarize', () => {
     expect(s.totals.tokens).toBe(1_000_000);
     expect(s.byBots.tokens).toBe(1_000_000);
     expect(s.agents.map((a) => a.requests)).toEqual([1]);
+  });
+
+  it('adds up each bot’s part by its folder, with its tokens per bucket', () => {
+    const recs = [
+      rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000_000, bot: true, dir: 'rivet' }),
+      rec({ key: 'b', ts: new Date(2026, 9, 28, 14).getTime(), input: 500_000, bot: true, dir: 'rivet' }),
+      rec({ key: 'c', ts: new Date(2026, 9, 28, 10).getTime(), input: 2_000_000, bot: true, dir: 'pixel' }),
+      rec({ key: 'd', ts: new Date(2026, 9, 28, 10).getTime(), input: 300, bot: true }), // in the bots' folder itself
+      rec({ key: 'e', ts: new Date(2026, 9, 28, 10).getTime(), input: 700 }),
+    ];
+    const s = summarize([{ id: 'claude-code', name: 'Claude Code', records: recs }], 'today', NOW, undefined, 'bots');
+    expect(UsageSummarySchema.parse(s)).toBeTruthy();
+    expect(s.bots?.map((b) => [b.dir, b.tokens])).toEqual([['pixel', 2_000_000], ['rivet', 1_500_000]]);
+    const rivet = s.bots!.find((b) => b.dir === 'rivet')!;
+    expect(rivet.series).toHaveLength(24);
+    expect(rivet.series[9]).toBe(1_000_000);
+    expect(rivet.series[14]).toBe(500_000);
+    expect(rivet.costUsd).toBeCloseTo(4.5, 6);
   });
 
   it('says nothing was used when there are no records', () => {

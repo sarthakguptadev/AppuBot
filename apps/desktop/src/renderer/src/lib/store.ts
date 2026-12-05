@@ -305,6 +305,22 @@ export function threadOnScreen(s: Pick<AppState, ScreenFields>, threadId: string
   return s.selectedThreadId === threadId && s.selectedGroupId === null && s.settingsSection === null && !s.mainPage;
 }
 
+/**
+ * The chat the person is reading: the thread on screen while the window has focus. The bots at the top of the screen
+ * leave out what it says (glanceNews.ts); with the window hidden, behind another app or on another chat, it is none.
+ */
+export function chatInFront(s: Pick<AppState, ScreenFields>, focused: boolean): string | null {
+  return focused && s.selectedThreadId && threadOnScreen(s, s.selectedThreadId) ? s.selectedThreadId : null;
+}
+/** `chatInFront`, shared through this origin's storage with the bots at the top of the screen */
+export const IN_FRONT_KEY = 'appubot:inFront:v1';
+export function saveChatInFront(threadId: string | null): void {
+  if (isSideView()) return;
+  try {
+    if (threadId) localStorage.setItem(IN_FRONT_KEY, threadId); else localStorage.removeItem(IN_FRONT_KEY);
+  } catch { /* storage unavailable */ }
+}
+
 /** On screen for toasts: the thread itself, or a Telegram chat of the bot on screen (its approvals dock there). */
 export function seenOnScreen(s: Pick<AppState, ScreenFields>, threadId: string): boolean {
   if (threadOnScreen(s, threadId)) return true;

@@ -70,6 +70,11 @@ export const UsageSummarySchema = z.object({
   /** most expensive first */
   models: z.array(UsageModelRowSchema),
   agents: z.array(UsageAgentRowSchema),
+  /**
+   * Each bot's part, by its folder's name under the bots' folder (`Bot.workspace`'s last part), most tokens first, with
+   * its tokens per bucket of `series`. Absent from a computer from before it.
+   */
+  bots: z.array(z.object({ dir: z.string(), tokens: z.number().int().nonnegative(), costUsd: z.number().nonnegative(), series: z.array(z.number().int().nonnegative()) })).optional(),
   /** the agents whose history was found on this computer (none: the page says so) */
   sources: z.array(z.object({ id: z.string(), name: z.string() })),
   /** the day the price table was last checked (YYYY-MM-DD) */

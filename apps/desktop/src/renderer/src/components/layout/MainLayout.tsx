@@ -3,7 +3,7 @@ import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
-import { getState, ui, useStore } from '../../lib/store';
+import { chatInFront, getState, saveChatInFront, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { HomeView } from '../../features/home/HomeView';
@@ -64,6 +64,27 @@ function useReadTracking(): void {
   }, [threadId, isUnread, hidden]);
 }
 
+/** Tells the bots at the top of the screen which chat the person is reading, so they leave only that one out. */
+function useChatInFront(): void {
+  const onScreen = useStore((s) => chatInFront(s, true));
+  useEffect(() => {
+    const tell = () => saveChatInFront(document.hasFocus() && document.visibilityState === 'visible' ? onScreen : null);
+    const clear = () => saveChatInFront(null);
+    tell();
+    window.addEventListener('focus', tell);
+    window.addEventListener('blur', clear);
+    document.addEventListener('visibilitychange', tell);
+    window.addEventListener('pagehide', clear);
+    return () => {
+      window.removeEventListener('focus', tell);
+      window.removeEventListener('blur', clear);
+      document.removeEventListener('visibilitychange', tell);
+      window.removeEventListener('pagehide', clear);
+      clear();
+    };
+  }, [onScreen]);
+}
+
 // Settings (its pages, Billing's plan cards, Team…) isn't needed to show the chat: its code loads in a quiet moment
 // after launch, or at once when it is opened first
 const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
@@ -86,6 +107,7 @@ export function MainLayout() {
   const mainPage = useStore((s) => s.mainPage);
   useShortcuts();
   useReadTracking();
+  useChatInFront();
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
   useEffect(() => markOnce('appubot:main-painted', true), []);

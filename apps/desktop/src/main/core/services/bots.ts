@@ -22,7 +22,7 @@ import { followsOf, globalPatch, ownAfter, resetKeys } from './globalDefaults';
 /** What the user calls this computer ("Mac", "PC", "computer"), in the bots' instructions and prompts. */
 const MACHINE = machineName(process.platform);
 
-export const DEFAULT_BOT = { name: 'Appu', emoji: '🪔', color: '#E87031', shape: 'circle', job: `General assistant on this ${MACHINE}` } as const;
+export const DEFAULT_BOT = { name: 'Appu', emoji: '🪔', color: BOT_COLORS[1], shape: 'circle', job: `General assistant on this ${MACHINE}` } as const;
 
 /** A new bot gets a random blob look unless one is given. */
 function randomLook(): { color: string; shape: BotShape } {

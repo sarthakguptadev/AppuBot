@@ -9,7 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, isFreeAgent, PROFILE_HOME_ENV, catalogModel, ProviderSchema, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
-import { findProfiles, profileSlug } from './providerProfiles';
+import { findProfiles, keychainItem, profileSlug } from './providerProfiles';
 import { ModelCatalog } from './modelCatalog';
 import { quietInstall } from './cloudInstall';
 import { installFreeAgent } from './freeAgentInstall';
@@ -487,6 +487,12 @@ export class ProvidersService {
     this.stopWatch(id);
     // a profile's bots and chats go back to its agent's default account; its folder (and login) stays on the Mac
     if (custom.profile) {
+      // one found on this computer isn't added back on its own
+      if (custom.profile.source === 'folder' || custom.profile.source === 'synara') {
+        const removed = this.removedHomes();
+        const home = real(custom.profile.home);
+        if (!removed.includes(home)) this.writeJson('profiles-removed.json', [...removed, home]);
+      }
       const s = this.ctx.s;
       if (s.settings.get().defaultProviderId === id) s.settings.update({ defaultProviderId: custom.profile.of });
       this.moveOff((x) => x === id, custom.profile.of);
@@ -501,10 +507,61 @@ export class ProvidersService {
     return this.ctx.deps.homeDir ?? homedir();
   }
 
-  /** Profile folders on this Mac (Synara's, `~/.claude-*`, `~/.codex-*`) that aren't agents here yet. */
+  /** Every profile folder on this computer (`providerProfiles.ts`); a test's home is searched without this process's env or the Keychain. */
+  private findProfiles(): FoundProfile[] {
+    const test = !!this.ctx.deps.homeDir;
+    return findProfiles(this.homeDir(), { env: test ? {} : process.env, keychain: this.ctx.deps.keychainItem ?? (test ? undefined : keychainItem) });
+  }
+
+  /** the folders of profiles found here that the user removed (`profiles-removed.json`): never added again on their own */
+  private removedHomes(): string[] {
+    const v = this.readJson<unknown>('profiles-removed.json');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  }
+
+  /** Profile folders on this computer (Synara's, `~/.claude-*`, `~/.codex-*`, CLAUDE_CONFIG_DIR / CODEX_HOME ones) that aren't agents here and weren't removed. */
   profiles(): { found: FoundProfile[] } {
-    const added = new Set(this.ctx.store.providers.get().flatMap((p) => (p.profile ? [real(p.profile.home)] : [])));
-    return { found: findProfiles(this.homeDir()).filter((f) => !added.has(real(f.home))) };
+    const skip = new Set([...this.ctx.store.providers.get().flatMap((p) => (p.profile ? [real(p.profile.home)] : [])), ...this.removedHomes()]);
+    return { found: this.findProfiles().filter((f) => !skip.has(real(f.home))) };
+  }
+
+  /**
+   * Profile folders found on this computer become agents of their own, as they are (their login stays in the folder,
+   * nothing is copied): at launch, on Refresh all and when Agents opens. One the user removed stays removed. `refresh`
+   * checks the new ones' logins in the background (off: the caller refreshes everything next). Returns the new ids.
+   */
+  adoptFound(refresh = true): string[] {
+    const ids: string[] = [];
+    for (const f of this.profiles().found) {
+      try { ids.push(this.saveProfile(f.of, f.name, f.source, () => f.home)); } catch (e) { this.ctx.log.warn(`providers: could not add the profile in ${f.home}`, errMsg(e)); }
+    }
+    if (!ids.length) return ids;
+    this.applyCustom();
+    this.ctx.log.info(`providers: added profiles found on this computer: ${ids.join(', ')}`);
+    this.ctx.bus.emit('providers.updated', this.list());
+    if (refresh) void this.refresh(ids).catch(() => undefined);
+    return ids;
+  }
+
+  /** A profile of `of` saved as an agent (`<of>@<slug>`, its name's slug, numbered when taken) in the folder `homeOf(slug)`; the caller applies it. */
+  private saveProfile(of: string, name: string, source: NonNullable<ProviderSpec['profile']>['source'], homeOf: (slug: string) => string): string {
+    const builtin = this.ctx.runtime.getProviders().find((x) => x.id === of && !x.profile);
+    if (!builtin || !PROFILE_HOME_ENV[of]) throw new RpcError('invalid_params', t('main.providers.profilesOnly'));
+    const saved = this.ctx.store.providers.get();
+    const taken = new Set([...saved.map((x) => x.id), ...this.ctx.runtime.getProviders().map((x) => x.id)]);
+    const slug0 = profileSlug(name);
+    let slug = slug0;
+    for (let i = 2; taken.has(profileId(of, slug)); i++) slug = `${slug0}-${i}`;
+    const id = profileId(of, slug);
+    const home = homeOf(slug);
+    const n = name.trim();
+    const spec: ProviderSpec = {
+      id, name: `${builtin.name} · ${n}`, description: builtin.description ?? '', command: builtin.command, args: [], env: {},
+      icon: builtin.icon ?? 'bot', enabled: true, profile: { of, name: n, home, source },
+    };
+    this.ctx.store.providers.update((l) => [...l.filter((x) => x.id !== id), spec]);
+    this.statuses.delete(id);
+    return id;
   }
 
   /**
@@ -516,33 +573,24 @@ export class ProvidersService {
     const builtin = this.ctx.runtime.getProviders().find((x) => x.id === p.of && !x.profile);
     if (!builtin || !PROFILE_HOME_ENV[p.of]) throw new RpcError('invalid_params', t('main.providers.profilesOnly'));
     const saved = this.ctx.store.providers.get();
-    const taken = new Set([...saved.map((x) => x.id), ...this.ctx.runtime.getProviders().map((x) => x.id)]);
-    const slug0 = profileSlug(p.name);
-    let slug = slug0;
-    for (let i = 2; taken.has(profileId(p.of, slug)); i++) slug = `${slug0}-${i}`;
-    const id = profileId(p.of, slug);
-
-    let home: string;
-    let source: 'appubot' | 'synara' | 'folder';
+    let id: string;
     if (p.home) {
-      home = resolve(p.home.replace(process.platform === 'win32' ? /^~(?=$|[\\/])/ : /^~(?=$|\/)/, this.homeDir()));
+      const home = resolve(p.home.replace(process.platform === 'win32' ? /^~(?=$|[\\/])/ : /^~(?=$|\/)/, this.homeDir()));
       if (!isAbsolute(home) || !isDirectory(home)) throw new RpcError('invalid_params', t('main.providers.noFolder', { path: p.home }));
       const dupe = saved.find((x) => x.profile && real(x.profile.home) === real(home));
       if (dupe) throw new RpcError('invalid_params', t('main.providers.folderTaken', { name: dupe.profile!.name }));
-      source = findProfiles(this.homeDir()).find((f) => real(f.home) === real(home))?.source ?? 'folder';
+      // added by hand: no longer one the user removed
+      const removed = this.removedHomes();
+      if (removed.includes(real(home))) this.writeJson('profiles-removed.json', removed.filter((x) => x !== real(home)));
+      id = this.saveProfile(p.of, p.name, this.findProfiles().find((f) => real(f.home) === real(home))?.source ?? 'folder', () => home);
     } else {
-      home = join(this.ctx.paths.dataDir, 'profiles', p.of, slug);
-      mkdirSync(home, { recursive: true, mode: 0o700 });
-      source = 'appubot';
+      id = this.saveProfile(p.of, p.name, 'appubot', (slug) => {
+        const home = join(this.ctx.paths.dataDir, 'profiles', p.of, slug);
+        mkdirSync(home, { recursive: true, mode: 0o700 });
+        return home;
+      });
     }
-    const name = p.name.trim();
-    const spec: ProviderSpec = {
-      id, name: `${builtin.name} · ${name}`, description: builtin.description ?? '', command: builtin.command, args: [], env: {},
-      icon: builtin.icon ?? 'bot', enabled: true, profile: { of: p.of, name, home, source },
-    };
-    this.ctx.store.providers.update((l) => [...l.filter((x) => x.id !== id), spec]);
     this.applyCustom();
-    this.statuses.delete(id);
     await this.refresh([id]);
     // an agent whose logins come from its handshake (a registry one) is started once to learn them
     if (!builtin.builtin) await this.probe(id);

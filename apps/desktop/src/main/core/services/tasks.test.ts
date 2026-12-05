@@ -362,6 +362,43 @@ describe('side threads', () => {
     r.core.services.chat.respondPermission(perm.id, 'allow');
     await until(() => state(r.core, a.threadId) === 'done');
   }, 30_000);
+
+  it('a report its parent can\'t read yet (waiting on the person, or ended) keeps nothing awake', async () => {
+    // side threads the tests before left going stop first
+    for (const t of r.core.services.threads.list({ limit: 10_000 })) {
+      if (['queued', 'working', 'waiting', 'blocked'].includes(state(r.core, t.id) ?? '')) r.core.services.tasks.act(t.id, 'stop');
+    }
+    await until(() => !r.core.services.tasks.busy());
+    const root = chat();
+    // a side thread that starts one of its own, then waits on an approval (undefined: the fake agent's tool asks)
+    plans.set('Waits on you', (text, id) => {
+      if (isBrief(text)) { start(id, 'Grandchild'); return undefined; }
+      report(id);
+      return 'Reported.';
+    });
+    const p = start(root.id, 'Waits on you');
+    const childOf = (id: string) => r.core.services.threads.list({ limit: 10_000 }).find((t) => t.task?.parentId === id);
+    await until(() => state(r.core, p.threadId) === 'waiting' && state(r.core, childOf(p.threadId)?.id ?? '') === 'done');
+    await until(() => r.core.services.tasks.outboxNow().reports.some((x) => x.parentId === p.threadId && x.posted && !x.consumed));
+    await until(() => !r.core.services.tasks.busy());
+    const perm = r.core.services.chat.listPermissions().find((x) => x.threadId === p.threadId)!;
+    r.core.services.chat.respondPermission(perm.id, 'allow');
+    await until(() => state(r.core, p.threadId) === 'done' && !r.core.services.tasks.busy());
+
+    // a side thread that ends in the turn its own reported in: that report has nobody left to wake
+    const root2 = chat();
+    plans.set('Leaves early', async (text, id) => {
+      if (!isBrief(text)) return 'ok';
+      const quick = start(id, 'Quick one');
+      await until(() => state(r.core, quick.threadId) === 'done');
+      report(id);
+      return 'Reported.';
+    });
+    const q = start(root2.id, 'Leaves early');
+    await until(() => state(r.core, q.threadId) === 'done');
+    await until(() => r.core.services.tasks.outboxNow().reports.some((x) => x.parentId === q.threadId && x.posted && !x.consumed));
+    await until(() => !r.core.services.tasks.busy());
+  }, 40_000);
 });
 
 describe('side threads across restarts', () => {
@@ -429,6 +466,78 @@ describe('side threads across restarts', () => {
     expect(b.core.services.threads.get(child.threadId)?.task?.state).toBe('working');
     await until(() => b.core.services.threads.get(child.threadId)?.task?.state === 'done');
     await until(() => b.prompts.some((p) => p.threadId === root.id && isWake(p.text)));
+  }, 30_000);
+});
+
+describe('side threads on an AppuBot Cloud computer', () => {
+  let dir: string;
+  let r: Rig;
+  /** how each side thread answers its brief and later prompts, by its title (default: it reports done at once) */
+  const plans = new Map<string, (text: string, id: string) => string | undefined | Promise<string | undefined>>();
+  /** how a chat answers the person, by its id (default: ok) */
+  const chats = new Map<string, () => string | Promise<string>>();
+  const ctx = (threadId: string) => ({ botId: r.bot.id, threadId });
+  const report = (id: string, summary = `did ${titleOf(r.core, id)}`) => r.core.services.tasks.agentReport(ctx(id), { status: 'done', summary });
+  const chat = (): Thread => r.core.services.threads.create({ botId: r.bot.id });
+  const start = (parent: string, title: string) => r.core.services.tasks.agentStart(ctx(parent), startParams({ title }));
+  const say = (threadId: string, text: string) => r.core.services.chat.send({ threadId, text, attachments: [], images: [] });
+  const held = () => { let open!: () => void; const p = new Promise<void>((res) => { open = res; }); return { p, open }; };
+  const allRead = () => r.core.services.tasks.outboxNow().reports.every((x) => !!x.consumed);
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'appubot-tasks-cloud-'));
+    // two agents at most: one side thread at once, one agent kept for the chats
+    r = await rig(join(dir, 'data'), async (text, id) => {
+      if (isWake(text)) return 'Got the reports.';
+      const th = r.core.services.threads.get(id);
+      if (th?.task) {
+        const plan = plans.get(th.title);
+        if (plan) return plan(text, id);
+        if (isBrief(text)) { report(id); return 'Done and reported.'; }
+        return 'Still on it.';
+      }
+      return (await chats.get(id)?.()) ?? 'ok';
+    }, { cloud: { publicUrl: '', controlToken: 'c', backendUrl: 'https://cloud.test', backendToken: 'b', maxLiveSessions: 2 } });
+  });
+  afterAll(async () => {
+    await r.core.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('a side thread refused an agent waits queued, and starts once a chat lets one go', async () => {
+    const root = chat();
+    const a = chat();
+    const b = chat();
+    const ga = held();
+    const gb = held();
+    chats.set(a.id, async () => { await ga.p; return 'a'; });
+    chats.set(b.id, async () => { await gb.p; return 'b'; });
+    say(a.id, 'hold a');
+    await until(() => r.core.services.chat.liveSessionCount() === 1);
+    // its first turn ends without a report; its next one comes 1.5 s later
+    plans.set('Steps', (text, id) => { if (isBrief(text)) return 'Still on it.'; report(id); return 'Reported.'; });
+    const steps = start(root.id, 'Steps');
+    expect(steps.state).toBe('working');
+    await until(() => !r.core.services.chat.hasWork(steps.threadId) && (r.core.services.threads.get(steps.threadId)?.task?.turns ?? 0) >= 1);
+    // the person's other chat takes the side thread's idle agent: its next turn finds both agents busy
+    say(b.id, 'hold b');
+    await until(() => state(r.core, steps.threadId) === 'queued');
+    expect(r.core.services.tasks.busy()).toBe(true);
+    ga.open();
+    await until(() => state(r.core, steps.threadId) === 'done');
+    gb.open();
+    await until(() => allRead() && !r.core.services.tasks.busy());
+  }, 30_000);
+
+  it('idle agents never keep a side thread from starting: its start lets one go', async () => {
+    const root = chat();
+    const a = chat();
+    say(root.id, 'hi');
+    say(a.id, 'hi');
+    await until(() => r.core.services.chat.busyThreads() === 0 && r.core.services.chat.liveSessionCount() === 2);
+    const x = start(root.id, 'Quick');
+    expect(x.state).toBe('working');
+    await until(() => state(r.core, x.threadId) === 'done' && allRead());
   }, 30_000);
 });
 

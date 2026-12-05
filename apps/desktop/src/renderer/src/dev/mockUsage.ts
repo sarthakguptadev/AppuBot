@@ -31,9 +31,17 @@ const AGENTS = [
   { id: 'grok', name: 'Grok', share: 0.04 },
 ];
 
+/** each bot's share of the bots' part, by folder (the Home page's demo crew, then the mock's own two) */
+const BOTS = [
+  { dir: 'pixel', share: 0.24 }, { dir: 'rivet', share: 0.19 }, { dir: 'scout', share: 0.15 }, { dir: 'nova', share: 0.12 }, { dir: 'quill', share: 0.1 },
+  { dir: 'juno', share: 0.08 }, { dir: 'tally', share: 0.07 }, { dir: 'echo', share: 0.05 }, { dir: 'appu', share: 0.6 }, { dir: 'ledger', share: 0.4 },
+];
+
 export function mockUsageSummary(p: MethodParams<'usage.summary'>): Summary {
   const range: UsageRange = p.range ?? '7d';
   const scope = p.scope ?? 'all';
+  // `?usage=none`: nothing used yet (a new computer)
+  if (new URLSearchParams(location.search).get('usage') === 'none') return emptySummary(range, scope);
   // only the bots' part: about a third of it
   const k = scope === 'bots' ? 0.34 : 1;
   const now = Date.now();
@@ -71,6 +79,20 @@ export function mockUsageSummary(p: MethodParams<'usage.summary'>): Summary {
     models: models.sort((a, b) => b.costUsd - a.costUsd),
     agents: AGENTS.map((a) => ({ id: a.id, name: a.name, ...split(a.share), costUsd: sum * a.share })),
     sources: AGENTS.map((a) => ({ id: a.id, name: a.name })),
+    bots: BOTS.map((b, n) => {
+      const s = series.map((x, i) => Math.round(x.tokens * b.share * (0.35 + 1.3 * noise(i * 7 + n * 13))));
+      return { dir: b.dir, tokens: s.reduce((a, v) => a + v, 0), costUsd: (cost * b.share * sum) / Math.max(cost, 1e-9), series: s };
+    }).sort((a, b) => b.tokens - a.tokens),
     pricesAsOf: '2026-10-28',
   };
+}
+
+function emptySummary(range: UsageRange, scope: NonNullable<MethodParams<'usage.summary'>['scope']>): Summary {
+  const d = new Date();
+  const n = range === 'today' ? 24 : range === '7d' ? 7 : 30;
+  const series = Array.from({ length: n }, (_, i) => ({
+    start: range === 'today' ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), i).getTime() : new Date(d.getFullYear(), d.getMonth(), d.getDate() - (n - 1 - i)).getTime(),
+    tokens: 0, costUsd: 0,
+  }));
+  return { range, scope, from: series[0]!.start, to: Date.now(), totals: totals({}), byBots: { tokens: 0, costUsd: 0 }, bucket: range === 'today' ? 'hour' : 'day', series, models: [], agents: [], sources: [], bots: [], pricesAsOf: '2026-10-28' };
 }

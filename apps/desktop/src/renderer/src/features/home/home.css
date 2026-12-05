@@ -20,12 +20,26 @@
 .home-row:hover, .home-row:focus-visible { background: color-mix(in srgb, var(--ab-fg) 4.5%, transparent); }
 .home-row:active { background: color-mix(in srgb, var(--ab-fg) 8%, transparent); }
 
-/* a hairline between a card's parts */
-.home-rule { position: relative; margin-top: 4px; }
-.home-rule::before {
-  content: ''; position: absolute; top: -2px; inset-inline: 10px; height: 1px;
-  background: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+/* a tile: a card of its own that opens what it shows, the light fill under the pointer, the darker one pressed */
+.home-tile {
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-content));
+  outline: none;
+  transition: background-color 120ms;
 }
+.dark .home-tile { background: #1f1f1f; }
+.dark:has(#ab-palette) .home-tile { background: var(--ab-tone-raised); }
+.home-tile:not(.home-tile-still):hover, .home-tile:focus-visible { background: color-mix(in srgb, var(--ab-fg) 8%, var(--ab-content)); }
+.home-tile:not(.home-tile-still):active { background: color-mix(in srgb, var(--ab-fg) 11%, var(--ab-content)); }
+.dark .home-tile:not(.home-tile-still):hover, .dark .home-tile:focus-visible { background: #262626; }
+.dark .home-tile:not(.home-tile-still):active { background: #2c2c2c; }
+.dark:has(#ab-palette) .home-tile:not(.home-tile-still):hover, .dark:has(#ab-palette) .home-tile:focus-visible { background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-tone-raised)); }
+.dark:has(#ab-palette) .home-tile:not(.home-tile-still):active { background: color-mix(in srgb, var(--ab-fg) 9%, var(--ab-tone-raised)); }
+
+/* a chart's hit areas: nothing drawn (the chart fills the one under the pointer itself) */
+.home-hit { outline: none; cursor: default; }
+.home-hit:focus-visible { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); border-radius: 6px; }
 
 /* an idle bot's face: a circle with the light fill under the pointer, the darker one pressed */
 .home-face {

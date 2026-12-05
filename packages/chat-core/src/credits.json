@@ -129,6 +129,21 @@
   },
   {
     "kind": "code",
+    "name": "dithercn",
+    "by": "Leo",
+    "url": "https://github.com/opencoredev/dithercn",
+    "used": "The look of Home's dotted bar chart: a solid cap over a body that thins toward the axis, and the picked bar filling in denser.",
+    "files": [
+      "apps/desktop/src/renderer/src/features/home/dither.ts"
+    ],
+    "license": "MIT",
+    "holders": [
+      "2026 Leo",
+      "2026 Shadcn Labs"
+    ]
+  },
+  {
+    "kind": "code",
     "name": "Silero VAD",
     "by": "Silero Team",
     "url": "https://github.com/snakers4/silero-vad",

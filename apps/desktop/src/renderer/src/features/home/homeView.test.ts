@@ -1,10 +1,10 @@
 /**
- * The Home page as it renders: the day's numbers over it, Bots with each one's state, Done today, Model usage,
- * Coming up and the computer, each from the store, and quiet when there is nothing to show.
+ * The Home page as it renders: the tiles, the usage chart and the rings, every bot as a card with its state and its
+ * part of the usage, what needs you, the timeline and the computer, each from the store, and a new computer's quiet page.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Bot, Message, ProviderLimits, Routine, Thread } from '@appubot/protocol';
+import type { Bot, Message, ProviderLimits, Routine, Thread, UsageSummary } from '@appubot/protocol';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // a server render reads a store's first state: read this one as the test sets it
@@ -17,6 +17,9 @@ vi.mock('../../lib/store', async (orig) => {
 // a reply's markdown is the chat's own (tested there): plain text here
 vi.mock('../chat/Markdown', async () => { const { createElement: h } = await import('react'); return { ChatMarkdown: ({ text }: { text: string }) => h('p', null, text) }; });
 
+// a chart's dots go onto a canvas once it is on screen (its shapes are tested in dither.test.ts): a box here
+vi.mock('./DitherCanvas', async () => { const { createElement: h } = await import('react'); return { DitherCanvas: ({ className }: { className?: string }) => h('div', { className, 'data-dots': '' }) }; });
+
 const MIN = 60_000;
 
 describe('the Home page', async () => {
@@ -25,7 +28,7 @@ describe('the Home page', async () => {
   const { HomeView } = await import('./HomeView');
   const render = () => renderToStaticMarkup(createElement(HomeView));
   const now = Date.now();
-  const bot = (id: string, name: string): Bot => ({ ...getState().bots[0], id, slug: id, name, color: '#3B82F6', shape: 'circle', job: '', chief: false, pinned: false, createdAt: now - 86_400_000 }) as Bot;
+  const bot = (id: string, name: string): Bot => ({ ...getState().bots[0], id, slug: id, name, workspace: `/Users/me/AppuBot/${id}`, color: '#3B82F6', shape: 'circle', job: '', chief: false, pinned: false, createdAt: now - 86_400_000 }) as Bot;
   const thread = (id: string, botId: string, title: string, extra: Partial<Thread> = {}): Thread =>
     ({ id, botId, title, status: 'idle', source: 'desktop', createdAt: now - 3 * 60 * MIN, updatedAt: now - 30 * MIN, lastActiveAt: now - 31 * MIN, lastMessagePreview: 'Done.', ...extra }) as Thread;
   const convo = (threadId: string, messages: Partial<Message>[]) => ({
@@ -40,6 +43,16 @@ describe('the Home page', async () => {
       { id: 'seven_day', label: 'Week', minutes: 10080, usedPercent: 19, resetsAt: now + 5 * 1440 * MIN, scope: { kind: 'all' } },
     ],
   } as ProviderLimits];
+
+  const day = (i: number) => new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() - 6 + i).getTime();
+  const totals = (tokens: number, costUsd: number) => ({ input: 0, output: 0, cacheRead: tokens, cacheWrite: 0, tokens, costUsd, cacheSavingsUsd: 0, unpricedTokens: 0, requests: 1 });
+  const summary = (tokens: number): UsageSummary => ({
+    range: '7d', scope: 'bots', from: day(0), to: now, totals: totals(tokens, tokens / 1e6), byBots: { tokens, costUsd: tokens / 1e6 }, bucket: 'day',
+    series: Array.from({ length: 7 }, (_, i) => ({ start: day(i), tokens: tokens ? (i + 1) * 100_000 : 0, costUsd: 0 })),
+    models: tokens ? [{ model: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', priced: true, ...totals(tokens * 0.7, 1) }, { model: 'gpt-5.5', name: 'GPT-5.5', priced: true, ...totals(tokens * 0.3, 0.5) }] : [],
+    agents: [], sources: [], pricesAsOf: '2026-10-28',
+    bots: tokens ? [{ dir: 'pixel', tokens: 2_400_000, costUsd: 1, series: [0, 0, 0, 0, 0, 1_000_000, 1_400_000] }] : [],
+  });
 
   const busy = () => {
     const bots = [bot('nova', 'Nova'), bot('pixel', 'Pixel'), bot('juno', 'Juno'), bot('echo', 'Echo')];
@@ -76,13 +89,9 @@ describe('the Home page', async () => {
       ],
       limits,
       limitsSupported: true,
-      remembered: {},
+      remembered: { 'usage:home:7d': { at: now, value: summary(2_800_000) } },
       conn: 'connected',
     });
-  };
-  const stat = (html: string, label: string) => {
-    const m = new RegExp(`<button type="button"( disabled="")? class="home-stat"><span[^>]*>(\\d+)</span><span[^>]*>${label}</span>`).exec(html);
-    return m ? { n: Number(m[2]), off: !!m[1] } : null;
   };
   const section = (html: string, id: string) => {
     const at = html.indexOf(`data-home="${id}"`);
@@ -92,76 +101,71 @@ describe('the Home page', async () => {
 
   beforeEach(busy);
 
-  it('counts what the page shows in its numbers, each a button to it', () => {
-    const html = render();
-    expect(stat(html, 'In progress')).toEqual({ n: 2, off: false });
-    // the routine's run is a card worth a look, not in Done today
-    expect(stat(html, 'Done')).toEqual({ n: 6, off: false });
-    expect(stat(html, 'Failed')).toEqual({ n: 1, off: false });
-    expect(stat(html, 'Routines run')).toEqual({ n: 1, off: false });
+  it('leads with the tiles: tokens and cost over the range, what got done as faces, what needs you', () => {
+    const tiles = section(render(), 'tiles')!;
+    expect(tiles).toContain('2.8M');
+    expect(tiles).toContain('$2.80');
+    // the routine's run is a card worth a look, not among the done
+    expect(tiles).toMatch(/Done<\/span><span[^>]*>6</);
+    expect(tiles).toContain('aria-label="Finished task 1"');
+    expect(tiles).not.toContain('Task sweep');
+    expect(tiles).toMatch(/Needs you<\/span><span[^>]*>2</);
   });
 
-  it('keeps the cards that need you at the top, as before', () => {
+  it('draws the usage as a chart, a bar a day each with its value, and names the models', () => {
+    const usage = section(render(), 'usage')!;
+    expect(usage.match(/class="home-hit/g)).toHaveLength(7);
+    expect(usage).toContain('700K tokens');
+    expect(usage).toContain('Claude Sonnet 5.5');
+    expect(usage).toContain('70%');
+  });
+
+  it('shows each agent’s tightest plan window as a ring of what is left', () => {
+    const rings = section(render(), 'limits')!;
+    expect(rings).toContain('62%');
+    expect(rings).toContain('5-hour');
+    expect(rings).not.toContain('81%');
+  });
+
+  it('shows every bot as a card: busy ones first with their state, each with its part of the usage', () => {
+    const bots = section(render(), 'bots')!;
+    const order = ['Juno', 'Nova', 'Pixel', 'Echo'].map((n) => bots.indexOf(`>${n}</span>`));
+    expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]!))).toBe(true);
+    expect(bots).toContain('Waiting on you');
+    expect(bots).toContain('Thinking');
+    expect(bots).toContain('Idle');
+    expect(bots).toContain('2.4M');
+  });
+
+  it('keeps the cards that need you, answered in place', () => {
     const html = render();
-    expect(html.indexOf('data-feed-card')).toBeGreaterThan(-1);
-    expect(html.indexOf('data-feed-card')).toBeLessThan(html.indexOf('data-home="done"'));
+    expect(html).toContain('data-feed-card');
     expect(html).toContain('data-reason="error"');
     expect(html).toContain('Aisle or window?');
   });
 
-  it('shows every bot: busy ones with their state, chat, step and time, idle ones as faces', () => {
-    const bots = section(render(), 'bots')!;
-    const order = ['Juno', 'Nova', 'Pixel'].map((n) => bots.indexOf(`>${n}</span>`));
-    expect(order.every((x, i) => x > -1 && (i === 0 || x > order[i - 1]!))).toBe(true);
-    expect(bots).toContain('Waiting on you');
-    expect(bots).toContain('Thinking');
-    expect(bots).toContain('Banners for the launch · Editing banner.svg');
-    expect(bots).toContain('>18m<');
-    expect(bots).toContain('aria-label="Echo"');
-    expect(bots).toContain('Idle');
-  });
-
-  it('lists what got done, five until opened up', () => {
-    const html = render();
-    const done = section(html, 'done')!;
-    expect(done).toContain('Finished task 1');
-    expect(done).toContain('Finished task 5');
-    expect(done).not.toContain('Finished task 6');
-    expect(done).toContain('1 more');
-    expect(done).not.toContain('Task sweep');
-    expect(html).toMatch(/data-routine=""[^>]*aria-label="Echo, Task sweep"/);
-  });
-
-  it('shows the plan limits as bars with what is left and when they reset', () => {
-    const usage = section(render(), 'usage')!;
-    expect(usage).toContain('5-hour');
-    expect(usage).toContain('62%');
-    expect(usage).toContain('81%');
-    expect(usage).toContain('Max');
-  });
-
-  it('lists the routines due next, soonest first, without the paused one', () => {
+  it('puts the next day’s routines on the timeline, without the paused one or later ones', () => {
     const next = section(render(), 'coming')!;
-    expect(next.indexOf('Flight prices')).toBeLessThan(next.indexOf('Invoices due'));
-    expect(next).toContain('in 25m');
+    expect(next).toContain('aria-label="Flight prices"');
+    expect(next).toContain('aria-label="Invoices due"');
     expect(next).not.toContain('Paused one');
+    expect(next).not.toContain('Task sweep');
   });
 
   it('shows the computer on screen and whether it is awake', () => {
-    const pc = section(render(), 'computer')!;
-    expect(pc).toContain('Awake');
+    expect(render()).toMatch(/data-tip="Awake"/);
     setState({ conn: 'reconnecting' as never });
-    expect(section(render(), 'computer')).toContain('Reconnecting');
+    expect(render()).toMatch(/data-tip="Reconnecting/);
   });
 
-  it('is quiet with nothing going on: idle faces and zeros, no empty sections', () => {
-    setState({ threads: [], convo: {}, routines: [], limits: [], limitsSupported: false });
+  it('is quiet on a new computer: no tiles of zeros, a way to start, no empty sections', () => {
+    setState({ threads: [], convo: {}, routines: [], limits: [], limitsSupported: false, remembered: { 'usage:home:7d': { at: now, value: summary(0) } } });
     const html = render();
-    expect(stat(html, 'In progress')).toEqual({ n: 0, off: true });
-    expect(html).not.toContain('data-feed-card');
-    expect(section(html, 'done')).toBeNull();
+    expect(section(html, 'tiles')).toBeNull();
+    expect(section(html, 'limits')).toBeNull();
     expect(section(html, 'coming')).toBeNull();
-    expect(section(html, 'usage')).toBeNull();
+    expect(html).not.toContain('data-feed-card');
+    expect(section(html, 'usage')).toContain('Say hi to Nova');
     expect(section(html, 'bots')).toContain('Idle');
   });
 

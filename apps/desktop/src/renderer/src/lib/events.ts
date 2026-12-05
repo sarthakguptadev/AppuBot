@@ -1,5 +1,5 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
+import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
@@ -157,7 +157,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const nothingNew = d.status === 'complete' && (d.nothingNew ?? (!!conv && endsNothingNewRun(conv.ids.map((id) => conv.byId[id]!).filter(Boolean), d.messageId)));
       if (!nothingNew) patchThreadPreview(d.threadId, conv?.byId[d.messageId]);
       // a reply you haven't looked at yet: a dot on the thread and its bot (Telegram chats are read in Telegram)
-      const seen = threadOnScreen(s, d.threadId) && document.hasFocus();
+      const seen = chatInFront(s, document.hasFocus()) === d.threadId;
       const known = s.threads.some((t) => t.id === d.threadId);
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {

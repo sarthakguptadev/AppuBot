@@ -573,8 +573,10 @@ export const Methods = {
    */
   'providers.deviceLogin.finish': { params: z.object({ id: Id, url: z.string().trim().min(1).max(16_384) }), result: DeviceLoginSchema },
   /**
-   * Profile folders on this Mac not added yet: Synara's Claude profiles (`~/.synara/userdata/provider-homes`) and
-   * `~/.claude-*` / `~/.codex-*` folders that hold a config.
+   * Profile folders on this computer: Synara's Claude profiles (`~/.synara/userdata/provider-homes`), `~/.claude-*` /
+   * `~/.codex-*` / `~/.config/claude*` folders and ones named in CLAUDE_CONFIG_DIR / CODEX_HOME, that hold a config
+   * (or Claude's Keychain login). Asking adds the new ones as agents (not ones the user removed); `found`: any that
+   * couldn't be added.
    */
   'providers.profiles': { params: Empty, result: z.object({ found: z.array(FoundProfileSchema) }) },
   /**

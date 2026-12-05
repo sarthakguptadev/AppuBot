@@ -298,6 +298,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.limits': (p, cx) => s.limits.request(scopeOf(cx), p.ids, p.refresh, cx.role === 'limited'),
     'providers.refresh': async (p, cx) => {
       const scope = scopeOf(cx);
+      // Refresh all: profile folders new on this computer are added first, so this checks them too
+      if (!p.ids) s.providers.adoptFound(false);
       if (scope) { await s.providers.refresh(p.ids); return s.providers.refreshSignIn(p.ids, scope); }
       return p.signIn ? s.providers.refreshSignIn(p.ids) : s.providers.refresh(p.ids);
     },
@@ -324,7 +326,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.deviceLogin.code': (p) => s.deviceLogin.code(p.id, p.code),
     'providers.deviceLogin.cancel': (p) => s.deviceLogin.cancel(p.id),
     'providers.deviceLogin.finish': (p) => s.deviceLogin.finish(p.id, p.url),
-    'providers.profiles': () => s.providers.profiles(),
+    // Agents opening: profile folders new on this computer are added (a directory scan), then what's left is listed
+    'providers.profiles': () => { s.providers.adoptFound(); return s.providers.profiles(); },
     'providers.addProfile': (p) => s.providers.addProfile(p),
     'vault.list': (_p, cx) => s.vault.list(scopeOf(cx)),
     'vault.save': (p, cx) => s.vault.save(p, scopeOf(cx)),

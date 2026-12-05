@@ -89,7 +89,8 @@ export function providerLogin(p: LoginFields): ProviderLoginView {
     if (p.auth?.account === FREE_MODELS_ACCOUNT) return { kind: 'logged_in', label: t('shared.provider.ready'), tone: 'success', detail };
     return { kind: 'logged_in', label: t('shared.provider.loggedIn'), tone: 'success', ...(detail ? { detail } : {}) };
   }
-  if (state === 'logged_out' || (!state && p.authStatus === 'needs_auth')) return { kind: 'logged_out', label: t('shared.provider.loggedOut'), tone: 'warning', login: 'primary' };
+  // a logged-out account's last email, when its folder remembers it (a profile found on the computer)
+  if (state === 'logged_out' || (!state && p.authStatus === 'needs_auth')) return { kind: 'logged_out', label: t('shared.provider.loggedOut'), tone: 'warning', login: 'primary', ...(p.auth?.account ? { detail: p.auth.account } : {}) };
   if (!state && p.authStatus === 'error') return { kind: 'error', label: t('shared.provider.error'), tone: 'danger', login: 'secondary' };
   return { kind: 'unknown', label: t('shared.provider.installed'), tone: 'neutral', login: 'secondary', ...(state === 'unknown' ? { detail: t('shared.provider.checkFailed') } : {}) };
 }
@@ -97,7 +98,7 @@ export function providerLogin(p: LoginFields): ProviderLoginView {
 /** One line for pickers: "Logged in · s***@example.com", "Not logged in", "Not installed". */
 export function providerLoginLine(p: LoginFields): string {
   const v = providerLogin(p);
-  return v.kind === 'logged_in' && v.detail ? `${v.label} · ${v.detail}` : v.label;
+  return (v.kind === 'logged_in' || v.kind === 'logged_out') && v.detail ? `${v.label} · ${v.detail}` : v.label;
 }
 
 /* ---------- agent profiles in pickers ---------- */

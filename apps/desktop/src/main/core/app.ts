@@ -228,6 +228,8 @@ export function createCore(deps: CoreDeps): Core {
         if (!deps.cloud) s.cloudAccount.startPolling();
         void s.tailscale.status(true).then(() => bus.emit('system.updated', s.system.info())).catch(() => undefined);
         s.system.watchNetwork();
+        // profile folders already on this computer (`~/.claude-*`, `~/.codex-*`…) become agents, checked with the rest
+        try { s.providers.adoptFound(false); } catch (e) { log.warn('providers: looking for profiles failed', errMsg(e)); }
         void s.providers.refreshQuiet();
         // an AppuBot Cloud computer: Claude Code installs itself where it is missing (the launch bonus runs on it)
         s.agentSetup.start();

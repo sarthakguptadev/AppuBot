@@ -31,7 +31,7 @@ export async function refreshProviders(ids?: string[], signIn = false): Promise<
  */
 export function ProviderStatusBadge({ provider, className }: { provider: Provider; className?: string }) {
   const v = providerLogin(provider);
-  const text = v.kind === 'logged_in' && v.detail ? `${v.label} · ${v.detail}` : v.label;
+  const text = (v.kind === 'logged_in' || v.kind === 'logged_out') && v.detail ? `${v.label} · ${v.detail}` : v.label;
   return (
     <Badge tone={v.tone} className={cn('min-w-0', className)}>
       <span className="truncate" title={v.detail ? `${v.label} · ${v.detail}` : undefined}>{text}</span>

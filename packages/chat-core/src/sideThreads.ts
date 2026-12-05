@@ -4,7 +4,7 @@
  * wakes. Shared by the desktop core (the prompts), the desktop's sidebar and chat, and the phone: where a side thread
  * stands, the strongest state under it, how an open bot lists its threads, and what the agents are told.
  */
-import { TASK_STATES, botThreads, type TaskState, type Thread, type ThreadTask } from '@appubot/protocol';
+import { TASK_STATES, botThreads, shownPreview, stripMarkdown, type TaskState, type Thread, type ThreadTask } from '@appubot/protocol';
 
 type WithTask = { task?: Pick<ThreadTask, 'state'> & Partial<ThreadTask> };
 
@@ -114,6 +114,22 @@ export function listedThreads<T extends Thread>(
   // a side thread whose chat isn't listed (gone, or another bot's): at the end, behind Show more
   for (const t of mine) if (t.task && !out.some((r) => r.thread.id === t.id)) out.push({ thread: t, nested: false, hidden: !live(t) });
   return o.open ? out : [...out.filter((r) => !r.hidden), ...out.filter((r) => r.hidden)];
+}
+
+const oneLine = (s: string | undefined): string => (s ? stripMarkdown(s).replace(/\s+/g, ' ').trim() : '');
+
+/**
+ * A side thread's second line in the lists, the words its report card shows: once it reported (done, failed and why,
+ * stopped, or a question for the thread that started it), its summary; while it works, what it is doing (`step`, the
+ * live step when its turn is loaded), else the last thing it said, else what it was asked. Empty for a chat.
+ */
+export function sidePreview(t: WithTask & { lastMessagePreview?: string }, step?: string): string {
+  if (!t.task) return '';
+  const s = taskState(t);
+  const live = isLiveState(s);
+  const report = (!live || s === 'blocked') && t.task.report ? oneLine(t.task.report.summary) : '';
+  if (report) return report;
+  return (live && step) || oneLine(shownPreview(t.lastMessagePreview)) || oneLine(t.task.brief);
 }
 
 /* ------------------------------------------------------------------ what the agents are told */
