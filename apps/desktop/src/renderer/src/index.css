@@ -319,6 +319,7 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-markdown--user > :last-child { margin-bottom: 0; }
 .chat-markdown--user :not(pre) > code { background: color-mix(in srgb, var(--ab-fg) 9%, transparent); box-shadow: none; }
 .chat-markdown--user :not(.rare-code) > pre { background: color-mix(in srgb, var(--ab-fg) 7%, transparent); }
+.chat-markdown--user blockquote:not([data-github-alert]) { border-inline-start: 0; border-radius: var(--radius-control-lg); padding: .35rem .7rem; background: color-mix(in srgb, var(--ab-fg) 9%, transparent); }
 /* A text message's type, in either bubble: 15px, a reply's prose on a 22px line and your own words on 20, a touch of
    tracking (Geist sits tight at this size), blocks 10px apart; code keeps its own size and spacing. */
 :is(.chat-bubble-reply, .chat-bubble-sent) .chat-markdown { font-size: 15px; line-height: 22px; letter-spacing: .01em; }

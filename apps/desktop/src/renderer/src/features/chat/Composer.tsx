@@ -8,7 +8,7 @@ import { useT } from '../../lib/i18n';
 // slash commands, per-chat drafts, pasted/dropped images and files, and attached files carry over.
 // Adapted from Synara and Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
+import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { call } from '../../lib/actions';
@@ -272,8 +272,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   useEffect(() => {
     const onQuote = (e: Event) => {
       const q = (e as CustomEvent<QuoteRequest>).detail;
-      if (q.threadId !== thread?.id) return;
-      setQuotes((cur) => (cur.includes(q.text) ? cur : [...cur, q.text]));
+      const quote = stripCitations(q.text).trim();
+      if (q.threadId !== thread?.id || !quote) return;
+      setQuotes((cur) => (cur.includes(quote) ? cur : [...cur, quote]));
       ta.current?.focus();
     };
     window.addEventListener(QUOTE_EVENT, onQuote);
@@ -513,9 +514,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             {quotes.length ? (
               <div className="mt-1 mb-2 flex flex-col gap-1.5">
                 {quotes.map((q) => (
-                  <div key={q} className="group/quote flex items-start gap-2 rounded-control border-s-2 border-[var(--ab-accent)] bg-surface-2 py-1.5 pe-1.5 ps-2.5">
-                    <p className="line-clamp-2 min-w-0 flex-1 text-ui leading-snug text-fg-2">{q}</p>
-                    <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:text-fg">
+                  <div key={q} className="group/quote flex items-start gap-1.5 rounded-control-lg bg-surface-2 py-1.5 ps-3 pe-1.5">
+                    <p className="line-clamp-2 min-w-0 flex-1 py-px text-ui leading-snug text-muted">{q}</p>
+                    <button type="button" aria-label={t('chat.composer.removeQuote')} onClick={() => setQuotes((c) => c.filter((x) => x !== q))} className="-my-px flex size-5 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-fg/8 hover:text-fg active:bg-fg/12 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
                       <Icon icon={X} size={11} />
                     </button>
                   </div>

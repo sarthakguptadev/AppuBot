@@ -4,7 +4,7 @@
  * reads one after the other (the first short, so the voice starts soon); `speechLanguage` guesses which of the
  * voice's languages a text is in.
  */
-import type { SpeechLanguage } from '@appubot/protocol';
+import { stripCitations, type SpeechLanguage } from '@appubot/protocol';
 
 /** The first part is short, so the first words play soon; later parts may grow, each at most `PART_MAX`. */
 export const SPEECH_FIRST_PART_MIN = 40;
@@ -43,7 +43,7 @@ function speechLine(raw: string): string {
 export function speechText(markdown: string): string {
   const out: string[] = [];
   let fence: string | null = null;
-  for (const line of markdown.split(/\r?\n/)) {
+  for (const line of stripCitations(markdown).split(/\r?\n/)) {
     const f = /^\s*(```+|~~~+)/.exec(line);
     if (fence) {
       if (f && f[1]![0] === fence[0] && f[1]!.length >= fence.length && !line.replace(/^\s*(```+|~~~+)/, '').trim()) fence = null;

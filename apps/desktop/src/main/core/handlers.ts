@@ -1,6 +1,6 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
-import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, stripCitations, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx } from './context';
 import { agentKind } from './services/analytics';
@@ -525,7 +525,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),
 
-    'agent.ask': (p, cx) => s.agentBridge.ask(agentCtx(cx), p.question, p.options, p.timeoutSec),
+    'agent.ask': (p, cx) => s.agentBridge.ask(agentCtx(cx), stripCitations(p.question), p.options.map(stripCitations), p.timeoutSec),
     'agent.askForm': (p, cx) => s.agentBridge.askForm(agentCtx(cx), p),
     'agent.say': (p, cx) => {
       const text = p.text.trim();
@@ -533,14 +533,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       s.channels.said(messageId, note);
       return { ok: true as const };
     },
-    'agent.notify': (p, cx) => s.agentBridge.notify(agentCtx(cx), p.title, p.body),
+    'agent.notify': (p, cx) => s.agentBridge.notify(agentCtx(cx), stripCitations(p.title), stripCitations(p.body)),
     'agent.setTheme': (p) => setTheme(s.settings, p),
     'agent.apps.search': (p, cx) => botApps(cx).search(agentCtx(cx).botId, p.queries),
     'agent.apps.schemas': (p, cx) => botApps(cx).schemas(agentCtx(cx).botId, p.tool_slugs),
     'agent.apps.execute': (p, cx) => botApps(cx).execute(agentCtx(cx).botId, p),
     'agent.apps.request': (p, cx) => botApps(cx).request(agentCtx(cx), p),
     'agent.telegram.request': (p, cx) => s.channels.request(agentCtx(cx), p),
-    'agent.sendFile': (p, cx) => s.agentBridge.sendFile(agentCtx(cx), p.path, p.caption),
+    'agent.sendFile': (p, cx) => s.agentBridge.sendFile(agentCtx(cx), p.path, p.caption && stripCitations(p.caption)),
     'agent.showPage': (p, cx) => s.agentBridge.showPage(agentCtx(cx), p.title, p.html),
     'agent.createDocument': (p, cx) => s.documents.create(agentCtx(cx), p),
     'agent.queryData': (p, cx) => s.documents.query(agentCtx(cx), p),
@@ -563,10 +563,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.routines.create': (p, cx) => s.agentBridge.createRoutine(agentCtx(cx), p),
     'agent.routines.update': (p, cx) => s.agentBridge.updateRoutine(agentCtx(cx), p.id, p.patch),
     'agent.routines.delete': (p, cx) => s.agentBridge.deleteRoutine(agentCtx(cx), p.id),
-    'agent.bots.message': (p, cx) => s.agentBridge.messageBot(agentCtx(cx), p),
-    'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), p),
+    'agent.bots.message': (p, cx) => s.agentBridge.messageBot(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
+    'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.groups.list': (_p, cx) => s.agentBridge.listGroups(agentCtx(cx)),
-    'agent.groups.post': (p, cx) => s.agentBridge.postToGroup(agentCtx(cx), p.group, p.text),
+    'agent.groups.post': (p, cx) => s.agentBridge.postToGroup(agentCtx(cx), p.group, stripCitations(p.text)),
     'agent.goal.start': (p, cx) => s.agentBridge.startGoal(agentCtx(cx), p),
     'agent.goal.finish': (p, cx) => s.agentBridge.finishGoal(agentCtx(cx), p),
     'agent.groups.create': (p, cx) => s.agentBridge.createGroup(agentCtx(cx), p),

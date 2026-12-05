@@ -13,6 +13,7 @@ import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { MENTION_HREF, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
+import { stripCitations } from '@appubot/protocol';
 import { MentionChip } from './MentionChip';
 import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
@@ -239,9 +240,9 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   const isStreaming = !!streaming;
   const math = useAppearancePrefs().math;
   const smoothed = useSmoothStreamedText(text, isStreaming);
-  // the user's own text stays byte-for-byte what they typed
+  // the user's own text stays byte-for-byte what they typed; a bot's loses its citation marks
   const normalized = useMemo(() => {
-    const text = variant === 'user' ? smoothed : repairMarkdownTableDelimiters(smoothed);
+    const text = variant === 'user' ? smoothed : repairMarkdownTableDelimiters(stripCitations(smoothed));
     return math ? normalizeMathDelimiters(text) : text;
   }, [variant, smoothed, math]);
   const deferred = useDeferredValue(normalized);

@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, type ApprovalLevel } from '@appubot/protocol';
+import { CitationStream, FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -137,7 +137,7 @@ interface ThreadRun {
    * the text the bot is writing now, read for the follow-ups block that may end it (chat-core followUps.ts): the block
    * is held back here, so it never reaches the message (`settleTail`)
    */
-  tail?: { msg: Message; idxMap: Map<number, number>; partIndex: number; stream: FollowUpsStream };
+  tail?: { msg: Message; idxMap: Map<number, number>; partIndex: number; cites: CitationStream; stream: FollowUpsStream };
   cancelled: boolean;
   /** what the bot sent on its own this turn (`say`): how many, and its last one */
   notes?: NoteState;
@@ -1596,9 +1596,11 @@ export class ChatService {
         threads.update(threadId, { modeId: op.modeId }, false);
         this.bypassIfNoAuto(threadId, sessionId, op.modeId, thread.modeId);
         return;
-      case 'title':
-        if (op.title.trim() && !thread.memoryTurns) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
+      case 'title': {
+        const title = stripCitations(op.title).trim();
+        if (title && !thread.memoryTurns) threads.update(threadId, { title: title.slice(0, 120) }, false);
         return;
+      }
       case 'usage':
         // how full the context is (the composer's ring); only a real window size counts
         if (op.size > 0 && Number.isFinite(op.used)) {
@@ -1627,10 +1629,12 @@ export class ChatService {
     if (op.op === 'delta') {
       let delta = op.delta;
       if (op.partType === 'text' && delta) {
-        // the reply's text passes through the reader of its follow-ups block: what could still become one waits
+        // the reply's text loses its citation marks, then passes through the reader of its follow-ups block: what
+        // could still become either waits
         if (run.tail && (run.tail.msg !== msg || run.tail.partIndex !== op.partIndex)) this.settleTail(run);
-        run.tail ??= { msg, idxMap, partIndex: op.partIndex, stream: new FollowUpsStream() };
-        delta = run.tail.stream.push(delta);
+        run.tail ??= { msg, idxMap, partIndex: op.partIndex, cites: new CitationStream(), stream: new FollowUpsStream() };
+        const clean = run.tail.cites.push(delta);
+        delta = clean ? run.tail.stream.push(clean) : '';
         if (!delta) return;
       } else if (op.partType !== 'text' && !idxMap.has(op.partIndex)) this.settleTail(run);
       this.applyDelta(msg, idxMap, op.partIndex, op.partType, delta);
@@ -1709,8 +1713,10 @@ export class ChatService {
     const tail = run.tail;
     if (!tail) return [];
     run.tail = undefined;
+    const rest = tail.cites.end();
+    const shown = rest ? tail.stream.push(rest) : '';
     const { text, followUps } = tail.stream.end();
-    if (text) this.applyDelta(tail.msg, tail.idxMap, tail.partIndex, 'text', text);
+    if (shown + text) this.applyDelta(tail.msg, tail.idxMap, tail.partIndex, 'text', shown + text);
     return followUps;
   }
 
@@ -1805,7 +1811,7 @@ export class ChatService {
     this.ctx.s.threads.require(threadId);
     const run = this.run(threadId);
     if (run.inflight && run.job?.via === 'routine') throw new RpcError('invalid_params', ROUTINE_NOTE_REASON);
-    const note = splitFollowUps(text).text.trim();
+    const note = splitFollowUps(stripCitations(text)).text.trim();
     if (!note && text.trim()) throw new RpcError('invalid_params', 'Not sent: follow-ups go at the very end of your reply, never in a message sent while you work.');
     const verdict = takeNote((run.notes ??= newNoteState()), note);
     if (!verdict.ok) throw new RpcError('invalid_params', verdict.reason);

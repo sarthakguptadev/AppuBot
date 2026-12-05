@@ -1,5 +1,6 @@
 import type { Bot, Message, Part, Thread } from './entities';
 import { offeredModels } from './cloud';
+import { stripCitations } from './citations';
 
 /**
  * How much of a bot's memory (MEMORY.md) a new agent session's first prompt carries, in characters: its top lines and
@@ -93,7 +94,7 @@ function tableRowText(line: string): string {
 }
 
 export function stripMarkdown(md: string): string {
-  return md
+  return stripCitations(md)
     .replace(/```[\w-]*\n?([\s\S]*?)```/g, '$1')
     // tables: the separator row goes, every other row (one that starts with a pipe) keeps its cells' text
     .replace(/^(?=[^\n]*\|)(?=[^\n]*--)[ \t|:-]+$\n?/gm, '')
@@ -114,7 +115,7 @@ export function stripMarkdown(md: string): string {
  * A thread's saved preview as people read it: one a computer from before saved for a turn that only ran a tool
  * ("⚙ ToolSearch") reads as none, so a list shows the reply before it or the bot's job, never a tool's name.
  */
-export const shownPreview = (preview: string | undefined): string => (preview && !preview.startsWith('⚙ ') ? preview : '');
+export const shownPreview = (preview: string | undefined): string => (preview && !preview.startsWith('⚙ ') ? stripCitations(preview) : '');
 
 /**
  * A message's words for its line. A bot's reply is read by what it ended on (its text after the last tool call), not

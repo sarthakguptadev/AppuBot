@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
@@ -250,7 +250,7 @@ export class ThreadStore {
     this.index = new JsonFile<Thread[]>(indexPath, () => [], 150, log);
     for (const t of this.index.get()) {
       const p = ThreadSchema.safeParse(t);
-      if (p.success) this.byId.set(p.data.id, withOfferedModes(p.data));
+      if (p.success) this.byId.set(p.data.id, withOfferedModes({ ...p.data, lastMessagePreview: stripCitations(p.data.lastMessagePreview) }));
     }
     if (!hadIndex) this.rebuildIndex();
   }
@@ -293,8 +293,8 @@ export class ThreadStore {
       const refs = Array.isArray(tf.archive) ? tf.archive.filter((r) => Number.isInteger(r?.n) && Number.isFinite(r.first) && Number.isFinite(r.last)) : [];
       if (refs.length) this.refs.set(id, refs);
       const messages = parseMessages(tf.messages);
-      const kept = withoutMemoryLines(messages);
-      // memory lines older versions left: the file is written without them
+      const kept = withoutCitations(withoutMemoryLines(messages));
+      // memory lines and citation marks older versions left: the file is written without them
       if (kept.length !== messages.length || kept.some((m, i) => m !== messages[i])) this.scheduleSave(id);
       return kept;
     } catch (e) {
@@ -322,7 +322,7 @@ export class ThreadStore {
   }
 
   private readChunk(id: string, n: number): Message[] {
-    try { return withoutMemoryLines(parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages)); }
+    try { return withoutCitations(withoutMemoryLines(parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages))); }
     catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); return []; }
   }
 
@@ -470,6 +470,22 @@ function withoutMemoryLines(messages: Message[]): Message[] {
     if (!m.parts.some(isMemoryNoticePart)) return [m];
     const parts = m.parts.filter((p) => !isMemoryNoticePart(p));
     return parts.length ? [{ ...m, parts }] : [];
+  });
+}
+
+/** A bot's words without the citation marks older versions kept (protocol `stripCitations`); the user's stay as typed. */
+function withoutCitations(messages: Message[]): Message[] {
+  return messages.map((m) => {
+    if (m.role !== 'agent') return m;
+    let changed = false;
+    const parts = m.parts.map((p) => {
+      if (p.type !== 'text' && p.type !== 'thought') return p;
+      const text = stripCitations(p.text);
+      if (text === p.text) return p;
+      changed = true;
+      return { ...p, text };
+    });
+    return changed ? { ...m, parts } : m;
   });
 }
 

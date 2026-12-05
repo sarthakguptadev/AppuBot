@@ -5,7 +5,7 @@
 // mirrored so react stays nearest the bubble. Each of a reply's bubbles has its own (copy copies that bubble).
 import type { ReactNode } from 'react';
 import { clockHours, intlLocale } from '@appubot/chat-core';
-import type { Message } from '@appubot/protocol';
+import { stripCitations, type Message } from '@appubot/protocol';
 import { Clock, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, type IconComponent } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
@@ -73,7 +73,7 @@ export function MessageActions({ text, msg, sent, at, side, replied, className }
   const more = sent
     ? <DetailsMenu label={t('chat.message.info')} icon={Info} rows={sentRows(sent)} side={side} />
     : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} />;
-  const copy = text?.trim() ? <CopyButton text={text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
+  const copy = text?.trim() ? <CopyButton text={msg ? stripCitations(text) : text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, className)}>

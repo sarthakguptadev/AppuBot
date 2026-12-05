@@ -2,6 +2,7 @@ export * from './entities';
 export * from './wire';
 export * from './documents';
 export * from './util';
+export * from './citations';
 export * from './net';
 export * from './connect';
 export * from './connectTicket';
