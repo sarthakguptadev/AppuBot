@@ -297,12 +297,12 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 }
 
 /**
- * The top strip's round buttons (Today, search, +) and Connect apps are the app's secondary button (components/ui/Button.tsx): an
+ * The top strip's round buttons (Home, search, +), Connect apps and the rail's account button are the app's secondary button (components/ui/Button.tsx): an
  * ink fill with a hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
  * while pressed or while what they open is open.
  */
-const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
 /** Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it. */
 function ConnectApps() {

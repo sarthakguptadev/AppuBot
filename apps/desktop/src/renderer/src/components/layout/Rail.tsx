@@ -5,6 +5,7 @@ import { FlatLogo, Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
+import { RAISED, RAISED_ON } from './Sidebar';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
 import { addCloudComputer, pickComputer, type ComputerEntry } from '../../features/cloud/computers';
 import { forgetCloud } from '../../features/cloud/cloudClient';
@@ -94,12 +95,16 @@ function AccountButton() {
             {...p}
             type="button"
             aria-label={label}
-            className="group/account ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+            // Connect apps' fill and edge (RAISED), so the foot's two controls read as a pair
+            className={cn('group/account ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, p['aria-expanded'] && RAISED_ON)}
           >
-            {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
-              : <span className="grid size-[35px] place-items-center rounded-full group-hover/account:text-fg"><Icon icon={User} size={16} /></span>}
-            {/* the rail's light fill under the pointer, the darker one while its menu is open, laid over the picture */}
-            <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full group-hover/account:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] group-active/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] group-aria-expanded/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" />
+            {email ? (
+              <>
+                <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
+                {/* over a picture: the same edge, and the hover and open shades laid on it */}
+                <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full group-hover/account:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] group-active/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] group-aria-expanded/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" />
+              </>
+            ) : <Icon icon={User} size={16} />}
           </button>
         </Tooltip>
       )}

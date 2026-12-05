@@ -52,8 +52,8 @@ describe('the account row', () => {
     return src.slice(from, src.indexOf('export function Rail'));
   };
 
-  it('has no fill behind it, under the pointer, pressed or open', () => {
-    expect(row()).not.toMatch(/(?:hover|active|aria-expanded):bg-/);
+  it('wears Connect apps\' fill and edge, at rest, under the pointer and while its menu is open', () => {
+    expect(row()).toContain("RAISED, p['aria-expanded'] && RAISED_ON)");
   });
 
   it('names the person in its tooltip, with no name beside the picture', () => {
