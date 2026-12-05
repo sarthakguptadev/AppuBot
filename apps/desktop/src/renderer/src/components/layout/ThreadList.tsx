@@ -1,8 +1,8 @@
 import { t as tr, tn, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
-import { threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
-import { isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo } from '@appubot/chat-core';
+import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
+import { isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
 import { MoreHorizontal, Pencil, RefreshCw, Square, SquarePen, Trash2 } from '../ui/icons';
 import { Button, Menu, Spinner, cn, type MenuItem } from '../ui';
 import { call, deleteThread, openThread, renameThread, startThread } from '../../lib/actions';
@@ -283,7 +283,7 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
         <span className="flex shrink-0 items-center text-note tabular-nums text-muted/80 transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0 group-has-[[aria-expanded=true]]/thread:opacity-0">
           {side ? (
             <>
-              {side.under ? <span title={tr('sidebar.task.under', { count: side.under })} className={UNDER}>{side.under}</span> : null}
+              <SideCount count={side.under} />
               <StatusMark mark={side.mark} fresh={side.fresh} />
             </>
           ) : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
@@ -304,8 +304,22 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
   );
 }
 
-/** the count of side threads still going under a row, before its mark: a small grey pill */
-const UNDER = 'ab-pill me-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] px-1 text-[10.5px] leading-none font-medium text-muted';
+/** the count of side threads still going under a row, before its mark: a small grey pill (nothing at none) */
+export function SideCount({ count }: { count: number }) {
+  const tr = useT();
+  if (!count) return null;
+  return <span title={tr('sidebar.task.under', { count })} className="ab-pill me-1.5 grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] px-1 text-[10.5px] leading-none font-medium text-muted">{count}</span>;
+}
+
+/**
+ * The rows of a bot's whole list (the side panel's Threads tab): with side threads (`sideThreads`, the computer
+ * named them), chat-core `listedThreads` opened in full, each chat followed by its side threads; else its threads by
+ * latest activity, as before.
+ */
+export function wholeList(all: readonly Thread[], botId: string, sideThreads: boolean): ListedThread<Thread>[] {
+  if (sideThreads) return listedThreads(all, botId, { open: true });
+  return botThreads(all, botId).filter((t) => !t.task).map((thread) => ({ thread, nested: false, hidden: false }));
+}
 
 /** A side thread's actions: Stop while it goes (it and everything under it), Try again once it failed, Delete. */
 export function sideActions(t: Thread): (MenuItem | 'separator')[] {

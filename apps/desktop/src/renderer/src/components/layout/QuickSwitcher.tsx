@@ -1,6 +1,6 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, House, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, House, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
@@ -185,11 +185,19 @@ const preview = (t: Pick<Thread, 'lastMessagePreview'> | undefined): string => {
   return p ? stripMarkdown(p) : '';
 };
 
-/** A thread's row: its bot named when `withBot` (a search across bots), else its latest message. */
+/**
+ * The bot's latest chats, listed before anything is typed: its side threads sit under them in the sidebar and the
+ * Threads tab, and a search still finds them.
+ */
+export function recentChats<T extends Thread>(threads: readonly T[], botId: string): T[] {
+  return botThreads(threads, botId).filter((t) => !t.task).slice(0, RECENT_THREADS);
+}
+
+/** A thread's row: its bot named when `withBot` (a search across bots), else its latest message; a side thread with the Threads bar's icon. */
 function threadRow(t: Thread, botName: string, withBot: boolean): Row {
   const last = preview(t);
   return {
-    key: `thread:${t.id}`, icon: MessageSquare, label: threadTitle(t), sub: withBot ? botName : last, time: t.updatedAt, midWord: true,
+    key: `thread:${t.id}`, icon: t.task ? Workflow : MessageSquare, label: threadTitle(t), sub: withBot ? botName : last, time: t.updatedAt, midWord: true,
     find: [keywords(botName, 0.25), keywords(last, 0.4)], run: () => void openThread(t.id), verb: 'Open',
   };
 }
@@ -302,7 +310,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       const recent = recentKeys(picks, Date.now()).flatMap((k) => byKey.get(k) ?? []).filter((r) => r.key !== `thread:${selectedThreadId}`).slice(0, RECENT_PICKS);
       const shown = new Set(recent.map((r) => r.key));
       const fresh = (rows: Row[]) => rows.filter((r) => !shown.has(r.key));
-      const mine = selectedBotId ? botThreads(threads, selectedBotId).slice(0, RECENT_THREADS).map((t) => threadRow(t, botName(t.botId), false)) : [];
+      const mine = selectedBotId ? recentChats(threads, selectedBotId).map((t) => threadRow(t, botName(t.botId), false)) : [];
       return [
         { id: 'recent', label: tr('nav.palette.group.recent'), rows: recent },
         { id: 'bots', label: tr('nav.palette.group.bots'), rows: fresh(botRows) },

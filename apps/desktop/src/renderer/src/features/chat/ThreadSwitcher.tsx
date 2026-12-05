@@ -4,14 +4,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { shownPreview, stripMarkdown, type Thread } from '@appubot/protocol';
 import { rosterTime, threadTitle } from '@appubot/chat-core';
-import { Pencil, Trash2 } from '../../components/ui/icons';
+import { Pencil, RefreshCw, Square, Trash2 } from '../../components/ui/icons';
 import { Button, Spinner, Tooltip, cn } from '../../components/ui';
-import { deleteThread, renameThread } from '../../lib/actions';
+import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
+import { call, deleteThread, renameThread } from '../../lib/actions';
 import { useT } from '../../lib/i18n';
 
-/** One thread: its name, last message, time and state; renames in place and deletes (asked first) on hover. */
-export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, onHover, onOpen, onRename, onRenamed }: {
+/**
+ * One thread: its name, last message, time and state; renames in place and deletes (asked first) on hover. A side
+ * thread (`side`) sits one step in under its chat, ends its first line in its mark (after a count of those still going
+ * under it), and on hover stops (while it goes) or tries again (once it failed) instead of renaming.
+ */
+export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, onHover, onOpen, onRename, onRenamed }: {
   t: Thread; active: boolean; onScreen: boolean; unread: boolean; waiting: boolean; now: number; renaming: boolean;
+  side?: { mark: ThreadMark; under: number; live: boolean; failed: boolean };
+  nested?: boolean;
   onHover: () => void; onOpen: () => void; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
@@ -63,23 +70,42 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             type="button"
             tabIndex={-1}
             onClick={onOpen}
-            className="squircle flex w-full min-w-0 flex-col gap-px rounded-row px-2.5 py-2 text-start outline-none"
+            className={cn('squircle flex w-full min-w-0 flex-col gap-px rounded-row px-2.5 py-2 text-start outline-none', nested && 'ps-[22px]')}
           >
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
               <span className="min-w-1 flex-1" />
-              {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-              {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="size-2 shrink-0 rounded-full bg-attention" /> : null}
-              {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
+              {side ? (
+                <>
+                  <SideCount count={side.under} />
+                  <StatusMark mark={side.mark} />
+                </>
+              ) : (
+                <>
+                  {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
+                  {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="size-2 shrink-0 rounded-full bg-attention" /> : null}
+                  {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
+                </>
+              )}
               <time className="shrink-0 text-note tabular-nums text-muted transition-opacity group-hover/thread:opacity-0">{rosterTime(t.updatedAt, now)}</time>
             </span>
             <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
           </button>
           {/* hover actions sit over the time */}
           <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
-            <Tooltip label={tr('common.rename')}>
-              <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
-            </Tooltip>
+            {side?.live ? (
+              <Tooltip label={tr('composer.stop')}>
+                <Button size="icon-xs" variant="ghost" icon={Square} aria-label={tr('composer.stop')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })} />
+              </Tooltip>
+            ) : side?.failed ? (
+              <Tooltip label={tr('chat.failure.retry')}>
+                <Button size="icon-xs" variant="ghost" icon={RefreshCw} aria-label={tr('chat.failure.retry')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'retry' })} />
+              </Tooltip>
+            ) : side ? null : (
+              <Tooltip label={tr('common.rename')}>
+                <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
+              </Tooltip>
+            )}
             <Tooltip label={tr('common.delete')}>
               <Button size="icon-xs" variant="ghost" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger" />
             </Tooltip>
