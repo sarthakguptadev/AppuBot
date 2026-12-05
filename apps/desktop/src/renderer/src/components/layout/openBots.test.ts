@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closedBots, setBotOpen, threadShown } from './openBots';
+import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 
 describe('the bots open in the sidebar', () => {
   it('are all closed when the app opens', () => {
@@ -25,6 +25,24 @@ describe('the bots open in the sidebar', () => {
     let s = threadShown(threadShown(closedBots(), 'thr_a', 'bot_a'), 'thr_b', 'bot_b');
     s = setBotOpen(s, 'bot_b', false);
     expect(threadShown(s, 'thr_b', 'bot_b').open.size).toBe(0);
+  });
+
+  it('stay closed when a bot row opens its chat', () => {
+    const launched = threadShown(closedBots(), 'thr_a', 'bot_a');
+    const fromRow = shownFromRow(launched, 'thr_b');
+    expect(threadShown(fromRow, 'thr_b', 'bot_b').open.size).toBe(0);
+  });
+
+  it('still open for a thread opened elsewhere after a row click', () => {
+    let s = threadShown(closedBots(), 'thr_a', 'bot_a');
+    s = threadShown(shownFromRow(s, 'thr_b'), 'thr_b', 'bot_b');
+    expect([...threadShown(s, 'thr_c', 'bot_c').open]).toEqual(['bot_c']);
+  });
+
+  it('keep an open bot open when its row is clicked', () => {
+    let s = setBotOpen(threadShown(closedBots(), 'thr_a', 'bot_a'), 'bot_b', true);
+    s = threadShown(shownFromRow(s, 'thr_b'), 'thr_b', 'bot_b');
+    expect([...s.open]).toEqual(['bot_b']);
   });
 
   it('open and close by hand', () => {

@@ -8,7 +8,7 @@ import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, 
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { SIDEBAR_WIDTH, setState, ui, useStore } from '../../lib/store';
+import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -22,7 +22,7 @@ import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { BotThreads, StatusMark } from './ThreadList';
-import { closedBots, setBotOpen, threadShown } from './openBots';
+import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 
@@ -50,11 +50,11 @@ const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
 /**
- * the chevron right after a bot's name: shows or hides its threads; a small rounded square, never a circle. It sits over
- * the room the name line keeps for it, so a long name truncates before it. Hidden until the row is under the pointer or
+ * the chevron right after a bot's name, the only thing that shows or hides its threads: a round 28px button over the
+ * room the name line keeps for it, so a long name truncates before it. Hidden until the row is under the pointer or
  * holds keyboard focus; it fades, so the name never moves.
  */
-const CHEVRON = 'ab-press squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-2px)] [left:anchor(left)] grid size-[22px] place-items-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
@@ -184,10 +184,12 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
  * hides its threads under it. While they show, the open thread's row carries the wash instead of the bot's and each
  * thread its own status; closed, the end of its name line shows the strongest of them (waiting on you, working, unread).
  */
-function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle }: {
+function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle, onOpen }: {
   bot: Bot; latest: Thread | undefined; main: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
   /** its threads are listed under it (undefined: it has none to list, so no chevron) */
   expanded: boolean | undefined; onToggle: () => void;
+  /** the row is about to open `threadId` (its list stays as it is) */
+  onOpen: (threadId: string | null) => void;
 }) {
   const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
@@ -204,15 +206,19 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
       <button
         type="button"
         aria-current={selected || undefined}
-        onClick={() => (main ? void openThread(main.id) : openBot(bot.id))}
+        onClick={() => {
+          onOpen(main?.id ?? threadFor(getState(), bot.id));
+          if (main) void openThread(main.id);
+          else openBot(bot.id);
+        }}
         className={ROW_BUTTON}
       >
         <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="flex min-w-0 items-center gap-0.5">
+            <span className="flex min-w-0 items-center gap-px">
               <span dir="auto" className={ROW_NAME}>{bot.name}</span>
-              {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-[22px] shrink-0 [anchor-name:--bot-chevron]" />}
+              {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-7 shrink-0 [anchor-name:--bot-chevron]" />}
             </span>
             <span className="min-w-1 flex-1" />
             {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
@@ -362,11 +368,11 @@ function AccountButton({ down }: { down: boolean }) {
             {...p}
             type="button"
             aria-label={name ? `${name}, ${t('common.settings')}` : t('common.settings')}
-            className="ab-press ab-pill squircle no-drag flex h-[43px] w-full min-w-0 items-center gap-2.5 rounded-row px-1 text-start text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+            className="group/account ab-press ab-pill squircle no-drag flex h-[35px] w-full min-w-0 items-center gap-2.5 rounded-row text-start text-muted outline-none hover:text-fg aria-expanded:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
           >
             <span className="relative grid size-[35px] shrink-0 place-items-center">
               {email ? <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
-                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2"><Icon icon={User} size={18} /></span>}
+                : <span className="grid size-[35px] place-items-center rounded-full bg-surface-2 text-fg-2 group-hover/account:bg-surface-3 group-hover/account:text-fg group-aria-expanded/account:bg-surface-3"><Icon icon={User} size={16} /></span>}
               <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full" />
               {down ? <span className="absolute end-0 bottom-0 size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
             </span>
@@ -479,6 +485,7 @@ export function Sidebar() {
                 <BotRow
                   bot={r.bot} latest={r.latest} main={r.chat} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
                   expanded={withThreads.has(r.bot.id) ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
+                  onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
                 />
                 <AnimatePresence initial={false}>{expanded.has(r.bot.id) && withThreads.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
               </li>
