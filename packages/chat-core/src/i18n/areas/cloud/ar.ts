@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'فتح بملء الشاشة. {note}.',
   'cloud.panel.wake': 'إيقاظ',
   'cloud.panel.keepWatching': 'متابعة المشاهدة',
-  'cloud.menu.settingsFor': 'إعدادات: {name}',
   'cloud.menu.computer': 'الكمبيوتر: {name}',
   'cloud.promo.ownScreen': 'لبوتاتك هناك شاشة خاصة بها',
   'cloud.promo.openToWatch': 'افتح {name} لمشاهدة شاشته هنا، أو لتولّي التحكم.',

@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'Abrir en pantalla completa. {note}.',
   'cloud.panel.wake': 'Despertar',
   'cloud.panel.keepWatching': 'Seguir mirando',
-  'cloud.menu.settingsFor': 'Ajustes de: {name}',
   'cloud.menu.computer': 'Ordenador: {name}',
   'cloud.promo.ownScreen': 'Tus bots allí tienen su propia pantalla',
   'cloud.promo.openToWatch': 'Abre {name} para ver su pantalla aquí o tomar el control.',

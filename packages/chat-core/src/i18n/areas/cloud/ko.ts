@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': '전체 화면으로 엽니다. {note}.',
   'cloud.panel.wake': '깨우기',
   'cloud.panel.keepWatching': '계속 보기',
-  'cloud.menu.settingsFor': '설정: {name}',
   'cloud.menu.computer': '컴퓨터: {name}',
   'cloud.promo.ownScreen': '그곳의 봇에게는 자신만의 화면이 있습니다',
   'cloud.promo.openToWatch': '{name}을(를) 열면 여기서 화면을 보거나 직접 제어할 수 있습니다.',

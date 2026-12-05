@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'फ़ुल स्क्रीन में खोलें। {note}।',
   'cloud.panel.wake': 'जगाएँ',
   'cloud.panel.keepWatching': 'देखते रहें',
-  'cloud.menu.settingsFor': 'इसकी सेटिंग्स: {name}',
   'cloud.menu.computer': 'कंप्यूटर: {name}',
   'cloud.promo.ownScreen': 'वहाँ आपके बॉट की अपनी स्क्रीन है',
   'cloud.promo.openToWatch': 'इसकी स्क्रीन यहाँ देखने या कंट्रोल लेने के लिए {name} खोलें।',

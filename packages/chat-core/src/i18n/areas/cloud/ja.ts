@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': '全画面で開きます。{note}。',
   'cloud.panel.wake': 'スリープ解除',
   'cloud.panel.keepWatching': '表示を続ける',
-  'cloud.menu.settingsFor': '設定：{name}',
   'cloud.menu.computer': 'コンピュータ：{name}',
   'cloud.promo.ownScreen': 'そこにいるボットには専用の画面があります',
   'cloud.promo.openToWatch': '{name}を開くと、その画面をここで見たり、操作を代わったりできます。',

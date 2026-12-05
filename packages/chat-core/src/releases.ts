@@ -29,7 +29,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'computer-rail',
         title: 'Your computers on the left',
-        description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it. Your account moved there too, and Connect apps is a full-width button under your bots.',
+        description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it, also with Settings open, which then shows that computer\'s settings. Your account moved there too, and Connect apps is a full-width button under your bots.',
       },
       {
         id: 'billing-popup',

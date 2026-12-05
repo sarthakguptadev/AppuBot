@@ -64,7 +64,6 @@ export const en = {
   'cloud.panel.wake': 'Wake',
   'cloud.panel.keepWatching': 'Keep watching',
   // the computer menu’s labels for screen readers; {name} is a computer’s name
-  'cloud.menu.settingsFor': 'Settings for: {name}',
   'cloud.menu.computer': 'Computer: {name}',
   // the Computer tab on this computer
   'cloud.promo.ownScreen': 'Your bots there have a screen of their own',

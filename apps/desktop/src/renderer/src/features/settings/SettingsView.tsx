@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, ty
 import { X } from '../../components/ui/icons';
 import { SettingsSearch, SettingsX } from './settingsIcons';
 import './settings.css';
-import { Button, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
+import { Button, FIELD_SHAPE, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
-import { ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
+import { RAIL_WIDTH, ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
 import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage } from './nav';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
@@ -34,7 +34,6 @@ import { TeamSection } from './sections/Team';
 import { TransferSection } from './sections/Transfer';
 import { ImportSection } from './sections/Import';
 import { ApiSection } from './sections/Api';
-import { ComputerMenu } from '../cloud/ComputerMenu';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -97,7 +96,7 @@ function useShownPages(): (id: SettingsSection) => boolean {
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud) && !(id === 'api' && onCloud);
 }
 
-/** The left column: the search field on top, the computer switcher, then the pages. */
+/** The left column: the search field on top, then the pages (of the computer on screen: the rail switches it). */
 function SettingsNav({ query, setQuery, input, onSearchKey }: {
   query: string; setQuery: (q: string) => void;
   input: RefObject<HTMLInputElement | null>;
@@ -140,10 +139,10 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
 
   return (
     <nav aria-label={t('settings.nav.aria')} className="flex w-[197px] shrink-0 flex-col border-e border-[var(--st-divider)]">
-      {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), a nav
-          row's size and shape with a hairline round it */}
+      {/* the top: the search field, always there (the owner's call 2026-11-27: "like command K but for it"), the app's
+          one-line field (a filled pill, Input's size and fill), its icon and text in line with the rows' below */}
       <div className="shrink-0 px-3 pt-[17px] pb-2">
-        <label className="no-drag flex h-8 w-full items-center gap-2 rounded-[10px] px-[9px] text-[14px] text-muted shadow-[inset_0_0_0_1px_var(--st-field-edge)] hover:bg-[var(--st-hover)] focus-within:bg-[var(--st-hover)]">
+        <label className={cn(FIELD_SHAPE, 'squircle no-drag flex w-full items-center gap-2 bg-surface-2 ps-[9px] pe-2 text-muted transition-[background-color] duration-150 ease-rare hover:bg-surface-3')}>
           <Icon icon={SettingsSearch} size={16} className="shrink-0" />
           <input
             ref={input}
@@ -166,12 +165,10 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
             <button type="button" aria-label={t('settings.search.clear')} onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); input.current?.focus(); }} className="ab-pill flex size-5 shrink-0 items-center justify-center rounded text-muted hover:text-fg">
               <Icon icon={X} size={12} />
             </button>
-          ) : <Kbd>{shortcut('F')}</Kbd>}
+          ) : <Kbd className="ab-pill px-1.5 bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]">{shortcut('F')}</Kbd>}
         </label>
       </div>
       <div className="no-drag min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pb-3">
-        {/* whose settings these are: this Mac, the person's cloud computer or a team's (nothing where there is only this one) */}
-        <div className="pb-2 empty:hidden"><ComputerMenu /></div>
         {rows}
       </div>
     </nav>
@@ -277,7 +274,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 /**
  * Settings over the dimmed app (the owner's call 2026-11-27; from 2026-11-14 it filled the window):
  * an ≈898×700 panel, smaller windows keep a 24px margin. It opens and closes in one frame. Escape (once a field has
- * let go), ✕ or a click on the dimmed app closes it, and Tab stays inside it.
+ * let go), ✕ or a click on the dimmed app closes it, and Tab stays inside it. The rail stays live beside it: a
+ * computer picked there brings its own settings, and a page that computer doesn't have gives way to General.
  */
 export function SettingsModal() {
   const t = useT();
@@ -291,6 +289,9 @@ export function SettingsModal() {
   const searching = query.trim().length > 0;
   const current = results[Math.min(at, results.length - 1)];
   useEffect(() => { setAt(0); }, [query]);
+  const section = useStore((s) => s.settingsSection);
+  const computer = useCloudLink((s) => `${s.computer}:${s.team ?? ''}`);
+  useEffect(() => { if (section && !shown(section)) ui.openSettings('general'); }, [computer]);
 
   // Escape closes, unless a dialog or menu owns it; inside a field it only lets go of the field (the search field's
   // own Escape clears it, then closes: `onSearchKey`)
@@ -351,7 +352,7 @@ export function SettingsModal() {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
+    <div className="fixed inset-y-0 end-0 z-40 flex items-center justify-center p-6" style={{ insetInlineStart: RAIL_WIDTH }}>
       <div aria-hidden className={cn('absolute inset-0', MODAL_BACKDROP)} onMouseDown={ui.closeSettings} />
       <div
         ref={popup}
@@ -360,7 +361,7 @@ export function SettingsModal() {
         aria-label={t('common.settings')}
         tabIndex={-1}
         onKeyDown={onKey}
-        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,calc(100vh-48px))] w-[min(898px,calc(100vw-48px))] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
+        className={cn(MODAL_SURFACE, 'settings-sheet no-drag relative flex h-[min(700px,100%)] w-[min(898px,100%)] min-h-0 min-w-0 overflow-clip rounded-[16px] outline-none')}
       >
         <SettingsNav query={query} setQuery={setQuery} input={input} onSearchKey={onSearchKey} />
         {searching ? <SettingsResults results={results} at={Math.min(at, Math.max(0, results.length - 1))} setAt={setAt} onPick={pick} /> : <SettingsContent />}

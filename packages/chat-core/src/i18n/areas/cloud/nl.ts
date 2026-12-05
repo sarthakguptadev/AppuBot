@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'Schermvullend openen. {note}.',
   'cloud.panel.wake': 'Wekken',
   'cloud.panel.keepWatching': 'Blijven kijken',
-  'cloud.menu.settingsFor': 'Instellingen voor: {name}',
   'cloud.menu.computer': 'Computer: {name}',
   'cloud.promo.ownScreen': 'Je bots daar hebben een eigen scherm',
   'cloud.promo.openToWatch': 'Open {name} om het scherm hier te zien of over te nemen.',

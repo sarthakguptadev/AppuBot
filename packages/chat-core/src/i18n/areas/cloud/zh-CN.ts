@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': '全屏打开。{note}。',
   'cloud.panel.wake': '唤醒',
   'cloud.panel.keepWatching': '继续观看',
-  'cloud.menu.settingsFor': '设置：{name}',
   'cloud.menu.computer': '电脑：{name}',
   'cloud.promo.ownScreen': '那里的机器人有自己的屏幕',
   'cloud.promo.openToWatch': '打开{name}，即可在这里观看它的屏幕，或接手操作。',

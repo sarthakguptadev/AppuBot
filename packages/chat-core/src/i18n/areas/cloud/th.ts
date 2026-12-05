@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'เปิดแบบเต็มจอ {note}',
   'cloud.panel.wake': 'ปลุก',
   'cloud.panel.keepWatching': 'ดูต่อ',
-  'cloud.menu.settingsFor': 'การตั้งค่าสำหรับ: {name}',
   'cloud.menu.computer': 'คอมพิวเตอร์: {name}',
   'cloud.promo.ownScreen': 'บอทของคุณที่นั่นมีหน้าจอของตัวเอง',
   'cloud.promo.openToWatch': 'เปิด {name} เพื่อดูหน้าจอที่นี่ หรือเข้าควบคุมแทน',

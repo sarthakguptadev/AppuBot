@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'ফুল স্ক্রিনে খুলুন। {note}।',
   'cloud.panel.wake': 'জাগান',
   'cloud.panel.keepWatching': 'দেখতে থাকুন',
-  'cloud.menu.settingsFor': 'এর সেটিংস: {name}',
   'cloud.menu.computer': 'কম্পিউটার: {name}',
   'cloud.promo.ownScreen': 'সেখানে আপনার বটের নিজস্ব স্ক্রিন আছে',
   'cloud.promo.openToWatch': 'এর স্ক্রিন এখানে দেখতে বা নিয়ন্ত্রণ নিতে {name} খুলুন।',

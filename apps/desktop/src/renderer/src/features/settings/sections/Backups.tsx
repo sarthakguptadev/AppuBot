@@ -1,4 +1,4 @@
-// Settings › Backups: everything on the computer in Settings' switcher, sealed with a password (core
+// Settings › Backups: everything on the computer on screen, sealed with a password (core
 // `BackupService`): when the last one ran and Back up now, the password, the schedule, how many to keep, the folder
 // (this Mac only), the saved backups, and restoring one (from the list or a file).
 import { useRef, useState, type ReactNode } from 'react';

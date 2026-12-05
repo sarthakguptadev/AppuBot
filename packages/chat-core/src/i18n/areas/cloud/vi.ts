@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'Mở toàn màn hình. {note}.',
   'cloud.panel.wake': 'Đánh thức',
   'cloud.panel.keepWatching': 'Tiếp tục xem',
-  'cloud.menu.settingsFor': 'Cài đặt cho: {name}',
   'cloud.menu.computer': 'Máy tính: {name}',
   'cloud.promo.ownScreen': 'Bot của bạn ở đó có màn hình riêng',
   'cloud.promo.openToWatch': 'Mở {name} để xem màn hình của nó tại đây, hoặc tiếp quản.',

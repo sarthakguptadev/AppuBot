@@ -27,7 +27,7 @@ const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 round
 /**
  * One computer in the rail: its icon in a circle, its name in the tooltip beside it. The one on screen is filled and
  * carries its connection's dot (green, or the attention colour once it has been down a while); a cloud computer on
- * hold or suspended carries the attention colour too. A click puts it on screen, the same switch Settings' picker makes.
+ * hold or suspended carries the attention colour too. A click puts it on screen, Settings with it.
  */
 function ComputerButton({ c, switching, down }: { c: ComputerEntry; switching: boolean; down: boolean }) {
   const t = useT();

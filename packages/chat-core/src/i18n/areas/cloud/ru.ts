@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'Открыть на весь экран. {note}.',
   'cloud.panel.wake': 'Разбудить',
   'cloud.panel.keepWatching': 'Продолжить смотреть',
-  'cloud.menu.settingsFor': 'Настройки: {name}',
   'cloud.menu.computer': 'Компьютер: {name}',
   'cloud.promo.ownScreen': 'У ваших ботов там свой экран',
   'cloud.promo.openToWatch': 'Откройте {name}, чтобы смотреть его экран здесь или взять управление.',

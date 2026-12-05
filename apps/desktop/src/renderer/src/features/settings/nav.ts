@@ -20,7 +20,7 @@ import { machineParams, t } from '../../lib/i18n';
  * The groups are named for what is in them (the owner's ask 2026-11-14, after You / AppuBot / Bots / This Mac read
  * as arbitrary): Account (the person, the money, the team), AI (what bots think and speak with), Connections (what
  * they reach and what reaches them: apps, chat channels, phones, another computer's bots), Computer (how the computer
- * picked in Settings' switcher behaves) and App (how AppuBot looks and which version it is).
+ * on screen behaves) and App (how AppuBot looks and which version it is).
  */
 
 export type SettingsGroupId = 'account' | 'ai' | 'connections' | 'computer' | 'app';

@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'Buka layar penuh. {note}.',
   'cloud.panel.wake': 'Bangunkan',
   'cloud.panel.keepWatching': 'Terus tonton',
-  'cloud.menu.settingsFor': 'Pengaturan untuk: {name}',
   'cloud.menu.computer': 'Komputer: {name}',
   'cloud.promo.ownScreen': 'Bot Anda di sana punya layar sendiri',
   'cloud.promo.openToWatch': 'Buka {name} untuk menonton layarnya di sini, atau mengambil alih.',

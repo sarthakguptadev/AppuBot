@@ -47,7 +47,6 @@ export default {
   'cloud.panel.openFullTitle': 'Tam ekran aç. {note}.',
   'cloud.panel.wake': 'Uyandır',
   'cloud.panel.keepWatching': 'İzlemeye devam et',
-  'cloud.menu.settingsFor': 'Ayarlar: {name}',
   'cloud.menu.computer': 'Bilgisayar: {name}',
   'cloud.promo.ownScreen': 'Oradaki botlarınızın kendi ekranı var',
   'cloud.promo.openToWatch': 'Ekranını burada izlemek ya da kontrolü almak için {name} açın.',

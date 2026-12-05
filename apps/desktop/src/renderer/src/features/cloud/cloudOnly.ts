@@ -3,7 +3,7 @@
  * kept from this Mac's gateway whichever computer is on screen (the store's `settings` are the screen computer's), and
  * read with the Mac's account view into: is the choice offered, does it hold now, which cloud computers can work.
  * The Mac's core enforces it (its routines and Telegram bots stop); the window leaves this Mac out of the switchers and
- * opens on the cloud computer (`ComputerMenu`, `reopenLastComputer`).
+ * opens on the cloud computer (`useComputers`, `reopenLastComputer`).
  */
 import { create } from 'zustand';
 import { useMemo } from 'react';

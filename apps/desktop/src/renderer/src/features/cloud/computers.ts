@@ -27,9 +27,9 @@ export interface ComputerList {
 }
 
 /**
- * Every computer to switch between, in the switcher's order: this Mac by its own name (left out while "Only in the
+ * Every computer to switch between, in the rail's order: this Mac by its own name (left out while "Only in the
  * cloud" holds, `listsMac`), the person's own cloud computer (greyed while it's being set up), each team's shared one.
- * The one on screen is `current`. The Settings switcher and the sidebar's rail both draw this list.
+ * The one on screen is `current`. The sidebar's rail and Home both draw this list.
  */
 export function computerList({ view, supported, computer, team, macName, listsMac }: {
   view: CloudAccountView | null | undefined;

@@ -1,5 +1,5 @@
 /**
- * The computers to switch between (the sidebar's rail and Settings' picker draw the same list): which ones, which is on
+ * The computers to switch between (the sidebar's rail and Home draw the same list): which ones, which is on
  * screen, and that picking one makes the one switch every picker goes through.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
