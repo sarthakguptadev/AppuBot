@@ -12,6 +12,7 @@ import {
   applyTidy, groupLabel, type MemoryChange, type MemoryFact, type MemoryOp, type MemoryTidy,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { publicDoor } from '../mode';
 import { notFound, RpcError, todayStamp } from '../util';
 import { t } from '../i18n';
 import { writeFileAtomic } from '../store';
@@ -402,7 +403,7 @@ export class BotsService {
     if (isAppubotAi(providerId) && modelId && !creditModelAllowed(modelId)) modelId = '';
     const bot = BotSchema.parse({
       ...p,
-      ...(extra.memberId && this.ctx.deps.cloud ? { memberId: extra.memberId } : {}),
+      ...(extra.memberId && publicDoor(this.ctx.deps) ? { memberId: extra.memberId } : {}),
       color: p.color ?? look.color,
       shape: p.shape ?? look.shape,
       id: newId('bot'),
@@ -441,7 +442,7 @@ export class BotsService {
     if (patch.name !== undefined && !cleanBotName(patch.name)) throw new RpcError('invalid_params', t('main.bots.nameRequired'));
     const next = BotSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: cleanBotName(patch.name) } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     // whose logins it runs on ('' takes the person off: an admin assigns it again); only a team's cloud computer sorts by person
-    if (patch.memberId !== undefined && (!patch.memberId || !this.ctx.deps.cloud)) delete next.memberId;
+    if (patch.memberId !== undefined && (!patch.memberId || !publicDoor(this.ctx.deps))) delete next.memberId;
     if (patch.memberId && !this.ctx.s.logins.members().some((m) => m.id === patch.memberId)) throw new RpcError('invalid_params', t('main.bots.noSuchMember'));
     // a character from the library ('' takes it off: the bot wears its shape again)
     if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', t('main.bots.characterGone'));

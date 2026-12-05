@@ -50,9 +50,10 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /**
  * the chevron right after a bot's name, the only thing that shows or hides its threads: a round 28px button over the
  * room the name line keeps for it, so a long name truncates before it. Hidden until the row is under the pointer or
- * holds keyboard focus; it fades, so the name never moves.
+ * holds keyboard focus; it fades, so the name never moves. No fill behind it: hovered it only darkens, and keyboard
+ * focus draws a ring.
  */
-const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
@@ -306,12 +307,15 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
-/** Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it. */
+/**
+ * Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it.
+ * It and the rail's account circle end where the chat's composer does: 16px off the window's bottom.
+ */
 function ConnectApps() {
   const t = useT();
   const open = useStore((s) => s.appsOpen);
   return (
-    <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-2">
+    <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-4">
       <button
         type="button"
         aria-haspopup="dialog"

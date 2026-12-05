@@ -127,7 +127,7 @@ export function Rail() {
   // the connection has been down a while, or at once for a refusal that waiting can't fix
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   return (
-    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-2', IS_MAC ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
+    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', IS_MAC ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
       <FlatLogo size={28} className="pointer-events-none select-none" />
       <ul aria-label={t('nav.computers')} className="mt-[18px] flex flex-col items-center gap-2">
         {computers.map((c) => <li key={c.key} className="flex"><ComputerButton c={c} switching={switching} down={down} /></li>)}

@@ -3,7 +3,7 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
+  SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
 import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
@@ -61,6 +61,13 @@ export type DeviceIdentity = z.infer<typeof DeviceIdentitySchema>;
  */
 export const BATCH_FEATURE = 'batch';
 export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE];
+/**
+ * `threads`: the side has side threads (`Thread.task`). Not in `GATEWAY_FEATURES`: each app names it once it shows
+ * them (`GatewayClientOptions.features`), and a computer once it has them. A connection that didn't name it never gets
+ * them: the computer leaves them out of the snapshot, `threads.list` and their events, so an app from before lists no
+ * chat it can't tell apart from the person's own.
+ */
+export const THREADS_FEATURE = 'threads';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -186,6 +193,24 @@ export const AgentBotSummarySchema = z.object({
   /** a chief: may message every bot at once and leads its groups */
   chief: z.boolean().default(false),
 });
+/** A side thread as its starter sees it (`agent.threads.list`/`read`): where it stands, on what, and its report. */
+export const AgentThreadSummarySchema = z.object({
+  threadId: Id, parentId: Id, depth: z.number().int(), title: z.string(), state: z.string(),
+  agent: Id, model: z.string().optional(), effort: z.string().optional(),
+  turns: z.number().int(), tookSeconds: z.number().nonnegative(), lastLine: z.string().default(''),
+  report: TaskReportSchema.optional(), live: z.number().int(), total: z.number().int(),
+});
+export type AgentThreadSummary = z.infer<typeof AgentThreadSummarySchema>;
+/** An agent a side thread can run on (`agent.threads.agents`): its models and efforts, and how much of its plan is left. */
+export const AgentThreadAgentSchema = z.object({
+  agent: Id, name: z.string(), signedIn: z.boolean(), own: z.boolean(),
+  models: z.array(z.object({ id: z.string(), name: z.string(), efforts: z.array(z.string()).default([]), isDefault: z.boolean().default(false) })),
+  /** the lowest share of its plan's limits left, in percent (absent: unknown) */
+  limitLeft: z.number().min(0).max(100).optional(),
+  /** `free`, `plan` (the person's subscription), `credit` (AppuBot's), `key` (an API key) */
+  pays: z.string().optional(),
+});
+export type AgentThreadAgent = z.infer<typeof AgentThreadAgentSchema>;
 /** An agent a bot can run on (`patch.providerId`): installed and switched on. */
 export const AgentChoiceSchema = z.object({ id: Id, name: z.string(), account: z.string().optional(), loggedIn: z.boolean() });
 export const AgentBotDetailSchema = z.object({
@@ -403,6 +428,17 @@ export const Methods = {
    * `session`: start it even when it has them, so the next turn doesn't wait for the agent to start (voice mode); a
    * thread whose agent is up already is left alone.
    */
+  /**
+   * Side threads (named only by a client with the `threads` feature). `tree`: every side thread under `id`, at any
+   * depth. `task`: stop one (and everything under it), try a failed one again, or reopen an ended one.
+   * `startSide`: the person starts a side thread of a chat themselves.
+   */
+  'threads.tree': { params: z.object({ id: Id }), result: z.array(ThreadSchema) },
+  'threads.task': { params: z.object({ id: Id, action: z.enum(['stop', 'retry', 'reopen']) }), result: ThreadSchema },
+  'threads.startSide': {
+    params: z.object({ parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional() }),
+    result: ThreadSchema,
+  },
   'threads.warm': { params: z.object({ botId: Id, threadId: Id.optional(), session: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
 
   /* chat */
@@ -1003,6 +1039,42 @@ export const Methods = {
   /** post to a group the caller is in (from its own chat; in a group turn its reply is posted by itself) */
   'agent.groups.post': { params: z.object({ group: z.string().min(1), text: z.string().min(1).max(20000) }), result: GroupMessageSchema },
   /** make a group, once the user allows it */
+  /**
+   * Side threads (`Thread.task`), the same at every level: a thread starts its own, sees and steers the ones under it,
+   * and a side thread reports to the thread that started it. None of them waits: a report reaches its parent as a
+   * message there and a turn of AppuBot's own, so the caller ends its turn after `wait`.
+   */
+  'agent.threads.start': {
+    params: z.object({
+      title: z.string().min(1).max(80),
+      brief: z.string().min(1).max(20000),
+      agent: z.string().optional(),
+      model: z.string().optional(),
+      effort: z.string().optional(),
+      mode: z.string().optional(),
+      tools: z.object({ computer: z.boolean().optional(), browser: z.boolean().optional(), apps: z.array(z.string()).max(100).optional() }).optional(),
+      folder: z.enum(['shared', 'own']).default('shared'),
+      maxTurns: z.number().int().min(1).max(SIDE_THREAD_MAX.turns).optional(),
+      hours: z.number().positive().max(SIDE_THREAD_MAX.hours).optional(),
+      key: z.string().max(120).optional(),
+    }),
+    result: z.object({ threadId: Id, state: z.string(), agent: Id, model: z.string().optional(), effort: z.string().optional(), depth: z.number().int(), slotsLeft: z.number().int(), threadsLeft: z.number().int() }),
+  },
+  'agent.threads.list': {
+    params: z.object({ scope: z.enum(['children', 'tree']).default('children'), state: z.string().optional() }).default({ scope: 'children' }),
+    result: z.array(AgentThreadSummarySchema),
+  },
+  'agent.threads.read': {
+    params: z.object({ threadId: Id, last: z.number().int().min(1).max(50).default(20), before: Timestamp.optional() }),
+    result: z.object({ thread: AgentThreadSummarySchema, messages: z.array(z.object({ role: z.enum(['user', 'agent']), text: z.string(), tools: z.array(z.string()).default([]), at: Timestamp })), hasMore: z.boolean() }),
+  },
+  'agent.threads.message': { params: z.object({ threadId: Id, text: z.string().min(1).max(20000), reopen: z.boolean().default(false) }), result: z.object({ delivered: z.enum(['now', 'steered', 'queued']) }) },
+  'agent.threads.update': { params: z.object({ threadId: Id, agent: z.string().optional(), model: z.string().optional(), effort: z.string().optional() }), result: z.object({ agent: Id, model: z.string().optional(), effort: z.string().optional() }) },
+  'agent.threads.stop': { params: z.object({ threadId: Id, reason: z.string().max(500).optional() }), result: z.object({ stopped: z.array(Id) }) },
+  'agent.threads.wait': { params: z.object({ threadIds: z.array(Id).max(SIDE_THREAD_MAX.perTask).optional(), until: z.enum(['any', 'all']).default('any') }).default({ until: 'any' }), result: z.object({ waiting: z.number().int() }) },
+  'agent.threads.agents': { params: Empty, result: z.array(AgentThreadAgentSchema) },
+  'agent.threads.report': { params: z.object({ status: z.enum(['done', 'failed', 'blocked']), summary: z.string().min(1).max(4000), files: z.array(z.string()).max(20).optional() }), result: z.object({ ok: z.literal(true) }) },
+  'agent.threads.ask': { params: z.object({ question: z.string().min(1).max(4000) }), result: z.object({ ok: z.literal(true) }) },
   /** the bot proposes a goal to work on by itself in this chat (an Allow card); answers once allowed or refused */
   'agent.goal.start': { params: z.object({ objective: z.string().min(1).max(2000), maxTurns: z.number().int().min(1).max(GOAL_TURNS_MAX).optional(), hours: z.number().positive().max(GOAL_HOURS_MAX).optional() }), result: z.object({ goal: GoalSchema }) },
   /** the bot ends its goal: achieved, or it can't go on without the user */

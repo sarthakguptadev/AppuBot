@@ -84,6 +84,8 @@ export interface NotifyResult { shown: boolean; error?: string }
  * webhooks, Connect's relay stays off, routines and turns pause while the backend says the computer is on hold,
  * and the bots' instructions say where they run. Absent (the Mac, Windows, Linux desktops, tests), nothing changes.
  * The object is shared with the headless entry and mutable: `publicUrl` is '' until the backend's bootstrap says it.
+ * With `host: 'self'` the computer is a person's own server instead: as headless, with none of the public port
+ * (`mode.ts` says which of these each service means).
  */
 export interface CloudDeps {
   /** `https://<slug>.agent37.app`: the public port the phones, the desktop and Telegram reach this computer at */
@@ -95,6 +97,29 @@ export interface CloudDeps {
   backendToken: string;
   /** agent sessions kept up at once across every bot (the 4 GB computer's measured room: V2) */
   maxLiveSessions: number;
+  /**
+   * Who hosts this computer: `a37` (absent reads as it), AppuBot's own hosting, with the public address above; `self`,
+   * a person's own server, which has no public address and no control API (`publicUrl` and `controlToken` stay ''):
+   * its devices reach it through AppuBot Connect alone and pair with a grant. Read through `mode.ts`, never here.
+   */
+  host?: 'a37' | 'self';
+  /** a person's own server, once it is claimed (absent before, and on every other computer) */
+  server?: ServerClaim;
+}
+
+/**
+ * What a person's own server learned when it was claimed (`CloudServerRedeemResponse`), which a pairing grant is held
+ * against (protocol pairGrant.ts). The headless entry fills it; the core only reads it.
+ */
+export interface ServerClaim {
+  /** this server at the account service (`CloudWorkspace.id`) */
+  computerId: string;
+  /** the person it belongs to (their account id) */
+  ownerId: string;
+  /** its room on AppuBot Connect (protocol `roomIdForPublicKey` of its own key) */
+  room: string;
+  /** the account service's public keys a grant may be signed with (Ed25519, base64url), pinned at the claim */
+  grantKeys: readonly string[];
 }
 
 export interface CorePaths {
@@ -464,6 +489,6 @@ export interface CoreCtx {
 }
 
 /** the files kept in `CorePaths.systemDir` (the core's; the cloud gateway adds its own `cloud*.json`) */
-export const SYSTEM_FILES = ['devices.json', 'connect.json', 'sent-ids.json', 'cloud-state.json', 'cloud-credit.json', 'version-policy.json'] as const;
+export const SYSTEM_FILES = ['devices.json', 'connect.json', 'sent-ids.json', 'cloud-state.json', 'cloud-credit.json', 'version-policy.json', 'grants-seen.json'] as const;
 /** where the computer's own state goes: `paths.systemDir`, else the data folder */
 export function systemDirOf(paths: CorePaths): string { return paths.systemDir ?? paths.dataDir; }

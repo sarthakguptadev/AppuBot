@@ -15,6 +15,7 @@ import { ChannelSchema, newId, type Channel, type FileAttachment, type MethodPar
 import { telegramFormFields } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
+import { publicDoor } from '../mode';
 import type { StoredChannel } from '../store';
 import { errMsg, RpcError } from '../util';
 import { t } from '../i18n';
@@ -32,7 +33,7 @@ export class ChannelsService {
 
   constructor(private ctx: CoreCtx) {
     // the cloud computer's payment was sorted (or it is back after a stop): its Telegram bots listen again
-    if (ctx.deps.cloud) ctx.s.system.onCloudState((info, prev) => { if (info.state === 'ok' && prev && prev.state !== 'ok') void this.resumeWebhooks(); });
+    if (publicDoor(ctx.deps)) ctx.s.system.onCloudState((info, prev) => { if (info.state === 'ok' && prev && prev.state !== 'ok') void this.resumeWebhooks(); });
     ctx.s.chat.onTurnCompleted((e) => {
       const t = this.telegramTurns.get(e.message.id);
       if (!t) return;
@@ -301,7 +302,7 @@ export class ChannelsService {
     await Promise.all(this.all().filter((c) => c.enabled && c.token).map(async (c) => {
       const r = this.runner(c.id);
       try {
-        if (r.listening) { if (this.ctx.deps.cloud) await r.recheckWebhook(); }
+        if (r.listening) { if (publicDoor(this.ctx.deps)) await r.recheckWebhook(); }
         else await r.start(true);
       } catch (e) { this.ctx.log.warn(`telegram ${c.id}: after ${why}`, telegramErrorText(e)); }
     }));

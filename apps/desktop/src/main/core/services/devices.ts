@@ -1,8 +1,15 @@
-/** Devices & pairing: 6-digit codes → device tokens (hash stored), online flags, revoke/rename. */
-import { addressKey, buildPairUrl, newId, PAIRED_DEVICES_MAX, PairRequestSchema, type ControlDevicesSnapshot, type Device, type NetRoute, type PairingInfo, type PairResponse, type PushRegistration } from '@appubot/protocol';
+/**
+ * Devices & pairing: 6-digit codes → device tokens (hash stored), online flags, revoke/rename. On a person's own
+ * server a device pairs with a grant its account signed instead of a code (`pairByGrant`).
+ */
+import { join } from 'node:path';
+import { addressKey, buildPairUrl, fromBase64Url, newId, PAIRED_DEVICES_MAX, PairGrantRequestSchema, PairRequestSchema, roomIdForPublicKey, verifyPairGrant, type ControlDevicesSnapshot, type Device, type DeviceIdentity, type NetRoute, type PairGrantRefusal, type PairingInfo, type PairResponse, type PushRegistration } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { systemDirOf } from '../context';
+import { publicDoor, relayReached, serverClaim } from '../mode';
 import type { StoredDevice } from '../store';
 import { notFound, RpcError } from '../util';
+import { GrantsSeen } from './grantsSeen';
 import { machineParams, t, tn } from '../i18n';
 
 /** What a device record says on the wire: never its token hash or its push token, only whether pushes reach it. */
@@ -10,6 +17,12 @@ export function publicDevice(d: StoredDevice, online: boolean): Device {
   const { tokenHash: _h, push, pushOn: _on, pushOff, memberId: _m, memberEmail: _e, identity: _i, ...rest } = d;
   return { ...rest, online, ...(push || pushOff ? { pushOn: !!push && !pushOff } : {}), ...(pushOff ? { pushOff: true } : {}) };
 }
+
+/**
+ * Why `/api/pair` said no, in words for the person; `code` (`grant_<why>`) when it was a pairing grant, for the app
+ * that sent it (one that ran out or was used asks its account for another).
+ */
+export interface PairRefusal { error: string; code?: string }
 
 /** What a pairing started by the cloud's control server asks for: the role the paired device gets. */
 export interface PairingOptions {
@@ -30,8 +43,12 @@ export class DevicesService {
   private pairingRole: 'owner' | 'full' = 'full';
   /** the team member the open pairing is for (control server only) */
   private pairingMember: { id: string; email: string } | null = null;
+  /** a person's own server: the pairing grants it has taken (never touched on another computer) */
+  private grants: GrantsSeen;
 
-  constructor(private ctx: CoreCtx) {}
+  constructor(private ctx: CoreCtx) {
+    this.grants = new GrantsSeen(join(systemDirOf(ctx.paths), 'grants-seen.json'), ctx.log);
+  }
 
   list(): Device[] {
     return this.ctx.store.devices.get().devices.map((d) => publicDevice(d, (this.online.get(d.id) ?? 0) > 0));
@@ -53,15 +70,17 @@ export class DevicesService {
   }
 
   async startPairing(ttlSec = 300, o: PairingOptions = {}): Promise<PairingInfo> {
+    // a person's own server hands out no code: a device pairs with a grant its account signed (`pairByGrant`)
+    if (relayReached(this.ctx.deps)) throw new RpcError('unsupported', 'Sign in to AppuBot on the device to add it to this server.');
     // an owner pairing exists only on an AppuBot Cloud computer (the backend's control API asks for it, for the phone
     // or computer that owns the account); on a Mac the window is the owner and every paired device is full or limited
-    if (o.role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.ownerCloudOnly'));
+    if (o.role === 'owner' && !publicDoor(this.ctx.deps)) throw new RpcError('forbidden', t('main.devices.ownerCloudOnly'));
     // a phone pairs only with a computer signed in to AppuBot (the phone checks its own sign-in)
     if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) {
       throw new RpcError('sign_in_required', t('main.devices.signInFirst', machineParams()));
     }
     const p = this.ctx.auth.startPairing(ttlSec);
-    if (o.member && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.memberCloudOnly'));
+    if (o.member && !publicDoor(this.ctx.deps)) throw new RpcError('forbidden', t('main.devices.memberCloudOnly'));
     this.pairingRole = o.role ?? 'full';
     this.pairingMember = o.member ?? null;
     // the QR carries every address the gateway admits, Tailscale's and the local network's, whichever the phone
@@ -110,11 +129,12 @@ export class DevicesService {
 
   /**
    * POST /api/pair. Returns [status, body]. `source`: what wrong codes count against (default the address, an IPv6 /64
-   * as one; the gateway passes its `pairKey`).
+   * as one; the gateway passes its `pairKey`). A body with a pairing grant in place of a code is read only on a
+   * person's own server (`pairByGrant`); everywhere else it is a body without a code, refused as one always was.
    */
-  async pair(body: unknown, remoteIp: string, tailscaleUser?: string, route?: NetRoute, source = addressKey(remoteIp) || remoteIp): Promise<[number, PairResponse | { error: string }]> {
+  async pair(body: unknown, remoteIp: string, tailscaleUser?: string, route?: NetRoute, source = addressKey(remoteIp) || remoteIp): Promise<[number, PairResponse | PairRefusal]> {
     const parsed = PairRequestSchema.safeParse(body);
-    if (!parsed.success) return [400, { error: t('main.devices.invalidRequest') }];
+    if (!parsed.success) return relayReached(this.ctx.deps) ? this.pairByGrant(body, remoteIp, route) : [400, { error: t('main.devices.invalidRequest') }];
     // a phone app the version policy stopped: told before any code is spent (409: the phone shows the words as they are)
     const stoppedPhone = this.ctx.s.appUpdate.phoneStopped(parsed.data.device);
     if (stoppedPhone) return [409, { error: stoppedPhone }];
@@ -139,25 +159,79 @@ export class DevicesService {
     if (!previous && counted >= PAIRED_DEVICES_MAX) {
       this.clearPairing();
       this.ctx.log.info(`devices: pairing refused, ${counted} device(s) already paired${member ? ' for this member' : ''}`);
-      return [409, { error: deviceLimitText(member ? 'member' : this.ctx.deps.cloud ? 'cloud' : 'mac') }];
+      // an AppuBot Cloud computer's own words; a person's own server never comes here (it hands out no code, and a
+      // grant makes room instead: `pairByGrant`), and reads as the computer it is
+      return [409, { error: deviceLimitText(member ? 'member' : publicDoor(this.ctx.deps) ? 'cloud' : 'mac') }];
     }
     if (previous) this.revoke(previous.id, { quiet: true });
+    return this.issue(parsed.data.device, role, member, remoteIp, tailscaleUser, route);
+  }
+
+  /**
+   * POST /api/pair with a pairing grant (protocol pairGrant.ts), on a person's own server: the account service signed
+   * it for one device of the server's owner, and the server checks it by itself. Taken only inside the end-to-end
+   * channel over the relay (route `connect`), once the server is claimed; held against the keys pinned at the claim,
+   * the server's own id, owner and room, and the `device.id` sent beside it; good once (`GrantsSeen`). Then the
+   * device gets its token as a code pairing gives one. The server always has an owner device: one that pairs while
+   * none is paired as owner (the first, or the first after the owner's was removed) is the owner, the rest get the
+   * role the grant names. A server that is full lets the device unused longest go, since nobody is at it to remove
+   * one and a refused device can't reach its Settings.
+   */
+  private pairByGrant(body: unknown, remoteIp: string, route: NetRoute | undefined): [number, PairResponse | PairRefusal] {
+    const parsed = PairGrantRequestSchema.safeParse(body);
+    if (!parsed.success) return [400, { error: t('main.devices.invalidRequest') }];
+    const refuse = (why: PairGrantRefusal | 'route' | 'unclaimed' | 'used'): [number, PairRefusal] => {
+      this.ctx.log.info(`devices: a pairing grant was refused (${why})`);
+      return [403, { error: t('main.devices.invalidRequest'), code: `grant_${why}` }];
+    };
+    if (route !== 'connect') return refuse('route');
+    const claim = serverClaim(this.ctx.deps);
+    if (!claim) return refuse('unclaimed');
+    // a phone app the version policy stopped: told before its grant is spent (409, as with a code)
+    const stoppedPhone = this.ctx.s.appUpdate.phoneStopped(parsed.data.device);
+    if (stoppedPhone) return [409, { error: stoppedPhone }];
+    // the room it was claimed with must be the one this server holds on the relay (its own key's)
+    if (roomIdForPublicKey(this.ctx.s.connect.identity().edPublic) !== claim.room) return refuse('room');
+    const keys = claim.grantKeys.map((k) => fromBase64Url(k)).filter((k): k is Uint8Array => k?.length === 32);
+    const identity = parsed.data.device.id;
+    const check = verifyPairGrant(parsed.data.grant, keys, { computer: claim.computerId, owner: claim.ownerId, room: claim.room, device: identity, now: Date.now() });
+    if (!check.ok) return refuse(check.reason);
+    if (!this.grants.take(check.nonce, check.expiresAt)) return refuse('used');
+    const { previous, counted } = this.pairSlots(identity, undefined);
+    if (previous) this.revoke(previous.id, { quiet: true });
+    for (const d of this.unusedLongest(counted - PAIRED_DEVICES_MAX + 1)) {
+      this.ctx.log.info(`devices: ${d.name} was unused longest and gives its place to a new device`);
+      this.revoke(d.id, { quiet: true });
+    }
+    const role = this.ctx.store.devices.get().devices.some((d) => d.role === 'owner') ? check.role : 'owner';
+    return this.issue(parsed.data.device, role, null, remoteIp, undefined, route);
+  }
+
+  /** The `n` devices unused longest (one that is connected now is in use), of those paired for nobody. */
+  private unusedLongest(n: number): StoredDevice[] {
+    if (n <= 0) return [];
+    const usedAt = (d: StoredDevice): number => ((this.online.get(d.id) ?? 0) > 0 ? Infinity : d.lastSeenAt ?? d.pairedAt ?? 0);
+    return this.ctx.store.devices.get().devices.filter((d) => !d.memberId).sort((a, b) => usedAt(a) - usedAt(b)).slice(0, n);
+  }
+
+  /** A device that may pair gets its record and its token (only the token's hash is kept). */
+  private issue(device: DeviceIdentity, role: 'owner' | 'full', member: { id: string; email: string } | null, remoteIp: string, tailscaleUser: string | undefined, route: NetRoute | undefined): [number, PairResponse] {
     const { token, hash } = this.ctx.auth.newDeviceToken();
     const now = Date.now();
     const dev: StoredDevice = {
       id: newId('dev'),
-      name: parsed.data.device.name || 'Phone',
-      platform: parsed.data.device.platform,
+      name: device.name || 'Phone',
+      platform: device.platform,
       role,
       pairedAt: now,
       lastSeenAt: now,
       lastIp: remoteIp || undefined,
       tailscaleUser,
       ...(route ? { route } : {}),
-      ...(parsed.data.device.appVersion ? { appVersion: parsed.data.device.appVersion.slice(0, 40) } : {}),
+      ...(device.appVersion ? { appVersion: device.appVersion.slice(0, 40) } : {}),
       online: false,
       tokenHash: hash,
-      identity,
+      identity: device.id,
       ...(member ? { memberId: member.id, memberEmail: member.email } : {}),
     };
     // a member paired again through the backend (re-invited after a removal) is on the team again
@@ -225,7 +299,7 @@ export class DevicesService {
    * `mergeSnapshot`.
    */
   snapshot(): ControlDevicesSnapshot {
-    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer hands out its device list.');
+    if (!publicDoor(this.ctx.deps)) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer hands out its device list.');
     const f = this.ctx.store.devices.get();
     return { devices: f.devices.map((d) => ({ ...d }) as unknown as Record<string, unknown>), revoked: [...f.revoked], removedMembers: [...(f.removedMembers ?? [])], at: Date.now() };
   }
@@ -238,7 +312,7 @@ export class DevicesService {
    * and how many went.
    */
   mergeSnapshot(snap: ControlDevicesSnapshot): { added: number; removed: number } {
-    if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer takes a device list.');
+    if (!publicDoor(this.ctx.deps)) throw new RpcError('forbidden', 'Only an AppuBot Cloud computer takes a device list.');
     const f = this.ctx.store.devices.get();
     const valid = (d: Record<string, unknown>): d is Record<string, unknown> & StoredDevice =>
       typeof d.id === 'string' && !!d.id && typeof d.tokenHash === 'string' && !!d.tokenHash && typeof d.name === 'string' && (d.role === 'owner' || d.role === 'full' || d.role === 'limited');
@@ -270,7 +344,7 @@ export class DevicesService {
    * connected device is dropped so it reconnects with the new role (roles are read at sign-in). Answers how many.
    */
   setMemberRole(memberId: string, role: 'owner' | 'full'): number {
-    if (role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.ownerDevicesCloudOnly'));
+    if (role === 'owner' && !publicDoor(this.ctx.deps)) throw new RpcError('forbidden', t('main.devices.ownerDevicesCloudOnly'));
     const changed: StoredDevice[] = [];
     this.ctx.store.devices.update((f) => ({ ...f, devices: f.devices.map((d) => (d.memberId === memberId && d.role !== role ? (changed.push({ ...d, role }), { ...d, role }) : d)) }));
     for (const d of changed) {

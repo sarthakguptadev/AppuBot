@@ -8,6 +8,7 @@ import type { Message as TgMessage } from 'grammy/types';
 import { VOICE_SPEAK_MAX_CHARS, type Thread, type FileAttachment, type Part, type QuestionForm } from '@appubot/protocol';
 import { botAvatarSvg, botFigure, botPhotoSvg, effortText, escapeHtml as esc, htmlToPlain, modeText, telegramChunks } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { hosted } from '../mode';
 import type { StoredChannel, TelegramProfileSync } from '../store';
 import { errMsg, RpcError } from '../util';
 import { machineParams, t } from '../i18n';
@@ -96,7 +97,8 @@ export class TelegramRunner {
       // the token in use on another AppuBot computer: a Mac finds the cloud's webhook, the cloud another's; neither
       // takes it over (polling would delete the webhook silently, and a second webhook would steal the updates)
       const info = await bot.api.getWebhookInfo();
-      const cloud = this.ctx.deps.cloud;
+      // only a computer AppuBot hosts has a public address for a webhook: a person's own server polls, as a Mac does
+      const cloud = hosted(this.ctx.deps);
       if (info.url && !(cloud && cloud.publicUrl && info.url.startsWith(this.webhookUrl(cloud.publicUrl)))) {
         this.ctx.log.warn(`telegram ${this.id}: the token has a webhook elsewhere (${info.url.replace(/\/telegram\/.*$/, '/…')})`);
         this.tg = null;

@@ -36,6 +36,7 @@ import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
 import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
+import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
@@ -129,11 +130,15 @@ export type PeerVerdict =
 /**
  * Whether the gateway admits a peer at `ip`, and by which route. `verify: 'whois'` means the caller must still
  * confirm with `tailscale whois` that a Tailscale-range address is a real tailnet node (100.64/10 is also used by
- * carrier-grade NAT). Pure, for tests.
+ * carrier-grade NAT). `cloud`: an AppuBot Cloud computer's public port; `server`: a person's own server, which has
+ * none. Pure, for tests.
  */
-export function peerPolicy(rawIp: string | undefined, g: Settings['gateway'], cloud = false): PeerVerdict {
+export function peerPolicy(rawIp: string | undefined, g: Settings['gateway'], cloud = false, server = false): PeerVerdict {
   const ip = normalizeIp(rawIp);
   if (isLoopback(ip)) return { ok: true, route: 'local' };
+  // a person's own server: nobody but the server itself, whatever the settings (its devices come through the relay,
+  // whose traffic the channel replays on loopback)
+  if (server) return { ok: false, reason: 'a server is reached through AppuBot Connect only' };
   // an AppuBot Cloud computer: everyone else comes from the internet through its public port (route `cloud`), and
   // gets nothing but the end-to-end channel, Telegram's webhook and the health line (`plainCloud`), whatever the settings
   if (cloud) return { ok: true, route: 'cloud' };
@@ -300,7 +305,8 @@ export class Gateway {
    * same Wi-Fi or Tailscale) is judged by that address as if the phone had come straight in. Both are `secure`, and
    * carry their stream's `STREAM_TAG_HEADER` (`stream`), which the gateway vouches for once that phone signs in. A
    * loopback peer that sets a header itself only gives up its own `local` route for a stricter one; with `bind:
-   * loopback` neither is admitted (this computer alone).
+   * loopback` neither is admitted (this computer alone). On a person's own server the relay's header is the only one:
+   * admitted whenever the relay runs, whatever the settings.
    */
   async checkPeer(rawIp: string | undefined, headers: Record<string, string | string[] | undefined> = {}): Promise<PeerCheck> {
     const ip = normalizeIp(rawIp);
@@ -308,18 +314,20 @@ export class Gateway {
     const direct = headers[SECURE_PEER_HEADER];
     const replay = isLoopback(ip) && ((typeof via === 'string' && !!via) || (typeof direct === 'string' && !!direct));
     // `bind: loopback` is this computer alone: not the phones the channel would replay for
-    if (replay && !this.cloud && this.ctx.s.settings.get().gateway.bind === 'loopback') return { ok: false, reason: 'gateway is loopback-only' };
+    if (replay && !this.headless && this.ctx.s.settings.get().gateway.bind === 'loopback') return { ok: false, reason: 'gateway is loopback-only' };
     const tag = headers[STREAM_TAG_HEADER];
     const stream = replay && typeof tag === 'string' && tag ? { stream: tag } : {};
     // the cloud computer: a channel stream's replays are its phone's (route `cloud`, whatever address the edge showed);
     // the relay's header is never admitted (Connect is off there)
-    if (this.cloud && typeof direct === 'string' && direct && isLoopback(ip)) {
+    if (this.publicDoor && typeof direct === 'string' && direct && isLoopback(ip)) {
       const phoneIp = normalizeIp(direct);
       return { ok: true, route: 'cloud', ip: isIP(phoneIp) ? phoneIp : 'cloud', secure: true, ...(isIP(phoneIp) ? {} : { pairKey: stream.stream ? `cloud/${stream.stream}` : 'cloud' }), ...stream };
     }
-    if (this.cloud && typeof via === 'string' && via && isLoopback(ip)) return { ok: false, reason: 'AppuBot Connect is off on AppuBot Cloud' };
+    if (this.publicDoor && typeof via === 'string' && via && isLoopback(ip)) return { ok: false, reason: 'AppuBot Connect is off on AppuBot Cloud' };
+    // a person's own server has no channel socket of its own (`onSecureUpgrade`): nothing real carries this header there
+    if (this.relayReached && typeof direct === 'string' && direct && isLoopback(ip)) return { ok: false, reason: 'a server is reached through AppuBot Connect only' };
     if (typeof via === 'string' && via && isLoopback(ip)) {
-      if (!this.ctx.s.settings.get().connect.enabled || !this.ctx.s.connect.active()) return { ok: false, reason: 'AppuBot Connect is off' };
+      if (!this.connectAdmitted()) return { ok: false, reason: 'AppuBot Connect is off' };
       // the phone's address counts pairing tries; a missing or loopback-looking one never passes for this computer
       const phoneIp = normalizeIp(via);
       if (isIP(phoneIp) && !isLoopback(phoneIp)) return { ok: true, route: 'connect', ip: phoneIp, secure: true, ...stream };
@@ -335,8 +343,18 @@ export class Gateway {
     return this.admit(ip);
   }
 
-  /** This gateway runs on an AppuBot Cloud computer (`CoreDeps.cloud`). */
-  private get cloud(): boolean { return !!this.ctx.deps.cloud; }
+  /** Where this gateway runs (`mode.ts`): without a window; hosted, with a public port; a person's own server. */
+  private get headless(): boolean { return headless(this.ctx.deps); }
+  private get publicDoor(): boolean { return publicDoor(this.ctx.deps); }
+  private get relayReached(): boolean { return relayReached(this.ctx.deps); }
+  /**
+   * Whether the relay's traffic is admitted now: while Connect is switched on and meant to run; on a person's own
+   * server, where the relay is the only way in and no setting turns it off, while it is meant to run.
+   */
+  private connectAdmitted(): boolean {
+    if (!this.ctx.s.connect.active()) return false;
+    return this.relayReached || this.ctx.s.settings.get().connect.enabled;
+  }
   /** the app's own face for a page, for the app that asks for it (`?font=app`: the desktop window) */
   private pageFont(asked: string | undefined): { family: string; woff2: string } | null {
     if (asked !== 'app') return null;
@@ -345,7 +363,7 @@ export class Gateway {
 
   /** `peerPolicy` for an address, with `tailscale whois` where it asks for it. */
   private async admit(ip: string): Promise<PeerCheck> {
-    const v = peerPolicy(ip, this.ctx.s.settings.get().gateway, this.cloud);
+    const v = peerPolicy(ip, this.ctx.s.settings.get().gateway, this.publicDoor, this.relayReached);
     if (!v.ok) return v;
     if (v.verify === 'whois') {
       const user = await this.ctx.s.tailscale.whois(ip);
@@ -371,15 +389,17 @@ export class Gateway {
    */
   private dropDisallowed(): void {
     const g = this.ctx.s.settings.get().gateway;
-    const connectOn = this.ctx.s.settings.get().connect.enabled && this.ctx.s.connect.active();
+    const server = this.relayReached;
+    // on a server `bind` says nothing about the relay's phones (it listens on loopback whatever the setting)
+    const connectOn = this.connectAdmitted() && (server || g.bind !== 'loopback');
     for (const c of this.conns) {
-      if (c.route === 'local' || c.route === 'cloud' || (c.route === 'connect' ? connectOn && g.bind !== 'loopback' : peerPolicy(c.ip, g).ok)) continue;
+      if (c.route === 'local' || c.route === 'cloud' || (c.route === 'connect' ? connectOn : peerPolicy(c.ip, g, false, server).ok)) continue;
       this.conns.delete(c);
       if (c.isPairedDevice) this.ctx.s.devices.setOnline(c.deviceId, false);
       try { c.ws.close(1008, 'not allowed from this network'); } catch { /* ignore */ }
     }
-    if (this.cloud) return;
-    for (const [ws, s] of this.secure) if (g.bind === 'loopback' || !peerPolicy(s.ip, g).ok) ws.terminate();
+    if (this.publicDoor) return;
+    for (const [ws, s] of this.secure) if (g.bind === 'loopback' || !peerPolicy(s.ip, g, false, server).ok) ws.terminate();
   }
 
   /* ------------------------------------------------------------------ HTTP */
@@ -387,7 +407,7 @@ export class Gateway {
   private buildApp(): Hono<Env> {
     const app = new Hono<Env>();
     app.use('*', async (c, next) => {
-      if (!hostAllowed(c.req.header('host'), this.cloud)) return c.json({ error: 'Forbidden: unknown host' }, 403);
+      if (!hostAllowed(c.req.header('host'), this.publicDoor)) return c.json({ error: 'Forbidden: unknown host' }, 403);
       const headers = c.env?.incoming?.headers ?? {};
       const r = await this.checkPeer(c.env?.incoming?.socket?.remoteAddress, headers);
       if (!r.ok) return c.json({ error: `Forbidden: ${r.reason}` }, 403);
@@ -395,7 +415,7 @@ export class Gateway {
       if (plainLan(r) && c.req.path !== '/api/health') return c.json({ error: t('main.gateway.secureRequired'), code: 'secure_required' }, 403);
       // the cloud's public port likewise, plus Telegram's webhook (checked by its own secret)
       if (plainCloud(r) && !cloudOpenPath(c.req.path)) return c.json({ error: t('main.gateway.cloudSecureRequired'), code: 'secure_required' }, 403);
-      const ip = r.ip ?? (this.cloud && r.route === 'cloud' ? forwardedAddress(headers, c.env?.incoming?.socket?.remoteAddress) : normalizeIp(c.env?.incoming?.socket?.remoteAddress));
+      const ip = r.ip ?? (this.publicDoor && r.route === 'cloud' ? forwardedAddress(headers, c.env?.incoming?.socket?.remoteAddress) : normalizeIp(c.env?.incoming?.socket?.remoteAddress));
       c.set('ip', ip);
       c.set('pairKey', r.pairKey ?? (addressKey(ip) || ip));
       c.set('route', r.route ?? 'lan');
@@ -421,7 +441,7 @@ export class Gateway {
 
     // an AppuBot Cloud computer's Telegram bots get their updates here (webhooks wake the computer; `X-Telegram-Bot-Api-
     // Secret-Token` proves them); a Mac's Telegram polls instead, and has no such route
-    if (this.cloud) {
+    if (this.publicDoor) {
       app.post(`${TELEGRAM_PATH}:id`, async (c) => {
         c.set('authed', true);
         return this.ctx.s.channels.webhook(c.req.param('id'), c);
@@ -630,7 +650,8 @@ export class Gateway {
       const server = createServer((req, res) => { void listener(req, res); });
       server.on('upgrade', (req, socket, head) => { void this.onUpgrade(req, socket, head); });
       try {
-        const bound = await this.tryListen(server, port, opts.host);
+        // a person's own server listens on loopback alone, whatever it was asked: nothing of it is on a network
+        const bound = await this.tryListen(server, port, this.relayReached ? '127.0.0.1' : opts.host);
         this.server = server;
         this.port = bound;
         const offBus = this.ctx.bus.on((e) => this.broadcast(e));
@@ -681,7 +702,7 @@ export class Gateway {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
       return;
     }
-    if (!hostAllowed(req.headers.host, this.cloud)) {
+    if (!hostAllowed(req.headers.host, this.publicDoor)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -707,12 +728,13 @@ export class Gateway {
    * from the network doesn't hold its stream open. None with `bind: loopback`.
    */
   private async onSecureUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
-    if (!hostAllowed(req.headers.host, this.cloud) || (!this.cloud && this.ctx.s.settings.get().gateway.bind === 'loopback')) {
+    // a person's own server has no channel socket of its own: its devices' channels all come through the relay
+    if (!hostAllowed(req.headers.host, this.publicDoor) || this.relayReached || (!this.headless && this.ctx.s.settings.get().gateway.bind === 'loopback')) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
     // on the cloud every socket comes from the platform's edge: the phones are told apart by what it forwards
-    const peerAddress = this.cloud ? forwardedAddress(req.headers, req.socket.remoteAddress) : normalizeIp(req.socket.remoteAddress);
+    const peerAddress = this.publicDoor ? forwardedAddress(req.headers, req.socket.remoteAddress) : normalizeIp(req.socket.remoteAddress);
     const key = addressKey(peerAddress);
     if ((this.secureByAddress.get(key) ?? 0) >= SECURE_PER_ADDRESS || !countTry(this.secureTries, key, SECURE_TRIES, SECURE_WINDOW_MS)) {
       socket.end('HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n');
@@ -735,7 +757,7 @@ export class Gateway {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
-    const ip = this.cloud ? peerAddress : peer.ip ?? normalizeIp(req.socket.remoteAddress);
+    const ip = this.publicDoor ? peerAddress : peer.ip ?? normalizeIp(req.socket.remoteAddress);
     this.secureWss.handleUpgrade(req, socket, head, (ws) => {
       const entry = { ip, alive: true };
       this.secure.set(ws, entry);
@@ -815,11 +837,11 @@ export class Gateway {
     if (a.kind === 'invalid') return this.helloError(conn, 'unauthorized', t('main.gateway.badToken'));
     conn.authed = true;
     setMaxPayload(conn.ws, MAX_PAYLOAD);
-    conn.role = connectionRole(a, this.cloud);
+    conn.role = connectionRole(a, this.headless);
     conn.deviceId = a.deviceId;
     if (a.kind === 'agent') conn.agent = a.agent;
     conn.isPairedDevice = a.kind === 'device';
-    if (a.kind === 'device' && a.device.memberId && this.cloud) conn.member = a.device.memberId;
+    if (a.kind === 'device' && a.device.memberId && this.publicDoor) conn.member = a.device.memberId;
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
     // signed in through a channel stream: that stream is a paired phone's, it keeps its place
