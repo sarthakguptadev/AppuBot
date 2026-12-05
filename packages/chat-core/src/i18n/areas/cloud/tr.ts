@@ -904,4 +904,13 @@ export default {
   'whatsNew.gotIt': 'Anladım',
   'whatsNew.none': 'Henüz sürüm notu yok.',
   'support.chatAria': 'Sarthak ile sohbet et',
+  'cloud.connecting.title': '{name} bağlantısı kuruluyor…',
+  'cloud.connecting.checking': 'Yanıt verip vermediği kontrol ediliyor',
+  'cloud.connecting.opening': 'Şifreli kanal açılıyor',
+  'cloud.connecting.noAnswer': '{name} yanıt vermiyor. Sunucusunun çalıştığını ve bağlantı noktasının açık olduğunu kontrol edin.',
+  'cloud.connecting.failedTitle': '{name} ile bağlantı kurulamadı',
+  'cloud.connecting.retry': 'Tekrar dene',
+  'cloud.connecting.stay': 'Bu bilgisayarda kal',
+  'cloud.status.ms': '{ms} ms',
+  'cloud.status.down': 'Yanıt vermiyor',
 } satisfies Translation<typeof en>;

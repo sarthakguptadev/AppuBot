@@ -224,4 +224,6 @@ export default {
   'general.digest.desc': 'Каждое утро в 9:00',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Доступ к ботам из скриптов и MCP-клиентов.',
+  'sidebar.fold': 'Свернуть боковую панель',
+  'sidebar.unfold': 'Открыть боковую панель',
 } satisfies Translation<typeof en>;

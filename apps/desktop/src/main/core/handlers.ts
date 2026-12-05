@@ -606,6 +606,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'selfHosted.rename': (p) => s.selfHosted.rename(p.id, p.name),
     'selfHosted.remove': (p) => s.selfHosted.remove(p.id),
     'selfHosted.connection': (p) => s.selfHosted.connection(p.id),
+    'selfHosted.status': (p) => s.selfHosted.status(p.id),
     'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(p.team),
     'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(p.team, p.data),
     'cloudAccount.pageGet': (p) => s.cloudAccount.pageGet(p.team, p.id),

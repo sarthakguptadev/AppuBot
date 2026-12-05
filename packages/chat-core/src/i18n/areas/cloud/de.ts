@@ -904,4 +904,13 @@ export default {
   'whatsNew.gotIt': 'Verstanden',
   'whatsNew.none': 'Noch keine Versionshinweise.',
   'support.chatAria': 'Mit Sarthak chatten',
+  'cloud.connecting.title': 'Verbindung mit {name}…',
+  'cloud.connecting.checking': 'Prüfe, ob er antwortet',
+  'cloud.connecting.opening': 'Verschlüsselter Kanal wird geöffnet',
+  'cloud.connecting.noAnswer': '{name} antwortet nicht. Prüfe, ob sein Server läuft und sein Port offen ist.',
+  'cloud.connecting.failedTitle': '{name} nicht erreichbar',
+  'cloud.connecting.retry': 'Erneut versuchen',
+  'cloud.connecting.stay': 'Auf diesem Computer bleiben',
+  'cloud.status.ms': '{ms} ms',
+  'cloud.status.down': 'Antwortet nicht',
 } satisfies Translation<typeof en>;

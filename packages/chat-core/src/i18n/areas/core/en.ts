@@ -244,4 +244,6 @@ export const en = {
   'general.digest.desc': 'Every morning at 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Reach your bots from scripts and MCP clients.',
+  'sidebar.fold': 'Fold the sidebar',
+  'sidebar.unfold': 'Open the sidebar',
 } as const;

@@ -879,4 +879,13 @@ export default {
   'whatsNew.gotIt': 'Đã hiểu',
   'whatsNew.none': 'Chưa có ghi chú phát hành.',
   'support.chatAria': 'Trò chuyện với Sarthak',
+  'cloud.connecting.title': 'Đang kết nối tới {name}…',
+  'cloud.connecting.checking': 'Đang kiểm tra phản hồi',
+  'cloud.connecting.opening': 'Đang mở kênh mã hóa',
+  'cloud.connecting.noAnswer': '{name} không phản hồi. Hãy kiểm tra máy chủ đang chạy và cổng đang mở.',
+  'cloud.connecting.failedTitle': 'Không thể kết nối tới {name}',
+  'cloud.connecting.retry': 'Thử lại',
+  'cloud.connecting.stay': 'Ở lại máy tính này',
+  'cloud.status.ms': '{ms} ms',
+  'cloud.status.down': 'Không phản hồi',
 } satisfies Translation<typeof en>;

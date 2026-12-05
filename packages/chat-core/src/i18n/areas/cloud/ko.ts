@@ -879,4 +879,13 @@ export default {
   'whatsNew.gotIt': '확인',
   'whatsNew.none': '아직 릴리스 노트가 없습니다.',
   'support.chatAria': 'Sarthak과 채팅',
+  'cloud.connecting.title': '{name}에 연결 중…',
+  'cloud.connecting.checking': '응답하는지 확인 중',
+  'cloud.connecting.opening': '암호화된 채널을 여는 중',
+  'cloud.connecting.noAnswer': '{name}이(가) 응답하지 않습니다. 서버가 실행 중이고 포트가 열려 있는지 확인하세요.',
+  'cloud.connecting.failedTitle': '{name}에 연결할 수 없습니다',
+  'cloud.connecting.retry': '다시 시도',
+  'cloud.connecting.stay': '이 컴퓨터에 머무르기',
+  'cloud.status.ms': '{ms}ms',
+  'cloud.status.down': '응답 없음',
 } satisfies Translation<typeof en>;

@@ -10,11 +10,13 @@ import { GatewayError, localGateway } from '../../lib/gateway';
 
 export interface SelfHostedStore {
   computers: SelfHostedComputer[];
+  /** whether each answered its health line when last asked (`checkSelfHosted`): the computer menu's dot */
+  status: Record<string, { up: boolean; ms?: number; at: number }>;
   /** false: this computer's core predates self-hosted computers (`unknown_method`); null: not read yet */
   supported: boolean | null;
 }
 
-export const useSelfHosted = create<SelfHostedStore>()(() => ({ computers: [], supported: null }));
+export const useSelfHosted = create<SelfHostedStore>()(() => ({ computers: [], status: {}, supported: null }));
 
 let reading: Promise<SelfHostedComputer[]> | null = null;
 
@@ -60,3 +62,18 @@ export function selfHostedName(team: string): string {
 }
 
 export { selfHostedTarget };
+
+let checking: Promise<void> | null = null;
+
+/** Asks whether each self-hosted computer answers now (asks at once share one). */
+export function checkSelfHosted(): Promise<void> {
+  if (!useSelfHosted.getState().computers.length) return Promise.resolve();
+  checking ??= localGateway().call('selfHosted.status', {}, { timeoutMs: 15_000 })
+    .then((r) => {
+      const at = Date.now();
+      useSelfHosted.setState({ status: Object.fromEntries(Object.entries(r.computers).map(([id, v]) => [id, { ...v, at }])) });
+    })
+    .catch(() => { /* a core from before the status call: no dots */ })
+    .finally(() => { checking = null; });
+  return checking;
+}

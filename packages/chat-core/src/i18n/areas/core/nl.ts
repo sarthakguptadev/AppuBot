@@ -222,4 +222,6 @@ export default {
   'general.digest.desc': 'Elke ochtend om 9 uur',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Bereik je bots vanuit scripts en MCP-clients.',
+  'sidebar.fold': 'Zijbalk inklappen',
+  'sidebar.unfold': 'Zijbalk openen',
 } satisfies Translation<typeof en>;

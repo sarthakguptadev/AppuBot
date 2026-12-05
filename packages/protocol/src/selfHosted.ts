@@ -71,6 +71,15 @@ export const SelfHostedMethods = {
   'selfHosted.remove': { params: z.object({ id: SelfId }), result: z.object({ ok: z.literal(true) }) },
   /** how the window reaches it (null: not paired). Owner only; never in an event. */
   'selfHosted.connection': { params: z.object({ id: SelfId }), result: CloudConnectionSchema.nullable() },
+  /**
+   * Whether each one answers its health line now (asked at once, a few seconds at most): `up` with how long it took,
+   * `down` when it doesn't answer. The computer menu's dot.
+   */
+  'selfHosted.status': {
+    /** one computer alone; absent, all of them */
+    params: z.object({ id: SelfId.optional() }).default({}),
+    result: z.object({ computers: z.record(z.string(), z.object({ up: z.boolean(), ms: z.number().optional() })) }),
+  },
 } as const;
 
 export const SelfHostedEvents = {

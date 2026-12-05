@@ -587,7 +587,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               </button>
             </Tooltip>
           ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (
-            <button type="button" aria-label={t('composer.send')} disabled={!canSend} onClick={() => void send()} className={ROUND} style={roundStyle}>
+            <button type="button" aria-label={t('composer.send')} disabled={!canSend} data-ready={canSend || undefined} onClick={() => void send()} className={ROUND} style={roundStyle}>
               <Icon icon={ArrowUp} size={15} />
             </button>
           )}

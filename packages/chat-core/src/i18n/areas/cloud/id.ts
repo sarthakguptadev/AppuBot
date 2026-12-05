@@ -879,4 +879,13 @@ export default {
   'whatsNew.gotIt': 'Mengerti',
   'whatsNew.none': 'Belum ada catatan rilis.',
   'support.chatAria': 'Mengobrol dengan Sarthak',
+  'cloud.connecting.title': 'Menghubungkan ke {name}…',
+  'cloud.connecting.checking': 'Memeriksa apakah ia menjawab',
+  'cloud.connecting.opening': 'Membuka saluran terenkripsi',
+  'cloud.connecting.noAnswer': '{name} tidak menjawab. Pastikan servernya berjalan dan port-nya terbuka.',
+  'cloud.connecting.failedTitle': 'Tidak dapat menjangkau {name}',
+  'cloud.connecting.retry': 'Coba lagi',
+  'cloud.connecting.stay': 'Tetap di komputer ini',
+  'cloud.status.ms': '{ms} md',
+  'cloud.status.down': 'Tidak menjawab',
 } satisfies Translation<typeof en>;

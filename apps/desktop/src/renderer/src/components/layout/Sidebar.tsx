@@ -1,14 +1,14 @@
 import { useT } from '../../lib/i18n';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, FolderOpen, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Sun, Trash2, UserPlus, Users } from '../ui/icons';
 import { useTodayItems } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
-import { shortcut } from '../../lib/platform';
+import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { SIDEBAR_WIDTH, setState, ui, useStore } from '../../lib/store';
+import { SIDEBAR_RAIL, SIDEBAR_WIDTH, setSidebarFolded, setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -23,8 +23,9 @@ import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { BotThreads, StatusMark } from './ThreadList';
 import { loadOpenBots, saveOpenBots } from './openBots';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
+import { folderNames, loadClosedFolders, removeFolder, saveClosedFolders, setBotFolder, setGroupFolder } from '../../features/folders/folders';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -38,7 +39,7 @@ const AVATAR = 36;
 const PINNED_AVATAR = 56;
 /** a pinned tile: no fill at rest, the avatar and name on the sidebar itself; under the pointer and when open, a row's wash */
 const TILE = 'squircle relative min-w-0 rounded-[12px]';
-const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const TILE_BUTTON = 'ab-press squircle no-drag relative flex min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
 const TILE_UNREAD = 'absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
@@ -46,6 +47,8 @@ const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[in
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracking-ui text-fg';
+/** a bot's title beside its name ("Team lead"): a small grey tag, cut short before the name is */
+const TITLE_TAG = 'squircle min-w-0 max-w-[55%] shrink truncate rounded-[5px] bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] px-1.5 text-[11px] leading-[16px] font-medium text-muted';
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
@@ -98,6 +101,25 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
   );
 }
 
+/**
+ * Move to folder ›, in a bot's or a group's menu: each other folder, a new one (the folder dialog, with it picked), and
+ * out of the one it is in.
+ */
+function useFolderItem(current: string, move: (folder: string) => void, newFolder: () => void): MenuItem {
+  const t = useT();
+  const bots = useStore((s) => s.bots);
+  const groups = useStore((s) => s.groups);
+  const names = folderNames(bots, groups).filter((f) => f !== current);
+  return {
+    label: t('folders.moveTo'), icon: FolderInput, onSelect: () => {},
+    items: [
+      ...names.map((f) => ({ label: f, icon: Folder, onSelect: () => move(f) })),
+      { label: t('folders.newEllipsis'), icon: FolderPlus, onSelect: newFolder },
+      ...(current ? [{ label: t('folders.takeOut'), icon: FolderMinus, onSelect: () => move('') }] : []),
+    ],
+  };
+}
+
 /** A group of bots in the roster: its members on a turning shape, its name, the room's last line, who is working. */
 function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
   const t = useT();
@@ -111,7 +133,7 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
     >
       {selected ? <RowWash /> : null}
       <button type="button" aria-current={selected || undefined} onClick={() => ui.selectGroup(group.id)} className={ROW_BUTTON}>
-        <span className="relative grid size-9 shrink-0 place-items-center">
+        <span className="ab-lean relative grid size-9 shrink-0 place-items-center">
           <GroupTile members={members} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
@@ -133,6 +155,7 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
   const t = useT();
   // a computer from before groups could be pinned: no Pin there (it would never stick)
   const pins = useStore((s) => !!s.system?.groupPins);
+  const folder = useFolderItem(group.folder ?? '', (f) => void setGroupFolder(group, f), () => ui.openModal({ kind: 'folder', withGroupId: group.id }));
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
@@ -140,6 +163,7 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
         items={[
           ...(pins ? [{ label: group.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => void updateGroup(group.id, { pinned: !group.pinned }) }, 'separator' as const] : []),
           { label: t('nav.group.edit'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
+          folder,
           'separator',
           { label: t('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
         ]}
@@ -203,10 +227,11 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         onClick={() => (main ? void openThread(main.id) : openBot(bot.id))}
         className={ROW_BUTTON}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+        <span className="ab-lean grid shrink-0 place-items-center"><BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} /></span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{bot.name}</span>
+            {bot.title ? <span dir="auto" className={TITLE_TAG}>{bot.title}</span> : null}
             <span className="min-w-1 flex-1" />
             {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
             {expanded === undefined ? null : <span aria-hidden className="w-4 shrink-0" />}
@@ -232,6 +257,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
   const remote = useCloudLink((s) => s.computer === 'cloud');
   const groups = useStore((s) => s.groupsSupported);
   const t = useT();
+  const folder = useFolderItem(bot.folder ?? '', (f) => void setBotFolder(bot, f), () => ui.openModal({ kind: 'folder', withBotId: bot.id }));
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
@@ -242,6 +268,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           { label: t('sidebar.botSettings'), icon: Settings, onSelect: () => openBotDetails(bot.id) },
           // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
           ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group', withBotId: bot.id }) }] : []),
+          folder,
           ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.workspace }) }]),
           'separator',
           {
@@ -279,8 +306,9 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
         </span>
-        <span className="flex max-w-full min-w-0 items-center">
-          <span className={TILE_NAME}>{bot.name}</span>
+        <span className="flex max-w-full min-w-0 flex-col items-center">
+          <span className={cn(TILE_NAME, 'max-w-full')}>{bot.name}</span>
+          {bot.title ? <span dir="auto" className="max-w-full truncate text-[11px] leading-[14px] text-muted">{bot.title}</span> : null}
         </span>
       </button>
       <BotRowMenu bot={bot} className="top-1.5 end-1.5" />
@@ -389,6 +417,207 @@ function TodayButton({ on }: { on: boolean }) {
   );
 }
 
+/**
+ * A folder in the roster (features/folders): its name on a quiet header line that folds it, and its bots and groups
+ * under it. Right-click the header (or its button, for the keyboard) to edit what is in it or take everything out.
+ */
+function FolderSection({ name, open, onToggle, children }: { name: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const t = useT();
+  return (
+    <li>
+      <div
+        onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-folder-actions]')?.click(); }}
+        className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={t('folders.toggle', { name })}
+          onClick={onToggle}
+          className="ab-press squircle no-drag flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-row px-2 text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+        >
+          <Icon icon={ChevronDown} size={13} className={cn('shrink-0 text-muted transition-transform duration-200 motion-reduce:transition-none', !open && '-rotate-90 rtl:rotate-90')} />
+          <span dir="auto" className="min-w-0 truncate text-ui font-semibold tracking-ui text-fg-2">{name}</span>
+          <span className="min-w-1 flex-1" />
+          <Icon icon={Folder} size={14} className="shrink-0 text-muted" />
+        </button>
+        <span className="pointer-events-none absolute top-1/2 end-1.5 -translate-y-1/2 opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100">
+          <Menu
+            trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('folders.actions', { name })} data-folder-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
+            items={[
+              { label: t('folders.edit'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'folder', name }) },
+              'separator',
+              { label: t('folders.remove'), icon: FolderMinus, onSelect: () => void removeFolder(name) },
+            ]}
+          />
+        </span>
+      </div>
+      <AnimatePresence initial={false}>
+        {open ? (
+          <motion.ul
+            key="items"
+            aria-label={name}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ height: { type: 'spring', stiffness: 420, damping: 38 }, opacity: { duration: 0.16 } }}
+            className="flex flex-col gap-px overflow-hidden"
+          >
+            {children}
+          </motion.ul>
+        ) : null}
+      </AnimatePresence>
+    </li>
+  );
+}
+
+/** The + at the top of the sidebar: a new bot, group or folder. */
+function NewMenu() {
+  const t = useT();
+  const groups = useStore((s) => s.groupsSupported);
+  const anyBot = useStore((s) => s.bots.length > 0);
+  return (
+    <Menu
+      align="end"
+      className="min-w-[200px]"
+      items={[
+        { label: t('sidebar.newBot'), icon: BotIcon, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
+        ...(groups && anyBot ? [{ label: t('folders.newGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group' }) }] : []),
+        ...(anyBot ? [{ label: t('folders.new'), icon: FolderPlus, onSelect: () => ui.openModal({ kind: 'folder' }) }] : []),
+      ]}
+      trigger={(p) => (
+        <Tooltip label={t('folders.newMenu')}>
+          <button {...p} type="button" aria-label={t('folders.newMenu')} className={cn(STRIP_BUTTON, RAISED, 'aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]')}>
+            <Icon icon={Plus} size={16} />
+          </button>
+        </Tooltip>
+      )}
+    />
+  );
+}
+
+/** The label beside a rail item under the pointer: its name (and a bot's title), outside the rail's scroll. */
+function RailLabel({ anchor, name, title }: { anchor: DOMRect | null; name: string; title?: string }) {
+  return (
+    <AnimatePresence>
+      {anchor ? (
+        <motion.span
+          key="label"
+          role="tooltip"
+          initial={{ opacity: 0, x: -4 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -4, transition: { duration: 0.1 } }}
+          transition={{ duration: 0.14 }}
+          style={{ top: anchor.top + anchor.height / 2, left: anchor.right + 10 }}
+          className="pointer-events-none fixed z-[70] flex -translate-y-1/2 items-center gap-1.5 rounded-[8px] bg-[var(--ab-popover)] px-2.5 py-1.5 whitespace-nowrap shadow-[0_4px_16px_rgba(0,0,0,.18)] ab-edge"
+        >
+          <span className="text-ui font-semibold text-fg">{name}</span>
+          {title ? <span className={TITLE_TAG}>{title}</span> : null}
+        </motion.span>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+/** One bot or group in the rail: its character, its presence or unread dot, a wash when open, its name on hover. */
+function RailItem({ label, title, selected, unread, onClick, onContextMenu, delay = 0, children }: {
+  label: string; title?: string; selected: boolean; unread: boolean; onClick: () => void; onContextMenu?: (e: ReactMouseEvent) => void;
+  /** its entrance's delay, so the rail fills in one after another */
+  delay?: number;
+  children: ReactNode;
+}) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  return (
+    <motion.li initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay, duration: 0.2 }} className="relative flex justify-center">
+      {/* the open one: a bar at the rail's edge, sliding between items */}
+      {selected ? <motion.span layoutId="rail-on" aria-hidden className="absolute start-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-e-full bg-fg" transition={{ type: 'spring', stiffness: 500, damping: 38 }} /> : null}
+      <motion.button
+        type="button"
+        aria-label={title ? `${label}, ${title}` : label}
+        aria-current={selected || undefined}
+        onClick={onClick}
+        onContextMenu={onContextMenu}
+        onPointerEnter={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+        onPointerLeave={() => setAnchor(null)}
+        onFocus={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+        onBlur={() => setAnchor(null)}
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.94 }}
+        transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+        className={cn('squircle no-drag relative grid size-[50px] place-items-center rounded-[14px] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]', selected ? ROW_ON : 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]')}
+      >
+        {children}
+        {unread && !selected ? <span aria-hidden className="absolute end-1 top-1 size-2.5 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
+      </motion.button>
+      <RailLabel anchor={anchor} name={label} title={title} />
+    </motion.li>
+  );
+}
+
+/**
+ * The sidebar folded (the strip's fold button): a rail of the bots' characters, pinned ones first, then the groups,
+ * each with its presence; a click opens it like its row would. The + and the computer picker stay; the fold button opens
+ * the sidebar again.
+ */
+function BotRail({ rows, groups }: { rows: ReturnType<typeof buildRoster>; groups: Group[] }) {
+  const t = useT();
+  const selectedBotId = useStore((s) => s.selectedBotId);
+  const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
+  const bots = useStore((s) => s.bots);
+  const ordered = [...rows.filter((r) => r.bot.pinned), ...rows.filter((r) => !r.bot.pinned)];
+  return (
+    <>
+      {/* on a Mac the window's buttons sit at the top left: the fold button goes under them */}
+      <div className={cn('drag flex shrink-0 justify-center', IS_MAC ? 'h-[84px] items-end pb-1' : 'h-16 items-center')}>
+        <FoldButton folded />
+      </div>
+      <nav aria-label={t('sidebar.bots')} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-2 [scrollbar-width:none]">
+        <ul className="flex flex-col items-stretch gap-1.5 pt-1">
+          <li className="flex justify-center pb-1"><NewMenu /></li>
+          {ordered.map((r, k) => (
+            <RailItem
+              key={r.bot.id} delay={Math.min(k, 12) * 0.025}
+              label={r.bot.name} title={r.bot.title} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread}
+              onClick={() => (r.chat ? void openThread(r.chat.id) : openBot(r.bot.id))}
+            >
+              <BotAvatar bot={r.bot} size={40} presence={r.presence} badge compact />
+            </RailItem>
+          ))}
+          {groups.length ? <li aria-hidden className="mx-auto my-1 h-px w-8 bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]" /> : null}
+          {groups.map((g) => (
+            <RailItem key={g.id} label={g.name} selected={g.id === selectedGroupId} unread={false} onClick={() => ui.selectGroup(g.id)}>
+              <GroupTile members={g.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b)} size={40} />
+            </RailItem>
+          ))}
+        </ul>
+      </nav>
+      <div className="flex shrink-0 flex-col items-center gap-2 pt-1 pb-2">
+        <ComputerMenu />
+        <Tooltip label={t('common.settings')}>
+          <button type="button" aria-label={t('common.settings')} onClick={() => ui.openSettings()} className={cn(STRIP_BUTTON, RAISED)}>
+            <Icon icon={Settings} size={16} />
+          </button>
+        </Tooltip>
+      </div>
+    </>
+  );
+}
+
+/** Folds the sidebar to its rail of bots, or opens it again. */
+function FoldButton({ folded }: { folded: boolean }) {
+  const t = useT();
+  const label = folded ? t('sidebar.unfold') : t('sidebar.fold');
+  return (
+    <Tooltip label={`${label} ${shortcut('B')}`}>
+      <button type="button" aria-label={label} aria-expanded={!folded} onClick={() => setSidebarFolded(!folded)} className={cn(STRIP_BUTTON, 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]')}>
+        <motion.span animate={{ rotate: folded ? 180 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }} className="grid place-items-center">
+          <Icon icon={PanelLeft} size={16} />
+        </motion.span>
+      </button>
+    </Tooltip>
+  );
+}
+
 export function Sidebar() {
   const t = useT();
   const bots = useStore((s) => s.bots);
@@ -397,6 +626,19 @@ export function Sidebar() {
   const unread = useStore((s) => s.unread);
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
+  const folded = useStore((s) => s.sidebarFolded);
+  /** it was folded in this window: unfolding grows it back from the rail (not at launch) */
+  const unfolded = useRef(false);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { if (folded) { unfolded.current = true; setSettled(false); } }, [folded]);
+  // Ctrl/⌘B folds or opens the sidebar
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); setSidebarFolded(!useStore.getState().sidebarFolded); }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);
@@ -436,26 +678,59 @@ export function Sidebar() {
   // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
   const groups = useMemo(() => sortedGroups.filter((g) => !g.pinned), [sortedGroups]);
+  // folders: the listed bots and groups filed in one sit under its header, the folders first. A pinned one stays a tile
+  // and its folder stays on the list (empty, if everything in it is pinned), so unpinning puts it back there
+  const folders = useMemo(() => folderNames(bots, groupsSupported ? allGroups : []), [bots, allGroups, groupsSupported]);
+  const [closedFolders, setClosedFolders] = useState<ReadonlySet<string>>(loadClosedFolders);
+  const toggleFolder = (name: string) => setClosedFolders((prev) => {
+    const next = new Set(prev);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    saveClosedFolders(next);
+    return next;
+  });
+  const botItem = (r: (typeof rows)[number]) => (
+    <li key={r.bot.id}>
+      <BotRow
+        bot={r.bot} latest={r.latest} main={r.chat} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
+        expanded={withThreads.has(r.bot.id) ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
+      />
+      <AnimatePresence initial={false}>{expanded.has(r.bot.id) && withThreads.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
+    </li>
+  );
+  const groupItem = (g: Group) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>;
+
+  if (folded) {
+    return (
+      <motion.aside initial={{ width }} animate={{ width: SIDEBAR_RAIL }} transition={{ type: 'spring', stiffness: 420, damping: 40 }} className="relative flex h-full shrink-0 flex-col overflow-hidden">
+        <BotRail rows={rows} groups={[...pinnedGroups, ...groups]} />
+      </motion.aside>
+    );
+  }
 
   return (
-    <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
+    <motion.aside
+      // opening from the rail: it grows back; after that its width follows the resize handle at once
+      initial={unfolded.current ? { width: SIDEBAR_RAIL } : false}
+      animate={{ width }}
+      transition={settled ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 40 }}
+      onAnimationComplete={() => setSettled(true)}
+      className="relative flex h-full shrink-0 flex-col"
+    >
       <>
         {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
             palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
             starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-[84px]">
+          <span className={cn('me-auto', !IS_MAC && '-ms-[72px]')}><FoldButton folded={false} /></span>
           <TodayButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
             </button>
           </Tooltip>
-          {/* + makes a bot, nothing else (the owner's call, 2026-11-18): a group starts from a bot's menu, Make a group */}
-          <Tooltip label={t('sidebar.newBot')}>
-            <button type="button" aria-label={t('sidebar.newBot')} onClick={() => ui.openModal({ kind: 'new-bot' })} className={cn(STRIP_BUTTON, RAISED)}>
-              <Icon icon={Plus} size={16} />
-            </button>
-          </Tooltip>
+          {/* + opens a menu: a new bot, a new group, a new folder (like a bot's menu's Make a group, which still works) */}
+          <NewMenu />
         </div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
@@ -473,16 +748,15 @@ export function Sidebar() {
             </ul>
           ) : null}
           <ul className="flex flex-col gap-px">
-            {listed.map((r) => (
-              <li key={r.bot.id}>
-                <BotRow
-                  bot={r.bot} latest={r.latest} main={r.chat} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
-                  expanded={withThreads.has(r.bot.id) ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
-                />
-                <AnimatePresence initial={false}>{expanded.has(r.bot.id) && withThreads.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
-              </li>
+            {folders.map((f) => (
+              <FolderSection key={`folder:${f}`} name={f} open={!closedFolders.has(f)} onToggle={() => toggleFolder(f)}>
+                {listed.filter((r) => r.bot.folder === f).map(botItem)}
+                {groups.filter((g) => g.folder === f).map(groupItem)}
+              </FolderSection>
             ))}
-            {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
+            {folders.length ? <li aria-hidden className="h-1" /> : null}
+            {listed.filter((r) => !r.bot.folder).map(botItem)}
+            {groups.filter((g) => !g.folder).map(groupItem)}
           </ul>
           {!rows.length && !groups.length && !pinnedGroups.length ? (
             cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
@@ -502,6 +776,6 @@ export function Sidebar() {
       </>
 
       <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />
-    </aside>
+    </motion.aside>
   );
 }

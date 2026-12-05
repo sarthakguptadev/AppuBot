@@ -59,6 +59,11 @@ export interface CloudLink {
   cachedAt?: number;
   /** at launch only: the window is still being put on the cloud computer it opens on, so nothing of this one shows meanwhile */
   placing: boolean;
+  /**
+   * A self-hosted computer being switched to (ConnectingScreen): `checking` while its health line is asked, before
+   * anything on screen changes; `opening` once it answered, until its client connects; `failed` when it doesn't answer.
+   */
+  connecting?: { team: string; name: string; phase: 'checking' | 'opening' | 'failed'; error?: string };
 }
 
 /** which computer was on screen last (`local`, `cloud`, `cloud:<team>`): the next launch opens on it, as the phone does */
@@ -156,10 +161,7 @@ function makeClient(info: CloudConnection): GatewayLike {
   if (!macKey || macKey.length !== 32) throw new Error(t('cloud.view.keyMissing'));
   // a self-hosted computer: through this computer's own gateway, which passes the sealed frames on to it (the window
   // may open sockets to this computer alone); it is never asleep, so it answers in the plain direct session's time
-  const selfId = selfHostedIdOf(info.team);
-  const url = selfId ? localSocketUrl(`/self-hosted/${encodeURIComponent(selfId)}/secure`) : cloudDirectUrl(info.publicUrl);
-  if (!url) throw new Error(t('cloud.view.notReady'));
-  const session = (): RelaySession => directSession({ url, macKey, cloud: !selfId });
+  const session = (): RelaySession => channelSession(info, macKey);
   const fetchImpl = relayFetch(session);
   const client = new GatewayClient({
     baseUrl: info.publicUrl,
@@ -480,6 +482,23 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
       return;
     }
     useCloudLink.setState({ switching: true, error: undefined });
+    if (selfHosted) {
+      // a self-hosted computer: it is reached first (ConnectingScreen), and only then put on screen
+      const name = selfHostedName(team!);
+      useCloudLink.setState({ connecting: { team: team!, name, phase: 'checking' } });
+      const id = selfHostedIdOf(team)!;
+      const up = await localGateway().call('selfHosted.status', { id }, { timeoutMs: 15_000 })
+        .then((r) => r.computers[id]?.up ?? false)
+        // a core from before the status call: go on and let the client try
+        .catch((e: unknown) => (e instanceof GatewayError && e.code === 'unknown_method'));
+      // cancelled meanwhile (ConnectingScreen's Cancel)
+      if (useCloudLink.getState().connecting?.team !== team) { useCloudLink.setState({ switching: false }); return; }
+      if (!up) {
+        useCloudLink.setState({ switching: false, connecting: { team: team!, name, phase: 'failed', error: t('cloud.connecting.noAnswer', { name }) } });
+        return;
+      }
+      useCloudLink.setState({ connecting: { team: team!, name, phase: 'opening' } });
+    }
     // from another cloud computer: its copy is saved before its client goes
     if (from === 'cloud') saveCopyNow();
     let client: GatewayLike;
@@ -489,7 +508,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
       // local read too once paired), so both are here in a few milliseconds
       [client, copy] = await Promise.all([ensureClient(team), readCopy(team)]);
     } catch (e) {
-      useCloudLink.setState({ switching: false });
+      useCloudLink.setState({ switching: false, connecting: undefined });
       if (e instanceof SaidAlready) return;
       pushToast({ title: selfHosted ? t('cloud.self.openFailed', { name: selfHostedName(team!) }) : team ? t('cloud.view.openFailedTeam') : t('cloud.view.openFailed'), body: errorMessage(e), level: 'error' });
       return;
@@ -698,6 +717,18 @@ export async function cloudClientReady(team?: string): Promise<GatewayLike> {
   lookedNow();
   await connected(client);
   return client;
+}
+
+/**
+ * A computer's end-to-end channel. A self-hosted computer's goes through this computer's own gateway, which passes the
+ * sealed frames on to it (the window may open sockets to this computer alone); it is never asleep, so it answers in the
+ * plain direct session's time. An AppuBot Cloud computer's goes straight to its public port.
+ */
+export function channelSession(info: { team?: string; publicUrl: string }, macKey: Uint8Array): RelaySession {
+  const selfId = selfHostedIdOf(info.team);
+  const url = selfId ? localSocketUrl(`/self-hosted/${encodeURIComponent(selfId)}/secure`) : cloudDirectUrl(info.publicUrl);
+  if (!url) throw new Error(t('cloud.view.notReady'));
+  return directSession({ url, macKey, cloud: !selfId });
 }
 
 /** One of the cloud computer's files, as bytes through its channel (the dev mock has no channel: a stand-in). */

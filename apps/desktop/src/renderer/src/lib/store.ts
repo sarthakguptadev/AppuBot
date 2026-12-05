@@ -13,6 +13,15 @@ import { markOnce } from './perfMarks';
 export type RightTab = 'threads' | 'bot' | 'skills' | 'memory' | 'routines' | 'files' | 'computer' | 'browser';
 /** The sidebar's width as it opens, and what a double-click on its edge returns it to (the owner's own, 2026-11-14; 288 before). */
 export const SIDEBAR_WIDTH = 308;
+/** the sidebar folded to a rail of the bots' characters (Sidebar `BotRail`) */
+export const SIDEBAR_RAIL = 72;
+const SIDEBAR_FOLDED_KEY = 'appubot.sidebarFolded';
+const foldedAtStart = (): boolean => { try { return localStorage.getItem(SIDEBAR_FOLDED_KEY) === '1'; } catch { return false; } };
+/** Folds the sidebar to its rail of bots, or opens it again; kept across restarts. */
+export function setSidebarFolded(folded: boolean): void {
+  try { localStorage.setItem(SIDEBAR_FOLDED_KEY, folded ? '1' : '0'); } catch { /* storage unavailable: this run only */ }
+  setState({ sidebarFolded: folded });
+}
 /** The Connect apps popup's two views. */
 export type AppsView = 'browse' | 'connected';
 export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'about-you' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api';
@@ -33,6 +42,8 @@ export type Modal =
   | { kind: 'cloud-devices'; team?: string; teamName?: string; message: string }
   /** the self-hosted computers this one is paired with, and pairing a new one (SelfHostedDialog) */
   | { kind: 'self-hosted' }
+  /** a roster folder: a new one (no `name`; starting with this bot or group in it), or the one named, to edit */
+  | { kind: 'folder'; name?: string; withBotId?: string; withGroupId?: string }
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
   | { kind: 'routine'; routineId?: string }
@@ -196,6 +207,8 @@ export interface AppState {
   rightTab: RightTab;
   rightWidth: number;
   sidebarWidth: number;
+  /** the sidebar is folded to a rail of the bots' characters */
+  sidebarFolded: boolean;
   /** the settings page replacing the chat (null: settings closed) */
   settingsSection: SettingsSection | null;
   /** the Connect apps popup (the sidebar's "Connect apps"), a dialog of its own so a confirm can open over it */
@@ -330,7 +343,7 @@ const initial: AppState = {
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
-  rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
+  rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH, sidebarFolded: foldedAtStart(),
   settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };

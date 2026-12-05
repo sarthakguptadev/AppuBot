@@ -222,4 +222,6 @@ export default {
   'general.digest.desc': 'Toda manhã às 9h',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Acesse seus bots a partir de scripts e clientes MCP.',
+  'sidebar.fold': 'Recolher a barra lateral',
+  'sidebar.unfold': 'Abrir a barra lateral',
 } satisfies Translation<typeof en>;

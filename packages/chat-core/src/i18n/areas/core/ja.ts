@@ -221,4 +221,6 @@ export default {
   'general.digest.desc': '毎朝9時',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'スクリプトや MCP クライアントからボットを使えます。',
+  'sidebar.fold': 'サイドバーをたたむ',
+  'sidebar.unfold': 'サイドバーを開く',
 } satisfies Translation<typeof en>;

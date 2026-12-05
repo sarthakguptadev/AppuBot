@@ -1,7 +1,8 @@
+import { AnimatePresence, motion } from 'motion/react';
 import { X } from '../ui/icons';
 import { useEffect, useState } from 'react';
 import { Button, Tooltip, type TabItem } from '../ui';
-import { selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
+import { SIDEBAR_RAIL, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotHero } from '../../features/bots/BotHero';
 import { BotPanel } from '../../features/bots/BotPanel';
 import { ThreadsPanel } from '../../features/chat/ThreadsPanel';
@@ -100,16 +101,25 @@ export function RightPanel() {
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
   const wanted = useStore((s) => s.rightWidth);
-  const sidebar = useStore((s) => s.sidebarWidth);
+  const sidebar = useStore((s) => (s.sidebarFolded ? SIDEBAR_RAIL : s.sidebarWidth));
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
   const maxWidth = panelWidth(PANEL_MAX, windowWidth, sidebar);
 
-  // opens and closes at once, with no slide
-  if (!open) return null;
+  // slides in from the right edge and back out (Reduce motion: it just appears, MotionConfig)
   return (
-    <aside style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col pl-1.5">
+    <AnimatePresence initial={false}>
+    {open ? (
+    <motion.aside
+      key="panel"
+      initial={{ opacity: 0, x: 28 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 28 }}
+      transition={{ type: 'spring', stiffness: 440, damping: 42, opacity: { duration: 0.18 } }}
+      style={{ width }}
+      className="app-panel relative flex h-full shrink-0 flex-col overflow-hidden pl-1.5"
+    >
       <div className="content-card flex h-full flex-col overflow-hidden" style={{ width: width - 6 }}>
         {/* at the window's right edge: clear of Windows' and Linux's window buttons (--wco-right) */}
         <div className="drag flex h-16 shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))]">
@@ -130,6 +140,8 @@ export function RightPanel() {
         <div className="min-h-0 flex-1"><Body tab={tab} remote={remote} /></div>
       </div>
       <ResizeHandle side="left" label={t('nav.panel.resize')} width={width} min={Math.min(320, maxWidth)} max={maxWidth} onWidth={(w) => setState({ rightWidth: w })} onReset={() => setState({ rightWidth: 380 })} />
-    </aside>
+    </motion.aside>
+    ) : null}
+    </AnimatePresence>
   );
 }

@@ -879,4 +879,13 @@ export default {
   'whatsNew.gotIt': 'เข้าใจแล้ว',
   'whatsNew.none': 'ยังไม่มีบันทึกประจำรุ่น',
   'support.chatAria': 'แชทกับ Sarthak',
+  'cloud.connecting.title': 'กำลังเชื่อมต่อ {name}…',
+  'cloud.connecting.checking': 'กำลังตรวจสอบว่าตอบสนองหรือไม่',
+  'cloud.connecting.opening': 'กำลังเปิดช่องทางเข้ารหัส',
+  'cloud.connecting.noAnswer': '{name} ไม่ตอบสนอง ตรวจสอบว่าเซิร์ฟเวอร์ทำงานอยู่และพอร์ตเปิดอยู่',
+  'cloud.connecting.failedTitle': 'เชื่อมต่อ {name} ไม่ได้',
+  'cloud.connecting.retry': 'ลองอีกครั้ง',
+  'cloud.connecting.stay': 'อยู่บนคอมพิวเตอร์เครื่องนี้',
+  'cloud.status.ms': '{ms} มิลลิวินาที',
+  'cloud.status.down': 'ไม่ตอบสนอง',
 } satisfies Translation<typeof en>;

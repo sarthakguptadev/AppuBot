@@ -13,7 +13,7 @@ import {
   BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
   CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
   ComputerTerminal01Icon, Copy01Icon, Delete02Icon, Download04Icon, Upload04Icon, File01Icon, FileEditIcon, FlashIcon,
-  FolderOpenIcon, FolderSearchIcon, Globe02Icon, HammerIcon, Image01Icon, InformationCircleIcon, InternetIcon, CleanIcon,
+  FolderOpenIcon, FolderSearchIcon, Folder01Icon, FolderAddIcon, FolderTransferIcon, FolderRemoveIcon, SidebarLeftIcon, Globe02Icon, HammerIcon, Image01Icon, InformationCircleIcon, InternetIcon, CleanIcon,
   Key01Icon, LaptopIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, MagicWand01Icon, Mic02Icon, Moon02Icon,
   MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
   Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
@@ -186,6 +186,11 @@ export const Music = createIcon(MusicNote01Icon, 'Music');
 export const Video = createIcon(Video01Icon, 'Video');
 export const FileEdit = createIcon(FileEditIcon, 'FileEdit');
 export const FolderOpen = createIcon(FolderOpenIcon, 'FolderOpen');
+export const Folder = createIcon(Folder01Icon, 'Folder');
+export const PanelLeft = createIcon(SidebarLeftIcon, 'PanelLeft');
+export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
+export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
+export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');
 export const FolderSearch = createIcon(FolderSearchIcon, 'FolderSearch');
 export const Globe = createIcon(Globe02Icon, 'Globe');
 // the globe for small slots (the work trail's 14px): one meridian and the equator, where Globe's four lines blur together

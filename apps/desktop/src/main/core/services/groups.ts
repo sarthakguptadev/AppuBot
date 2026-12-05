@@ -130,6 +130,7 @@ export class GroupsService {
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
+    if (patch.folder !== undefined) { const folder = patch.folder.trim(); if (folder) next.folder = folder; else delete next.folder; }
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
     else if (patch.providerId !== undefined) {

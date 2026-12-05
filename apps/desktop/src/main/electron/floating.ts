@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, shell, type Rectangle } from 'electron';
 import { anchorPoint, anchored, type FloatAnchor } from './floatingGeometry';
 import { browserMayOpen } from './window';
+import { floatWindowRules, onHyprland, placeWindow } from './hyprland';
 
 export { anchored, type FloatAnchor };
 
@@ -19,6 +20,8 @@ interface Floating {
   anchor: FloatAnchor;
   /** the largest the content may make it */
   max: { width: number; height: number };
+  /** where it is meant to be: under Wayland the window can't tell where the compositor put it (Hyprland, hyprland.ts) */
+  want: Rectangle;
 }
 
 const open = new Map<number, Floating>();
@@ -76,7 +79,11 @@ export function createFloatingWindow(o: FloatingOptions): BrowserWindow {
     },
   });
   const id = w.webContents.id;
-  open.set(id, { win: w, anchor: o.anchor, max: o.max });
+  // its title stays the one given (the page's <title> would replace it): Hyprland's rules find the window by it
+  w.on('page-title-updated', (e) => e.preventDefault());
+  // Hyprland tiles every Wayland window unless told otherwise (hyprland.ts): its rules go in before it is shown
+  if (onHyprland()) void floatWindowRules(o.title, { focusable: o.focusable });
+  open.set(id, { win: w, anchor: o.anchor, max: o.max, want: o.bounds });
   w.setAlwaysOnTop(true, o.level ?? 'floating');
   w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: o.overFullScreen ?? true, skipTransformProcessType: true });
   w.on('closed', () => { open.delete(id); o.onClosed?.(); });
@@ -97,8 +104,16 @@ export function createFloatingWindow(o: FloatingOptions): BrowserWindow {
 export function placeFloating(w: BrowserWindow, at: { x: number; y: number }): void {
   const f = open.get(w.webContents.id);
   if (!f || w.isDestroyed()) return;
-  const b = w.getBounds();
-  w.setBounds(anchored(f.anchor, at, b.width, b.height));
+  const b = f.want;
+  setFloatingBounds(w, anchored(f.anchor, at, b.width, b.height));
+}
+
+/** Gives a floating window its bounds; on Hyprland, which ignores a Wayland window's own, through the compositor too. */
+export function setFloatingBounds(w: BrowserWindow, r: Rectangle): void {
+  const f = open.get(w.webContents.id);
+  if (f) f.want = r;
+  w.setBounds(r);
+  if (onHyprland() && w.isVisible()) placeWindow(w.getTitle(), r);
 }
 
 /** The floating window an IPC message came from, if any. */
@@ -116,15 +131,20 @@ export function registerFloatingIpc(): void {
     const zoom = w.webContents.getZoomFactor() || 1;
     const width = Math.max(24, Math.min(f.max.width, Math.ceil((Number(size.width) || 0) * zoom)));
     const height = Math.max(24, Math.min(f.max.height, Math.ceil((Number(size.height) || 0) * zoom)));
-    const b = w.getBounds();
+    const b = f.want;
     if (b.width === width && b.height === height) return;
-    w.setBounds(anchored(f.anchor, anchorPoint(f.anchor, b), width, height));
+    setFloatingBounds(w, anchored(f.anchor, anchorPoint(f.anchor, b), width, height));
   });
   // the page has something to show, or nothing: a window shows (never taking the keyboard) only once its page says so
   ipcMain.on('appubot:floatShow', (e, show: boolean) => {
     const w = floatingFrom(e);
     if (!w) return;
-    if (show && !w.isVisible()) w.showInactive();
+    if (show && !w.isVisible()) {
+      w.showInactive();
+      // Hyprland centred it: put it where it belongs, again a moment later in case it wasn't on screen yet
+      const f = open.get(e.sender.id);
+      if (onHyprland() && f) for (const ms of [0, 150, 500]) setTimeout(() => { if (!w.isDestroyed()) placeWindow(w.getTitle(), f.want); }, ms);
+    }
     else if (!show && w.isVisible()) w.hide();
   });
   ipcMain.on('appubot:floatIgnore', (e, ignore: boolean) => {

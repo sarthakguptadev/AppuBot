@@ -954,4 +954,13 @@ export default {
   'whatsNew.gotIt': 'Понятно',
   'whatsNew.none': 'Пока нет заметок о выпуске.',
   'support.chatAria': 'Чат с Сартаком',
+  'cloud.connecting.title': 'Подключение к {name}…',
+  'cloud.connecting.checking': 'Проверяем, отвечает ли он',
+  'cloud.connecting.opening': 'Открываем зашифрованный канал',
+  'cloud.connecting.noAnswer': '{name} не отвечает. Проверьте, что его сервер запущен и порт открыт.',
+  'cloud.connecting.failedTitle': 'Не удалось связаться с {name}',
+  'cloud.connecting.retry': 'Повторить',
+  'cloud.connecting.stay': 'Остаться на этом компьютере',
+  'cloud.status.ms': '{ms} мс',
+  'cloud.status.down': 'Не отвечает',
 } satisfies Translation<typeof en>;

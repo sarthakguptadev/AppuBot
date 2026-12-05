@@ -879,4 +879,13 @@ export default {
   'whatsNew.gotIt': '知道了',
   'whatsNew.none': '还没有发布说明。',
   'support.chatAria': '与 Sarthak 聊天',
+  'cloud.connecting.title': '正在连接 {name}…',
+  'cloud.connecting.checking': '正在检查是否响应',
+  'cloud.connecting.opening': '正在打开加密通道',
+  'cloud.connecting.noAnswer': '{name} 没有响应。请检查其服务器是否在运行、端口是否开放。',
+  'cloud.connecting.failedTitle': '无法连接 {name}',
+  'cloud.connecting.retry': '重试',
+  'cloud.connecting.stay': '留在这台电脑',
+  'cloud.status.ms': '{ms} 毫秒',
+  'cloud.status.down': '无响应',
 } satisfies Translation<typeof en>;

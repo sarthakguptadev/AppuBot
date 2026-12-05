@@ -347,7 +347,7 @@ export class AgentBridgeService {
     return this.ctx.s.bots.list().map((b) => {
       const chat = currentChat(threads, b.id);
       return {
-        id: b.id, name: b.name, job: b.job, providerId: b.providerId, agent: this.agentName(b.providerId), isYou: b.id === a.botId,
+        id: b.id, name: b.name, job: b.job, ...(b.title ? { title: b.title } : {}), providerId: b.providerId, agent: this.agentName(b.providerId), isYou: b.id === a.botId,
         status: chat?.status ?? 'idle', ...(chat?.lastMessagePreview ? { lastMessagePreview: chat.lastMessagePreview } : {}), chief: b.chief,
       };
     });

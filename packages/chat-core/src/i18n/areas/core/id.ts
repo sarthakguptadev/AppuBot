@@ -221,4 +221,6 @@ export default {
   'general.digest.desc': 'Setiap pagi pukul 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Jangkau bot Anda dari skrip dan klien MCP.',
+  'sidebar.fold': 'Ciutkan bilah samping',
+  'sidebar.unfold': 'Buka bilah samping',
 } satisfies Translation<typeof en>;

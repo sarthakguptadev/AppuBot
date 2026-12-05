@@ -954,4 +954,13 @@ export default {
   'whatsNew.gotIt': 'Rozumiem',
   'whatsNew.none': 'Jeszcze brak informacji o wydaniu.',
   'support.chatAria': 'Czat z Sarthakiem',
+  'cloud.connecting.title': 'Łączenie z {name}…',
+  'cloud.connecting.checking': 'Sprawdzanie, czy odpowiada',
+  'cloud.connecting.opening': 'Otwieranie szyfrowanego kanału',
+  'cloud.connecting.noAnswer': '{name} nie odpowiada. Sprawdź, czy jego serwer działa i czy port jest otwarty.',
+  'cloud.connecting.failedTitle': 'Nie można połączyć z {name}',
+  'cloud.connecting.retry': 'Spróbuj ponownie',
+  'cloud.connecting.stay': 'Zostań na tym komputerze',
+  'cloud.status.ms': '{ms} ms',
+  'cloud.status.down': 'Nie odpowiada',
 } satisfies Translation<typeof en>;

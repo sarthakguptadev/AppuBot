@@ -411,3 +411,36 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
 /* a group's tile: its members on a slowly turning shape, each bot kept upright (components/layout/Sidebar GroupTile) */
 @keyframes ab-orbit { to { transform: rotate(360deg); } }
 @keyframes ab-orbit-upright { to { transform: rotate(-360deg); } }
+
+/* ---------------------------------------------------------------- motion: messages, the composer, the roster
+   CSS alone (no per-message JS): a streamed reply re-renders its bubble many times a second, and an animation here
+   runs once, on mount, at no cost after it. Reduce motion turns every one of them off. */
+@keyframes bubble-sent {
+  0% { opacity: 0; transform: translateY(22px) scale(.92); }
+  55% { opacity: 1; transform: translateY(-3px) scale(1.012); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes bubble-arrive { from { opacity: 0; transform: translateY(8px) scale(.975); } to { opacity: 1; transform: none; } }
+/* a bubble made a moment ago (Bubble `fresh`): yours springs up out of the composer, the bot's slides in */
+.chat-bubble--fresh.chat-bubble--out { animation: bubble-sent 460ms var(--ease-emphasized) both; transform-origin: 100% 100%; }
+.chat-bubble--fresh.chat-bubble--in { animation: bubble-arrive 320ms var(--ease-out-quint) both; transform-origin: 0 100%; }
+
+/* the composer: a soft halo while you type in it, and its send button pops in once there is something to send */
+.chat-composer::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 0 transparent; transition: box-shadow 260ms var(--ease-out-quint);
+}
+.chat-composer:focus-within::after { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ab-fg) 7%, transparent), 0 10px 30px -12px color-mix(in srgb, var(--ab-fg) 18%, transparent); }
+@keyframes send-ready { 0% { transform: scale(.82); } 60% { transform: scale(1.08); } 100% { transform: none; } }
+.chat-send[data-ready] { animation: send-ready 300ms var(--ease-emphasized); }
+
+/* the roster: rows ease their wash in and out, and a row's character leans in under the pointer */
+.group\/row { transition: background-color 160ms var(--ease-t3); }
+.ab-lean { transition: transform 220ms var(--ease-emphasized); }
+.group\/row:hover .ab-lean { transform: scale(1.06) rotate(-2deg); }
+.group\/folder { transition: background-color 160ms var(--ease-t3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-bubble--fresh, .chat-send[data-ready] { animation: none !important; }
+  .ab-lean { transition: none !important; transform: none !important; }
+}

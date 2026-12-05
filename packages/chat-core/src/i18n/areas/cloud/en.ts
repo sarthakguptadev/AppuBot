@@ -1062,4 +1062,13 @@ export const en = {
   'whatsNew.none': 'No release notes yet.',
   // the support chat panel; Sarthak is the person who answers
   'support.chatAria': 'Chat with Sarthak',
+  'cloud.connecting.title': 'Connecting to {name}…',
+  'cloud.connecting.checking': 'Checking that it answers',
+  'cloud.connecting.opening': 'Opening the encrypted channel',
+  'cloud.connecting.noAnswer': '{name} doesn’t answer. Check that its server is running and that its port is open.',
+  'cloud.connecting.failedTitle': 'Couldn’t reach {name}',
+  'cloud.connecting.retry': 'Try again',
+  'cloud.connecting.stay': 'Stay on this computer',
+  'cloud.status.ms': '{ms} ms',
+  'cloud.status.down': 'Not answering',
 } as const;

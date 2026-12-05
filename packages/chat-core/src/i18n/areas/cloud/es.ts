@@ -904,4 +904,13 @@ export default {
   'whatsNew.gotIt': 'Entendido',
   'whatsNew.none': 'Aún no hay notas de la versión.',
   'support.chatAria': 'Chatear con Sarthak',
+  'cloud.connecting.title': 'Conectando con {name}…',
+  'cloud.connecting.checking': 'Comprobando que responde',
+  'cloud.connecting.opening': 'Abriendo el canal cifrado',
+  'cloud.connecting.noAnswer': '{name} no responde. Comprueba que su servidor está en marcha y que su puerto está abierto.',
+  'cloud.connecting.failedTitle': 'No se pudo conectar con {name}',
+  'cloud.connecting.retry': 'Reintentar',
+  'cloud.connecting.stay': 'Quedarse en este ordenador',
+  'cloud.status.ms': '{ms} ms',
+  'cloud.status.down': 'No responde',
 } satisfies Translation<typeof en>;

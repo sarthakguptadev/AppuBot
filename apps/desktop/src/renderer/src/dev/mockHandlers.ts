@@ -168,6 +168,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'selfHosted.rename': () => { throw new Error('No such computer in the mock.'); },
     'selfHosted.remove': () => OK,
     'selfHosted.connection': () => null,
+    'selfHosted.status': () => ({ computers: {} }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

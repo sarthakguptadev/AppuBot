@@ -10,6 +10,7 @@
 import { join } from 'node:path';
 import { BrowserWindow, ipcMain, screen, shell } from 'electron';
 import { browserMayOpen, mainWindow, showMainWindow } from './window';
+import { floatWindowRules, onHyprland, placeWindow } from './hyprland';
 import { t } from '../core/i18n';
 
 let bar: BrowserWindow | null = null;
@@ -73,9 +74,12 @@ export function openVoiceBar(bot: string): void {
     },
   });
   bar = w;
+  w.on('page-title-updated', (e) => e.preventDefault());
+  // Hyprland: float and pin it, then put it where it was meant to be once it is up (hyprland.ts)
+  if (onHyprland()) void floatWindowRules(w.getTitle(), { focusable: true });
   w.setAlwaysOnTop(true, 'floating');
   w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
-  w.once('ready-to-show', () => { if (!w.isDestroyed()) w.show(); });
+  w.once('ready-to-show', () => { if (!w.isDestroyed()) { w.show(); if (onHyprland()) placeWindow(w.getTitle(), w.getBounds()); } });
   w.on('closed', () => { if (bar === w) { bar = null; botId = null; } changed(); });
   w.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:|^mailto:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
@@ -114,7 +118,9 @@ export function registerVoiceBarIpc(): void {
     const b = w.getBounds();
     if (b.width === width && b.height === height) return;
     // the bottom edge and the centre stay put: the bar grows upward as its panels open
-    w.setBounds({ x: Math.round(b.x + (b.width - width) / 2), y: b.y + b.height - height, width, height });
+    const next = { x: Math.round(b.x + (b.width - width) / 2), y: b.y + b.height - height, width, height };
+    w.setBounds(next);
+    if (onHyprland()) placeWindow(w.getTitle(), next);
   });
   ipcMain.on('appubot:voiceBarIgnore', (e, ignore: boolean) => {
     const w = fromBar(e);

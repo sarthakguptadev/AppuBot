@@ -385,7 +385,7 @@ const COLORS = BOT_COLORS.map((c, i) => `${BOT_COLOR_NAMES[i]} ${c}`).join(', ')
 
 export const botTools = {
   list_bots: {
-    description: 'List every bot on this ' + MACHINE + ', you included (isYou): id, name, job, the agent it runs on, and what each is doing now (status, last message). Use the ids with get_bot, update_bot and read_bot_history; names may repeat.',
+    description: 'List every bot on this ' + MACHINE + ', you included (isYou): id, name, title (its role on the team), job, the agent it runs on, and what each is doing now (status, last message). Use the ids with get_bot, update_bot and read_bot_history; names may repeat.',
     input: z.object({}),
   },
   get_bot: {
@@ -401,6 +401,7 @@ export const botTools = {
       character_id: z.string().optional().describe('A character id from get_bot\'s characters, worn instead of the shape; "" takes it off'),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe(`Avatar colour as #RRGGBB: ${COLORS}, or any other`),
       job: z.string().max(300).optional().describe('One line: what the bot is for, e.g. "Keeps the books for the bakery"'),
+      title: z.string().max(40).optional().describe('Its title on the team, shown beside its name, e.g. "Team lead"; "" takes it off'),
       instructions: z.string().optional().describe('How the bot should work, written to it ("You …"): the user\'s preferences, tone, accounts, folders, routines'),
       agent_id: z.string().optional().describe('An agent id from get_bot\'s agents: Claude Code, Codex, a profile (another account) of one…'),
       model_id: z.string().optional().describe('One of the model ids get_bot lists for that bot'),

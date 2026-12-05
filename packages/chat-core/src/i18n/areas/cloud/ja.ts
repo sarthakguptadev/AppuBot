@@ -879,4 +879,13 @@ export default {
   'whatsNew.gotIt': '了解',
   'whatsNew.none': 'リリースノートはまだありません。',
   'support.chatAria': 'Sarthakとチャット',
+  'cloud.connecting.title': '{name} に接続中…',
+  'cloud.connecting.checking': '応答を確認しています',
+  'cloud.connecting.opening': '暗号化チャネルを開いています',
+  'cloud.connecting.noAnswer': '{name} が応答しません。サーバーが動いていて、ポートが開いているか確認してください。',
+  'cloud.connecting.failedTitle': '{name} に接続できません',
+  'cloud.connecting.retry': '再試行',
+  'cloud.connecting.stay': 'このコンピュータに留まる',
+  'cloud.status.ms': '{ms} ミリ秒',
+  'cloud.status.down': '応答なし',
 } satisfies Translation<typeof en>;

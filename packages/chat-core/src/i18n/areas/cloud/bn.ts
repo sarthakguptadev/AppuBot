@@ -904,4 +904,13 @@ export default {
   'whatsNew.gotIt': 'বুঝেছি',
   'whatsNew.none': 'এখনো কোনো রিলিজ নোট নেই।',
   'support.chatAria': 'Sarthak-এর সঙ্গে চ্যাট করুন',
+  'cloud.connecting.title': '{name}-এ সংযোগ হচ্ছে…',
+  'cloud.connecting.checking': 'এটি সাড়া দেয় কিনা দেখা হচ্ছে',
+  'cloud.connecting.opening': 'এনক্রিপ্টেড চ্যানেল খোলা হচ্ছে',
+  'cloud.connecting.noAnswer': '{name} সাড়া দিচ্ছে না। এর সার্ভার চলছে এবং পোর্ট খোলা আছে কিনা দেখুন।',
+  'cloud.connecting.failedTitle': '{name}-এ পৌঁছানো যায়নি',
+  'cloud.connecting.retry': 'আবার চেষ্টা করুন',
+  'cloud.connecting.stay': 'এই কম্পিউটারেই থাকুন',
+  'cloud.status.ms': '{ms} মি.সে.',
+  'cloud.status.down': 'সাড়া দিচ্ছে না',
 } satisfies Translation<typeof en>;

@@ -221,4 +221,6 @@ export default {
   'general.digest.desc': 'Mỗi sáng lúc 9 giờ',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Dùng bot của bạn từ script và ứng dụng MCP.',
+  'sidebar.fold': 'Thu gọn thanh bên',
+  'sidebar.unfold': 'Mở thanh bên',
 } satisfies Translation<typeof en>;

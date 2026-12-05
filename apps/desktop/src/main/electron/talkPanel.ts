@@ -8,7 +8,7 @@
 import { globalShortcut, ipcMain, screen, type BrowserWindow } from 'electron';
 import type { Settings } from '@appubot/protocol';
 import { t } from '../core/i18n';
-import { anchored, createFloatingWindow, floatingFrom } from './floating';
+import { anchored, createFloatingWindow, floatingFrom, setFloatingBounds } from './floating';
 import { talkShortcutChoices as choicesFor, talkShortcutFor as shortcutFor } from './floatingGeometry';
 import type { Logger } from '../core/util';
 
@@ -65,8 +65,8 @@ function show(): void {
     return;
   }
   const b = w.getBounds();
-  w.setBounds(anchored('bottom', at, b.width, b.height));
   w.show();
+  setFloatingBounds(w, anchored('bottom', at, b.width, b.height));
   w.focus();
   if (ready) w.webContents.send('appubot:talkKey', { fresh: true });
 }

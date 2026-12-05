@@ -10,13 +10,13 @@
  */
 import { create } from 'zustand';
 import { useEffect, useMemo } from 'react';
-import { GatewayClient, cloudDirectUrl, directSession } from '@appubot/client';
+import { GatewayClient } from '@appubot/client';
 import { fromBase64Url, type CloudConnection, type FileAttachment } from '@appubot/protocol';
 import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { t } from '../../lib/i18n';
 import { pushToast } from '../../lib/store';
-import { cloudClientReady, cloudFileBlob, useCloudLink } from './cloudClient';
+import { channelSession, cloudClientReady, cloudFileBlob, useCloudLink } from './cloudClient';
 import { cloudConnection, useCloud } from './cloudAccount';
 import { forgetLegacyPages } from './remotePages';
 import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, refKey, remoteRef, type RemoteFileDeps, type RemoteProgress, type RemoteRef } from './remoteFileCore';
@@ -91,7 +91,8 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     const info = await connectionOf(teamOf(ref));
     const macKey = info ? fromBase64Url(info.key) : null;
     if (!info || !macKey || macKey.length !== 32) throw new Error(t('cloud.view.notReady'));
-    const session = directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
+    // a self-hosted computer's through this computer's gateway, like its client's (cloudClient.ts)
+    const session = channelSession({ team: teamOf(ref), publicUrl: info.publicUrl }, macKey);
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
       undefined, { onProgress },

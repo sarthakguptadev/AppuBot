@@ -221,4 +221,6 @@ export default {
   'general.digest.desc': '매일 아침 9시',
   'settings.page.api': 'API',
   'settings.page.api.desc': '스크립트와 MCP 클라이언트에서 봇을 사용하세요.',
+  'sidebar.fold': '사이드바 접기',
+  'sidebar.unfold': '사이드바 열기',
 } satisfies Translation<typeof en>;

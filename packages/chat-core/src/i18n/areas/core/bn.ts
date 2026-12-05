@@ -222,4 +222,6 @@ export default {
   'general.digest.desc': 'প্রতিদিন সকাল ৯টায়',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'স্ক্রিপ্ট আর MCP ক্লায়েন্ট থেকে আপনার বটদের কাছে পৌঁছান।',
+  'sidebar.fold': 'সাইডবার গুটিয়ে নিন',
+  'sidebar.unfold': 'সাইডবার খুলুন',
 } satisfies Translation<typeof en>;

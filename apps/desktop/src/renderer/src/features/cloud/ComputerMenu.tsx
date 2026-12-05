@@ -1,7 +1,7 @@
 import { Check, ChevronsUpDown, Cloud, HardDrive, Laptop, Plus } from '../../components/ui/icons';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { isSelfHostedTarget, selfHostedTarget } from '@appubot/protocol';
-import { loadSelfHosted, useSelfHosted } from './selfHosted';
+import { checkSelfHosted, loadSelfHosted, useSelfHosted } from './selfHosted';
 import { Icon, Menu, Spinner, cn, type MenuItem } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { useMacName } from '../../lib/macName';
@@ -21,6 +21,27 @@ function AddComputerIcon() {
       <Icon icon={Plus} size={10} strokeWidth={2.5} />
     </span>
   );
+}
+
+/** how a remote computer answers: green connected, amber slow or connecting, red unreachable (grey: not asked yet) */
+export type Reach = 'up' | 'slow' | 'down' | 'unknown';
+/** an answer slower than this reads as slow */
+const SLOW_MS = 1500;
+const REACH_DOT: Record<Reach, string> = { up: 'bg-success', slow: 'bg-warning', down: 'bg-danger', unknown: 'bg-[color-mix(in_srgb,var(--ab-fg)_30%,transparent)]' };
+
+/** The dot on a remote computer's icon; it breathes while connecting. */
+function ReachDot({ reach, className }: { reach: Reach; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn('absolute size-2 rounded-full ring-2 ring-[var(--ab-popover)] transition-colors duration-300', REACH_DOT[reach], reach === 'slow' && 'animate-pulse', className ?? '-end-0.5 -bottom-0.5')}
+    />
+  );
+}
+
+/** A computer's icon with its reach dot. */
+function WithDot({ icon, reach }: { icon: ReactNode; reach: Reach | null }) {
+  return <span className="relative flex shrink-0">{icon}{reach ? <ReachDot reach={reach} /> : null}</span>;
 }
 
 /**
@@ -71,7 +92,13 @@ export function ComputerMenu({ inSettings = false }: {
   // self-hosted computers (a VPS, another PC): listed after the cloud ones, then "Add a computer…" (SelfHostedDialog)
   const selfHosted = useSelfHosted((s) => s.computers);
   const selfSupported = useSelfHosted((s) => s.supported);
-  useEffect(() => { void loadSelfHosted(); }, []);
+  const status = useSelfHosted((s) => s.status);
+  // whether each self-hosted computer answers: asked now and every half minute (a health line each, nothing more)
+  useEffect(() => {
+    void loadSelfHosted().then(() => checkSelfHosted());
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') void checkSelfHosted(); }, 30_000);
+    return () => clearInterval(timer);
+  }, []);
   const onSelf = onCloud && isSelfHostedTarget(team);
   const label = onSelf ? (selfHosted.find((c) => selfHostedTarget(c.id) === team)?.name ?? team!) : onCloud ? targetName(view, team) : macName;
   const shown = targets.find((t) => onCloud && t.team === team);
@@ -81,13 +108,20 @@ export function ComputerMenu({ inSettings = false }: {
   const conn = useCloudLink((s) => s.conn);
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
   const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
+  /** the computer on screen: how its client is; another self-hosted one: how its health line answered */
+  const reachOf = (target: string, self: boolean): Reach | null => {
+    if (onCloud && team === target) return conn === 'connected' ? 'up' : conn === 'connecting' || conn === 'reconnecting' || conn === 'idle' ? 'slow' : 'down';
+    if (!self) return null;
+    const s = status[target.slice('self:'.length)];
+    return !s ? 'unknown' : !s.up ? 'down' : (s.ms ?? 0) > SLOW_MS ? 'slow' : 'up';
+  };
 
   const check = (on: boolean) => <Icon icon={Check} size={14} className={cn('shrink-0 text-fg', on ? '' : 'invisible')} />;
   const row = (t: CloudTarget): MenuItem => {
     const on = onCloud && t.team === team;
     return {
       label: t.name,
-      leading: switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <CloudMark team={t.team ? (t.teamName ?? t.name) : undefined} size={16} warn={t.warn} />,
+      leading: switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <WithDot icon={<CloudMark team={t.team ? (t.teamName ?? t.name) : undefined} size={16} warn={t.warn} />} reach={on ? reachOf(t.team ?? '', false) : null} />,
       current: on,
       onSelect: () => void switchComputer('cloud', t.team),
       hint: check(on),
@@ -97,25 +131,37 @@ export function ComputerMenu({ inSettings = false }: {
     paywallStart.kind = 'personal';
     ui.openSettings('billing', settingAnchorId(BILLING_PLANS_TITLE));
   };
-  const items: (MenuItem | 'separator')[] = [
+  // the computers first (this one, the cloud ones, the self-hosted ones), then what adds one, below a line
+  const computers: MenuItem[] = [
     ...(listsMac ? [{ label: macName, icon: Laptop, current: !onCloud, onSelect: () => void switchComputer('local'), hint: check(!onCloud) }] : []),
     ...(own ? [row(own)] : []),
     ...(ownPending ? [{ label: ownComputerName(view), leading: <Spinner size={14} className="shrink-0 text-muted" />, disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),
-    ...(addOwn ? [{ label: cloudText('addComputer'), leading: <AddComputerIcon />, onSelect: addComputer }] : []),
     ...selfHosted.map((c): MenuItem => {
       const target = selfHostedTarget(c.id);
       const on = onCloud && team === target;
+      const reach = reachOf(target, true);
+      const s = status[c.id];
       return {
         label: c.name,
-        leading: switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <Icon icon={HardDrive} size={16} className="shrink-0 text-fg-2" />,
+        leading: switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <WithDot icon={<Icon icon={HardDrive} size={16} className="shrink-0 text-fg-2" />} reach={reach} />,
         current: on,
         onSelect: () => void switchComputer('cloud', target),
-        hint: check(on),
+        hint: (
+          <span className="flex items-center gap-2">
+            {!on && s?.up && s.ms !== undefined ? <span className="text-note text-muted tabular-nums">{t('cloud.status.ms', { ms: s.ms })}</span> : null}
+            {!on && reach === 'down' ? <span className="text-note text-danger">{t('cloud.status.down')}</span> : null}
+            {check(on)}
+          </span>
+        ),
       };
     }),
+  ];
+  const adds: MenuItem[] = [
+    ...(addOwn ? [{ label: cloudText('addComputer'), leading: <AddComputerIcon />, onSelect: addComputer }] : []),
     ...(selfSupported !== false ? [{ label: t('cloud.self.add'), leading: <AddComputerIcon />, onSelect: () => ui.openModal({ kind: 'self-hosted' }) }] : []),
   ];
+  const items: (MenuItem | 'separator')[] = [...computers, ...(computers.length && adds.length ? ['separator' as const] : []), ...adds];
   const mark = busy ? <Spinner size={inSettings ? 15 : 13} className="shrink-0 text-muted" />
     : onSelf ? <Icon icon={HardDrive} size={16} className="shrink-0 text-fg-2" />
     : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={16} warn={shown?.warn} />
@@ -123,7 +169,7 @@ export function ComputerMenu({ inSettings = false }: {
 
   if (inSettings) {
     // this computer alone, and no cloud computer to add (or, only in the cloud, one cloud computer): nothing to switch between
-    if (items.length < 2) return null;
+    if (computers.length + adds.length < 2) return null;
     return (
       <Menu
         align="start"
@@ -170,7 +216,12 @@ export function ComputerMenu({ inSettings = false }: {
           )}
         >
           {mark}
-          <span aria-hidden className="absolute top-px end-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
+          {/* on a remote computer the dot says how it is reached; on this one, blue, so the button reads as a switch */}
+          {onCloud && team ? (
+            <ReachDot reach={reachOf(team, onSelf) ?? 'unknown'} className="top-px end-px ring-[var(--ab-coat-solid,var(--ab-bg))]" />
+          ) : (
+            <span aria-hidden className="absolute top-px end-px size-2 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />
+          )}
         </button>
       )}
     />

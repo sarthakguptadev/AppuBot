@@ -198,6 +198,18 @@ export class SelfHostedService {
   }
 
   /** The computer's channel socket (`<publicUrl>/secure`), for the gateway's pipe from the window; null: not paired. */
+  /** Each computer's health line, asked at once: up (and how long it took) or down. */
+  async status(only?: string): Promise<{ computers: Record<string, { up: boolean; ms?: number }> }> {
+    const fetchImpl = this.ctx.deps.fetch ?? fetch;
+    const out: Record<string, { up: boolean; ms?: number }> = {};
+    await Promise.all(this.items.filter((c) => !only || c.id === only).map(async (c) => {
+      const at = Date.now();
+      const ok = await checkHealth(c.publicUrl, fetchImpl, HEALTH_TIMEOUT_MS).then((h) => h.ok).catch(() => false);
+      out[c.id] = ok ? { up: true, ms: Date.now() - at } : { up: false };
+    }));
+    return { computers: out };
+  }
+
   channelUrl(id: string): string | null {
     const c = this.items.find((x) => x.id === id);
     return c ? cloudDirectUrl(c.publicUrl) : null;

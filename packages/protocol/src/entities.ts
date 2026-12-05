@@ -217,6 +217,11 @@ export type BackupModel = z.infer<typeof BackupModelSchema>;
 export const BackupReason = z.enum(['limit', 'sign-in', 'down']);
 export type BackupReason = z.infer<typeof BackupReason>;
 
+/** how long a bot's title may be */
+export const BOT_TITLE_MAX = 40;
+/** how long a roster folder's name may be */
+export const FOLDER_NAME_MAX = 40;
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -225,6 +230,10 @@ export const BotSchema = z.object({
   color: z.string().default('#ee7944'),
   shape: BotShape.default('circle'),
   job: z.string().default(''),            // one-line primary job
+  /** a short title shown beside its name in the roster ("Team lead"); absent or '' for none */
+  title: z.string().max(BOT_TITLE_MAX).optional(),
+  /** the roster folder it is filed in (folders are named by their members); absent or '' for none */
+  folder: z.string().max(FOLDER_NAME_MAX).optional(),
   instructions: z.string().default(''),   // system prompt / CLAUDE.md body
   providerId: Id,
   modelId: z.string().optional(),

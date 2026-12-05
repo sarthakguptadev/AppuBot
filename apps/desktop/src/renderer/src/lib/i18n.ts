@@ -30,14 +30,19 @@ export function systemTags(): string[] {
 export function systemLocale(): LocaleCode { return matchLocale(systemTags()); }
 
 /**
- * Every language but English is a chunk of its own (~200 KB the window would otherwise parse at every launch), loaded
- * once the interface needs one: before the first render when the setting or the system asks for one (`i18nReady`),
- * and before a language picked later is applied, so nothing shows in English first.
+ * Every language but English is a chunk of its own (`@appubot/chat-core/locale`: that one language, not all of them),
+ * loaded once the interface needs it: before the first render when the setting or the system asks for one
+ * (`i18nReady`), and before a language picked later is applied, so nothing shows in English first.
  */
-let loading: Promise<void> | null = null;
-function loadTranslations(): Promise<void> {
-  loading ??= import('@appubot/chat-core/translations').then((m) => addTranslations(m.TRANSLATIONS));
-  return loading;
+const loading = new Map<LocaleCode, Promise<void>>();
+function loadTranslations(code: LocaleCode = wanted()): Promise<void> {
+  let p = loading.get(code);
+  if (!p) {
+    p = import('@appubot/chat-core/locale').then((m) => m.loadLocale(code)).then((dict) => { if (dict) addTranslations({ [code]: dict }); });
+    p.catch(() => loading.delete(code));
+    loading.set(code, p);
+  }
+  return p;
 }
 const wanted = (): LocaleCode => resolveLocale(setting, systemTags());
 
@@ -52,7 +57,7 @@ export function applyLanguage(): void { apply(); }
 function apply(): void {
   const code = wanted();
   // (a language whose strings aren't here yet is applied when they are)
-  if (!hasTranslations(code)) { void loadTranslations().then(apply, () => undefined); return; }
+  if (!hasTranslations(code)) { void loadTranslations(code).then(apply, () => undefined); return; }
   setLocale(code, setting !== 'auto');
   // main's tray, menus and notifications follow it
   if (typeof window !== 'undefined') window.appubot?.setLanguage?.(code, setting !== 'auto');

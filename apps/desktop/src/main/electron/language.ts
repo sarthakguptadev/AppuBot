@@ -11,10 +11,16 @@ import { addTranslations, hasTranslations, isLocaleCode, matchLocale, setLocale,
 
 interface Language { code: LocaleCode; chosen: boolean }
 
-let loading: Promise<void> | null = null;
-function loadTranslations(): Promise<void> {
-  loading ??= import('@appubot/chat-core/translations').then((m) => addTranslations(m.TRANSLATIONS));
-  return loading;
+/** one language's strings at a time (`@appubot/chat-core/locale`), never all of them */
+const loading = new Map<LocaleCode, Promise<void>>();
+function loadTranslations(code: LocaleCode): Promise<void> {
+  let p = loading.get(code);
+  if (!p) {
+    p = import('@appubot/chat-core/locale').then((m) => m.loadLocale(code)).then((dict) => { if (dict) addTranslations({ [code]: dict }); });
+    p.catch(() => loading.delete(code));
+    loading.set(code, p);
+  }
+  return p;
 }
 
 function parse(raw: unknown): Language | null {
@@ -25,7 +31,7 @@ function parse(raw: unknown): Language | null {
 let latest = 0;
 async function apply(lang: Language): Promise<void> {
   const mine = ++latest;
-  if (!hasTranslations(lang.code)) await loadTranslations().catch(() => undefined);
+  if (!hasTranslations(lang.code)) await loadTranslations(lang.code).catch(() => undefined);
   // a later change while the strings were loading wins
   if (mine !== latest) return;
   setLocale(hasTranslations(lang.code) ? lang.code : 'en', lang.chosen);

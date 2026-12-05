@@ -226,4 +226,6 @@ export default {
   'general.digest.desc': 'كل صباح الساعة 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'الوصول إلى بوتاتك من السكربتات وعملاء MCP.',
+  'sidebar.fold': 'طي الشريط الجانبي',
+  'sidebar.unfold': 'فتح الشريط الجانبي',
 } satisfies Translation<typeof en>;

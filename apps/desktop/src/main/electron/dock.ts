@@ -5,7 +5,7 @@
  */
 import { screen, type BrowserWindow } from 'electron';
 import { t } from '../core/i18n';
-import { anchored, createFloatingWindow } from './floating';
+import { anchored, createFloatingWindow, placeFloating } from './floating';
 
 /** the room the page may grow into: the strip and a chat beside it */
 const MAX_WIDTH = 480;
@@ -40,8 +40,7 @@ function open(s: 'left' | 'right'): void {
   const moved = (): void => {
     const cur = live();
     if (!cur || !side) return;
-    const b = cur.getBounds();
-    cur.setBounds(anchored(side, edgeMiddle(side), b.width, b.height));
+    placeFloating(cur, edgeMiddle(side));
   };
   screen.on('display-metrics-changed', moved);
   screen.on('display-removed', moved);

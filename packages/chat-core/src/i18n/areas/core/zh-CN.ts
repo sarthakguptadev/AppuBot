@@ -221,4 +221,6 @@ export default {
   'general.digest.desc': '每天早上 9 点',
   'settings.page.api': 'API',
   'settings.page.api.desc': '从脚本和 MCP 客户端使用你的机器人。',
+  'sidebar.fold': '收起侧边栏',
+  'sidebar.unfold': '展开侧边栏',
 } satisfies Translation<typeof en>;

@@ -1,7 +1,7 @@
 // The Messages theme's bubble (themes/messages.css; lib/appearance.ts `useMessagesTheme`): a hairlined bubble with a
 // tail on its sender's side and the time inside at the bottom right, your own with its ticks. Used by the chat
 // (UserMessage, AgentTurn's reply bubbles) and a group's room. The classic theme keeps its own bubbles.
-import type { CSSProperties, ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { clockTime } from '@appubot/chat-core';
 import { cn } from '../../components/ui';
 
@@ -47,6 +47,9 @@ export function stampText(at: number): string {
   return clockTime(at).toLowerCase();
 }
 
+/** a bubble this new animates in (index.css `.chat-bubble--fresh`) */
+const FRESH_MS = 2000;
+
 export function Bubble({ side, spot = 'only', at, pending, tail, className, style, children }: {
   /** `out`: your own message, at the right; `in`: the bot's, at the left */
   side: 'in' | 'out';
@@ -62,10 +65,12 @@ export function Bubble({ side, spot = 'only', at, pending, tail, className, styl
   children: ReactNode;
 }) {
   const tailed = tail ?? (spot === 'only' || spot === 'last');
+  // made a moment ago (yours just sent, the bot's reply just begun): it animates in once (index.css), never on a reopen
+  const [fresh] = useState(() => at === undefined ? side === 'in' : Date.now() - at < FRESH_MS);
   const stamp = at === undefined ? null : stampText(at);
   return (
     <div
-      className={cn('chat-bubble', side === 'in' ? 'chat-bubble--in' : 'chat-bubble--out', className)}
+      className={cn('chat-bubble', side === 'in' ? 'chat-bubble--in' : 'chat-bubble--out', fresh && 'chat-bubble--fresh', className)}
       data-spot={spot}
       data-tail={tailed ? '' : undefined}
       data-stamp={stamp ? '' : undefined}

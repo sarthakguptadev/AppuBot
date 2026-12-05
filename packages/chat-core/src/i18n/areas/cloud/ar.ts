@@ -1004,4 +1004,13 @@ export default {
   'whatsNew.gotIt': 'فهمت',
   'whatsNew.none': 'لا توجد ملاحظات إصدار بعد.',
   'support.chatAria': 'تحدّث مع Sarthak',
+  'cloud.connecting.title': 'جارٍ الاتصال بـ {name}…',
+  'cloud.connecting.checking': 'التحقق من أنه يستجيب',
+  'cloud.connecting.opening': 'فتح القناة المشفرة',
+  'cloud.connecting.noAnswer': '{name} لا يستجيب. تحقق من أن خادمه يعمل وأن منفذه مفتوح.',
+  'cloud.connecting.failedTitle': 'تعذّر الوصول إلى {name}',
+  'cloud.connecting.retry': 'إعادة المحاولة',
+  'cloud.connecting.stay': 'البقاء على هذا الحاسوب',
+  'cloud.status.ms': '{ms} م.ث',
+  'cloud.status.down': 'لا يستجيب',
 } satisfies Translation<typeof en>;

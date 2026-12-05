@@ -222,4 +222,6 @@ export default {
   'general.digest.desc': 'Her sabah 9’da',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Botlarınıza betiklerden ve MCP istemcilerinden ulaşın.',
+  'sidebar.fold': 'Kenar çubuğunu daralt',
+  'sidebar.unfold': 'Kenar çubuğunu aç',
 } satisfies Translation<typeof en>;

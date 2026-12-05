@@ -25,6 +25,7 @@ const PhoneAppDialog = lazyComponent(() => import('../../features/settings/Phone
 const CloudWelcome = lazyComponent(() => import('../../features/cloud/CloudWelcome').then((m) => m.CloudWelcome));
 const CloudDevicesDialog = lazyComponent(() => import('../../features/cloud/CloudDevicesDialog').then((m) => m.CloudDevicesDialog));
 const SelfHostedDialog = lazyComponent(() => import('../../features/cloud/SelfHostedDialog').then((m) => m.SelfHostedDialog));
+const FolderDialog = lazyComponent(() => import('../../features/folders/FolderDialog').then((m) => m.FolderDialog));
 const AppsDialog = lazyComponent(() => import('../../features/apps/AppsView').then((m) => m.AppsDialog));
 
 export function preloadDialogs(): void {
@@ -115,6 +116,7 @@ export function ModalHost() {
       <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'cloud-devices'}><CloudDevicesDialog modal={modal?.kind === 'cloud-devices' ? modal : null} /></OnceOpened>
+      <OnceOpened open={modal?.kind === 'folder'}><FolderDialog modal={modal?.kind === 'folder' ? modal : null} onClose={close} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'self-hosted'}><SelfHostedDialog open={modal?.kind === 'self-hosted'} /></OnceOpened>
       <WhatsNewDialog />
       <LaunchGiftDialog />

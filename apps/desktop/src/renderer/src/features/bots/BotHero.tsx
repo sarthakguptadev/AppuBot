@@ -7,7 +7,7 @@
  * leaving saves, Esc puts it back.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { Bot } from '@appubot/protocol';
+import { BOT_TITLE_MAX, type Bot } from '@appubot/protocol';
 import { BotAvatar, Popover, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { CharacterPicker, type Look } from './CharacterPicker';
@@ -130,6 +130,15 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           required
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('bots.renameFailed') })}
           className="font-display text-title font-medium tracking-heading text-fg"
+        />
+        <InlineField
+          key={`title:${bot.id}`}
+          value={bot.title ?? ''}
+          placeholder={t('bots.title.placeholder')}
+          label={t('bots.title')}
+          max={BOT_TITLE_MAX}
+          onSave={(title) => void updateBot(bot, { title }, { errorTitle: t('bots.title.saveFailed') })}
+          className="text-ui leading-snug font-medium text-fg-2"
         />
         <InlineField
           key={`job:${bot.id}`}

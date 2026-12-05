@@ -224,4 +224,6 @@ export default {
   'general.digest.desc': 'Każdego ranka o 9',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Korzystaj z botów ze skryptów i klientów MCP.',
+  'sidebar.fold': 'Zwiń pasek boczny',
+  'sidebar.unfold': 'Otwórz pasek boczny',
 } satisfies Translation<typeof en>;

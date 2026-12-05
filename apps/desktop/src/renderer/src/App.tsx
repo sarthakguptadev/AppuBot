@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import { ConnectionOverlay, Splash } from './components/layout/Connection';
 import { UpdateRequired } from './components/layout/UpdateRequired';
 import { MainLayout } from './components/layout/MainLayout';
+import { ConnectingScreen } from './features/cloud/ConnectingScreen';
 import { ModalHost } from './components/layout/ModalHost';
 import { Toaster } from './features/notifications/Toaster';
 import { TooltipHost } from './components/ui/Tooltip';
@@ -83,6 +84,7 @@ export default function App() {
       <Toaster />
       <TooltipHost />
       <ConnectionOverlay />
+      {hydrated ? <ConnectingScreen /> : null}
     </MotionConfig>
   );
 }
