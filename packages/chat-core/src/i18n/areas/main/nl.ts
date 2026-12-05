@@ -302,6 +302,7 @@ export default {
   'main.liveCall.oldCodex': 'Werk Codex bij naar {min}',
   'main.liveCall.signedOut': 'Log in bij Codex',
   'main.liveCall.notIncluded': 'Niet in je ChatGPT-abonnement',
+  'main.liveCall.paidPlan': 'Vereist een betaald ChatGPT-abonnement',
   'main.liveCall.limit': 'ChatGPT-spraaklimiet bereikt',
   'main.liveCall.failed': 'Gesprek mislukt: {error}',
   'main.liveCall.noAnswer': 'Codex nam niet op',

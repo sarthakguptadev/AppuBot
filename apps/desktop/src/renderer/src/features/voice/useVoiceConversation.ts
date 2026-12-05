@@ -64,9 +64,11 @@ export interface VoiceConversationState {
   error: string | null;
   /** it's a live call (`liveCall.ts`), not this computer's own speech */
   live: boolean;
+  /** why a live call didn't start and this computer's own speech took over, shown until the first words */
+  fallback: string | null;
 }
 
-const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, live: false };
+const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, live: false, fallback: null };
 export const useVoiceState = create<VoiceConversationState>(() => IDLE);
 const set = (patch: Partial<VoiceConversationState>) => useVoiceState.setState(patch);
 
@@ -835,7 +837,13 @@ async function startLive(live: LiveSession): Promise<void> {
     live.end();
     const local = new Session(live.botId, live.threadId);
     session = local;
-    useVoiceState.setState(IDLE);
+    useVoiceState.setState({ ...IDLE, fallback: e.quiet ? null : e.message });
+    if (!e.quiet) {
+      const off = useVoiceState.subscribe((s) => {
+        if (!s.fallback) off();
+        else if (s.heard || s.said) { off(); set({ fallback: null }); }
+      });
+    }
     void local.start();
   }
 }

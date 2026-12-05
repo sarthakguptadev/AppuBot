@@ -302,6 +302,7 @@ export default {
   'main.liveCall.oldCodex': 'Codex’i {min} sürümüne güncelle',
   'main.liveCall.signedOut': 'Codex’e giriş yap',
   'main.liveCall.notIncluded': 'ChatGPT planında yok',
+  'main.liveCall.paidPlan': 'Ücretli bir ChatGPT planı gerekir',
   'main.liveCall.limit': 'ChatGPT ses sınırına ulaşıldı',
   'main.liveCall.failed': 'Arama başarısız: {error}',
   'main.liveCall.noAnswer': 'Codex yanıt vermedi',

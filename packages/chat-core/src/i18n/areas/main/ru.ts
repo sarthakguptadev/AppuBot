@@ -306,6 +306,7 @@ export default {
   'main.liveCall.oldCodex': 'Обновите Codex до {min}',
   'main.liveCall.signedOut': 'Войдите в Codex',
   'main.liveCall.notIncluded': 'Нет в вашем тарифе ChatGPT',
+  'main.liveCall.paidPlan': 'Нужен платный тариф ChatGPT',
   'main.liveCall.limit': 'Лимит голоса ChatGPT исчерпан',
   'main.liveCall.failed': 'Звонок не удался: {error}',
   'main.liveCall.noAnswer': 'Codex не ответил',

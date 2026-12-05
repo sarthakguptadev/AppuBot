@@ -304,6 +304,7 @@ export const en = {
   'main.liveCall.oldCodex': 'Update Codex to {min}',
   'main.liveCall.signedOut': 'Sign in to Codex',
   'main.liveCall.notIncluded': 'Not on your ChatGPT plan',
+  'main.liveCall.paidPlan': 'Needs a paid ChatGPT plan',
   'main.liveCall.limit': 'ChatGPT voice limit reached',
   'main.liveCall.failed': 'Call failed: {error}',
   'main.liveCall.noAnswer': 'Codex didn’t answer',

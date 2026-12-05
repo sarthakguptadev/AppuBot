@@ -121,7 +121,7 @@ export class LiveCallService {
 
   constructor(private ctx: CoreCtx) {}
 
-  /** Whether a live call can start: Codex is here, new enough, and not signed out (the start finds out the rest). */
+  /** Whether a live call can start: Codex is here, new enough, signed in, and not on the free plan (the start finds out the rest). */
   async status(refresh = false, scope = ''): Promise<LiveCallStatus> {
     const seen = this.seen;
     if (!refresh && seen && seen.scope === scope && Date.now() - seen.at < STATUS_TTL_MS) return seen.status;
@@ -140,7 +140,10 @@ export class LiveCallService {
     if (compareVersions(version, LIVE_CALL_MIN_CODEX) < 0) return no(t('main.liveCall.oldCodex', { min: LIVE_CALL_MIN_CODEX }), version);
     const auth = this.ctx.s.providers.list(scope).find((p) => p.id === 'codex')?.auth?.state;
     if (auth === 'logged_out') return no(t('main.liveCall.signedOut'), version);
-    return { available: true, codexVersion: version, voices: await this.voices(cli).catch(() => []) };
+    const { account, voices } = await this.probe(cli).catch(() => ({ account: undefined, voices: [] }));
+    if (account === null) return no(t('main.liveCall.signedOut'), version);
+    if (account && !planHasRealtime(account.planType)) return no(t('main.liveCall.paidPlan'), version);
+    return { available: true, codexVersion: version, voices };
   }
 
   /** Starts a call with a bot: Codex connects the caller's offer to the realtime voice and gives back the answer. */
@@ -148,7 +151,11 @@ export class LiveCallService {
     const bot = this.ctx.s.bots.get(p.botId);
     if (!bot) throw new RpcError('not_found', `Bot not found: ${p.botId}`);
     const status = await this.status(true, scope);
-    if (!status.available) throw new RpcError('unavailable', status.reason ?? t('main.liveCall.noCodex'));
+    if (!status.available) {
+      const reason = status.reason ?? t('main.liveCall.noCodex');
+      this.ctx.log.warn(`live call: not started: ${reason}`);
+      throw new RpcError('unavailable', reason);
+    }
     const cli = (await this.cli(scope))!;
     this.end(this.call, t('main.liveCall.replaced'));
     const cwd = join(this.ctx.paths.dataDir, 'live-call');
@@ -229,10 +236,12 @@ export class LiveCallService {
     } catch (e) {
       answer = null;
       this.end(call, undefined, true);
-      if (e instanceof RpcError) throw e;
       const message = errMsg(e);
-      if ((e as { code?: number }).code === -32601) throw new RpcError('unavailable', t('main.liveCall.oldCodex', { min: LIVE_CALL_MIN_CODEX }));
-      throw new RpcError('unavailable', friendly(message));
+      const refusal = e instanceof RpcError ? e
+        : new RpcError('unavailable', (e as { code?: number }).code === -32601 ? t('main.liveCall.oldCodex', { min: LIVE_CALL_MIN_CODEX }) : friendly(message));
+      const http = httpStatusOf(message);
+      this.ctx.log.warn(`live call: not started${http ? ` (status ${http})` : ''}: ${refusal.message}`);
+      throw refusal;
     }
   }
 
@@ -305,8 +314,11 @@ export class LiveCallService {
     });
   }
 
-  /** the voices Codex's realtime voice speaks in (its own list), asked of a short-lived app-server */
-  private async voices(cli: CodexCli): Promise<string[]> {
+  /**
+   * What a short-lived app-server says of this sign-in: its account (null: signed out; undefined: it didn't say) and
+   * the voices Codex's realtime voice speaks in (its own list).
+   */
+  private async probe(cli: CodexCli): Promise<{ account: { planType?: string } | null | undefined; voices: string[] }> {
     const launch = launchSpec(cli.command, [...cli.args, 'app-server'], process.platform, cli.env);
     const child = spawn(launch.command, launch.args, { env: cli.env, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, ...(launch.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) });
     child.on('error', () => undefined);
@@ -314,10 +326,14 @@ export class LiveCallService {
     try {
       await rpc.ask('initialize', { clientInfo: { name: 'appubot', title: 'AppuBot', version: this.ctx.deps.version || '0.0.0' }, capabilities: { experimentalApi: true } }, 8000);
       rpc.write({ method: 'initialized' });
+      const read = await rpc.ask<{ account?: { planType?: unknown } | null; requiresOpenaiAuth?: boolean }>('account/read', { refreshToken: false }, 8000).catch(() => undefined);
+      const account = !read ? undefined
+        : read.account ? { ...(typeof read.account.planType === 'string' ? { planType: read.account.planType } : {}) }
+          : read.requiresOpenaiAuth === false ? undefined : null;
       const r = await rpc.ask<{ voices?: Record<string, unknown> }>('thread/realtime/listVoices', {}, 8000);
       const v = r?.voices ?? {};
       const list = [...(Array.isArray(v.v3) ? v.v3 : []), ...(Array.isArray(v.v2) ? v.v2 : [])].filter((x): x is string => typeof x === 'string' && LiveVoice.safeParse(x).success);
-      return [...new Set(list)];
+      return { account, voices: [...new Set(list)] };
     } finally {
       rpc.failAll(new Error('closed'));
       killTree(child);
@@ -325,10 +341,22 @@ export class LiveCallService {
   }
 }
 
+/** Whether a ChatGPT plan (`account/read`'s `planType`) has realtime voice: the free plan's start is refused (404). */
+export function planHasRealtime(planType: string | undefined): boolean {
+  return planType?.toLowerCase() !== 'free';
+}
+
+/** the HTTP status in a refusal (`unexpected status 404 Not Found …`), for the log */
+export function httpStatusOf(message: string): number | undefined {
+  const m = /\bstatus:? ([45]\d\d)\b/i.exec(message) ?? /\b([45]\d\d) [A-Z][a-z]/.exec(message);
+  return m ? Number(m[1]) : undefined;
+}
+
 /** what Codex's refusal means for the person */
-function friendly(message: string): string {
+export function friendly(message: string): string {
   if (/\b401\b|unauthori[sz]ed|not logged in|login required/i.test(message)) return t('main.liveCall.signedOut');
   if (/\b403\b|forbidden/i.test(message)) return t('main.liveCall.notIncluded');
+  if (/\b40[24]\b|payment required|upgrade your plan/i.test(message)) return t('main.liveCall.paidPlan');
   if (/\b429\b|rate limit|usage limit/i.test(message)) return t('main.liveCall.limit');
   return t('main.liveCall.failed', { error: message.split('\n')[0]!.slice(0, 200) || 'Codex stopped' });
 }

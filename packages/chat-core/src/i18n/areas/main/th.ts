@@ -300,6 +300,7 @@ export default {
   'main.liveCall.oldCodex': 'อัปเดต Codex เป็น {min}',
   'main.liveCall.signedOut': 'ลงชื่อเข้าใช้ Codex',
   'main.liveCall.notIncluded': 'ไม่มีในแพ็กเกจ ChatGPT ของคุณ',
+  'main.liveCall.paidPlan': 'ต้องใช้แพ็กเกจ ChatGPT แบบชำระเงิน',
   'main.liveCall.limit': 'ใช้เสียง ChatGPT ครบโควตาแล้ว',
   'main.liveCall.failed': 'การโทรล้มเหลว: {error}',
   'main.liveCall.noAnswer': 'Codex ไม่ตอบ',

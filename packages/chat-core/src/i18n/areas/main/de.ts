@@ -302,6 +302,7 @@ export default {
   'main.liveCall.oldCodex': 'Codex auf {min} aktualisieren',
   'main.liveCall.signedOut': 'Bei Codex anmelden',
   'main.liveCall.notIncluded': 'Nicht in deinem ChatGPT-Tarif',
+  'main.liveCall.paidPlan': 'Braucht einen bezahlten ChatGPT-Tarif',
   'main.liveCall.limit': 'ChatGPT-Sprachlimit erreicht',
   'main.liveCall.failed': 'Anruf fehlgeschlagen: {error}',
   'main.liveCall.noAnswer': 'Codex hat nicht geantwortet',

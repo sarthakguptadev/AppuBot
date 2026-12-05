@@ -6,7 +6,7 @@
 // over itself, so you can cut in by talking; the orb's Interrupt stops it at once. Where a live call can't start
 // (no Codex, an old one, signed out, switched off) voice mode runs on this computer's own speech instead
 // (`useVoiceConversation.ts`).
-import type { LiveCallEvent } from '@appubot/protocol';
+import type { LiveCallEvent, LiveCallStatus } from '@appubot/protocol';
 import { sentShown, showSending, unsentShown, loadConversation } from '../../lib/actions';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { onLiveCallEvent } from '../../lib/events';
@@ -35,8 +35,19 @@ export function nextCaption(prev: { text: string; final: boolean }, e: Pick<Live
 /** The bot's reply being followed and handed to the voice. */
 interface Reply { id: string; threadId: string; spoken: number; done: boolean }
 
-/** Why a live call didn't start: voice mode goes on with this computer's own speech. */
-export class LiveUnavailable extends Error {}
+/**
+ * Why a live call didn't start: voice mode goes on with this computer's own speech and says why, unless it's `quiet`
+ * (no Codex here, or a computer without live calls: its own speech is simply how voice mode runs there).
+ */
+export class LiveUnavailable extends Error {
+  constructor(message: string, readonly quiet = false) { super(message); }
+}
+
+/** what a status that can't carry a call (none: a computer without live calls) means for voice mode */
+export function liveRefusal(status: LiveCallStatus | null): LiveUnavailable {
+  if (!status) return new LiveUnavailable('this computer has no live calls', true);
+  return new LiveUnavailable(status.reason ?? 'unavailable', !status.codexVersion || !status.reason);
+}
 
 export class LiveSession {
   alive = true;
@@ -67,8 +78,7 @@ export class LiveSession {
     if (getState().conn !== 'connected') { set({ phase: 'offline' }); return; }
     void rpc('threads.warm', { botId: this.botId, ...(this.threadId ? { threadId: this.threadId } : {}), session: true }).catch(() => undefined);
     const status = await rpc('liveCall.status').catch(() => null);
-    if (!status) throw new LiveUnavailable('this computer has no live calls');
-    if (!status.available) throw new LiveUnavailable(status.reason ?? 'unavailable');
+    if (!status?.available) throw liveRefusal(status);
     // the microphone's own failures (not allowed, none) are this call's: the computer's speech would meet them too
     this.stream = await openMic();
     if (!this.alive) return this.close();

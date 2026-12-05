@@ -83,7 +83,7 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
           >
             <VoiceOrb color={bot.color} phase={v.phase} />
           </button>
-          {/* under the orb: only what needs you (a download, an error), then the captions */}
+          {/* under the orb: only what needs you (a download, an error, why a live call didn't start), then the captions */}
           <div className="flex h-[3.25rem] w-full flex-col items-center gap-2 text-center">
             {downloading !== null ? (
               <>
@@ -99,6 +99,8 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
                 <p role="alert" className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
                 {v.phase === 'error' ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('voice.view.retry')}</Button> : null}
               </div>
+            ) : v.fallback && downloading === null && !caption ? (
+              <p aria-live="polite" className="max-w-[36rem] shrink-0 truncate text-copy text-muted" title={v.fallback}>{v.fallback}</p>
             ) : null}
             {/* two lines, cross-fading as they change */}
             <div aria-live="polite" className="relative h-[3.25rem] w-full max-w-[36rem] shrink-0">
