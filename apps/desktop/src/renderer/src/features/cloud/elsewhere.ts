@@ -28,7 +28,10 @@ export async function openElsewhere(computer: string, to: { botId?: string; thre
 }
 
 export function watchElsewhere(): () => void {
-  return localGateway().onAny((event, payload) => {
+  // never what keeps the window from drawing: no gateway yet, nothing is listened for
+  let gw: ReturnType<typeof localGateway>;
+  try { gw = localGateway(); } catch { return () => {}; }
+  return gw.onAny((event, payload) => {
     if (event !== 'selfHosted.notice') return;
     const n = payload as EventPayload<'selfHosted.notice'>;
     // on screen already: that computer's own notice says it

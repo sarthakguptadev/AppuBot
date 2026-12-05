@@ -33,8 +33,6 @@ export default function App() {
   useQuitPrompt();
   // a call opened from the menu bar ends voice mode here (one conversation at a time)
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
-  // what bots on the other computers say while the app is in front (features/cloud/elsewhere.ts)
-  useEffect(() => watchElsewhere(), []);
   // the menu bar menu's Settings… and bot items open their place here
   useEffect(() => native().onNavigate(({ to, id, botId, threadId }) => {
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
@@ -63,6 +61,9 @@ export default function App() {
   }, [cloudReady, onboarded, cloudKey]);
   // this Mac's "Only in the cloud", whichever computer is on screen (features/cloud/cloudOnly.ts)
   useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
+  // what bots on the other computers say while the app is in front (features/cloud/elsewhere.ts): once this computer's
+  // gateway is up (asked for before, it isn't there yet and the window would fail to draw)
+  useEffect(() => (hydrated ? watchElsewhere() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
   // typing or clicking here tells main the app is in use, so a downloaded update doesn't restart it under someone
