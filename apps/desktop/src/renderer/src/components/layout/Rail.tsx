@@ -1,6 +1,6 @@
 import { useT } from '../../lib/i18n';
 import { cloudText } from '@appubot/chat-core';
-import { AppsAdd, CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Plus, Settings, Smartphone, User, UserPlus } from '../ui/icons';
+import { CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Plus, Settings, Smartphone, User, UserPlus } from '../ui/icons';
 import { Icon, Logo, Menu, Tooltip, cn, type MenuItem } from '../ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
@@ -44,19 +44,6 @@ function ComputerButton({ c, switching, down }: { c: ComputerEntry; switching: b
       >
         <ComputerIcon c={{ ...c, warn: false }} size={16} busy={switching && c.current && c.kind === 'cloud'} />
         {dot && !c.pending ? <span aria-hidden data-dot={dot.slice(3)} className={cn(RAIL_DOT, dot)} /> : null}
-      </button>
-    </Tooltip>
-  );
-}
-
-/** Opens the Connect apps popup. */
-function ConnectApps() {
-  const t = useT();
-  const open = useStore((s) => s.appsOpen);
-  return (
-    <Tooltip label={t('nav.connectApps')} side="right" always>
-      <button type="button" aria-label={t('nav.connectApps')} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(RAIL_BUTTON, open && RAIL_ON)}>
-        <Icon icon={AppsAdd} size={16} />
       </button>
     </Tooltip>
   );
@@ -123,8 +110,8 @@ function AccountButton() {
 /**
  * The window's left edge, a quiet column of circles beside the bots: AppuBot's icon at the top (under macOS's traffic
  * lights, which share the column's top), then every computer the app can switch to with the one on screen filled,
- * and Add a cloud computer where the person has no plan of their own; at the foot, Connect apps and who is signed in
- * (Settings and the account in its menu). No words: each name is in its tooltip. The room between drags the window.
+ * and Add a cloud computer where the person has no plan of their own; at the foot, who is signed in (Settings and
+ * the account in its menu). No words: each name is in its tooltip. The room between drags the window.
  */
 export function Rail() {
   const t = useT();
@@ -149,10 +136,7 @@ export function Rail() {
         ) : null}
       </ul>
       <div className="min-h-2 flex-1" />
-      <div className="flex flex-col items-center gap-2">
-        <ConnectApps />
-        <AccountButton />
-      </div>
+      <AccountButton />
     </div>
   );
 }

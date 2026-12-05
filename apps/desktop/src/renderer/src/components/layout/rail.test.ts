@@ -1,7 +1,7 @@
 /**
  * The rail at the window's left edge: AppuBot's icon, every computer to switch to (the one on screen filled, with its
- * connection's dot), Add a cloud computer without a plan of their own, then Connect apps and who is signed in (Settings
- * and the account in its menu). The sidebar's top strip keeps only Today, search and +, and the sidebar no foot.
+ * connection's dot), Add a cloud computer without a plan of their own, then who is signed in (Settings and the account
+ * in its menu). The sidebar's top strip keeps only Today, search and +, and Connect apps is a full-width pill at its foot.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -78,15 +78,15 @@ describe('rail', async () => {
     expect(list[0]![1]).toBe(true);
   });
 
-  it('shows the signed-in person and a round Connect apps button, with no words of its own', async () => {
+  it('shows the signed-in person, with no words of its own', async () => {
     const view = await mockCloudView('running');
     show(view, { computer: 'local' });
     const html = rail();
     const who = view.account?.name ?? view.account?.email;
     expect(who).toBeTruthy();
     expect(html).toContain(`aria-label="${who}, Settings"`);
-    expect(html).toContain('aria-label="Connect apps"');
-    expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/Settings|Connect apps|Computer/);
+    expect(html).not.toContain('Connect apps');
+    expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/Settings|Computer/);
   });
 
   it('says Settings where nobody is signed in', async () => {
@@ -94,14 +94,16 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps only Today, search and + in the top strip, and no account, computer or apps button in the sidebar', async () => {
+  it('keeps only Today, search and + in the top strip, Connect apps at the foot, and no account or computer button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
     expect(strip.match(/<button/g)?.length).toBe(3);
     expect(strip).toContain('aria-label="Today"');
     expect(html).not.toContain('Computer:');
-    expect(html).not.toContain('aria-label="Connect apps"');
+    const foot = html.split('</nav>').at(-1)!;
+    expect(foot).toMatch(/<button[^>]*data-variant="secondary"[^>]*>.*Connect apps<\/button>/);
+    expect(foot.match(/<button/g)?.length).toBe(1);
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);
   });
 });

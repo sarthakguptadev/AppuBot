@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Rss, Search, Settings, Trash2, Users } from '../ui/icons';
+import { AppsAdd, ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Rss, Search, Settings, Trash2, Users } from '../ui/icons';
 import { useTodayFeed } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -301,6 +301,23 @@ const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.
 const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
 /**
+ * Connect apps, pinned at the foot of the bots' column: a full-width pill in the secondary style, its icon and its
+ * name, darker while the popup it opens is open. It stays put under the cards that come and go above it (What's new,
+ * the cloud computer's promo, an update).
+ */
+function ConnectApps() {
+  const t = useT();
+  const open = useStore((s) => s.appsOpen);
+  return (
+    <div className="shrink-0 px-2 pt-2 pb-2">
+      <Button icon={AppsAdd} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn('w-full', open && 'bg-surface-3')}>
+        {t('nav.connectApps')}
+      </Button>
+    </div>
+  );
+}
+
+/**
  * Today in the top strip, beside search: a round button like its neighbours with the feed's icon, darker while the page
  * is open, with the roster's attention dot while a chat needs you (features/today).
  */
@@ -361,8 +378,8 @@ export function Sidebar() {
       <>
         {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
             apart: Today, search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster has no field)
-            and +, which makes a bot (a group starts from a bot's menu). The computers, Connect apps and the account are in
-            the rail. The room between drags the window. */}
+            and +, which makes a bot (a group starts from a bot's menu). The computers and the account are in the rail;
+            Connect apps is at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <TodayButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
@@ -414,6 +431,7 @@ export function Sidebar() {
         <WhatsNewCard />
         <CloudPromoCard />
         <UpdateRow />
+        <ConnectApps />
       </>
 
       <ResizeHandle side="right" label={t('sidebar.resize')} width={width} min={240} max={380} onWidth={(w) => setState({ sidebarWidth: w })} onReset={() => setState({ sidebarWidth: SIDEBAR_WIDTH })} />
