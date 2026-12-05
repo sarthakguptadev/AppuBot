@@ -129,7 +129,7 @@ describe('pairing by grant on a person’s own server', () => {
     expect(core.ctx.auth.verify(first.token, 'connect')).toMatchObject({ kind: 'device', deviceId: first.deviceId });
     // kept beside devices.json, private, by nonce and expiry
     const file = seenFile(core);
-    expect(statSync(file).mode & 0o777).toBe(0o600);
+    if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
     const claims = readPairGrant(grant)!;
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ seen: [{ n: claims.nonce, e: claims.expiresAt }] });
     expect(readFileSync(file, 'utf8')).not.toContain(grant);
