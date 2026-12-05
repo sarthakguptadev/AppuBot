@@ -1,8 +1,8 @@
-import { useT } from '../../lib/i18n';
+import { tn, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { AppsAdd, ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Rss, Search, Settings, Trash2, Users } from '../ui/icons';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, activeSlugs, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
+import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Rss, Search, Settings, Trash2, Users } from '../ui/icons';
 import { useTodayFeed } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -12,6 +12,11 @@ import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
+import { AppLogoStack } from '../../features/apps/AppRow';
+import { useAppsLive, useAppsUi, useConnectedApps } from '../../features/apps/appsData';
+import gmailLogo from '../../assets/app-logos/gmail.svg';
+import githubLogo from '../../assets/app-logos/github.svg';
+import notionLogo from '../../assets/app-logos/notion.svg';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
 import { BotThreads, StatusMark } from './ThreadList';
@@ -300,18 +305,39 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
+/** with nothing connected yet, the button shows three apps people connect most (logos bundled with the app) */
+const POPULAR_APPS = [
+  { slug: 'gmail', name: 'Gmail', logo: gmailLogo },
+  { slug: 'github', name: 'GitHub', logo: githubLogo },
+  { slug: 'notion', name: 'Notion', logo: notionLogo },
+];
+
 /**
- * Connect apps, pinned at the foot of the bots' column: a full-width pill in the secondary style, its icon and its
- * name, darker while the popup it opens is open. It stays put under the cards that come and go above it (What's new,
- * the cloud computer's promo, an update).
+ * Connect apps, pinned at the foot of the bots' column: a full-width pill in the secondary style, darker while the
+ * popup it opens is open. It shows the apps' own logos, overlapping (`AppLogoStack`, as Settings › Apps does): the
+ * connected ones (three at most; a signed-out one only when nothing else works) and how many, else three popular
+ * ones and "Connect apps". It stays put under the cards that come and go above it (What's new, the cloud computer's
+ * promo, an update).
  */
 function ConnectApps() {
   const t = useT();
   const open = useStore((s) => s.appsOpen);
+  useAppsLive();
+  const conns = useAppsUi((s) => s.connections);
+  const { toolkits } = useConnectedApps();
+  const working = activeSlugs(conns);
+  const connected = working.length ? toolkits.filter((k) => working.includes(k.slug)) : toolkits;
+  const label = connected.length ? tn('prefs.apps.count', connected.length) : t('nav.connectApps');
   return (
     <div className="shrink-0 px-2 pt-2 pb-2">
-      <Button icon={AppsAdd} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn('w-full', open && 'bg-surface-3')}>
-        {t('nav.connectApps')}
+      <Button
+        aria-haspopup="dialog"
+        aria-label={connected.length ? `${t('nav.connectApps')}, ${label}` : undefined}
+        onClick={() => ui.openApps()}
+        className={cn('w-full gap-2 [--logo-ring:var(--ab-surface-2)] hover:[--logo-ring:var(--ab-surface-3)]', open && 'bg-surface-3 [--logo-ring:var(--ab-surface-3)]')}
+      >
+        <AppLogoStack toolkits={connected.length ? connected : POPULAR_APPS} ring="var(--logo-ring)" max={3} />
+        {label}
       </Button>
     </div>
   );
