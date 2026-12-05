@@ -218,6 +218,11 @@ export class TasksService {
     this.outbox.flush();
   }
 
+  /** whether a chat still has side threads going under it: its turn's end is no result yet (no notice; its last wake's is) */
+  waitsOnSideThreads(threadId: string): boolean {
+    return this.on && liveUnder(this.all(), threadId) > 0;
+  }
+
   /* ------------------------------------------------------------------ caps */
 
   /** A bot's caps: the computer's, its own lower ones, and on an AppuBot Cloud computer at most its agents but one at once. */

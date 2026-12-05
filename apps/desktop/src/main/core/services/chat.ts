@@ -1172,8 +1172,9 @@ export class ChatService {
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
     // a side thread's turns notify nobody: it reports to the chat that started it, and needs you only through its
-    // approvals and questions (their own notices)
-    if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew && !thread.task) {
+    // approvals and questions (their own notices); a chat with side threads still going is mid-task: the wake turn
+    // after the last report is the one that notifies
+    if (bot && status !== 'cancelled' && !((run.job?.quiet || this.ctx.s.tasks?.waitsOnSideThreads(thread.id)) && !error) && !run.job?.opener && !nothingNew && !thread.task) {
       const body = error ? t('main.chat.errorPreview', { error }) : (messagePreview(msg) || t('notify.push.done'));
       this.ctx.s.notifications.notify({
         title: bot.name,

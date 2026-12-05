@@ -66,6 +66,8 @@ describe('side threads', () => {
   const plans = new Map<string, (text: string, id: string) => string | undefined | Promise<string | undefined>>();
   /** what a woken chat answers */
   let onWake: (text: string, id: string) => string = () => 'Got the reports.';
+  /** what a chat answers the person (default: ok) */
+  let onChat: (text: string, id: string) => string = () => 'ok';
   const ctx = (threadId: string) => ({ botId: r.bot.id, threadId });
   const report = (id: string, summary = `did ${titleOf(r.core, id)}`, status: 'done' | 'failed' | 'blocked' = 'done') => r.core.services.tasks.agentReport(ctx(id), { status, summary });
   const chat = (): Thread => r.core.services.threads.create({ botId: r.bot.id });
@@ -85,7 +87,7 @@ describe('side threads', () => {
         if (isBrief(text)) { report(id); return 'Done and reported.'; }
         return 'Still on it.';
       }
-      return 'ok';
+      return onChat(text, id);
     });
   });
   afterAll(async () => {
@@ -114,6 +116,21 @@ describe('side threads', () => {
     expect(r.pushes.some((p) => p.threadId === a.threadId || p.threadId === b.threadId)).toBe(false);
     // a side thread never became the bot's current chat
     expect(r.core.services.threads.get(a.threadId)?.lastActiveAt).toBe(0);
+  }, 30_000);
+
+  it('the turn that starts side threads is no result yet: no notice until the wake after the last report', async () => {
+    const root = chat();
+    const gate = held();
+    plans.set('Gated part', async (text, id) => { if (isBrief(text)) { await gate.p; report(id); } return 'ok'; });
+    onChat = (text, id) => { if (text === 'Do it in parts' && id === root.id) start(root.id, 'Gated part'); return 'Started a side thread.'; };
+    r.core.services.chat.send({ threadId: root.id, text: 'Do it in parts', attachments: [], images: [] }, 'desktop');
+    await until(() => r.core.services.threads.get(root.id)?.status === 'idle' && r.prompts.some((p) => p.threadId === root.id));
+    await sleep(300);
+    expect(r.pushes.some((p) => p.threadId === root.id)).toBe(false);
+    gate.open();
+    await until(() => r.pushes.some((p) => p.threadId === root.id && p.kind === 'done'));
+    expect(wakesOf(root.id)).toHaveLength(1);
+    onChat = () => 'ok';
   }, 30_000);
 
   it('a wake while side threads still go is quiet; the last one notifies', async () => {
