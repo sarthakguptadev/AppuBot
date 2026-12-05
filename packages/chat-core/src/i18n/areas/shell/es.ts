@@ -1064,6 +1064,7 @@ export default {
   'floating.glance.why.failed': 'Algo falló',
   'floating.glance.why.finished': 'Terminó una tarea larga',
   'floating.glance.why.routine': 'Rutina lista',
+  'floating.glance.why.replied': 'Nueva respuesta',
   'floating.glance.why.clear': 'Todo listo',
   'general.onScreen': 'En tu pantalla',
   'general.onScreen.talk': 'Pulsar para hablar',

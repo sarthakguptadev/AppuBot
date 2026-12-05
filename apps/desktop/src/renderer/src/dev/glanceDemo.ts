@@ -6,7 +6,7 @@ import type { Bot, Message, PermissionRequest, Thread } from '@appubot/protocol'
 import { getState, setState, useStore, type Conversation } from '../lib/store';
 import { newThreadFor } from './mockData';
 
-export type GlanceDemoState = 'none' | 'rest' | 'question' | 'approval' | 'signin' | 'failed' | 'finished' | 'routine' | 'many' | 'clear';
+export type GlanceDemoState = 'none' | 'rest' | 'question' | 'approval' | 'signin' | 'failed' | 'finished' | 'routine' | 'replied' | 'many' | 'clear';
 
 export interface GlanceDemo {
   state: GlanceDemoState;
@@ -70,9 +70,8 @@ function apply(state: GlanceDemoState): void {
   if (state === 'finished') { const t = patch('Scout', { updatedAt: now - 30_000 }); unread[t.id] = true; }
   if (state === 'routine') { const t = patch('Pixel', { source: 'routine', updatedAt: now - 30_000 }); unread[t.id] = true; }
   if (state === 'many') { question(); approval(); signin(); failed(); }
-  // a fresh reply that never woke it (a quick one): the panel shows it as Replied
-  unread[patch('Quill', {}).id] ??= true;
-  if (state === 'signin' || state === 'many') delete unread[patch('Quill', {}).id];
+  // a quick reply not read yet
+  if (state === 'replied') { const t = patch('Quill', { updatedAt: now - 20_000 }); unread[t.id] = true; }
   setState({ bots, threads, convo, unread, pendingPermissions: pending });
 }
 

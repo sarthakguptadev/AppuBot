@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID, cornerRadius, earSize, gridScrolls, islandSize, onIsland, openWidth, rankCells, rankWakes, workState } from './glanceModel';
+import { GRID, LONG_TURN_MS, cornerRadius, earSize, gridScrolls, islandSize, newsReason, onIsland, openWidth, rankCells, rankWakes, workState } from './glanceModel';
 
 const notch = { notchWidth: 185, notchHeight: 32, band: 37, virtual: false };
 const drawn = { notchWidth: 179, notchHeight: 32, band: 32, virtual: true };
@@ -48,6 +48,17 @@ describe('ranking', () => {
   it('puts questions first, then approvals, other asks and news, the newest first within each', () => {
     const w = (key: string, reason: Parameters<typeof rankWakes>[0][number]['reason'], at: number) => ({ key, botId: key, botName: key, reason, at });
     expect(rankWakes([w('a', 'finished', 5), w('b', 'approval', 1), w('c', 'question', 1), w('d', 'question', 3)]).map((x) => x.key)).toEqual(['d', 'c', 'b', 'a']);
+  });
+  it('ranks a plain reply below every other wake', () => {
+    const w = (key: string, reason: Parameters<typeof rankWakes>[0][number]['reason'], at: number) => ({ key, botId: key, botName: key, reason, at });
+    expect(rankWakes([w('r', 'replied', 9), w('o', 'routine', 1), w('f', 'finished', 1), w('x', 'failed', 1)]).map((x) => x.key)).toEqual(['x', 'f', 'o', 'r']);
+  });
+  it('wakes for every unread reply, naming why', () => {
+    expect(newsReason({ failed: false, routine: false, runMs: 0 })).toBe('replied');
+    expect(newsReason({ failed: false, routine: false, runMs: LONG_TURN_MS - 1 })).toBe('replied');
+    expect(newsReason({ failed: false, routine: false, runMs: LONG_TURN_MS })).toBe('finished');
+    expect(newsReason({ failed: false, routine: true, runMs: 0 })).toBe('routine');
+    expect(newsReason({ failed: true, routine: true, runMs: LONG_TURN_MS })).toBe('failed');
   });
   it('orders the panel by what each bot is doing, then by name', () => {
     const c = (name: string, state: Parameters<typeof rankCells>[0][number]['state']) => ({ botId: name, name, state, at: 0 });

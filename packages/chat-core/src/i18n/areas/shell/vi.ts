@@ -1037,6 +1037,7 @@ export default {
   'floating.glance.why.failed': 'Có lỗi xảy ra',
   'floating.glance.why.finished': 'Xong việc dài',
   'floating.glance.why.routine': 'Xong routine',
+  'floating.glance.why.replied': 'Có trả lời mới',
   'floating.glance.why.clear': 'Đã xong hết',
   'general.onScreen': 'Trên màn hình',
   'general.onScreen.talk': 'Nhấn để nói',

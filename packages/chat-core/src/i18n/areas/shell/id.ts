@@ -1037,6 +1037,7 @@ export default {
   'floating.glance.why.failed': 'Ada yang gagal',
   'floating.glance.why.finished': 'Tugas panjang selesai',
   'floating.glance.why.routine': 'Rutinitas selesai',
+  'floating.glance.why.replied': 'Balasan baru',
   'floating.glance.why.clear': 'Semua beres',
   'general.onScreen': 'Di layar Anda',
   'general.onScreen.talk': 'Tekan untuk bicara',

@@ -1037,6 +1037,7 @@ export default {
   'floating.glance.why.failed': '出了点问题',
   'floating.glance.why.finished': '长任务已完成',
   'floating.glance.why.routine': '例行任务完成',
+  'floating.glance.why.replied': '新回复',
   'floating.glance.why.clear': '全部处理完',
   'general.onScreen': '屏幕上',
   'general.onScreen.talk': '按住说话',

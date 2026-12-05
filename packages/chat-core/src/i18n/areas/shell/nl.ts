@@ -1064,6 +1064,7 @@ export default {
   'floating.glance.why.failed': 'Er ging iets mis',
   'floating.glance.why.finished': 'Lange taak klaar',
   'floating.glance.why.routine': 'Routine klaar',
+  'floating.glance.why.replied': 'Nieuw antwoord',
   'floating.glance.why.clear': 'Alles afgehandeld',
   'general.onScreen': 'Op je scherm',
   'general.onScreen.talk': 'Indrukken om te praten',

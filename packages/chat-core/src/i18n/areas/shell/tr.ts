@@ -1064,6 +1064,7 @@ export default {
   'floating.glance.why.failed': 'Bir şey başarısız oldu',
   'floating.glance.why.finished': 'Uzun görev bitti',
   'floating.glance.why.routine': 'Rutin bitti',
+  'floating.glance.why.replied': 'Yeni yanıt',
   'floating.glance.why.clear': 'Her şey tamam',
   'general.onScreen': 'Ekranında',
   'general.onScreen.talk': 'Bas ve konuş',

@@ -3,12 +3,20 @@
 import type { GlanceShape } from '../../../../preload/api';
 
 /** Why the island came out of the notch, most urgent first. */
-export type Reason = 'question' | 'approval' | 'signin' | 'ask' | 'failed' | 'finished' | 'routine';
-const REASONS: readonly Reason[] = ['question', 'approval', 'signin', 'ask', 'failed', 'finished', 'routine'];
+export type Reason = 'question' | 'approval' | 'signin' | 'ask' | 'failed' | 'finished' | 'routine' | 'replied';
+const REASONS: readonly Reason[] = ['question', 'approval', 'signin', 'ask', 'failed', 'finished', 'routine', 'replied'];
 export const isAsk = (r: Reason): boolean => r === 'question' || r === 'approval' || r === 'signin' || r === 'ask';
 
 /** One thing the island wakes for: an ask waiting on the person, or news they haven't seen. */
 export interface Wake { key: string; botId: string; botName: string; reason: Reason; at: number }
+
+/** a finished turn at least this long is a long task done, not just a reply */
+export const LONG_TURN_MS = 2 * 60_000;
+
+/** Why a reply the person hasn't read brings it out: a failure, a routine's result, a long task done, or any other reply. */
+export function newsReason(o: { failed: boolean; routine: boolean; runMs: number }): Reason {
+  return o.failed ? 'failed' : o.routine ? 'routine' : o.runMs >= LONG_TURN_MS ? 'finished' : 'replied';
+}
 
 /** Most urgent first: by reason, then the newest, then by name. */
 export function rankWakes<W extends Wake>(wakes: readonly W[]): W[] {

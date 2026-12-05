@@ -1118,6 +1118,7 @@ export default {
   'floating.glance.why.failed': 'Что-то не так',
   'floating.glance.why.finished': 'Долгая задача готова',
   'floating.glance.why.routine': 'Рутина выполнена',
+  'floating.glance.why.replied': 'Новый ответ',
   'floating.glance.why.clear': 'Всё готово',
   'general.onScreen': 'На экране',
   'general.onScreen.talk': 'Нажми и говори',

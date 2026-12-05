@@ -1121,6 +1121,7 @@ export const en = {
   'floating.glance.why.failed': 'Something failed',
   'floating.glance.why.finished': 'Finished a long task',
   'floating.glance.why.routine': 'Routine done',
+  'floating.glance.why.replied': 'New reply',
   'floating.glance.why.clear': 'All clear',
   'general.onScreen': 'On your screen',
   'general.onScreen.talk': 'Push to talk',

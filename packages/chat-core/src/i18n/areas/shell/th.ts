@@ -1037,6 +1037,7 @@ export default {
   'floating.glance.why.failed': 'มีบางอย่างล้มเหลว',
   'floating.glance.why.finished': 'งานยาวเสร็จแล้ว',
   'floating.glance.why.routine': 'รูทีนเสร็จแล้ว',
+  'floating.glance.why.replied': 'มีคำตอบใหม่',
   'floating.glance.why.clear': 'เรียบร้อยหมดแล้ว',
   'general.onScreen': 'บนหน้าจอของคุณ',
   'general.onScreen.talk': 'กดเพื่อพูด',

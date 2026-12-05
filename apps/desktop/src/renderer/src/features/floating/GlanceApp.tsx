@@ -1,6 +1,6 @@
 // The bots at the top of the screen (`?view=glance`, main's `electron/glance.ts`). On a MacBook it hides in the camera
 // housing, the same black, and comes out only when something deserves a look: a question, an approval, a sign-in, a
-// failure, a long task done or a routine's result. Then it shows the bot it's about on the left and one mark for why on
+// failure, a long task done, a routine's result or any reply not read yet. Then it shows the bot it's about on the left and one mark for why on
 // the right (+N when more wait); a bot at work never wakes it. Under the pointer it drops into a panel: what waits on
 // the person first, answered in place in the chat's own prompt box, then every bot. When the last one is handled it
 // smiles for a moment and tucks back in. A screen without a notch gets one drawn the size of the Mac's own, the same black in every theme.
@@ -12,7 +12,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useRedu
 import { sentBubble, timeAgo } from '@appubot/chat-core';
 import type { BotMood } from '@appubot/chat-core';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
-import { AlertTriangle, ArrowUp, CircleCheck, KeyRound, ListChecks, MessageCircle, Plus, Repeat, ShieldQuestion, Smile, type IconComponent } from '../../components/ui/icons';
+import { AlertTriangle, ArrowUp, CircleCheck, KeyRound, ListChecks, Mail, MessageCircle, Plus, Repeat, ShieldQuestion, Smile, type IconComponent } from '../../components/ui/icons';
 import { answerQuestion } from '../../lib/actions';
 import { useGatewayBoot } from '../../lib/boot';
 import { native } from '../../lib/native';
@@ -50,9 +50,10 @@ const LIVELY = { type: 'spring', stiffness: 500, damping: 18 } as const;
 
 /** one mark for why it came out, a line icon from the app's set (its words are the accessible label) */
 const MARK: Record<Reason | 'clear', IconComponent> = {
-  question: MessageCircle, approval: ShieldQuestion, signin: KeyRound, ask: ListChecks, failed: AlertTriangle, finished: CircleCheck, routine: Repeat, clear: Smile,
+  question: MessageCircle, approval: ShieldQuestion, signin: KeyRound, ask: ListChecks, failed: AlertTriangle, finished: CircleCheck, routine: Repeat, replied: Mail,
+  clear: Smile,
 };
-const MOOD: Record<Reason | 'clear', BotMood> = { question: 'needs-you', approval: 'needs-you', signin: 'needs-you', ask: 'needs-you', failed: 'rest', finished: 'happy', routine: 'happy', clear: 'happy' };
+const MOOD: Record<Reason | 'clear', BotMood> = { question: 'needs-you', approval: 'needs-you', signin: 'needs-you', ask: 'needs-you', failed: 'rest', finished: 'happy', routine: 'happy', replied: 'happy', clear: 'happy' };
 
 /** The page's zoom: the window's points per CSS pixel (1 in the browser preview). */
 function pageZoom(): number {
@@ -115,7 +116,7 @@ function Compact({ wake, clear, cells, count, still, slots }: {
   const key = wake?.key ?? `clear:${clear}`;
   const beat: TargetAndTransition = reason === 'failed'
     ? { x: [0, 1.5, -1.5, 1.5, -1.5, 0], transition: { duration: 0.5, delay: 0.18, ease: 'easeInOut' as const } }
-    : reason === 'finished' || reason === 'routine'
+    : reason === 'finished' || reason === 'routine' || reason === 'replied'
       ? { y: [0, -5, 0, -2, 0], rotate: [0, -8, 8, -3, 0], transition: { duration: 0.85, delay: 0.18, ease: 'easeInOut' as const } }
       : reason === 'clear' ? {} : { rotate: [0, -12, 10, -6, 0], transition: { duration: 0.7, delay: 0.18, ease: 'easeInOut' as const } };
   return (

@@ -1037,6 +1037,7 @@ export default {
   'floating.glance.why.failed': '失敗しました',
   'floating.glance.why.finished': '長いタスクが完了',
   'floating.glance.why.routine': 'ルーティン完了',
+  'floating.glance.why.replied': '新しい返信',
   'floating.glance.why.clear': 'すべて完了',
   'general.onScreen': '画面上',
   'general.onScreen.talk': '押して話す',

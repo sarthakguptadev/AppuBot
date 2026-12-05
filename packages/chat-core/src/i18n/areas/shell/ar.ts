@@ -1172,6 +1172,7 @@ export default {
   'floating.glance.why.failed': 'فشل شيء ما',
   'floating.glance.why.finished': 'أنهى مهمة طويلة',
   'floating.glance.why.routine': 'انتهى الروتين',
+  'floating.glance.why.replied': 'رد جديد',
   'floating.glance.why.clear': 'كل شيء تمام',
   'general.onScreen': 'على شاشتك',
   'general.onScreen.talk': 'اضغط للتحدث',

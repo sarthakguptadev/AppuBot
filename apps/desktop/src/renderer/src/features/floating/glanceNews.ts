@@ -1,10 +1,10 @@
 // What the bots at the top of the screen know (GlanceApp.tsx): the asks waiting on the person (questions and
 // approvals, answerable in place, and anything else to open in the app), the news they haven't seen (a failure, a long
-// task done, a routine's result) and every bot's state for the open panel.
+// task done, a routine's result, any other reply) and every bot's state for the open panel.
 //
 // A reply counts as unseen only while the main window marks it unread (its marks, shared through this origin's
 // storage): a chat the person had in front of them never wakes the island, and one they open anywhere stops counting.
-// A quick reply never wakes it; a turn of two minutes or more does.
+// Every unread reply wakes it; a turn of two minutes or more shows as a long task done.
 //
 // Every screen has its own window, and they keep one another current over a channel of this origin: an ask answered on
 // one leaves them all at once, news looked at on one is seen on all, and a window that opens later takes what the
@@ -15,10 +15,8 @@ import type { Bot, Message, PermissionRequest } from '@appubot/protocol';
 import { loadConversation, usePendingAnswers } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
-import { rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
+import { newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
 
-/** a finished turn at least this long is news */
-const LONG_TURN_MS = 2 * 60_000;
 /** the main window's unread marks (lib/store.ts) */
 const UNREAD_KEY = 'appubot:unread:v1';
 const MOCK = import.meta.env.VITE_APPUBOT_MOCK === '1';
@@ -192,9 +190,8 @@ export function useGlance(seed?: GlanceSeed): Glance {
       if (dismissed.has(key) || baseline.current!.has(`${th.id}:${String(mark)}`)) continue;
       freshBots.add(th.botId);
       const failed = th.status === 'error' || lastMessage(messagesOf(th.id))?.status === 'error';
-      const reason: Reason | null = failed ? 'failed' : th.source === 'routine' ? 'routine' : runLength(th.id) >= LONG_TURN_MS ? 'finished' : null;
       if (failed) failedBots.add(th.botId);
-      if (reason) news.push({ key, botId: th.botId, botName: botName.get(th.botId)!, threadId: th.id, reason, at: th.updatedAt });
+      news.push({ key, botId: th.botId, botName: botName.get(th.botId)!, threadId: th.id, reason: newsReason({ failed, routine: th.source === 'routine', runMs: runLength(th.id) }), at: th.updatedAt });
     }
 
     const cells: BotCell[] = bots.map((bot) => {

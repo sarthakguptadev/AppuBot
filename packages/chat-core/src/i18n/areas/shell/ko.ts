@@ -1037,6 +1037,7 @@ export default {
   'floating.glance.why.failed': '문제가 생겼어요',
   'floating.glance.why.finished': '긴 작업 완료',
   'floating.glance.why.routine': '루틴 완료',
+  'floating.glance.why.replied': '새 답장',
   'floating.glance.why.clear': '모두 처리됨',
   'general.onScreen': '화면에서',
   'general.onScreen.talk': '눌러서 말하기',

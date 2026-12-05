@@ -1064,6 +1064,7 @@ export default {
   'floating.glance.why.failed': 'কিছু ব্যর্থ হয়েছে',
   'floating.glance.why.finished': 'বড় কাজ শেষ',
   'floating.glance.why.routine': 'রুটিন শেষ',
+  'floating.glance.why.replied': 'নতুন উত্তর',
   'floating.glance.why.clear': 'সব ঠিক আছে',
   'general.onScreen': 'আপনার স্ক্রিনে',
   'general.onScreen.talk': 'চেপে বলুন',
