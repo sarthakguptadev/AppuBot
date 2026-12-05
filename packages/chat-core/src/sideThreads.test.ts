@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vitest';
+import { BotSchema, MessageSchema, SettingsSchema, ThreadSchema, currentChat, type Thread } from '@appubot/protocol';
+import { buildRoster } from './roster';
+import { todayItems } from './today';
+import {
+  childrenOf, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
+  taskContinuePrompt, taskState, threadStatusOf, treeOf,
+} from './sideThreads';
+
+const T0 = 1_760_000_000_000;
+let n = 0;
+function chat(id: string, o: Partial<Thread> = {}): Thread {
+  n++;
+  return ThreadSchema.parse({ id, botId: 'bot_a', title: id, providerId: 'claude-code', cwd: '/w', createdAt: T0 + n, updatedAt: T0 + n, lastActiveAt: T0 + n, ...o });
+}
+function side(id: string, parentId: string, state: string, o: Partial<Thread> = {}, depth = 1, rootId = 'main'): Thread {
+  n++;
+  return ThreadSchema.parse({
+    id, botId: 'bot_a', title: id, providerId: 'codex', cwd: '/w', createdAt: T0 + n, updatedAt: T0 + n, lastActiveAt: 0,
+    task: { parentId, rootId, depth, state, brief: 'do it', startedAt: T0 + n }, ...o,
+  });
+}
+
+describe('side threads on the wire', () => {
+  it('reads a thread with a task, and one whose task it cannot read as a plain chat', () => {
+    const t = side('s1', 'main', 'working');
+    expect(t.task?.parentId).toBe('main');
+    expect(t.task?.maxTurns).toBe(30);
+    const bad = ThreadSchema.parse({ ...chat('x'), task: { parentId: 5 } });
+    expect(bad.task).toBeUndefined();
+    expect(bad.id).toBe('x');
+  });
+
+  it('keeps a state a later version adds, and reads it as working', () => {
+    const t = side('s1', 'main', 'thinking-hard');
+    expect(t.task?.state).toBe('thinking-hard');
+    expect(taskState(t)).toBe('working');
+    expect(taskState(chat('c'))).toBeUndefined();
+  });
+
+  it("drops a report part's card it can't read but keeps the line", () => {
+    const m = MessageSchema.parse({ id: 'm', threadId: 'main', role: 'agent', parts: [{ type: 'system', text: 'Found 23 vendors.', task: { threadId: 7 } }], createdAt: T0, updatedAt: T0 });
+    const p = m.parts[0]!;
+    expect(p.type === 'system' && p.text).toBe('Found 23 vendors.');
+    expect(p.type === 'system' && p.task).toBeUndefined();
+    const ok = MessageSchema.parse({ id: 'm', threadId: 'main', role: 'agent', parts: [{ type: 'system', text: 'x', task: { threadId: 's1', reportId: 'r1', status: 'done', title: 'Vendors' } }], createdAt: T0, updatedAt: T0 });
+    expect(ok.parts[0]!.type === 'system' && ok.parts[0]!.task?.reportId).toBe('r1');
+  });
+
+  it("reads bots' and settings' side-thread choices, and leaves out what it can't read", () => {
+    const base = { id: 'b', slug: 'b', name: 'B', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0 };
+    expect(BotSchema.parse(base).threads).toBeUndefined();
+    expect(BotSchema.parse({ ...base, threads: { on: false, atOnce: 2 } }).threads).toEqual({ on: false, agents: 'any', atOnce: 2 });
+    expect(BotSchema.parse({ ...base, threads: { agents: 'everyone', atOnce: 99 } }).threads).toEqual({ on: true, agents: 'any', atOnce: undefined });
+    expect(BotSchema.parse({ ...base, threads: 'yes' }).threads).toBeUndefined();
+    expect(SettingsSchema.parse({}).threads).toBeUndefined();
+    expect(SettingsSchema.parse({ threads: {} }).threads).toEqual({ atOnce: 3, depth: 2, perTask: 20, turns: 30, hours: 6, tokens: 3_000_000 });
+    expect(SettingsSchema.parse({ threads: { atOnce: 50 } }).threads).toBeUndefined();
+  });
+});
+
+describe('the current chat', () => {
+  it('is never a side thread, however recent', () => {
+    const main = chat('main');
+    const s = side('s1', 'main', 'working', { lastActiveAt: T0 + 10_000, createdAt: T0 + 10_000 });
+    expect(currentChat([main, s], 'bot_a')?.id).toBe('main');
+  });
+});
+
+describe('a tree of side threads', () => {
+  const main = chat('main');
+  const a = side('a', 'main', 'working');
+  const b = side('b', 'main', 'done');
+  const a1 = side('a1', 'a', 'waiting', {}, 2);
+  const a2 = side('a2', 'a', 'working', {}, 2);
+  const a1x = side('a1x', 'a1', 'failed', {}, 3);
+  const all = [main, a, b, a1, a2, a1x];
+
+  it('lists children, and the whole tree parents first', () => {
+    expect(childrenOf(all, 'main').map((t) => t.id)).toEqual(['a', 'b']);
+    expect(treeOf(all, 'main').map((t) => t.id)).toEqual(['a', 'b', 'a1', 'a2', 'a1x']);
+    expect(treeOf(all, 'a').map((t) => t.id)).toEqual(['a1', 'a2', 'a1x']);
+  });
+
+  it('survives a loop in the data', () => {
+    const x = side('x', 'y', 'working');
+    const y = side('y', 'x', 'working');
+    expect(treeOf([x, y], 'x').map((t) => t.id)).toEqual(['y']);
+  });
+
+  it('rolls up the strongest live state, and counts what is live under a thread', () => {
+    expect(rollUpState(a, all)).toBe('waiting');
+    expect(rollUpState(b, all)).toBe('done');
+    expect(rollUpState(main, all)).toBeUndefined();
+    expect(liveUnder(all, 'a')).toBe(2);
+    expect(liveUnder(all, 'main')).toBe(3);
+  });
+
+  it('maps task states onto thread statuses', () => {
+    expect(threadStatusOf('working')).toBe('running');
+    expect(threadStatusOf('waiting')).toBe('waiting');
+    expect(threadStatusOf('failed')).toBe('error');
+    expect(threadStatusOf('queued')).toBe('idle');
+    expect(threadStatusOf('done')).toBe('idle');
+    expect(isLiveTask(a)).toBe(true);
+    expect(isLiveTask(b)).toBe(false);
+    expect(isSideThread(a)).toBe(true);
+    expect(isSideThread(main)).toBe(false);
+  });
+});
+
+describe("an open bot's list", () => {
+  const main = chat('main');
+  const older = [chat('c1', { updatedAt: T0 - 5 }), chat('c2', { updatedAt: T0 - 6 }), chat('c3', { updatedAt: T0 - 7 }), chat('c4', { updatedAt: T0 - 8 })];
+  const kids = [
+    side('k-queued', 'main', 'queued'), side('k-work', 'main', 'working'), side('k-wait', 'main', 'waiting'),
+    side('k-fail', 'main', 'failed'), side('k-stop', 'main', 'stopped'), side('k-done', 'main', 'done'),
+  ];
+  const deep = side('k-work-1', 'k-work', 'working', {}, 2);
+  const all = [...older, main, ...kids, deep];
+  const ids = (rows: { thread: Thread }[]) => rows.map((r) => r.thread.id);
+
+  it('puts the chat with open side threads first, them under it by state, two chats at least, and finished ones behind Show more', () => {
+    const rows = listedThreads(all, 'bot_a');
+    const top = rows.filter((r) => !r.hidden);
+    expect(ids(top)).toEqual(['main', 'k-wait', 'k-fail', 'k-work', 'k-queued', 'k-stop', 'c1']);
+    expect(top.filter((r) => r.nested).length).toBe(5);
+    expect(ids(rows.filter((r) => r.hidden))).toEqual(['k-done', 'c2', 'c3', 'c4']);
+    expect(ids(rows)).not.toContain('k-work-1');
+  });
+
+  it('opened, shows each finished side thread under its own chat', () => {
+    expect(ids(listedThreads(all, 'bot_a', { open: true }))).toEqual(['main', 'k-wait', 'k-fail', 'k-work', 'k-queued', 'k-stop', 'k-done', 'c1', 'c2', 'c3', 'c4']);
+  });
+
+  it('keeps one that just finished in place while its check draws', () => {
+    const done = all.map((t) => (t.id === 'k-work' ? { ...t, task: { ...t.task!, state: 'done' } } : t));
+    expect(ids(listedThreads(done, 'bot_a').filter((r) => !r.hidden))).not.toContain('k-work');
+    expect(ids(listedThreads(done, 'bot_a', { landing: new Set(['k-work']) }).filter((r) => !r.hidden))).toContain('k-work');
+  });
+
+  it('is today\'s list for a bot without side threads', () => {
+    const rows = listedThreads([...older, main], 'bot_a');
+    expect(ids(rows.filter((r) => !r.hidden))).toEqual(['main', 'c1', 'c2', 'c3', 'c4']);
+    expect(rows.every((r) => !r.nested)).toBe(true);
+  });
+});
+
+describe('roster and Home', () => {
+  it("never previews a side thread's words on the bot's row, but its attention counts", () => {
+    const main = chat('main', { lastMessagePreview: 'On it.' });
+    const s = side('s', 'main', 'waiting', { status: 'waiting', lastMessagePreview: 'Need the OTP', updatedAt: T0 + 99_999 });
+    const bot = BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0 });
+    const [row] = buildRoster([bot], [main, s], { unread: {}, waiting: new Set() });
+    expect(row!.latest?.id).toBe('main');
+    expect(row!.presence).toBe('needs-you');
+  });
+
+  it("lists a side thread on Home only while it needs the person", () => {
+    const now = T0 + 60_000;
+    const waiting = side('w', 'main', 'waiting', { status: 'waiting', lastMessagePreview: 'x', updatedAt: now - 1000 });
+    const finished = side('f', 'main', 'done', { lastMessagePreview: 'done', updatedAt: now - 1000 });
+    const items = todayItems({ threads: [waiting, finished], routines: [], waiting: new Set(), now });
+    expect(items.map((x) => x.threadId)).toEqual(['w']);
+  });
+});
+
+describe('what the agents are told', () => {
+  it('guides a chat, and a side thread on how to finish', () => {
+    const g = renderThreadsGuide({ depthLeft: 2, atOnce: 3, perTask: 20, side: false });
+    expect(g).toContain('start_thread');
+    expect(g).toContain('wait_threads');
+    expect(g).toContain('2 levels deeper');
+    expect(g).not.toContain('report_to_parent');
+    const s = renderThreadsGuide({ depthLeft: 0, atOnce: 3, perTask: 20, side: true });
+    expect(s).toContain('report_to_parent');
+    expect(s).toContain("can't start side threads");
+  });
+
+  it('briefs a side thread and prompts it on', () => {
+    const b = renderTaskBrief({ title: 'Vendors', brief: '  List them.  ', from: 'October GST', depthLeft: 1, maxTurns: 30 });
+    expect(b).toContain('# Vendors');
+    expect(b).toContain('"October GST"');
+    expect(b.endsWith('List them.')).toBe(true);
+    expect(taskContinuePrompt({ turns: 3, maxTurns: 30, quiet: 1 })).toContain('turn 4 of 30');
+    expect(taskContinuePrompt({ turns: 3, maxTurns: 30, quiet: 2 })).toContain('without a report');
+    expect(taskContinuePrompt({ turns: 29, maxTurns: 30, quiet: 0 })).toContain('Only 1 turn left');
+  });
+
+  it('wakes the parent with every report, and says what to do next', () => {
+    const r = renderReports([
+      { threadId: 's1', title: 'Vendors', status: 'done', summary: '23 vendors.', files: ['gst/vendors.csv'], agent: 'Codex', model: 'GPT-6.2', tookMs: 360_000 },
+      { threadId: 's2', title: 'Bank', status: 'failed', summary: 'OTP needed.' },
+    ], { live: 2 });
+    expect(r).toContain('## Vendors [done] (Codex GPT-6.2 · 6m)');
+    expect(r).toContain('thread_id: s2');
+    expect(r).toContain('Files: gst/vendors.csv');
+    expect(r).toContain('2 side threads are still going');
+    expect(renderReports([{ threadId: 's', title: 'x', status: 'done', summary: 'y' }], { live: 0, again: true })).toContain('again after a restart');
+    expect(renderReports([{ threadId: 's', title: 'x', status: 'done', summary: 'y' }], { live: 0 })).toContain('Give the person the result');
+  });
+});

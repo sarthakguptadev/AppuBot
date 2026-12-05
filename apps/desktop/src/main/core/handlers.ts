@@ -1,7 +1,7 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, stripCitations, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
-import { computerSlot } from '@appubot/chat-core';
+import { computerSlot, treeOf } from '@appubot/chat-core';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx } from './context';
 import { agentKind } from './services/analytics';
@@ -194,6 +194,9 @@ function agentCtx(cx: CallCtx): AgentContext {
 /** the answer to every `cloudAccount.server*` method until this app has servers of the person's own */
 const noServers = (): never => { throw new RpcError('unsupported', 'Servers of your own are not in this version of AppuBot.'); };
 
+/** what a side-thread method answers on a computer that doesn't run them yet */
+const sideThreadsOff = (): never => { throw new RpcError('unavailable', 'Side threads are not available on this computer yet'); };
+
 export function buildHandlers(ctx: CoreCtx): Handlers {
   const s = ctx.s;
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
@@ -273,6 +276,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     }),
     'threads.goal': (p) => s.goals.act(p.id, p.action),
     'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
+    // side threads: read only until the core starts them
+    'threads.tree': (p) => { s.threads.require(p.id); return treeOf(s.threads.list({ limit: 100_000 }), p.id); },
+    'threads.task': () => sideThreadsOff(),
+    'threads.startSide': () => sideThreadsOff(),
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
     'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
@@ -583,6 +590,16 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.groups.list': (_p, cx) => s.agentBridge.listGroups(agentCtx(cx)),
     'agent.groups.post': (p, cx) => s.agentBridge.postToGroup(agentCtx(cx), p.group, stripCitations(p.text)),
+    'agent.threads.start': () => sideThreadsOff(),
+    'agent.threads.list': () => sideThreadsOff(),
+    'agent.threads.read': () => sideThreadsOff(),
+    'agent.threads.message': () => sideThreadsOff(),
+    'agent.threads.update': () => sideThreadsOff(),
+    'agent.threads.stop': () => sideThreadsOff(),
+    'agent.threads.wait': () => sideThreadsOff(),
+    'agent.threads.agents': () => sideThreadsOff(),
+    'agent.threads.report': () => sideThreadsOff(),
+    'agent.threads.ask': () => sideThreadsOff(),
     'agent.goal.start': (p, cx) => s.agentBridge.startGoal(agentCtx(cx), p),
     'agent.goal.finish': (p, cx) => s.agentBridge.finishGoal(agentCtx(cx), p),
     'agent.groups.create': (p, cx) => s.agentBridge.createGroup(agentCtx(cx), p),

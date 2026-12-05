@@ -8,6 +8,7 @@ export * from './groups';
 export * from './handoff';
 export * from './botNames';
 export * from './goals';
+export * from './sideThreads';
 export * from './diff';
 export * from './computerSummary';
 export * from './toolText';
