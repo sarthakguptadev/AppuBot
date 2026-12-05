@@ -61,12 +61,12 @@ describe('the account row', () => {
     expect(row()).not.toMatch(/truncate text-copy/);
   });
 
-  it('draws the picture at Connect apps\' height, level with it, with its edge', () => {
-    const src = readFileSync(join(__dirname, 'Sidebar.tsx'), 'utf8');
-    const pill = /no-drag flex h-\[(\d+)px\] min-w-0 flex-1/.exec(src)?.[1];
-    expect(pill).toBeTruthy();
-    expect(row()).toContain(`relative grid size-[${pill}px] shrink-0`);
-    expect(row()).toContain(`size={${pill}}`);
+  it('draws the picture at the round buttons\' size, with their edge', () => {
+    const src = readFileSync(join(__dirname, 'Rail.tsx'), 'utf8');
+    const strip = /const RAIL_BUTTON = '[^']*size-\[(\d+)px\]/.exec(src)?.[1];
+    expect(strip).toBeTruthy();
+    expect(row()).toContain(`relative grid size-[${strip}px] shrink-0`);
+    expect(row()).toContain(`size={${strip}}`);
     expect(row()).toContain('ab-edge pointer-events-none absolute inset-0 rounded-full');
   });
 });
