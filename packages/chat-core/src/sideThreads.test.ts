@@ -4,7 +4,7 @@ import { buildRoster } from './roster';
 import { todayItems } from './today';
 import {
   childrenOf, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
-  taskContinuePrompt, taskState, threadStatusOf, treeOf,
+  sidePreview, taskContinuePrompt, taskState, threadStatusOf, treeOf,
 } from './sideThreads';
 
 const T0 = 1_760_000_000_000;
@@ -198,5 +198,36 @@ describe('what the agents are told', () => {
     expect(r).toContain('2 side threads are still going');
     expect(renderReports([{ threadId: 's', title: 'x', status: 'done', summary: 'y' }], { live: 0, again: true })).toContain('again after a restart');
     expect(renderReports([{ threadId: 's', title: 'x', status: 'done', summary: 'y' }], { live: 0 })).toContain('Give the person the result');
+  });
+});
+
+describe("a side thread's line in the lists", () => {
+  const withTask = (state: string, task: Record<string, unknown>, o: Partial<Thread> = {}) => {
+    const t = side('s', 'main', state, o);
+    return ThreadSchema.parse({ ...t, task: { ...t.task, ...task } });
+  };
+  const report = (status: string, summary: string) => ({ report: { status, summary, at: T0 } });
+
+  it('shows the report once it reported: the summary, why it failed, or its question', () => {
+    expect(sidePreview(withTask('done', { brief: 'Find the invoices', ...report('done', 'Found **12** invoices\nin March') }))).toBe('Found 12 invoices in March');
+    expect(sidePreview(withTask('failed', report('failed', 'The site asked for a login')))).toBe('The site asked for a login');
+    expect(sidePreview(withTask('stopped', report('stopped', 'Stopped by you')))).toBe('Stopped by you');
+    expect(sidePreview(withTask('blocked', report('question', 'Which account?')))).toBe('Which account?');
+  });
+
+  it('shows what it is doing while it works: the live step, else the last thing it said, else what it was asked', () => {
+    const working = withTask('working', { brief: '## Task\nFind the March invoices' }, { lastMessagePreview: 'Found 31 in **Gmail**' });
+    expect(sidePreview(working, 'Reading invoices.csv')).toBe('Reading invoices.csv');
+    expect(sidePreview(working)).toBe('Found 31 in Gmail');
+    expect(sidePreview(withTask('working', { brief: '## Task\nFind the March invoices' }))).toBe('Task Find the March invoices');
+    // a report from before a retry is not what it is doing now
+    expect(sidePreview(withTask('working', { brief: 'Try again', ...report('failed', 'old') }))).toBe('Try again');
+    expect(sidePreview(withTask('queued', { brief: 'Wait for a slot' }))).toBe('Wait for a slot');
+  });
+
+  it('falls back to its last message, and is empty for a chat', () => {
+    expect(sidePreview(withTask('done', { brief: 'Asked' }, { lastMessagePreview: 'Done, see above' }))).toBe('Done, see above');
+    expect(sidePreview(withTask('done', { brief: 'Asked' }))).toBe('Asked');
+    expect(sidePreview(chat('c', { lastMessagePreview: 'hi' }))).toBe('');
   });
 });

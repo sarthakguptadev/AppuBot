@@ -650,7 +650,7 @@ const TASK_MODELS: Record<string, { id: string; name: string }[]> = {
  */
 export function taskThreads(): Thread[] {
   const root = IDS.main;
-  const side = (id: string, title: string, state: string, at: number, o: { agent?: string; model?: string; parentId?: string; depth?: number; live?: number; total?: number } = {}): Thread => {
+  const side = (id: string, title: string, state: string, at: number, o: { agent?: string; model?: string; parentId?: string; depth?: number; live?: number; total?: number; brief?: string; report?: [status: string, summary: string] } = {}): Thread => {
     const agent = o.agent ?? 'codex';
     const ended = state === 'done' || state === 'failed' || state === 'stopped';
     return thread({
@@ -658,21 +658,22 @@ export function taskThreads(): Thread[] {
       status: threadStatusOf((TASK_STATES as readonly string[]).includes(state) ? state as TaskState : 'working'),
       createdAt: at, updatedAt: at + 2 * MIN, lastActiveAt: 0,
       task: {
-        parentId: o.parentId ?? root, rootId: root, depth: o.depth ?? 1, state, brief: title, by: 'bot', maxTurns: 30, turns: ended ? 6 : 3,
+        parentId: o.parentId ?? root, rootId: root, depth: o.depth ?? 1, state, brief: o.brief ?? title, by: 'bot', maxTurns: 30, turns: ended ? 6 : 3,
         live: o.live ?? 0, total: o.total ?? 0, startedAt: at, ...(ended ? { endedAt: at + 6 * MIN } : {}),
+        ...(o.report ? { report: { status: o.report[0], summary: o.report[1], at: at + 6 * MIN } } : {}),
       },
     });
   };
   return [
-    side('th_task_gstin', 'Check vendor GSTINs on the portal', 'waiting', ago(14 * MIN), { agent: 'claude-code' }),
-    side('th_task_pull', 'Pull October invoices from Gmail and Zoho', 'working', ago(13 * MIN), { live: 2, total: 2 }),
+    side('th_task_gstin', 'Check vendor GSTINs on the portal', 'waiting', ago(14 * MIN), { agent: 'claude-code', brief: 'Check each vendor’s GSTIN in gst/oct/vendors.csv on the GST portal and flag any that are cancelled or wrong.' }),
+    side('th_task_pull', 'Pull October invoices from Gmail and Zoho', 'working', ago(13 * MIN), { live: 2, total: 2, brief: 'Collect every October invoice from Gmail, Zoho and Razorpay into gst/oct/invoices/, one PDF each.' }),
     side('th_task_pull_zoho', 'Download Zoho invoices', 'working', ago(9 * MIN), { parentId: 'th_task_pull', depth: 2 }),
     side('th_task_pull_rzp', 'Download Razorpay receipts', 'working', ago(9 * MIN), { parentId: 'th_task_pull', depth: 2 }),
-    side('th_task_bank', 'Reconcile with the HDFC statement', 'failed', ago(12 * MIN), { agent: 'grok' }),
-    side('th_task_remind', 'Draft reminders for missing invoices', 'queued', ago(11 * MIN), { agent: 'claude-code', model: 'haiku' }),
-    side('th_task_last', 'Compare with last October’s return', 'stopped', ago(11 * MIN)),
-    side('th_task_vendors', 'List this month’s vendors', 'done', ago(40 * MIN)),
-    side('th_task_rates', 'Find GST rate changes for 2026', 'done', ago(38 * MIN), { agent: 'claude-code' }),
-    side('th_task_acme', 'Summarise the Acme contract', 'done', ago(36 * MIN), { agent: 'cursor' }),
+    side('th_task_bank', 'Reconcile with the HDFC statement', 'failed', ago(12 * MIN), { agent: 'grok', report: ['failed', 'The HDFC statement export needs a sign-in I can’t do: the bank asks for an OTP on your phone.'] }),
+    side('th_task_remind', 'Draft reminders for missing invoices', 'queued', ago(11 * MIN), { agent: 'claude-code', model: 'haiku', brief: 'Draft a short email to each vendor whose October invoice is missing, asking for it by Friday.' }),
+    side('th_task_last', 'Compare with last October’s return', 'stopped', ago(11 * MIN), { report: ['stopped', 'Stopped before the comparison: last year’s return isn’t in the workspace.'] }),
+    side('th_task_vendors', 'List this month’s vendors', 'done', ago(40 * MIN), { report: ['done', 'Found 23 vendors billed in October; 3 are new this month (Brightline Studio, Kaveri Logistics, Nimbus Cloud). The list is in gst/oct/vendors.csv.'] }),
+    side('th_task_rates', 'Find GST rate changes for 2026', 'done', ago(38 * MIN), { agent: 'claude-code', report: ['done', 'Two changes apply from 1 October: SaaS stays at 18%, and courier services move from 18% to 12%. Kaveri Logistics invoices need the new rate.'] }),
+    side('th_task_acme', 'Summarise the Acme contract', 'done', ago(36 * MIN), { agent: 'cursor', report: ['done', 'Acme pays ₹4.2 L a quarter, net 30, with GST on top; the contract renews on 1 April unless either side gives 60 days’ notice.'] }),
   ];
 }

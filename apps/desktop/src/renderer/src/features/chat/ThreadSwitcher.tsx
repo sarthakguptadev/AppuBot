@@ -3,17 +3,19 @@
 // popover, which this row was made for, went on 2026-11-17 with the thread's name in the header.
 import { useEffect, useRef, useState } from 'react';
 import { shownPreview, stripMarkdown, type Thread } from '@appubot/protocol';
-import { rosterTime, threadTitle } from '@appubot/chat-core';
+import { liveStepLabel, rosterTime, sidePreview, threadTitle } from '@appubot/chat-core';
 import { Pencil, RefreshCw, Square, Trash2 } from '../../components/ui/icons';
 import { Button, Spinner, Tooltip, cn } from '../../components/ui';
 import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, deleteThread, renameThread } from '../../lib/actions';
+import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 
 /**
  * One thread: its name, last message, time and state; renames in place and deletes (asked first) on hover. A side
  * thread (`side`) sits one step in under its chat, ends its first line in its mark (after a count of those still going
- * under it), and on hover stops (while it goes) or tries again (once it failed) instead of renaming.
+ * under it), says on its second line what it reported or is doing (`sidePreview`), and on hover stops (while it goes)
+ * or tries again (once it failed) instead of renaming.
  */
 export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, onHover, onOpen, onRename, onRenamed }: {
   t: Thread; active: boolean; onScreen: boolean; unread: boolean; waiting: boolean; now: number; renaming: boolean;
@@ -34,7 +36,17 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
   }, [renaming]);
   const save = () => { if (ended.current) return; ended.current = true; const v = draft; onRenamed(); void renameThread(t.id, v); };
   const cancel = () => { ended.current = true; onRenamed(); };
-  const preview = shownPreview(t.lastMessagePreview) ? stripMarkdown(shownPreview(t.lastMessagePreview)) : '';
+  // a side thread at work: its live step, when its turn is loaded here
+  const step = useStore((s) => {
+    if (!side?.live) return undefined;
+    const c = s.convo[t.id];
+    for (let i = (c?.ids.length ?? 0) - 1; i >= 0; i--) {
+      const m = c!.byId[c!.ids[i]!];
+      if (m?.role === 'agent' && m.status === 'streaming') return liveStepLabel(m.parts);
+    }
+    return undefined;
+  });
+  const preview = side ? sidePreview(t, step) : shownPreview(t.lastMessagePreview) ? stripMarkdown(shownPreview(t.lastMessagePreview)) : '';
 
   return (
     <div

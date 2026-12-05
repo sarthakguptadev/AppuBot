@@ -761,6 +761,9 @@ function taskSide(): Record<string, Message[]> {
     [pull]: [
       msg('m_pull_1', pull, 'user', ago(13 * MIN), [text('Pull every October invoice from Gmail (label: Invoices) and Zoho Books into gst/oct/invoices/, one PDF each, named by vendor and number.')], { via: 'bot', from: { botId: IDS.appu, name: 'Appu' } }),
       msg('m_pull_2', pull, 'agent', ago(13 * MIN) + 20_000, [text('Gmail has 31 invoices under that label; downloading them now. Zoho and Razorpay have their own exports, so I’ve started a side thread for each.')]),
+      msg('m_pull_3', pull, 'agent', ago(2 * MIN), [
+        { type: 'tool_call', toolCallId: 'tc_pull_read', title: 'Read INV-2291.pdf', kind: 'read', status: 'in_progress', content: [], locations: [{ path: 'gst/oct/invoices/INV-2291.pdf' }], rawInput: { file_path: 'gst/oct/invoices/INV-2291.pdf' }, startedAt: ago(2 * MIN) },
+      ], { status: 'streaming' }),
     ],
   };
 }
