@@ -39,7 +39,7 @@ import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
-import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudClient';
+import { setCloudClientFactory, switchComputer, useCloudLink } from '../features/cloud/cloudClient';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -217,6 +217,12 @@ export class MockGateway implements GatewayLike {
     if (mockStartOnCloud()) this.later(() => void switchComputer('cloud'), 300);
     // `&on=team`: the team Acme's shared computer on screen (a team state)
     if (new URLSearchParams(location.search).get('on') === 'team') this.later(() => void switchComputer('cloud', 'team_acme'), 300);
+    // `&on=computer`: the first of the person's computers beyond their first on screen (`&computers=<n>`)
+    // (once the launch's own switch to the first cloud computer is over: a switch asked for meanwhile is dropped)
+    if (new URLSearchParams(location.search).get('on') === 'computer') {
+      const go = (): void => { if (useCloudLink.getState().switching) this.later(go, 200); else void switchComputer('cloud', 'c:ws_mock_1'); };
+      this.later(go, 1500);
+    }
     // `&needs=local`: one of this Mac's chats starts waiting once another computer is on screen
     if (mockNeeds() === 'local') this.later(() => { const t = this.db.threads.find((x) => x.status !== 'waiting'); if (t) this.patchThread(t.id, { status: 'waiting' }); }, mockNeedsAt());
     this.afterFirstHello();

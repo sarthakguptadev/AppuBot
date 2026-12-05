@@ -158,6 +158,20 @@ describe('the paywall', () => {
     expect(yearly.cells[1]!.button).toMatchObject({ label: 'Switch to yearly', primary: true, disabled: false });
   });
 
+  it('one more computer: the personal plans, each button adding that plan, with no trial and nothing else around the cards', () => {
+    const add = (o: Partial<Parameters<typeof paywallView>[1]> = {}) => paywallView({ ...CATALOG, trialDays: 3, trialPrice: price(100, 'month') }, { mode: 'personal', add: true, kind: 'personal', interval: 'monthly', members: 2, trialDays: 3, trialPrice: '$1', ...o });
+    const v = add();
+    expect(v).toMatchObject({ kind: 'personal', free: false, custom: false, columns: 3, showKinds: false, showStepper: false, trialDays: 0, intervals: ['monthly', 'yearly'] });
+    expect(v.trialPrice).toBeUndefined();
+    expect(v.cells.map((c) => [c.name, c.button.label, c.button.aria, c.button.disabled])).toEqual([['Starter', 'Add Starter', 'Add Starter', false], ['Pro', 'Add Pro', 'Add Pro', false], ['Ultra', 'Add Ultra', 'Add Ultra', false]]);
+    expect(v.cells.map((c) => [c.price, c.sub])).toEqual([['$19', 'Billed monthly'], ['$49', 'Billed monthly'], ['$109', 'Billed monthly']]);
+    expect(v.cells.every((c) => !c.current)).toBe(true);
+    expect(add({ interval: 'yearly' }).cells.map((c) => c.button.label)).toEqual(['Add Starter', 'Add Pro', 'Add Ultra']);
+    // a plan change is never worded as adding
+    const change = add({ current: { plan: 'pro', interval: 'monthly' } });
+    expect(change.cells.map((c) => c.button.label)).toEqual(['Downgrade to Starter', 'Your plan', 'Upgrade to Ultra']);
+  });
+
   it('sold out: nothing can be chosen', () => {
     expect(buy({ soldOut: true }).cells.every((c) => c.button.disabled)).toBe(true);
   });

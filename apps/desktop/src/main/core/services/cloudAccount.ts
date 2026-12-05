@@ -12,6 +12,11 @@
  * computer is one more target (`team` on every computer and billing method), paired as this person (an admin's
  * device is an owner there, a member's full), with its own connection and notice mark kept beside the personal one.
  *
+ * More computers of the person's own: where the account lists them (`computers`, only where the backend sells
+ * them), each is one more target by its id (`computer` on every computer and billing method; here a target is one
+ * word, chat-core `computerSlot`: a team's id, or `c:<id>`), paired as the person's own with its connection and
+ * notice mark kept under its id. Nothing asks the backend about one while the account lists none.
+ *
  * Nothing needs this service: a phone talks to the backend itself with the same client and pairs as the owner of a
  * cloud computer bought on the web. `APPUBOT_CLOUD_FAKE` (dev) puts an in-process fake
  * backend behind it (`cloudFake.ts`).
@@ -21,16 +26,16 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import {
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
-  type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
+  type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
-import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
-import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, repairActive, workingClouds } from '@appubot/chat-core';
+import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
+import { cloudNoticeTitle, cloudOnlyInEffect, computerOfSlot, computerSlot, extraComputers, firstComputerName, repairActive, teamOfSlot, workingClouds, computerDisplayName } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
-import { errMsg, RpcError } from '../util';
+import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
 /** where the backend lives unless `CoreDeps.cloudBackendUrl` says otherwise */
@@ -74,6 +79,8 @@ interface StoredAccount {
   cloud?: StoredCloud;
   /** each team's shared computer this Mac is paired to, and its notice mark (by team id; absent in files from before teams) */
   teams?: Record<string, { cloud?: StoredCloud; noticeSeq?: number }>;
+  /** each of the person's computers beyond their first this Mac is paired to, and its notice mark (by the computer's id; absent in files from before them) */
+  computers?: Record<string, { cloud?: StoredCloud; noticeSeq?: number }>;
   /** the id this Mac pairs as (made once, so a re-pair replaces the same device) */
   deviceId?: string;
   /** the last cloud notice raised here */
@@ -171,19 +178,46 @@ export class CloudAccountService {
     return id;
   }
 
-  /** the stored pairing of a target: the person's own computer, or a team's */
+  /** what is kept for a target that isn't the person's first computer: a team's by its id, one more computer of theirs by its id */
+  private keptOf(team: string): { cloud?: StoredCloud; noticeSeq?: number } | undefined {
+    const computer = computerOfSlot(team);
+    return computer ? this.account?.computers?.[computer] : this.account?.teams?.[team];
+  }
+
+  private keep(team: string, change: (was: { cloud?: StoredCloud; noticeSeq?: number }) => { cloud?: StoredCloud; noticeSeq?: number }): void {
+    if (!this.account) return;
+    const computer = computerOfSlot(team);
+    const all = { ...((computer ? this.account.computers : this.account.teams) ?? {}) };
+    all[computer ?? team] = change({ ...(all[computer ?? team] ?? {}) });
+    this.save({ ...this.account, ...(computer ? { computers: all } : { teams: all }) });
+  }
+
+  /** the stored pairing of a target: the person's own computer, a team's, or one more of the person's own */
   private cloudOf(team?: string): StoredCloud | undefined {
-    return team ? this.account?.teams?.[team]?.cloud : this.account?.cloud;
+    return team ? this.keptOf(team)?.cloud : this.account?.cloud;
   }
 
   /** remember (or forget, `undefined`) a target's pairing */
   private setCloud(team: string | undefined, cloud: StoredCloud | undefined): void {
     if (!this.account) return;
     if (!team) { this.save({ ...this.account, cloud }); return; }
-    const teams = { ...(this.account.teams ?? {}) };
-    teams[team] = { ...(teams[team] ?? {}), cloud };
-    if (!cloud) delete teams[team]!.cloud;
-    this.save({ ...this.account, teams });
+    this.keep(team, (was) => {
+      if (cloud) return { ...was, cloud };
+      const { cloud: _gone, ...rest } = was;
+      return rest;
+    });
+  }
+
+  /**
+   * How a target is named to the backend: a team by its id, one more computer of the person's own as `{ computer }`
+   * (`/v1/computers/:id/...`). Such a computer is only ever asked about while the account lists it, so nothing
+   * reaches those routes where the backend sells none.
+   */
+  private on(team?: string): CloudScope | undefined {
+    const computer = computerOfSlot(team);
+    if (!computer) return team;
+    if (!this.view.computers?.some((c) => c.id === computer)) throw notFound('computer', computer);
+    return { computer };
   }
 
   /* -------------------------------------------------------------- files */
@@ -324,7 +358,8 @@ export class CloudAccountService {
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
     const merged = { ...this.view, ...next };
     const teams = merged.teams?.map((t) => ({ ...t, paired: !!this.cloudOf(t.team.id) }));
-    this.view = { ...merged, ...(teams ? { teams } : {}), signedIn: !!this.account, paired: !!this.account?.cloud, ...(this.signingIn() ? { signingIn: true } : { signingIn: undefined }) };
+    const computers = merged.computers?.map((c) => ({ ...c, paired: !!this.cloudOf(computerSlot(c.id)) }));
+    this.view = { ...merged, ...(teams ? { teams } : {}), ...(computers ? { computers } : {}), signedIn: !!this.account, paired: !!this.account?.cloud, ...(this.signingIn() ? { signingIn: true } : { signingIn: undefined }) };
     const json = JSON.stringify(this.view);
     if (json !== this.lastSent) { this.lastSent = json; this.ctx.bus.emit('cloudAccount.updated', this.view); }
     // a fresh read (or a sign-out) may say a computer isn't the person's any more: its saved chats go with it
@@ -430,7 +465,7 @@ export class CloudAccountService {
   }
 
   private async doRefresh(): Promise<CloudAccountView> {
-    if (!this.account) return this.publish({ account: undefined, computer: undefined, teams: undefined, ...(await this.catalogIfStale()) });
+    if (!this.account) return this.publish({ account: undefined, computer: undefined, teams: undefined, computers: undefined, ...(await this.catalogIfStale()) });
     this.lastTry = Date.now();
     this.counts.reads += 1;
     try {
@@ -438,13 +473,15 @@ export class CloudAccountService {
       const o = await this.api.overview();
       const { account, computer } = o;
       const teams = this.takeTeams(account.teams?.map((t) => t.id) ?? [], o.teams, o.failedTeams ?? []);
-      const next: Partial<CloudAccountView> = { account, computer, teams, error: undefined, readAt: Date.now() };
+      const computers = this.takeComputers(o.computers);
+      const next: Partial<CloudAccountView> = { account, computer, teams, computers, error: undefined, readAt: Date.now() };
       Object.assign(next, await this.catalogIfStale());
       if (this.account?.email !== account.email) this.save({ ...this.account, email: account.email });
       this.failures = 0;
       const out = this.publish(next);
       await this.noticesFrom(computer);
       for (const t of teams) if (t.computer) await this.noticesFrom(t.computer, t.team);
+      for (const c of extraComputers(out)) if (c.computer) await this.noticesFrom(c.computer, undefined, c);
       return out;
     } catch (e) {
       // a refused session already signed out (`sessionRefused`), with its own word on why
@@ -477,6 +514,24 @@ export class CloudAccountService {
       this.save({ ...this.account, teams });
     }
     return out.filter((t): t is CloudTeamView => !!t);
+  }
+
+  /**
+   * The person's computers beyond their first as the overview listed them, each with whether this Mac is paired to
+   * it; none where the account lists none (the backend sells none there, and nothing here then asks about one). One
+   * that failed to read comes by its id and name alone and keeps what was read before. Pairings of computers the list
+   * no longer has are forgotten; with no list, nothing saved is touched.
+   */
+  private takeComputers(read: CloudWorkspace[] | undefined): CloudWorkspaceView[] | undefined {
+    if (!read) return undefined;
+    const before = new Map((this.view.computers ?? []).map((c) => [c.id, c]));
+    const stale = Object.keys(this.account?.computers ?? {}).filter((id) => !read.some((c) => c.id === id));
+    if (stale.length && this.account) {
+      const computers = { ...(this.account.computers ?? {}) };
+      for (const id of stale) delete computers[id];
+      this.save({ ...this.account, computers });
+    }
+    return read.map((c) => ({ ...(c.computer ? {} : before.get(c.id)), ...c, paired: !!this.cloudOf(computerSlot(c.id)) }));
   }
 
   /* ------------------------------------------------------------ sign-in */
@@ -545,7 +600,7 @@ export class CloudAccountService {
     this.stopPolling();
     this.failures = 0;
     this.expectUntil = 0;
-    this.publish({ account: undefined, computer: undefined, teams: undefined, readAt: undefined, error });
+    this.publish({ account: undefined, computer: undefined, teams: undefined, computers: undefined, readAt: undefined, error });
   }
 
   /* ------------------------------------------------------------ the API */
@@ -573,6 +628,35 @@ export class CloudAccountService {
     return r;
   }
 
+  /**
+   * A hosted checkout for one more computer of the person's own, beside their first, opened in the browser as a first
+   * plan's is (its return is the same link: `afterCheckout`). Only where the account lists `computers`: the backend
+   * sells them there, and refuses at the most a person may hold or until their own plan is live.
+   */
+  async addComputer(req: Pick<CloudCheckoutRequest, 'plan' | 'interval' | 'region' | 'name' | 'code'>): Promise<{ checkoutUrl: string; sessionId: string }> {
+    this.signedIn();
+    if (!this.view.computers) throw notFound('computer', 'new');
+    const r = await this.call(() => this.api.addComputer(req));
+    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    return r;
+  }
+
+  /**
+   * Rename one of the person's computers: one beyond their first by its id, their first by the account's own id (its
+   * name is its host name from then on). Only where the account lists `computers`. The view follows.
+   */
+  async renameComputer(id: string, name: string): Promise<CloudWorkspace> {
+    this.signedIn();
+    const first = id === this.view.account?.id;
+    if (!this.view.computers || !(first || this.view.computers.some((c) => c.id === id))) throw notFound('computer', id);
+    const w = await this.call(() => this.api.renameComputer(id, name));
+    const mine = this.view.computer;
+    if (!first) this.publish({ computers: (this.view.computers ?? []).map((c) => (c.id === id ? { ...c, name: w.name } : c)) });
+    else if (mine?.computer) this.publish({ computer: { ...mine, computer: { ...mine.computer, hostName: w.name } } });
+    void this.refresh().catch(() => undefined);
+    return w;
+  }
+
   /** The web account page (the plan picker, Change plan, billing; a team's: its members, seats and plan), opened in the browser; the user signs in there with the same account. */
   async accountPage(team?: string): Promise<{ url: string }> {
     this.signedIn();
@@ -584,52 +668,54 @@ export class CloudAccountService {
   /** What a plan change would do (charged now, or when it applies). */
   previewPlanChange(req: CloudPlanChangeRequest & { team?: string }): Promise<CloudPlanChangePreview> {
     const { team, ...body } = req;
-    return this.call(() => this.api.previewPlanChange(body, team));
+    return this.call(() => this.api.previewPlanChange(body, this.on(team)));
   }
 
   /** Change the plan: an upgrade now with proration, a downgrade at the period's end; the view follows. */
   async changePlan(req: CloudPlanChangeRequest & { team?: string }): Promise<CloudPlanChangeResponse> {
     const { team, ...body } = req;
-    const r = await this.call(() => this.api.changePlan(body, team));
+    const r = await this.call(() => this.api.changePlan(body, this.on(team)));
     void this.refresh().catch(() => undefined);
     return r;
   }
 
   /** Call a scheduled downgrade off; the view follows. */
   async cancelPlanChange(team?: string): Promise<{ ok: true }> {
-    await this.call(() => this.api.cancelPlanChange(team));
+    await this.call(() => this.api.cancelPlanChange(this.on(team)));
     void this.refresh().catch(() => undefined);
     return { ok: true };
   }
 
   /** The customer portal (invoices, card, cancel at period end), opened in the browser. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
-    const r = await this.call(() => this.api.portal(team));
+    const r = await this.call(() => this.api.portal(this.on(team)));
     if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.url)).catch(() => undefined);
     return r;
   }
 
   /** A short-lived signed link to the computer's VNC socket for the window's own viewer (no page; nothing is opened in a browser). */
-  desktopLink(team?: string): Promise<{ websocketUrl: string; expiresAt: number }> { return this.call(() => this.api.desktopLink(team)); }
+  desktopLink(team?: string): Promise<{ websocketUrl: string; expiresAt: number }> { return this.call(() => this.api.desktopLink(this.on(team))); }
 
   /** a target's computer as read just now goes into the view */
   private publishComputer(team: string | undefined, c: CloudComputer): void {
     if (!team) { this.publish({ computer: c, readAt: Date.now() }); return; }
+    const extra = computerOfSlot(team);
+    if (extra) { this.publish({ computers: (this.view.computers ?? []).map((x) => (x.id === extra ? { ...x, computer: c } : x)) }); return; }
     this.publish({ teams: (this.view.teams ?? []).map((t) => (t.team.id === team ? { ...t, computer: c } : t)) });
   }
 
   /** Wake the computer now (refused on hold / after the plan ended); the view follows. */
   async start(team?: string): Promise<CloudComputer> {
-    const c = await this.call(() => this.api.start(team));
+    const c = await this.call(() => this.api.start(this.on(team)));
     this.publishComputer(team, c);
     return c;
   }
 
-  notices(after: number, team?: string): Promise<{ seq: number; items: CloudNotice[] }> { return this.call(() => this.api.notices(after, team)); }
-  accessLog(team?: string): Promise<{ items: { at: number; action: string; actor: 'system' | 'user' | 'support'; reason?: string }[] }> { return this.call(() => this.api.accessLog(team)); }
+  notices(after: number, team?: string): Promise<{ seq: number; items: CloudNotice[] }> { return this.call(() => this.api.notices(after, this.on(team))); }
+  accessLog(team?: string): Promise<{ items: { at: number; action: string; actor: 'system' | 'user' | 'support'; reason?: string }[] }> { return this.call(() => this.api.accessLog(this.on(team))); }
 
   /** Fix your computer: the saved copies Reset can go back to (owners; a team's admins). */
-  backups(team?: string): Promise<CloudBackupList> { return this.call(() => this.api.backups(team)); }
+  backups(team?: string): Promise<CloudBackupList> { return this.call(() => this.api.backups(this.on(team))); }
 
   /**
    * Fix your computer: Update, Recover or Reset (the backend runs it; the window follows `computer.repair`). The
@@ -637,14 +723,14 @@ export class CloudAccountService {
    */
   async repair(req: CloudRepairRequest & { team?: string }): Promise<CloudRepairResponse> {
     const { team, ...body } = req;
-    const r = await this.call(() => this.api.repair(body, team));
-    try { this.publishComputer(team, await this.api.computer(team)); } catch { /* the next poll reads it */ }
+    const r = await this.call(() => this.api.repair(body, this.on(team)));
+    try { this.publishComputer(team, await this.api.computer(this.on(team))); } catch { /* the next poll reads it */ }
     return r;
   }
 
   /** Wakes a live computer for "Download my bots" (the backend refuses one on hold or whose plan ended). */
   async exportStart(team?: string): Promise<CloudComputer> {
-    const c = await this.call(() => this.api.exportStart(team));
+    const c = await this.call(() => this.api.exportStart(this.on(team)));
     this.publishComputer(team, c);
     return c;
   }
@@ -703,10 +789,13 @@ export class CloudAccountService {
     const deviceId = this.pairId();
     // the person's own computer: this Mac as its owner; a team's: the backend decides by the person's role there
     // (the id it pairs as goes along: a cloud computer that is full makes room for a new device, never for one coming back)
-    const p = await this.call(() => this.api.pair(this.device(), team ? undefined : 'owner', team, deviceId));
+    // one more computer of the person's own is theirs like the first: `extra` its id, `ofTeam` unset
+    const extra = computerOfSlot(team);
+    const ofTeam = teamOfSlot(team);
+    const p = await this.call(() => this.api.pair(this.device(), ofTeam ? undefined : 'owner', this.on(team), deviceId));
     const key = fromBase64Url(p.key);
     if (!key) throw new RpcError('cloud_error', t('main.cloudAccount.badKey'));
-    const known = team ? this.view.teams?.find((t) => t.team.id === team)?.computer : this.view.computer;
+    const known = extra ? this.view.computers?.find((c) => c.id === extra)?.computer : ofTeam ? this.view.teams?.find((t) => t.team.id === ofTeam)?.computer : this.view.computer;
     const publicUrl = known?.computer?.publicUrl ?? `https://${p.hosts[0] ?? ''}`;
     const session = directSession({ url: cloudDirectUrl(publicUrl), macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: PAIR_TIMEOUT_MS, log: (...a) => this.ctx.log.debug('cloud pair', a.map(String).join(' ')) });
     let res: PairResponse;
@@ -718,18 +807,18 @@ export class CloudAccountService {
       const body = (await res_json(r)) as PairResponse | { error?: string };
       // 409: it already keeps the most devices it allows. The window then offers to remove one through the account
       // (`devices`, `removeDevice`), since this computer can't reach the cloud computer's own Settings › Devices
-      if (!r.ok || !('token' in body)) throw new RpcError(r.status === 409 ? 'device_limit' : 'pair_failed', ('error' in body && body.error) || (team ? t('main.cloudAccount.teamAnswered', { status: r.status }) : t('main.cloudAccount.yoursAnswered', { status: r.status })));
+      if (!r.ok || !('token' in body)) throw new RpcError(r.status === 409 ? 'device_limit' : 'pair_failed', ('error' in body && body.error) || (ofTeam ? t('main.cloudAccount.teamAnswered', { status: r.status }) : t('main.cloudAccount.yoursAnswered', { status: r.status })));
       res = body;
     } catch (e) {
       if (e instanceof RpcError) throw e;
-      throw new RpcError('cloud_unreachable', (team ? t('main.cloudAccount.teamUnreachable', { error: errMsg(e) }) : t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) })));
+      throw new RpcError('cloud_unreachable', (ofTeam ? t('main.cloudAccount.teamUnreachable', { error: errMsg(e) }) : t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) })));
     } finally {
       session.close();
     }
     const sealed = this.seal(res.token);
     if (this.account) this.save({ ...this.account, deviceId });
-    this.setCloud(team, { publicUrl, key: p.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || p.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now(), ...(team ? { team } : {}) });
-    this.ctx.log.info(`cloud: paired with ${res.hostName || p.hostName}${team ? ' (a team’s)' : ''} as ${res.role}`);
+    this.setCloud(team, { publicUrl, key: p.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || p.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now(), ...(extra ? { computer: extra } : ofTeam ? { team: ofTeam } : {}) });
+    this.ctx.log.info(`cloud: paired with ${res.hostName || p.hostName}${ofTeam ? ' (a team’s)' : ''} as ${res.role}`);
     this.publish({});
     // `replaced`: the devices the backend removed from a full computer to let this one in (the window says which)
     return { paired: true, deviceId: res.deviceId, ...(p.replaced?.length ? { replaced: p.replaced } : {}) };
@@ -741,12 +830,12 @@ export class CloudAccountService {
    */
   devices(team?: string): Promise<CloudPairedDevices> {
     this.notCloud();
-    return this.call(() => this.api.pairedDevices(team));
+    return this.call(() => this.api.pairedDevices(this.on(team)));
   }
 
   removeDevice(id: string, team?: string): Promise<CloudPairedDevices> {
     this.notCloud();
-    return this.call(() => this.api.removePairedDevice(id, team));
+    return this.call(() => this.api.removePairedDevice(id, this.on(team)));
   }
 
   /** The window's saved copy of a cloud computer's chats (a file on this Mac: never the backend or the computer). */
@@ -783,7 +872,7 @@ export class CloudAccountService {
     if (!c) return null;
     const token = this.open(c.token, c.sealed);
     if (!token) return null;
-    return { publicUrl: c.publicUrl, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(team ? { team } : {}) };
+    return { publicUrl: c.publicUrl, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(computerOfSlot(team) ? { computer: computerOfSlot(team)! } : team ? { team } : {}) };
   }
 
   /* ----------------------------------------------------- notices, polling */
@@ -810,7 +899,7 @@ export class CloudAccountService {
   private inProgress(): boolean {
     if (Date.now() < this.expectUntil) return true;
     const moving = (c: CloudComputer | undefined) => !!c && (c.state === 'provisioning' || c.state === 'waking' || repairActive(c.repair));
-    return moving(this.view.computer) || (this.view.teams ?? []).some((t) => moving(t.computer));
+    return moving(this.view.computer) || (this.view.teams ?? []).some((t) => moving(t.computer)) || extraComputers(this.view).some((c) => moving(c.computer));
   }
 
   /**
@@ -822,12 +911,12 @@ export class CloudAccountService {
   private nothingToWatch(): boolean {
     if (this.inProgress() || this.hearsNotices()) return false;
     const v = this.view;
-    return !v.computer?.plan && !v.account?.plan && !v.teams?.length && !v.account?.invites?.length && (v.computer?.state ?? 'none') === 'none';
+    return !v.computer?.plan && !v.account?.plan && !v.teams?.length && !v.computers?.length && !v.account?.invites?.length && (v.computer?.state ?? 'none') === 'none';
   }
 
-  /** a computer whose notices this Mac raises while hidden: the person's own, or a team's this Mac is paired to */
+  /** a computer whose notices this Mac raises while hidden: the person's own, or a team's (or one more of theirs) this Mac is paired to */
   private hearsNotices(): boolean {
-    return !!this.view.computer?.computer || !!this.account?.cloud || Object.values(this.account?.teams ?? {}).some((t) => !!t.cloud);
+    return !!this.view.computer?.computer || !!this.account?.cloud || [...Object.values(this.account?.teams ?? {}), ...Object.values(this.account?.computers ?? {})].some((t) => !!t.cloud);
   }
 
   private windowHidden(): boolean {
@@ -866,28 +955,27 @@ export class CloudAccountService {
   /** One look at the notices (the timer's, through `refresh`, or a test's). */
   async poll(): Promise<void> { await this.refresh(); }
 
-  /** a target's notice mark: the person's own computer's, or a team's */
-  private noticeMark(team?: string): number { return (team ? this.account?.teams?.[team]?.noticeSeq : this.account?.noticeSeq) ?? 0; }
+  /** a target's notice mark: the person's own computer's, a team's, or one more computer's of the person's own */
+  private noticeMark(team?: string): number { return (team ? this.keptOf(team)?.noticeSeq : this.account?.noticeSeq) ?? 0; }
   private setNoticeMark(team: string | undefined, seq: number): void {
     if (!this.account) return;
     if (!team) { this.save({ ...this.account, noticeSeq: seq }); return; }
-    const teams = { ...(this.account.teams ?? {}) };
-    teams[team] = { ...(teams[team] ?? {}), noticeSeq: seq };
-    this.save({ ...this.account, teams });
+    this.keep(team, (was) => ({ ...was, noticeSeq: seq }));
   }
 
-  private async noticesFrom(computer: CloudComputer, team?: CloudTeam): Promise<void> {
+  /** `extra`: one more computer of the person's own (its id and name), where it is neither their first nor a team's */
+  private async noticesFrom(computer: CloudComputer, team?: CloudTeam, extra?: Pick<CloudWorkspace, 'id' | 'name'>): Promise<void> {
     if (!this.account) return;
-    // a team's notices only once this Mac is paired to its computer (the person uses it from here)
-    if (team && !this.cloudOf(team.id)) return;
-    const id = team?.id;
+    const id = team?.id ?? (extra ? computerSlot(extra.id) : undefined);
+    // a team's notices, and those of one more computer of the person's own, only once this Mac is paired to it (the person uses it from here)
+    if (id && !this.cloudOf(id)) return;
     const last = this.noticeMark(id);
     // a counter that went backwards is a replaced computer: start from its new count
     if (computer.noticeSeq < last) this.setNoticeMark(id, 0);
     const from = this.noticeMark(id);
     if (computer.noticeSeq <= from) return;
     let r: { seq: number; items: CloudNotice[] };
-    try { r = await this.api.notices(from, id); } catch (e) { this.ctx.log.debug('cloud: reading notices failed', errMsg(e)); return; }
+    try { r = await this.api.notices(from, this.on(id)); } catch (e) { this.ctx.log.debug('cloud: reading notices failed', errMsg(e)); return; }
     const hidden = this.ctx.deps.windowHidden?.() ?? !this.ctx.deps.isAppFocused?.();
     let seq = from;
     for (const n of r.items) {
@@ -896,10 +984,10 @@ export class CloudAccountService {
       this.ctx.bus.emit('cloudAccount.notice', n);
       // only the bot's name and the kind, like a phone push with previews off; the window shows the rest
       // a team's computer is named: "Ada finished · Acme Cloud Computer"; the body says where: "On Sarthak’s Cloud Computer"
-      const where = computerDisplayName(team ? { team: team.name } : { person: this.view.account?.name });
-      const title = team ? `${cloudNoticeTitle(n.kind, n.bot)} · ${where}` : cloudNoticeTitle(n.kind, n.bot);
+      const where = extra ? extra.name : team ? computerDisplayName({ team: team.name }) : firstComputerName(this.view);
+      const title = id ? `${cloudNoticeTitle(n.kind, n.bot)} · ${where}` : cloudNoticeTitle(n.kind, n.bot);
       // a click opens that computer, then the chat the notice is about
-      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', computer: team ? `cloud:${team.id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
+      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', computer: id ? `cloud:${id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
     }
     if (r.seq > seq) seq = r.seq;
     if (this.account && seq !== from) this.setNoticeMark(id, seq);

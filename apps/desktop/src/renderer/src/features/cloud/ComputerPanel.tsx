@@ -7,7 +7,7 @@ import { t as translate, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { startCloud, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
-import { cloudPhase, teamAsView, type CloudPhase } from './cloudView';
+import { cloudPhase, viewOfSlot, type CloudPhase } from './cloudView';
 import { ScreenSurface, openCloudDesktop, useScreenTitle } from './DesktopView';
 import { RepairDialog } from './FixComputer';
 import { releaseScreen, retryScreen, useCloudDesktop, useScreen, wantScreen } from './screenSession';
@@ -41,7 +41,8 @@ export function ComputerPanel() {
   const link = useCloudLink();
   const account = useCloud((s) => s.view);
   const teamView = link.team ? account?.teams?.find((t) => t.team.id === link.team) : undefined;
-  const view = account && teamView ? teamAsView(account, teamView) : account;
+  // a team's computer, or one more of the person's own, reads as its own view (its plan and state)
+  const view = viewOfSlot(account, link.team);
   const cloud: CloudPhase = cloudPhase(view);
   const phase = useScreen((s) => s.phase);
   const why = useScreen((s) => s.why);
@@ -63,7 +64,7 @@ export function ComputerPanel() {
   useEffect(() => { setWoke(false); }, [link.team]);
 
   const card: ScreenCard = MOCK ? mockCard(MOCK) : screenCard({ cloud, conn: link.conn, linkError: link.error, phase, why });
-  const computer = teamView ? teamView.computer : account?.computer;
+  const computer = view?.computer;
   const fixes = card.kind === 'unreachable' ? unreachableFixes(computer, teamView ? teamView.team.canManage : true) : [];
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);

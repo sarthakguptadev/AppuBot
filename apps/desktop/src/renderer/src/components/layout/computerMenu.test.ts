@@ -48,6 +48,53 @@ describe('computerMenuRows', () => {
     expect(computerMenuRows({ kind: 'cloud', team: 'team_gone' }, await mockCloudView('running'))).toEqual({ rename: null, plan: null });
   });
 
+  describe('where the account lists more computers of the person\'s own', () => {
+    const withComputers = async (state: Parameters<typeof import('../../dev/mockCloud').mockCloudView>[0], n: number): Promise<CloudAccountView> => {
+      vi.resetModules();
+      const m = await import('../../dev/mockCloud');
+      return { ...m.mockCloudView(state), computers: Array.from({ length: n }, (_, i) => m.mockComputerView({ id: `ws_${i + 1}`, name: `Box ${i + 1}`, plan: 'starter', interval: 'monthly', phase: 'asleep', paired: true })) };
+    };
+
+    it('gives the first cloud computer Rename by the account\'s id, and Add a computer last', async () => {
+      const mock = await withComputers('running', 0);
+      // the name it goes by is the one its host has (a rename lands there)
+      const view = { ...mock, computer: { ...mock.computer!, computer: { ...mock.computer!.computer!, hostName: 'Home' } } };
+      const rows = computerMenuRows({ kind: 'cloud' }, view);
+      expect(rows).toEqual({ rename: null, plan: { name: view.computer.plan!.name, target: planCardTarget() }, renameComputer: { id: view.account!.id, name: 'Home' }, add: true });
+    });
+
+    it('gives one more computer Rename by its own id, its own plan and its own card in Billing', async () => {
+      const view = await withComputers('running', 2);
+      const rows = computerMenuRows({ kind: 'cloud', team: 'c:ws_2' }, view);
+      expect(rows).toEqual({ rename: null, plan: { name: 'Starter', target: planCardTarget('c:ws_2') }, renameComputer: { id: 'ws_2', name: 'Box 2' }, add: true });
+      expect(planCardTarget('c:ws_2')).not.toBe(planCardTarget());
+      expect(planCardTarget('c:ws_2')).not.toBe(planCardTarget('c:ws_1'));
+    });
+
+    it('leaves Add a computer out at the most, and while the person\'s own plan is on hold', async () => {
+      expect(computerMenuRows({ kind: 'cloud' }, await withComputers('running', 5)).add).toBeUndefined();
+      expect(computerMenuRows({ kind: 'cloud', team: 'c:ws_1' }, await withComputers('running', 2), 2).add).toBeUndefined();
+      expect(computerMenuRows({ kind: 'cloud', team: 'c:ws_1' }, await withComputers('on-hold', 1)).add).toBeUndefined();
+      // Rename stays
+      expect(computerMenuRows({ kind: 'cloud', team: 'c:ws_1' }, await withComputers('on-hold', 1)).renameComputer).toEqual({ id: 'ws_1', name: 'Box 1' });
+    });
+
+    it('offers nothing for one the account no longer lists, and this Mac and a team\'s computer keep their rows', async () => {
+      const view = await withComputers('personal-team', 1);
+      expect(computerMenuRows({ kind: 'cloud', team: 'c:ws_gone' }, view)).toEqual({ rename: null, plan: null });
+      expect(computerMenuRows({ kind: 'local' }, view)).toEqual({ rename: null, plan: null });
+      const team = computerMenuRows({ kind: 'cloud', team: 'team_acme' }, view);
+      expect(team.rename?.team.id).toBe('team_acme');
+      expect(team.renameComputer).toBeUndefined();
+    });
+  });
+
+  it('is the menu as it was while the account lists none: no Rename for the person\'s own computer, no Add a computer', async () => {
+    const view = await mockCloudView('running');
+    expect(Object.keys(computerMenuRows({ kind: 'cloud' }, view)).sort()).toEqual(['plan', 'rename']);
+    expect(Object.keys(computerMenuRows({ kind: 'cloud', team: 'team_acme' }, await mockCloudView('personal-team'))).sort()).toEqual(['plan', 'rename']);
+  });
+
   it('keeps the two kinds of card apart', () => {
     expect(planCardTarget()).not.toBe(planCardTarget('team_acme'));
     expect(planCardTarget('team_acme')).toContain('team_acme');

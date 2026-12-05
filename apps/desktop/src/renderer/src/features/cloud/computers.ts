@@ -1,13 +1,14 @@
 import type { CloudAccountView } from '@appubot/protocol';
-import { computerNameSteps } from '@appubot/chat-core';
+import { computerNameSteps, computerOfSlot, computerSlot } from '@appubot/chat-core';
 import { ui } from '../../lib/store';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart } from './cloudAccount';
 import { switchComputer } from './cloudClient';
-import { cloudPhase, cloudTargets, hasPersonalPlan, ownComputerName, type CloudTarget } from './cloudView';
+import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, type CloudTarget } from './cloudView';
 
 /**
- * A computer the app can switch to: this Mac, the person's own cloud computer, a team's shared one. `warn`: on hold
+ * A computer the app can switch to: this Mac, the person's own cloud computer, each more of their own (where the
+ * account lists them: `team` is its slot, `c:<id>`, and its key `cloud:c:<id>`), a team's shared one. `warn`: on hold
  * or suspended (its cloud turns amber); `pending`: the person's own, still being set up (listed, can't be picked).
  * `short`: its name where there is little room (the sidebar's top strip): "This Mac", "Cloud", a team's bare name.
  * `needs`: off screen with a bot waiting for the person there (features/cloud/attention.ts).
@@ -29,14 +30,17 @@ export interface ComputerList {
   computers: ComputerEntry[];
   /** no plan of their own: the list ends with Add a cloud computer (Billing's plan cards, Personal) */
   canAdd: boolean;
+  /** a live plan of their own, where the account sells more computers and they may hold one more: the list ends with Add a computer (its dialog) */
+  canAddMore: boolean;
 }
 
 /**
  * Every computer to switch between, in the rail's order: this Mac by its own name (left out while "Only in the
- * cloud" holds, `listsMac`), the person's own cloud computer (greyed while it's being set up), each team's shared one.
- * The one on screen is `current`. The sidebar's rail and Home both draw this list.
+ * cloud" holds, `listsMac`), the person's own cloud computer (greyed while it's being set up), each more of their own
+ * in the account's order, each team's shared one. The one on screen is `current`. The sidebar's rail and Home both
+ * draw this list.
  */
-export function computerList({ view, supported, computer, team, macName, macShort, listsMac, needs }: {
+export function computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt }: {
   view: CloudAccountView | null | undefined;
   supported: boolean | null | undefined;
   computer: 'local' | 'cloud';
@@ -47,28 +51,44 @@ export function computerList({ view, supported, computer, team, macName, macShor
   listsMac: boolean;
   /** the keys of the computers a bot is waiting for the person on */
   needs?: Readonly<Record<string, unknown>>;
+  /** how many more computers the person held when the backend last said that is the most (`useCloud`'s `addRefusedAt`) */
+  addRefusedAt?: number | null;
 }): ComputerList {
   const onCloud = computer === 'cloud';
   const targets = supported ? cloudTargets(view) : [];
   const own = targets.find((t) => !t.team);
+  const extra = (t: CloudTarget): boolean => !!computerOfSlot(t.team);
   const ownPending = !own && supported !== false && hasPersonalPlan(view) && cloudPhase(view) === 'provisioning';
   const waits = (key: string, current: boolean): boolean => !current && !!needs?.[key];
   const cloudEntry = (t: CloudTarget): ComputerEntry => {
     const key = t.team ? `cloud:${t.team}` : 'cloud';
     const current = onCloud && t.team === team;
     return {
-      key, kind: 'cloud', name: t.name, short: t.team ? (t.teamName?.trim() || t.name) : cloudShortName(t.name), current, warn: t.warn, pending: false, needs: waits(key, current),
+      key, kind: 'cloud', name: t.name, short: extra(t) ? t.name : t.team ? (t.teamName?.trim() || t.name) : cloudShortName(t.name), current, warn: t.warn, pending: false, needs: waits(key, current),
       ...(t.team ? { team: t.team, teamName: t.teamName ?? t.name } : {}),
     };
   };
   const ownName = ownComputerName(view);
+  // each more computer of the person's own, in the account's order: one to switch to, or greyed while it is being set up
+  const extras = (supported ? extraComputers(view) : []).flatMap((c): ComputerEntry[] => {
+    const slot = computerSlot(c.id);
+    const ready = targets.find((t) => t.team === slot);
+    if (ready) return [cloudEntry(ready)];
+    if (!view || cloudPhase(computerAsView(view, c)) !== 'provisioning') return [];
+    return [{ key: `cloud:${slot}`, kind: 'cloud', team: slot, teamName: c.name, name: c.name, short: c.name, current: false, warn: false, pending: true, needs: false }];
+  });
   const computers: ComputerEntry[] = [
     ...(listsMac ? [{ key: 'local', kind: 'local' as const, name: macName, short: macShort ?? macName, current: !onCloud, warn: false, pending: false, needs: waits('local', !onCloud) }] : []),
     ...(own ? [cloudEntry(own)] : []),
     ...(ownPending ? [{ key: 'cloud', kind: 'cloud' as const, name: ownName, short: cloudShortName(ownName), current: false, warn: false, pending: true, needs: false }] : []),
-    ...targets.filter((t) => !!t.team).map(cloudEntry),
+    ...extras,
+    ...targets.filter((t) => !!t.team && !extra(t)).map(cloudEntry),
   ];
-  return { computers, canAdd: supported !== false && !own && !ownPending && !hasPersonalPlan(view) };
+  return {
+    computers,
+    canAdd: supported !== false && !own && !ownPending && !hasPersonalPlan(view),
+    canAddMore: !!supported && mayAddComputer(view, addRefusedAt),
+  };
 }
 
 /** The person's own cloud computer in one word ("Sarthak’s Cloud Computer" → "Cloud": chat-core `computerNameSteps`). */
@@ -80,6 +100,11 @@ function cloudShortName(name: string): string {
 export function pickComputer(c: Pick<ComputerEntry, 'kind' | 'team' | 'pending'>): void {
   if (c.pending) return;
   void switchComputer(c.kind, c.kind === 'cloud' ? c.team : undefined);
+}
+
+/** Add a computer, for someone with a plan of their own where more are sold: its dialog (features/billing/AddComputer.tsx). */
+export function addComputer(): void {
+  ui.openModal({ kind: 'add-computer' });
 }
 
 /** Add a cloud computer: Billing's plan cards, on Personal. */

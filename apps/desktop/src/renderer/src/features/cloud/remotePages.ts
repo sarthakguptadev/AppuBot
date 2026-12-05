@@ -14,6 +14,7 @@
  * A core from before kept pages (an older main until it restarts) answers `unknown_method`: then the page is kept as
  * one of this Mac's chat files, as before (localStorage `appubot.remotePages` maps `<computer>:<id>` to it).
  */
+import { slotTarget } from '@appubot/chat-core';
 import { GatewayClient, GatewayError, uploadFile } from '@appubot/client';
 import { cloudGateway, localGateway } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
@@ -42,7 +43,7 @@ async function bringHtml(file: { id: string; name: string }): Promise<string> {
 
 async function keep(team: string | undefined, file: { id: string; name: string }): Promise<PageCopy & { changed: boolean }> {
   const html = await bringHtml(file);
-  const r = await localGateway().call('cloudAccount.pageSet', { ...(team ? { team } : {}), id: file.id, html }, { timeoutMs: 30_000 });
+  const r = await localGateway().call('cloudAccount.pageSet', { ...slotTarget(team), id: file.id, html }, { timeoutMs: 30_000 });
   return { path: r.path, id: file.id, changed: r.changed };
 }
 
@@ -59,7 +60,7 @@ export async function remotePagePath(
   const key = `${computer}:${file.id}`;
   let kept: { path: string; checkedAt: number } | null;
   try {
-    kept = await localGateway().call('cloudAccount.pageGet', { ...(team ? { team } : {}), id: file.id }, { timeoutMs: 10_000 });
+    kept = await localGateway().call('cloudAccount.pageGet', { ...slotTarget(team), id: file.id }, { timeoutMs: 10_000 });
     coreKeeps = true;
   } catch (e) {
     if (isUnknown(e)) { coreKeeps = false; return legacyPagePath(computer, file, opts); }

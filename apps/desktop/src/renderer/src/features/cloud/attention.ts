@@ -17,9 +17,10 @@ import type { CloudAccountView, CloudNotice } from '@appubot/protocol';
 import { GatewayError, localGateway } from '../../lib/gateway';
 import { cloudCall, useCloud } from './cloudAccount';
 import { screenComputerKey as screenKey, useCloudLink } from './cloudClient';
-import { cloudTargets } from './cloudView';
+import { computerOfSlot, slotTarget } from '@appubot/chat-core';
+import { cloudTargets, extraComputers } from './cloudView';
 
-/** the computers (by the rail's key: `local`, `cloud`, `cloud:<team>`) with something waiting while they are off screen */
+/** the computers (by the rail's key: `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`) with something waiting while they are off screen */
 export const useAttention = create<{ needs: Record<string, true> }>()(() => ({ needs: {} }));
 
 /* ---------- this Mac ---------- */
@@ -88,11 +89,16 @@ export function openNoticesAfter(open: OpenNotices, items: readonly CloudNotice[
 /** A cloud computer the rail lists, with its notice count as this Mac last read the account. */
 export interface NoticeSource { key: string; team?: string; noticeSeq: number }
 
-/** The cloud computers whose notices are followed: the person's own, and each team's this Mac is paired with (as its OS notifications are). */
+/** The cloud computers whose notices are followed: the person's own, and each more of theirs and each team's this Mac is paired with (as its OS notifications are). */
 export function noticeSources(view: CloudAccountView | null | undefined): NoticeSource[] {
   if (!view?.signedIn) return [];
   return cloudTargets(view).flatMap((t): NoticeSource[] => {
     if (!t.team) return view.computer ? [{ key: 'cloud', noticeSeq: view.computer.noticeSeq }] : [];
+    const extra = computerOfSlot(t.team);
+    if (extra) {
+      const c = extraComputers(view).find((x) => x.id === extra);
+      return c?.paired && c.computer ? [{ key: `cloud:${t.team}`, team: t.team, noticeSeq: c.computer.noticeSeq }] : [];
+    }
     const team = view.teams?.find((x) => x.team.id === t.team);
     return team?.paired && team.computer ? [{ key: `cloud:${t.team}`, team: t.team, noticeSeq: team.computer.noticeSeq }] : [];
   });
@@ -139,7 +145,7 @@ export function watchAttention(now: () => number = Date.now): () => void {
   const read = async (src: NoticeSource, c: { read: number; open: OpenNotices; reading: boolean }): Promise<void> => {
     c.reading = true;
     try {
-      const r = await cloudCall('cloudAccount.notices', { after: c.read, ...(src.team ? { team: src.team } : {}) }, { timeoutMs: 20_000 });
+      const r = await cloudCall('cloudAccount.notices', { after: c.read, ...slotTarget(src.team) }, { timeoutMs: 20_000 });
       // it came on screen, or was replaced, while the answer was on its way: that look counts, not this one
       if (on === src.key || clouds.get(src.key) !== c) return;
       c.open = openNoticesAfter(c.open, r.items, seen[src.key]?.at ?? 0);
