@@ -5,7 +5,8 @@
  *   APPUBOT_TOKEN        per-session agent token (role 'agent')
  *   APPUBOT_THREAD_ID, APPUBOT_BOT_ID, APPUBOT_BOT_NAME, APPUBOT_COMPUTER_USE=1|0, APPUBOT_APPS=1|0, APPUBOT_CLOUD=1 (an AppuBot Cloud computer),
  *   APPUBOT_MAC_FILES=<name> (one of the user's own computers lends this one its files, and may let its bots use it),
- *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools), APPUBOT_BROWSER=0 (no browser tools)
+ *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools), APPUBOT_BROWSER=0 (no browser tools),
+ *   APPUBOT_THREADS=1 (side threads' tools), APPUBOT_SIDE_THREAD=1 (this chat is a side thread: report_to_parent, ask_parent)
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -15,6 +16,7 @@ import { GatewayClient } from '@appubot/client';
 import { MEMORY_LOAD_MAX, type BrowserAction, type ComputerAction, type ControlOp, type MethodResult } from '@appubot/protocol';
 import { appsTools, botTools, browserTools, computerTools, desktopTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
+import { addThreadTools } from './threadTools';
 import { runFloorHook } from './floorHook';
 
 // Claude Code's pre-tool hook (floorHook.ts), not the MCP server
@@ -183,6 +185,10 @@ server.registerTool('send_voice', { description: U.send_voice.description, input
     return text(`Sent a ${secs(r.durationMs)} voice message.`);
   } catch (e) { return err(e); }
 });
+
+if (process.env.APPUBOT_THREADS === '1') {
+  addThreadTools(server, async (method, params) => { await waitConnected(); return client.call(method, params as never); }, { side: process.env.APPUBOT_SIDE_THREAD === '1' });
+}
 
 server.registerTool('notify_user', { description: U.notify_user.description, inputSchema: U.notify_user.input.shape }, async (a) => {
   try { await waitConnected(); await client.call('agent.notify', a); return text('Notification sent.'); } catch (e) { return err(e); }

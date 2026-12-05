@@ -67,4 +67,8 @@ describe("Cursor's names for AppuBot's tools", () => {
   it('takes the voice tools as its own (no approval to hear a file or send a voice message)', () => {
     for (const t of ['mcp__appubot__transcribe_audio', 'mcp__appubot__send_voice', 'appubot-send_voice: send_voice']) expect(isOwnTool(t)).toBe(true);
   });
+
+  it('takes the side-thread tools as its own, like goals', () => {
+    for (const t of ['mcp__appubot__start_thread', 'mcp__appubot__wait_threads', 'mcp__appubot__report_to_parent', 'appubot-ask_parent: ask_parent']) expect(isOwnTool(t)).toBe(true);
+  });
 });

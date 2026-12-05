@@ -69,6 +69,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
+  'agent.threads.start', 'agent.threads.list', 'agent.threads.read', 'agent.threads.message', 'agent.threads.update', 'agent.threads.stop', 'agent.threads.wait', 'agent.threads.agents', 'agent.threads.report', 'agent.threads.ask',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.connectors.tools', 'agent.connectors.call',
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put', 'agent.desktop.control',
