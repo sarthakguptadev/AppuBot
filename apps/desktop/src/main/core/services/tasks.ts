@@ -226,7 +226,7 @@ export class TasksService {
   /* ------------------------------------------------------------------ caps */
 
   /** A bot's caps: the computer's, its own lower ones, and on an AppuBot Cloud computer at most its agents but one at once. */
-  caps(bot: Bot): TaskCaps {
+  caps(bot: Pick<Bot, 'threads'>): TaskCaps {
     const s = this.ctx.s.settings.get().threads;
     const own = bot.threads;
     const c: TaskCaps = { atOnce: s?.atOnce ?? SIDE_THREAD_DEFAULTS.atOnce, depth: s?.depth ?? SIDE_THREAD_DEFAULTS.depth, perTask: s?.perTask ?? SIDE_THREAD_DEFAULTS.perTask, turns: s?.turns ?? SIDE_THREAD_DEFAULTS.turns, hours: s?.hours ?? SIDE_THREAD_DEFAULTS.hours, tokens: s?.tokens ?? SIDE_THREAD_DEFAULTS.tokens };

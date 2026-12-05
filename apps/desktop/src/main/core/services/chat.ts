@@ -1290,6 +1290,9 @@ export class ChatService {
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
+      // side threads' tools where they are on for the bot (a group's or a channel's chat starts none)
+      threads: this.ctx.s.tasks.on && bot.threads?.on !== false && thread.source !== 'group' && thread.source !== 'channel',
+      sideThread: !!thread.task,
       launcher: this.ctx.deps.bridgeLauncher,
     });
     const opts = {
