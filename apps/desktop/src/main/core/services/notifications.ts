@@ -11,6 +11,12 @@ export const AT_COMPUTER_MS = 2 * 60_000;
 
 export interface NotifyOptions {
   title: string; body?: string; threadId?: string; groupId?: string; level?: 'info' | 'success' | 'warning' | 'error'; native?: boolean; kind?: 'question' | 'approval';
+  /**
+   * The computer the chat is on when it isn't this one (`cloud`, `cloud:<team>`: a cloud computer's notice raised
+   * here): a click on the OS notification opens that computer first. The in-app notice then names no chat, since
+   * the window could not tell which computer its id belongs to.
+   */
+  computer?: string;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
   push?: { kind: PushKind; botId: string; botName: string; title?: string; text: string };
 }
@@ -56,7 +62,7 @@ export class NotificationsService {
    * (`kind`), which follows the same rule (`lib/store.ts` `toastHere`).
    */
   notify(o: NotifyOptions): void {
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     if (o.push) {
@@ -71,7 +77,7 @@ export class NotificationsService {
     const s = this.ctx.s.settings.get();
     if (this.ctx.deps.isAppFocused?.() || o.native === false || !s.notifications.desktop || this.lastAccess === 'off') return inApp();
     try {
-      void Promise.resolve(this.ctx.deps.nativeNotify(payload.title, payload.body, () => this.ctx.deps.showApp?.(o.threadId)))
+      void Promise.resolve(this.ctx.deps.nativeNotify(payload.title, payload.body, () => this.clicked(o)))
         .then((r) => {
           if (r && !r.shown) { this.ctx.log.warn('native notification not shown', r.error ?? ''); inApp(); }
         }, (e) => { this.ctx.log.warn('native notification failed', String(e)); inApp(); });
@@ -79,6 +85,14 @@ export class NotificationsService {
       this.ctx.log.warn('native notification failed', String(e));
       inApp();
     }
+  }
+
+  /** An OS notification was clicked: its chat opens on its computer (`openChat`); one about no chat brings the window forward. */
+  private clicked(o: NotifyOptions): void {
+    const d = this.ctx.deps;
+    if (d.openChat && (o.threadId || o.groupId || o.computer)) {
+      d.openChat({ computer: o.computer ?? 'local', ...(o.threadId ? { threadId: o.threadId } : {}), ...(o.groupId ? { groupId: o.groupId } : {}) });
+    } else d.showApp?.(o.threadId);
   }
 
   /**

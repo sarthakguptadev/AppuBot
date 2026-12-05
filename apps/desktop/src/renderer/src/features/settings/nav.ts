@@ -169,6 +169,8 @@ export const chatShowsTitle = (): string => t('general.chatShows');
 export const transferTitle = (macName: string): string => t('prefs.title.transfer.from', { name: macName });
 /** Settings › Team opened on a team's invite (the account menu's Invite teammates), and the team it names */
 export const teamInviteTarget = (team: string): string => `invite:${team}`;
+/** A computer's plan card in the Billing popup (the person's own, or a team's): where `ui.openBilling` lands on it. */
+export const planCardTarget = (team?: string): string => (team ? `plan-card-${team}` : 'plan-card-own');
 export const invitedTeam = (target: string | null): string | null => (target?.startsWith('invite:') ? target.slice(7) : null);
 
 /*

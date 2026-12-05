@@ -12,11 +12,13 @@ import { watchThisMac } from './lib/thisMac';
 import { useQuitPrompt } from './lib/quit';
 import { useAppearance } from './lib/appearance';
 import { useI18n } from './lib/i18n';
-import { getState, isVoiceBarView, ui, useStore, type SettingsSection } from './lib/store';
+import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSection } from './lib/store';
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
+import { openOnComputer } from './features/cloud/openOn';
+import { watchAttention } from './features/cloud/attention';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
 
@@ -32,7 +34,9 @@ export default function App() {
   // a call opened from the menu bar ends voice mode here (one conversation at a time)
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
   // the menu bar menu's Settings… and bot items open their place here
-  useEffect(() => native().onNavigate(({ to, id }) => {
+  useEffect(() => native().onNavigate(({ to, id, computer, groupId }) => {
+    // a clicked notification: its chat, on the computer it is on (which comes on screen first)
+    if (to === 'chat') { void openOnComputer(computer ?? 'local', { threadId: id, groupId }); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
@@ -59,6 +63,8 @@ export default function App() {
   useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
+  // a computer off screen with a bot waiting for the person: the rail marks it (from this Mac's first hello on)
+  useEffect(() => (hydrated && !isSideView() ? watchAttention() : undefined), [hydrated]);
   // typing or clicking here tells main the app is in use, so a downloaded update doesn't restart it under someone
   // working on an AppuBot computer (this Mac's gateway only hears of work done on this Mac); at most every 20 s
   useEffect(() => {

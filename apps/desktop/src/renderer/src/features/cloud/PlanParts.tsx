@@ -126,11 +126,13 @@ export function Meter({ value, accent, className }: { value: number; accent?: bo
 }
 
 /** One plan as a card: the band, the head (tile, name, badges, a line, actions), the facts, anything more. */
-export function PlanCardBox({ band, tile, title, badges, line, actions, facts, children, className }: {
+export function PlanCardBox({ id, band, tile, title, badges, line, actions, facts, children, className }: {
+  /** where a link to this card lands (Billing: a computer's plan card, `planCardTarget`) */
+  id?: string;
   band?: ReactNode; tile: ReactNode; title: ReactNode; badges?: ReactNode; line?: ReactNode; actions?: ReactNode; facts?: Fact[]; children?: ReactNode; className?: string;
 }) {
   return (
-    <article className={cn(SETTINGS_CARD, '@container', className)}>
+    <article id={id} className={cn(SETTINGS_CARD, '@container', id && 'scroll-mt-4', className)}>
       {band}
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3.5">

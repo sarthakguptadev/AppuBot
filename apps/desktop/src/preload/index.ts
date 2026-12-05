@@ -96,7 +96,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot'; id?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat'; id?: string; computer?: string; groupId?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },

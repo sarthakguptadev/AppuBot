@@ -6,7 +6,7 @@ import { ChevronDown, ChevronRight, FolderOpen, House, Pencil, Pin, Plus, Search
 import { useTodayFeed } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
-import { shortcut } from '../../lib/platform';
+import { IS_MAC, shortcut } from '../../lib/platform';
 import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
@@ -18,6 +18,8 @@ import notionLogo from '../../assets/app-logos/notion.svg';
 import githubLogo from '../../assets/app-logos/github.svg';
 import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
+import { ComputerName } from './ComputerName';
+import { useComputers } from '../../features/cloud/ComputerMenu';
 import { BotThreads, StatusMark } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
@@ -403,15 +405,20 @@ export function Sidebar() {
   // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
   const groups = useMemo(() => sortedGroups.filter((g) => !g.pinned), [sortedGroups]);
+  // the computer on screen is named at the strip's left once there are two or more to tell apart
+  const named = useComputers().computers.length > 1;
 
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
         {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
             apart: Home, search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster has no field)
-            and +, which makes a bot (a group starts from a bot's menu). The computers and the account are in the rail;
-            Connect apps is at the foot. The room between drags the window. */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
+            and +, which makes a bot (a group starts from a bot's menu). With two computers or more, the name of the one
+            on screen leads the strip (ComputerName): its words start on the roster's left edge, and on macOS further
+            in, its button 12px clear of the traffic lights (they end 8px into this strip). The computers and the
+            account are in the rail; Connect apps is at the foot. The room between drags the window. */}
+        <div className={cn('drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5', named ? (IS_MAC ? 'ps-5' : 'ps-1.5') : 'pl-6')}>
+          <ComputerName />
           <HomeButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>

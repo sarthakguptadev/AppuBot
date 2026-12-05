@@ -2,7 +2,8 @@
  * The rail at the window's left edge: AppuBot's icon, every computer to switch to (the one on screen filled, with its
  * connection's dot), Add a cloud computer without a plan of their own, then who is signed in (Settings and the account
  * in its menu). The sidebar's top strip keeps only Home, search and +, and Connect apps is a full-width pill at its foot
- * with four apps' logos after its name.
+ * with four apps' logos after its name. With two computers or more the strip starts with the name of the one on screen
+ * (its menu holds that computer's own things), and a computer off screen with a bot waiting carries the attention dot.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -30,6 +31,14 @@ vi.mock('../../features/cloud/cloudClient', async (orig) => {
   return { ...real, useCloudLink };
 });
 
+// which computers have a bot waiting (features/cloud/attention.ts), a plain object for the same reason
+const attention: { needs: Record<string, true> } = { needs: {} };
+vi.mock('../../features/cloud/attention', async (orig) => {
+  const real = await orig<typeof import('../../features/cloud/attention')>();
+  const useAttention = Object.assign(<T,>(sel: (s: typeof attention) => T): T => sel(attention), { getState: () => attention, setState: (p: Partial<typeof attention>) => Object.assign(attention, p), subscribe: () => () => {} });
+  return { ...real, useAttention };
+});
+
 describe('rail', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, location: { search: '' } }; });
   /** a fresh mock account (the mock keeps its team between calls) */
@@ -48,6 +57,13 @@ describe('rail', async () => {
   const show = (view: CloudAccountView, on: { computer: 'local' | 'cloud'; team?: string }) => {
     Object.assign(cloudState, { view, supported: true });
     Object.assign(link, { computer: on.computer, team: on.team });
+    attention.needs = {};
+  };
+  /** the sidebar's top strip, and the computer's name button in it: [aria-label, what it reads, its classes] */
+  const strip = (html: string) => html.split('<nav')[0]!;
+  const nameButton = (html: string) => {
+    const m = /<button([^>]*aria-haspopup="menu"[^>]*)>(.*?)<\/button>/.exec(strip(html));
+    return m ? { label: /aria-label="([^"]*)"/.exec(m[1]!)?.[1], text: m[2]!.replace(/<[^>]*>/g, ''), classes: /class="([^"]*)"/.exec(m[1]!)?.[1] ?? '' } : null;
   };
 
   it('lists every computer, the one on screen current with a green dot', async () => {
@@ -99,12 +115,62 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps only Home, search and + in the top strip, Connect apps at the foot, and no account or computer button in the sidebar', async () => {
+  it('marks a computer off screen that has a bot waiting, and never the one on screen', async () => {
+    show(await mockCloudView('personal-team'), { computer: 'cloud' });
+    attention.needs = { local: true, cloud: true, 'cloud:team_acme': true };
+    const list = computers(rail());
+    expect(list.map(([, , dot]) => dot)).toEqual(['attention', 'success', 'attention']);
+    expect(list[0]![0]).toMatch(/ · Needs you$/);
+    expect(list[1]![0]).not.toMatch(/Needs you/);
+    attention.needs = {};
+    expect(computers(rail()).map(([, , dot]) => dot)).toEqual([null, 'success', null]);
+  });
+
+  it('names the computer on screen at the left of the top strip once there are two or more', async () => {
+    const view = await mockCloudView('personal-team');
+    show(view, { computer: 'local' });
+    const mac = nameButton(sidebar())!;
+    expect(mac.text).toBe('This Mac');
+    // a control in a strip that drags the window, with the strip's fills and the keyboard's ring
+    expect(mac.classes).toContain('no-drag');
+    expect(mac.classes).toContain('focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]');
+    expect(mac.classes).toContain('hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]');
+    expect(mac.classes).toContain('min-w-0');
+    expect(strip(sidebar()).match(/<button/g)?.length).toBe(4);
+    // it leads the strip, before Home
+    expect(strip(sidebar()).indexOf('aria-haspopup="menu"')).toBeLessThan(strip(sidebar()).indexOf('aria-label="Home"'));
+    show(view, { computer: 'cloud' });
+    expect(nameButton(sidebar())).toMatchObject({ text: 'Cloud', label: expect.stringMatching(/Cloud Computer$/) });
+    show(view, { computer: 'cloud', team: 'team_acme' });
+    expect(nameButton(sidebar())).toMatchObject({ text: 'Acme', label: 'Acme Cloud Computer' });
+  });
+
+  it('starts the named strip clear of macOS\'s traffic lights, and on the roster\'s edge elsewhere', async () => {
+    show(await mockCloudView('personal-team'), { computer: 'local' });
+    expect(strip(sidebar())).toMatch(/class="[^"]*\bps-5\b/);
+    // the same window on Windows: its own word for this computer, and no room kept for traffic lights
+    const w = (globalThis as unknown as { window: { location: { search: string } } }).window;
+    w.location.search = '?platform=win32';
+    vi.resetModules();
+    try {
+      const win = renderToStaticMarkup(createElement((await import('./Sidebar')).Sidebar));
+      expect(strip(win)).toMatch(/class="[^"]*\bps-1\.5\b/);
+      expect(nameButton(win)?.text).toBe('This PC');
+    } finally {
+      w.location.search = '';
+      vi.resetModules();
+    }
+  });
+
+  it('keeps only Home, search and + in the top strip with one computer, Connect apps at the foot, and no account or computer button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
+    // a build without the account service lists this Mac alone
+    cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
     expect(strip.match(/<button/g)?.length).toBe(3);
     expect(strip).toContain('aria-label="Home"');
+    expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
     expect(html).not.toContain('Computer:');
     const foot = html.split('</nav>').at(-1)!;
     expect(foot.match(/<button/g)?.length).toBe(1);

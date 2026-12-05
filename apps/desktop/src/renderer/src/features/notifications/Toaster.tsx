@@ -11,9 +11,8 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Info, XCircle } from '../../
 import { BotAvatar, Icon, cn } from '../../components/ui';
 import { TOAST_ACTION, TOAST_ACTION_PRIMARY, TOAST_DESCRIPTION, TOAST_PADDING, TOAST_TILE, TOAST_TILE_RADIUS, TOAST_TITLE, ToastClose, ToastIcon, ToastSurface } from '../../components/rare/Toast';
 import { ProviderMark } from '../providers/providerLogos';
-import { openThread } from '../../lib/actions';
-import { dismissToast, pushToast, ui, useStore, type Toast } from '../../lib/store';
-import { openGroupChat } from '../groups/groups';
+import { dismissToast, pushToast, useStore, type Toast } from '../../lib/store';
+import { openOnComputer } from '../cloud/openOn';
 import { EASE_OUT } from '../../lib/motion';
 
 const LEVEL = {
@@ -94,9 +93,9 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
   const behind = !expanded && index > 0;
   const open = () => {
     if ((!t.threadId && !t.groupId) || dragged.current) return;
-    // a group's room (and the thread in it that asked or answered)
-    if (t.groupId) { ui.selectGroup(t.groupId); if (t.groupChatId) void openGroupChat(t.groupId, t.groupChatId); }
-    else if (t.threadId) void openThread(t.threadId);
+    // the chat, or a group's room (and the thread in it that asked or answered), on the computer the notice was raised
+    // for: that one comes on screen first when another is by now
+    void openOnComputer(t.computer ?? '', { threadId: t.threadId, groupId: t.groupId, groupChatId: t.groupChatId });
     dismissToast(t.id);
   };
 

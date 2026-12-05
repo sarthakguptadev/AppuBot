@@ -1,12 +1,13 @@
 import { Cloud, Laptop } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
-import { useMacName } from '../../lib/macName';
+import { useMacName, useThisMacLabel } from '../../lib/macName';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
 import { listsThisComputer, teamTint } from '@appubot/chat-core';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useCloudOnly } from './cloudOnly';
 import { computerList, type ComputerEntry, type ComputerList } from './computers';
+import { useAttention } from './attention';
 
 /**
  * A cloud computer, drawn like This Mac's laptop: a cloud, a team's in its colour (`teamTint`, kept subtle: the icon
@@ -46,9 +47,11 @@ export function useComputers(): Computers {
   const conn = useCloudLink((s) => s.conn);
   const onCloud = computer === 'cloud';
   const macName = useMacName();
+  const macShort = useThisMacLabel();
+  const needs = useAttention((s) => s.needs);
   const cloudOnly = useCloudOnly();
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
   const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
-  const list = computerList({ view, supported, computer, team, macName, listsMac });
+  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs });
   return { ...list, switching };
 }

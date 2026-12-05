@@ -25,7 +25,9 @@ let cloud: Core;
 let root: string;
 let fake: CloudFakeBackend;
 const opened: string[] = [];
-const notified: { title: string; body: string }[] = [];
+const notified: { title: string; body: string; click?: () => void }[] = [];
+/** the chats the window was asked to open (a clicked notification) */
+const openedChats: unknown[] = [];
 const events: { event: string; payload: unknown }[] = [];
 let hidden = true;
 
@@ -33,7 +35,8 @@ const base = (dir: string, extra: Partial<CoreDeps>): CoreDeps => ({
   paths: { dataDir: join(dir, 'data'), botsRoot: join(dir, 'bots'), filesDir: join(dir, 'data', 'files'), logsDir: join(dir, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
   runtime: (hooks) => new FakeRuntime(hooks),
   openExternal: (url) => { opened.push(url); }, openTerminal: () => undefined,
-  nativeNotify: async (title: string, body: string) => { notified.push({ title, body }); return { shown: true }; },
+  nativeNotify: async (title: string, body: string, click?: () => void) => { notified.push({ title, body, click }); return { shown: true }; },
+  openChat: (to) => { openedChats.push(to); },
   version: '0.0.0-test', hostName: 'Sarthak’s Mac', log: silentLogger, validate: true, port: 0, quiet: true,
   computerBackends: () => [], helperTransport: () => null,
   ...extra,
@@ -140,6 +143,10 @@ describe('the cloud account', () => {
     fake.addNotice('needs-you');
     await acc.poll();
     expect(notified.map((n) => n.title)).toEqual(['Ada finished', 'Ada needs you']);
+    // a click opens the person's cloud computer, then the chat the notice was about
+    openedChats.length = 0;
+    notified.at(-1)!.click?.();
+    expect(openedChats).toEqual([{ computer: 'cloud', threadId: 'thr_fake' }]);
     expect(events.filter((e) => e.event === 'cloudAccount.notice').map((e) => (e.payload as { kind: string }).kind)).toEqual(['done', 'needs-you']);
     await acc.poll();
     expect(notified).toHaveLength(2);

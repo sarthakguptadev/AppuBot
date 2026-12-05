@@ -51,6 +51,11 @@ export interface Toast {
   /** a group's room to open on click (features/groups), and which of its threads */
   groupId?: string;
   groupChatId?: string;
+  /**
+   * The computer that chat or room is on (`local`, `cloud`, `cloud:<team>`): a click switches to it first when
+   * another one is on screen by then (features/cloud/openOn.ts). Set for every notice about a chat.
+   */
+  computer?: string;
   ts: number;
   /** stays until acted on or closed (no timer) */
   sticky?: boolean;
@@ -643,9 +648,14 @@ function upsertThreadsRaw(list: Thread[]): void {
 let toastSeq = 0;
 export function pushToast(t: Omit<Toast, 'id' | 'ts'> & { id?: string }): string {
   const id = t.id ?? `t${Date.now().toString(36)}${(toastSeq++).toString(36)}`;
-  setState((s) => ({ toasts: [...s.toasts.filter((x) => x.id !== id), { ...t, id, ts: Date.now() }].slice(-5) }));
+  // a notice about a chat keeps the computer it was raised for: the one on screen now, unless it says another
+  const computer = t.computer ?? ((t.threadId || t.groupId) && toastComputer ? toastComputer() : undefined);
+  setState((s) => ({ toasts: [...s.toasts.filter((x) => x.id !== id), { ...t, ...(computer ? { computer } : {}), id, ts: Date.now() }].slice(-5) }));
   return id;
 }
+/** the computer on screen, by the rail's key (features/cloud/cloudClient.ts tells: it knows which team's) */
+let toastComputer: (() => string) | null = null;
+export function setToastComputer(fn: (() => string) | null): void { toastComputer = fn; }
 export function dismissToast(id: string): void {
   setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
 }

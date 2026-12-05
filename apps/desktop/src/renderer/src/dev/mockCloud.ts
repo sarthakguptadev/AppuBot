@@ -69,6 +69,17 @@ export function mockCloudState(): MockCloudState {
   const v = q().get('cloud') as MockCloudState | null;
   return v && STATES.includes(v) ? v : 'signed-out';
 }
+/**
+ * `&needs=cloud|team|local`: a bot starts waiting for the person on that computer a moment after launch (the rail's
+ * attention dot on a computer off screen; `&needsat=<ms>` says when). A cloud computer's shows as one more notice the
+ * backend counted; this Mac's as one of its chats turning to waiting (MockGateway).
+ */
+export const mockNeeds = (): string | null => q().get('needs');
+// (`&teamname=<name>`: the team by another name than Acme, a long one to see it cut in a narrow label)
+export const mockNeedsAt = (): number => Number(q().get('needsat')) || 1500;
+let noticed = false;
+const noticesOf = (base: number, kind: 'cloud' | 'team'): number => base + (noticed && mockNeeds() === kind ? 1 : 0);
+
 /** `&on=cloud`: the cloud computer's bots on screen from the start */
 export const mockStartOnCloud = (): boolean => q().get('on') === 'cloud';
 
@@ -168,7 +179,7 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
     ],
   };
   const own = repairs.get('');
-  const withPlan = { plan: planInfo(), noticeSeq: 4, credit: mockCredit(), fix: fixLine(), ...(own ? { repair: own } : {}) };
+  const withPlan = { plan: planInfo(), noticeSeq: noticesOf(4, 'cloud'), credit: mockCredit(), fix: fixLine(), ...(own ? { repair: own } : {}) };
   switch (s) {
     case 'signed-out': return undefined;
     case 'no-plan': case 'sold-out': return { state: 'none', noticeSeq: 0 };
@@ -253,7 +264,7 @@ function makeTeam(role: CloudTeamRole): MockTeam {
     { id: 'inv_omar', email: 'omar@acme.com', role: 'member', status: 'invited', since: now - 2 * DAY, expiresAt: now + 12 * DAY, invitedBy: 'priya@acme.com' },
   ];
   return { state: (q().get('teamcloud') as MockTeam['state'] | null) ?? 'asleep', paired: true, team: recount({
-    id: 'team_acme', name: 'Acme', role, plan: 'team', interval: 'monthly', status: 'active', seats: 5, members: 0, used: 0,
+    id: 'team_acme', name: q().get('teamname') ?? 'Acme', role, plan: 'team', interval: 'monthly', status: 'active', seats: 5, members: 0, used: 0,
     minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://account.appubot.com/account/teams/team_acme',
     subscription: { status: 'active', plan: 'team', interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats: 5 },
   }) };
@@ -281,7 +292,7 @@ function teamsOf(state: MockCloudState): CloudTeamView[] {
   const t = teamDb;
   const now = Date.now();
   const computer: CloudComputer = {
-    state: t.state, noticeSeq: 2, team: { id: t.team.id, name: t.team.name },
+    state: t.state, noticeSeq: noticesOf(2, 'team'), team: { id: t.team.id, name: t.team.name },
     plan: { id: t.team.plan!, name: workPlan(t.team.plan!)?.name ?? 'Team', interval: t.team.interval!, region: 'us', shape: workPlan(t.team.plan!)!.shape, seats: t.team.seats, kind: 'work' },
     awake: { used: 61.2, usedSeconds: Math.round(61.2 * H), cycleStart: now - 20 * DAY, cycleEnd: now + 10 * DAY },
     computer: {
@@ -400,6 +411,8 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   if (fd === 'update' || fd === 'recover' || fd === 'reset') fixStart.kind = fd;
   let view = mockCloudView(state);
   const refresh = (): void => { view = mockCloudView(state); g.emit('cloudAccount.updated', view); };
+  // (a plain timer: the gateway's own are dropped when this Mac's client reconnects on a switch back to it)
+  if (mockNeeds() === 'cloud' || mockNeeds() === 'team') setTimeout(() => { noticed = true; refresh(); }, mockNeedsAt());
   const move = (next: MockCloudState, delay = 0): void => {
     g.later(() => { state = next; refresh(); }, delay);
   };
@@ -478,7 +491,10 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       if (p.team) { const t = needTeam(p.team); t.state = 'waking'; g.later(() => { t.state = 'running'; refresh(); }, 1200); g.later(refresh, 50); return teamsOf(state)[0]!.computer!; }
       move('running', 1200); return { ...computer(), state: 'waking' as const };
     },
-    'cloudAccount.notices': () => ({ seq: 4, items: [] }),
+    'cloudAccount.notices': (p) => {
+      const seq = noticesOf(p.team ? 2 : 4, p.team ? 'team' : 'cloud');
+      return { seq, items: seq > p.after && noticed && mockNeeds() === (p.team ? 'team' : 'cloud') ? [{ seq, at: Date.now(), bot: 'Scout', kind: 'needs-you' as const, threadId: 'thr_mock_waiting' }] : [] };
+    },
     'cloudAccount.accessLog': () => {
       const now = Date.now();
       return {

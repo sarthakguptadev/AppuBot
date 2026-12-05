@@ -56,6 +56,70 @@ describe('NotificationsService.notify', () => {
   });
 });
 
+describe('a clicked OS notification', () => {
+  /** the service with the click of each OS notification kept, and what the window was asked to do */
+  function clicks(o: { openChat?: boolean; failed?: boolean } = {}) {
+    const clicked: (() => void)[] = [];
+    const opened: unknown[] = [];
+    const shown: (string | undefined)[] = [];
+    const inApp: { threadId?: string }[] = [];
+    const ctx = {
+      deps: {
+        isAppFocused: () => false,
+        nativeNotify: async (_t: string, _b: string, onClick?: () => void) => { if (onClick) clicked.push(onClick); return o.failed ? { shown: false, error: 'denied' } : { shown: true }; },
+        showApp: (threadId?: string) => { shown.push(threadId); },
+        ...(o.openChat === false ? {} : { openChat: (to: unknown) => { opened.push(to); } }),
+      },
+      bus: { emit: (_: string, p: { threadId?: string }) => { inApp.push(p); } },
+      s: { settings: { get: () => ({ notifications: { desktop: true } }) } },
+      log: { warn: () => undefined, info: () => undefined },
+    } as unknown as CoreCtx;
+    return { svc: new NotificationsService(ctx), clicked, opened, shown, inApp };
+  }
+
+  it('opens the chat on this computer for one of its own bots', async () => {
+    const { svc, clicked, opened, shown } = clicks();
+    svc.notify({ title: 'Ada finished', threadId: 'thr_1' });
+    svc.notify({ title: 'Launch · Ada', groupId: 'grp_1' });
+    await settle();
+    clicked.forEach((f) => f());
+    expect(opened).toEqual([{ computer: 'local', threadId: 'thr_1' }, { computer: 'local', groupId: 'grp_1' }]);
+    expect(shown).toEqual([]);
+  });
+
+  it('names the cloud computer a notice came from, so the window switches to it first', async () => {
+    const { svc, clicked, opened } = clicks();
+    svc.notify({ title: 'Ada needs you', body: 'On Sarthak’s Cloud Computer', threadId: 'thr_9', computer: 'cloud' });
+    svc.notify({ title: 'Bo finished · Acme Cloud Computer', threadId: 'thr_7', computer: 'cloud:team_acme' });
+    svc.notify({ title: 'Bo failed · Acme Cloud Computer', computer: 'cloud:team_acme' });
+    await settle();
+    clicked.forEach((f) => f());
+    expect(opened).toEqual([{ computer: 'cloud', threadId: 'thr_9' }, { computer: 'cloud:team_acme', threadId: 'thr_7' }, { computer: 'cloud:team_acme' }]);
+  });
+
+  it('only brings the window forward for a notice about no chat, or without a window that can open one', async () => {
+    const plain = clicks();
+    plain.svc.notify({ title: 'Backup finished' });
+    await settle();
+    plain.clicked.forEach((f) => f());
+    expect(plain.opened).toEqual([]);
+    expect(plain.shown).toEqual([undefined]);
+    const old = clicks({ openChat: false });
+    old.svc.notify({ title: 'Ada finished', threadId: 'thr_1' });
+    await settle();
+    old.clicked.forEach((f) => f());
+    expect(old.shown).toEqual(['thr_1']);
+  });
+
+  it('names no chat in the in-app notice of another computer (its id would be looked up on the wrong one)', async () => {
+    const { svc, inApp } = clicks({ failed: true });
+    svc.notify({ title: 'Ada needs you', threadId: 'thr_9', computer: 'cloud' });
+    svc.notify({ title: 'Ada finished', threadId: 'thr_1' });
+    await settle();
+    expect(inApp.map((p) => p.threadId)).toEqual([undefined, 'thr_1']);
+  });
+});
+
 describe('the cloud notice counter', () => {
   it('counts each pushed notice on a cloud computer (name and kind, no text), nowhere else', () => {
     const push = { kind: 'done' as const, botId: 'b1', botName: 'Ada', text: 'Finished the report' };

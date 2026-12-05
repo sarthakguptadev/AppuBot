@@ -26,7 +26,7 @@ import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
-import { getState, isSideView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
+import { getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase, teamAsView } from './cloudView';
@@ -77,6 +77,13 @@ export const useCloudLink = create<CloudLink>()(() => ({ computer: 'local', conn
 type Place = Pick<AppState, 'selectedBotId' | 'threadPick'>;
 const places: Partial<Record<string, Place>> = {};
 const placeKey = (id: ComputerId, team?: string): string => (id === 'local' ? 'local' : team ? `cloud:${team}` : 'cloud');
+
+/** The computer on screen, by the key the rail lists it under: `local`, `cloud`, `cloud:<team>`. */
+export function screenComputerKey(): string {
+  const l = useCloudLink.getState();
+  return placeKey(l.computer, l.team);
+}
+setToastComputer(screenComputerKey);
 
 /** the slices that belong to one computer: emptied on a switch, refilled by its hello */
 const EMPTY_COMPUTER: Partial<AppState> = {

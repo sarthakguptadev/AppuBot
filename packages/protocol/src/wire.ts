@@ -1338,7 +1338,7 @@ export const PairRequestSchema = z.object({ code: z.string().length(6), device: 
  */
 export const PAIRED_DEVICES_MAX = 3;
 /** The most computers one phone keeps paired: pairing another asks to remove one first (the phone's own rule). */
-export const PAIRED_COMPUTERS_MAX = 3;
+export const PAIRED_COMPUTERS_MAX = 8;
 export const PairResponseSchema = z.object({ token: z.string(), deviceId: Id, role: z.enum(['owner', 'full', 'limited']), hostName: z.string(), serverVersion: z.string() });
 export type PairRequest = z.infer<typeof PairRequestSchema>;
 export type PairResponse = z.infer<typeof PairResponseSchema>;

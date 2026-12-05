@@ -264,6 +264,11 @@ export interface CoreDeps {
   host?: string;
   isAppFocused?: () => boolean;
   showApp?: (threadId?: string) => void;
+  /**
+   * A notification about a chat was clicked: the window comes forward with that chat open, on the computer it is on
+   * (`local`: this one; `cloud`: the person's own cloud computer; `cloud:<team>`: a team's), switching to it first.
+   */
+  openChat?: (to: { computer: string; threadId?: string; groupId?: string }) => void;
   /** a voice call from the menu bar is open (`electron/voiceBar.ts`): a downloaded update doesn't restart meanwhile */
   voiceCallOpen?: () => boolean;
   /** the main window is out of sight (menu bar only): the relaunch after an update stays that way */

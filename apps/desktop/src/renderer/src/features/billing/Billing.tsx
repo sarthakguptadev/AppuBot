@@ -18,7 +18,7 @@ import {
 } from '../cloud/cloudView';
 import { exportOnlyText, teamComputerLong, yourComputerCap } from '../cloud/names';
 import { useCloudRefresh } from '../cloud/useCloudRefresh';
-import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../settings/nav';
+import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, planCardTarget, settingAnchorId } from '../settings/nav';
 import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
 
 /*
@@ -126,6 +126,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   ];
   return (
     <PlanCardBox
+      id={planCardTarget()}
       band={band}
       tile={<CloudTile size={44} />}
       title={ownComputerName(view)}
@@ -168,6 +169,7 @@ function TeamPlanCard({ view, entry, onChange, onSeats }: { view: CloudAccountVi
   if (!team.canManage) {
     return (
       <PlanCardBox
+        id={planCardTarget(team.id)}
         tile={<CloudTile team={team.name} size={44} />}
         title={computerDisplayName({ team: team.name })}
         badges={plan ? <Badge>{plan}</Badge> : null}
@@ -206,6 +208,7 @@ function TeamPlanCard({ view, entry, onChange, onSeats }: { view: CloudAccountVi
   ];
   return (
     <PlanCardBox
+      id={planCardTarget(team.id)}
       band={band}
       tile={<CloudTile team={team.name} size={44} />}
       title={computerDisplayName({ team: team.name })}

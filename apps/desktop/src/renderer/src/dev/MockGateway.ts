@@ -17,7 +17,8 @@
  *               ?cloud=signed-out|no-plan|sold-out|provisioning|running|asleep|waking|on-hold|past-due|ending|scheduled|export-only|failed|suspended
  *               (AppuBot Cloud's account, dev/mockCloud.ts; &on=cloud starts on the cloud computer's bots, &catalog=0 hides the plans' prices,
  *               &teamcloud=<state> puts the team's shared computer in that state; teams: team-admin|team-member|team-invite|personal-team,
- *               &kind=work&members=12&billing=y opens the paywall on Work)
+ *               &kind=work&members=12&billing=y opens the paywall on Work,
+ *               &needs=cloud|team|local a bot starts waiting on that computer just after launch: the rail's dot on a computer off screen)
  */
 import { APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 import {
@@ -37,7 +38,7 @@ import { mockPageUrl } from './mockDocuments';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
-import { mockCloudState, mockCredit, mockStartOnCloud } from './mockCloud';
+import { mockCloudState, mockCredit, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudClient';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -216,6 +217,8 @@ export class MockGateway implements GatewayLike {
     if (mockStartOnCloud()) this.later(() => void switchComputer('cloud'), 300);
     // `&on=team`: the team Acme's shared computer on screen (a team state)
     if (new URLSearchParams(location.search).get('on') === 'team') this.later(() => void switchComputer('cloud', 'team_acme'), 300);
+    // `&needs=local`: one of this Mac's chats starts waiting once another computer is on screen
+    if (mockNeeds() === 'local') this.later(() => { const t = this.db.threads.find((x) => x.status !== 'waiting'); if (t) this.patchThread(t.id, { status: 'waiting' }); }, mockNeedsAt());
     this.afterFirstHello();
   }
 

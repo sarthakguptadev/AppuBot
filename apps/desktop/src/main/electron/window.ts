@@ -166,6 +166,16 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
 
 const shownOnce = new WeakSet<BrowserWindow>();
 
+/** a chat the main window opens on its computer (`local`, `cloud`, `cloud:<team>`), switching to that computer first */
+export interface ChatPlace { computer: string; threadId?: string; groupId?: string }
+
+/** Brings the main window forward on a chat (a clicked notification's), once its page has loaded. */
+export function showChat(to: ChatPlace): void {
+  const w = showMainWindow();
+  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'chat', computer: to.computer, ...(to.threadId ? { id: to.threadId } : {}), ...(to.groupId ? { groupId: to.groupId } : {}) }); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+}
+
 export function showMainWindow(): BrowserWindow {
   const w = createMainWindow();
   if (isHeadless()) return w;

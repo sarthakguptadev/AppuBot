@@ -32,6 +32,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it, also with Settings open, which then shows that computer\'s settings. Your account moved there too, and Connect apps is a full-width button under your bots.',
       },
       {
+        id: 'computer-name-and-marks',
+        title: 'See which computer you are on',
+        description: 'With more than one computer, the name of the one on screen sits above your bots. Click it for that computer\'s plan, devices and settings, or to rename a team\'s computer. A computer you are not looking at shows a dot when one of its bots needs you, and clicking a notification about a bot switches to its computer and opens the chat.',
+      },
+      {
         id: 'billing-popup',
         title: 'Plans side by side',
         description: 'Billing opens in its own large window with every plan side by side, the same cards as on appubot.com/pricing. Settings, the + on the left, the cloud card and Upgrade plan all open it, and changing or managing your plan works as before.',

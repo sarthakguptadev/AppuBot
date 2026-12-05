@@ -11,6 +11,12 @@ import { t, useLocale } from './i18n';
 /** "This Mac", in the interface's language */
 const fallback = (): string => t(PLATFORM === 'darwin' ? 'app.thisMac' : PLATFORM === 'win32' ? 'app.thisPc' : 'app.thisComputer');
 
+/** "This Mac" ("This PC", "This computer"): this computer where its own name has no room (the sidebar's top strip). */
+export function useThisMacLabel(): string {
+  useLocale();
+  return fallback();
+}
+
 /** the name main read; null until it answers (or with none) */
 const useMacNameStore = create<{ name: string | null }>(() => ({ name: null }));
 

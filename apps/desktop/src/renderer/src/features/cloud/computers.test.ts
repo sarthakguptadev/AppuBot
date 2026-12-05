@@ -61,6 +61,24 @@ describe('computerList', () => {
     expect(canAdd).toBe(false);
   });
 
+  it('gives each computer a short name for a narrow label: this computer\'s own word, "Cloud", a team\'s bare name', async () => {
+    const { computers } = computerList({ ...base, macShort: 'This Mac', view: await mockCloudView('personal-team'), computer: 'local' });
+    expect(computers.map((c) => c.short)).toEqual(['This Mac', 'Cloud', 'Acme']);
+    // the whole names stay as they were (the rail's tooltips)
+    expect(computers.map((c) => c.name)).toEqual(['Test Mac', expect.stringMatching(/Cloud Computer$/), 'Acme Cloud Computer']);
+    expect(computerList({ ...base, view: await mockCloudView('no-plan'), computer: 'local' }).computers[0]!.short).toBe('Test Mac');
+    expect(computerList({ ...base, view: await mockCloudView('provisioning'), computer: 'local' }).computers.find((c) => c.pending)?.short).toBe('Cloud');
+  });
+
+  it('marks the computers off screen that have a bot waiting, never the one on screen or one being set up', async () => {
+    const view = await mockCloudView('personal-team');
+    const needs = { local: true, cloud: true, 'cloud:team_acme': true } as const;
+    expect(computerList({ ...base, view, computer: 'cloud', needs }).computers.map((c) => c.needs)).toEqual([true, false, true]);
+    expect(computerList({ ...base, view, computer: 'local', needs }).computers.map((c) => c.needs)).toEqual([false, true, true]);
+    expect(computerList({ ...base, view, computer: 'local' }).computers.map((c) => c.needs)).toEqual([false, false, false]);
+    expect(computerList({ ...base, view: await mockCloudView('provisioning'), computer: 'local', needs }).computers.find((c) => c.pending)?.needs).toBe(false);
+  });
+
   it('lists nothing to add where the build has no cloud', async () => {
     const { computers, canAdd } = computerList({ ...base, supported: false, view: null, computer: 'local' });
     expect(computers.map((c) => c.key)).toEqual(['local']);

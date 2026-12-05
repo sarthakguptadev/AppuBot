@@ -232,7 +232,8 @@ export function TeamHeader({ view, t: entry, onInvite, onSeats }: { view: CloudA
   );
 }
 
-function RenameDialog({ t: entry, open, onClose }: { t: CloudTeamView; open: boolean; onClose: () => void }) {
+/** The team's name, changed by someone who manages it (the Team page's pencil, and the menu under a team computer's name). */
+export function RenameDialog({ t: entry, open, onClose }: { t: CloudTeamView; open: boolean; onClose: () => void }) {
   const t = useT();
   const [name, setName] = useState(entry.team.name);
   const busy = useCloud(isBusy('rename', entry.team.id));

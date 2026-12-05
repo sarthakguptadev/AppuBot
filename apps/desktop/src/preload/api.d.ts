@@ -114,8 +114,12 @@ export interface AppuBotDesktopApi {
   onGlancePointer(cb: (p: { x: number; y: number }) => void): () => void;
   /** The main window: a menu bar call opened, so voice mode here ends (one conversation at a time). */
   onEndVoice(cb: () => void): () => void;
-  /** the menu bar menu opens a place in the window: Settings, the support chat or a bot */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot'; id?: string }) => void): () => void;
+  /**
+   * The menu bar menu opens a place in the window: Settings, the support chat or a bot. A clicked notification opens
+   * its chat (`chat`: `id` the thread, or `groupId` a group's room) on the computer it is on (`computer`: `local`,
+   * `cloud`, `cloud:<team>`), which the window switches to first.
+   */
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat'; id?: string; computer?: string; groupId?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

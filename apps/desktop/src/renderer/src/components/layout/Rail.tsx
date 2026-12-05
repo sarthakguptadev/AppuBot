@@ -27,12 +27,13 @@ const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 round
 /**
  * One computer in the rail: its icon in a circle, its name in the tooltip beside it. The one on screen is filled and
  * carries its connection's dot (green, or the attention colour once it has been down a while); a cloud computer on
- * hold or suspended carries the attention colour too. A click puts it on screen, Settings with it.
+ * hold or suspended carries the attention colour too, and so does a computer off screen with a bot waiting for the
+ * person there (features/cloud/attention.ts), until it is put on screen. A click puts it on screen, Settings with it.
  */
 function ComputerButton({ c, switching, down }: { c: ComputerEntry; switching: boolean; down: boolean }) {
   const t = useT();
-  const label = c.current && down ? `${c.name} · ${t('common.reconnecting')}` : c.name;
-  const dot = c.current ? (down ? 'bg-attention' : 'bg-success') : c.warn ? 'bg-attention' : null;
+  const label = c.current && down ? `${c.name} · ${t('common.reconnecting')}` : c.needs ? `${c.name} · ${t('sidebar.needsYou')}` : c.name;
+  const dot = c.current ? (down ? 'bg-attention' : 'bg-success') : c.warn || c.needs ? 'bg-attention' : null;
   return (
     <Tooltip label={label} side="right" always>
       <button

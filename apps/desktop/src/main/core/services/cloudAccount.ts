@@ -898,7 +898,8 @@ export class CloudAccountService {
       // a team's computer is named: "Ada finished · Acme Cloud Computer"; the body says where: "On Sarthak’s Cloud Computer"
       const where = computerDisplayName(team ? { team: team.name } : { person: this.view.account?.name });
       const title = team ? `${cloudNoticeTitle(n.kind, n.bot)} · ${where}` : cloudNoticeTitle(n.kind, n.bot);
-      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success' });
+      // a click opens that computer, then the chat the notice is about
+      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', computer: team ? `cloud:${team.id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
     }
     if (r.seq > seq) seq = r.seq;
     if (this.account && seq !== from) this.setNoticeMark(id, seq);

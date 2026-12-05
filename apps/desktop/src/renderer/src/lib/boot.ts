@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react';
 import { applyEvent } from './events';
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
-import { getState, isSideView, setState } from './store';
+import type { EventPayload } from '@appubot/protocol';
+import { getState, isSideView, pushToast, setState } from './store';
 import { LOCAL_SEND_WAIT_MS, MAC_KEY, failWaiting, pumpOutbox, setMacOutboxLink } from './outbox';
 import { t } from './i18n';
+
+/** One of this Mac's notices while another computer is on screen: shown when it is about a chat, which a click opens here. */
+export function awayNotice(n: EventPayload<'notification'>): void {
+  if (isSideView() || (!n.threadId && !n.groupId)) return;
+  pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, computer: 'local', ...(n.groupId ? { groupId: n.groupId } : { threadId: n.threadId }) });
+}
 
 /** Create the gateway client, wire every event into the store, and connect. */
 export function useGatewayBoot(): { error?: string } {
@@ -16,9 +23,14 @@ export function useGatewayBoot(): { error?: string } {
       .then((client) => {
         if (cancelled) return;
         offs = [
-          // while the cloud computer is on screen (features/cloud), this Mac's events wait: switching back reconnects
+          // while the cloud computer is on screen (features/cloud), this Mac's events wait: switching back reconnects.
+          // Only its notices about a chat still show (main sends one here while the app is in front, or when its OS
+          // notification couldn't go out): a click on one puts this Mac back on screen, then opens the chat
           client.onAny((event, payload) => {
-            if (activeComputer() !== 'local') return;
+            if (activeComputer() !== 'local') {
+              if ((event as string) === 'notification') awayNotice(payload as EventPayload<'notification'>);
+              return;
+            }
             applyEvent(event, payload);
             // messages sent while it was away go now (lib/outbox.ts)
             if ((event as string) === 'hello') pumpOutbox();
