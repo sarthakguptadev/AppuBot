@@ -14,7 +14,7 @@ import { computerMenuRows } from './computerMenu';
  * The name's button: a quiet pill as tall as the strip's round buttons, with their fills (a light one under the
  * pointer, the darker one while pressed or while its menu is open) and their focus ring for the keyboard.
  */
-const NAME_BUTTON = 'ab-press ab-pill squircle no-drag flex h-[43px] max-w-full min-w-0 items-center gap-1 rounded-control ps-2.5 pe-2 text-lead font-semibold tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const NAME_BUTTON = 'ab-press ab-pill squircle no-drag flex h-[35px] max-w-full min-w-0 items-center gap-1 rounded-control ps-2.5 pe-2 text-lead font-semibold tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const NAME_BUTTON_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
 /**
