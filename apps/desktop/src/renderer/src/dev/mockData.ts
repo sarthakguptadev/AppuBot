@@ -428,10 +428,10 @@ export const computerStatus: ComputerStatus = {
   // `?perms=missing`: Screen Recording not granted yet (the chat's setup notice); first-run setup (`?onboarding=1`)
   // starts with neither (`&perms=granted`: both)
   permissions: mockPermissions(),
-  screen: { width: 1512, height: 982, scale: 2 }, busy: false, paused: false, liveView: true, background: false,
+  screen: { width: 1512, height: 982, scale: 2 }, busy: false, paused: false, liveView: true, background: true,
   // `?botscreens=1`: your AppuBot computer with bots' own screens (Appu working on its own, Ledger's asleep)
   ...(new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('botscreens') === '1' ? {
-    onScreenOnly: true,
+    onScreenOnly: true, background: false,
     screens: [{ botId: IDS.appu, state: 'on' as const, busy: true, activeThreadId: IDS.main }, { botId: IDS.ledger, state: 'asleep' as const, busy: false }],
   } : {}),
 };
@@ -588,7 +588,7 @@ export function buildSeed(opts: MockOptions): Seed {
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   if (opts.custom) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { modelId: 'opus', effortId: 'high' });
   const settings = SettingsSchema.parse({
-    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { background }, cloudOnly: !!opts.cloudOnly,
+    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: opts.computer ? { background } : {}, cloudOnly: !!opts.cloudOnly,
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(opts.palette ? { palette: opts.palette } : {}),
     ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),

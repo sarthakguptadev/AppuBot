@@ -55,6 +55,8 @@ describe('Take control on a Mac', () => {
     core = makeCore(root, backend(log, (a) => { if (a.type === 'type' && a.text === 'grab') grab(); }), false);
     await core.start();
     core.services.computer.settleMs = 0;
+    // on screen unless a case turns background mode on
+    core.services.settings.update({ computer: { ...core.services.settings.get().computer, background: false } });
   });
   afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
 

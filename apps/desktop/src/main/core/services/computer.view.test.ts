@@ -198,6 +198,8 @@ beforeAll(async () => {
   await core.start();
   core.services.computer.settleMs = 0;
   core.services.computer.labelWaitMs = 1500;
+  // on screen: these cases bring windows forward
+  core.services.settings.update({ computer: { ...core.services.settings.get().computer, background: false } });
 });
 
 afterAll(async () => {

@@ -69,6 +69,8 @@ beforeAll(async () => {
   });
   await core.start();
   core.services.computer.settleMs = 0;
+  // on screen unless a case turns background mode on
+  core.services.settings.update({ computer: { ...core.services.settings.get().computer, background: false } });
 });
 
 afterAll(async () => {
