@@ -1,6 +1,7 @@
 // The browser preview's Home page (`?main=today&today=demo`): a crew of bots with one of everything the page shows (a
 // question, an approval, a sign-in, a failure, replies not read, a routine's result, a long task, things done, bots
-// thinking, working and replying, routines due), set into the mock store once it is up. `&today=empty`: nothing today.
+// thinking, working and replying, routines due), set into the mock store once it is up. `&today=empty`: nothing today;
+// `&today=new`: a new computer, its one bot and nothing else.
 import { useEffect } from 'react';
 import type { Bot, Message, PermissionRequest, Routine, Thread } from '@appubot/protocol';
 import { getState, setState, useStore, type Conversation } from '../lib/store';
@@ -35,7 +36,7 @@ function apply(empty: boolean): void {
   const template = s.bots[0];
   if (!template) return;
   const now = Date.now();
-  const bots: Bot[] = CREW.map(([name, color, shape], i) => ({ ...template, id: `demo_${name.toLowerCase()}`, slug: name.toLowerCase(), name, color, shape, characterId: undefined, chief: false, pinned: false, createdAt: now - (i + 2) * 86_400_000 }));
+  const bots: Bot[] = CREW.map(([name, color, shape], i) => ({ ...template, id: `demo_${name.toLowerCase()}`, slug: name.toLowerCase(), workspace: `/Users/sarthak/AppuBot/${name.toLowerCase()}`, name, color, shape, characterId: undefined, chief: false, pinned: false, createdAt: now - (i + 2) * 86_400_000 }));
   const bot = (name: string) => bots.find((b) => b.name === name)!;
   const threads: Thread[] = [];
   const convos: Record<string, Conversation> = {};
@@ -119,9 +120,9 @@ export function useTodayDemo(): void {
   useEffect(() => {
     if (import.meta.env.VITE_APPUBOT_MOCK !== '1' || !hydrated) return;
     const state = new URLSearchParams(location.search).get('today');
-    if (state !== 'demo' && state !== 'empty') return;
-    // after the mock's own first events have landed
-    const t = setTimeout(() => apply(state === 'empty'), 300);
+    if (state !== 'demo' && state !== 'empty' && state !== 'new') return;
+    // after the mock's own first events have landed; `new`: a new computer, its one bot and nothing else
+    const t = setTimeout(() => (state === 'new' ? setState({ bots: getState().bots.slice(0, 1), threads: [], convo: {}, unread: {}, pendingPermissions: [], routines: [] }) : apply(state === 'empty')), 300);
     return () => clearTimeout(t);
   }, [hydrated]);
 }

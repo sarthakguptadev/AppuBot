@@ -27,6 +27,8 @@ export interface UsageRecord {
   cacheWrite1h: number;
   /** it ran in a bot's folder */
   bot: boolean;
+  /** that folder's name (\`Bot.workspace\`'s last part), when it ran inside one bot's own */
+  dir?: string;
   /** what the agent itself says it cost, USD (taken over the price table) */
   costUsd?: number;
   /** model calls it stands for (Grok logs a whole turn at once); 1 when absent */
@@ -45,15 +47,30 @@ const tsOf = (v: unknown): number | undefined => {
  * own way (`C:\Users\…` or `c:/Users/…`), so both are compared as Windows does.
  */
 export function inBotsRoot(cwd: unknown, botsRoot: string | undefined, platform: NodeJS.Platform = process.platform): boolean {
-  if (!botsRoot || typeof cwd !== 'string') return false;
+  return botPlace(cwd, botsRoot, platform).bot;
+}
+
+/** Where a request ran: in the bots' folder or not, and which bot's folder (by name) when inside one. */
+export interface BotPlace { bot: boolean; dir?: string }
+
+/** \`cwd\` against the bots' folder: inside it or not, and the name of the bot folder it is in (the first part under it). */
+export function botPlace(cwd: unknown, botsRoot: string | undefined, platform: NodeJS.Platform = process.platform): BotPlace {
+  if (!botsRoot || typeof cwd !== 'string') return { bot: false };
   const norm = (p: string) => {
     const s = platform === 'win32' ? p.replace(/\\/g, '/').toLowerCase() : p;
     return s.length > 1 && s.endsWith('/') ? s.slice(0, -1) : s;
   };
   const root = norm(botsRoot);
   const dir = norm(cwd);
-  return dir === root || dir.startsWith(root.endsWith('/') ? root : `${root}/`);
+  if (dir === root) return { bot: true };
+  const prefix = root.endsWith('/') ? root : `${root}/`;
+  if (!dir.startsWith(prefix)) return { bot: false };
+  const name = dir.slice(prefix.length).split('/')[0];
+  return name ? { bot: true, dir: name } : { bot: true };
 }
+
+/** A place passed in as a plain yes or no (a folder said only that much) or in full. */
+const placeOf = (p: boolean | BotPlace): BotPlace => (typeof p === 'boolean' ? { bot: p } : p);
 
 /* ---------------- Claude Code ---------------- */
 
@@ -84,7 +101,7 @@ export function parseClaudeLine(line: string, botsRoot?: string): UsageRecord | 
     cacheRead: num(usage.cache_read_input_tokens),
     cacheWrite,
     cacheWrite1h: Math.min(cacheWrite, num(split?.ephemeral_1h_input_tokens)),
-    bot: inBotsRoot(rec.cwd, botsRoot),
+    ...botPlace(rec.cwd, botsRoot),
   };
   if (id || req) r.key = `claude:${id ?? ''}:${req ?? ''}`;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 ? r : null;
@@ -96,6 +113,7 @@ export function parseClaudeLine(line: string, botsRoot?: string): UsageRecord | 
 export interface CodexState {
   model: string;
   bot: boolean;
+  dir?: string;
   sawMeta: boolean;
   /** the last request's counts (an older event without totals repeated as is is a re-emission) */
   lastSig?: string;
@@ -123,7 +141,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
   if (!rec || !p) return null;
   if (rec.type === 'session_meta') {
     // only the first: a forked session copies its parent's meta after its own
-    if (!state.sawMeta) { state.sawMeta = true; state.bot = inBotsRoot(p.cwd, botsRoot); }
+    if (!state.sawMeta) { state.sawMeta = true; const at = botPlace(p.cwd, botsRoot); state.bot = at.bot; state.dir = at.dir; }
     return null;
   }
   if (rec.type === 'turn_context') {
@@ -151,6 +169,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
     cacheWrite: last.cacheWrite,
     cacheWrite1h: 0,
     bot: state.bot,
+    ...(state.dir ? { dir: state.dir } : {}),
   };
 }
 
@@ -187,7 +206,8 @@ function grokCounts(v: unknown): GrokCounts | undefined {
  * include the cached ones, as Codex's do. The cost is xAI's own (`costUsdTicks`); a model without its own gets a share
  * of what the turn's total leaves, by tokens. A turn may span several model calls (`modelCalls`).
  */
-export function parseGrokLine(line: string, bot = false): UsageRecord[] {
+export function parseGrokLine(line: string, place: boolean | BotPlace = false): UsageRecord[] {
+  const where = placeOf(place);
   let o: unknown;
   try { o = JSON.parse(line); } catch { return []; }
   const rec = obj(o);
@@ -230,7 +250,7 @@ export function parseGrokLine(line: string, bot = false): UsageRecord[] {
     if (!tokens) continue;
     const ticks = e.c.ticks ?? (left !== undefined && unticked > 0 ? (left * tokens) / unticked : undefined);
     const r: UsageRecord = {
-      ts, model: e.model, input, output: e.c.output, cacheRead: e.c.cached, cacheWrite: e.c.cacheWrite, cacheWrite1h: 0, bot,
+      ts, model: e.model, input, output: e.c.output, cacheRead: e.c.cached, cacheWrite: e.c.cacheWrite, cacheWrite1h: 0, ...where,
       requests: Math.max(1, e.c.calls),
     };
     if (prompt) r.key = `grok:${session}:${prompt}:${e.model}`;
@@ -267,7 +287,7 @@ export function parseOpenCodeMessage(source: string, botsRoot?: string, row: { i
     cacheRead: num(cache?.read),
     cacheWrite: num(cache?.write),
     cacheWrite1h: 0,
-    bot: inBotsRoot(text(obj(m.path)?.cwd) || row.cwd, botsRoot),
+    ...botPlace(text(obj(m.path)?.cwd) || row.cwd, botsRoot),
   };
   if (r.input + r.output + r.cacheRead + r.cacheWrite === 0) return null;
   const id = row.id || text(m.id);
@@ -279,7 +299,7 @@ export function parseOpenCodeMessage(source: string, botsRoot?: string, row: { i
 /* ---------------- Pi ---------------- */
 
 /** What a Pi session file carries from line to line. */
-export interface PiState { sessionId: string; bot: boolean }
+export interface PiState { sessionId: string; bot: boolean; dir?: string }
 export const piState = (): PiState => ({ sessionId: '', bot: false });
 
 /** Pi's usage that belongs to no model (tool results, compactions, branch summaries) */
@@ -298,7 +318,9 @@ export function parsePiLine(line: string, state: PiState, botsRoot?: string): Us
   if (!e) return null;
   if (e.type === 'session') {
     if (typeof e.id === 'string') state.sessionId = e.id;
-    state.bot = inBotsRoot(e.cwd, botsRoot);
+    const at = botPlace(e.cwd, botsRoot);
+    state.bot = at.bot;
+    state.dir = at.dir;
     return null;
   }
   if (typeof e.id !== 'string' || !e.id || typeof e.timestamp !== 'string') return null;
@@ -327,6 +349,7 @@ export function parsePiLine(line: string, state: PiState, botsRoot?: string): Us
     cacheWrite: num(usage.cacheWrite),
     cacheWrite1h: 0,
     bot: state.bot,
+    ...(state.dir ? { dir: state.dir } : {}),
   };
   if (typeof cost === 'number' && Number.isFinite(cost) && cost > 0) r.costUsd = cost;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 || r.costUsd ? r : null;
@@ -340,7 +363,7 @@ export function parsePiLine(line: string, state: PiState, botsRoot?: string): Us
  * null. They are Gemini's usage metadata as is: `input` (the prompt) includes `cached`, `thoughts` are billed as output
  * and `tool` (tool-use prompt) as input. Message ids are random UUIDs, so a copied message counts once.
  */
-export function parseGeminiMessage(v: unknown, bot = false): UsageRecord | null {
+export function parseGeminiMessage(v: unknown, place: boolean | BotPlace = false): UsageRecord | null {
   const m = obj(v);
   if (!m || m.type !== 'gemini') return null;
   const t = obj(m.tokens);
@@ -355,24 +378,24 @@ export function parseGeminiMessage(v: unknown, bot = false): UsageRecord | null 
     cacheRead: cached,
     cacheWrite: 0,
     cacheWrite1h: 0,
-    bot,
+    ...placeOf(place),
   };
   if (typeof m.id === 'string' && m.id) r.key = `gemini:${m.id}`;
   return r.input + r.output + r.cacheRead > 0 ? r : null;
 }
 
 /** a Gemini CLI `.jsonl` chat line (patches, rewinds and metadata lines are never usage) */
-export function parseGeminiLine(line: string, bot = false): UsageRecord | null {
-  try { return parseGeminiMessage(JSON.parse(line), bot); } catch { return null; }
+export function parseGeminiLine(line: string, place: boolean | BotPlace = false): UsageRecord | null {
+  try { return parseGeminiMessage(JSON.parse(line), place); } catch { return null; }
 }
 
 /** a whole Gemini CLI `.json` chat file */
-export function parseGeminiFile(text: string, bot = false): UsageRecord[] {
+export function parseGeminiFile(text: string, place: boolean | BotPlace = false): UsageRecord[] {
   let o: unknown;
   try { o = JSON.parse(text); } catch { return []; }
   const messages = obj(o)?.messages;
   if (!Array.isArray(messages)) return [];
-  return messages.map((m) => parseGeminiMessage(m, bot)).filter((r): r is UsageRecord => !!r);
+  return messages.map((m) => parseGeminiMessage(m, place)).filter((r): r is UsageRecord => !!r);
 }
 
 /* ---------------- GitHub Copilot ---------------- */
@@ -412,7 +435,7 @@ export function parseCopilotRow(row: CopilotUsageRow, botsRoot?: string): UsageR
   }
   const r: UsageRecord = {
     ts, model: row.model, input, output: num(row.output_tokens), cacheRead, cacheWrite, cacheWrite1h: 0,
-    bot: inBotsRoot(row.cwd, botsRoot),
+    ...botPlace(row.cwd, botsRoot),
   };
   if (typeof row.id === 'string' || typeof row.id === 'number') r.key = `copilot:${row.id}`;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 ? r : null;
@@ -599,6 +622,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
   const series: UsageBucket[] = starts.map((start) => ({ start, tokens: 0, costUsd: 0 }));
   const totals = zero();
   const byBots = { tokens: 0, costUsd: 0 };
+  const perBot = new Map<string, { dir: string; tokens: number; costUsd: number; series: number[] }>();
   const models = new Map<string, UsageModelRow>();
   const agentRows: UsageAgentRow[] = [];
   const seen = new Set<string>();
@@ -630,6 +654,11 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       while (i > 0 && starts[i]! > r.ts) i--;
       const b = series[i]!;
       b.tokens += tokens; b.costUsd += cost;
+      if (r.bot && r.dir) {
+        let row = perBot.get(r.dir);
+        if (!row) perBot.set(r.dir, (row = { dir: r.dir, tokens: 0, costUsd: 0, series: starts.map(() => 0) }));
+        row.tokens += tokens; row.costUsd += cost; row.series[i]! += tokens;
+      }
     }
     if (row.requests) agentRows.push(row);
   }
@@ -639,6 +668,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
     series,
     models: [...models.values()].sort(byCost),
     agents: agentRows.sort(byCost),
+    bots: [...perBot.values()].sort((x, y) => y.tokens - x.tokens),
     sources: agents.map((a) => ({ id: a.id, name: a.name })),
     pricesAsOf: PRICES_AS_OF,
   };

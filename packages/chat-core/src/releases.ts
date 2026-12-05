@@ -19,8 +19,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
         id: 'home',
         icon: 'home',
         title: 'Home: your day at a glance',
-        summary: 'Today is now Home: what needs you first, then what each bot is doing, your usage and what got done.',
-        description: 'Today is now Home, with a house icon. What needs you comes first: answer questions, allow or reject, try a failed message again and reply to a bot right on the page, then mark things done. Beside it, each bot shows what it is doing and for how long, your plan limits and today\'s usage by model, the routines due next, what got done today and whether your computer is awake. Click a number at the top to jump to what it counts.',
+        summary: 'Today is now Home: your usage as charts, plan limits as rings, and every bot and what needs you below.',
+        description: 'Today is now Home, with a house icon. Tiles at the top show your tokens, estimated cost, what got done and what needs you, for today, 7 days or 30 days. A chart shows tokens per hour or day and which models used them, rings show what is left of each plan limit and of your cloud computer\'s included Claude, and every bot has a card with what it is doing and its own token use. Answer questions, allow or reject and try a failed message again right on the page, and see the routines due in the next day on a timeline. Click any of it to open it.',
       },
       {
         id: 'computer-rail',

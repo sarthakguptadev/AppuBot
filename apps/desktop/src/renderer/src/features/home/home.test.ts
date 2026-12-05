@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bot, Message, Routine, Thread } from '@appubot/protocol';
-import type { FeedItem } from '../today/todayFeed';
-import { botsNow, comingUp, elapsedText, glance, greetingKey, turnState } from './home';
+import { botDir, botUsage, botsNow, comingUp, greetingKey, timelineMarks, turnState } from './home';
 
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;
@@ -61,22 +60,6 @@ describe('Home: bots now', () => {
   });
 });
 
-describe('Home: the day at a glance', () => {
-  const item = (feed: FeedItem['feed'], reason: FeedItem['reason'], routine?: string) => ({ feed, reason, ...(routine ? { routine } : {}) });
-  it('counts only what the page shows', () => {
-    const g = glance({
-      bots: [{ state: 'working' }, { state: 'thinking' }, { state: 'replying' }, { state: 'waiting' }, { state: 'idle' }],
-      feed: [
-        item('needs', 'error'), item('needs', 'question'), item('replies', 'unread'),
-        item('info', 'finished', 'Morning brief'), item('done', 'finished'), item('done', 'finished', 'Inbox sweep'),
-        // a failure marked done sits in Done today, not among the failed cards
-        item('done', 'error'),
-      ],
-    });
-    expect(g).toEqual({ running: 3, done: 3, failed: 1, routines: 2 });
-  });
-});
-
 describe('Home: coming up', () => {
   const r = (id: string, nextRunAt: number | undefined, enabled = true) => ({ id, enabled, nextRunAt }) as Pick<Routine, 'enabled' | 'nextRunAt'> & { id: string };
   it('lists the routines due next, soonest first, leaving out paused ones and ones long past', () => {
@@ -88,13 +71,32 @@ describe('Home: coming up', () => {
   });
 });
 
-describe('Home: words', () => {
-  it('says how long a bot has been at it', () => {
-    expect(elapsedText(NOW - 45_000, NOW)).toBe('45s');
-    expect(elapsedText(NOW - 12 * MIN, NOW)).toBe('12m');
-    expect(elapsedText(NOW - 65 * MIN, NOW)).toBe('1h 5m');
-    expect(elapsedText(NOW + 5000, NOW)).toBe('0s');
+describe('Home: each bot’s usage', () => {
+  it('names a bot’s folder from its workspace, whatever the slashes', () => {
+    expect(botDir('/Users/me/AppuBot/rivet')).toBe('rivet');
+    expect(botDir('/Users/me/AppuBot/rivet/')).toBe('rivet');
+    expect(botDir('C:\\Users\\me\\AppuBot\\pixel')).toBe('pixel');
   });
+  it('gives each bot its part of the summary by folder, leaving out bots with none', () => {
+    const bots = [{ id: 'b1', workspace: '/u/AppuBot/rivet' }, { id: 'b2', workspace: 'C:\\u\\AppuBot\\Pixel' }, { id: 'b3', workspace: '/u/AppuBot/quiet' }];
+    const rows = [{ dir: 'rivet', tokens: 1500, costUsd: 0.2, series: [500, 1000] }, { dir: 'pixel', tokens: 900, costUsd: 0.1, series: [900, 0] }, { dir: 'quiet', tokens: 0, costUsd: 0, series: [0, 0] }, { dir: 'gone', tokens: 50, costUsd: 0, series: [50, 0] }];
+    const use = botUsage(bots, rows);
+    expect(use.get('b1')).toEqual({ tokens: 1500, costUsd: 0.2, series: [500, 1000] });
+    expect(use.get('b2')?.tokens).toBe(900);
+    expect(use.has('b3')).toBe(false);
+    expect(botUsage(bots, undefined).size).toBe(0);
+  });
+});
+
+describe('Home: the timeline', () => {
+  const r = (id: string, inMin: number) => ({ id, nextRunAt: NOW + inMin * MIN });
+  it('places the next day’s routines along it, a row up where two would touch, and leaves later ones off', () => {
+    const marks = timelineMarks([r('a', 30), r('b', 40), r('c', 12 * 60), r('d', 30 * 60)], NOW, 24 * 60 * MIN, 0.06);
+    expect(marks.map((m) => [m.r.id, Math.round(m.at * 100), m.lane])).toEqual([['a', 2, 0], ['b', 3, 1], ['c', 50, 0]]);
+  });
+});
+
+describe('Home: words', () => {
   it('greets by the hour', () => {
     expect([5, 11, 12, 17, 18, 23, 2].map(greetingKey)).toEqual(['home.morning', 'home.morning', 'home.afternoon', 'home.afternoon', 'home.evening', 'home.evening', 'home.evening']);
   });

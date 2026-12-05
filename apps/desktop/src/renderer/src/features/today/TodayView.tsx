@@ -61,7 +61,7 @@ interface Held { item: FeedItem; sent: string }
 const CARD_GROUPS = FEED_GROUPS.filter((g) => g !== 'done');
 
 /** The day's cards (all but Done), each handled in place, with the keyboard moving between them. */
-export function TodayFeed() {
+export function TodayFeed({ groups = CARD_GROUPS }: { groups?: readonly FeedGroup[] } = {}) {
   const t = useT();
   const live = useTodayFeed();
   const convo = useStore((s) => s.convo);
@@ -83,7 +83,7 @@ export function TodayFeed() {
   const items = useMemo(() => {
     const out = live.map((x) => (held[x.threadId] ? held[x.threadId]!.item : x));
     for (const h of Object.values(held)) if (!live.some((x) => x.threadId === h.item.threadId)) out.push(h.item);
-    return out.filter((x) => x.feed !== 'done').sort((a, b) => FEED_GROUPS.indexOf(a.feed) - FEED_GROUPS.indexOf(b.feed) || b.at - a.at);
+    return out.filter((x) => x.feed !== 'done' && groups.includes(x.feed)).sort((a, b) => FEED_GROUPS.indexOf(a.feed) - FEED_GROUPS.indexOf(b.feed) || b.at - a.at);
   }, [live, held]);
 
   // a card shows its chat's words in full: their messages come in once
@@ -121,7 +121,7 @@ export function TodayFeed() {
   return (
     <div ref={list} onKeyDown={onKeyDown}>
       <LayoutGroup>
-        {CARD_GROUPS.map((g) => {
+        {groups.map((g) => {
           const rows = items.filter((x) => x.feed === g);
           return rows.length ? (
             <motion.section key={g} layout="position" aria-label={t(GROUP_KEY[g])} className="today-group">

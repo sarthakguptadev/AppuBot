@@ -21,8 +21,8 @@ import type { Provider, UsageRange, UsageScope, UsageSummary } from '@appubot/pr
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 import {
-  KEEP_MS, MODEL_PRICES, codexState, inBotsRoot, parseClaudeLine, parseCodexLine, parseGeminiFile, parseGeminiLine, parseGrokLine, parsePiLine, piState, summarize,
-  type CodexState, type PiState, type UsageRecord,
+  KEEP_MS, MODEL_PRICES, botPlace, codexState, parseClaudeLine, parseCodexLine, parseGeminiFile, parseGeminiLine, parseGrokLine, parsePiLine, piState, summarize,
+  type BotPlace, type CodexState, type PiState, type UsageRecord,
 } from './usageLogs';
 import { loadSqlite, openCodeDatabases, readCopilotDb, readOpenCodeDb, readOpenCodeLegacy } from './usageSqlite';
 import { t } from '../i18n';
@@ -244,18 +244,18 @@ export class UsageService {
   private async scanLogs(s: Source, kind: LogKind, keepFrom: number): Promise<string[]> {
     const botsRoot = this.ctx.paths.botsRoot;
     // Grok's and Gemini CLI's lines don't say where they ran: their folders do
-    const botDirs = new Map<string, boolean>();
-    const fileBot = async (path: string): Promise<boolean> => {
+    const botDirs = new Map<string, BotPlace>();
+    const fileBot = async (path: string): Promise<BotPlace> => {
       if (kind === 'grok') {
         // sessions/<url-encoded cwd>/<session>/updates.jsonl
-        try { return inBotsRoot(decodeURIComponent(basename(dirname(dirname(path)))), botsRoot); } catch { return false; }
+        try { return botPlace(decodeURIComponent(basename(dirname(dirname(path)))), botsRoot); } catch { return { bot: false }; }
       }
-      if (kind !== 'gemini') return false;
+      if (kind !== 'gemini') return { bot: false };
       // tmp/<project>/chats/…: the project's folder is in tmp/<project>/.project_root
       const project = join(s.dir, path.slice(s.dir.length + 1).split(sep)[0] ?? '');
       let bot = botDirs.get(project);
       if (bot === undefined) {
-        try { bot = inBotsRoot((await readFile(join(project, '.project_root'), 'utf8')).trim(), botsRoot); } catch { bot = false; }
+        try { bot = botPlace((await readFile(join(project, '.project_root'), 'utf8')).trim(), botsRoot); } catch { bot = { bot: false }; }
         botDirs.set(project, bot);
       }
       return bot;
