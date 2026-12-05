@@ -224,6 +224,7 @@ export default {
   'voice.view.downloading': '正在下载语音模型 · {percent}',
   'voice.view.downloadingLabel': '正在下载语音模型',
   'voice.view.retry': '重试',
+  'voice.view.useDevice': '在此设备上使用',
   'voice.mute': '静音',
   'voice.unmute': '取消静音',
   'voice.view.end': '退出语音模式',

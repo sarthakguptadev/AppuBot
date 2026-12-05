@@ -17,7 +17,7 @@
 // it being sent, before the reply makes a sound, continues it (the bot's turn is cancelled and both parts go as one).
 import { create } from 'zustand';
 import type { Message, SpeechLanguage } from '@appubot/protocol';
-import { findVoiceModel } from '@appubot/protocol';
+import { callWithOf, findVoiceModel, type CallWith } from '@appubot/protocol';
 import { loadConversation, sentShown, showSending, unsentShown } from '../../lib/actions';
 import { activeComputer, errorMessage, localGateway, rpc, upload } from '../../lib/gateway';
 import { native } from '../../lib/native';
@@ -66,9 +66,11 @@ export interface VoiceConversationState {
   live: boolean;
   /** why a live call didn't start and this computer's own speech took over, shown until the first words */
   fallback: string | null;
+  /** a live call alone was asked for (Settings › Voice) and can't be had: `error` says why, and the call waits on Retry or this computer's own speech */
+  refused: boolean;
 }
 
-const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, live: false, fallback: null };
+const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, live: false, fallback: null, refused: false };
 export const useVoiceState = create<VoiceConversationState>(() => IDLE);
 const set = (patch: Partial<VoiceConversationState>) => useVoiceState.setState(patch);
 
@@ -805,8 +807,11 @@ async function hearRecording(blob: Blob): Promise<Heard> {
 let session: Session | LiveSession | null = null;
 let unwatch: (() => void) | null = null;
 
-/** a live call is tried first: switched on in Settings › Voice, and this window can carry one */
-const liveWanted = (): boolean => getState().settings?.voice.live !== false && typeof RTCPeerConnection !== 'undefined';
+/** how this call talks: Settings › Voice's choice (`callWithOf`), on this computer's own speech where the window can't carry a live call */
+export function callMode(): CallWith {
+  const pick = callWithOf(getState().settings?.voice);
+  return typeof RTCPeerConnection === 'undefined' ? 'device' : pick;
+}
 
 /** Voice mode for a bot's chat (`threadId` null: its first message makes the thread). */
 export function startVoice(botId: string, threadId: string | null): void {
@@ -816,7 +821,7 @@ export function startVoice(botId: string, threadId: string | null): void {
   useVoiceState.setState(IDLE);
   setState({ voiceMode: { botId, threadId } });
   watch();
-  if (liveWanted()) {
+  if (callMode() !== 'device') {
     const live = new LiveSession(botId, threadId);
     session = live;
     void startLive(live);
@@ -826,14 +831,20 @@ export function startVoice(botId: string, threadId: string | null): void {
   void session.start();
 }
 
-/** Connects a live call; where it can't be had, voice mode goes on with this computer's own speech. */
+/**
+ * Connects a live call. Where it can't be had: on Automatic, voice mode goes on with this computer's own speech (and
+ * says why); on Live call, it stops and says why, offering this computer's speech for this call (`callOnDevice`).
+ */
 async function startLive(live: LiveSession): Promise<void> {
+  if (useVoiceState.getState().refused) set({ refused: false });
   try {
     await live.start();
   } catch (e) {
     if (session !== live || !live.alive) return;
     if (!(e instanceof LiveUnavailable)) { useVoiceState.setState({ phase: 'error', error: errorMessage(e) }); return; }
-    voiceLog('live call unavailable', { why: e.message });
+    const only = callMode() === 'live';
+    voiceLog('live call unavailable', { why: e.message, only });
+    if (only) { set({ phase: 'error', error: e.message, refused: true, level: 0 }); return; }
     live.end();
     const local = new Session(live.botId, live.threadId);
     session = local;
@@ -846,6 +857,17 @@ async function startLive(live: LiveSession): Promise<void> {
     }
     void local.start();
   }
+}
+
+/** A live call that can't be had (Live call in Settings › Voice): this call goes on with this computer's own speech. */
+export function callOnDevice(): void {
+  if (!(session instanceof LiveSession)) return;
+  const live = session;
+  voiceLog('live call refused: on this computer for this call');
+  live.end();
+  session = new Session(live.botId, live.threadId);
+  useVoiceState.setState(IDLE);
+  void session.start();
 }
 
 export function endVoice(): void {
@@ -896,5 +918,5 @@ function watch(): void {
 /** Voice mode's state and controls, for the panel. */
 export function useVoiceConversation() {
   const state = useVoiceState();
-  return { ...state, start: startVoice, end: endVoice, interrupt: interruptVoice, setMuted: setVoiceMuted, retry: retryVoice };
+  return { ...state, start: startVoice, end: endVoice, interrupt: interruptVoice, setMuted: setVoiceMuted, retry: retryVoice, onDevice: callOnDevice };
 }

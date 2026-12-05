@@ -224,6 +224,7 @@ export default {
   'voice.view.downloading': '음성 모델 다운로드 중 · {percent}',
   'voice.view.downloadingLabel': '음성 모델 다운로드 중',
   'voice.view.retry': '다시 시도',
+  'voice.view.useDevice': '이 기기에서 사용',
   'voice.mute': '음소거',
   'voice.unmute': '음소거 해제',
   'voice.view.end': '음성 모드 종료',

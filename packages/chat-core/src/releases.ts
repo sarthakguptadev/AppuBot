@@ -46,6 +46,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'No more stray source marks in replies',
         description: 'Bots that search the web no longer leave marks like “citeturn0search0” in their replies, previews, notifications, copied text or messages on Telegram, Slack, Discord and WhatsApp. Chats you already have are cleaned too. A quote above the message box is a plain grey card.',
       },
+      {
+        id: 'voice-call-choice',
+        title: 'Choose how voice calls talk',
+        description: 'Settings › Voice now asks how calls talk: Automatic (a live call when it can, else on this device, as before), Live call (realtime voice through Codex, which needs a paid ChatGPT plan) or On this device (private, works offline, slower). Each shows whether it is ready, and the on-device voice can be downloaded right there. If you pick Live call and it can\'t start, the call says why and offers to go on with this device instead.',
+      },
     ],
   },
   {

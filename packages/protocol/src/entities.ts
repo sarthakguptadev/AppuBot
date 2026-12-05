@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ProviderOptionSelection } from './model/contracts';
-import { BotVoiceSchema, CloudVoiceId, DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, HearWith, ReadWith, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
+import { BotVoiceSchema, CallWith, CloudVoiceId, DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, HearWith, ReadWith, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 
 /**
  * The wire protocol this build speaks, and the oldest peer it still speaks to. Bump PROTOCOL_VERSION for any wire change
@@ -1308,6 +1308,8 @@ export const SettingsSchema = z.object({
    * voice note too (`telegramVoiceReplies`; the text always goes). Absent `ttsModel`: Supertonic, from before.
    * `live` (absent: on): voice mode talks in real time through the Codex CLI's own sign-in where it can (`liveCall.*`), else on this
    * computer as above; `liveVoice` is the voice it speaks in (one of `LiveCallStatus.voices`; unsent: Codex's own).
+   * `callWith` (absent: from `live`, `callWithOf`) picks between the two in Settings › Voice; `live` is written with it
+   * (off for `device`), so a computer from before reads the same choice where it can.
    * `hearWith` / `readWith` (absent: `device`): a speech service hears you or reads replies instead, with the person's
    * own key in the Vault (`CLOUD_VOICE_KEY_ENV`); `cloudVoice` is the service's voice it reads in (its first unsent).
    */
@@ -1318,6 +1320,7 @@ export const SettingsSchema = z.object({
     voice: SpeechVoice.default('F1'),
     telegramVoiceReplies: z.boolean().default(true),
     live: z.boolean().optional(),
+    callWith: CallWith.optional().catch(undefined),
     liveVoice: LiveVoice.optional(),
     hearWith: HearWith.optional(),
     readWith: ReadWith.optional(),

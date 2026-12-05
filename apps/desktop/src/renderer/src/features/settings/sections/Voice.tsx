@@ -1,11 +1,12 @@
-// Settings › Voice, for people: live calls through Codex (on or off, whether they can be had, their voice); who hears
+// Settings › Voice, for people: how calls talk (Automatic, a live call through Codex, or on this device, with whether
+// each can be had and the live call's voice); who hears
 // you, this computer or a speech service with your own key (typed in here, kept in the Vault), and on this computer the
 // model (picked from "All speech models", which downloads it) and the language it expects where it takes one; who reads
 // replies, likewise, with its voice (with a sample); Telegram voice replies, and a folded Storage list of what's downloaded.
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
-  ASR_LEADERBOARD, CLOUD_HEARERS, CLOUD_READERS, CLOUD_VOICE_NAMES, findVoiceModel, isCloudHearer, isCloudReader, voiceFor,
-  type CloudReader, type CloudVoiceProvider, type HearWith, type LiveCallStatus, type ReadWith, type Settings, type VoiceModelId, type VoiceModelStatus,
+  ASR_LEADERBOARD, CLOUD_HEARERS, CLOUD_READERS, CLOUD_VOICE_NAMES, callWithOf, findVoiceModel, isCloudHearer, isCloudReader, voiceFor,
+  type CloudReader, type CloudVoiceProvider, type HearWith, type LiveCallStatus, type ReadWith, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus,
 } from '@appubot/protocol';
 import { intlLocale, languageChoices, othersLabel, pickVoiceModel, pickedModel, shownLanguage, voiceModelFacts, voiceModelRows, voiceModelSize, type VoiceKind, type VoiceModelRow } from '@appubot/chat-core';
 import { Badge, Button, Icon, Input, Menu, Select, Spinner, Switch, cn, type MenuItem } from '../../../components/ui';
@@ -16,16 +17,16 @@ import { native } from '../../../lib/native';
 import { machineParams, t, thisMachineName, useT } from '../../../lib/i18n';
 import { Trans } from '../../../lib/Trans';
 import { pushToast, selectSelectedBot, setState, useStore } from '../../../lib/store';
-import { percent } from '../../voice/models';
+import { neededModels, percent, readiness } from '../../voice/models';
 import { readingLanguage, speaker, useReading } from '../../voice/speech';
 import { removeCloudKey, saveCloudKey, useCloudKeys, useCloudVoices } from '../../voice/cloudVoices';
 import { VoiceWithMark } from '../../voice/voiceServiceLogos';
 import { FIELD_TRIGGER } from '../../providers/ModelPicker';
-import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, HEAR_WITH_TITLE, LIVE_CALLS_TITLE, READ_WITH_TITLE, LIVE_VOICE_TITLE, SPEECH_MODEL_TITLE, SPEECH_VOICE_TITLE, TELEGRAM_VOICE_TITLE, VOICE_MODEL_TITLE, VOICE_STORAGE_TITLE, WHICH_LANGUAGE_TITLE } from '../nav';
+import { ALL_SPEECH_MODELS_TITLE, ALL_VOICE_MODELS_TITLE, HEAR_WITH_TITLE, CALLS_TITLE, LIVE_CALL_TITLE, ON_DEVICE_TITLE, READ_WITH_TITLE, LIVE_VOICE_TITLE, SPEECH_MODEL_TITLE, SPEECH_VOICE_TITLE, TELEGRAM_VOICE_TITLE, VOICE_MODEL_TITLE, VOICE_STORAGE_TITLE, WHICH_LANGUAGE_TITLE } from '../nav';
 import { storedLabel, storedModels } from '../voiceChoices';
 import {
   SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsCard, SettingsEmptyState,
-  SettingsGroup, updateSettings,
+  SettingsGroup, SettingsSegmented, updateSettings,
 } from './shared';
 
 type VoiceSettings = Settings['voice'];
@@ -39,8 +40,27 @@ function updateVoice(current: VoiceSettings, patch: Partial<VoiceSettings>): voi
 /** a voice's name as Codex lists it, for people: `marin` → Marin */
 const voiceName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
-/** Live calls: voice mode in real time through Codex on this computer, and the voice it speaks in. Shown where the computer has them. */
-function LiveCalls({ v }: { v: VoiceSettings }) {
+/** the person's own models voice mode needs here, and how far they are */
+function onDeviceState(status: VoiceStatus, v: VoiceSettings) {
+  const models = neededModels(status, { voice: v });
+  const ready = readiness(status, { voice: v });
+  return { models, ready, bytes: models.reduce((n, m) => n + m.bytes, 0), missing: models.filter((m) => m.phase === 'missing' || m.phase === 'error') };
+}
+
+const READY = 'inline-flex items-center gap-1.5 text-ui font-medium text-accent-strong';
+
+/** "Ready", like a model's "In use" */
+function ReadyMark() {
+  const t = useT();
+  return <span className={READY}><span className="size-1.5 rounded-full bg-current" />{t('prefs.voice.ready')}</span>;
+}
+
+/**
+ * How voice mode talks: Automatic (a live call where one can be had, else this computer), Live call, or On this
+ * device; then the state of each the choice uses. Shown where the computer has live calls.
+ */
+function Calls({ v, status: voice }: { v: VoiceSettings; status: VoiceStatus }) {
+  const t = useT();
   const [status, setStatus] = useState<LiveCallStatus | null | 'none'>(null);
   const [looking, setLooking] = useState(false);
   const look = (refresh: boolean) => {
@@ -49,23 +69,37 @@ function LiveCalls({ v }: { v: VoiceSettings }) {
   };
   useEffect(() => { look(false); }, []);
   if (status === 'none') return null;
-  const off = !!status && !status.available;
+  const choice = callWithOf(v);
+  const live = choice !== 'device';
+  const device = choice !== 'live';
+  const here = onDeviceState(voice, v);
+  const downloading = here.ready.state === 'downloading' ? here.ready.progress : null;
+  const failed = here.models.find((m) => m.phase === 'error');
   return (
     <SettingsGroup>
-      <SettingRow
-        title={LIVE_CALLS_TITLE}
-        description={v.live !== false && off ? (
-          <span className="flex flex-wrap items-center gap-x-2 text-danger">
-            <span className="min-w-0">{status.reason}</span>
-            <button type="button" disabled={looking} className="shrink-0 font-medium text-fg underline-offset-2 hover:underline disabled:opacity-50" onClick={() => look(true)}>
-              {t('prefs.voice.live.checkAgain')}
-            </button>
-          </span>
-        ) : undefined}
-      >
-        <Switch label={LIVE_CALLS_TITLE} checked={v.live !== false} onChange={(live) => updateVoice(v, { live })} />
+      <SettingRow title={CALLS_TITLE}>
+        <SettingsSegmented
+          label={CALLS_TITLE}
+          options={[
+            { value: 'auto' as const, label: t('prefs.voice.call.auto') },
+            { value: 'live' as const, label: LIVE_CALL_TITLE },
+            { value: 'device' as const, label: ON_DEVICE_TITLE },
+          ]}
+          value={choice}
+          onChange={(callWith) => updateVoice(v, { callWith, live: callWith !== 'device' })}
+        />
       </SettingRow>
-      {v.live !== false && status && status.available && status.voices.length ? (
+      {live ? (
+        <SettingRow
+          title={LIVE_CALL_TITLE}
+          description={status && !status.available ? <span className="text-danger">{status.reason}</span> : t('prefs.voice.live.about')}
+        >
+          {!status ? <span role="status" aria-busy="true" aria-label={t('ui.loading')} className="ab-skeleton ab-pill squircle h-5 w-16 rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]" />
+            : status.available ? <ReadyMark />
+              : <Button size="sm" variant="secondary" disabled={looking} onClick={() => look(true)}>{t('prefs.voice.live.checkAgain')}</Button>}
+        </SettingRow>
+      ) : null}
+      {live && status && status.available && status.voices.length ? (
         <SettingRow title={LIVE_VOICE_TITLE}>
           <Select aria-label={LIVE_VOICE_TITLE} fit value={v.liveVoice ?? ''} onChange={(e) => updateVoice(v, { liveVoice: e.target.value })}>
             <option value="">{t('prefs.voice.liveVoice.default')}</option>
@@ -73,7 +107,37 @@ function LiveCalls({ v }: { v: VoiceSettings }) {
           </Select>
         </SettingRow>
       ) : null}
+      {device ? (
+        <SettingRow
+          title={ON_DEVICE_TITLE}
+          description={downloading !== null ? <DownloadProgress progress={downloading} models={here.models} />
+            : failed ? <DownloadLine m={failed} />
+              : t('prefs.voice.onDevice.about')}
+        >
+          {downloading !== null ? <span className="text-ui text-muted tabular-nums">{percent(downloading)}</span>
+            : here.ready.state === 'ready' ? <>{here.bytes ? <span className="text-ui text-muted tabular-nums">{voiceModelSize(here.bytes)}</span> : null}<ReadyMark /></>
+              : here.missing.length && !failed ? (
+                <Button size="sm" variant="secondary" icon={Download} onClick={() => { for (const m of here.missing) void download(m.id); }}>
+                  {t('prefs.voice.onDevice.download', { size: voiceModelSize(here.missing.reduce((n, m) => n + m.bytes, 0)) })}
+                </Button>
+              ) : null}
+        </SettingRow>
+      ) : null}
     </SettingsGroup>
+  );
+}
+
+/** the on-device models' download together: one bar and Cancel */
+function DownloadProgress({ progress, models }: { progress: number; models: VoiceModelStatus[] }) {
+  const t = useT();
+  const cancel = () => { for (const m of models) if (m.phase === 'downloading') void act('voice.models.cancel', m.id, t('prefs.voice.cancelFailed')); };
+  return (
+    <span className="mt-1.5 flex items-center gap-2 text-note">
+      <span className="h-1 w-full max-w-40 overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-label={t('prefs.voice.downloadAria')} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <span className="block h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: percent(progress) }} />
+      </span>
+      <button type="button" className="shrink-0 text-muted underline-offset-2 hover:text-fg hover:underline" onClick={cancel}>{t('common.cancel')}</button>
+    </span>
   );
 }
 
@@ -440,7 +504,7 @@ export function VoiceSection() {
 
   return (
     <div className="space-y-6">
-      {speaksOnly ? null : <LiveCalls v={v} />}
+      {speaksOnly ? null : <Calls v={v} status={status} />}
       <SettingsGroup title={t('prefs.voice.speech')}>
         {speaksOnly ? null : <WithRow kind="hear" v={v} />}
         {hearsHere ? <SettingRow

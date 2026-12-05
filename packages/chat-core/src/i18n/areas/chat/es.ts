@@ -228,6 +228,7 @@ export default {
   'voice.view.downloading': 'Descargando modelos de voz · {percent}',
   'voice.view.downloadingLabel': 'Descargando modelos de voz',
   'voice.view.retry': 'Reintentar',
+  'voice.view.useDevice': 'Usar en este dispositivo',
   'voice.mute': 'Silenciar',
   'voice.unmute': 'Activar micrófono',
   'voice.view.end': 'Salir del modo voz',

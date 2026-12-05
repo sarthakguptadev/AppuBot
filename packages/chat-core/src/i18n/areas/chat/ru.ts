@@ -236,6 +236,7 @@ export default {
   'voice.view.downloading': 'Скачиваются голосовые модели · {percent}',
   'voice.view.downloadingLabel': 'Скачиваются голосовые модели',
   'voice.view.retry': 'Повторить',
+  'voice.view.useDevice': 'Использовать на этом устройстве',
   'voice.mute': 'Выключить микрофон',
   'voice.unmute': 'Включить микрофон',
   'voice.view.end': 'Выйти из голосового режима',

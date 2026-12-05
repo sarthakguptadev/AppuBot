@@ -236,6 +236,7 @@ export default {
   'voice.view.downloading': 'Завантажуються голосові моделі · {percent}',
   'voice.view.downloadingLabel': 'Завантажуються голосові моделі',
   'voice.view.retry': 'Повторити',
+  'voice.view.useDevice': 'Використати на цьому пристрої',
   'voice.mute': 'Вимкнути мікрофон',
   'voice.unmute': 'Увімкнути мікрофон',
   'voice.view.end': 'Вийти з голосового режиму',

@@ -224,6 +224,7 @@ export default {
   'voice.view.downloading': 'Mengunduh model suara · {percent}',
   'voice.view.downloadingLabel': 'Mengunduh model suara',
   'voice.view.retry': 'Coba lagi',
+  'voice.view.useDevice': 'Gunakan di perangkat ini',
   'voice.mute': 'Bisukan',
   'voice.unmute': 'Bunyikan',
   'voice.view.end': 'Keluar dari mode suara',

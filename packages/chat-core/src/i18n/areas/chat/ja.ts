@@ -224,6 +224,7 @@ export default {
   'voice.view.downloading': '音声モデルをダウンロード中 · {percent}',
   'voice.view.downloadingLabel': '音声モデルをダウンロード中',
   'voice.view.retry': '再試行',
+  'voice.view.useDevice': 'このデバイスで続ける',
   'voice.mute': 'ミュート',
   'voice.unmute': 'ミュート解除',
   'voice.view.end': '音声モードを終了',

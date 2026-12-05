@@ -228,6 +228,7 @@ export default {
   'voice.view.downloading': 'ভয়েস মডেল ডাউনলোড হচ্ছে · {percent}',
   'voice.view.downloadingLabel': 'ভয়েস মডেল ডাউনলোড হচ্ছে',
   'voice.view.retry': 'আবার চেষ্টা করুন',
+  'voice.view.useDevice': 'এই ডিভাইসে চালান',
   'voice.mute': 'মিউট করুন',
   'voice.unmute': 'আনমিউট করুন',
   'voice.view.end': 'ভয়েস মোড থেকে বেরোন',

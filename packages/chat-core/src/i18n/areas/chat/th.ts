@@ -224,6 +224,7 @@ export default {
   'voice.view.downloading': 'กำลังดาวน์โหลดโมเดลเสียง · {percent}',
   'voice.view.downloadingLabel': 'กำลังดาวน์โหลดโมเดลเสียง',
   'voice.view.retry': 'ลองอีกครั้ง',
+  'voice.view.useDevice': 'ใช้บนอุปกรณ์นี้',
   'voice.mute': 'ปิดเสียง',
   'voice.unmute': 'เปิดเสียง',
   'voice.view.end': 'ออกจากโหมดเสียง',

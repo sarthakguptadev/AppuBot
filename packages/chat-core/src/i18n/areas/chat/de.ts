@@ -228,6 +228,7 @@ export default {
   'voice.view.downloading': 'Sprachmodelle werden geladen · {percent}',
   'voice.view.downloadingLabel': 'Sprachmodelle werden geladen',
   'voice.view.retry': 'Erneut versuchen',
+  'voice.view.useDevice': 'Auf diesem Gerät nutzen',
   'voice.mute': 'Stumm',
   'voice.unmute': 'Ton an',
   'voice.view.end': 'Sprachmodus beenden',

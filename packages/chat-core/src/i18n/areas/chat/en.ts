@@ -229,6 +229,7 @@ export const en = {
   'voice.view.downloading': 'Downloading voice models · {percent}',
   'voice.view.downloadingLabel': 'Downloading voice models',
   'voice.view.retry': 'Retry',
+  'voice.view.useDevice': 'Use on this device',
   'voice.mute': 'Mute',
   'voice.unmute': 'Unmute',
   'voice.view.end': 'End voice mode',

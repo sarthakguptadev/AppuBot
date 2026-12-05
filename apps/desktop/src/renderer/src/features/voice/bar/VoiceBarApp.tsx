@@ -9,7 +9,7 @@ import { native } from '../../../lib/native';
 import { chatThreadFor, setState, useStore } from '../../../lib/store';
 import { useThemeSync } from '../../../lib/theme';
 import { percent, readiness } from '../models';
-import { endVoice, startVoice, useVoiceState } from '../useVoiceConversation';
+import { callOnDevice, endVoice, startVoice, useVoiceState } from '../useVoiceConversation';
 import { CallBar } from './CallBar';
 import s from './CallBar.module.css';
 import { t, useT } from '../../../lib/i18n';
@@ -28,7 +28,11 @@ export function VoiceBarApp({ botId }: { botId: string }) {
   const status = useVoiceState((v) => v.phase);
   const voiceError = useVoiceState((v) => v.error);
   const fallback = useVoiceState((v) => v.fallback);
-  const download = useStore((st) => { const r = readiness(st.voice, st.settings); return r.state === 'downloading' ? r.progress : null; });
+  const refused = useVoiceState((v) => v.refused);
+  const live = useVoiceState((v) => v.live);
+  const models = useStore((st) => { const r = readiness(st.voice, st.settings); return r.state === 'downloading' ? r.progress : null; });
+  // a live call needs none of this computer's models
+  const download = live ? null : models;
   const [ending, setEnding] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
   const started = useRef(false);
@@ -81,19 +85,22 @@ export function VoiceBarApp({ botId }: { botId: string }) {
 
   const onEnd = useCallback(() => native().voiceBarClose(), []);
 
-  const line = needsYou
+  const line: { text: string; open: boolean; act?: () => void } | null = needsYou
     ? { text: bot ? t('voice.call.needsOk', { name: bot.name }) : t('voice.call.yourBotNeedsOk'), open: true }
     : bootError
       ? { text: t('voice.call.unreachable'), open: true }
-      : voiceError
-        ? { text: voiceError, open: status === 'error' }
-        : download !== null
-          ? { text: t('voice.call.gettingReady', { percent: percent(download) }), open: false }
-          : status === 'offline'
-            ? { text: t('common.reconnecting'), open: false }
-            : fallback
-              ? { text: fallback, open: false }
-              : null;
+      : voiceError && refused
+        // a live call alone was asked for and can't be had: why, and this computer's own speech for this call
+        ? { text: `${voiceError} · ${t('voice.view.useDevice')}`, open: true, act: callOnDevice }
+        : voiceError
+          ? { text: voiceError, open: status === 'error' }
+          : download !== null
+            ? { text: t('voice.call.gettingReady', { percent: percent(download) }), open: false }
+            : status === 'offline'
+              ? { text: t('common.reconnecting'), open: false }
+              : fallback
+                ? { text: fallback, open: false }
+                : null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -105,7 +112,7 @@ export function VoiceBarApp({ botId }: { botId: string }) {
               data-call-hit=""
               className={s.notice}
               title={line.text}
-              onClick={() => { if (line.open) native().showApp(); }}
+              onClick={() => { if (line.act) line.act(); else if (line.open) native().showApp(); }}
               disabled={!line.open}
             >
               {line.text}

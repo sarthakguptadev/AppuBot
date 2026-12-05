@@ -224,6 +224,7 @@ export default {
   'voice.view.downloading': 'Đang tải mô hình giọng nói · {percent}',
   'voice.view.downloadingLabel': 'Đang tải mô hình giọng nói',
   'voice.view.retry': 'Thử lại',
+  'voice.view.useDevice': 'Dùng trên thiết bị này',
   'voice.mute': 'Tắt tiếng',
   'voice.unmute': 'Bật tiếng',
   'voice.view.end': 'Thoát chế độ giọng nói',

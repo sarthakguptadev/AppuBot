@@ -244,6 +244,7 @@ export default {
   'voice.view.downloading': 'جارٍ تنزيل نماذج الصوت · {percent}',
   'voice.view.downloadingLabel': 'جارٍ تنزيل نماذج الصوت',
   'voice.view.retry': 'إعادة المحاولة',
+  'voice.view.useDevice': 'استخدم هذا الجهاز',
   'voice.mute': 'كتم الصوت',
   'voice.unmute': 'إلغاء الكتم',
   'voice.view.end': 'الخروج من الوضع الصوتي',

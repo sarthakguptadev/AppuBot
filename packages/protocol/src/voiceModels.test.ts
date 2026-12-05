@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SettingsSchema } from './entities';
 import {
   DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, KOKORO_VOICES, SPEECH_VOICES, VOICE_MODELS, VOICE_STT_MODEL_IDS, VOICE_TTS_MODEL_IDS,
-  sttLanguageFor, tidyVoiceSettings, voiceFor, voiceModelInfo, wrongWords,
+  callWithOf, sttLanguageFor, tidyVoiceSettings, voiceFor, voiceModelInfo, wrongWords,
 } from './voiceModels';
 
 describe('the voice model catalog', () => {
@@ -75,5 +75,30 @@ describe('settings from before voice models', () => {
     expect(SettingsSchema.parse({ voice: v }).voice).toMatchObject({ sttModel: 'parakeet-unified-en', ttsModel: 'supertonic-3', voice: 'F1' });
     // a voice the voice model hasn't got is its first
     expect(tidyVoiceSettings({ sttModel: 'whisper-turbo', ttsModel: 'kokoro-en', voice: 'F2' })).toMatchObject({ voice: 'af_heart' });
+  });
+});
+
+describe('how voice mode talks (callWith)', () => {
+  it('keeps what a computer from before did: a live call where it can, else this computer, unless live calls were off', () => {
+    expect(callWithOf(SettingsSchema.parse({}).voice)).toBe('auto');
+    expect(callWithOf(SettingsSchema.parse({ voice: { live: true } }).voice)).toBe('auto');
+    expect(callWithOf(SettingsSchema.parse({ voice: { live: false } }).voice)).toBe('device');
+    expect(callWithOf(undefined)).toBe('auto');
+  });
+
+  it('takes the choice over live', () => {
+    expect(callWithOf(SettingsSchema.parse({ voice: { live: true, callWith: 'live' } }).voice)).toBe('live');
+    expect(callWithOf(SettingsSchema.parse({ voice: { live: false, callWith: 'device' } }).voice)).toBe('device');
+  });
+
+  it('reads a choice it doesn’t know (a newer version’s) as unset rather than failing the settings', () => {
+    const s = SettingsSchema.parse({ voice: { live: false, callWith: 'some-future-choice' }, theme: 'dark' });
+    expect(s.theme).toBe('dark');
+    expect(s.voice.callWith).toBeUndefined();
+    expect(callWithOf(s.voice)).toBe('device');
+  });
+
+  it('is left out of a new install’s settings', () => {
+    expect('callWith' in SettingsSchema.parse({}).voice).toBe(false);
   });
 });

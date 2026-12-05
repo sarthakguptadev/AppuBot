@@ -59,7 +59,8 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
   const macModels = useMacVoice(useShallow((m) => macReadiness(activeVoiceRoute(), m.voice, m.settings)));
   const models = macModels ?? screenModels;
   const speaking = v.phase === 'speaking';
-  const downloading = v.phase === 'starting' && models.state === 'downloading' ? models.progress : null;
+  // a live call needs none of this computer's models: a download going on meanwhile isn't the call's
+  const downloading = v.phase === 'starting' && !v.live && models.state === 'downloading' ? models.progress : null;
 
   // Escape ends voice mode, unless an approval waits (its Escape rejects it) or a dialog is open
   useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => v.end(), !approvals.length);
@@ -97,7 +98,12 @@ export function VoiceView({ bot, approvals }: { bot: Bot; approvals: PermissionR
               <div className="flex max-w-[36rem] flex-col items-center justify-center gap-2">
                 {/* two lines, not one: the message is often what to do (where to allow the microphone) */}
                 <p role="alert" className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
-                {v.phase === 'error' ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('voice.view.retry')}</Button> : null}
+                {v.phase === 'error' ? (
+                  <div className="flex items-center gap-2">
+                    <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('voice.view.retry')}</Button>
+                    {v.refused ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.onDevice}>{t('voice.view.useDevice')}</Button> : null}
+                  </div>
+                ) : null}
               </div>
             ) : v.fallback && downloading === null && !caption ? (
               <p aria-live="polite" className="max-w-[36rem] shrink-0 truncate text-copy text-muted" title={v.fallback}>{v.fallback}</p>

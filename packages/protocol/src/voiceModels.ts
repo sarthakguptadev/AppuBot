@@ -189,6 +189,15 @@ export type HearWith = z.infer<typeof HearWith>;
 /** who reads replies aloud (`settings.voice.readWith`, a bot's `voice`): this computer's voice model, or a service */
 export const ReadWith = z.enum(['device', ...CLOUD_READERS]);
 export type ReadWith = z.infer<typeof ReadWith>;
+/**
+ * How voice mode talks (`settings.voice.callWith`): a live call where one can be had, else this computer's own speech
+ * (`auto`); a live call only (`live`: where it can't be had, the call says why and offers this computer's speech for that
+ * call); or this computer's own speech only (`device`).
+ */
+export const CallWith = z.enum(['auto', 'live', 'device']);
+export type CallWith = z.infer<typeof CallWith>;
+/** the choice in force: a computer from before it kept only `live` (off: this computer's own speech) */
+export const callWithOf = (v: { callWith?: CallWith; live?: boolean } | null | undefined): CallWith => v?.callWith ?? (v?.live === false ? 'device' : 'auto');
 export const isCloudReader = (p: string | undefined): p is CloudReader => !!p && (CLOUD_READERS as readonly string[]).includes(p);
 export const isCloudHearer = (p: string | undefined): p is CloudVoiceProvider => !!p && (CLOUD_HEARERS as readonly string[]).includes(p);
 /** the Vault API key each service reads, by its variable name */

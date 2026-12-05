@@ -228,6 +228,7 @@ export default {
   'voice.view.downloading': 'Spraakmodellen downloaden · {percent}',
   'voice.view.downloadingLabel': 'Spraakmodellen downloaden',
   'voice.view.retry': 'Opnieuw proberen',
+  'voice.view.useDevice': 'Op dit apparaat gebruiken',
   'voice.mute': 'Dempen',
   'voice.unmute': 'Dempen opheffen',
   'voice.view.end': 'Spraakmodus verlaten',

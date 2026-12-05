@@ -236,6 +236,7 @@ export default {
   'voice.view.downloading': 'Pobieranie modeli głosu · {percent}',
   'voice.view.downloadingLabel': 'Pobieranie modeli głosu',
   'voice.view.retry': 'Spróbuj ponownie',
+  'voice.view.useDevice': 'Użyj na tym urządzeniu',
   'voice.mute': 'Wycisz',
   'voice.unmute': 'Wyłącz wyciszenie',
   'voice.view.end': 'Zakończ tryb głosowy',

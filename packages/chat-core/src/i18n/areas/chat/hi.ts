@@ -228,6 +228,7 @@ export default {
   'voice.view.downloading': 'वॉइस मॉडल डाउनलोड हो रहे हैं · {percent}',
   'voice.view.downloadingLabel': 'वॉइस मॉडल डाउनलोड हो रहे हैं',
   'voice.view.retry': 'फिर से कोशिश करें',
+  'voice.view.useDevice': 'इस डिवाइस पर चलाएँ',
   'voice.mute': 'म्यूट करें',
   'voice.unmute': 'अनम्यूट करें',
   'voice.view.end': 'वॉइस मोड से बाहर निकलें',

@@ -228,6 +228,7 @@ export default {
   'voice.view.downloading': 'Ses modelleri indiriliyor · {percent}',
   'voice.view.downloadingLabel': 'Ses modelleri indiriliyor',
   'voice.view.retry': 'Tekrar dene',
+  'voice.view.useDevice': 'Bu cihazda kullan',
   'voice.mute': 'Sesi kapat',
   'voice.unmute': 'Sesi aç',
   'voice.view.end': 'Ses modundan çık',
