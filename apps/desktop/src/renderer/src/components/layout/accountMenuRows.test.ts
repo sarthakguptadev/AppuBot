@@ -1,5 +1,5 @@
 /**
- * The account menu (the sidebar foot's AccountButton) as it opens: no plan-and-usage row (the owner, 2026-11-28: "rm";
+ * The account menu (the rail's AccountButton) as it opens: no plan-and-usage row (the owner, 2026-11-28: "rm";
  * Settings › Usage shows it), Upgrade plan where there is one, and Get AppuBot for mobile opening a code to scan with
  * the App Store's and Google Play's badges.
  */
@@ -38,14 +38,14 @@ vi.mock('../ui', async (orig) => {
 describe('the account menu', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, open() {} }; });
   const { mockCloudView } = await import('../../dev/mockCloud');
-  const { Sidebar } = await import('./Sidebar');
+  const { Rail } = await import('./Rail');
   const { getState, setState } = await import('../../lib/store');
   const { PhoneAppDialog } = await import('../../features/settings/PhoneApps');
   const { ANDROID_APP_URL, IOS_APP_URL, PHONE_DOWNLOAD_URL } = await import('../../lib/links');
   const account = (state: Parameters<typeof mockCloudView>[0]) => {
     const view = mockCloudView(state);
     Object.assign(cloudState, { view, supported: true });
-    renderToStaticMarkup(createElement(Sidebar));
+    renderToStaticMarkup(createElement(Rail));
     const who = view.account?.name ?? view.account?.email;
     const rows = menus.get(`${who}, Settings`) ?? menus.get('Settings');
     expect(rows).toBeTruthy();

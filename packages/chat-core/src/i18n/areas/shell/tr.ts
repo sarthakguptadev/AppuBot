@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Modeli değiştir…',
   'nav.palette.action.effort': 'Akıl yürütme çabası…',
   'nav.connectApps': 'Uygulamaları bağla',
+  'nav.computers': 'Bilgisayarlar',
   'nav.palette.action.pair': 'Telefon eşle',
   'nav.palette.action.teach': 'Bir görev öğret',
   'nav.palette.action.onScreen': 'Ekranda çalış',

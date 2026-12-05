@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'モデルを切り替え…',
   'nav.palette.action.effort': '推論の強さ…',
   'nav.connectApps': 'アプリを接続',
+  'nav.computers': 'コンピュータ',
   'nav.palette.action.pair': 'スマートフォンをペアリング',
   'nav.palette.action.teach': 'タスクを教える',
   'nav.palette.action.onScreen': '画面上で作業',

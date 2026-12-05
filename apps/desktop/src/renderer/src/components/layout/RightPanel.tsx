@@ -1,7 +1,7 @@
 import { X } from '../ui/icons';
 import { useEffect, useState } from 'react';
 import { Button, Tooltip, type TabItem } from '../ui';
-import { selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
+import { RAIL_WIDTH, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotHero } from '../../features/bots/BotHero';
 import { BotPanel } from '../../features/bots/BotPanel';
 import { ThreadsPanel } from '../../features/chat/ThreadsPanel';
@@ -100,7 +100,7 @@ export function RightPanel() {
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
   const wanted = useStore((s) => s.rightWidth);
-  const sidebar = useStore((s) => s.sidebarWidth);
+  const sidebar = useStore((s) => s.sidebarWidth) + RAIL_WIDTH;
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);

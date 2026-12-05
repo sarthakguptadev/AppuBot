@@ -63,6 +63,7 @@ export default {
   'nav.palette.action.model': 'Ganti model…',
   'nav.palette.action.effort': 'Tingkat penalaran…',
   'nav.connectApps': 'Hubungkan aplikasi',
+  'nav.computers': 'Komputer',
   'nav.palette.action.pair': 'Pasangkan ponsel',
   'nav.palette.action.teach': 'Ajarkan tugas',
   'nav.palette.action.onScreen': 'Kerja di layar',
