@@ -13,7 +13,7 @@ import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
 import { teamComputerLong, yourComputerCap } from './names';
-import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
+import { PAIRED_DEVICES_MAX, selfHostedIdOf, type CloudPairedDevice } from '@appubot/protocol';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
 
@@ -27,6 +27,9 @@ export function cloudCall<K extends CloudMethod>(method: K, params: MethodParams
  * address, its pinned key, the device token the Mac's pairing got); null while this Mac isn't paired with it.
  */
 export function cloudConnection(team?: string): Promise<CloudConnection | null> {
+  // a self-hosted computer (`self:<id>`): this computer's own pairing with it, never the account's
+  const self = selfHostedIdOf(team);
+  if (self) return localGateway().call('selfHosted.connection', { id: self });
   return cloudCall('cloudAccount.connection', target(team));
 }
 

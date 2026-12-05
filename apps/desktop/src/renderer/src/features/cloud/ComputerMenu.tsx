@@ -1,4 +1,7 @@
-import { Check, ChevronsUpDown, Cloud, Laptop, Plus } from '../../components/ui/icons';
+import { Check, ChevronsUpDown, Cloud, HardDrive, Laptop, Plus } from '../../components/ui/icons';
+import { useEffect } from 'react';
+import { isSelfHostedTarget, selfHostedTarget } from '@appubot/protocol';
+import { loadSelfHosted, useSelfHosted } from './selfHosted';
 import { Icon, Menu, Spinner, cn, type MenuItem } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { useMacName } from '../../lib/macName';
@@ -65,7 +68,12 @@ export function ComputerMenu({ inSettings = false }: {
   // a spinner only while switching (pairing); waking or connecting says nothing (lib/connectionQuiet.ts)
   const busy = switching;
   const macName = useMacName();
-  const label = onCloud ? targetName(view, team) : macName;
+  // self-hosted computers (a VPS, another PC): listed after the cloud ones, then "Add a computer…" (SelfHostedDialog)
+  const selfHosted = useSelfHosted((s) => s.computers);
+  const selfSupported = useSelfHosted((s) => s.supported);
+  useEffect(() => { void loadSelfHosted(); }, []);
+  const onSelf = onCloud && isSelfHostedTarget(team);
+  const label = onSelf ? (selfHosted.find((c) => selfHostedTarget(c.id) === team)?.name ?? team!) : onCloud ? targetName(view, team) : macName;
   const shown = targets.find((t) => onCloud && t.team === team);
   // "Only in the cloud" (Settings › Account): this computer leaves the list, unless the cloud computer on screen has
   // been out of reach for a while (or refuses this one), so it is never a dead end
@@ -95,8 +103,21 @@ export function ComputerMenu({ inSettings = false }: {
     ...(ownPending ? [{ label: ownComputerName(view), leading: <Spinner size={14} className="shrink-0 text-muted" />, disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),
     ...(addOwn ? [{ label: cloudText('addComputer'), leading: <AddComputerIcon />, onSelect: addComputer }] : []),
+    ...selfHosted.map((c): MenuItem => {
+      const target = selfHostedTarget(c.id);
+      const on = onCloud && team === target;
+      return {
+        label: c.name,
+        leading: switching && on ? <Spinner size={14} className="shrink-0 text-muted" /> : <Icon icon={HardDrive} size={16} className="shrink-0 text-fg-2" />,
+        current: on,
+        onSelect: () => void switchComputer('cloud', target),
+        hint: check(on),
+      };
+    }),
+    ...(selfSupported !== false ? [{ label: t('cloud.self.add'), leading: <AddComputerIcon />, onSelect: () => ui.openModal({ kind: 'self-hosted' }) }] : []),
   ];
   const mark = busy ? <Spinner size={inSettings ? 15 : 13} className="shrink-0 text-muted" />
+    : onSelf ? <Icon icon={HardDrive} size={16} className="shrink-0 text-fg-2" />
     : onCloud ? <CloudMark team={team ? (shown?.teamName ?? label) : undefined} size={16} warn={shown?.warn} />
       : <Icon icon={Laptop} size={16} className="shrink-0 text-fg-2" />;
 

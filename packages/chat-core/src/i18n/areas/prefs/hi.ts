@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "फ़ोन {thisMachine} से तभी कनेक्ट होते हैं जब दोनों AppuBot में साइन इन हों: एक ही Wi-Fi पर, Tailscale से या कहीं से भी। आपके बॉट हर हाल में {thisMachine} पर चलते रहते हैं।",
   "prefs.pair.signIn.desc": "Google, Apple या अपने ईमेल से, अपने ब्राउज़र में। लौटने पर पेयरिंग कोड यहाँ दिखेगा।",
   "prefs.pair.title": "फ़ोन पेयर करें",
+  "prefs.pair.copyLink": "कंप्यूटर के लिए लिंक कॉपी करें",
+  "prefs.pair.linkCopied": "लिंक कॉपी हो गया",
   "prefs.pair.remote.desc": "आपका फ़ोन आपके खाते से {name} तक पहुँचता है।",
   "prefs.pair.desc": "कहीं से भी अपने बॉट से चैट करें और कार्रवाइयाँ मंज़ूर करें।",
   "prefs.pair.remote.body": "अपने फ़ोन पर AppuBot इंस्टॉल करें और उसकी सेटिंग्स › खाता में उसी खाते से साइन इन करें: {name} वहाँ दिख जाएगा, कोड की ज़रूरत नहीं। यहाँ की पेयरिंग {thisMachine} के लिए है।",

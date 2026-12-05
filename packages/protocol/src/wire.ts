@@ -15,6 +15,7 @@ import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, Shar
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
+import { SelfHostedEvents, SelfHostedMethods } from './selfHosted';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1192,6 +1193,8 @@ export const Methods = {
   /* AppuBot Cloud: the Mac's account (`cloudAccount.*`, owner only) and the cloud computer's export (cloud.ts) */
   ...CloudGatewayMethods,
   ...BrowserMethods,
+  /* self-hosted computers this app pairs with (selfHosted.ts, owner only) */
+  ...SelfHostedMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1282,6 +1285,7 @@ export const Events = {
   'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
+  ...SelfHostedEvents,
   ...BrowserEvents,
 } as const;
 

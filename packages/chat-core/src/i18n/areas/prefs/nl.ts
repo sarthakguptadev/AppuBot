@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "Telefoons maken alleen verbinding met {thisMachine} als beide zijn ingelogd bij AppuBot, op hetzelfde wifi, via Tailscale of overal vandaan. Je bots blijven hoe dan ook werken op {thisMachine}.",
   "prefs.pair.signIn.desc": "Met Google, Apple of je e-mail, in je browser. De koppelcode verschijnt hier zodra je terug bent.",
   "prefs.pair.title": "Telefoon koppelen",
+  "prefs.pair.copyLink": "Link voor een computer kopiëren",
+  "prefs.pair.linkCopied": "Link gekopieerd",
   "prefs.pair.remote.desc": "Je telefoon bereikt {name} via je account.",
   "prefs.pair.desc": "Chat met je bots en keur acties goed, waar je ook bent.",
   "prefs.pair.remote.body": "Installeer AppuBot op je telefoon en log in met hetzelfde account bij Instellingen › Account: {name} verschijnt daar, geen code nodig. Koppelen hier is voor {thisMachine}.",

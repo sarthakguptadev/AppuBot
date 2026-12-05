@@ -680,6 +680,8 @@ export default {
   "prefs.pair.signIn.body": "Telefony łączą się z {thisMachine} tylko wtedy, gdy oba są zalogowane do AppuBot, w tej samej sieci Wi-Fi, przez Tailscale lub z dowolnego miejsca. Twoje boty i tak pracują dalej na {thisMachine}.",
   "prefs.pair.signIn.desc": "Przez Google, Apple lub e-mail, w przeglądarce. Kod parowania pojawi się tutaj, gdy wrócisz.",
   "prefs.pair.title": "Sparuj telefon",
+  "prefs.pair.copyLink": "Kopiuj link dla komputera",
+  "prefs.pair.linkCopied": "Skopiowano link",
   "prefs.pair.remote.desc": "Twój telefon łączy się z {name} przez Twoje konto.",
   "prefs.pair.desc": "Rozmawiaj z botami i zatwierdzaj działania z dowolnego miejsca.",
   "prefs.pair.remote.body": "Zainstaluj AppuBot na telefonie i zaloguj się tym samym kontem w Ustawienia › Konto: {name} pojawi się tam bez kodu. Parowanie tutaj dotyczy {thisMachine}.",

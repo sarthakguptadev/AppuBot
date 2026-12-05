@@ -222,6 +222,9 @@ const CONNECT_TIMEOUT_MS = 5_000;
 /** a live picture isn't queued behind this much unsent data (the next one comes soon) */
 const LIVE_DROP_BYTES = 2 * 1024 * 1024;
 /** a socket this far behind is closed: the device reconnects and resumes (`lastSeq`) rather than queueing forever */
+/** the window's sockets to a self-hosted computer's channel, passed through by this computer (`onSelfHostedPipe`) */
+export const SELF_HOSTED_PIPE_PREFIX = '/self-hosted/';
+
 const HOPELESS_BYTES = 32 * 1024 * 1024;
 
 /**
@@ -230,10 +233,12 @@ const HOPELESS_BYTES = 32 * 1024 * 1024;
  * `.lan`, `.home.arpa`, `.internal`). Any other name is a page that got the browser to resolve its own domain to this
  * computer (DNS rebinding). Pure, for tests.
  */
-export function hostAllowed(host: string | undefined, cloud = false): boolean {
+export function hostAllowed(host: string | undefined, cloud = false, publicNames: readonly string[] = []): boolean {
   if (!host || !HOST_RE.test(host)) return false;
   const name = host.startsWith('[') ? host.slice(1, host.indexOf(']')) : host.replace(/:\d+$/, '').replace(/\.$/, '').toLowerCase();
   if (host.startsWith('[')) return isIP(name) === 6;
+  // a self-hosted server's own public names (`CoreDeps.publicHosts`): the ones its operator gave it
+  if (publicNames.some((n) => n.toLowerCase().replace(/\.$/, '') === name)) return true;
   // an AppuBot Cloud computer is named by its public port's address, `<slug>.agent37.app`
   if (cloud && /\.agent37\.app$/.test(name)) return true;
   return isIP(name) === 4 || !name.includes('.') || /\.(ts\.net|local|lan|home\.arpa|internal)$/.test(name);
@@ -337,6 +342,8 @@ export class Gateway {
 
   /** This gateway runs on an AppuBot Cloud computer (`CoreDeps.cloud`). */
   private get cloud(): boolean { return !!this.ctx.deps.cloud; }
+  /** a self-hosted server's public names, allowed in the Host header beside the usual ones */
+  private get publicNames(): string[] { return this.ctx.deps.publicHosts ?? []; }
   /** the app's own face for a page, for the app that asks for it (`?font=app`: the desktop window) */
   private pageFont(asked: string | undefined): { family: string; woff2: string } | null {
     if (asked !== 'app') return null;
@@ -387,7 +394,7 @@ export class Gateway {
   private buildApp(): Hono<Env> {
     const app = new Hono<Env>();
     app.use('*', async (c, next) => {
-      if (!hostAllowed(c.req.header('host'), this.cloud)) return c.json({ error: 'Forbidden: unknown host' }, 403);
+      if (!hostAllowed(c.req.header('host'), this.cloud, this.publicNames)) return c.json({ error: 'Forbidden: unknown host' }, 403);
       const headers = c.env?.incoming?.headers ?? {};
       const r = await this.checkPeer(c.env?.incoming?.socket?.remoteAddress, headers);
       if (!r.ok) return c.json({ error: `Forbidden: ${r.reason}` }, 403);
@@ -660,11 +667,12 @@ export class Gateway {
     let url: URL;
     try { url = new URL(req.url ?? '/', 'http://localhost'); } catch { socket.destroy(); return; }
     if (url.pathname === SECURE_PATH) return this.onSecureUpgrade(req, socket, head);
+    if (url.pathname.startsWith(SELF_HOSTED_PIPE_PREFIX)) return this.onSelfHostedPipe(req, socket, head, url);
     if (url.pathname !== '/ws') {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
       return;
     }
-    if (!hostAllowed(req.headers.host, this.cloud)) {
+    if (!hostAllowed(req.headers.host, this.cloud, this.publicNames)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -690,7 +698,7 @@ export class Gateway {
    * from the network doesn't hold its stream open. None with `bind: loopback`.
    */
   private async onSecureUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
-    if (!hostAllowed(req.headers.host, this.cloud) || (!this.cloud && this.ctx.s.settings.get().gateway.bind === 'loopback')) {
+    if (!hostAllowed(req.headers.host, this.cloud, this.publicNames) || (!this.cloud && this.ctx.s.settings.get().gateway.bind === 'loopback')) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
@@ -725,6 +733,50 @@ export class Gateway {
       ws.on('pong', () => { entry.alive = true; });
       ws.on('close', () => { this.secure.delete(ws); release(); });
       this.ctx.s.connect.acceptDirect(ws, ip);
+    });
+  }
+
+  /**
+   * The window's way to a self-hosted computer's channel (`/self-hosted/<id>/secure?token=<owner>`): the window's
+   * page may open sockets to this computer alone (its content policy), so this computer opens the computer's `/secure`
+   * socket and passes the frames through as they are. The window seals and opens them itself with the key it pinned
+   * (`selfHosted.connection`): nothing here can read them. This computer's own window only (loopback, the owner's
+   * token, never a request replayed from a channel), and only to a computer this one is paired with.
+   */
+  private onSelfHostedPipe(req: IncomingMessage, socket: Duplex, head: Buffer, url: URL): void {
+    const refuse = (status: string): void => { socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`); };
+    const replayed = !!(req.headers[SECURE_PEER_HEADER] || req.headers[CONNECT_PEER_HEADER]);
+    if (!hostAllowed(req.headers.host, this.cloud, this.publicNames) || replayed || !isLoopback(normalizeIp(req.socket.remoteAddress))) return refuse('403 Forbidden');
+    const got = Buffer.from(url.searchParams.get('token') ?? '');
+    const want = Buffer.from(this.ctx.auth.ownerToken);
+    if (got.length !== want.length || !timingSafeEqual(got, want)) return refuse('403 Forbidden');
+    const id = url.pathname.slice(SELF_HOSTED_PIPE_PREFIX.length).replace(/\/secure$/, '');
+    const target = this.ctx.s.selfHosted?.channelUrl(id);
+    if (!target) return refuse('404 Not Found');
+    this.secureWss.handleUpgrade(req, socket, head, (down) => {
+      const up = new WebSocket(target, { perMessageDeflate: false, maxPayload: CHANNEL_FRAME_MAX, handshakeTimeout: 15_000 });
+      const waiting: { data: RawData; binary: boolean }[] = [];
+      let waitingBytes = 0;
+      const end = (code = 1011, why = '') => {
+        // a code that may not be sent (1004-1006, 1015, out of range) as an internal error
+        const c = (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999) ? code : 1011;
+        if (down.readyState === WebSocket.OPEN) down.close(c, why.slice(0, 120));
+        if (up.readyState === WebSocket.OPEN) up.close(c, why.slice(0, 120));
+        else if (up.readyState === WebSocket.CONNECTING) up.terminate();
+      };
+      down.on('message', (data, binary) => {
+        if (up.readyState === WebSocket.OPEN) { up.send(data, { binary }); return; }
+        // what the window sends before the computer has answered (its hello) waits, within reason
+        waitingBytes += Array.isArray(data) ? data.reduce((n, b) => n + b.length, 0) : (data as Buffer | ArrayBuffer).byteLength;
+        if (waitingBytes > CHANNEL_FRAME_MAX * 4) { end(1009, 'too much before the computer answered'); return; }
+        waiting.push({ data, binary });
+      });
+      up.on('open', () => { for (const w of waiting.splice(0)) up.send(w.data, { binary: w.binary }); });
+      up.on('message', (data, binary) => { if (down.readyState === WebSocket.OPEN) down.send(data, { binary }); });
+      up.on('error', (e) => { this.ctx.log.info(`self-hosted pipe to ${id}: ${errMsg(e)}`); end(1011, errMsg(e)); });
+      up.on('close', (code, reason) => end(code, reason.toString()));
+      down.on('close', (code, reason) => end(code, reason.toString()));
+      down.on('error', () => end());
     });
   }
 
@@ -798,7 +850,7 @@ export class Gateway {
     if (a.kind === 'invalid') return this.helloError(conn, 'unauthorized', t('main.gateway.badToken'));
     conn.authed = true;
     setMaxPayload(conn.ws, MAX_PAYLOAD);
-    conn.role = connectionRole(a, this.cloud);
+    conn.role = connectionRole(a, this.cloud || !!this.ctx.deps.selfHosted);
     conn.deviceId = a.deviceId;
     if (a.kind === 'agent') conn.agent = a.agent;
     conn.isPairedDevice = a.kind === 'device';

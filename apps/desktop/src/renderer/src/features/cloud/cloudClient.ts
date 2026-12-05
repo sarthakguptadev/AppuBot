@@ -20,8 +20,9 @@
  */
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
-import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
-import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
+import { PRESENCE_EVERY_MS, fromBase64Url, isSelfHostedTarget, selfHostedIdOf, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
+import { loadSelfHosted, selfHostedName } from './selfHosted';
+import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, localSocketUrl, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
@@ -153,8 +154,12 @@ function makeClient(info: CloudConnection): GatewayLike {
   }
   const macKey = fromBase64Url(info.key);
   if (!macKey || macKey.length !== 32) throw new Error(t('cloud.view.keyMissing'));
-  const url = cloudDirectUrl(info.publicUrl);
-  const session = (): RelaySession => directSession({ url, macKey, cloud: true });
+  // a self-hosted computer: through this computer's own gateway, which passes the sealed frames on to it (the window
+  // may open sockets to this computer alone); it is never asleep, so it answers in the plain direct session's time
+  const selfId = selfHostedIdOf(info.team);
+  const url = selfId ? localSocketUrl(`/self-hosted/${encodeURIComponent(selfId)}/secure`) : cloudDirectUrl(info.publicUrl);
+  if (!url) throw new Error(t('cloud.view.notReady'));
+  const session = (): RelaySession => directSession({ url, macKey, cloud: !selfId });
   const fetchImpl = relayFetch(session);
   const client = new GatewayClient({
     baseUrl: info.publicUrl,
@@ -180,6 +185,8 @@ function makeClient(info: CloudConnection): GatewayLike {
 
 /** this Mac is paired with that cloud computer already (the person's own, or a team's) */
 function pairedWith(team?: string): boolean {
+  // a self-hosted computer is paired when it is added (Add a computer), never from here
+  if (isSelfHostedTarget(team)) return true;
   const v = useCloud.getState().view;
   return team ? !!v?.teams?.find((t) => t.team.id === team)?.paired : !!v?.paired;
 }
@@ -235,7 +242,9 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
       // again (a few seconds' old view will do); a drop asks only for a view over a minute old, so a socket retrying
       // doesn't read the backend on every try
       if (state === 'connected') startPresence(client); else stopPresence();
-      if (state === 'connected' && was !== 'connected') void loadCloud(true);
+      // (a self-hosted computer has no account state to read)
+      if (isSelfHostedTarget(team)) { /* nothing to read */ }
+      else if (state === 'connected' && was !== 'connected') void loadCloud(true);
       else if (state === 'closed' && was === 'connected' && !selfClosed) void loadCloud();
       if (state === 'closed') selfClosed = false;
     }),
@@ -459,11 +468,13 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
   }
   if (useCloudLink.getState().switching) return;
   if (to === 'cloud') {
-    // the account as the Mac read it (read now when it hasn't yet: a switch right after launch)
-    const view = useCloud.getState().view ?? await loadCloud();
+    const selfHosted = isSelfHostedTarget(team);
+    // the account as the Mac read it (read now when it hasn't yet: a switch right after launch); a self-hosted
+    // computer has nothing to do with the account
+    const view = selfHosted ? null : useCloud.getState().view ?? await loadCloud();
     const teamView = team && view ? view.teams?.find((t) => t.team.id === team) : undefined;
     const phase = cloudPhase(team && view && teamView ? teamAsView(view, teamView) : team ? null : view);
-    if (!canWork(phase) && phase !== 'on-hold') {
+    if (!selfHosted && !canWork(phase) && phase !== 'on-hold') {
       // export-only, suspended, being set up: Settings › Account says what to do
       setState({ settingsSection: 'account', settingsTarget: null });
       return;
@@ -480,7 +491,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     } catch (e) {
       useCloudLink.setState({ switching: false });
       if (e instanceof SaidAlready) return;
-      pushToast({ title: team ? t('cloud.view.openFailedTeam') : t('cloud.view.openFailed'), body: errorMessage(e), level: 'error' });
+      pushToast({ title: selfHosted ? t('cloud.self.openFailed', { name: selfHostedName(team!) }) : team ? t('cloud.view.openFailedTeam') : t('cloud.view.openFailed'), body: errorMessage(e), level: 'error' });
       return;
     }
     swapPlace(fromKey, placeKey('cloud', team), copy);
@@ -490,7 +501,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     setState({ conn: client.state === 'idle' || client.state === 'closed' ? 'connecting' : client.state });
     // the first time this computer is on screen here: what it is, so a fresh one doesn't read as the app reset
     const welcomeKey = cloudCacheKey(team);
-    if (!cloudWelcomedKeys().includes(welcomeKey)) {
+    if (!selfHosted && !cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
       ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}) });
     }
@@ -661,6 +672,13 @@ async function openLaunchComputer(): Promise<void> {
   let saved: string | null = null;
   try { saved = localStorage.getItem(LAST_COMPUTER_KEY); } catch { /* no storage */ }
   if (activeComputer() !== 'local') return;
+  // a self-hosted computer used last: back on it, if this app is still paired with it
+  const last = savedCloudComputer(saved);
+  if (isSelfHostedTarget(last?.team)) {
+    const known = (await loadSelfHosted()).some((c) => `self:${c.id}` === last.team);
+    if (known && activeComputer() === 'local' && !getState().settingsSection && !getState().modal) await switchComputer('cloud', last.team);
+    return;
+  }
   const view = useCloud.getState().view ?? await loadCloud();
   if (!view?.signedIn) return;
   const target = launchComputer(saved, { chosen: cloudOnlyNow().chosen, usable: workingClouds(view) });

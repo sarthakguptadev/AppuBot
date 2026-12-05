@@ -620,6 +620,8 @@ export default {
   "prefs.pair.signIn.body": "Ponsel hanya terhubung ke {thisMachine} jika keduanya sudah masuk ke AppuBot: di Wi-Fi yang sama, lewat Tailscale, atau dari mana saja. Bot Anda tetap berjalan di {thisMachine} apa pun pilihannya.",
   "prefs.pair.signIn.desc": "Dengan Google, Apple, atau email Anda, di browser. Kode pemasangan muncul di sini setelah Anda kembali.",
   "prefs.pair.title": "Pasangkan ponsel",
+  "prefs.pair.copyLink": "Salin tautan untuk komputer",
+  "prefs.pair.linkCopied": "Tautan disalin",
   "prefs.pair.remote.desc": "Ponsel Anda terhubung ke {name} melalui akun Anda.",
   "prefs.pair.desc": "Mengobrol dengan bot dan menyetujui tindakan dari mana saja.",
   "prefs.pair.remote.body": "Instal AppuBot di ponsel dan masuk dengan akun yang sama di Pengaturan › Akun aplikasinya: {name} akan muncul di sana, tanpa kode. Pemasangan di sini untuk {thisMachine}.",

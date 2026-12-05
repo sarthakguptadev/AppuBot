@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "Os celulares se conectam a {thisMachine} só quando os dois estão conectados ao AppuBot, no mesmo Wi-Fi, pelo Tailscale ou de qualquer lugar. Seus bots continuam trabalhando em {thisMachine} de qualquer jeito.",
   "prefs.pair.signIn.desc": "Com Google, Apple ou seu e-mail, no navegador. O código de pareamento aparece aqui quando você voltar.",
   "prefs.pair.title": "Parear um celular",
+  "prefs.pair.copyLink": "Copiar link para um computador",
+  "prefs.pair.linkCopied": "Link copiado",
   "prefs.pair.remote.desc": "Seu celular alcança {name} pela sua conta.",
   "prefs.pair.desc": "Converse com seus bots e aprove ações de qualquer lugar.",
   "prefs.pair.remote.body": "Instale o AppuBot no celular e entre com a mesma conta em Ajustes › Conta: {name} aparece lá, sem código. O pareamento aqui é para {thisMachine}.",

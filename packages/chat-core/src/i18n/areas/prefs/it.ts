@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "I telefoni si collegano a {thisMachine} solo quando entrambi hanno effettuato l’accesso ad AppuBot, sulla stessa Wi-Fi, tramite Tailscale o da ovunque. I tuoi bot continuano comunque a lavorare su {thisMachine}.",
   "prefs.pair.signIn.desc": "Con Google, Apple o la tua email, nel browser. Il codice di abbinamento compare qui quando torni.",
   "prefs.pair.title": "Abbina un telefono",
+  "prefs.pair.copyLink": "Copia link per un computer",
+  "prefs.pair.linkCopied": "Link copiato",
   "prefs.pair.remote.desc": "Il tuo telefono raggiunge {name} tramite il tuo account.",
   "prefs.pair.desc": "Chatta con i tuoi bot e approva azioni da ovunque.",
   "prefs.pair.remote.body": "Installa AppuBot sul telefono e accedi con lo stesso account in Impostazioni › Account: {name} compare lì, senza codice. L’abbinamento qui è per {thisMachine}.",

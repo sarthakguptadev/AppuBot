@@ -58,6 +58,7 @@ import { StorageService } from './services/storage';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BotBundleService } from './services/botBundle';
+import { SelfHostedService } from './services/selfHosted';
 import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
 import { OutsideApiService } from './services/outsideApi';
@@ -162,6 +163,7 @@ export function createCore(deps: CoreDeps): Core {
   s.api = new OutsideApiService(ctx);
   s.macFiles = new MacFilesService(ctx);
   s.cloudAccount = new CloudAccountService(ctx);
+  s.selfHosted = new SelfHostedService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
   s.digest = new TodayDigestService(ctx);
 

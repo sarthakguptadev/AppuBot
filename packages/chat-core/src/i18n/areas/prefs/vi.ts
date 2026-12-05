@@ -620,6 +620,8 @@ export default {
   "prefs.pair.signIn.body": "Điện thoại chỉ kết nối với {thisMachine} khi cả hai đều đã đăng nhập AppuBot: cùng Wi-Fi, qua Tailscale hoặc từ bất cứ đâu. Dù thế nào, bot của bạn vẫn tiếp tục chạy trên {thisMachine}.",
   "prefs.pair.signIn.desc": "Bằng Google, Apple hoặc email, trong trình duyệt. Mã ghép nối sẽ hiện ở đây khi bạn quay lại.",
   "prefs.pair.title": "Ghép nối điện thoại",
+  "prefs.pair.copyLink": "Sao chép liên kết cho máy tính",
+  "prefs.pair.linkCopied": "Đã sao chép liên kết",
   "prefs.pair.remote.desc": "Điện thoại của bạn kết nối với {name} qua tài khoản của bạn.",
   "prefs.pair.desc": "Trò chuyện với bot và phê duyệt thao tác từ bất cứ đâu.",
   "prefs.pair.remote.body": "Cài AppuBot trên điện thoại và đăng nhập cùng tài khoản trong Cài đặt › Tài khoản của ứng dụng: {name} sẽ hiện ở đó, không cần mã. Ghép nối ở đây dành cho {thisMachine}.",

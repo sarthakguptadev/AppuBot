@@ -20,11 +20,12 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import {
+  isSelfHostedTarget,
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
-import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, repairActive, workingClouds } from '@appubot/chat-core';
+import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, isSelfHostedCacheKey, repairActive, workingClouds } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
@@ -138,7 +139,9 @@ export class CloudAccountService {
     // "Only in the cloud" follows both the setting and the account (a plan ending brings this computer back by itself)
     this.cloudOnlyWas = this.cloudOnly();
     ctx.s.settings?.onChange((next, prev) => { if (next.cloudOnly !== prev.cloudOnly) this.noteCloudOnly(); });
-    const owner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
+    const accountOwner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
+    // a self-hosted computer's copies (`team:self:<id>`, its folder `team-self_<id>`) belong to no AppuBot account
+    const owner = (where: string) => (isSelfHostedCacheKey(where) || where.startsWith('team-self_') ? {} : accountOwner());
     this.cache = new CloudCache(ctx, owner);
     this.pages = new CloudPages({
       dataDir: ctx.paths.dataDir, owner, secretBox: deps.secretBox,
@@ -156,7 +159,8 @@ export class CloudAccountService {
    * a sign-out and a session that ended. Kept with the session alone (as it was), every new sign-in was a new device
    * to the cloud computer, took another place there, and the third locked this computer out of it.
    */
-  private pairId(): string {
+  /** the id this computer pairs as (with a cloud computer, or a self-hosted one: `services/selfHosted.ts`) */
+  pairId(): string {
     if (this.pairIdentity) return this.pairIdentity;
     let id = this.account?.deviceId;
     if (!id) {
@@ -758,7 +762,7 @@ export class CloudAccountService {
   /** Keep the window's copy of a cloud computer's chats (`''` drops it); refused while signed out. */
   cacheSet(team: string | undefined, data: string): { ok: true } {
     this.notCloud();
-    if (!this.account && data) throw new RpcError('not_signed_in', t('main.cloudAccount.signInAccountFirst'));
+    if (!this.account && data && !isSelfHostedTarget(team)) throw new RpcError('not_signed_in', t('main.cloudAccount.signInAccountFirst'));
     this.cache.set(team, data);
     return { ok: true };
   }
@@ -772,7 +776,7 @@ export class CloudAccountService {
   /** Keep a cloud computer's page as the window brought it; refused while signed out. */
   pageSet(team: string | undefined, id: string, html: string): KeptPage & { changed: boolean } {
     this.notCloud();
-    if (!this.account) throw new RpcError('not_signed_in', t('main.cloudAccount.signInAccountFirst'));
+    if (!this.account && !isSelfHostedTarget(team)) throw new RpcError('not_signed_in', t('main.cloudAccount.signInAccountFirst'));
     return this.pages.set(team, id, html);
   }
 

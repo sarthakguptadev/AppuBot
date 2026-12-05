@@ -55,7 +55,8 @@ export class DevicesService {
   async startPairing(ttlSec = 300, o: PairingOptions = {}): Promise<PairingInfo> {
     // an owner pairing exists only on an AppuBot Cloud computer (the backend's control API asks for it, for the phone
     // or computer that owns the account); on a Mac the window is the owner and every paired device is full or limited
-    if (o.role === 'owner' && !this.ctx.deps.cloud) throw new RpcError('forbidden', t('main.devices.ownerCloudOnly'));
+    // (and on a self-hosted server, which has no window either: its operator pairs the first device that way)
+    if (o.role === 'owner' && !this.ctx.deps.cloud && !this.ctx.deps.selfHosted) throw new RpcError('forbidden', t('main.devices.ownerCloudOnly'));
     // a phone pairs only with a computer signed in to AppuBot (the phone checks its own sign-in)
     if (this.ctx.deps.accountRequired && !this.ctx.s.cloudAccount.isSignedIn()) {
       throw new RpcError('sign_in_required', t('main.devices.signInFirst', machineParams()));
@@ -70,6 +71,9 @@ export class DevicesService {
     const g = this.ctx.s.settings.get().gateway;
     const remote = g.bind === 'loopback' || this.ctx.deps.cloud ? [] : await this.ctx.s.tailscale.hosts({ lan: lanAdmitted(g), fresh: true });
     const hosts = remote.map((h) => ({ ...h, port: this.ctx.gateway.port }));
+    // a self-hosted server's public addresses come first: that is where another computer reaches it from
+    const pub = (this.ctx.deps.publicHosts ?? []).filter((h) => !hosts.some((x) => x.host === h));
+    hosts.unshift(...pub.map((host) => ({ host, kind: 'lan' as const, port: this.ctx.gateway.port })));
     // the QR always carries this computer's key, which the phone pins for the end-to-end channel (pairing on the same
     // Wi-Fi goes through it, as does everything after); AppuBot Connect starts with a pairing (so the phone can pair
     // from anywhere), and its room joins the QR while it is on

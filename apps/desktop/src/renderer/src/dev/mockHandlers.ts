@@ -162,6 +162,13 @@ export function createHandlers(g: MockGateway): Handlers {
     'cloudAccount.pageGet': () => null,
     'cloudAccount.pageSet': () => { throw new Error('Pages aren’t kept in the mock.'); },
 
+    /* ---------- self-hosted computers: none in the mock, and it can't pair with one ---------- */
+    'selfHosted.list': () => ({ computers: [] }),
+    'selfHosted.add': () => { throw new Error('The mock can’t pair with another computer.'); },
+    'selfHosted.rename': () => { throw new Error('No such computer in the mock.'); },
+    'selfHosted.remove': () => OK,
+    'selfHosted.connection': () => null,
+
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,
     'bots.create': (p) => {

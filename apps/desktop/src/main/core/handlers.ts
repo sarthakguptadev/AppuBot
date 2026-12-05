@@ -98,6 +98,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
     case 'full': {
       // the Mac's AppuBot Cloud account is the Mac's own: a phone has its own account with the backend
       if (method.startsWith('cloudAccount.') || method.startsWith('promo.')) deny();
+      // the computers this one pairs with, and their tokens, are this computer's own window's
+      if (method.startsWith('selfHosted.')) deny();
       // a team member on the team's shared computer signs in only agent profiles of their own; the shared logins are
       // the admins' (their keys too: a member's own profile's keys are theirs to set)
       if (cx.member && MEMBER_PROFILE_METHODS.has(method)) {
@@ -599,6 +601,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.devices': (p) => s.cloudAccount.devices(p.team),
     'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, p.team),
     'cloudAccount.connection': (p) => s.cloudAccount.connection(p.team),
+    'selfHosted.list': () => s.selfHosted.list(),
+    'selfHosted.add': (p) => s.selfHosted.add(p),
+    'selfHosted.rename': (p) => s.selfHosted.rename(p.id, p.name),
+    'selfHosted.remove': (p) => s.selfHosted.remove(p.id),
+    'selfHosted.connection': (p) => s.selfHosted.connection(p.id),
     'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(p.team),
     'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(p.team, p.data),
     'cloudAccount.pageGet': (p) => s.cloudAccount.pageGet(p.team, p.id),

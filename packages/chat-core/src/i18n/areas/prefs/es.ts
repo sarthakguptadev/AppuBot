@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "Los teléfonos se conectan a {thisMachine} solo cuando ambos tienen la sesión iniciada en AppuBot, en la misma wifi, por Tailscale o desde cualquier lugar. Tus bots siguen trabajando en {thisMachine} de todos modos.",
   "prefs.pair.signIn.desc": "Con Google, Apple o tu correo, en el navegador. El código de emparejamiento aparece aquí cuando vuelvas.",
   "prefs.pair.title": "Emparejar un teléfono",
+  "prefs.pair.copyLink": "Copiar enlace para un ordenador",
+  "prefs.pair.linkCopied": "Enlace copiado",
   "prefs.pair.remote.desc": "Tu teléfono llega a {name} a través de tu cuenta.",
   "prefs.pair.desc": "Habla con tus bots y aprueba acciones desde cualquier lugar.",
   "prefs.pair.remote.body": "Instala AppuBot en tu teléfono e inicia sesión con la misma cuenta en Ajustes › Cuenta: {name} aparece allí, sin código. Emparejar aquí es para {thisMachine}.",

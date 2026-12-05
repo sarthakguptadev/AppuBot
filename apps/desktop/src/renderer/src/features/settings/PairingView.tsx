@@ -153,6 +153,8 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
   useEffect(() => { if (!systemLoaded) void loadSystemInfo(); }, [systemLoaded]);
   const { pairing, qr, loading, regenerate, remaining, expired, connected, needsSignIn } = usePairingSession(onConnected);
   const full = useStore((s) => s.devices.length >= PAIRED_DEVICES_MAX);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setCopied(false); }, [pairing?.url]);
 
   if (needsSignIn) return <PairSignIn className={className} />;
 
@@ -217,6 +219,11 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
               <span aria-hidden>·</span>
               <button type="button" className="text-fg-2 underline decoration-[var(--ab-hairline)] underline-offset-2 hover:text-fg disabled:opacity-50" disabled={loading} onClick={() => void regenerate()}>
                 {t('prefs.pair.newCode')}
+              </button>
+              <span aria-hidden>·</span>
+              {/* the link itself, for another computer's AppuBot (computer menu › Add a computer…), which has no camera to scan with */}
+              <button type="button" className="text-fg-2 underline decoration-[var(--ab-hairline)] underline-offset-2 hover:text-fg" onClick={() => { void navigator.clipboard.writeText(pairing.url).then(() => setCopied(true)); }}>
+                {copied ? t('prefs.pair.linkCopied') : t('prefs.pair.copyLink')}
               </button>
             </>
           ) : !pairing && !loading ? (

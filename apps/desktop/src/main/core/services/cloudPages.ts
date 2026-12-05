@@ -35,7 +35,8 @@ export interface KeptPage { path: string; savedAt: number; checkedAt: number; ha
 
 export interface CloudPagesDeps {
   dataDir: string;
-  owner(): CacheOwner | null;
+  /** whose pages these are for a computer's folder (`cloudFilesDir`); null: none may be kept */
+  owner(computer: string): CacheOwner | null;
   secretBox?: { encrypt(plain: string): string; decrypt(sealed: string): string };
   /** this run's viewing key for a page id (FilesService.pageViewKey) */
   viewKey(id: string): string;
@@ -67,7 +68,7 @@ export class CloudPages {
   }
 
   private readFile(computer: string, id: string): PageFile | null {
-    const owner = this.deps.owner();
+    const owner = this.deps.owner(computer);
     const file = this.fileOf(computer, id);
     if (!owner || !existsSync(file)) return null;
     try {
@@ -91,10 +92,10 @@ export class CloudPages {
 
   /** Keeps a page's HTML (checked again: the same HTML only notes when). Nothing is kept while signed out. */
   set(team: string | undefined, id: string, html: string): KeptPage & { changed: boolean } {
-    const owner = this.deps.owner();
+    const computer = cloudFilesDir(team);
+    const owner = this.deps.owner(computer);
     if (!owner) throw new Error(t('main.cloudAccount.signInAccountFirst'));
     if (!html || html.length > CLOUD_PAGE_MAX_CHARS) throw new Error(t('main.cloudPages.tooBig'));
-    const computer = cloudFilesDir(team);
     const file = this.fileOf(computer, id);
     const hash = pageHash(html);
     const before = this.readFile(computer, id);

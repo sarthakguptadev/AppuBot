@@ -117,6 +117,19 @@ export function localGatewayUrl(path: string): string | null {
 }
 
 /**
+ * A WebSocket URL on this computer's own gateway with the owner token on it: the pipe to a self-hosted computer's
+ * channel (`/self-hosted/<id>/secure`), which this window can't open itself (its content policy keeps its sockets to
+ * this computer). Null off the real gateway (the dev mock).
+ */
+export function localSocketUrl(path: string): string | null {
+  if (!(client instanceof GatewayClient)) return null;
+  const u = new URL(path, client.baseUrl + '/');
+  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+  u.searchParams.set('token', client.token);
+  return u.toString();
+}
+
+/**
  * Authenticated URL for a gateway file (or a passthrough for data:/http URLs). The owner token goes only on one of the
  * gateway's own paths (`safeGatewayPath`); anything else (another app's scheme, `//host`…, as a bot's tool output may
  * name) gets '' rather than the token.

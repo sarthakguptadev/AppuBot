@@ -31,6 +31,8 @@ export type Modal =
   | { kind: 'cloud-welcome'; teamName?: string }
   /** a cloud computer refused this one as a device too many: its devices, to remove one (CloudDevicesDialog) */
   | { kind: 'cloud-devices'; team?: string; teamName?: string; message: string }
+  /** the self-hosted computers this one is paired with, and pairing a new one (SelfHostedDialog) */
+  | { kind: 'self-hosted' }
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
   | { kind: 'routine'; routineId?: string }

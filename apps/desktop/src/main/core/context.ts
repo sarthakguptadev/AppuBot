@@ -62,6 +62,7 @@ import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BotBundleService } from './services/botBundle';
 import type { CloudAccountService } from './services/cloudAccount';
+import type { SelfHostedService } from './services/selfHosted';
 import type { LoginsService, LoginScope } from './services/logins';
 import type { CreditService } from './services/credit';
 import type { AgentSetupService } from './services/agentSetup';
@@ -316,6 +317,19 @@ export interface CoreDeps {
   /** this is an AppuBot Cloud computer (see `CloudDeps`); absent everywhere else */
   cloud?: CloudDeps;
   /**
+   * This core is a self-hosted server (the headless entry, `src/server`: a VPS or a spare PC with no window of its
+   * own). Like an AppuBot Cloud computer it may pair a device as its `owner` (`DevicesService.startPairing`, asked by
+   * the server's own operator, never over the wire), since a device is then the only hand the person has on it; and a
+   * device paired that way is heard as the owner. Absent everywhere else.
+   */
+  selfHosted?: boolean;
+  /**
+   * Addresses this computer is reached at from the internet (a VPS's public IP, or a DNS name pointing at it):
+   * pairing links carry them first, and a name among them is allowed in the Host header (`hostAllowed`). Absent: the
+   * Tailscale and local-network addresses only, as on a desktop.
+   */
+  publicHosts?: string[];
+  /**
    * The AppuBot Cloud backend the Mac's `cloudAccount` service talks to (default `https://account.appubot.com`; a staging
    * backend, or a fake in tests). Only read on the user's own computer, never on the cloud one.
    */
@@ -415,6 +429,8 @@ export interface Services {
   macFiles: MacFilesService;
   /** the user's AppuBot Cloud account, on their own computer (sign-in, the meter, pairing, notices while hidden) */
   cloudAccount: CloudAccountService;
+  /** other AppuBots this one pairs with and the window switches to: a VPS, another PC (`services/selfHosted.ts`) */
+  selfHosted: SelfHostedService;
   /** an agent's CLI login run here for a phone (`providers.deviceLogin.*`) */
   deviceLogin: DeviceLoginService;
 }

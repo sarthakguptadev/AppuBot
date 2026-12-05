@@ -390,6 +390,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
       return;
+    /* self-hosted computers: features/cloud/selfHosted reads the list again after each change it makes */
+    case 'selfHosted.updated':
+      return;
 
     default: {
       const exhaustive: never = event;

@@ -680,6 +680,8 @@ export default {
   "prefs.pair.signIn.body": "Телефоны подключаются к {thisMachine}, только когда оба вошли в AppuBot: в одной сети Wi-Fi, через Tailscale или откуда угодно. Ваши боты в любом случае продолжают работать на {thisMachine}.",
   "prefs.pair.signIn.desc": "Через Google, Apple или почту, в браузере. Код для связки появится здесь, когда вы вернётесь.",
   "prefs.pair.title": "Связать телефон",
+  "prefs.pair.copyLink": "Скопировать ссылку для компьютера",
+  "prefs.pair.linkCopied": "Ссылка скопирована",
   "prefs.pair.remote.desc": "Ваш телефон подключается к {name} через ваш аккаунт.",
   "prefs.pair.desc": "Общайтесь с ботами и одобряйте действия откуда угодно.",
   "prefs.pair.remote.body": "Установите AppuBot на телефон и войдите в тот же аккаунт в Настройки › Аккаунт: {name} появится там, код не нужен. Связка здесь — для {thisMachine}.",

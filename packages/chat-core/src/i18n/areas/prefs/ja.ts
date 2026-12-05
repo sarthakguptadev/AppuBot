@@ -620,6 +620,8 @@ export default {
   "prefs.pair.signIn.body": "スマートフォンが{thisMachine}に接続できるのは、両方が AppuBot にサインインしているときだけです（同じ Wi-Fi、Tailscale 経由、またはどこからでも）。どちらの場合も、ボットは{thisMachine}で動き続けます。",
   "prefs.pair.signIn.desc": "Google、Apple、またはメールでブラウザからサインインします。戻るとここにペアリングコードが表示されます。",
   "prefs.pair.title": "スマートフォンをペアリング",
+  "prefs.pair.copyLink": "コンピュータ用のリンクをコピー",
+  "prefs.pair.linkCopied": "リンクをコピーしました",
   "prefs.pair.remote.desc": "スマートフォンはアカウント経由で{name}に接続します。",
   "prefs.pair.desc": "どこからでもボットとチャットし、操作を承認できます。",
   "prefs.pair.remote.body": "スマートフォンに AppuBot をインストールし、アプリの設定 › アカウントで同じアカウントにサインインしてください。{name}がそこに表示され、コードは不要です。ここでのペアリングは{thisMachine}用です。",

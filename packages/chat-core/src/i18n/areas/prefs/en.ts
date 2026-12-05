@@ -712,6 +712,8 @@ export const en = {
   'prefs.pair.qrAlt': 'Pairing QR code',
   'prefs.pair.expired': 'Code expired',
   'prefs.pair.newCode': 'New code',
+  'prefs.pair.copyLink': 'Copy link for a computer',
+  'prefs.pair.linkCopied': 'Link copied',
   'prefs.pair.codeAria': 'Pairing code {code}',
   'prefs.pair.codeLoading': 'Pairing code loading',
   // {time}: the countdown, as 4:59

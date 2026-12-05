@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "দুটোই AppuBot-এ সাইন ইন থাকলে তবেই ফোন {thisMachine}-এ কানেক্ট হয়: একই Wi-Fi-এ, Tailscale দিয়ে বা যেকোনো জায়গা থেকে। যেভাবেই হোক, আপনার বটগুলো {thisMachine}-এ চলতেই থাকে।",
   "prefs.pair.signIn.desc": "Google, Apple বা আপনার ইমেল দিয়ে, ব্রাউজারে। ফিরে এলে পেয়ারিং কোড এখানে দেখাবে।",
   "prefs.pair.title": "ফোন পেয়ার করুন",
+  "prefs.pair.copyLink": "কম্পিউটারের জন্য লিংক কপি করুন",
+  "prefs.pair.linkCopied": "লিংক কপি হয়েছে",
   "prefs.pair.remote.desc": "আপনার ফোন আপনার অ্যাকাউন্টের মাধ্যমে {name}-এ পৌঁছায়।",
   "prefs.pair.desc": "যেকোনো জায়গা থেকে বটের সঙ্গে চ্যাট করুন এবং কাজ অনুমোদন করুন।",
   "prefs.pair.remote.body": "ফোনে AppuBot ইনস্টল করুন এবং এর সেটিংস › অ্যাকাউন্ট-এ একই অ্যাকাউন্টে সাইন ইন করুন: {name} সেখানে দেখাবে, কোড লাগবে না। এখানকার পেয়ারিং {thisMachine}-এর জন্য।",

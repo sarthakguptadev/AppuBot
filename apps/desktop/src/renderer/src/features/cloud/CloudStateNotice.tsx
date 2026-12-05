@@ -1,3 +1,4 @@
+import { isSelfHostedTarget } from '@appubot/protocol';
 import { CreditCard } from '../../components/ui/icons';
 import { Button } from '../../components/ui';
 import { NoticeCard } from '../chat/NoticeCard';
@@ -14,7 +15,8 @@ import { exportOnlyText, onHoldText } from './names';
  * hasn't answered in 30 s gets the strip at the top (CloudSyncStrip, ReconnectBanner).
  */
 export function useCloudNoticeKind(): 'on-hold' | 'past-due' | 'export-only' | null {
-  const onCloud = useCloudLink((s) => s.computer === 'cloud');
+  // a self-hosted computer has no plan to be on hold or ended
+  const onCloud = useCloudLink((s) => s.computer === 'cloud' && !isSelfHostedTarget(s.team));
   const view = useCloud((s) => s.view);
   // what the computer itself says (SystemInfo.cloud) wins over the backend's last read
   const state = useStore((s) => s.system?.cloud?.state);

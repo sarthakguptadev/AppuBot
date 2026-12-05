@@ -620,6 +620,8 @@ export default {
   "prefs.pair.signIn.body": "휴대폰은 둘 다 AppuBot에 로그인한 경우에만 {thisMachine}에 연결됩니다. 같은 Wi-Fi에서, Tailscale을 통해, 또는 어디서나 연결할 수 있습니다. 어느 경우든 봇은 {thisMachine}에서 계속 작동합니다.",
   "prefs.pair.signIn.desc": "Google, Apple 또는 이메일로 브라우저에서 로그인합니다. 돌아오면 여기에 페어링 코드가 표시됩니다.",
   "prefs.pair.title": "휴대폰 페어링",
+  "prefs.pair.copyLink": "컴퓨터용 링크 복사",
+  "prefs.pair.linkCopied": "링크가 복사됨",
   "prefs.pair.remote.desc": "휴대폰이 계정을 통해 {name}에 연결됩니다.",
   "prefs.pair.desc": "어디서나 봇과 채팅하고 작업을 승인하세요.",
   "prefs.pair.remote.body": "휴대폰에 AppuBot을 설치하고 앱의 설정 › 계정에서 같은 계정으로 로그인하세요. {name}이(가) 표시되며 코드가 필요 없습니다. 여기서의 페어링은 {thisMachine}용입니다.",

@@ -720,6 +720,8 @@ export default {
   "prefs.pair.signIn.body": "لا يتصل الهاتف بـ {thisMachine} إلا عندما يكون كلاهما مسجّلًا الدخول إلى AppuBot: على شبكة Wi-Fi نفسها أو عبر Tailscale أو من أي مكان. تواصل روبوتاتك العمل على {thisMachine} في كل الأحوال.",
   "prefs.pair.signIn.desc": "باستخدام Google أو Apple أو بريدك الإلكتروني، في المتصفح. يظهر رمز الإقران هنا بعد عودتك.",
   "prefs.pair.title": "إقران هاتف",
+  "prefs.pair.copyLink": "نسخ الرابط لكمبيوتر",
+  "prefs.pair.linkCopied": "تم نسخ الرابط",
   "prefs.pair.remote.desc": "يتصل هاتفك بـ {name} عبر حسابك.",
   "prefs.pair.desc": "تحدّث مع روبوتاتك ووافق على الإجراءات من أي مكان.",
   "prefs.pair.remote.body": "ثبّت AppuBot على هاتفك وسجّل الدخول بالحساب نفسه من الإعدادات › الحساب في التطبيق: سيظهر {name} هناك دون الحاجة إلى رمز. الإقران هنا خاص بـ {thisMachine}.",

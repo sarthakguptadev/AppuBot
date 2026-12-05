@@ -640,6 +640,8 @@ export default {
   "prefs.pair.signIn.body": "Telefonlar {thisMachine} ile yalnızca ikisi de AppuBot’ta oturum açmışken bağlanır: aynı Wi-Fi’da, Tailscale üzerinden ya da her yerden. Botlarınız her durumda {thisMachine} üzerinde çalışmaya devam eder.",
   "prefs.pair.signIn.desc": "Google, Apple veya e-postanızla, tarayıcınızda. Döndüğünüzde eşleme kodu burada görünür.",
   "prefs.pair.title": "Telefon eşle",
+  "prefs.pair.copyLink": "Bilgisayar için bağlantıyı kopyala",
+  "prefs.pair.linkCopied": "Bağlantı kopyalandı",
   "prefs.pair.remote.desc": "Telefonunuz {name} cihazına hesabınız üzerinden ulaşır.",
   "prefs.pair.desc": "Botlarınızla sohbet edin ve işlemleri her yerden onaylayın.",
   "prefs.pair.remote.body": "Telefonunuza AppuBot’u yükleyin ve Ayarlar › Hesap’ta aynı hesapla oturum açın: {name} orada görünür, kod gerekmez. Buradaki eşleme {thisMachine} içindir.",

@@ -44,13 +44,20 @@ export interface CloudAccessFacts {
   teams?: { id: string; state: CloudComputerState | null }[] | null;
 }
 
+/**
+ * A self-hosted computer's copy (`team:self:<id>`, or `team:self_<id>` as read back from its files folder): it has
+ * nothing to do with the AppuBot account, so no account read ever drops it (forgetting the computer does).
+ */
+export const isSelfHostedCacheKey = (key: string): boolean => /^team:self[:_]/.test(key);
+
 /** Of the copies kept (`keys`), the ones to drop now. */
 export function lostCloudCaches(facts: CloudAccessFacts, keys: readonly string[]): string[] {
-  if (!facts.signedIn) return [...keys];
+  const cloud = keys.filter((key) => !isSelfHostedCacheKey(key));
+  if (!facts.signedIn) return cloud;
   if (!facts.read) return [];
   const teams = facts.teams ? new Map(facts.teams.map((t) => [t.id, t.state])) : null;
   const ended = facts.accountStatus === 'ended' || facts.accountStatus === 'deleted';
-  return keys.filter((key) => {
+  return cloud.filter((key) => {
     const team = teamOfCacheKey(key);
     if (team === null) return ended || !facts.ownState || GONE.has(facts.ownState);
     if (!teams) return false;

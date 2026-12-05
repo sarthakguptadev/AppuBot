@@ -37,7 +37,8 @@ export function sameOwner(a: CacheOwner, b: CacheOwner): boolean {
 }
 
 export class CloudCache {
-  constructor(private ctx: CoreCtx, private owner: () => CacheOwner | null) {}
+  /** `owner(key)`: whose copies these are (null: none may be kept); a self-hosted computer's are nobody's account's */
+  constructor(private ctx: CoreCtx, private owner: (key: string) => CacheOwner | null) {}
 
   private get dir(): string { return join(this.ctx.paths.dataDir, 'cloud-cache'); }
 
@@ -45,9 +46,9 @@ export class CloudCache {
 
   /** The copy of a computer (`team` absent: the person's own), or null: none, unreadable, or another account's. */
   get(team?: string): { data: string; savedAt: number } | null {
-    const owner = this.owner();
-    if (!owner) return null;
     const key = cloudCacheKey(team);
+    const owner = this.owner(key);
+    if (!owner) return null;
     const file = this.fileOf(key);
     try {
       if (!existsSync(file)) return null;
@@ -66,7 +67,7 @@ export class CloudCache {
   /** Keep a computer's copy (`data: ''` drops it). Nothing is kept while signed out. */
   set(team: string | undefined, data: string): void {
     const key = cloudCacheKey(team);
-    const owner = this.owner();
+    const owner = this.owner(key);
     if (!owner || !data) { this.remove(key); return; }
     if (data.length > CLOUD_CACHE_MAX_CHARS) return;
     try {

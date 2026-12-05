@@ -620,6 +620,8 @@ export default {
   "prefs.pair.signIn.body": "只有在两者都登录 AppuBot 时，手机才能连接到{thisMachine}：在同一 Wi-Fi 下、通过 Tailscale 或从任何地方。无论哪种方式，你的机器人都会继续在{thisMachine}上运行。",
   "prefs.pair.signIn.desc": "使用 Google、Apple 或邮箱在浏览器中登录。返回后配对码会显示在这里。",
   "prefs.pair.title": "配对手机",
+  "prefs.pair.copyLink": "复制供电脑使用的链接",
+  "prefs.pair.linkCopied": "链接已复制",
   "prefs.pair.remote.desc": "你的手机通过你的账号连接到{name}。",
   "prefs.pair.desc": "随时随地与机器人聊天并批准操作。",
   "prefs.pair.remote.body": "在手机上安装 AppuBot，并在其设置 › 账号中登录同一账号：{name}会显示在那里，无需代码。此处的配对适用于{thisMachine}。",

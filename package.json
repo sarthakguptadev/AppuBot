@@ -11,6 +11,8 @@
   "scripts": {
     "dev": "turbo run dev --parallel",
     "dev:desktop": "pnpm --filter @appubot/desktop dev",
+    "server": "tsx apps/desktop/src/server/index.ts",
+    "server:pair": "tsx apps/desktop/src/server/index.ts pair",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

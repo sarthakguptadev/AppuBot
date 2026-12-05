@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CloudRepairKind } from '@appubot/protocol';
+import { isSelfHostedTarget, type CloudRepairKind } from '@appubot/protocol';
 import { fixOffer, fixText, repairOptions, unreachableFixes } from '@appubot/chat-core';
 import { Cloud, Laptop, RefreshCw, RotateCw, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
@@ -28,6 +28,8 @@ export function CloudPane() {
   const late = useHeldFor(!link.ready);
   const failed = refused || (late && (link.conn === 'closed' || !!link.error || link.conn !== 'connected'));
   const words = phaseWords(phase, view);
+  // a self-hosted computer: no account behind it (no plan line, no Account settings)
+  const selfHosted = isSelfHostedTarget(link.team);
   // can't reach it: Update, then Recover, for whoever may fix it (the owner; a team's admins); a fix already running shows instead
   const computer = teamView ? teamView.computer : account?.computer;
   const admin = teamView ? teamView.team.canManage : true;
@@ -47,14 +49,14 @@ export function CloudPane() {
           </h2>
           <p className="text-copy leading-relaxed text-muted">
             {failed
-              ? link.error ?? words.line ?? t('cloud.pane.noAnswer')
+              ? link.error ?? (selfHosted ? undefined : words.line) ?? t('cloud.pane.noAnswer')
               : t('cloud.pane.pickUp')}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>
           {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button> : null}
-          {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('cloud.pane.accountSettings')}</Button> : null}
+          {failed && !selfHosted ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('cloud.pane.accountSettings')}</Button> : null}
         </div>
         {running ? <div className="w-full max-w-[460px] rounded-card border border-[var(--ab-hairline)] text-start"><RepairProgress repair={running} /></div> : null}
         {fixes.length ? (
