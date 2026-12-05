@@ -45,6 +45,18 @@ const OPEN_RADIUS = 30;
 /** the open panel never reaches the window's bottom edge */
 const BOTTOM_ROOM = 20;
 
+/** The open panel's bots: tiles this wide with this gap, inside the panel's side padding; past this many rows it scrolls. */
+export const GRID = { cell: 52, gap: 4, pad: 8, rows: 4 } as const;
+
+/**
+ * Whether the open panel's bots (`tiles`, the + included) need more rows than it shows, and so scroll. Only then is the
+ * grid a scroll box: one that fits stays unclipped, so a tile popping in or springing past its place never scrolls it.
+ */
+export function gridScrolls(tiles: number, width: number): boolean {
+  const perRow = Math.max(1, Math.floor((width - 2 * GRID.pad + GRID.gap) / (GRID.cell + GRID.gap)));
+  return Math.ceil(tiles / perRow) > GRID.rows;
+}
+
 /** `none`: no bots, nothing drawn; `rest`: nothing to say (in the housing); `awake`: out of it; `open`: the panel. */
 export type IslandState = 'none' | 'rest' | 'awake' | 'open';
 

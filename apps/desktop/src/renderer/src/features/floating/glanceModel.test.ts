@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerRadius, earSize, islandSize, onIsland, rankCells, rankWakes, workState } from './glanceModel';
+import { GRID, cornerRadius, earSize, gridScrolls, islandSize, onIsland, openWidth, rankCells, rankWakes, workState } from './glanceModel';
 
 const notch = { notchWidth: 185, notchHeight: 32, band: 37, virtual: false };
 const drawn = { notchWidth: 179, notchHeight: 32, band: 32, virtual: true };
@@ -57,5 +57,16 @@ describe('ranking', () => {
     expect(workState('typing')).toBe('replying');
     expect(workState('thinking')).toBe('thinking');
     expect(workState('tool')).toBe('working');
+  });
+});
+
+describe('gridScrolls', () => {
+  it('scrolls the bots only when they need more than four rows', () => {
+    const width = openWidth(notch);
+    const perRow = Math.floor((width - 2 * GRID.pad + GRID.gap) / (GRID.cell + GRID.gap));
+    expect(perRow).toBe(7);
+    expect(gridScrolls(9, width)).toBe(false);
+    expect(gridScrolls(4 * perRow, width)).toBe(false);
+    expect(gridScrolls(4 * perRow + 1, width)).toBe(true);
   });
 });

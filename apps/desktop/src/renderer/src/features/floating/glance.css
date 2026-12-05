@@ -164,17 +164,19 @@ html:not([data-shape='squircle']) .glance-box { border-radius: 22px; }
 }
 .glance-deck[data-depth='2'] { z-index: 0; margin-inline: 28px; border-color: rgb(245 245 245 / 0.05); background: #060606; }
 
+/* GRID in glanceModel.ts: 52px tiles, a 4px gap; a scroll box only past four rows (gridScrolls), so tiles popping in
+   or springing past their place never overflow it */
 .glance-grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 4px;
-  max-height: 296px;
-  overflow-y: auto;
   padding: 8px 0 0;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(245 245 245 / 0.18) transparent;
 }
+.glance-grid[data-scroll] { max-height: 296px; overflow-y: auto; overscroll-behavior: contain; }
+/* the notch never shows a scrollbar: what scrolls in it (a long bot list, a long command) scrolls with the bar hidden */
+.glance, .glance * { scrollbar-width: none; }
+.glance ::-webkit-scrollbar { display: none; }
 /* a bot: a rounded tile, a light fill under the pointer and a darker one pressed */
 .glance-cell {
   display: flex;

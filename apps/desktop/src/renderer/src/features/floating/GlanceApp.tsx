@@ -25,7 +25,7 @@ import { SEND } from '../chat/Composer';
 import { Chip } from '../chat/FormCard';
 import { SENT_BUBBLE } from '../chat/UserMessage';
 import type { GlanceShape } from '../../../../preload/api';
-import { EAR, WINDOW, cornerRadius, earSize, islandSize, onIsland, openWidth, type IslandState, type Reason, type Wake } from './glanceModel';
+import { EAR, WINDOW, cornerRadius, earSize, gridScrolls, islandSize, onIsland, openWidth, type IslandState, type Reason, type Wake } from './glanceModel';
 import { useGlance, type Ask, type BotCell, type Glance } from './glanceNews';
 import './floating.css';
 import './glance.css';
@@ -350,7 +350,7 @@ function Panel({ g, shape, measure, cheer, demo, onOpen, onPin }: {
       <AnimatePresence initial={false}>
         {open.length || shownSent.length ? <Asks key="asks" asks={open} cells={g.cells} sent={shownSent} demo={demo} onSent={onSent} onPin={onPin} /> : null}
       </AnimatePresence>
-      <div className="glance-grid">
+      <div className="glance-grid" data-scroll={gridScrolls(g.cells.length + 1, width) || undefined}>
         {g.cells.map((c, i) => <Cell key={c.botId} cell={c} index={i} cheer={cheer} onOpen={onOpen} />)}
         <motion.button
           type="button"
