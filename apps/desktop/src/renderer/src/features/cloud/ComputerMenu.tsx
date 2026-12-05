@@ -11,7 +11,8 @@ import { useAttention } from './attention';
 
 /**
  * A cloud computer, drawn like This Mac's laptop: a cloud, a team's in its colour (`teamTint`, kept subtle: the icon
- * alone), amber on hold or suspended.
+ * alone; one more computer of the person's own wears the colour of its own name the same way, their first stays
+ * plain), amber on hold or suspended.
  */
 export function CloudMark({ team, size, warn }: { team?: string; size: number; warn?: boolean }) {
   return (
@@ -49,9 +50,10 @@ export function useComputers(): Computers {
   const macName = useMacName();
   const macShort = useThisMacLabel();
   const needs = useAttention((s) => s.needs);
+  const addRefusedAt = useCloud((s) => s.addRefusedAt);
   const cloudOnly = useCloudOnly();
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
   const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
-  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs });
+  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt });
   return { ...list, switching };
 }

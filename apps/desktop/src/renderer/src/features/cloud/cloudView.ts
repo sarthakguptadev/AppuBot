@@ -12,13 +12,14 @@ import {
   personalPaywall as cardsPersonal, workPaywall as cardsWork, paywallIntervals as intervalsOf,
   type PaywallCard, type PaywallKind, trialBadge,
   cloudPhase, hasComputer, teamAsView, type CloudPhase,
+  computerAsView, computerOfSlot, computerSlot, extraComputers, firstComputerName,
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
 import { t, tn } from '../../lib/i18n';
 import { exportOnlyText, onHoldText, soldOutText } from './names';
 
 /** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
-export { cloudPhase, hasComputer, canWork, teamAsView, type CloudPhase } from '@appubot/chat-core';
+export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComputers, viewOfSlot, mayAddComputer, type CloudPhase } from '@appubot/chat-core';
 
 export interface PhaseWords { label: string; tone: BadgeTone; line: string }
 
@@ -241,14 +242,18 @@ export function teamsWithComputer(v: CloudAccountView | null | undefined): Cloud
 }
 
 /**
- * One computer in the switcher besides this Mac: the person's own ("Sarthak’s Cloud Computer", once bought) and each
- * team's ("Acme Cloud Computer"; `teamName` the bare name, for its cloud's colour).
+ * One computer in the switcher besides this Mac: the person's own ("Sarthak’s Cloud Computer", once bought), each
+ * more of their own (`team`: its slot, chat-core `computerSlot`; `teamName`: its name, for its cloud's colour) and
+ * each team's ("Acme Cloud Computer"; `teamName` the bare name, for its cloud's colour).
  */
 export interface CloudTarget { team?: string; teamName?: string; name: string; warn: boolean }
 
-/** The person's own computer's label: "Sarthak’s Cloud Computer" from their account's name, else "My Cloud Computer". */
+/**
+ * The person's own computer's label: "Sarthak’s Cloud Computer" from their account's name, else "My Cloud Computer";
+ * the name it was given where the account lists more computers (chat-core `firstComputerName`).
+ */
 export function ownComputerName(v: CloudAccountView | null | undefined): string {
-  return computerDisplayName({ person: v?.account?.name });
+  return firstComputerName(v);
 }
 
 /** Every AppuBot computer the switcher lists (none: the free app's strip, no dropdown). */
@@ -258,6 +263,10 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
   const own = computerMenuStatus(v);
   const teams = teamsWithComputer(v);
   if (own) out.push({ name: ownComputerName(v), ...own });
+  for (const c of extraComputers(v)) {
+    const st = computerMenuStatus(computerAsView(v, c));
+    if (st) out.push({ team: computerSlot(c.id), teamName: c.name, name: c.name, ...st });
+  }
   for (const t of teams) {
     const tv = teamAsView(v, t);
     const st = computerMenuStatus(tv);
@@ -268,6 +277,8 @@ export function cloudTargets(v: CloudAccountView | null | undefined): CloudTarge
 
 /** What the switcher's button says for the computer on screen. */
 export function targetName(v: CloudAccountView | null | undefined, team: string | undefined): string {
+  const extra = computerOfSlot(team);
+  if (extra) return extraComputers(v).find((c) => c.id === extra)?.name ?? ownComputerName(v);
   if (team) {
     const t = v?.teams?.find((x) => x.team.id === team);
     return computerDisplayName({ team: t?.team.name });

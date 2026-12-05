@@ -18,7 +18,7 @@ import { useTodayDemo } from '../../dev/todayDemo';
 import { ComputerIcon, useComputers } from '../cloud/ComputerMenu';
 import { useCloud } from '../cloud/cloudAccount';
 import { useCloudLink } from '../cloud/cloudClient';
-import { cloudPhase, phaseWords, teamAsView } from '../cloud/cloudView';
+import { cloudPhase, phaseWords, viewOfSlot } from '../cloud/cloudView';
 import { AgentGlyph } from '../providers/ModelPicker';
 import { LimitMeter, TONE_TEXT } from '../providers/LimitMeter';
 import { useAllLimits } from '../providers/useLimits';
@@ -335,8 +335,7 @@ function ComputerSection() {
   const team = useCloudLink((s) => s.team);
   const c = computers.find((x) => x.current);
   if (!c) return null;
-  const teamView = team ? account?.teams?.find((x) => x.team.id === team) : undefined;
-  const view = account && teamView ? teamAsView(account, teamView) : account;
+  const view = viewOfSlot(account, team);
   const down = conn !== 'connected';
   const phase = c.kind === 'cloud' ? cloudPhase(view) : null;
   const words = down ? t('common.reconnecting') : phase && phase !== 'running' ? phaseWords(phase, view).label : t('cloud.view.awake');

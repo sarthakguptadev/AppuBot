@@ -6,8 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CloudAccountView } from '@appubot/protocol';
 
 const calls: { method: string; params: unknown }[] = [];
+/** the code the Mac refuses one more computer with (null: it answers a checkout) */
+let refuseAdd: string | null = null;
+const openedLinks: string[] = [];
 
-vi.mock('../../lib/native', () => ({ native: () => ({ openExternal: async () => undefined }) }));
+vi.mock('../../lib/native', () => ({ native: () => ({ openExternal: async (url: string) => { openedLinks.push(url); } }) }));
 vi.mock('../../lib/gateway', async (orig) => {
   const real = await orig<typeof import('../../lib/gateway')>();
   return {
@@ -16,13 +19,15 @@ vi.mock('../../lib/gateway', async (orig) => {
       call: async (method: string, params: unknown) => {
         calls.push({ method, params });
         if (method === 'cloudAccount.checkout') return { checkoutUrl: 'https://checkout.test/x', sessionId: 'cks_test' };
+        if (method === 'cloudAccount.addComputer') { if (refuseAdd) throw new real.GatewayError(refuseAdd, 'Refused.'); return { checkoutUrl: 'https://checkout.test/more', sessionId: 'cks_more' }; }
+        if (method === 'cloudAccount.renameComputer') return { id: (params as { computer: string }).computer, name: (params as { name: string }).name, kind: 'cloud' };
         return {};
       },
     }),
   };
 });
 
-import { buyCloud, useCloud } from './cloudAccount';
+import { addComputer, buyCloud, cancelPlanChange, openBilling, renameComputer, target, useCloud } from './cloudAccount';
 
 const checkouts = () => calls.filter((c) => c.method === 'cloudAccount.checkout').map((c) => c.params);
 const signedIn = { signedIn: true } as CloudAccountView;
@@ -50,5 +55,48 @@ describe('buyCloud', () => {
     expect(calls.map((c) => c.method)).toEqual(['cloudAccount.signIn']);
     useCloud.setState({ view: signedIn });
     await vi.waitFor(() => expect(checkouts()).toEqual([{ plan: 'starter', interval: 'monthly', code: 'WELCOME' }]));
+  });
+});
+
+describe('one more computer of the person\'s own', () => {
+  const extra = (id: string) => ({ id, name: id, kind: 'cloud', status: 'active' as const, paired: false });
+  beforeEach(() => {
+    refuseAdd = null;
+    openedLinks.length = 0;
+    useCloud.setState({ view: { ...signedIn, computers: [extra('ws_1'), extra('ws_2')] }, busy: {}, addRefusedAt: undefined });
+  });
+
+  it('is added through its own call, never the first plan\'s checkout, and its checkout opens in the browser', async () => {
+    expect(await addComputer('pro', 'yearly')).toBe(true);
+    expect(calls).toEqual([{ method: 'cloudAccount.addComputer', params: { plan: 'pro', interval: 'yearly' } }]);
+    expect(checkouts()).toEqual([]);
+    expect(openedLinks).toEqual(['https://checkout.test/more']);
+    expect(useCloud.getState().addRefusedAt).toBeUndefined();
+  });
+
+  it('refused at the most: none is offered again while they hold as many', async () => {
+    refuseAdd = 'plan_limit';
+    expect(await addComputer('starter', 'monthly')).toBe(false);
+    expect(openedLinks).toEqual([]);
+    expect(useCloud.getState().addRefusedAt).toBe(2);
+    // any other refusal changes nothing about what is offered
+    useCloud.setState({ addRefusedAt: undefined });
+    refuseAdd = 'on_hold';
+    expect(await addComputer('starter', 'monthly')).toBe(false);
+    expect(useCloud.getState().addRefusedAt).toBeUndefined();
+  });
+
+  it('is named to the Mac by its id on every call about it, a team by its id, the first by nothing', async () => {
+    expect(target('c:ws_1')).toEqual({ computer: 'ws_1' });
+    expect(target('team_acme')).toEqual({ team: 'team_acme' });
+    expect(target()).toEqual({});
+    await openBilling('c:ws_1');
+    await cancelPlanChange('c:ws_1');
+    await renameComputer('ws_1', 'Research');
+    expect(calls.filter((c) => c.method !== 'cloudAccount.status').slice(0, 3)).toEqual([
+      { method: 'cloudAccount.portal', params: { computer: 'ws_1' } },
+      { method: 'cloudAccount.cancelPlanChange', params: { computer: 'ws_1' } },
+      { method: 'cloudAccount.renameComputer', params: { computer: 'ws_1', name: 'Research' } },
+    ]);
   });
 });

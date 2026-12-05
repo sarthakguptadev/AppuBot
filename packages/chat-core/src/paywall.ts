@@ -338,6 +338,11 @@ export function paywallView(catalog: CloudCatalog | null | undefined, o: {
   trialPrice?: string;
   /** how many times the share of the price the included Claude is (the backend passes its own; else `CLOUD_CREDIT_BOOST`) */
   creditBoost?: number;
+  /**
+   * The cards sell one more computer to someone who has a plan already (`personal` mode, no `current`): each button
+   * reads "Add Starter", and there is no trial (one more computer starts at its full price).
+   */
+  add?: boolean;
 }): PaywallView {
   const hasWork = !!catalog?.work?.plans.length;
   const kind: PaywallKind = o.mode === 'team' ? 'work' : o.mode === 'personal' || !hasWork ? 'personal' : o.kind;
@@ -349,12 +354,13 @@ export function paywallView(catalog: CloudCatalog | null | undefined, o: {
   const cards = kind === 'work' ? workPaywall(catalog, interval, members, boost) : personalPaywall(catalog, interval, o.current?.plan, boost);
   const order = cards.map((c) => c.id);
   const current = o.current ?? undefined;
-  const trialDays = !current && o.trialDays && o.trialDays > 0 ? Math.round(o.trialDays) : 0;
+  const add = !!o.add && !current;
+  const trialDays = !current && !add && o.trialDays && o.trialDays > 0 ? Math.round(o.trialDays) : 0;
   const trialPrice = trialDays ? o.trialPrice : undefined;
   const cells = cards.map((c): PaywallCell => {
     const move = current ? planMove(order, current, { plan: c.id, interval, ...(current.seats !== undefined ? { seats: members } : {}) }) : null;
     const isCurrent = !!current && c.id === current.plan;
-    const choose = t('shared.paywall.choose', { name: c.name });
+    const choose = add ? t('shared.paywall.add', { name: c.name }) : t('shared.paywall.choose', { name: c.name });
     const label = c.off ? (c.offText ?? choose) : move ? planMoveLabel(move, c.name, interval) : trialDays ? trialCta(trialDays, trialPrice) : choose;
     const disabled = c.off || move === 'current' || (!!o.soldOut && !current) || !!o.blocked;
     const highlight = current ? isCurrent : c.highlight;

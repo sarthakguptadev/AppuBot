@@ -1007,6 +1007,13 @@ export const CloudGatewayMethods = {
   'cloudAccount.signOut': { params: z.object({}), result: ok },
   /** a Dodo checkout link for a plan (a Work plan with its `members`), opened in the browser */
   'cloudAccount.checkout': { params: CloudCheckoutRequestSchema, result: CloudCheckoutResponseSchema },
+  /**
+   * A Dodo checkout link for one more computer of the person's own, beside their first (`POST /v1/computers`),
+   * opened in the browser. Only where the account lists `computers`; a core from before answers `unknown_method`.
+   */
+  'cloudAccount.addComputer': { params: CloudCheckoutRequestSchema.pick({ plan: true, interval: true, region: true, name: true, code: true }), result: CloudCheckoutResponseSchema },
+  /** rename one of the person's computers by its id (their first one by the account's id): the computer as renamed */
+  'cloudAccount.renameComputer': { params: CloudComputerRenameRequestSchema.extend({ computer: z.string().min(1).max(80) }), result: CloudWorkspaceSchema },
   /** a Dodo customer-portal link (a team's: admins only) */
   'cloudAccount.portal': { params: z.object(Target), result: CloudPortalResponseSchema },
   /** the web account page (`account.appubot.com/account`, or a team's page), opened in the browser */

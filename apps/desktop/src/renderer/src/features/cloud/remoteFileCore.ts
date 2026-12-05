@@ -9,7 +9,7 @@
  * Open and Download are the person asking, so they wake it (`Waking…` on the card) per the presence rules.
  */
 import type { FileAttachment } from '@appubot/protocol';
-import { cloudFilesDir } from '@appubot/chat-core';
+import { cloudFilesDir, computerSlot } from '@appubot/chat-core';
 import { t } from '../../lib/i18n';
 
 export interface RemoteRef { computer: string; id: string; name: string; size?: number }
@@ -202,15 +202,24 @@ export class RemoteFileLoader {
 
 /**
  * Which computers' copies to drop as the account view changes: every one on signing out (`all`), else the teams this
- * person was on and isn't any more. Nothing while the view is unread or its teams unknown.
+ * person was on and isn't any more, and the computers beyond their first the account listed and lists no more.
+ * Nothing while the view is unread; nothing of the teams while they are unknown, nor of those computers while the
+ * account lists none.
  */
 export function lostComputers(
-  prev: { signedIn: boolean; teams?: { team: { id: string } }[] } | null | undefined,
-  next: { signedIn: boolean; teams?: { team: { id: string } }[] } | null | undefined,
+  prev: { signedIn: boolean; teams?: { team: { id: string } }[]; computers?: { id: string }[] } | null | undefined,
+  next: { signedIn: boolean; teams?: { team: { id: string } }[]; computers?: { id: string }[] } | null | undefined,
 ): 'all' | string[] {
   if (!prev?.signedIn || !next) return [];
   if (!next.signedIn) return 'all';
-  if (!prev.teams || !next.teams) return [];
-  const still = new Set(next.teams.map((t) => t.team.id));
-  return prev.teams.filter((t) => !still.has(t.team.id)).map((t) => computerKey(t.team.id));
+  const gone: string[] = [];
+  if (prev.teams && next.teams) {
+    const still = new Set(next.teams.map((t) => t.team.id));
+    gone.push(...prev.teams.filter((t) => !still.has(t.team.id)).map((t) => computerKey(t.team.id)));
+  }
+  if (prev.computers && next.computers) {
+    const still = new Set(next.computers.map((c) => c.id));
+    gone.push(...prev.computers.filter((c) => !still.has(c.id)).map((c) => computerKey(computerSlot(c.id))));
+  }
+  return gone;
 }

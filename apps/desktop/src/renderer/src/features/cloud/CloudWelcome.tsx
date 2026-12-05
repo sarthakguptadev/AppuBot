@@ -86,7 +86,7 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
           className="fixed inset-0 z-[71] flex flex-col overflow-hidden bg-content text-fg"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
         >
-          <Flow teamName={(modal ?? last)?.teamName} onClose={ui.closeModal} />
+          <Flow teamName={(modal ?? last)?.teamName} named={(modal ?? last)?.name} onClose={ui.closeModal} />
         </motion.div>
       ) : null}
     </AnimatePresence>,
@@ -94,14 +94,15 @@ export function CloudWelcome({ modal }: { modal: Extract<Modal, { kind: 'cloud-w
   );
 }
 
-function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void }) {
+function Flow({ teamName, named, onClose }: { teamName?: string; /** one more computer of the person's own: its name */ named?: string; onClose: () => void }) {
   const t = useT();
   const view = useCloud((s) => s.view);
-  const name = teamName ? computerDisplayName({ team: teamName }) : ownComputerName(view);
+  const name = named ?? (teamName ? computerDisplayName({ team: teamName }) : ownComputerName(view));
   const transfer = useTransfer({ only: worthBringing });
-  // a team's computer is shared: nothing of one person's goes there by a default
-  const looking = !teamName && !transfer.mac && !transfer.loadError;
-  const canTransfer = !teamName && !!transfer.mac?.bots.length;
+  // a team's computer is shared: nothing of one person's goes there by a default; nor to one more computer of the
+  // person's own, which starts empty (where this Mac's bots work was settled on their first)
+  const looking = !teamName && !named && !transfer.mac && !transfer.loadError;
+  const canTransfer = !teamName && !named && !!transfer.mac?.bots.length;
   const steps: Step[] = ['start', ...(canTransfer ? ['transfer' as const] : []), 'next'];
   const [step, setStep] = useState<Step>(PREVIEW_STEP === 'next' ? 'next' : 'start');
   const [mode, setMode] = useState<Mode>(PREVIEW?.get('cloudmode') === 'both' ? 'both' : 'cloud');
@@ -139,7 +140,7 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
         <motion.div key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="flex min-h-0 flex-1 flex-col">
-          {step === 'start' ? <Start name={name} teamName={teamName} looking={looking} choose={canTransfer} mode={mode} onMode={setMode} onNext={() => { if (canTransfer) void setCloudOnly(mode === 'cloud'); next(); }} /> : null}
+          {step === 'start' ? <Start name={name} teamName={teamName} tint={named} looking={looking} choose={canTransfer} mode={mode} onMode={setMode} onNext={() => { if (canTransfer) void setCloudOnly(mode === 'cloud'); next(); }} /> : null}
           {step === 'transfer' ? <TransferStep t={transfer} mode={mode} onNext={() => goTo('next')} onBack={back} /> : null}
           {step === 'next' ? <NextStep onBack={busy ? undefined : back} onClose={onClose} /> : null}
         </motion.div>
@@ -164,8 +165,10 @@ function Progress({ at, of }: { at: number; of: number }) {
 
 /* ------------------------------------------------------------------ 1: where the bots work */
 
-function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
+function Start({ name, teamName, tint, looking, choose, mode, onMode, onNext }: {
   name: string; teamName?: string;
+  /** one more computer of the person's own: its name, for its cloud's colour */
+  tint?: string | undefined;
   /** this Mac's bots are still being read */
   looking: boolean;
   /** this Mac has bots to bring: ask where they work */
@@ -184,7 +187,7 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
     return (
       <WelcomeShell
         width="sm" title={title} actions={action}
-        hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? null} /></div>}
+        hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? tint ?? null} /></div>}
         body={looking ? undefined : teamName ? t('cloud.welcome.teamBots') : t('cloud.welcome.ownBots', { machine })}
       />
     );

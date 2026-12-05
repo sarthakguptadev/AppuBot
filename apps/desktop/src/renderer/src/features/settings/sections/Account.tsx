@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { computerDisplayName, repairActive, fixOffer } from '@appubot/chat-core';
+import { computerDisplayName, computerSlot, repairActive, fixOffer } from '@appubot/chat-core';
 import type { CloudAccountView, CloudComputer, CloudTeamView } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, Cloud, Laptop, LogOut } from '../../../components/ui/icons';
 import {
@@ -16,7 +16,7 @@ import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, RowIcon } from '../../cloud/PlanParts';
 import { FixComputerGroup } from '../../cloud/FixComputer';
-import { cloudPhase, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
+import { cloudPhase, computerAsView, extraComputers, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { ACCOUNT_COMPUTERS_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup } from './shared';
@@ -109,6 +109,12 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
           computer={view.computer}
         />
       ) : null}
+      {extraComputers(view).map((x) => {
+        // one more computer of the person's own reads as their first does: its state, its plan, its own Fix rows
+        const cv = computerAsView(view, x);
+        const p = cloudPhase(cv);
+        return <ComputerRow key={x.id} tile={<CloudTile team={x.name} size={36} />} name={x.name} phase={p} view={cv} line={ownLine(cv, p)} computer={x.computer} team={computerSlot(x.id)} />;
+      })}
       {teams.map((x) => <TeamComputerRow key={x.team.id} view={view} entry={x} />)}
       <ComputerRow
         tile={<MacTile size={36} />}

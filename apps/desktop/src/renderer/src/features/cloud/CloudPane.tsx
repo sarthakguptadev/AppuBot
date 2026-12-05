@@ -7,7 +7,7 @@ import { machineParams, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
-import { cloudPhase, phaseWords, teamAsView } from './cloudView';
+import { cloudPhase, phaseWords, viewOfSlot } from './cloudView';
 import { RepairDialog, RepairProgress } from './FixComputer';
 import { useHeldFor } from '../../lib/connectionQuiet';
 
@@ -22,14 +22,14 @@ export function CloudPane() {
   const account = useCloud((s) => s.view);
   // a team's computer reads as its own view (its plan and state), the person's own as the account's
   const teamView = link.team ? account?.teams?.find((t) => t.team.id === link.team) : undefined;
-  const view = account && teamView ? teamAsView(account, teamView) : account;
+  const view = viewOfSlot(account, link.team);
   const phase = cloudPhase(view);
   const refused = link.conn === 'unauthorized' || link.conn === 'incompatible';
   const late = useHeldFor(!link.ready);
   const failed = refused || (late && (link.conn === 'closed' || !!link.error || link.conn !== 'connected'));
   const words = phaseWords(phase, view);
   // can't reach it: Update, then Recover, for whoever may fix it (the owner; a team's admins); a fix already running shows instead
-  const computer = teamView ? teamView.computer : account?.computer;
+  const computer = view?.computer;
   const admin = teamView ? teamView.team.canManage : true;
   const fixes = failed ? unreachableFixes(computer, admin) : [];
   const running = fixOffer(computer, admin).running ? computer?.repair : undefined;

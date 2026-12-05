@@ -29,10 +29,10 @@ import { macName } from '../../lib/macName';
 import { getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
-import { canWork, cloudPhase, teamAsView } from './cloudView';
+import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
-import { cloudCacheKey, launchComputer, lostCloudCaches, savedCloudComputer, workingClouds } from '@appubot/chat-core';
+import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, savedCloudComputer, slotTarget, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
 import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
@@ -50,7 +50,7 @@ export interface CloudLink {
   ready: boolean;
   /** switching (pairing, reading the connection) */
   switching: boolean;
-  /** which cloud computer the cloud client is (or was last) for: a team's id, absent for the person's own */
+  /** which cloud computer the cloud client is (or was last) for: a team's id, the slot of one more computer of the person's own (`c:<id>`, chat-core `computerSlot`), absent for their first */
   team?: string;
   /** what is on screen is the computer's saved copy (cloudCacheData.ts) until its hello lands (`ready`) */
   cached: boolean;
@@ -60,7 +60,7 @@ export interface CloudLink {
   placing: boolean;
 }
 
-/** which computer was on screen last (`local`, `cloud`, `cloud:<team>`): the next launch opens on it, as the phone does */
+/** which computer was on screen last (`local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`): the next launch opens on it, as the phone does */
 const LAST_COMPUTER_KEY = 'appubot:lastComputer';
 /** kept while the last launch ended on a cloud computer: the next one will too, whichever computer was on screen last */
 const LAUNCHED_ON_CLOUD_KEY = 'appubot:launchedOnCloud';
@@ -73,12 +73,12 @@ function expectsCloudAtLaunch(): boolean {
 
 export const useCloudLink = create<CloudLink>()(() => ({ computer: 'local', conn: 'idle', ready: false, switching: false, cached: false, placing: expectsCloudAtLaunch() }));
 
-/** what each computer had open, so switching back lands where you were (keyed `local`, `cloud`, `cloud:<team>`) */
+/** what each computer had open, so switching back lands where you were (keyed `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`) */
 type Place = Pick<AppState, 'selectedBotId' | 'threadPick'>;
 const places: Partial<Record<string, Place>> = {};
 const placeKey = (id: ComputerId, team?: string): string => (id === 'local' ? 'local' : team ? `cloud:${team}` : 'cloud');
 
-/** The computer on screen, by the key the rail lists it under: `local`, `cloud`, `cloud:<team>`. */
+/** The computer on screen, by the key the rail lists it under: `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`. */
 export function screenComputerKey(): string {
   const l = useCloudLink.getState();
   return placeKey(l.computer, l.team);
@@ -185,9 +185,11 @@ function makeClient(info: CloudConnection): GatewayLike {
   });
 }
 
-/** this Mac is paired with that cloud computer already (the person's own, or a team's) */
+/** this Mac is paired with that cloud computer already (the person's own, one more of theirs, or a team's) */
 function pairedWith(team?: string): boolean {
   const v = useCloud.getState().view;
+  const extra = computerOfSlot(team);
+  if (extra) return !!v?.computers?.find((c) => c.id === extra)?.paired;
   return team ? !!v?.teams?.find((t) => t.team.id === team)?.paired : !!v?.paired;
 }
 
@@ -213,8 +215,8 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
   let info = await cloudConnection(team).catch(() => null);
   if (!info && !pairedWith(team)) {
     const paired = await pairCloud(team);
-    if (paired === 'full') throw new SaidAlready(t(team ? 'cloud.view.removeDeviceTeam' : 'cloud.view.removeDevice', machineParams()));
-    if (!paired) throw new Error(t(team ? 'cloud.view.couldntConnectTeam' : 'cloud.view.couldntConnect', machineParams()));
+    if (paired === 'full') throw new SaidAlready(t(teamOfSlot(team) ? 'cloud.view.removeDeviceTeam' : 'cloud.view.removeDevice', machineParams()));
+    if (!paired) throw new Error(t(teamOfSlot(team) ? 'cloud.view.couldntConnectTeam' : 'cloud.view.couldntConnect', machineParams()));
     info = await cloudConnection(team).catch(() => null);
   }
   if (!info) throw new Error(t('cloud.view.notReady'));
@@ -314,7 +316,7 @@ export function forgetCloud(): void {
   useCloudLink.setState({ conn: 'idle', ready: false, error: undefined, team: undefined });
 }
 
-/** A team's computer is gone for this person (they left or were removed): back on this Mac if it was on screen. */
+/** A team's computer (or one more of the person's own, by its slot) is gone for this person (they left or were removed; its plan ended and it was deleted): back on this Mac if it was on screen. */
 export function forgetTeamCloud(team: string): void {
   const key = cloudCacheKey(team);
   copies.delete(key);
@@ -368,7 +370,7 @@ async function readCopy(team?: string): Promise<RestoredComputer | null> {
   let json = copies.get(key) ?? null;
   if (!json && !diskless) {
     try {
-      json = (await localGateway().call('cloudAccount.cacheGet', team ? { team } : {}, { timeoutMs: 5000 }))?.data ?? null;
+      json = (await localGateway().call('cloudAccount.cacheGet', slotTarget(team), { timeoutMs: 5000 }))?.data ?? null;
     } catch (e) {
       if (e instanceof GatewayError && e.code === 'unknown_method') diskless = true;
       else console.warn('[cloud] reading the saved copy failed', errorMessage(e));
@@ -396,7 +398,7 @@ function saveCopyNow(): void {
   copies.set(key, json);
   if (diskless) return;
   const team = link.team;
-  void localGateway().call('cloudAccount.cacheSet', { ...(team ? { team } : {}), data: json }, { timeoutMs: 15_000 }).catch((e: unknown) => {
+  void localGateway().call('cloudAccount.cacheSet', { ...slotTarget(team), data: json }, { timeoutMs: 15_000 }).catch((e: unknown) => {
     if (e instanceof GatewayError && e.code === 'unknown_method') diskless = true;
     else console.warn('[cloud] saving the copy failed', errorMessage(e));
   });
@@ -418,8 +420,12 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view']): void {
     signedIn: view.signedIn, read: !!view.readAt && !view.error,
     accountStatus: view.account?.status ?? null, ownState: view.computer?.state ?? null,
     teams: view.teams ? view.teams.map((t) => ({ id: t.team.id, state: t.computer?.state ?? null })) : null,
+    computers: view.computers ? view.computers.map((c) => ({ id: c.id, state: c.computer?.state ?? null })) : null,
   }, keys);
   for (const key of gone) { copies.delete(key); dropSendsFor(key); }
+  // one more computer of the person's own that the account no longer lists (its plan ended and it was deleted): off the screen
+  const extra = computerOfSlot(made?.info.team);
+  if (extra && view.signedIn && view.readAt && !view.error && view.computers && !view.computers.some((c) => c.id === extra)) forgetTeamCloud(made!.info.team!);
 }
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
@@ -469,7 +475,8 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     // the account as the Mac read it (read now when it hasn't yet: a switch right after launch)
     const view = useCloud.getState().view ?? await loadCloud();
     const teamView = team && view ? view.teams?.find((t) => t.team.id === team) : undefined;
-    const phase = cloudPhase(team && view && teamView ? teamAsView(view, teamView) : team ? null : view);
+    const extra = computerOfSlot(team) ? extraComputers(view).find((c) => c.id === computerOfSlot(team)) : undefined;
+    const phase = cloudPhase(team && view && (teamView || extra) ? viewOfSlot(view, team) : team ? null : view);
     if (!canWork(phase) && phase !== 'on-hold') {
       // export-only, suspended, being set up: Settings › Account says what to do
       setState({ settingsSection: 'account', settingsTarget: null });
@@ -487,7 +494,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     } catch (e) {
       useCloudLink.setState({ switching: false });
       if (e instanceof SaidAlready) return;
-      pushToast({ title: team ? t('cloud.view.openFailedTeam') : t('cloud.view.openFailed'), body: errorMessage(e), level: 'error' });
+      pushToast({ title: teamOfSlot(team) ? t('cloud.view.openFailedTeam') : t('cloud.view.openFailed'), body: errorMessage(e), level: 'error' });
       return;
     }
     swapPlace(fromKey, placeKey('cloud', team), copy);
@@ -499,7 +506,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     const welcomeKey = cloudCacheKey(team);
     if (!cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
-      ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}) });
+      ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}), ...(extra ? { name: extra.name } : {}) });
     }
     // what was on its way there: from the copy, and what this run still holds for it
     const live = sendsFor(cloudCacheKey(team));

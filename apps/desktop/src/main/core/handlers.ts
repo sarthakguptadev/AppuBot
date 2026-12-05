@@ -1,6 +1,7 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, stripCitations, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { computerSlot } from '@appubot/chat-core';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx } from './context';
 import { agentKind } from './services/analytics';
@@ -160,6 +161,18 @@ const STOPPED_ALLOWED = new Set<MethodName>([
 /** Throws `update_required` for anything else while this version is stopped. */
 export function checkWorking(method: MethodName, stopped: { message: string } | undefined): void {
   if (stopped && !STOPPED_ALLOWED.has(method)) throw new RpcError('update_required', stopped.message);
+}
+
+/**
+ * Which cloud computer a `cloudAccount.*` call is about, in the one word the service takes: a team's id, or one more
+ * computer of the person's own by its slot (chat-core `computerSlot`); nothing for their first.
+ */
+const on = (p: { team?: string | undefined; computer?: string | undefined }): string | undefined => (p.computer ? computerSlot(p.computer) : p.team);
+/** a call's params with its target as that one word (`team`) */
+function onOf<T extends { team?: string | undefined; computer?: string | undefined }>(p: T): Omit<T, 'team' | 'computer'> & { team?: string } {
+  const { team: _team, computer: _computer, ...rest } = p;
+  const slot = on(p);
+  return { ...rest, ...(slot ? { team: slot } : {}) };
 }
 
 /** a kept recording's file extension, from what the client said it is */
@@ -617,24 +630,26 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.finishSignIn': (p) => s.cloudAccount.finishSignIn(p),
     'cloudAccount.signOut': () => s.cloudAccount.signOut(),
     'cloudAccount.checkout': (p) => s.cloudAccount.checkout(p),
-    'cloudAccount.portal': (p) => s.cloudAccount.portal(p.team),
+    'cloudAccount.addComputer': (p) => s.cloudAccount.addComputer(p),
+    'cloudAccount.renameComputer': (p) => s.cloudAccount.renameComputer(p.computer, p.name),
+    'cloudAccount.portal': (p) => s.cloudAccount.portal(on(p)),
     'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team),
-    'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),
-    'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
-    'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),
-    'cloudAccount.pair': (p) => s.cloudAccount.pair(p.team),
-    'cloudAccount.devices': (p) => s.cloudAccount.devices(p.team),
-    'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, p.team),
-    'cloudAccount.connection': (p) => s.cloudAccount.connection(p.team),
-    'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(p.team),
-    'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(p.team, p.data),
-    'cloudAccount.pageGet': (p) => s.cloudAccount.pageGet(p.team, p.id),
-    'cloudAccount.pageSet': (p) => s.cloudAccount.pageSet(p.team, p.id, p.html),
-    'cloudAccount.desktopLink': (p) => s.cloudAccount.desktopLink(p.team),
-    'cloudAccount.start': (p) => s.cloudAccount.start(p.team),
-    'cloudAccount.notices': (p) => s.cloudAccount.notices(p.after, p.team),
-    'cloudAccount.accessLog': (p) => s.cloudAccount.accessLog(p.team),
-    'cloudAccount.exportStart': (p) => s.cloudAccount.exportStart(p.team),
+    'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(onOf(p)),
+    'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(onOf(p)),
+    'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(on(p)),
+    'cloudAccount.pair': (p) => s.cloudAccount.pair(on(p)),
+    'cloudAccount.devices': (p) => s.cloudAccount.devices(on(p)),
+    'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, on(p)),
+    'cloudAccount.connection': (p) => s.cloudAccount.connection(on(p)),
+    'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(on(p)),
+    'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(on(p), p.data),
+    'cloudAccount.pageGet': (p) => s.cloudAccount.pageGet(on(p), p.id),
+    'cloudAccount.pageSet': (p) => s.cloudAccount.pageSet(on(p), p.id, p.html),
+    'cloudAccount.desktopLink': (p) => s.cloudAccount.desktopLink(on(p)),
+    'cloudAccount.start': (p) => s.cloudAccount.start(on(p)),
+    'cloudAccount.notices': (p) => s.cloudAccount.notices(p.after, on(p)),
+    'cloudAccount.accessLog': (p) => s.cloudAccount.accessLog(on(p)),
+    'cloudAccount.exportStart': (p) => s.cloudAccount.exportStart(on(p)),
     'cloudAccount.team': (p) => s.cloudAccount.team(p.team),
     'cloudAccount.invite': (p) => s.cloudAccount.invite(p.team, p.email, p.role),
     'cloudAccount.resendInvite': (p) => s.cloudAccount.resendInvite(p.team, p.inviteId),
@@ -646,8 +661,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.leaveTeam': (p) => s.cloudAccount.leaveTeam(p.team),
     'cloudAccount.acceptInvite': (p) => s.cloudAccount.acceptInvite({ inviteId: p.inviteId }),
     'cloudAccount.declineInvite': (p) => s.cloudAccount.declineInvite(p.inviteId),
-    'cloudAccount.backups': (p) => s.cloudAccount.backups(p.team),
-    'cloudAccount.repair': (p) => s.cloudAccount.repair(p),
+    'cloudAccount.backups': (p) => s.cloudAccount.backups(on(p)),
+    'cloudAccount.repair': (p) => s.cloudAccount.repair(onOf(p)),
     'cloud.export': async () => {
       if (!ctx.deps.cloud) throw new RpcError('unsupported', t('main.handlers.exportCloudOnly'));
       const r = await s.cloudExport.export();

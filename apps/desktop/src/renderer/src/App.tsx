@@ -19,6 +19,7 @@ import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
 import { openOnComputer } from './features/cloud/openOn';
 import { watchAttention } from './features/cloud/attention';
+import { watchAddedComputer } from './features/cloud/addedComputer';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
 
@@ -65,6 +66,7 @@ export default function App() {
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
   // a computer off screen with a bot waiting for the person: the rail marks it (from this Mac's first hello on)
   useEffect(() => (hydrated && !isSideView() ? watchAttention() : undefined), [hydrated]);
+  useEffect(() => (hydrated && !isSideView() ? watchAddedComputer() : undefined), [hydrated]);
   // typing or clicking here tells main the app is in use, so a downloaded update doesn't restart it under someone
   // working on an AppuBot computer (this Mac's gateway only hears of work done on this Mac); at most every 20 s
   useEffect(() => {

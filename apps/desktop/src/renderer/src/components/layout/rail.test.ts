@@ -99,6 +99,58 @@ describe('rail', async () => {
     expect(list[0]![1]).toBe(true);
   });
 
+  describe('where the account lists more computers of the person\'s own', () => {
+    type Mock = import('../../dev/mockCloud').MockComputer;
+    const withComputers = async (state: Parameters<typeof import('../../dev/mockCloud').mockCloudView>[0], list: Partial<Mock>[]): Promise<CloudAccountView> => {
+      vi.resetModules();
+      const m = await import('../../dev/mockCloud');
+      return { ...m.mockCloudView(state), computers: list.map((c, i) => m.mockComputerView({ id: `ws_${i + 1}`, name: `Box ${i + 1}`, plan: 'starter', interval: 'monthly', phase: 'asleep', paired: true, ...c })) };
+    };
+
+    it('lists each after the first cloud computer and before a team\'s, and ends with Add a computer', async () => {
+      show(await withComputers('personal-team', [{ name: 'Research' }, { name: 'Client work' }]), { computer: 'cloud', team: 'c:ws_1' });
+      const list = computers(rail());
+      expect(list.map(([label]) => label)).toEqual([expect.any(String), expect.any(String), 'Research', 'Client work', 'Acme Cloud Computer', 'Add a computer']);
+      expect(list.map(([, current]) => current)).toEqual([false, false, true, false, false, false]);
+      expect(list[2]![2]).toBe('success');
+      // the one on screen is named in the top strip, by the name it was given
+      expect(nameButton(sidebar())).toMatchObject({ text: 'Research', label: 'Research' });
+    });
+
+    it('greys the one being set up, marks one on hold and one with a bot waiting', async () => {
+      show(await withComputers('running', [{ phase: 'on-hold' }, {}, { phase: 'provisioning', paired: false }]), { computer: 'cloud' });
+      attention.needs = { 'cloud:c:ws_2': true };
+      const html = rail();
+      expect(computers(html).map(([label, , dot]) => [label, dot])).toEqual([[expect.any(String), null], [expect.any(String), 'success'], ['Box 1', 'attention'], ['Box 2 · Needs you', 'attention'], ['Box 3', null], ['Add a computer', null]]);
+      expect(/<button[^>]*aria-label="Box 3"[^>]*>/.exec(html)![0]).toContain('disabled');
+      attention.needs = {};
+    });
+
+    it('has no + at the most a person may hold, nor while their own plan is on hold or paused', async () => {
+      show(await withComputers('running', [{}, {}, {}, {}, {}]), { computer: 'cloud' });
+      expect(computers(rail())).toHaveLength(7);
+      expect(rail()).not.toContain('Add a computer');
+      for (const state of ['on-hold', 'suspended'] as const) {
+        show(await withComputers(state, [{}]), { computer: 'local' });
+        expect(rail()).not.toContain('aria-label="Add a');
+      }
+    });
+
+    it('keeps Add a cloud computer, to Billing\'s plan cards, for someone with no plan of their own', async () => {
+      show(await withComputers('no-plan', []), { computer: 'local' });
+      expect(computers(rail()).map(([label]) => label)).toEqual([expect.any(String), 'Add a cloud computer']);
+    });
+  });
+
+  it('is the rail as it was while the account lists none: a plan of their own has no +', async () => {
+    for (const state of ['running', 'personal-team', 'ending', 'on-hold'] as const) {
+      show(await mockCloudView(state), { computer: 'local' });
+      expect(rail()).not.toContain('aria-label="Add a');
+    }
+    show(await mockCloudView('personal-team'), { computer: 'cloud' });
+    expect(computers(rail()).map(([label]) => label)).toEqual([expect.any(String), 'My Cloud Computer', 'Acme Cloud Computer']);
+  });
+
   it('shows the signed-in person, with no words of its own', async () => {
     const view = await mockCloudView('running');
     show(view, { computer: 'local' });

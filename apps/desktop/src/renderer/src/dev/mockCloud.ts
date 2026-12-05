@@ -14,14 +14,20 @@
  * Fix your computer: `&fix=<kind>:<state>` shows a repair (`recover:restoring`, `reset:failed`, `update:done`…),
  * `&fix=current` a computer already on the newest version; Update, Recover and Reset run through their steps a second
  * or two each (Reset's copies: seven nightly ones and one saved on demand).
+ * More computers of the person's own: `&computers=<n>` makes the account list them (the backend sells them here), n of
+ * them beside the first, 0 to 5; without it the account lists none and nothing about them shows. `&making=1`: the last
+ * one is being set up; `&extra=on-hold|past-due|ending|running`: the first one's state; `&computernames=a,b`: their
+ * names; `&server=1`: one more entry of a kind this app doesn't know (it is left out everywhere); `&on=computer`: the
+ * first one on screen; `&needs=computer`: a bot waits on it; `&addcap=<n>`: the most the backend lets a person hold.
+ * Add a computer adds one, set up a few seconds later; Rename, Change plan and Manage billing act on that one alone.
  * No price is real: the mock's are placeholders, as the backend's would be (Dodo's products are the truth).
  */
 import type {
   CloudAccountView, CloudBackup, CloudCatalog, CloudRepair, CloudRepairKind, CloudRepairState, CloudComputer, CloudInterval, CloudPlanChangePreview, CloudPlanId, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamRole,
-  CloudTeamView, CloudWorkPlanId, DeviceLogin, CloudCredit, CloudPairedDevice,
+  CloudTeamView, CloudWorkPlanId, CloudWorkspaceView, DeviceLogin, CloudCredit, CloudPairedDevice,
 } from '@appubot/protocol';
 import { APPUBOT_AI_DEFAULT_MODEL, cloudCreditUsd } from '@appubot/protocol';
-import { seatDropOffer } from '@appubot/chat-core';
+import { computerDisplayName, seatDropOffer } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import { fixStart, paywallStart } from '../features/cloud/cloudAccount';
 import type { Handlers } from './mockHandlers';
@@ -29,6 +35,7 @@ import type { MockGateway } from './MockGateway';
 
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
+  | 'cloudAccount.addComputer' | 'cloudAccount.renameComputer'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
   | 'cloudAccount.pair' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
@@ -78,7 +85,7 @@ export const mockNeeds = (): string | null => q().get('needs');
 // (`&teamname=<name>`: the team by another name than Acme, a long one to see it cut in a narrow label)
 export const mockNeedsAt = (): number => Number(q().get('needsat')) || 1500;
 let noticed = false;
-const noticesOf = (base: number, kind: 'cloud' | 'team'): number => base + (noticed && mockNeeds() === kind ? 1 : 0);
+const noticesOf = (base: number, kind: 'cloud' | 'team' | 'computer'): number => base + (noticed && mockNeeds() === kind ? 1 : 0);
 
 /** `&on=cloud`: the cloud computer's bots on screen from the start */
 export const mockStartOnCloud = (): boolean => q().get('on') === 'cloud';
@@ -124,8 +131,8 @@ function awake(hours: number) {
   return { used: hours, usedSeconds: Math.round(hours * H), cycleStart: now - 22 * DAY, cycleEnd: now + 9 * DAY };
 }
 /** the included Claude credit (§6.13, the launch bonus): a quarter of the plan's price in whole dollars, part spent; `?credit=out` all of it, `?credit=ended` the bonus over */
-export function mockCredit(): CloudCredit {
-  const p = catalogPlan(currentPlan);
+export function mockCredit(plan: CloudPlanId = currentPlan): CloudCredit {
+  const p = catalogPlan(plan);
   const budgetCents = cloudCreditUsd((p.monthly?.amount ?? 4900) / 100) * 100;
   const out = q().get('credit') === 'out', ended = q().get('credit') === 'ended';
   return { budgetCents, usedCents: out ? budgetCents + 12 : Math.round(budgetCents * 0.6), currency: 'USD', resetsAt: Date.now() + 9 * DAY, exhausted: out || ended, ...(ended ? { ended: true } : {}), defaultModel: APPUBOT_AI_DEFAULT_MODEL };
@@ -169,7 +176,7 @@ function mockRepair(kind: CloudRepairKind, state: CloudRepairState, backup?: Clo
 function computerFor(s: MockCloudState): CloudComputer | undefined {
   const now = Date.now();
   const machine = {
-    id: 'cmp_mock', region: 'us' as const, publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', hostName: 'AppuBot computer',
+    id: 'cmp_mock', region: 'us' as const, publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', hostName: ownHostName(),
     shape: catalogPlan(currentPlan).shape,
     nextWakeAt: now + 3 * H * 1000,
     recentWakes: [
@@ -206,7 +213,71 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
   if (!base.signedIn) return base;
   const teams = teamsOf(state);
   const invites = state === 'team-invite' && !inviteAnswered ? [{ id: 'inv_for_me', teamId: 'team_acme', teamName: 'Acme', role: 'member' as const, invitedBy: 'priya@acme.com', expiresAt: Date.now() + 12 * DAY }] : [];
-  return { ...base, account: { ...base.account!, ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}) };
+  const computers = computersDb();
+  return { ...base, account: { ...base.account!, ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}), ...(computers ? { computers: [...computers.map(mockComputerView), ...(q().get('server') === '1' ? [{ id: 'srv_mock', name: 'Home server', kind: 'server', paired: false }] : [])] } : {}) };
+}
+
+/* ---------- more computers of the person's own ---------- */
+
+type ExtraPhase = 'provisioning' | 'asleep' | 'running' | 'on-hold' | 'past-due' | 'ending';
+export interface MockComputer { id: string; name: string; plan: CloudPlanId; interval: CloudInterval; phase: ExtraPhase; paired: boolean; scheduled?: { plan: CloudPlanId; interval: CloudInterval } | null }
+/** null: the account lists none (the backend sells none); undefined: not read from the address yet */
+let computerDb: MockComputer[] | null | undefined;
+/** the first computer's name once it was renamed */
+let ownRenamed: string | null = null;
+const EXTRA_PLANS: [CloudPlanId, CloudInterval][] = [['starter', 'monthly'], ['ultra', 'yearly'], ['pro', 'monthly'], ['starter', 'yearly'], ['pro', 'yearly']];
+const EXTRA_PHASES: ExtraPhase[] = ['provisioning', 'asleep', 'running', 'on-hold', 'past-due', 'ending'];
+
+/** the person's name as the account has it (`&photo`: a Google sign-in's) */
+const mockPerson = (): string | undefined => (q().get('photo') ? 'Sarthak Gupta' : undefined);
+
+function computersDb(): MockComputer[] | null {
+  if (computerDb !== undefined) return computerDb;
+  const n = q().get('computers');
+  if (n === null) return (computerDb = null);
+  const names = (q().get('computernames') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const count = Math.max(0, Math.min(5, Number(n) || 0));
+  const first = q().get('extra') as ExtraPhase | null;
+  computerDb = Array.from({ length: count }, (_, i): MockComputer => ({
+    id: `ws_mock_${i + 1}`, name: names[i] ?? `${computerDisplayName({ person: mockPerson() })} ${i + 2}`, plan: EXTRA_PLANS[i]![0], interval: EXTRA_PLANS[i]![1],
+    phase: i === count - 1 && q().get('making') === '1' ? 'provisioning' : i === 0 && first && EXTRA_PHASES.includes(first) ? first : 'asleep', paired: true,
+  }));
+  return computerDb;
+}
+
+/** what the first computer is called: where the account lists more computers, its own host name (a rename changes it) */
+function ownHostName(): string {
+  return computersDb() ? (ownRenamed ?? computerDisplayName({ person: mockPerson() })) : 'AppuBot computer';
+}
+
+/** One more computer of the person's own as the account lists it (`CloudAccountView.computers`). */
+export function mockComputerView(c: MockComputer): CloudWorkspaceView {
+  const now = Date.now();
+  const p = catalogPlan(c.plan);
+  const plan = { id: p.id, name: p.name, interval: c.interval, region: 'us' as const, shape: p.shape, price: p[c.interval] };
+  const subscription: CloudSubscription = {
+    status: c.phase === 'on-hold' ? 'on_hold' : c.phase === 'past-due' ? 'past_due' : 'active',
+    plan: c.plan, interval: c.interval, periodStart: now - 12 * DAY, periodEnd: now + 19 * DAY, cancelAtPeriodEnd: c.phase === 'ending',
+    ...(c.phase === 'past-due' ? { pastDueEndsAt: now + 2 * DAY } : {}),
+    ...(c.scheduled ? { scheduledChange: { ...c.scheduled, at: now + 19 * DAY } } : {}),
+  };
+  const repair = repairs.get(`c:${c.id}`);
+  const computer: CloudComputer = c.phase === 'provisioning' ? { state: 'provisioning', plan, progress: 'Starting AppuBot', noticeSeq: 0 } : {
+    state: c.phase === 'on-hold' ? 'on-hold' : c.phase === 'asleep' ? 'asleep' : 'running', plan,
+    noticeSeq: c.id === 'ws_mock_1' ? noticesOf(1, 'computer') : 1, credit: mockCredit(c.plan), awake: awake(8.5), fix: fixLine(), ...(repair ? { repair } : {}),
+    ...(c.phase === 'on-hold' ? { exportUntil: now + DAY } : {}),
+    computer: { id: `cmp_${c.id}`, region: 'us', publicUrl: `https://${c.id.replace(/[^a-z0-9]/g, '')}q8p0w4rt7zb1c.agent37.app`, hostName: c.name, shape: p.shape, recentWakes: [] },
+  };
+  return {
+    id: c.id, name: c.name, kind: 'cloud', status: c.phase === 'on-hold' ? 'on_hold' : c.phase === 'past-due' ? 'past_due' : c.phase === 'ending' ? 'cancelling' : 'active',
+    plan: c.plan, interval: c.interval, region: 'us', subscription, computer, paired: c.paired && c.phase !== 'provisioning',
+  };
+}
+
+function needComputer(id: string): MockComputer {
+  const c = computersDb()?.find((x) => x.id === id);
+  if (!c) throw new GatewayError('not_found', 'No such computer.');
+  return c;
 }
 
 function personalView(s: PersonalState): CloudAccountView {
@@ -382,12 +453,13 @@ export function createDeviceLoginHandlers(g: MockGateway): DeviceLoginHandlers {
 
 const RANK: Record<CloudPlanId, number> = { starter: 1, pro: 2, max: 3, ultra: 4, team: 1, business: 2, scale: 3 };
 /** up (a bigger computer, or yearly) applies at once; down waits for the period's end, as the backend does it */
-function changeKind(to: { plan: CloudPlanId; interval: CloudInterval }): 'upgrade' | 'downgrade' {
-  if (RANK[to.plan] !== RANK[currentPlan]) return RANK[to.plan] > RANK[currentPlan] ? 'upgrade' : 'downgrade';
+function changeKind(to: { plan: CloudPlanId; interval: CloudInterval }, from: CloudPlanId = currentPlan): 'upgrade' | 'downgrade' {
+  if (RANK[to.plan] !== RANK[from]) return RANK[to.plan] > RANK[from] ? 'upgrade' : 'downgrade';
   return to.interval === 'yearly' ? 'upgrade' : 'downgrade';
 }
-function preview(to: { plan: CloudPlanId; interval: CloudInterval }): CloudPlanChangePreview {
-  const kind = changeKind(to);
+/** `from`: the plan being changed (one more computer's own; absent, the person's first) */
+function preview(to: { plan: CloudPlanId; interval: CloudInterval }, from: CloudPlanId = currentPlan): CloudPlanChangePreview {
+  const kind = changeKind(to, from);
   const p = catalogPlan(to.plan);
   const recurring = p[to.interval];
   return {
@@ -395,7 +467,7 @@ function preview(to: { plan: CloudPlanId; interval: CloudInterval }): CloudPlanC
     effectiveAt: kind === 'upgrade' ? Date.now() : Date.now() + 9 * DAY,
     ...(kind === 'upgrade' && recurring ? { chargeNow: price(Math.round(recurring.amount * 0.3), 'month') } : {}),
     ...(recurring ? { recurring } : {}),
-    shape: { ...p.shape, disk: Math.max(p.shape.disk, catalogPlan(currentPlan).shape.disk) },
+    shape: { ...p.shape, disk: Math.max(p.shape.disk, catalogPlan(from).shape.disk) },
   };
 }
 
@@ -412,7 +484,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   let view = mockCloudView(state);
   const refresh = (): void => { view = mockCloudView(state); g.emit('cloudAccount.updated', view); };
   // (a plain timer: the gateway's own are dropped when this Mac's client reconnects on a switch back to it)
-  if (mockNeeds() === 'cloud' || mockNeeds() === 'team') setTimeout(() => { noticed = true; refresh(); }, mockNeedsAt());
+  if (mockNeeds() === 'cloud' || mockNeeds() === 'team' || mockNeeds() === 'computer') setTimeout(() => { noticed = true; refresh(); }, mockNeedsAt());
   const move = (next: MockCloudState, delay = 0): void => {
     g.later(() => { state = next; refresh(); }, delay);
   };
@@ -442,10 +514,45 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       move('provisioning', 1500); move('asleep', 9000);
       return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock' };
     },
-    'cloudAccount.portal': (p) => { if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
+    'cloudAccount.addComputer': (p) => {
+      const all = computersDb();
+      if (!all) throw new GatewayError('not_found', 'computer not found: new');
+      const own = view.account?.status;
+      if (own === 'suspended') throw new GatewayError('suspended', 'This account is paused; write to sarthak@appubot.com.');
+      if (own === 'on_hold') throw new GatewayError('on_hold', 'Your payment is on hold; update your card from Manage billing, then add a computer.');
+      if (own !== 'active' && own !== 'past_due' && own !== 'cancelling') throw new GatewayError('no_subscription', 'Start your AppuBot plan first, from Settings › Billing. Then you can add more computers.');
+      const max = Number(q().get('addcap')) || 5;
+      if (all.length >= max) throw new GatewayError('plan_limit', `An account can have ${max} more AppuBot computer${max === 1 ? '' : 's'} beside its first, and you have ${all.length === 1 ? 'it' : `all ${all.length}`}. End one’s plan to add another.`);
+      // paid a moment later: listed while it is set up, then ready (this Mac pairs with it on the first switch)
+      const made: MockComputer = { id: `ws_mock_${++mockSeq + 10}`, name: p.name ?? `${computerDisplayName({ person: mockPerson() })} ${all.length + 2}`, plan: p.plan, interval: p.interval, phase: 'provisioning', paired: false };
+      g.later(() => { computerDb = [...(computerDb ?? []), made]; refresh(); }, 1500);
+      g.later(() => { made.phase = 'asleep'; refresh(); }, 9000);
+      return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock_computer' };
+    },
+    'cloudAccount.renameComputer': (p) => {
+      if (!computersDb()) throw new GatewayError('not_found', `computer not found: ${p.computer}`);
+      g.later(refresh, 200);
+      if (p.computer === view.account?.id) {
+        ownRenamed = p.name;
+        return { id: p.computer, name: p.name, kind: 'cloud', ...(view.computer ? { computer: view.computer } : {}) };
+      }
+      const c = needComputer(p.computer);
+      c.name = p.name;
+      const { paired: _paired, ...w } = mockComputerView(c);
+      return w;
+    },
+    'cloudAccount.portal': (p) => { if (p.computer) needComputer(p.computer); if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
     'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://account.appubot.com/account/teams/${p.team}` : 'https://account.appubot.com/account' }; },
-    'cloudAccount.previewPlanChange': (p) => (p.team ? teamChange(needAdmin(p.team), p) : preview(p)),
+    'cloudAccount.previewPlanChange': (p) => (p.computer ? preview(p, needComputer(p.computer).plan) : p.team ? teamChange(needAdmin(p.team), p) : preview(p)),
     'cloudAccount.changePlan': (p) => {
+      if (p.computer) {
+        const c = needComputer(p.computer);
+        const pv = preview(p, c.plan);
+        if (pv.when === 'immediate') { c.plan = p.plan; c.interval = p.interval; c.scheduled = null; }
+        else c.scheduled = { plan: p.plan, interval: p.interval };
+        g.later(refresh, 300);
+        return { ...pv, subscription: mockComputerView(c).subscription! };
+      }
       if (p.team) {
         const t = needAdmin(p.team);
         const pv = teamChange(t, p);
@@ -462,6 +569,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return { ...pv, subscription: mockCloudView(state).account!.subscription! };
     },
     'cloudAccount.cancelPlanChange': (p) => {
+      if (p.computer) { needComputer(p.computer).scheduled = null; g.later(refresh, 200); return { ok: true as const }; }
       if (p.team) { const t = needAdmin(p.team); put(t, { ...t.team, subscription: { ...t.team.subscription!, scheduledChange: undefined } }); g.later(refresh, 200); return { ok: true as const }; } scheduledTo = null; if (state === 'scheduled') state = 'asleep'; g.later(refresh, 300); return { ok: true as const }; },
     'cloudAccount.pair': (p) => {
       // `?devices=stuck`: the computer is full and no room could be made, so it refuses (CloudDevicesDialog lists them);
@@ -469,13 +577,19 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       if (paired.length >= 3 && q().get('devices') === 'stuck') throw new GatewayError('device_limit', 'Your AppuBot computer already has 3 devices paired, the most it allows. Remove one in Settings › Devices, then try again.');
       const replaced = paired.length >= 3 ? [...paired].sort((a, b) => (a.lastSeenAt ?? 0) - (b.lastSeenAt ?? 0)).slice(0, paired.length - 2) : [];
       paired = paired.filter((d) => !replaced.includes(d));
+      if (p.computer) { needComputer(p.computer).paired = true; g.later(refresh, 100); }
       if (p.team) { needTeam(p.team).paired = true; g.later(refresh, 100); }
-      if (macUnpaired && !p.team) { macUnpaired = false; view = mockCloudView(state); g.later(refresh, 100); }
+      if (macUnpaired && !p.team && !p.computer) { macUnpaired = false; view = mockCloudView(state); g.later(refresh, 100); }
       return { paired: true as const, deviceId: 'dev_mock_mac', ...(replaced.length ? { replaced } : {}) };
     },
     'cloudAccount.devices': () => ({ devices: paired, max: 3 }),
     'cloudAccount.removeDevice': (p) => { paired = paired.filter((d) => d.id !== p.id); return { devices: paired, max: 3 }; },
     'cloudAccount.connection': (p) => {
+      if (p.computer) {
+        const c = computersDb()?.find((x) => x.id === p.computer);
+        const w = c ? mockComputerView(c) : undefined;
+        return w?.paired && w.computer?.computer ? { publicUrl: w.computer.computer.publicUrl, key: 'A'.repeat(43), token: 'mock-computer-token', deviceId: `dev_mock_mac_${w.id}`, hostName: w.name, role: 'owner' as const, pairedAt: Date.now() - DAY, computer: w.id } : null;
+      }
       if (p.team) {
         const t = needTeam(p.team);
         return t.paired ? { publicUrl: 'https://acme7x2mq8p0w4rt7zb1c.agent37.app', key: 'A'.repeat(43), token: 'mock-team-token', deviceId: 'dev_mock_mac_acme', hostName: t.team.name, role: t.team.canManage ? 'owner' as const : 'full' as const, pairedAt: Date.now() - DAY, team: t.team.id } : null;
@@ -488,12 +602,14 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     // `?vnc=ws://127.0.0.1:<port>/websockify`: a real screen port to stream from (renders of a live screen)
     'cloudAccount.desktopLink': () => ({ websocketUrl: new URLSearchParams(location.search).get('vnc') ?? 'wss://example.invalid/websockify', expiresAt: Date.now() + 60_000 }),
     'cloudAccount.start': (p) => {
+      if (p.computer) { const c = needComputer(p.computer); g.later(() => { c.phase = 'running'; refresh(); }, 1200); return { ...mockComputerView(c).computer!, state: 'waking' as const }; }
       if (p.team) { const t = needTeam(p.team); t.state = 'waking'; g.later(() => { t.state = 'running'; refresh(); }, 1200); g.later(refresh, 50); return teamsOf(state)[0]!.computer!; }
       move('running', 1200); return { ...computer(), state: 'waking' as const };
     },
     'cloudAccount.notices': (p) => {
-      const seq = noticesOf(p.team ? 2 : 4, p.team ? 'team' : 'cloud');
-      return { seq, items: seq > p.after && noticed && mockNeeds() === (p.team ? 'team' : 'cloud') ? [{ seq, at: Date.now(), bot: 'Scout', kind: 'needs-you' as const, threadId: 'thr_mock_waiting' }] : [] };
+      const of = p.computer ? 'computer' : p.team ? 'team' : 'cloud';
+      const seq = p.computer && p.computer !== 'ws_mock_1' ? 1 : noticesOf(p.computer ? 1 : p.team ? 2 : 4, of);
+      return { seq, items: seq > p.after && noticed && mockNeeds() === of ? [{ seq, at: Date.now(), bot: 'Scout', kind: 'needs-you' as const, threadId: 'thr_mock_waiting' }] : [] };
     },
     'cloudAccount.accessLog': () => {
       const now = Date.now();
@@ -509,10 +625,10 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     },
     'cloudAccount.exportStart': () => ({ ...computer(), state: 'waking' as const }),
     'cloud.export': () => ({ fileId: 'file_export', name: 'AppuBot bots.zip', size: 48_200_000 }),
-    'cloudAccount.backups': (p) => { if (p.team) needAdmin(p.team); return { backups: mockBackups(), asOf: Date.now() }; },
+    'cloudAccount.backups': (p) => { if (p.computer) needComputer(p.computer); if (p.team) needAdmin(p.team); return { backups: mockBackups(), asOf: Date.now() }; },
     'cloudAccount.repair': (p) => {
       if (p.team) needAdmin(p.team);
-      const key = p.team ?? '';
+      const key = p.computer ? `c:${needComputer(p.computer).id}` : p.team ?? '';
       const running = repairs.get(key);
       if (running && running.state !== 'done' && running.state !== 'failed') {
         if (running.kind === p.kind) return { repair: running };
