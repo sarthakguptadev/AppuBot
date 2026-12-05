@@ -43,7 +43,7 @@ import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { getLocale, isRtl } from '@appubot/chat-core';
 import { t } from './i18n';
-import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
+import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, LINK_CONTROL_PATH, LinkControlRequestSchema, type LinkControlRequest, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
 import { isLoopback, isTailscaleIp, normalizeIp } from './services/tailscale';
 import { FRAME_TIERS, addRtt, newLink, nextTier, type LinkState } from './liveFrames';
 import { controlKey, liveModeFor, type Watcher } from './services/liveView';
@@ -547,16 +547,20 @@ export class Gateway {
 
     // another of the person's computers reading the folders lent to it (`services/macLink.ts`): its own token, on
     // these five paths only; every path is checked against the lent folders there (and a save against their switches)
-    const linked = (c: { req: { header(n: string): string | undefined; query(n: string): string | undefined }; set(k: 'authed', v: boolean): void }) => {
+    const linked = (c: { req: { header(n: string): string | undefined; query(n: string): string | undefined }; set(k: 'authed', v: boolean): void; get(k: 'stream'): string | undefined }) => {
       // the token as a Bearer only: never in an address
       const h = c.req.header('authorization');
       const link = this.ctx.s.macLink.verify(h?.toLowerCase().startsWith('bearer ') ? h.slice(7).trim() : undefined);
-      if (link) c.set('authed', true);
+      if (!link) return undefined;
+      c.set('authed', true);
+      // its channel stream keeps its place now, not only once answered: a command may run for minutes, and an answer
+      // that asks first (428) or refuses is still the linked computer's
+      this.ctx.s.connect.vouch(c.get('stream'));
       return link;
     };
     const linkError = (c: { json(body: unknown, status: number): Response }, e: unknown) => {
       const code = e instanceof RpcError ? e.code : 'internal';
-      const status = code === 'forbidden' ? 403 : code === 'not_found' ? 404 : code === 'invalid_params' ? 400 : code === 'too_large' ? 413 : code === 'unavailable' ? 503 : 500;
+      const status = code === 'forbidden' ? 403 : code === 'not_found' ? 404 : code === 'invalid_params' ? 400 : code === 'too_large' ? 413 : code === 'ask' ? 428 : code === 'unavailable' ? 503 : 500;
       if (status >= 500) this.ctx.log.warn('mac link: a request failed', errMsg(e));
       return c.json({ error: e instanceof RpcError ? e.message : t('main.gateway.unreadable'), code }, status);
     };
@@ -593,6 +597,19 @@ export class Gateway {
 
     // the bots reached from outside the app, by a bot's key or the MCP mode's (outsideRoutes.ts)
     app.route(API_PATH, outsideRoutes(this.ctx));
+    // a bot there using this computer (`services/desktopControl.ts`): its level here decides, and a bot at `ask` comes back
+    // with the person's Allow from the chat
+    app.post(LINK_CONTROL_PATH, async (c) => {
+      const link = linked(c);
+      if (!link) return c.json({ error: 'Unauthorized' }, 401);
+      let req: LinkControlRequest;
+      try {
+        req = LinkControlRequestSchema.parse(await c.req.json());
+      } catch {
+        return c.json({ error: 'That request can’t be read. AppuBot on the other computer may need an update.', code: 'invalid_params' }, 400);
+      }
+      try { return c.json(await this.ctx.s.desktopControl.handle(link, req)); } catch (e) { return linkError(c, e); }
+    });
 
     app.notFound((c) => c.json({ error: 'Not found' }, 404));
     app.onError((e, c) => {

@@ -6,7 +6,8 @@
  * would only get in the way; what gives a bot more power waits for the user's "Allow" inside update_bot/create_bot),
  * finding app tools and reading their inputs (`apps_search`, `apps_tool_schemas`: running them, `apps_execute`, asks
  * like any action), the Vault's tools (`vault_fill`/`vault_key` ask the user's "Allow" themselves, the first time an
- * item is used in a chat), and, while a new bot sets itself up (its first, quiet turn), saving a skill too (`SETUP_TOOLS`).
+ * item is used in a chat), the tools that use the user's own computer from another (`desktop_*`: that computer's level
+ * for the bot decides, and asks the user's "Allow" in the chat itself when it says so), and, while a new bot sets itself up (its first, quiet turn), saving a skill too (`SETUP_TOOLS`).
  */
 import type { PermissionRequest } from '@appubot/protocol';
 
@@ -29,7 +30,7 @@ export const pickAllowOnce = (options: Option[]): string | undefined => pickOpti
  * settings and skills. Nothing that touches the Mac beyond the bot's own folder; another bot's settings still wait for
  * the user's "Allow" inside `update_bot` itself.
  */
-const OWN_TOOLS = new Set(['apps_search', 'apps_tool_schemas', 'ask_user', 'ask_form', 'vault_request', 'apps_request', 'telegram_request', 'send_message', 'show_page', 'create_document', 'query_data', 'show_dashboard', 'set_theme', 'send_voice', 'transcribe_audio', 'react', 'remember', 'update_memory', 'forget', 'read_memory', 'recall', 'list_bots', 'get_bot', 'update_bot', 'create_bot', 'read_bot_history', 'list_routines', 'create_routine', 'update_routine', 'delete_routine', 'message_bot', 'message_bots', 'list_groups', 'post_to_group', 'create_group', 'start_goal', 'finish_goal', 'vault_list', 'vault_fill', 'vault_key']);
+const OWN_TOOLS = new Set(['apps_search', 'apps_tool_schemas', 'ask_user', 'ask_form', 'vault_request', 'apps_request', 'telegram_request', 'send_message', 'show_page', 'create_document', 'query_data', 'show_dashboard', 'set_theme', 'send_voice', 'transcribe_audio', 'react', 'remember', 'update_memory', 'forget', 'read_memory', 'recall', 'list_bots', 'get_bot', 'update_bot', 'create_bot', 'read_bot_history', 'list_routines', 'create_routine', 'update_routine', 'delete_routine', 'message_bot', 'message_bots', 'list_groups', 'post_to_group', 'create_group', 'start_goal', 'finish_goal', 'vault_list', 'vault_fill', 'vault_key', 'desktop_run', 'desktop_screenshot', 'desktop_open', 'desktop_window', 'desktop_list_windows', 'desktop_batch']);
 const SETUP_TOOLS = new Set([...OWN_TOOLS, 'save_skill']);
 
 /** The bridge tool a permission request is for (`mcp__appubot__ask_user`, `appubot.ask_user`, OpenCode's `appubot_ask_user`, Cursor's `appubot-ask_user: ask_user`…), if it is one. */

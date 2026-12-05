@@ -9,13 +9,15 @@
  *  - `MacFilesGroup`: the folders on this Mac that the bots there may read while it is on (`macLink.*` here,
  *    `macFiles.*` there), and, per folder, a switch letting them save changes there (`macLink.setWritable`, off by
  *    default). A person's own AppuBot computer only, never a team's.
+ *  - `DesktopControlGroup`: over that same link, which of the bots there may use this Mac (commands, its screen, its
+ *    apps) and how: off, asking in the chat first, or fully (`macLink.setControl`); and Resume after Stop.
  *
  * Each group reads both computers itself: this Mac through `localGateway()`, the other through its own client.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { VAULT_SECRETS, type GitLocal, type GitSetup, type MacFilesStatus, type MacLinkStatus, type MethodResult, type VaultItem, type VaultSecretField } from '@appubot/protocol';
-import { AlertTriangle, CircleCheck, Copy, FolderOpen, X } from '../../components/ui/icons';
-import { Button, Checkbox, Icon, Spinner, Switch, cn } from '../../components/ui';
+import { VAULT_SECRETS, type Bot, type ControlLevel, type GitLocal, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type MethodResult, type VaultItem, type VaultSecretField } from '@appubot/protocol';
+import { AlertTriangle, CircleCheck, Copy, FolderOpen, RotateCw, X } from '../../components/ui/icons';
+import { BotAvatar, Button, Checkbox, Icon, SettingsSegmented, Spinner, Switch, cn } from '../../components/ui';
 import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { useMacName } from '../../lib/macName';
 import { native } from '../../lib/native';
@@ -25,7 +27,7 @@ import { useCloudUpToDate, useThisComputer } from '../cloud/thisComputer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { unsealedVaultText } from '../vault/unsealedText';
 import { saveVaultItems } from '../vault/vaultCarry';
-import { TRANSFER_FILES_TITLE, TRANSFER_GIT_TITLE, TRANSFER_VAULT_TITLE } from '../settings/nav';
+import { TRANSFER_CONTROL_TITLE, TRANSFER_FILES_TITLE, TRANSFER_GIT_TITLE, TRANSFER_VAULT_TITLE } from '../settings/nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup } from '../settings/sections/shared';
 import { carryLine, carrySave, defaultCarryPicks, itemsCount, planVaultCarry } from './vaultCarryPlan';
 import { t, tn, useT } from '../../lib/i18n';
@@ -360,6 +362,85 @@ export function MacFilesGroup() {
             <div key={l.id} className={cn(SETTINGS_ROW, 'flex items-center justify-between gap-3')}>
               <span className="min-w-0 text-ui text-muted">{tr('transfer.files.alsoLent', { name: l.name, date: new Date(l.createdAt).toLocaleDateString() })}</span>
               <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act(async () => { await localGateway().call('macLink.revoke', { id: l.id }); })}>{tr('transfer.files.remove')}</Button>
+            </div>
+          ))}
+        </>
+      )}
+    </SettingsGroup>
+  );
+}
+
+/* ------------------------------------------------------------------ the bots there using this Mac */
+
+export function DesktopControlGroup() {
+  const tr = useT();
+  const there = useThere();
+  const team = useCloudLink((s) => s.team);
+  const [mac, setMac] = useState<MacLinkStatus | null>(null);
+  const [linkId, setLinkId] = useState<string | null>(null);
+  const [bots, setBots] = useState<Bot[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const m = await localGateway().call('macLink.status', {});
+      const g = await there();
+      const [d, b] = await Promise.all([g.call('macFiles.status', {}), g.call('bots.list', {})]);
+      setMac(m);
+      setLinkId(d.linked?.linkId ?? null);
+      setBots(b);
+    } catch (e) {
+      setError(isOld(e) ? needsUpdateThere() : errorMessage(e));
+    }
+  }, [there]);
+  useEffect(() => { if (!team) void load(); }, [load, team]);
+  // a bot asking, Stop pressed on the bar: the levels and the stop as this Mac has them now
+  useEffect(() => localGateway().onAny((event, payload) => {
+    if (event === 'macLink.control') setMac((m) => (m ? { ...m, control: payload as MacControlStatus } : m));
+  }), []);
+
+  // a read that fails is the Files group's to explain (the same link): this one stays out of the way
+  if (team || (mac && !mac.control) || (!mac && error)) return null;
+  if (!mac?.control) {
+    return (
+      <SettingsGroup title={TRANSFER_CONTROL_TITLE}>
+        <div className={cn(SETTINGS_ROW, 'flex items-center gap-2 text-copy text-muted')}><Spinner size={13} />{tr('transfer.files.checking')}</div>
+      </SettingsGroup>
+    );
+  }
+  const control = mac.control;
+  const link = linkId ? mac.links.find((l) => l.id === linkId) : undefined;
+  const levelOf = (botId: string): ControlLevel => control.bots.find((b) => b.linkId === link?.id && b.botId === botId)?.level ?? 'off';
+  const act = async (fn: () => Promise<MacLinkStatus>) => {
+    setBusy(true);
+    setError('');
+    try { setMac(await fn()); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  const levels: { value: ControlLevel; label: string }[] = [
+    { value: 'off', label: tr('transfer.control.off') },
+    { value: 'ask', label: tr('transfer.control.ask') },
+    { value: 'full', label: tr('transfer.control.full') },
+  ];
+
+  return (
+    <SettingsGroup title={TRANSFER_CONTROL_TITLE}>
+      {error ? <Note tone="warn">{error}</Note> : null}
+      {!link ? <Note>{tr('transfer.control.needsLink')}</Note> : (
+        <>
+          {control.paused ? (
+            <SettingRow title={tr('transfer.control.stopped')}>
+              <Button size="sm" variant="secondary" icon={RotateCw} loading={busy} onClick={() => void act(() => localGateway().call('macLink.resumeControl', {}))}>{tr('transfer.control.resume')}</Button>
+            </SettingRow>
+          ) : null}
+          {bots.map((b) => (
+            <div key={b.id} className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+              <BotAvatar bot={b} size={28} still />
+              <span className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1 truncate')}>{b.name}</span>
+              <span className="shrink-0">
+                <SettingsSegmented label={tr('transfer.control.levelFor', { bot: b.name })} value={levelOf(b.id)} options={levels} onChange={(level) => void act(() => localGateway().call('macLink.setControl', { linkId: link.id, botId: b.id, name: b.name, level }))} />
+              </span>
             </div>
           ))}
         </>

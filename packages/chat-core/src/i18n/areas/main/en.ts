@@ -942,4 +942,17 @@ export const en = {
   'main.dock.title': 'AppuBot dock',
   'today.digest.title': 'Today',
   'today.digest.body': 'Needs you: {needs} · Done: {done}',
+  // a bot on another of the person's computers using this one (services/desktopControl.ts, electron/controlBar.ts)
+  'main.desktopControl.look': 'Looking at the screen',
+  'main.desktopControl.steps': '{first}, and more',
+  'main.desktopControl.askedTitle': '{bot} asked to use this computer',
+  'main.desktopControl.askedBody': '{bot} on {computer} isn’t allowed to. To let it, open Settings › Transfer › Use this computer.',
+  'main.controlBar.title': 'A bot is using this computer',
+  'main.macLink.noSuchLink': 'That computer isn’t linked any more.',
+  'main.desktopControl.askRun': '{bot} wants to run this command on {mac}:\n\n{command}',
+  'main.desktopControl.askOpen': '{bot} wants to open {what} on {mac}.',
+  'main.desktopControl.askScreen': '{bot} wants to see and use the screen of {mac}.',
+  'main.desktopControl.dontAllow': 'Don’t allow',
+  'main.desktopControl.allowChat': 'Allow for this chat',
+  'main.desktopControl.allowOnce': 'Allow once',
 } as const;

@@ -65,6 +65,7 @@ import { GitHubService } from './services/github';
 import { MacLinkService } from './services/macLink';
 import { OutsideApiService } from './services/outsideApi';
 import { MacFilesService } from './services/macFiles';
+import { DesktopControlService } from './services/desktopControl';
 import { CloudAccountService } from './services/cloudAccount';
 import { DeviceLoginService } from './services/deviceLogin';
 import { createHelperTransport } from './services/nativeHelper';
@@ -169,6 +170,7 @@ export function createCore(deps: CoreDeps): Core {
   s.macLink = new MacLinkService(ctx);
   s.api = new OutsideApiService(ctx);
   s.macFiles = new MacFilesService(ctx);
+  s.desktopControl = new DesktopControlService(ctx);
   s.cloudAccount = new CloudAccountService(ctx);
   s.deviceLogin = new DeviceLoginService(ctx);
   s.digest = new TodayDigestService(ctx);
@@ -278,6 +280,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('teach', () => s.teach.shutdown());
       await step('routines', () => s.routines.stop());
       s.groups.shutdown();
+      s.desktopControl.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();
       await step('channels', () => s.channels.stop(false));

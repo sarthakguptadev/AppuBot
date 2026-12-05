@@ -4,7 +4,7 @@
  *   APPUBOT_GATEWAY_URL  http://127.0.0.1:7890
  *   APPUBOT_TOKEN        per-session agent token (role 'agent')
  *   APPUBOT_THREAD_ID, APPUBOT_BOT_ID, APPUBOT_BOT_NAME, APPUBOT_COMPUTER_USE=1|0, APPUBOT_APPS=1|0, APPUBOT_CLOUD=1 (an AppuBot Cloud computer),
- *   APPUBOT_MAC_FILES=<name> (one of the user's own computers lends this one its files),
+ *   APPUBOT_MAC_FILES=<name> (one of the user's own computers lends this one its files, and may let its bots use it),
  *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools), APPUBOT_BROWSER=0 (no browser tools)
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -12,8 +12,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import WebSocket from 'ws';
 import { z } from 'zod';
 import { GatewayClient } from '@appubot/client';
-import { MEMORY_LOAD_MAX, type BrowserAction, type ComputerAction, type MethodResult } from '@appubot/protocol';
-import { appsTools, botTools, browserTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
+import { MEMORY_LOAD_MAX, type BrowserAction, type ComputerAction, type ControlOp, type MethodResult } from '@appubot/protocol';
+import { appsTools, botTools, browserTools, computerTools, desktopTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
 import { runFloorHook } from './floorHook';
 
@@ -389,6 +389,38 @@ if (macFiles) {
       const old = r.replaced ? (r.oldVersion === 'trash' ? ` It replaced the file that was there, whose old version is in the Trash on ${r.mac}.` : ` It replaced the file that was there; AppuBot on ${r.mac} kept the old version.`) : '';
       return text(`Saved ${r.path} on ${r.mac} (${size(r.bytes)}).${old}`);
     } catch (e) { return err(e); }
+  });
+}
+
+// the user's own computer used from here: whether this bot may, and whether the user is asked first, is decided there
+if (macFiles) {
+  const D = desktopTools(macFiles);
+  const control = async (op: ControlOp): Promise<ToolResult> => {
+    await waitConnected();
+    const r = await client.call('agent.desktop.control', { op });
+    if (op.kind === 'run') {
+      const lines = [r.text ?? (r.stopped ? `The user pressed Stop on ${r.mac}: the command was ended. Don't run it again unless they ask.` : r.timedOut ? 'It ran out of time and was ended.' : `Exit code ${r.exitCode ?? 'none (ended by a signal)'}.`)];
+      if (r.stdout) lines.push(`stdout:\n${r.stdout}`);
+      if (r.stderr) lines.push(`stderr:\n${r.stderr}`);
+      if (!r.stdout && !r.stderr && !r.text) lines.push('(no output)');
+      return { content: [{ type: 'text', text: lines.join('\n\n') }], ...(r.ok ? {} : { isError: true }) };
+    }
+    const out: ToolResult = { content: [{ type: 'text', text: r.text || (r.stopped ? `The user pressed Stop on ${r.mac}.` : r.ok ? 'ok' : 'failed') }] };
+    if (r.frame) out.content.push({ type: 'image', data: r.frame.data, mimeType: r.frame.mimeType });
+    if (!r.ok) out.isError = true;
+    return out;
+  };
+  server.registerTool('desktop_run', { description: D.desktop_run.description, inputSchema: D.desktop_run.input.shape }, async (a) => control({ kind: 'run', command: a.command, ...(a.cwd ? { cwd: a.cwd } : {}), ...(a.timeout_s ? { timeoutSec: a.timeout_s } : {}) }).catch(err));
+  server.registerTool('desktop_screenshot', { description: D.desktop_screenshot.description, inputSchema: D.desktop_screenshot.input.shape }, async (a) => control({ kind: 'screenshot', ...(a.max_width ? { maxWidth: a.max_width } : {}) }).catch(err));
+  server.registerTool('desktop_open', { description: D.desktop_open.description, inputSchema: D.desktop_open.input.shape }, async (a) => {
+    if (!a.app && !a.url) return err(new Error('Give an app, an address, or both.'));
+    return control({ kind: 'open', ...(a.app ? { app: a.app } : {}), ...(a.url ? { url: a.url } : {}) }).catch(err);
+  });
+  server.registerTool('desktop_window', { description: D.desktop_window.description, inputSchema: D.desktop_window.input.shape }, async (a) => control({ kind: 'act', action: { type: 'window', pid: a.pid, windowId: a.window_id, detail: JSON.stringify({ max_elements: a.max_elements }) } }).catch(err));
+  server.registerTool('desktop_list_windows', { description: D.desktop_list_windows.description, inputSchema: D.desktop_list_windows.input.shape }, async (a) => control({ kind: 'act', action: { type: 'other', detail: JSON.stringify({ cmd: 'list_windows', pid: a.pid }) } }).catch(err));
+  server.registerTool('desktop_batch', { description: D.desktop_batch.description, inputSchema: D.desktop_batch.input.shape }, async (a) => {
+    const steps = a.steps.map((st) => stepAction(st, st.do === 'open_app' ? undefined : a.pid, st.do === 'open_app' ? undefined : a.window_id));
+    return control({ kind: 'batch', steps, look: a.look }).catch(err);
   });
 }
 

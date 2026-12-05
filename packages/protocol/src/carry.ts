@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, Timestamp } from './entities';
+import { ComputerActionSchema, ComputerFrameSchema, Id, Timestamp } from './entities';
 
 /**
  * What a person's own computer lends their AppuBot computer (Settings › Transfer), beside bots:
@@ -13,6 +13,12 @@ import { Id, Timestamp } from './entities';
  *    The picked folders only, checked on this computer. Read-only unless the person switches a folder to "Bots can
  *    save changes here" (`macLink.setWritable`): then a bot may create a file there or replace one (`/api/link/put`),
  *    the old version going to this computer's Trash. Never a delete, rename or move.
+ *  - **Using this computer** (`macLink.setControl` here, the bridge's `desktop_*` tools there): over the same link,
+ *    a bot there may run a command, look at the screen, open an app or an address, and work in an app's windows
+ *    here (`/api/link/control`). Each bot is off until the person gives it a level on this computer: `ask` (every
+ *    command and every app or address opened waits for their Allow in the chat, the screen once per chat) or `full`
+ *    (nothing asks). While a bot works here this computer shows it, with a Stop that ends what runs and pauses every
+ *    bot's use of it until the person resumes it.
  */
 
 /* ---------- git and GitHub ---------- */
@@ -92,6 +98,8 @@ export const MacLinkStatusSchema = z.object({
   links: z.array(MacLinkSchema),
   /** why the other computer can't reach this one right now (AppuBot Connect off, signed out…); absent when it can */
   blocked: z.string().optional(),
+  /** bots there using this computer (absent from a computer from before) */
+  control: z.lazy(() => MacControlStatusSchema).optional(),
 });
 export type MacLinkStatus = z.infer<typeof MacLinkStatusSchema>;
 
@@ -164,3 +172,98 @@ export const MacFilesCheckSchema = z.object({
   folders: z.array(MacFolderSchema).optional(),
   error: z.string().optional(),
 });
+
+/* ---------- using this computer, for the bots on another ---------- */
+
+/** `POST` JSON (`LinkControlRequestSchema`): a bot there using this computer; answers `LinkControlResultSchema` */
+export const LINK_CONTROL_PATH = '/api/link/control';
+/** what one stream of a command's output keeps (its end, where the errors are) */
+export const CONTROL_OUTPUT_MAX = 64 * 1024;
+/** how long a command may run before it is ended; 2 minutes unless the bot asks for more */
+export const CONTROL_RUN_DEFAULT_SEC = 120;
+export const CONTROL_RUN_MAX_SEC = 600;
+/** how many bots one computer keeps levels for */
+export const CONTROL_BOTS_MAX = 100;
+
+/** what a bot there may do here: nothing (`off`, every bot until the person picks), ask first, or everything */
+export const ControlLevel = z.enum(['off', 'ask', 'full']);
+export type ControlLevel = z.infer<typeof ControlLevel>;
+
+/** a bot there, as this computer knows it */
+export const ControlBotSchema = z.object({
+  linkId: Id,
+  /** its id on the other computer */
+  botId: z.string().min(1).max(80),
+  name: z.string(),
+  level: ControlLevel,
+  /** when it last asked to use this computer (allowed or not) */
+  lastAt: Timestamp.optional(),
+});
+export type ControlBot = z.infer<typeof ControlBotSchema>;
+
+/** what a bot there does here right now: `run` a command, `look` at the screen, `open` an app or address, `act` in a window */
+export const ControlActivitySchema = z.object({
+  linkId: Id,
+  botId: z.string(),
+  botName: z.string(),
+  /** its look there (an avatar's colour and shape), when that computer sent it */
+  botColor: z.string().optional(),
+  botShape: z.string().optional(),
+  /** the other computer's name, as the link knows it */
+  computer: z.string(),
+  kind: z.enum(['run', 'look', 'open', 'act']),
+  /** in a line: the command, the app or address, the step */
+  what: z.string(),
+  /** a command or a step is running now (else the bot is between steps) */
+  busy: z.boolean(),
+  since: Timestamp,
+  at: Timestamp,
+});
+export type ControlActivity = z.infer<typeof ControlActivitySchema>;
+
+/** how using this computer stands: the bots' levels, whether the person stopped it, what goes on now */
+export const MacControlStatusSchema = z.object({
+  bots: z.array(ControlBotSchema),
+  /** the person pressed Stop: every bot is refused until they resume */
+  paused: z.boolean(),
+  active: ControlActivitySchema.optional(),
+  /** the last thing a bot did here, once it is over */
+  last: ControlActivitySchema.optional(),
+});
+export type MacControlStatus = z.infer<typeof MacControlStatusSchema>;
+
+const ControlOpSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('run'), command: z.string().min(1).max(8000), cwd: z.string().max(2048).optional(), timeoutSec: z.number().int().min(1).max(CONTROL_RUN_MAX_SEC).optional() }),
+  z.object({ kind: z.literal('screenshot'), maxWidth: z.number().int().min(320).max(2560).optional() }),
+  z.object({ kind: z.literal('open'), app: z.string().trim().min(1).max(200).optional(), url: z.string().trim().min(1).max(4096).optional() }),
+  z.object({ kind: z.literal('act'), action: ComputerActionSchema }),
+  z.object({ kind: z.literal('batch'), steps: z.array(ComputerActionSchema).min(1).max(60), look: z.enum(['window', 'picture', 'none']).default('window') }),
+]);
+export type ControlOp = z.infer<typeof ControlOpSchema>;
+
+export const LinkControlRequestSchema = z.object({
+  bot: z.object({ id: z.string().min(1).max(80), name: z.string().trim().min(1).max(120), color: z.string().max(40).optional(), shape: z.string().max(40).optional() }),
+  /** the person allowed this step in the chat there (a bot at `ask`); absent, a bot at `ask` is answered 428 */
+  approved: z.boolean().optional(),
+  op: ControlOpSchema,
+});
+export type LinkControlRequest = z.infer<typeof LinkControlRequestSchema>;
+
+export const LinkControlResultSchema = z.object({
+  ok: z.boolean(),
+  /** what happened, for the bot (a step's report, the app's window, why it failed) */
+  text: z.string().optional(),
+  frame: ComputerFrameSchema.optional(),
+  /** a command: how it ended (null: ended by a signal), its output's ends, and why it ended early */
+  exitCode: z.number().int().nullable().optional(),
+  stdout: z.string().optional(),
+  stderr: z.string().optional(),
+  timedOut: z.boolean().optional(),
+  /** the person pressed Stop */
+  stopped: z.boolean().optional(),
+});
+export type LinkControlResult = z.infer<typeof LinkControlResultSchema>;
+
+/** what a bot asks for (`agent.desktop.*`), as the bridge sends it */
+export const DesktopControlParamsSchema = z.object({ op: ControlOpSchema });
+export const DesktopControlResultSchema = LinkControlResultSchema.extend({ mac: z.string() });

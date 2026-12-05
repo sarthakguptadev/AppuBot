@@ -9,7 +9,7 @@ import {
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
@@ -85,6 +85,9 @@ export function createHandlers(g: MockGateway): Handlers {
   };
   const putBot = (b: Bot): Bot => { g.db.bots = g.db.bots.some((x) => x.id === b.id) ? g.db.bots.map((x) => (x.id === b.id ? b : x)) : [...g.db.bots, b]; g.emit('bot.updated', b); return b; };
   const putProvider = (p: Provider): Provider => { g.db.providers = g.db.providers.some((x) => x.id === p.id) ? g.db.providers.map((x) => (x.id === p.id ? p : x)) : [...g.db.providers, p]; g.emit('provider.updated', p); return p; };
+  if (g.opts.control === 'paused') mockControl = { ...mockControl, paused: true, active: undefined };
+  if (g.opts.control === 'idle' && mockControl.active) mockControl = { ...mockControl, active: { ...mockControl.active, kind: 'open', what: 'Safari', busy: false } };
+  if (g.opts.control === 'nolink') mockMacFiles = {};
   const groupMessages: Record<string, GroupMessage[]> = g.opts.groups ? { [GROUP_ID]: mockGroupMessages(g.opts.groupsFilm) } : {};
   const putGroup = (grp: Group): Group => { g.db.groups = (g.db.groups ?? []).some((x) => x.id === grp.id) ? (g.db.groups ?? []).map((x) => (x.id === grp.id ? grp : x)) : [...(g.db.groups ?? []), grp]; g.emit('group.updated', grp); return grp; };
   const putRoutine = (r: Routine): Routine => { g.db.routines = g.db.routines.some((x) => x.id === r.id) ? g.db.routines.map((x) => (x.id === r.id ? r : x)) : [...g.db.routines, r]; g.emit('routine.updated', r); return r; };
@@ -968,7 +971,7 @@ export function createHandlers(g: MockGateway): Handlers {
       mockApi = { ...mockApi, ...(p.mcp !== undefined ? { mcp: p.mcp } : {}), ...(p.tailscale !== undefined ? { tailscale: p.tailscale } : {}) };
       return { ...mockApi, url: `http://127.0.0.1:${PORT}/api/v1`, mcpConfig: MOCK_MCP_CONFIG };
     },
-    'macLink.status': () => mockLink,
+    'macLink.status': () => ({ ...mockLink, control: mockControl }),
     'macLink.setFolders': (p) => { mockLink = { ...mockLink, folders: p.folders, writable: (mockLink.writable ?? []).filter((w) => p.folders.includes(w)) }; return mockLink; },
     'macLink.setWritable': (p) => { mockLink = { ...mockLink, writable: [...(mockLink.writable ?? []).filter((w) => w !== p.folder), ...(p.on ? [p.folder] : [])] }; return mockLink; },
     'macLink.create': (p) => {
@@ -977,7 +980,7 @@ export function createHandlers(g: MockGateway): Handlers {
       return { id, token: 'mock-link-token-mock-link-token-mock', connectId: 'mockroommockroommockroom00', connectKey: 'bW9ja21vY2ttb2NrbW9ja21vY2ttb2NrbW9ja21vY2s', hostName: 'Ada’s MacBook Pro' };
     },
     'macLink.revoke': (p) => { mockLink = { ...mockLink, links: mockLink.links.filter((l) => l.id !== p.id) }; return mockLink; },
-    'macFiles.status': () => mockMacFiles,
+    'macFiles.status': () => { if (g.opts.control === 'error') throw new GatewayError('unavailable', 'Your AppuBot computer didn’t answer.'); return mockMacFiles; },
     'macFiles.link': (p) => { mockMacFiles = { linked: { linkId: p.linkId, name: p.name, since: Date.now() } }; return mockMacFiles; },
     'macFiles.unlink': () => { mockMacFiles = {}; return mockMacFiles; },
     'macFiles.check': () => (mockMacFiles.linked
@@ -987,6 +990,14 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.mac.find': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.mac.fetch': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.mac.put': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.desktop.control': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'macLink.setControl': (p) => {
+      const rest = mockControl.bots.filter((b) => !(b.linkId === p.linkId && b.botId === p.botId));
+      mockControl = { ...mockControl, bots: [...rest, { linkId: p.linkId, botId: p.botId, name: p.name, level: p.level }] };
+      return { ...mockLink, control: mockControl };
+    },
+    'macLink.stopControl': () => { mockControl = { ...mockControl, paused: true, ...(mockControl.active ? { last: { ...mockControl.active, busy: false } } : {}), active: undefined }; return { ...mockLink, control: mockControl }; },
+    'macLink.resumeControl': () => { mockControl = { ...mockControl, paused: false }; return { ...mockLink, control: mockControl }; },
     'vault.delete': (p) => { mockVault = mockVault.filter((i) => i.id !== p.id); return OK; },
     'vault.reveal': (p) => ({ value: mockVault.find((i) => i.id === p.id)?.secretValues[p.field] ?? '' }),
     'vault.managers': () => ({ managers: mockManagers }),
@@ -1124,5 +1135,14 @@ let mockLink: MacLinkStatus = {
   folders: ['/Users/ada/Desktop', '/Users/ada/Documents/MARKETING'],
   writable: ['/Users/ada/Documents/MARKETING'],
   links: [{ id: 'lnk_mock', name: 'Ada’s Cloud Computer', createdAt: Date.now() - 3 * 86_400_000, lastUsedAt: Date.now() - 40 * 60_000, lastSavedAt: Date.now() - 38 * 60_000, lastSavedName: 'launch-article.md' }],
+};
+/** bots of the cloud computer using this one: Appu asks first, Ledger has full use and is running a command now */
+let mockControl: MacControlStatus = {
+  bots: [
+    { linkId: 'lnk_mock', botId: IDS.appu, name: 'Appu', level: 'ask', lastAt: Date.now() - 20 * 60_000 },
+    { linkId: 'lnk_mock', botId: IDS.ledger, name: 'Ledger', level: 'full', lastAt: Date.now() - 5_000 },
+  ],
+  paused: false,
+  active: { linkId: 'lnk_mock', botId: IDS.ledger, botName: 'Ledger', botColor: '#2F9E6E', botShape: 'square', computer: 'Ada’s Cloud Computer', kind: 'run', what: 'npm run build', busy: true, since: Date.now() - 40_000, at: Date.now() - 2_000 },
 };
 let mockMacFiles: MacFilesStatus = { linked: { linkId: 'lnk_mock', name: 'Ada’s MacBook Pro', since: Date.now() - 3 * 86_400_000 } };

@@ -24,7 +24,7 @@ import {
 } from '../../transfer/transferPlan';
 import { GroupMembers } from '../../transfer/GroupMembers';
 import { useTransfer } from '../../transfer/useTransfer';
-import { GitCarryGroup, MacFilesGroup, VaultCarryGroup } from '../../transfer/CarryGroups';
+import { DesktopControlGroup, GitCarryGroup, MacFilesGroup, VaultCarryGroup } from '../../transfer/CarryGroups';
 import { TRANSFER_BOTS_TITLE, TRANSFER_GROUPS_TITLE, TRANSFER_SECRETS_TITLE, TRANSFER_SKILLS_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsEmptyState, SettingsGroup } from './shared';
 
@@ -169,6 +169,7 @@ export function TransferSection() {
       <VaultCarryGroup />
       <GitCarryGroup />
       <MacFilesGroup />
+      <DesktopControlGroup />
 
       <SettingsGroup title={TRANSFER_SECRETS_TITLE} bare>
         <div className="flex gap-2.5 rounded-card border border-[var(--ab-hairline)] px-4 py-3 text-copy leading-snug text-muted">

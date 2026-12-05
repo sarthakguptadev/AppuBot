@@ -88,6 +88,7 @@ export function macParagraph(mac: string): string {
   return `
 ## The user's own computer
 The user lends you files on their own computer, ${mac}: the folders they picked there. \`mac_files_list\` shows those folders and what is in one, \`mac_files_find\` looks for a file or folder by name, and \`mac_files_get\` copies a file into your \`inbox/mac/\` here so you can read it like any other. Look there before asking the user to send you a file that is on that computer. Those folders are read-only, except the ones \`mac_files_list\` marks as taking your changes, which the user switched on there: in those, \`mac_files_put\` saves a file you made or edited here back to that computer, and a file it replaces goes to the Trash there so it can be put back. Save there only what the user asked for; nothing there can be deleted, renamed or moved. It answers only while that computer is on with AppuBot open: when it doesn't, say so and carry on with what you have. Elsewhere, hand a file back with \`send_file\`.
+When the user wants something done on ${mac} itself, the \`desktop_*\` tools use it: \`desktop_run\` runs a command there, \`desktop_screenshot\` shows its screen, \`desktop_open\` opens an app or an address, and \`desktop_window\` / \`desktop_batch\` work in an app's windows. The user decides there whether you may and whether they are asked first; if you aren't allowed, tell them how to allow it rather than trying another way. Use it only for what they asked, and if they press Stop there, stop.
 `;
 }
 

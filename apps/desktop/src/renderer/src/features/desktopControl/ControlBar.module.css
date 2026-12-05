@@ -1,0 +1,42 @@
+/* The bar shown while a bot on another computer uses this one (ControlBarApp.tsx); the call card's look. */
+
+/* the window is see-through: only the bar draws */
+:global(html[data-view="controlbar"]),
+:global(html[data-view="controlbar"] body) {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+/* room around the bar for its shadow; the window (electron/controlBar.ts) is sized to this */
+.stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 24px 28px;
+}
+
+/* 6px inside its edge all round, so the Stop button's corners sit concentric with its own */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 6px 6px 8px;
+  border-radius: var(--radius-pop);
+  background: var(--ab-content);
+  color: var(--ab-fg);
+  box-shadow: 0 0 0 1px var(--ab-hairline), var(--ab-shadow-pop);
+  animation: bar-arrive 260ms var(--ease-spring-soft, ease-out) backwards;
+}
+
+@keyframes bar-arrive {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar { animation: none; }
+}

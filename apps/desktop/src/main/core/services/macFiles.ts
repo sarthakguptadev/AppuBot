@@ -10,6 +10,10 @@
  * A file a bot brings over lands in its inbox (`<bot folder>/inbox/mac/<name>`), where it reads it like any other.
  * A bot may save a file back (`agent.mac.put`: one from its own folder, or text) into a folder the person switched to
  * take changes there; whether it may is the other computer's call too, and one from before says it needs an update.
+ * A bot may also use that computer (`agent.desktop.control`, the bridge's `desktop_*` tools; there `desktopControl.ts`):
+ * run a command, look at the screen, open an app or an address, work in a window. Its level there decides; at `ask`
+ * that computer answers 428 and the user's Allow is asked in this chat first ("Allow for this chat" is kept per chat,
+ * for commands, opening and the screen apart, until AppuBot restarts).
  *
  * The link (with its token) is kept in the system folder where there is one (`<systemDir>/mac-files.json`, 0600): on
  * an AppuBot computer that is out of the bots' reach, so a bot can't take the token and read the other computer
@@ -21,8 +25,8 @@ import { isAbsolute, join, extname, resolve } from 'node:path';
 import { WebSocket } from 'ws';
 import { GatewayError, relaySession, type RelayResponse, type RelayTransportCtor } from '@appubot/client';
 import {
-  LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, LinkEntriesSchema, LinkPutSchema, LinkRootsSchema, MAC_FILE_MAX_BYTES, fromBase64Url,
-  type MacFilesStatus, type MethodParams, type MethodResult,
+  CONTROL_RUN_DEFAULT_SEC, LINK_CONTROL_PATH, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, LinkControlResultSchema, LinkEntriesSchema, LinkPutSchema, LinkRootsSchema, MAC_FILE_MAX_BYTES, fromBase64Url,
+  type ControlOp, type MacFilesStatus, type MethodParams, type MethodResult,
 } from '@appubot/protocol';
 import { bytes } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
@@ -41,9 +45,16 @@ const ws: RelayTransportCtor = WebSocket as unknown as RelayTransportCtor;
 /** how long the other computer gets to answer a listing; a file may take as long as it keeps arriving */
 const ASK_TIMEOUT_MS = 30_000;
 const FILE_SILENCE_MS = 60_000;
+/** a step in a window may wait for the screen (another bot's turn, the user's typing) before it answers */
+const STEP_TIMEOUT_MS = 120_000;
+
+/** what an "Allow for this chat" covers: commands, opening apps and addresses, the screen */
+type ControlKind = 'run' | 'open' | 'screen';
 
 export class MacFilesService {
   private file: JsonFile<LinkFile>;
+  /** per chat, what the user allowed for the rest of it on the other computer */
+  private allowed = new Map<string, Set<ControlKind>>();
 
   constructor(private ctx: CoreCtx) {
     this.file = new JsonFile<LinkFile>(join(systemDirOf(ctx.paths), 'mac-files.json'), () => ({}), 150, ctx.log, (raw) => {
@@ -167,6 +178,52 @@ export class MacFilesService {
     }
   }
 
+  /**
+   * Uses the other computer for a bot: there its level decides; one at `ask` is answered 428, and the user is asked
+   * here, in the chat, before the step goes again with their Allow.
+   */
+  async agentControl(a: AgentContext, op: ControlOp): Promise<MethodResult<'agent.desktop.control'>> {
+    const link = this.require();
+    const bot = this.ctx.s.bots.require(a.botId);
+    const kind: ControlKind = op.kind === 'run' ? 'run' : op.kind === 'open' ? 'open' : 'screen';
+    const timeoutMs = op.kind === 'run' ? ((op.timeoutSec ?? CONTROL_RUN_DEFAULT_SEC) + 30) * 1000 : STEP_TIMEOUT_MS;
+    const send = (approved: boolean) => this.request('POST', LINK_CONTROL_PATH, {}, timeoutMs, Buffer.from(JSON.stringify({ bot: { id: bot.id, name: bot.name, color: bot.color, shape: bot.shape }, ...(approved ? { approved: true } : {}), op }), 'utf8'), 'application/json');
+    const tooOld = `AppuBot on ${link.name} is too old for bots to use it. The user can update it there (Settings › About).`;
+    let res = await send(this.allowed.get(a.threadId)?.has(kind) ?? false);
+    if (res.status === 428) {
+      await this.askToAllow(a, link.name, bot.name, op, kind);
+      res = await send(true);
+    }
+    if (res.status !== 200) throw this.refused(res, link, tooOld);
+    try {
+      return { mac: link.name, ...LinkControlResultSchema.parse(JSON.parse(Buffer.from(res.body).toString('utf8'))) };
+    } catch {
+      throw new RpcError('unavailable', `${link.name} answered with something AppuBot couldn’t read. It may need an update.`);
+    }
+  }
+
+  /** The user's Allow in the chat, for a bot whose level there is `ask`; throws when they don't give it. */
+  private async askToAllow(a: AgentContext, mac: string, bot: string, op: ControlOp, kind: ControlKind): Promise<void> {
+    const question = op.kind === 'run'
+      ? t('main.desktopControl.askRun', { bot, mac, command: op.command })
+      : op.kind === 'open'
+        ? t('main.desktopControl.askOpen', { bot, mac, what: [op.app, op.url].filter(Boolean).join(' · ') })
+        : t('main.desktopControl.askScreen', { bot, mac });
+    const once = t('main.desktopControl.allowOnce');
+    const chat = t('main.desktopControl.allowChat');
+    const options = kind === 'screen' ? [chat, t('main.desktopControl.dontAllow')] : [once, chat, t('main.desktopControl.dontAllow')];
+    const { answer } = await this.ctx.s.agentBridge.ask(a, question, options, 600);
+    const said = answer?.trim().toLowerCase();
+    if (said === chat.toLowerCase()) {
+      let set = this.allowed.get(a.threadId);
+      if (!set) this.allowed.set(a.threadId, (set = new Set()));
+      set.add(kind);
+      return;
+    }
+    if (kind !== 'screen' && said === once.toLowerCase()) return;
+    throw new RpcError('forbidden', answer === null ? `The user didn't answer, so nothing was done on ${mac}.` : `The user didn't allow it, so nothing was done on ${mac}. Don't try it another way.`);
+  }
+
   /* ---------- the other computer ---------- */
 
   private require(): StoredLink {
@@ -175,7 +232,7 @@ export class MacFilesService {
     return l;
   }
 
-  private async request(method: 'GET' | 'POST', path: string, query: Record<string, string>, timeoutMs: number, body?: Uint8Array): Promise<RelayResponse> {
+  private async request(method: 'GET' | 'POST', path: string, query: Record<string, string>, timeoutMs: number, body?: Uint8Array, contentType = 'application/octet-stream'): Promise<RelayResponse> {
     const l = this.require();
     const key = fromBase64Url(l.connectKey);
     if (!key) throw new RpcError('unavailable', `The link to ${l.name} can’t be read. The user can link it again in Settings › Transfer.`);
@@ -183,7 +240,7 @@ export class MacFilesService {
     const qs = new URLSearchParams(query).toString();
     try {
       const session = relaySession({ connectId: l.connectId, macKey: key, WebSocketImpl: ws, idleMs: 20_000, ...(relayUrl ? { relayUrl } : {}) });
-      const headers: Record<string, string> = { authorization: `Bearer ${l.token}`, ...(body ? { 'content-type': 'application/octet-stream' } : {}) };
+      const headers: Record<string, string> = { authorization: `Bearer ${l.token}`, ...(body ? { 'content-type': contentType } : {}) };
       return await session.request({ method, path: `${path}${qs ? `?${qs}` : ''}`, headers }, body, { timeoutMs });
     } catch (e) {
       throw new RpcError('unavailable', unreachableText(l.name, e));

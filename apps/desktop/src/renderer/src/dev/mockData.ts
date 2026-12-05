@@ -41,6 +41,8 @@ export interface MockOptions {
   busy: boolean;
   /** `?forms=1`: Appu's main thread ends with a form card and a Vault card waiting to be filled in */
   forms: boolean;
+  /** `?control=ask|idle|paused|nolink|error`: Appu's main thread ends with the Allow cards for using this computer; the bar between steps; Stop pressed; no linked computer; the cloud unreachable */
+  control?: 'ask' | 'idle' | 'paused' | 'nolink' | 'error';
   /** `?groups=1`: a group of Appu and Ledger with a conversation, open on screen */
   groups: boolean;
   /** `?groups=pinned`: the group pinned to the top of the roster */
@@ -146,6 +148,7 @@ export function readOptions(): MockOptions {
     working: q.get('working') === '1',
     busy: q.get('busy') === '1',
     forms: q.get('forms') === '1',
+    control: (['ask', 'idle', 'paused', 'nolink', 'error'] as const).find((x) => x === q.get('control')),
     groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
     groupsPinned: q.get('groups') === 'pinned',
     groupsFilm: q.get('groups') === 'film',

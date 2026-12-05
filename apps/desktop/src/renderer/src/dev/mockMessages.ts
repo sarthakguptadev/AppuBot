@@ -169,6 +169,14 @@ function mainThread(opts: MockOptions): Message[] {
     ], { updatedAt: agentEnd }),
     msg('m_main_3', th, 'user', ago(3 * MIN), [text('Looks good. Also rebuild the invoice templates so the new GST line shows up everywhere.')]),
     msg('m_main_4', th, 'agent', ago(3 * MIN) + 4_000, final, { status: opts.approval || opts.working ? 'streaming' : 'complete', updatedAt: ago(90_000) }),
+    ...(opts.control === 'ask' ? [
+      msg('m_main_ctl_1', th, 'user', ago(2 * MIN), [text('Build the invoice site on my Mac and open it.')]),
+      msg('m_main_ctl_2', th, 'agent', ago(2 * MIN) + 3_000, [
+        { type: 'question', questionId: 'q_mock_ctl_run', question: 'Appu wants to run this command on Ada’s MacBook Pro:\n\nnpm run build', options: ['Allow once', 'Allow for this chat', 'Don’t allow'] },
+        { type: 'question', questionId: 'q_mock_ctl_open', question: 'Appu wants to open Safari · http://localhost:5173 on Ada’s MacBook Pro.', options: ['Allow once', 'Allow for this chat', 'Don’t allow'] },
+        { type: 'question', questionId: 'q_mock_ctl_screen', question: 'Appu wants to see and use the screen of Ada’s MacBook Pro.', options: ['Allow for this chat', 'Don’t allow'] },
+      ], { status: 'streaming' }),
+    ] : []),
     ...(opts.forms ? [
       msg('m_main_5', th, 'user', ago(2 * MIN), [text('Book the Goa trip for the offsite, and file the GST return on the portal.')]),
       msg('m_main_6', th, 'agent', ago(2 * MIN) + 3_000, [

@@ -371,6 +371,49 @@ export function macFilesTools(mac: string) {
   };
 }
 
+/**
+ * The user's own computer used from this one (the same link as macFilesTools; there `desktopControl.ts`): a command,
+ * a look at its screen, an app or an address opened, steps in its windows. Whether this bot may, and whether the user
+ * is asked first, is that computer's call (the bot's level there); these tools ask the user's Allow in the chat
+ * themselves when it says so.
+ */
+export function desktopTools(mac: string) {
+  const ask = `The user decides on ${mac} whether you may (each bot has its own level there) and may be asked in the chat first; when you aren't allowed you are told how they can allow it. It works only while ${mac} is on with AppuBot open.`;
+  return {
+    desktop_run: {
+      description: `Run a shell command on the user's own computer, ${mac}, as the user (zsh or bash on a Mac or Linux, PowerShell on Windows), and get its exit code and output. Use it for what they ask you to do there: build or run their project, check something, use their tools. ${ask} It runs as them with access to everything they can reach, so run only what the task needs, never anything destructive they didn't ask for, and say what you ran.`,
+      input: z.object({
+        command: z.string().min(1).max(8000).describe('The command line'),
+        cwd: z.string().max(2048).optional().describe('The folder to run it in (full path or ~/…); their home folder when left out'),
+        timeout_s: z.number().int().min(1).max(600).optional().describe('How long it may run, in seconds (120 when left out); it is ended after that'),
+      }),
+    },
+    desktop_screenshot: {
+      description: `See the whole screen of ${mac}. ${ask}`,
+      input: z.object({ max_width: z.number().int().min(320).max(2560).optional().describe('Downscale width') }),
+    },
+    desktop_open: {
+      description: `Open an app on ${mac} (by name, optionally with a file or address in it), or an address (http, https, mailto) in its default browser. An app comes back with its pid, window_id and a picture of its window, ready for desktop_batch. ${ask}`,
+      input: z.object({
+        app: z.string().min(1).max(200).optional().describe('The app\'s name, e.g. "Safari", "Excel", "Visual Studio Code"'),
+        url: z.string().min(1).max(4096).optional().describe('An address or file path to open (in the app, when one is named)'),
+      }),
+    },
+    desktop_window: {
+      description: `Look at one app window on ${mac}: its picture, a numbered list of its UI elements and the text it shows. Use it before working in a window desktop_open didn't open.`,
+      input: z.object({ pid: z.number().int(), window_id: z.number().int(), max_elements: z.number().int().min(20).max(1500).default(300) }),
+    },
+    desktop_list_windows: {
+      description: `List the windows on ${mac} with pid, window_id, app name and title.`,
+      input: z.object({ pid: z.number().int().optional() }),
+    },
+    desktop_batch: {
+      description: `Work in an app window on ${mac}: several steps in one call (click, type, key, scroll, drag, wait, open_app), aimed by label, element number or x/y pixels of its latest picture, then one look at the window at the end. Keys there follow ${mac}'s system: cmd shortcuts on a Mac, ctrl on Windows and Linux. The first failing step stops the batch and says why. ${ask}`,
+      input: z.object({ ...optWin, steps: z.array(STEP).min(1).max(60), look: z.enum(['window', 'picture', 'none']).default('window') }),
+    },
+  };
+}
+
 /*
  * The user's connected apps (Gmail, Slack, GitHub…, through their own Composio account), limited to the ones this
  * bot may use: AppuBot checks every call. Connecting apps happens in AppuBot → Apps, never from a chat.

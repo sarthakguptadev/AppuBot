@@ -136,6 +136,7 @@ export class MacLinkService {
         ...(l.lastSavedAt ? { lastSavedAt: l.lastSavedAt, ...(l.lastSavedName ? { lastSavedName: l.lastSavedName } : {}) } : {}),
       })),
       ...(blocked && f.links.length ? { blocked } : {}),
+      control: this.ctx.s.desktopControl.status(),
     };
   }
 
@@ -215,6 +216,7 @@ export class MacLinkService {
 
   revoke(id: string): MacLinkStatus {
     this.drop(id);
+    this.ctx.s.desktopControl.forgetLink(id);
     return this.status();
   }
 

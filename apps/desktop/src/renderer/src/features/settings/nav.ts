@@ -233,6 +233,7 @@ export let TRANSFER_GROUPS_TITLE = '';
 export let TRANSFER_VAULT_TITLE = '';
 export let TRANSFER_GIT_TITLE = '';
 export let TRANSFER_FILES_TITLE = '';
+export let TRANSFER_CONTROL_TITLE = '';
 export let TRANSFER_SECRETS_TITLE = '';
 /** Settings › Storage's rows */
 export let STORAGE_TITLE = '';
@@ -290,6 +291,7 @@ function readTitles(): void {
   TRANSFER_VAULT_TITLE = t('prefs.title.transfer.vault');
   TRANSFER_GIT_TITLE = t('prefs.title.transfer.git');
   TRANSFER_FILES_TITLE = t('prefs.title.transfer.files');
+  TRANSFER_CONTROL_TITLE = t('prefs.title.transfer.control');
   TRANSFER_SECRETS_TITLE = t('prefs.title.transfer.secrets');
   STORAGE_TITLE = t('prefs.title.storage.space');
   KEEP_FILES_TITLE = t('prefs.title.storage.keepFiles');
@@ -388,6 +390,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('channels', key('settings.page.channels'), 'prefs.kw.channels'),
   entry('api', () => API_KEYS_TITLE, 'prefs.kw.apiKeys'),
   entry('api', () => API_MCP_TITLE, 'prefs.kw.mcp'),
+  entry('transfer', () => TRANSFER_CONTROL_TITLE, 'prefs.kw.transferControl'),
   entry('channels', key('prefs.channels.telegramBot'), 'prefs.kw.telegramBot'),
   entry('channels', key('prefs.channels.botToken'), 'prefs.kw.botToken'),
   entry('channels', key('prefs.channels.allowedUsers'), 'prefs.kw.allowedUsers'),

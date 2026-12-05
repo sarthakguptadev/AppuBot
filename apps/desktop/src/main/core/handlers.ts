@@ -69,7 +69,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.connectors.tools', 'agent.connectors.call',
-  'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
+  'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put', 'agent.desktop.control',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
   'browser.act',
 ]);
@@ -333,6 +333,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'macLink.create': (p) => s.macLink.create(p.name),
     'macLink.revoke': (p) => s.macLink.revoke(p.id),
     'macLink.setWritable': (p) => s.macLink.setWritable(p.folder, p.on),
+    'macLink.setControl': (p) => {
+      if (!s.macLink.status().links.some((l) => l.id === p.linkId)) throw new RpcError('invalid_params', t('main.macLink.noSuchLink'));
+      s.desktopControl.setLevel(p.linkId, p.botId, p.name, p.level);
+      return s.macLink.status();
+    },
+    'macLink.stopControl': () => { s.desktopControl.stop(); return s.macLink.status(); },
+    'macLink.resumeControl': () => { s.desktopControl.resume(); return s.macLink.status(); },
     'macFiles.status': () => s.macFiles.status(),
     'macFiles.link': (p, cx) => {
       // one person's files for a whole team's bots is nobody's intent: a person's own AppuBot computer only
@@ -572,6 +579,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.mac.find': (p, cx) => s.macFiles.agentFind(agentCtx(cx), p.query, p.path),
     'agent.mac.fetch': (p, cx) => s.macFiles.agentFetch(agentCtx(cx), p.path),
     'agent.mac.put': (p, cx) => s.macFiles.agentPut(agentCtx(cx), p),
+    'agent.desktop.control': (p, cx) => s.macFiles.agentControl(agentCtx(cx), p.op),
     'agent.vault.request': (p, cx) => s.vault.request(agentCtx(cx), p),
     'agent.react': (p, cx) => s.agentBridge.react(agentCtx(cx), p.emoji, p.messageId),
 

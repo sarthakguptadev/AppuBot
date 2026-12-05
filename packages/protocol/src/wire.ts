@@ -19,7 +19,7 @@ import { BrowserEvents, BrowserMethods } from './browser';
 import { BackupEvents, BackupMethods } from './backup';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
-  MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
+  MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema, ControlLevel, DesktopControlParamsSchema, DesktopControlResultSchema, MacControlStatusSchema,
 } from './carry';
 import { GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
@@ -637,6 +637,11 @@ export const Methods = {
   'macLink.revoke': { params: z.object({ id: Id }), result: MacLinkStatusSchema },
   /** a lent folder (as `status` lists it) switched to take the bots' changes, or back to read-only */
   'macLink.setWritable': { params: z.object({ folder: z.string().min(1).max(1024), on: z.boolean() }), result: MacLinkStatusSchema },
+  /** a bot on a linked computer given a level for using this one (`off` forgets it); `name` as that computer names it */
+  'macLink.setControl': { params: z.object({ linkId: Id, botId: z.string().min(1).max(80), name: z.string().trim().min(1).max(120), level: ControlLevel }), result: MacLinkStatusSchema },
+  /** Stop: what bots there run here ends, and every one is refused until `resumeControl` */
+  'macLink.stopControl': { params: Empty, result: MacLinkStatusSchema },
+  'macLink.resumeControl': { params: Empty, result: MacLinkStatusSchema },
   /* the other end: the computer whose bots read them */
   'macFiles.status': { params: Empty, result: MacFilesStatusSchema },
   'macFiles.link': { params: MacFilesLinkParamsSchema, result: MacFilesStatusSchema },
@@ -1043,6 +1048,12 @@ export const Methods = {
    * saves a file there: a file in the bot's own folder here (`from`) or `text`, created or replacing what is at `path`,
    * only in a folder the user switched to take changes (decided there; a replaced file's old version goes to its Trash)
    */
+  /**
+   * Uses the user's own computer (carry.ts): a command, a look at its screen, an app or address opened, steps in a
+   * window. That computer decides whether this bot may (its level there); a bot at `ask` gets the user's Allow in the
+   * chat first. Fails with words when it may not, no computer is linked or it isn't on.
+   */
+  'agent.desktop.control': { params: DesktopControlParamsSchema, result: DesktopControlResultSchema },
   'agent.mac.put': {
     params: z.object({ path: z.string().min(1).max(2048), from: z.string().min(1).max(4096).optional(), text: z.string().max(MAC_PUT_TEXT_MAX).optional() })
       .refine((p) => (p.from === undefined) !== (p.text === undefined), { message: 'Give either from (a file in your folder) or text, not both.' }),
@@ -1245,6 +1256,8 @@ export const Events = {
   'permission.requested': PermissionRequestSchema,
   'permission.resolved': z.object({ id: Id, optionId: z.string(), by: z.string().optional() }),
   'question.asked': z.object({ threadId: Id, messageId: Id, questionId: Id, question: z.string(), options: z.array(z.string()), form: QuestionFormSchema.optional() }),
+  /** bots on a linked computer using this one: a step started or ended, a level changed, Stop pressed (`macLink.*`) */
+  'macLink.control': MacControlStatusSchema,
   'computer.status': ComputerStatusSchema,
   'computer.frame': ComputerFrameSchema,
   /** a live picture, to a device watching (`computer.watch`) only */

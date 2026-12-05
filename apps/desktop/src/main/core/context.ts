@@ -59,6 +59,7 @@ import type { GitHubService, GitIo } from './services/github';
 import type { MacLinkService } from './services/macLink';
 import type { OutsideApiService } from './services/outsideApi';
 import type { MacFilesService } from './services/macFiles';
+import type { ControlBarHost, DesktopControlService } from './services/desktopControl';
 import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
@@ -232,6 +233,8 @@ export interface CoreDeps {
   computerStartAfter?: Promise<unknown>;
   /** Draws the bot's pointer on the Mac's screen while it uses the computer (Electron overlay; absent in tests). */
   agentCursor?: AgentCursorHost;
+  /** the bar shown while a bot on another of the person's computers uses this one, with Stop (`services/desktopControl.ts`) */
+  controlBar?: ControlBarHost;
   /**
    * Teach mode's recording on Windows and Linux: global mouse/keyboard hooks, the window in front, display pictures
    * (Electron + uiohook-napi; absent on macOS, where the Swift helper records, and in tests).
@@ -433,6 +436,8 @@ export interface Services {
   api: OutsideApiService;
   /** the other end: another computer's lent folders, read for this one's bots (`services/macFiles.ts`) */
   macFiles: MacFilesService;
+  /** this computer used by the bots on a linked one: commands, the screen, apps (`services/desktopControl.ts`) */
+  desktopControl: DesktopControlService;
   /** the user's AppuBot Cloud account, on their own computer (sign-in, the meter, pairing, notices while hidden) */
   cloudAccount: CloudAccountService;
   /** an agent's CLI login run here for a phone (`providers.deviceLogin.*`) */

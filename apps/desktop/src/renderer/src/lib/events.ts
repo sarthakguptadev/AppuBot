@@ -394,6 +394,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
       return;
+    /* bots on a linked computer using this one: Settings › Transfer and the bar read it themselves */
+    case 'macLink.control':
+      return;
 
     default: {
       const exhaustive: never = event;

@@ -13,6 +13,8 @@ markOnce('appubot:bundle-evaluated');
 
 // the menu bar's call window only: the main window never loads the call bar
 const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((m) => ({ default: m.VoiceBarApp })));
+// the bar shown while a bot on another computer uses this one (electron/controlBar.ts): `?view=controlbar`
+const ControlBarApp = lazy(() => import('./features/desktopControl/ControlBarApp').then((m) => ({ default: m.ControlBarApp })));
 
 // the windows over other apps (features/floating): push to talk, the bots at the top of the screen, the dock
 const TalkApp = lazy(() => import('./features/floating/TalkApp').then((m) => ({ default: m.TalkApp })));
@@ -28,7 +30,9 @@ const Side = SIDE_VIEWS[view.get('view') as keyof typeof SIDE_VIEWS] ?? null;
 
 const render = () => createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {bar ? <Suspense fallback={null}><VoiceBarApp botId={bar} /></Suspense> : Side ? <Suspense fallback={null}><Side /></Suspense> : <App />}
+    {bar ? <Suspense fallback={null}><VoiceBarApp botId={bar} /></Suspense>
+      : view.get('view') === 'controlbar' ? <Suspense fallback={null}><ControlBarApp /></Suspense>
+      : Side ? <Suspense fallback={null}><Side /></Suspense> : <App />}
   </React.StrictMode>,
 );
 // a language other than English: its strings (a chunk of their own) first, so the window never starts in English

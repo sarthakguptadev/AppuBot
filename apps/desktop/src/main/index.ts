@@ -20,6 +20,7 @@ import { linuxSessionProblem } from './core/services/inputRecorder';
 import { errMsg } from './core/util';
 import { t } from './core/i18n';
 import { agentCursorSupported, createAgentCursorHost } from './electron/agentCursor';
+import { createControlBarHost } from './electron/controlBar';
 import { decodeAudio } from './electron/audioDecode';
 import { ANALYTICS, VERSION_POLICY_URL, createAppUpdaterHost } from './electron/appUpdater';
 import { registerDeepLinks } from './electron/deeplinks';
@@ -261,6 +262,8 @@ async function main(): Promise<void> {
     // Cua and the agent cursor serve computer use (macOS, Windows and Linux); the cursor only where its overlay is safe
     ...(computerUseSupported(process.platform) ? { importCua } : {}),
     agentCursor: computerUseSupported(process.platform) && agentCursorSupported() ? createAgentCursorHost() : undefined,
+    // while a bot on another of the person's computers uses this one: which bot, doing what, and Stop
+    controlBar: createControlBarHost(),
     // teach mode's recording: the Swift helper on macOS, global hooks elsewhere (uiohook-napi, loaded on first use)
     inputWatch: process.platform === 'win32' || process.platform === 'linux' ? createInputWatchHost(log) : undefined,
     power: !powerAllowed() ? undefined

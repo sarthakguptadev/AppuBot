@@ -161,6 +161,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         title: 'Every menu in one look',
         description: 'Menus, pickers and lists open in the same rounded panel, with even rows and finer lines between groups. Choices in Settings open this list too, instead of the system’s.',
       },
+      {
+        id: 'cloud-bots-use-your-computer',
+        title: 'Cloud bots can use your own computer',
+        description: 'Bots on your cloud computer can run commands, look at the screen, open apps and links, and work in apps on your Mac, Windows or Linux computer. Pick each bot’s level in Settings › Transfer: off, ask first, or full. A bar shows while a bot is at work, and Stop ends it at once.',
+      },
     ],
   },
   {

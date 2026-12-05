@@ -844,7 +844,7 @@ export class ComputerService {
    * stays this bot's for the whole batch, so another bot's actions can't land in between. A step aimed at a label
    * that the step before is still bringing up waits a moment for it, and a step can wait for something to show.
    */
-  async batch(steps: ComputerAction[], look: Look, threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
+  async batch(steps: ComputerAction[], look: Look, threadId?: string, opts: { stop?: () => boolean } = {}): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
     const refused = await this.purchaseGate(steps, threadId);
@@ -862,6 +862,7 @@ export class ComputerService {
       try {
         for (const [i, step] of steps.entries()) {
           if (this.isPaused()) { ok = false; log.push(`${i + 1}. Stopped: the user paused computer use.`); break; }
+          if (opts.stop?.()) { ok = false; log.push(`${i + 1}. Stopped: the user pressed Stop.`); break; }
           // a person took control mid-batch: their hand is on the screen now, the rest waits for the next call
           const took = threadId ? this.control.current() : null;
           if (took) { ok = false; log.push(`${i + 1}. Stopped: ${took.name} took control of the screen. Your next computer call waits until they give it back.`); break; }
