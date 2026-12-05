@@ -21,7 +21,7 @@
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, relaySession, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
 import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
-import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
+import { CLIENT_FEATURES, GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
@@ -93,7 +93,7 @@ setToastComputer(screenComputerKey);
 /** the slices that belong to one computer: emptied on a switch, refilled by its hello */
 const EMPTY_COMPUTER: Partial<AppState> = {
   bots: [], threads: [], providers: [], devices: [], computer: null, skills: [], routines: [], channels: [], system: null,
-  pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false,
+  pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, sideThreads: false,
   frame: null, actionFrames: [], actions: [], lastAction: null, convo: {}, convoLru: [], remembered: {},
   selectedThreadId: null, voiceMode: null,
   // a computer's groups are its own: left in the store they showed on the next computer, with none of their bots
@@ -179,7 +179,7 @@ export function makeClient(info: ClientInfo): GatewayLike {
   if ('room' in info) {
     const room = info.room;
     session = () => relaySession({ connectId: room, macKey });
-    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
+    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features: CLIENT_FEATURES, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
   } else {
     const url = cloudDirectUrl(info.publicUrl);
     session = () => directSession({ url, macKey, cloud: true });
@@ -187,6 +187,7 @@ export function makeClient(info: ClientInfo): GatewayLike {
       baseUrl: info.publicUrl,
       token: info.token,
       device,
+      features: CLIENT_FEATURES,
       // a sleeping computer is woken by the connection itself: its first answer may take minutes
       connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000,
       callTimeoutMs: 60_000,

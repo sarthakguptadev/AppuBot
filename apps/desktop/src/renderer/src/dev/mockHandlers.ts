@@ -279,7 +279,7 @@ export function createHandlers(g: MockGateway): Handlers {
       return t;
     },
     'threads.tree': (p) => treeOf(g.db.threads, g.thread(p.id).id),
-    'threads.task': (p) => g.thread(p.id),
+    'threads.task': (p) => g.setTask(p.id, p.action === 'stop' ? 'stopped' : 'working'),
     'threads.startSide': () => { throw new GatewayError('unavailable', 'Side threads are not available in the mock yet'); },
     'threads.warm': (p) => {
       if (p.threadId) g.thread(p.threadId); else chatFor(p.botId);

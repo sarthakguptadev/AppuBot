@@ -8,10 +8,10 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, SIDE_THREAD_DEFAULTS, SIDE_THREAD_MAX, findVoiceModel, offersFastMode, withModelOption, type Bot, type BotFollow, type BotThreads, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
+import { Button, EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, SettingsSegmented, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { useAutoSave } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
@@ -166,6 +166,91 @@ function BotModel({ bot }: { bot: Bot }) {
   );
 }
 
+/** 1 to `max`, for a count picked from a list */
+export const upTo = (max: number): number[] => Array.from({ length: max }, (_, i) => i + 1);
+
+/** A count at a row's end, picked from 1 to `max` in the panel's own menu (the Voice row's trigger and checks). */
+function CountPicker({ label, value, max, onPick }: { label: string; value: number; max: number; onPick: (n: number) => void }) {
+  const check = (on: boolean) => <Icon icon={Check} size={14} className={cn('shrink-0 text-fg', !on && 'invisible')} />;
+  return (
+    <Menu
+      align="end"
+      anchorClassName={ROW_PICKER}
+      items={upTo(max).map((n) => ({ label: String(n), current: n === value, hint: check(n === value), onSelect: () => { if (n !== value) onPick(n); } }))}
+      trigger={(p) => (
+        <button {...p} type="button" aria-label={label} className={CHROME_TRIGGER}>
+          <span className="min-w-0 truncate tabular-nums">{value}</span>
+          <Icon icon={ChevronDown} size={12} className="shrink-0 text-muted opacity-70" />
+        </button>
+      )}
+    />
+  );
+}
+
+/**
+ * The bot's side threads (`Bot.threads`, a card of its own under the rest; only on a computer that has them): on or
+ * off, which agents they may run on, the model they take when the bot names none (the bot's own while nothing is
+ * picked), how many run at once and how deep they go. Absent: on, with the computer's caps.
+ */
+export function ThreadsCard({ bot }: { bot: Bot }) {
+  const t = useT();
+  const caps = useStore((s) => s.settings?.threads);
+  const own = bot.threads;
+  const on = own?.on ?? true;
+  const save = (patch: Partial<BotThreads>) => void updateBot(bot, { threads: { on, agents: own?.agents ?? 'any', ...own, ...patch } }, { errorTitle: t('bots.saveFailed') });
+  const model = own?.model;
+  const providerId = model?.providerId ?? bot.providerId;
+  const pick = (n: ModelPick) => {
+    const agent = n.providerId ?? providerId;
+    const moved = agent !== providerId;
+    save({ model: { providerId: agent, modelId: n.modelId ?? (moved ? '' : model?.modelId ?? bot.modelId ?? ''), effort: n.effort ?? (moved ? '' : model?.effort ?? '') } });
+  };
+  const atOnceMax = Math.min(SIDE_THREAD_MAX.atOnce, caps?.atOnce ?? SIDE_THREAD_MAX.atOnce);
+  const depthMax = Math.min(SIDE_THREAD_MAX.depth, caps?.depth ?? SIDE_THREAD_MAX.depth);
+  const atOnce = Math.min(own?.atOnce ?? caps?.atOnce ?? SIDE_THREAD_DEFAULTS.atOnce, atOnceMax);
+  const depth = Math.min(own?.depth ?? caps?.depth ?? SIDE_THREAD_DEFAULTS.depth, depthMax);
+  return (
+    <SettingsCard className="@container shrink-0">
+      <Row label={t('bots.threads.on')}>
+        <Switch checked={on} onChange={(v) => save({ on: v })} label={t('bots.threads.on')} />
+      </Row>
+      {on ? (
+        <>
+          <Row label={t('bots.threads.agents')}>
+            <SettingsSegmented
+              label={t('bots.threads.agents')}
+              value={own?.agents ?? 'any'}
+              onChange={(agents) => save({ agents })}
+              options={[{ value: 'any', label: t('bots.threads.any') }, { value: 'own', label: t('bots.threads.own') }]}
+            />
+          </Row>
+          <Row label={t('bots.panel.model')}>
+            <ModelPicker
+              context="bot"
+              variant="chrome"
+              side="bottom"
+              align="end"
+              className={ROW_PICKER}
+              allowAgentSwitch={(own?.agents ?? 'any') === 'any'}
+              providerId={providerId}
+              modelId={model?.modelId ?? ''}
+              effort={model?.effort ?? ''}
+              unset={{ label: t('bots.threads.sameAsBot'), on: !model, onReset: () => save({ model: undefined }) }}
+              onChange={pick}
+            />
+          </Row>
+          <Row label={t('bots.threads.atOnce')}>
+            <CountPicker label={t('bots.threads.atOnce')} value={atOnce} max={atOnceMax} onPick={(n) => save({ atOnce: n })} />
+          </Row>
+          <Row label={t('bots.threads.depth')}>
+            <CountPicker label={t('bots.threads.depth')} value={depth} max={depthMax} onPick={(n) => save({ depth: n })} />
+          </Row>
+        </>
+      ) : null}
+    </SettingsCard>
+  );
+}
+
 /**
  * A team's cloud computer (§6.11): whose logins the bot uses. On "each person uses their own" it is the person whose
  * device made it, and an admin can hand it to someone else; on "shared" every bot uses the team's.
@@ -287,6 +372,7 @@ export function BotPanel() {
   /** the bot whose backup models are open */
   const [backupsFor, setBackupsFor] = useState<string | null>(null);
   const backupModels = useStore((s) => !!s.system?.backupModels);
+  const sideThreads = useStore((s) => s.sideThreads);
   const defaultBackups = useStore((s) => s.settings?.defaultBackups?.length ?? 0);
   const own = useOwnValues(bot);
   if (!bot) return <EmptyState title={t('bots.panel.none')} body={t('bots.panel.none.body')} />;
@@ -389,6 +475,8 @@ export function BotPanel() {
           </Row>
         ) : null}
       </SettingsCard>
+      {/* a computer without side threads (or from before them) keeps none */}
+      {sideThreads ? <ThreadsCard bot={bot} /> : null}
     </div>
   );
 }

@@ -407,3 +407,18 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
 /* a group's tile: its members on a slowly turning shape, each bot kept upright (components/layout/Sidebar GroupTile) */
 @keyframes ab-orbit { to { transform: rotate(360deg); } }
 @keyframes ab-orbit-upright { to { transform: rotate(-360deg); } }
+
+/* side threads' marks (components/layout/ThreadList.tsx StatusMark): waiting on you pulses a halo, blocked the same in
+   grey, queued breathes, failed nudges once as it lands, done draws its check */
+@keyframes task-halo { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes task-breathe { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes task-draw { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
+@keyframes task-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+.task-halo::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: inherit; animation: task-halo 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+.task-breathe { animation: task-breathe 1.8s ease-in-out infinite; }
+.task-draw path { stroke-dasharray: 12; animation: task-draw .42s cubic-bezier(.16, 1, .3, 1) .08s both; }
+.task-nudge { animation: task-nudge .32s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .task-halo::after { content: none; }
+  .task-breathe, .task-draw path, .task-nudge { animation: none; }
+}

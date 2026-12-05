@@ -3,7 +3,8 @@
 // their backup models (a bot's own list replaces them), About you (ABOUT-YOU.md, at the start of each new chat) and
 // the instructions every bot gets before its own.
 import { useState } from 'react';
-import { offersFastMode, type Settings } from '@appubot/protocol';
+import { SIDE_THREAD_DEFAULTS, offersFastMode, type Settings } from '@appubot/protocol';
+import { intlLocale } from '@appubot/chat-core';
 import { Button, Select } from '../../../components/ui';
 import { ChevronLeft, ChevronRight } from '../../../components/ui/icons';
 import { useStore } from '../../../lib/store';
@@ -17,6 +18,47 @@ import { SectionLoading, SettingRow, SettingsGroup, updateSettings } from './sha
 
 /** the pickers hug what they say, and give way (the profile's name truncating) before the row's title does */
 const CONTROL = 'sm:min-w-0 sm:max-w-[60%] sm:shrink';
+
+/** the choices for each of the computer's side-thread caps (a value set elsewhere joins them) */
+export const THREAD_CAPS = {
+  atOnce: [1, 2, 3, 4, 5, 6, 7, 8],
+  depth: [1, 2, 3],
+  perTask: [5, 10, 20, 30, 50],
+  turns: [10, 20, 30, 50, 100],
+  hours: [1, 2, 3, 6, 12, 24],
+  tokens: [0, 1_000_000, 3_000_000, 10_000_000, 30_000_000],
+} as const;
+type ThreadCap = keyof typeof THREAD_CAPS;
+type ThreadCaps = NonNullable<Settings['threads']>;
+const choicesFor = (k: ThreadCap, now: number): number[] => [...new Set<number>([...THREAD_CAPS[k], now])].sort((a, b) => a - b);
+
+/**
+ * Side threads on this computer (`Settings.threads`): the caps every task's tree keeps (a bot may lower At once and
+ * Depth for its own). Only on a computer that has them.
+ */
+function ThreadCapsGroup({ settings }: { settings: Settings }) {
+  const t = useT();
+  const caps: ThreadCaps = { ...SIDE_THREAD_DEFAULTS, ...settings.threads };
+  const set = (k: ThreadCap, v: number) => void updateSettings({ threads: { ...caps, [k]: v } });
+  const tokens = (n: number) => (n ? new Intl.NumberFormat(intlLocale(), { notation: 'compact' }).format(n) : t('prefs.usage.off'));
+  const row = (k: ThreadCap, title: string, label: (n: number) => string = String) => (
+    <SettingRow title={title}>
+      <Select fit aria-label={title} value={String(caps[k])} onChange={(e) => set(k, Number(e.target.value))}>
+        {choicesFor(k, caps[k]).map((n) => <option key={n} value={n}>{label(n)}</option>)}
+      </Select>
+    </SettingRow>
+  );
+  return (
+    <SettingsGroup title={t('bots.threads.on')}>
+      {row('atOnce', t('bots.threads.atOnce'))}
+      {row('depth', t('bots.threads.depth'))}
+      {row('perTask', t('bots.threads.perTask'))}
+      {row('turns', t('bots.threads.turns'))}
+      {row('hours', t('bots.threads.hours'))}
+      {row('tokens', t('bots.threads.usage'), tokens)}
+    </SettingsGroup>
+  );
+}
 
 /** Backup models for every bot without its own list (`Settings.defaultBackups`): the page's own view */
 function DefaultBackups({ settings, onBack }: { settings: Settings; onBack: () => void }) {
@@ -41,6 +83,7 @@ export function GlobalSection() {
   const t = useT();
   const settings = useStore((s) => s.settings);
   const backupModels = useStore((s) => !!s.system?.backupModels);
+  const sideThreads = useStore((s) => s.sideThreads);
   const [backups, setBackups] = useState(false);
   if (!settings) return <SectionLoading />;
   if (backupModels && backups) return <DefaultBackups settings={settings} onBack={() => setBackups(false)} />;
@@ -93,6 +136,9 @@ export function GlobalSection() {
           </SettingRow>
         ) : null}
       </SettingsGroup>
+
+      {/* a computer without side threads (or from before them) keeps none */}
+      {sideThreads ? <ThreadCapsGroup settings={settings} /> : null}
 
       <AboutYouEditor title={t('settings.page.about-you')} />
 

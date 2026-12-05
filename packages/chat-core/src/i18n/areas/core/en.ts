@@ -235,6 +235,13 @@ export const en = {
   'sidebar.newThread': 'New thread',
   'sidebar.deleteThread': 'Delete thread',
   'sidebar.resize': 'Resize sidebar',
+  // a side thread's row: where it stands, how many run under it
+  'sidebar.task.queued': 'Queued',
+  'sidebar.task.blocked': 'Blocked',
+  'sidebar.task.stopped': 'Stopped',
+  'sidebar.task.failed': 'Failed',
+  'sidebar.task.done': 'Done',
+  'sidebar.task.under': '{count} running under it',
 
   // the composer
   'composer.message': 'Message {name}',

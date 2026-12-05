@@ -1,5 +1,5 @@
 import { GatewayClient, GatewayError, uploadFile, type CallOptions, type ConnectionState } from '@appubot/client';
-import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
+import { THREADS_FEATURE, safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { MACHINE } from './platform';
 import { t } from './i18n';
@@ -19,6 +19,16 @@ export interface GatewayLike {
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string;
   /** stores a file in AppuBot (the dev mock's own; the real client goes through `POST /api/files`) */
   upload?(file: Blob, name: string): Promise<FileAttachment>;
+  /** what the computer reads beyond its protocol (its hello's `features`; none from one that predates them) */
+  serverFeatures?: readonly string[];
+}
+
+/** what this window reads beyond the protocol, named to every computer it connects to: side threads (`Thread.task`) */
+export const CLIENT_FEATURES: readonly string[] = [THREADS_FEATURE];
+
+/** The computer on screen named `feature` in its hello. */
+export function serverHas(feature: string): boolean {
+  try { return !!gateway().serverFeatures?.includes(feature); } catch { return false; }
 }
 
 let client: GatewayLike | null = null;
@@ -75,6 +85,7 @@ export function initGateway(): Promise<GatewayLike> {
         baseUrl: g.url,
         token: g.token,
         device: { id: g.deviceId, name: `This ${MACHINE}`, platform: 'desktop', appVersion: api.version },
+        features: CLIENT_FEATURES,
         log: (...args: unknown[]) => console.warn('[gateway]', ...args),
       });
     }

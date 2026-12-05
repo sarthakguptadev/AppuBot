@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type PermissionRequest } from '@appubot/protocol';
-import { threadTitle } from '@appubot/chat-core';
+import { isLiveTask, threadTitle } from '@appubot/chat-core';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
 import { Button, EmptyState, Icon } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
@@ -9,6 +9,7 @@ import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
 import { GoalBar } from './GoalBar';
+import { ThreadsBar } from './SideThreads';
 import { ChatHeader } from './ChatHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
@@ -163,6 +164,8 @@ export function ThreadView() {
   // returns it as it is. Once per thread a run, and only for the bot's current thread: on an older empty one it would
   // start another.
   const connected = useStore((s) => s.conn === 'connected' && s.hydrated);
+  // the chat started side threads and one still goes: their bar above the composer
+  const sideLive = useStore((s) => !!thread && s.threads.some((x) => x.task?.parentId === thread.id && isLiveTask(x)));
   const opened = useRef(new Set<string>());
   const botId = bot?.id;
   const threadId = thread?.id;
@@ -267,6 +270,7 @@ export function ThreadView() {
                         : null
                   ) : null}
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
+                  {thread && sideLive && !docked.length ? <ThreadsBar key="threads" thread={thread} /> : null}
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
                 </AnimatePresence>
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0} />

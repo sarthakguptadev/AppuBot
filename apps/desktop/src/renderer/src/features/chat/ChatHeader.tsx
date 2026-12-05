@@ -4,8 +4,10 @@
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
 import type { Bot, Thread } from '@appubot/protocol';
-import { BotAvatar, Button, Tooltip, cn } from '../../components/ui';
-import { GlobeSimple } from '../../components/ui/icons';
+import { threadTitle } from '@appubot/chat-core';
+import { BotAvatar, Button, Icon, Tooltip, cn } from '../../components/ui';
+import { ChevronLeft, GlobeSimple } from '../../components/ui/icons';
+import { openThread } from '../../lib/actions';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { useT } from '../../lib/i18n';
@@ -45,8 +47,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
 
   return (
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
-      {/* the left third stays empty: room to drag the window by */}
-      <span aria-hidden />
+      {/* the left third stays empty, room to drag the window by; a side thread's holds the way back to its chat */}
+      {thread?.task ? <ParentLink thread={thread} /> : <span aria-hidden />}
       <div className={CRUMB_CAPSULE}>
       {/* the bot opens the side panel on its first tab (its threads; its settings are the next one) and closes it again */}
       <Tooltip label={panelOpen ? t('chat.header.hideDetails') : t('chat.header.botDetails')}>
@@ -76,3 +78,20 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
     </header>
   );
 }
+
+/** A side thread's header: the chat it came from at the strip's left, a crumb like the bot's that goes back to it. */
+export function ParentLink({ thread }: { thread: Thread }) {
+  const t = useT();
+  const parentId = thread.task?.parentId;
+  const parent = useStore((s) => (parentId ? s.threads.find((x) => x.id === parentId) : undefined));
+  if (!parentId) return null;
+  const title = parent ? threadTitle(parent) : t('common.back');
+  return (
+    <button type="button" data-parent-link onClick={() => void openThread(parentId)} title={title} className={cn(CRUMB, PARENT_LINK)}>
+      <Icon icon={ChevronLeft} size={15} className="shrink-0 text-muted" />
+      <span className={cn(CRUMB_TEXT, 'max-w-[14rem]')}>{title}</span>
+    </button>
+  );
+}
+/** the crumb back to a side thread's chat: at the strip's left, its chevron 10px in and the title 13.5px clear of its end, like the bot's */
+export const PARENT_LINK = 'max-w-full justify-self-start ps-2.5 pe-[13.5px]';

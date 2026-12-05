@@ -2,12 +2,13 @@
  * Dev-only: seed data for the in-memory mock gateway.
  */
 import { mockRosterMany, rosterExtras } from './mockRoster';
+import { threadStatusOf } from '@appubot/chat-core';
 import {
-  SettingsSchema,
+  SettingsSchema, TASK_STATES,
   messagePreview,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
   type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread,
-  type Group, type GroupMessage,
+  type Group, type GroupMessage, type TaskState,
 } from '@appubot/protocol';
 import type { RightTab, SettingsSection } from '../lib/store';
 import { buildMessages } from './mockMessages';
@@ -64,6 +65,8 @@ export interface MockOptions {
   unread: boolean;
   /** `?threadlist=1`: Appu in the list (not pinned) with its threads open: more of them, two unread, one waiting on you */
   threadList: boolean;
+  /** `?tasks=1`: Appu's current chat started side threads, in every state (one with two of its own), and the computer names `threads` */
+  tasks: boolean;
   /** `?editor=1` opens the side panel on Details (a bot's settings) for the bot on screen */
   editor: boolean;
   /** `?editor=new`: the New bot dialog open */
@@ -169,6 +172,7 @@ export function readOptions(): MockOptions {
     noChannels: q.get('channels') === 'none',
     unread: q.get('unread') === '1',
     threadList: q.get('threadlist') === '1',
+    tasks: q.get('tasks') === '1',
     editor: q.get('editor') === '1',
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
@@ -546,7 +550,7 @@ export function buildSeed(opts: MockOptions): Seed {
   const messages = buildMessages(opts);
   // Appu has four threads (the current one last sent to), Ledger one, plus a Telegram chat of Ledger's (on its own)
   const threads: Thread[] = [
-    thread({ id: IDS.main, botId: IDS.appu, title: 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(3 * MIN) }),
+    thread({ id: IDS.main, botId: IDS.appu, title: opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}) }),
     thread({ id: IDS.appuScreens, botId: IDS.appu, title: 'Tidy the Desktop screenshots', createdAt: ago(DAY + 2 * HOUR + MIN), lastActiveAt: ago(DAY + 2 * HOUR) }),
     thread({ id: IDS.appuGoa, botId: IDS.appu, title: 'Goa trip in December', createdAt: ago(3 * DAY + HOUR + MIN), lastActiveAt: ago(3 * DAY + HOUR) }),
     thread({ id: IDS.appuDaily, botId: IDS.appu, title: 'Everyday errands', createdAt: ago(40 * DAY), lastActiveAt: ago(4 * DAY) }),
@@ -569,6 +573,7 @@ export function buildSeed(opts: MockOptions): Seed {
       thread({ id: 'th_appu_landlord', botId: IDS.appu, title: 'Email to the landlord', lastMessagePreview: 'Sent. He usually replies within a day.', createdAt: ago(9 * DAY), lastActiveAt: ago(9 * DAY) }),
       thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
     ] : []),
+    ...(opts.tasks ? taskThreads() : []),
     thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', ...(opts.busy ? { status: 'running' as const } : {}), createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
     // the film's Pixel has its own chat, where Echo wrote to it directly
@@ -607,7 +612,7 @@ export function buildSeed(opts: MockOptions): Seed {
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/AppuBot/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
-        : opts.threadList && b.id === IDS.appu ? { ...b, pinned: false }
+        : (opts.threadList || opts.tasks) && b.id === IDS.appu ? { ...b, pinned: false }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' }
         : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
         : { ...b })).map((b) => (opts.custom && b.id === IDS.appu ? { ...b, modelId: 'opus', effort: 'high' } : b)).map((b) => ({ ...b, follows: mockFollows(b, settings) })),
@@ -629,4 +634,45 @@ export function buildSeed(opts: MockOptions): Seed {
     }),
     messages,
   };
+}
+
+/** the models each agent's side threads run on here (their own lists: the report card names the model from them) */
+const TASK_MODELS: Record<string, { id: string; name: string }[]> = {
+  codex: [{ id: 'gpt-6.2', name: 'GPT-6.2' }],
+  'claude-code': [{ id: 'sonnet', name: 'Sonnet 5.5' }, { id: 'haiku', name: 'Haiku 5' }],
+  grok: [{ id: 'grok-5', name: 'Grok 5' }],
+  cursor: [{ id: 'composer-2', name: 'Composer 2' }],
+};
+
+/**
+ * `?tasks=1`: the side threads Appu's current chat started for October's GST filing, in every state: one waiting on
+ * you, one failed, one working with two of its own, one queued, one stopped, three done (their reports are in the chat).
+ */
+export function taskThreads(): Thread[] {
+  const root = IDS.main;
+  const side = (id: string, title: string, state: string, at: number, o: { agent?: string; model?: string; parentId?: string; depth?: number; live?: number; total?: number } = {}): Thread => {
+    const agent = o.agent ?? 'codex';
+    const ended = state === 'done' || state === 'failed' || state === 'stopped';
+    return thread({
+      id, botId: IDS.appu, title, providerId: agent, modelId: o.model ?? TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!,
+      status: threadStatusOf((TASK_STATES as readonly string[]).includes(state) ? state as TaskState : 'working'),
+      createdAt: at, updatedAt: at + 2 * MIN, lastActiveAt: 0,
+      task: {
+        parentId: o.parentId ?? root, rootId: root, depth: o.depth ?? 1, state, brief: title, by: 'bot', maxTurns: 30, turns: ended ? 6 : 3,
+        live: o.live ?? 0, total: o.total ?? 0, startedAt: at, ...(ended ? { endedAt: at + 6 * MIN } : {}),
+      },
+    });
+  };
+  return [
+    side('th_task_gstin', 'Check vendor GSTINs on the portal', 'waiting', ago(14 * MIN), { agent: 'claude-code' }),
+    side('th_task_pull', 'Pull October invoices from Gmail and Zoho', 'working', ago(13 * MIN), { live: 2, total: 2 }),
+    side('th_task_pull_zoho', 'Download Zoho invoices', 'working', ago(9 * MIN), { parentId: 'th_task_pull', depth: 2 }),
+    side('th_task_pull_rzp', 'Download Razorpay receipts', 'working', ago(9 * MIN), { parentId: 'th_task_pull', depth: 2 }),
+    side('th_task_bank', 'Reconcile with the HDFC statement', 'failed', ago(12 * MIN), { agent: 'grok' }),
+    side('th_task_remind', 'Draft reminders for missing invoices', 'queued', ago(11 * MIN), { agent: 'claude-code', model: 'haiku' }),
+    side('th_task_last', 'Compare with last October’s return', 'stopped', ago(11 * MIN)),
+    side('th_task_vendors', 'List this month’s vendors', 'done', ago(40 * MIN)),
+    side('th_task_rates', 'Find GST rate changes for 2026', 'done', ago(38 * MIN), { agent: 'claude-code' }),
+    side('th_task_acme', 'Summarise the Acme contract', 'done', ago(36 * MIN), { agent: 'cursor' }),
+  ];
 }

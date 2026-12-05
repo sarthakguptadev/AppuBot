@@ -4,9 +4,9 @@ import type {
   AppsStatus, Bot, Channel, Messenger, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
   PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, ProviderLimits, Group, GroupMessage, AgentCatalog,
 } from '@appubot/protocol';
-import { currentChat, currentGroupChat } from '@appubot/protocol';
+import { THREADS_FEATURE, currentChat, currentGroupChat } from '@appubot/protocol';
 import { absorbLocals, compareMessages, copyOfReply, dropReply, settleLocal } from '@appubot/chat-core';
-import { activeComputer, type ConnectionState } from './gateway';
+import { activeComputer, serverHas, type ConnectionState } from './gateway';
 import { markOnce } from './perfMarks';
 
 /** `computer`: your AppuBot computer's screen (only while the app is on a remote computer) */
@@ -169,6 +169,8 @@ export interface AppState {
   limits: ProviderLimits[];
   /** the computer reads plan limits (one that predates them sends none in the snapshot) */
   limitsSupported: boolean;
+  /** the computer has side threads (its hello names `threads`): their rows, cards and settings show only then */
+  sideThreads: boolean;
   /** each agent's models with their effort levels, by agent (`providers.catalog`; features/providers/useChoices.ts) */
   catalogs: Record<string, AgentCatalog>;
   /** screens' last answers from this computer (lib/remembered.ts), shown at once while they ask again */
@@ -339,7 +341,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 const initial: AppState = {
   conn: 'idle', hydrated: false,
   bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [], messengers: [],
-  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, catalogs: {}, remembered: loadMacRemembered(),
+  system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, sideThreads: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
@@ -408,6 +410,7 @@ export function hydrate(snap: Snapshot): void {
       voice: snap.voice ?? null,
       characters: snap.characters ?? [], charactersSupported: snap.characters !== undefined,
       limits: snap.limits ?? [], limitsSupported: snap.limits !== undefined,
+      sideThreads: serverHas(THREADS_FEATURE),
       selectedBotId, selectedThreadId,
     };
   });

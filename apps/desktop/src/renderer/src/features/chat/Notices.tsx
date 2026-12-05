@@ -5,6 +5,7 @@ import { TaskCheck, TaskLabel } from '../../components/rare/TaskCheck';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AgentGlyph } from '../providers/ModelPicker';
+import { TaskReportCard } from './SideThreads';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -34,9 +35,15 @@ const WHY_KEY = { limit: 'chat.backup.why.limit', 'sign-in': 'chat.backup.why.si
 
 /**
  * A one-line system notice; warnings and errors carry a tinted icon. One naming the model that answers (a backup, or
- * the chat's own again) carries that agent's mark, and why its own model couldn't answer only on hover.
+ * the chat's own again) carries that agent's mark, and why its own model couldn't answer only on hover. A side
+ * thread's report is its card.
  */
 export function Notice({ part }: { part: P<'system'> }) {
+  if (part.task) return <TaskReportCard part={part} />;
+  return <PlainNotice part={part} />;
+}
+
+function PlainNotice({ part }: { part: P<'system'> }) {
   const t = useT();
   const agent = useStore((s) => (part.model ? s.providers.find((p) => p.id === part.model!.providerId) : undefined));
   if (agent && part.level === 'info') {
