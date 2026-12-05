@@ -22,6 +22,12 @@ export function createBackupHandlers(g: MockGateway): BackupHandlers {
     lastAt: made[0], nextAt: made[0]! + 24 * H, canRestore: true,
     backups: made.map((t, i) => ({ id: name(t), size: [412_300_000, 409_800_000, 398_100_000, 377_500_000][i]!, createdAt: t, auto: i > 0, computer: 'Sarthak’s MacBook Pro' })),
   };
+  // `&backupfiles=none`: a first run, no password and nothing saved yet
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('backupfiles') === 'none') {
+    st = { ...st, every: 'off', hasPassword: false, backups: [] };
+    delete st.lastAt;
+    delete st.nextAt;
+  }
   const set = (next: BackupStatus) => { st = next; g.emit('backup.status', st); return st; };
   return {
     'backup.status': () => st,

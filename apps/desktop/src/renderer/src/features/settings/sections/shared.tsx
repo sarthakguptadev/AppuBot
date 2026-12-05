@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
+import { SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Skeleton, cn } from '../../../components/ui';
 import { fileManagerName } from '@appubot/protocol';
 import { t } from '../../../lib/i18n';
 import { PLATFORM } from '../../../lib/platform';
@@ -18,20 +18,22 @@ export {
 export const showInFolderLabel = (): string => (PLATFORM === 'linux' ? t('prefs.common.showInFolder') : t('prefs.common.showIn', { app: fileManagerName(PLATFORM) }));
 
 /** A labelled group of settings: section label (+ optional action and blurb) above a card. */
-export function SettingsGroup({ title, description, action, children, className, bare }: {
+export function SettingsGroup({ title, leading, description, action, children, className, bare }: {
   title?: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
+  /** before the title: a bot's avatar where the group is one bot's */
+  leading?: ReactNode;
   /** render children without the card (they bring their own) */
   bare?: boolean;
 }) {
   return (
-    <section id={title ? settingAnchorId(title) : undefined} className={cn('flex scroll-mt-24 flex-col gap-[9px] not-first:mt-7', className)}>
+    <section id={title ? settingAnchorId(title) : undefined} className={cn('settings-group flex scroll-mt-24 flex-col gap-1.5 not-first:mt-7', className)}>
       {title ? (
-        <div className="flex min-h-4 items-end justify-between gap-4 px-[13px]">
-          <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
-          {action ? <div className="-my-1.5 flex items-center justify-end">{action}</div> : null}
+        <div className="flex h-7 items-center justify-between gap-4 px-[13px]">
+          <h2 className={cn(SETTINGS_SECTION_TITLE, 'min-w-0')}>{leading}<span className="truncate">{title}</span></h2>
+          {action ? <div className="flex shrink-0 items-center justify-end gap-2">{action}</div> : null}
         </div>
       ) : null}
-      {description ? <p className="px-[13px] text-[13px] leading-4 text-muted">{description}</p> : null}
+      {description ? <p className="mb-0.5 px-[13px] text-[13px] leading-4 text-muted">{description}</p> : null}
       {bare ? children : <SettingsCard>{children}</SettingsCard>}
     </section>
   );
@@ -70,11 +72,13 @@ export function InfoRow({ label, children, mono }: { label: ReactNode; children:
   );
 }
 
-/** Dashed placeholder block for empty / status copy. */
+/** Nothing to list: one quiet row in a card, its line in grey (Settings' one empty state). */
 export function SettingsEmptyState({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn('rounded-card border border-dashed border-border-subtle bg-transparent px-4 py-10 text-center text-copy leading-snug text-muted', className)}>
-      {children}
+    <div className={cn(SETTINGS_CARD, 'settings-empty')}>
+      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3 text-copy leading-5 text-muted', className)}>
+        {children}
+      </div>
     </div>
   );
 }

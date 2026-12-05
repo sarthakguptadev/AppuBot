@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Copy, ExternalLink, Plus, X } from '../../../components/ui/icons';
 import type { Bot, Channel, ChannelPerson, ChannelRequest, MethodParams, Messenger, MessengerKind, WhatsappMode } from '@appubot/protocol';
 import { DISCORD_DEVELOPER_URL, slackCreateAppUrl, timeAgo } from '@appubot/chat-core';
-import { Badge, Button, Icon, Input, Menu, SettingsSegmented, Spinner, StatusDot, Switch, cn } from '../../../components/ui';
+import { Badge, BotAvatar, Button, Icon, Input, Menu, SettingsSegmented, Spinner, StatusDot, Switch, cn } from '../../../components/ui';
 import { call, confirm } from '../../../lib/actions';
 import { native } from '../../../lib/native';
 import { byId, setState, upsertBy, useStore } from '../../../lib/store';
@@ -551,10 +551,11 @@ function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
   return (
     <SettingsGroup
       title={bot.name}
+      leading={<BotAvatar bot={bot} size={20} still />}
       action={missing.length ? (
         <Menu
           className="min-w-[180px]"
-          trigger={(p) => <Button {...p} size="xs" variant="outline" icon={Plus}>{t('prefs.channels.add')}</Button>}
+          trigger={(p) => <Button {...p} size="sm" variant="secondary" icon={Plus}>{t('prefs.channels.add')}</Button>}
           items={missing.map((k) => ({ label: NAMES[k], leading: <Mark kind={k} size={16} bare />, onSelect: () => void add(k) }))}
         />
       ) : undefined}
@@ -568,7 +569,7 @@ function BotChannels({ bot, telegram, messengers, first, open, toggle }: {
             : <MessengerChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />))}
         </SettingsCard>
       ) : (
-        <SettingsEmptyState className="py-6">{t('prefs.channels.none')}</SettingsEmptyState>
+        <SettingsEmptyState>{t('prefs.channels.none')}</SettingsEmptyState>
       )}
     </SettingsGroup>
   );

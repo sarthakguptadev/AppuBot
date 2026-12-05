@@ -57,33 +57,30 @@ function BackupRow({ title, size, children }: { title: string; size?: number; ch
   );
 }
 
-/** When the last backup ran, as Storage's head shows its figure: how long ago, large, and under it the date, or that one is running or failed. */
-function LastHead({ st }: { st: BackupStatus }) {
+/** When the last backup ran, as a row's value: how long ago (the date on hover), or that one is running or failed. */
+function LastValue({ st }: { st: BackupStatus }) {
   const t = useT();
+  if (st.running) return <>{t('prefs.backup.running')}</>;
+  if (st.lastError) return <span className="text-danger" title={st.lastError}>{t('prefs.backup.failed')}</span>;
+  if (!st.lastAt) return <>{t('prefs.backup.never')}</>;
   const ago = timeAgo(st.lastAt);
-  const figure = !st.lastAt
-    ? t('prefs.backup.never')
-    : ago === t('shared.time.now')
-      ? t('prefs.backup.justNow')
-      : ago === new Date(st.lastAt).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' }) ? ago : t('prefs.backup.ago', { ago });
-  const line = st.running
-    ? t('prefs.backup.running')
-    : st.lastError
-      ? <span className="text-danger" title={st.lastError}>{t('prefs.backup.failed')}</span>
-      : st.lastAt ? when(st.lastAt) : null;
-  return (
-    <div className={cn(SETTINGS_ROW, 'pt-4 pb-4')}>
-      <div className="text-heading leading-none font-semibold tracking-ui text-fg tabular-nums">{figure}</div>
-      {line ? <div className="mt-1.5 text-ui text-muted">{line}</div> : null}
-    </div>
-  );
+  const figure = ago === t('shared.time.now')
+    ? t('prefs.backup.justNow')
+    : ago === new Date(st.lastAt).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric' }) ? ago : t('prefs.backup.ago', { ago });
+  return <span title={when(st.lastAt)}>{figure}</span>;
+}
+
+/** A row's grey value before its controls. */
+function Value({ children }: { children: ReactNode }) {
+  return <span className="min-w-0 truncate text-copy text-muted tabular-nums">{children}</span>;
 }
 
 export function BackupsSection() {
   const t = useT();
   const { remote, name } = useThisComputer();
   const { data: st } = useRemembered<BackupStatus>('backup', () => call('backup.status'));
-  const [passwordOpen, setPasswordOpen] = useState(false);
+  /** the password dialog, and what to do once a password is set (a backup or a schedule asked for one first) */
+  const [password, setPassword] = useState<{ then?: () => void } | null>(null);
   const [restoring, setRestoring] = useState<Source | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   if (!st) return <SectionLoading />;
@@ -93,7 +90,7 @@ export function BackupsSection() {
     if (r) remember('backup', r);
   };
   const runNow = async () => {
-    remember('backup', { ...st, running: true });
+    remember('backup', { ...st, hasPassword: true, running: true });
     const r = await call('backup.run', {}, { errorTitle: t('prefs.backup.failed'), timeoutMs: 6 * 3600_000 });
     if (r) remember('backup', r); else void call('backup.status').then((s) => s && remember('backup', s));
   };
@@ -115,23 +112,20 @@ export function BackupsSection() {
     if (f) await downloadRemoteFile(f);
   };
 
-  return (
-    <div className="space-y-6">
-      <SettingsGroup
-        title={t('prefs.backup.last')}
-        action={<Button size="xs" variant="secondary" icon={HardDrive} loading={st.running} disabled={!st.hasPassword} onClick={() => void runNow()}>{t('prefs.backup.now')}</Button>}
-      >
-        <LastHead st={st} />
-      </SettingsGroup>
+  const needPassword = (then: () => void) => { if (st.hasPassword) then(); else setPassword({ then }); };
 
+  return (
+    <div>
       <SettingsGroup>
+        <SettingRow title={t('prefs.backup.last')} controlClassName="min-w-0">
+          <Value><LastValue st={st} /></Value>
+          <Button size="sm" variant="secondary" icon={HardDrive} loading={st.running} onClick={() => needPassword(() => void runNow())}>{t('prefs.backup.now')}</Button>
+        </SettingRow>
         <SettingRow title={t('prefs.backup.password')}>
-          {st.hasPassword
-            ? <Button size="xs" variant="secondary" icon={KeyRound} onClick={() => setPasswordOpen(true)}>{t('prefs.backup.change')}</Button>
-            : <Button size="xs" variant="primary" icon={KeyRound} onClick={() => setPasswordOpen(true)}>{t('prefs.backup.set')}</Button>}
+          <Button size="sm" variant="secondary" icon={KeyRound} onClick={() => setPassword({})}>{st.hasPassword ? t('prefs.backup.change') : t('prefs.backup.set')}</Button>
         </SettingRow>
         <SettingRow title={t('prefs.backup.every')}>
-          <Select aria-label={t('prefs.backup.every')} fit value={st.every} disabled={!st.hasPassword} onChange={(e) => void configure({ every: e.target.value as BackupEvery })}>
+          <Select aria-label={t('prefs.backup.every')} fit value={st.every} onChange={(e) => { const every = e.target.value as BackupEvery; if (every === 'off') void configure({ every }); else needPassword(() => void configure({ every })); }}>
             {EVERY.map((e) => <option key={e} value={e}>{t('prefs.backup.every.' + e)}</option>)}
           </Select>
         </SettingRow>
@@ -141,16 +135,17 @@ export function BackupsSection() {
           </Select>
         </SettingRow>
         {remote ? null : (
-          <SettingRow title={t('prefs.backup.folder')} description={<span title={st.folder}>{shortPath(st.folder)}</span>}>
-            <Button size="xs" variant="ghost" icon={FolderOpen} className="text-muted" onClick={() => void native().showInFolder(st.folder)}>{showInFolderLabel()}</Button>
-            <Button size="xs" variant="secondary" onClick={() => void chooseFolder()}>{t('prefs.backup.change')}</Button>
+          <SettingRow title={t('prefs.backup.folder')} controlClassName="min-w-0">
+            <Value><span title={st.folder}>{shortPath(st.folder)}</span></Value>
+            <Button size="icon-sm" variant="secondary" icon={FolderOpen} aria-label={showInFolderLabel()} title={showInFolderLabel()} onClick={() => void native().showInFolder(st.folder)} />
+            <Button size="sm" variant="secondary" onClick={() => void chooseFolder()}>{t('prefs.backup.change')}</Button>
           </SettingRow>
         )}
       </SettingsGroup>
 
       <SettingsGroup
         title={BACKUPS_SAVED_TITLE}
-        action={st.canRestore ? <Button size="xs" variant="secondary" icon={Upload} onClick={() => void fromFile()}>{t('prefs.backup.fromFile')}</Button> : undefined}
+        action={st.canRestore ? <Button size="sm" variant="secondary" icon={Upload} onClick={() => void fromFile()}>{t('prefs.backup.fromFile')}</Button> : undefined}
         bare={!st.backups.length}
       >
         {st.backups.length ? st.backups.map((b) => (
@@ -175,14 +170,14 @@ export function BackupsSection() {
         ref={picker} type="file" accept={BACKUP_EXT} className="hidden"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setRestoring({ file: f, label: f.name, size: f.size }); }}
       />
-      {passwordOpen ? <PasswordDialog onClose={() => setPasswordOpen(false)} /> : null}
+      {password ? <PasswordDialog onClose={() => setPassword(null)} onSaved={password.then} /> : null}
       {restoring ? <RestoreDialog source={restoring} where={name} onClose={() => setRestoring(null)} /> : null}
     </div>
   );
 }
 
 /** Setting or changing the password every backup is sealed with from now on. */
-function PasswordDialog({ onClose }: { onClose: () => void }) {
+function PasswordDialog({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void }) {
   const t = useT();
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -194,7 +189,7 @@ function PasswordDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     const r = await call('backup.configure', { password });
     setBusy(false);
-    if (r) { remember('backup', r); onClose(); }
+    if (r) { remember('backup', r); onClose(); onSaved?.(); }
   };
   return (
     <Dialog

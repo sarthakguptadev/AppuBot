@@ -102,7 +102,7 @@ export function VaultSection() {
             {items && !unsealedRemote ? <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>{t('prefs.vault.import')}</Button> : null}
             <Menu
               align="end"
-              trigger={(p) => <Button size="sm" variant="accent" iconRight={ChevronDown} {...p}>{t('prefs.vault.newItem')}</Button>}
+              trigger={(p) => <Button size="sm" variant="primary" iconRight={ChevronDown} {...p}>{t('prefs.vault.newItem')}</Button>}
               items={kinds.map((k) => ({ label: kindText(k.kind, 'one'), icon: k.icon, onSelect: () => setEditing({ kind: k.kind }) }))}
             />
           </span>

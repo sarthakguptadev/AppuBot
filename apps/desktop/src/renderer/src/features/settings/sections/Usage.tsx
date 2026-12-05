@@ -126,14 +126,14 @@ function UsageTable({ rows, nameLabel }: {
   const t = useT();
   return (
     <SettingsCard>
-      <div className={cn(SETTINGS_ROW, 'grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] gap-3 py-2 text-note text-muted')}>
+      <div className={cn(SETTINGS_ROW, 'settings-row-dense grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] gap-3 py-2 text-note text-muted')}>
         <span>{nameLabel}</span>
         <span className={NUM}>{t('prefs.usage.col.tokens')}</span>
         <span className={NUM}>{t('prefs.usage.col.cache')}</span>
         <span className={NUM}>{t('prefs.usage.col.cost')}</span>
       </div>
       {rows.map((r) => (
-        <div key={r.key} className={cn(SETTINGS_ROW, 'grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] items-center gap-3 py-2.5 text-copy')}>
+        <div key={r.key} className={cn(SETTINGS_ROW, 'settings-row-dense grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] items-center gap-3 py-2.5 text-copy')}>
           <span className="truncate font-medium text-fg">{r.name}</span>
           <span className={cn(NUM, 'text-fg')}>{formatTokens(r.tokens)}</span>
           <span className={cn(NUM, 'text-muted')}>{cacheHitRate(r) || '-'}</span>

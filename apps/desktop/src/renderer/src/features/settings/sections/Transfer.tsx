@@ -59,10 +59,8 @@ export function TransferSection() {
   if (loadError) {
     return (
       <SettingsEmptyState>
-        <div className="flex flex-col items-center gap-3">
-          <span>{loadError}</span>
-          <Button size="sm" variant="ghost" icon={RotateCw} onClick={reload}>{t('prefs.transfer.tryAgain')}</Button>
-        </div>
+        <span className="min-w-0 flex-1">{loadError}</span>
+        <Button size="sm" variant="secondary" icon={RotateCw} onClick={reload}>{t('prefs.transfer.tryAgain')}</Button>
       </SettingsEmptyState>
     );
   }

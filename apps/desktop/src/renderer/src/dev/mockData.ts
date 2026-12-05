@@ -58,6 +58,8 @@ export interface MockOptions {
   settings?: SettingsSection;
   /** `?threads=1` opens the side panel on its Threads tab, with one thread unread */
   threads: boolean;
+  /** `&channels=none`: no bot has a channel yet */
+  noChannels: boolean;
   /** `?unread=1`: Ledger pinned, with a reply you haven't seen (its tile's blue dot; its chat's NEW line) */
   unread: boolean;
   /** `?threadlist=1`: Appu in the list (not pinned) with its threads open: more of them, two unread, one waiting on you */
@@ -156,6 +158,7 @@ export function readOptions(): MockOptions {
     appsSeed: (['none', 'one', 'many', 'accounts'] as const).find((x) => x === q.get('apps')),
     settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : undefined),
     threads: q.get('threads') === '1',
+    noChannels: q.get('channels') === 'none',
     unread: q.get('unread') === '1',
     threadList: q.get('threadlist') === '1',
     editor: q.get('editor') === '1',
@@ -604,8 +607,8 @@ export function buildSeed(opts: MockOptions): Seed {
       devices: devices.map((d) => ({ ...d })),
       routines: routines.map((r) => ({ ...r })),
       groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],
-      channels: channels.map((c) => ({ ...c })),
-      messengers: messengers.map((m) => ({ ...m })),
+      channels: opts.noChannels ? [] : channels.map((c) => ({ ...c })),
+      messengers: opts.noChannels ? [] : messengers.map((m) => ({ ...m })),
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),

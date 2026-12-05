@@ -24,8 +24,13 @@
   padding-block: 8px; -electron-corner-smoothing: 0%;
 }
 .settings-sheet .settings-card > * { border-width: 0; }
-/* rows: 38px with a 14px label in the text colour, 13px in from the card's edge; a description under it in grey */
-.settings-sheet .settings-row { padding: 9px 13px; }
+/* rows (RULES: renders/APPU-150/settings): 13px in from the card's edge, 9px above and below, at least 46px (a 28px
+   control plus its padding) so every row of a card is the same height whatever its control; a 14px label in the text
+   colour, a description under it in grey. A row drawn as a block centres what it holds; a table's rows (dense) keep
+   their own height. */
+.settings-sheet .settings-row { padding: 9px 13px; min-height: 46px; }
+.settings-sheet .settings-row.settings-row-dense { min-height: 0; }
+.settings-sheet .settings-row:not(.flex, .grid) { display: flex; flex-direction: column; justify-content: center; }
 .settings-sheet .settings-row-title { font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: normal; }
 .settings-sheet .settings-row-desc { font-size: 14px; line-height: 20px; color: var(--ab-muted); }
 /* the small grey label over a card */
@@ -40,24 +45,43 @@
 .settings-sheet [data-slot="switch"]:active > span { width: 18px; }
 .settings-sheet [data-slot="switch"][aria-checked="true"]:active > span { --tw-translate-x: 10px; }
 
-/* selects and the model and permission pickers: a 28px pill with a hairline round it on the card's own fill, a small chevron */
+/* every one-line control on a page is 28px tall. Pickers (the app's select, a native one, the model and permission
+   triggers): a pill with a hairline round it on the card's own fill, a small chevron */
 .settings-sheet select[data-slot="select"] {
   height: 28px; border-radius: 9999px; padding: 0 28px 0 11px; font-size: 14px; line-height: 20px;
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
-.settings-sheet .field-trigger {
-  height: 28px; border-radius: 9999px; padding-inline: 11px 9px; font-size: 14px;
+.settings-sheet :is(button[data-slot="select"], .field-trigger) {
+  height: 28px; border-radius: 9999px; padding-inline: 11px 9px; font-size: 14px; gap: 6px;
   background: transparent; box-shadow: inset 0 0 0 1px var(--st-field-edge); transition: none; -electron-corner-smoothing: 0%;
 }
-.settings-sheet :is(select[data-slot="select"], .field-trigger):hover { background: var(--st-card-hover); }
+.settings-sheet button[data-slot="select"] > svg { width: 12px; height: 12px; color: var(--ab-fg); }
+.settings-sheet :is(select[data-slot="select"], button[data-slot="select"], .field-trigger):not(:disabled):hover { background: var(--st-card-hover); }
 .settings-sheet select[data-slot="select"] + svg { inset-inline-end: 10px; width: 12px; height: 12px; color: var(--ab-fg); }
 
-/* buttons on a page: 32px pills, a grey fill with a hairline, a 14px label */
-.settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]) {
-  height: 32px; padding-inline: 12px; border-radius: 9999px; background: var(--st-button);
-  box-shadow: inset 0 0 0 .5px var(--st-button-edge); font-size: 14px; font-weight: 400; letter-spacing: normal;
-  -electron-corner-smoothing: 0%;
+/* segmented controls on a page: a 28px track, 22px segments inside its 3px */
+.settings-sheet .settings-page [role="radiogroup"][class*="p-[3px]"], .settings-sheet .settings-page [role="tablist"][class*="p-[3px]"] { min-height: 28px; }
+.settings-sheet .settings-page :is([role="radiogroup"], [role="tablist"])[class*="p-[3px]"] > button { height: 22px; font-size: 13px; }
+
+/* buttons on a page: one size, 28px pills. A row's action is the quiet secondary (a grey fill with a hairline, a 14px
+   label); outline and text-only ghost buttons draw the same, so a card never mixes three looks. Filled (primary) is
+   kept for a page's one main action, danger for a destructive one. Icon-only buttons are 28px circles. */
+.settings-sheet .settings-page [data-slot="button"]:is([data-size="xs"], [data-size="sm"], [data-size="md"], [data-size="lg"]) {
+  height: 28px; padding-inline: 12px; gap: 6px; border-radius: 9999px; font-size: 14px; letter-spacing: normal; -electron-corner-smoothing: 0%;
 }
-.settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]):hover {
+.settings-sheet .settings-page [data-slot="button"]:is([data-size="xs"], [data-size="sm"], [data-size="md"], [data-size="lg"]) > svg { width: 15px; height: 15px; }
+.settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"], [data-variant="ghost"]):is([data-size="xs"], [data-size="sm"], [data-size="md"], [data-size="lg"]) {
+  background: var(--st-button); color: var(--ab-fg); box-shadow: inset 0 0 0 .5px var(--st-button-edge); font-weight: 400;
+}
+.settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"], [data-variant="ghost"]):is([data-size="xs"], [data-size="sm"], [data-size="md"], [data-size="lg"]):not(:disabled):hover {
+  background: var(--st-button-hover);
+}
+.settings-sheet .settings-page [data-slot="button"]:is([data-size="icon"], [data-size="icon-sm"], [data-size="icon-xs"]) {
+  width: 28px; height: 28px; border-radius: 9999px; -electron-corner-smoothing: 0%;
+}
+.settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="icon"], [data-size="icon-sm"], [data-size="icon-xs"]) {
+  background: var(--st-button); color: var(--ab-fg); box-shadow: inset 0 0 0 .5px var(--st-button-edge);
+}
+.settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="icon"], [data-size="icon-sm"], [data-size="icon-xs"]):not(:disabled):hover {
   background: var(--st-button-hover);
 }
