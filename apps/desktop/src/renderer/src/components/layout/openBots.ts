@@ -1,18 +1,28 @@
 /**
- * Which bots have their threads listed under them in the sidebar: a device-local preference (each computer the app
- * shows keeps the same list here), so a bot opened or closed stays that way across restarts.
+ * Which bots have their threads listed under them in the sidebar. Every bot starts closed when the app opens, and the
+ * thread the app opens on leaves its bot closed. A thread opened after that opens its bot, so it shows where it sits;
+ * closing the bot again sticks until another thread is opened.
  */
-const KEY = 'appubot:sidebar-open-bots';
-
-type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
-
-export function loadOpenBots(storage: Storage | undefined = globalThis.localStorage): Set<string> {
-  try {
-    const v: unknown = JSON.parse(storage?.getItem(KEY) ?? '[]');
-    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-  } catch { return new Set(); }
+export interface OpenBots {
+  open: ReadonlySet<string>;
+  /** the thread on screen last seen (undefined: the app hasn't loaded its bots yet) */
+  shown: string | null | undefined;
 }
 
-export function saveOpenBots(ids: ReadonlySet<string>, storage: Storage | undefined = globalThis.localStorage): void {
-  try { storage?.setItem(KEY, JSON.stringify([...ids])); } catch { /* storage unavailable */ }
+export const closedBots = (): OpenBots => ({ open: new Set(), shown: undefined });
+
+export function setBotOpen(s: OpenBots, botId: string, open: boolean): OpenBots {
+  if (s.open.has(botId) === open) return s;
+  const next = new Set(s.open);
+  if (open) next.add(botId);
+  else next.delete(botId);
+  return { ...s, open: next };
+}
+
+/** The thread on screen changed to `threadId` (of `botId`): the first one, at launch, opens nothing. */
+export function threadShown(s: OpenBots, threadId: string | null, botId: string | undefined): OpenBots {
+  if (threadId === s.shown) return s;
+  const first = s.shown === undefined;
+  const next = { ...s, shown: threadId };
+  return first || !botId ? next : setBotOpen(next, botId, true);
 }

@@ -22,7 +22,7 @@ import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { BotThreads, StatusMark } from './ThreadList';
-import { loadOpenBots, saveOpenBots } from './openBots';
+import { closedBots, setBotOpen, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 
@@ -49,8 +49,11 @@ const ROW_NAME = 'min-w-0 truncate text-lead leading-[18px] font-semibold tracki
 const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
-/** the chevron at the end of a bot's name line: shows or hides its threads; a small rounded square, never a circle */
-const CHEVRON = 'ab-press squircle no-drag absolute top-[9px] end-1 grid size-[22px] place-items-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+/**
+ * the chevron right after a bot's name: shows or hides its threads; a small rounded square, never a circle. It sits over
+ * the room the name line keeps for it, so a long name truncates before it.
+ */
+const CHEVRON = 'ab-press squircle no-drag absolute [position-anchor:--bot-chevron] [top:calc(anchor(top)-2px)] [left:anchor(left)] grid size-[22px] place-items-center rounded-control-sm text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
@@ -192,7 +195,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
       // right-click opens the bot's actions (the menu button only shows for keyboard focus)
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
       className={cn(
-        'group/row squircle relative flex w-full items-center rounded-row',
+        'group/row squircle relative flex w-full items-center rounded-row [anchor-scope:--bot-chevron]',
         !selected && ROW_HOVER,
       )}
     >
@@ -206,10 +209,12 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
-            <span dir="auto" className={ROW_NAME}>{bot.name}</span>
+            <span className="flex min-w-0 items-center gap-0.5">
+              <span dir="auto" className={ROW_NAME}>{bot.name}</span>
+              {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-[22px] shrink-0 [anchor-name:--bot-chevron]" />}
+            </span>
             <span className="min-w-1 flex-1" />
             {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
-            {expanded === undefined ? null : <span aria-hidden className="w-4 shrink-0" />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {rosterPreview(bot, latest, presence)}
@@ -403,20 +408,15 @@ export function Sidebar() {
   // opening the app, a switch or a cloud computer waking say nothing (lib/connectionQuiet.ts): the account's dot shows
   // only once the connection has been down a while, or at once for a refusal that waiting can't fix
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
-  /** bots whose threads are listed under them, kept across restarts */
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(loadOpenBots);
-  const setOpen = (id: string, open: boolean) => setExpanded((prev) => {
-    if (prev.has(id) === open) return prev;
-    const next = new Set(prev);
-    if (open) next.add(id);
-    else next.delete(id);
-    saveOpenBots(next);
-    return next;
-  });
-  // opening a thread opens its bot's list, so the thread shows where it sits; closing it after that sticks
+  /** bots whose threads are listed under them: none when the app opens */
+  const [openBots, setOpenBots] = useState(closedBots);
+  const expanded = openBots.open;
+  const setOpen = (id: string, open: boolean) => setOpenBots((s) => setBotOpen(s, id, open));
+  // opening a thread opens its bot's list, so the thread shows where it sits; the one the app opens on doesn't
+  const hydrated = useStore((s) => s.hydrated);
   const onScreenThreadId = useStore((s) => (s.selectedGroupId === null ? s.selectedThreadId : null));
   const onScreenBotId = threads.find((x) => x.id === onScreenThreadId)?.botId;
-  useEffect(() => { if (onScreenBotId) setOpen(onScreenBotId, true); }, [onScreenThreadId, onScreenBotId]);
+  useEffect(() => { if (hydrated) setOpenBots((s) => threadShown(s, onScreenThreadId, onScreenBotId)); }, [hydrated, onScreenThreadId, onScreenBotId]);
   /** bots with threads to list: the others get no chevron */
   const withThreads = useMemo(() => new Set(threads.filter((x) => x.source !== 'group').map((x) => x.botId)), [threads]);
 
