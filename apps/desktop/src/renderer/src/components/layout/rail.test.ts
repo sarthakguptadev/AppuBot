@@ -1,12 +1,17 @@
 /**
  * The rail at the window's left edge: AppuBot's icon, every computer to switch to (the one on screen filled, with its
  * connection's dot), Add a cloud computer without a plan of their own, then who is signed in (Settings and the account
- * in its menu). The sidebar's top strip keeps only Home, search and +, and Connect apps is a full-width pill at its foot.
+ * in its menu). The sidebar's top strip keeps only Home, search and +, and Connect apps is a full-width pill at its foot
+ * with four apps' logos after its name.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CloudAccountView } from '@appubot/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import gmailLogo from '../../assets/app-logos/gmail.svg';
+import slackLogo from '../../assets/app-logos/slack.svg';
+import notionLogo from '../../assets/app-logos/notion.svg';
+import githubLogo from '../../assets/app-logos/github.svg';
 
 const cloudState: { view: unknown; supported: boolean; loading: boolean; busy: Record<string, true> } = { view: null, supported: true, loading: false, busy: {} };
 vi.mock('../../features/cloud/cloudAccount', async (orig) => {
@@ -23,14 +28,6 @@ vi.mock('../../features/cloud/cloudClient', async (orig) => {
   const real = await orig<typeof import('../../features/cloud/cloudClient')>();
   const useCloudLink = Object.assign(<T,>(sel: (s: typeof link) => T): T => sel(link), { getState: () => link, setState: (p: Partial<typeof link>) => Object.assign(link, p), subscribe: () => () => {} });
   return { ...real, useCloudLink };
-});
-
-// the apps connected, as the Connect apps button reads them
-const apps: { connections: { slug: string; status: string }[] | null; toolkits: { slug: string; name: string; logo?: string; categories: string[]; authKind: string }[] } = { connections: null, toolkits: [] };
-vi.mock('../../features/apps/appsData', async (orig) => {
-  const real = await orig<typeof import('../../features/apps/appsData')>();
-  const useAppsUi = Object.assign(<T,>(sel: (s: { connections: typeof apps.connections }) => T): T => sel({ connections: apps.connections }), { getState: () => apps, setState: () => {}, subscribe: () => () => {} });
-  return { ...real, useAppsLive: () => {}, useAppsUi, useConnectedApps: () => ({ slugs: apps.toolkits.map((k) => k.slug), toolkits: apps.toolkits, loading: false }) };
 });
 
 describe('rail', async () => {
@@ -110,30 +107,10 @@ describe('rail', async () => {
     expect(strip).toContain('aria-label="Home"');
     expect(html).not.toContain('Computer:');
     const foot = html.split('</nav>').at(-1)!;
-    expect(foot).toMatch(/<button[^>]*data-variant="secondary"[^>]*>.*Connect apps<\/button>/);
     expect(foot.match(/<button/g)?.length).toBe(1);
+    expect(foot).toMatch(/<button[^>]*>.*Connect apps<\/span>.*<\/button>/);
+    const logos = [gmailLogo, slackLogo, notionLogo, githubLogo].map((src) => src.replaceAll("'", '&#x27;'));
+    expect([...foot.matchAll(/<img src="([^"]*)"/g)].map((m) => m[1])).toEqual(logos);
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);
-  });
-
-  it('shows three popular apps\' logos and Connect apps while nothing is connected', async () => {
-    show(await mockCloudView('running'), { computer: 'local' });
-    Object.assign(apps, { connections: [], toolkits: [] });
-    const foot = sidebar().split('</nav>').at(-1)!;
-    expect(foot.match(/<img/g)?.length).toBe(3);
-    expect(foot).toMatch(/>Connect apps<\/button>/);
-  });
-
-  it('shows the connected apps\' logos, three at most, and how many there are', async () => {
-    show(await mockCloudView('running'), { computer: 'local' });
-    const kit = (slug: string) => ({ slug, name: slug, logo: `https://logos.example/${slug}.svg`, categories: [], authKind: 'oauth2' });
-    Object.assign(apps, {
-      connections: ['gmail', 'slack', 'linear', 'figma', 'notion'].map((slug) => ({ slug, status: slug === 'notion' ? 'EXPIRED' : 'ACTIVE' })),
-      toolkits: ['gmail', 'slack', 'linear', 'figma', 'notion'].map(kit),
-    });
-    const foot = sidebar().split('</nav>').at(-1)!;
-    expect([...foot.matchAll(/<img[^>]*src="([^"]*)"/g)].map((m) => m[1])).toEqual(['gmail', 'slack', 'linear'].map((s) => `https://logos.example/${s}.svg`));
-    expect(foot).toMatch(/>4 apps<\/button>/);
-    expect(foot).toContain('aria-label="Connect apps, 4 apps"');
-    Object.assign(apps, { connections: null, toolkits: [] });
   });
 });
