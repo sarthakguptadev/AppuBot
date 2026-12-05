@@ -322,13 +322,13 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
-/** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. */
+/** Opens the Marketplace's Apps page: a round button at the foot's right, its name in its tooltip. */
 function ConnectApps() {
   const t = useT();
-  const open = useStore((s) => s.appsOpen);
+  const open = useStore((s) => s.mainPage === 'marketplace');
   return (
     <Tooltip label={t('nav.connectApps')} side="top">
-      <button type="button" aria-label={t('nav.connectApps')} aria-haspopup="dialog" onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
+      <button type="button" aria-label={t('nav.connectApps')} onClick={() => ui.openApps()} className={cn(STRIP_BUTTON, RAISED, open && RAISED_ON)}>
         <Icon icon={AppsAdd} size={16} />
       </button>
     </Tooltip>

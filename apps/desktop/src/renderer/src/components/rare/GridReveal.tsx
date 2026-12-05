@@ -40,7 +40,10 @@ const WAIT_CAP = 0.72;
 const LAST_SPLIT = 0.92;
 // how long one cell takes to separate, in progress units
 const MORPH = 0.055;
-const SAMPLE = 128;
+/** the side of the little copy a picture's colours are read from (64² is plenty for averages, a quarter of 128²'s work) */
+const SAMPLE = 64;
+/** pictures past this many pixels skip the colour reading (`readAverages`) */
+const BIG_PICTURE_PIXELS = 1_000_000;
 const COLOR_MS = 420;
 const GUTTER_FROM = 0.35;
 const GUTTER_TO = 0.75;
@@ -315,19 +318,32 @@ function drawScene(s: Scene) {
   ctx.globalAlpha = 1;
 }
 
-function readAverages(el: HTMLImageElement, root: Cell, branches: Cell[], at: number) {
+/**
+ * The picture's colours, read from a 64² copy of its middle square. The copy is made by `createImageBitmap`, off the
+ * main thread: drawing the full picture into a canvas read back on the CPU cost up to 300 ms per big screenshot in the
+ * frame a chat opened (2026-12-05 profile).
+ */
+async function readAverages(el: HTMLImageElement, root: () => Cell, branches: () => Cell[], at: () => number): Promise<boolean> {
+  const w = el.naturalWidth, h = el.naturalHeight, side = Math.min(w, h);
+  // a big picture (a screenshot) isn't read at all: even `createImageBitmap` decodes it on the main thread here
+  // (167 ms over a chat's pictures); its cells stay grey and it fades in over them
+  if (!side || w * h > BIG_PICTURE_PIXELS) return false;
+  let small: ImageBitmap;
+  try {
+    small = await createImageBitmap(el, (w - side) / 2, (h - side) / 2, side, side, { resizeWidth: SAMPLE, resizeHeight: SAMPLE, resizeQuality: 'low' });
+  } catch {
+    return false;
+  }
   const buffer = document.createElement('canvas');
   buffer.width = SAMPLE;
   buffer.height = SAMPLE;
   const ctx = buffer.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return false;
-
-  const fit = coverRect(el.naturalWidth, el.naturalHeight, SAMPLE, SAMPLE);
-  ctx.drawImage(el, fit.dx, fit.dy, fit.dw, fit.dh);
-
+  if (!ctx) { small.close(); return false; }
+  ctx.drawImage(small, 0, 0);
+  small.close();
   try {
-    measureTree(root, ctx.getImageData(0, 0, SAMPLE, SAMPLE).data, SAMPLE);
-    orderByDetail(branches, at);
+    measureTree(root(), ctx.getImageData(0, 0, SAMPLE, SAMPLE).data, SAMPLE);
+    orderByDetail(branches(), at());
     return true;
   } catch {
     return false;
@@ -393,10 +409,15 @@ export function GridReveal({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const box = frame.getBoundingClientRect();
-    const { root, branches } = buildTree(ratio ?? (box.width > 0 && box.height > 0 ? box.width / box.height : 1), count);
+    // the cells' tree is built for the box's shape; with no `ratio` given that is its first size from the
+    // ResizeObserver (asking `getBoundingClientRect` here forced a layout per picture as a chat full of them mounted)
+    let tree = ratio ? buildTree(ratio, count) : null;
+    const treeFor = (w: number, h: number) => (tree ??= buildTree(w > 0 && h > 0 ? w / h : 1, count));
+    const placeholder = buildTree(1, count);
+    const root = (): Cell => (tree ?? placeholder).root;
+    const branches = (): Cell[] => (tree ?? placeholder).branches;
 
-    const scene: Scene = { ctx, root, width: 0, height: 0, scale: 1, dark: false, clock: 0, split: 0, fade: 0, hasColors: false, image: null };
+    const scene: Scene = { ctx, root: root(), width: 0, height: 0, scale: 1, dark: false, clock: 0, split: 0, fade: 0, hasColors: false, image: null };
 
     let loadedAt = -1;
     let cancelled = false;
@@ -424,9 +445,15 @@ export function GridReveal({
       render(scene.image ? 1 : WAIT_CAP, settled);
     };
 
-    const resize = () => {
+    const resize = (rect: { width: number; height: number }) => {
+      if (!tree) {
+        treeFor(rect.width, rect.height);
+        scene.root = root();
+        // a picture that landed before the first size: its colours again, on the real cells
+        const image = scene.image;
+        if (image) void readAverages(image, root, branches, () => scene.split).then((ok) => { if (!cancelled && scene.image === image) scene.hasColors = ok; });
+      }
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = frame.getBoundingClientRect();
       const w = Math.max(1, Math.round(rect.width * dpr));
       const h = Math.max(1, Math.round(rect.height * dpr));
       scene.scale = dpr;
@@ -439,10 +466,12 @@ export function GridReveal({
       repaint();
     };
 
-    resize();
-    // jsdom and older browsers lack these, so the component degrades instead of throwing
-    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
-    observer?.observe(frame);
+    // its size comes from the observer (its first call is right after layout), never read here
+    // jsdom and older browsers lack it: they measure once
+    const observer = typeof ResizeObserver === 'function'
+      ? new ResizeObserver((es) => { const r = es[es.length - 1]?.contentRect; if (r) resize(r); })
+      : null;
+    if (observer) observer.observe(frame); else resize(frame.getBoundingClientRect());
 
     const tick = (now: number) => {
       frameId = requestAnimationFrame(tick);
@@ -497,11 +526,16 @@ export function GridReveal({
           errorRef.current?.();
           return;
         }
-        scene.image = el;
-        loadedAt = performance.now();
-        scene.hasColors = readAverages(el, root, branches, scene.split);
-        setLoaded(true);
-        if (reduce) repaint();
+        // decoded off the main thread first: drawing a picture that isn't decoded yet decodes it here, in the frame
+        // (a few hundred ms for a big screenshot, times every picture of a chat being opened)
+        void Promise.all([el.decode().catch(() => undefined), readAverages(el, root, branches, () => scene.split)]).then(([, colours]) => {
+          if (cancelled || showing !== url) return;
+          scene.image = el;
+          loadedAt = performance.now();
+          scene.hasColors = colours;
+          setLoaded(true);
+          if (reduce) repaint();
+        });
       };
       // hosts without CORS headers reject the request, so retry plainly
       el.onerror = () => {

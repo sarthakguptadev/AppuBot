@@ -1,10 +1,10 @@
 /** File attachments: registry (files.json), uploads into bot inboxes, and delivery of agent files to the user. */
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { newId, type Bot, type FileAttachment } from '@appubot/protocol';
+import { newId, type Bot, type FileAttachment, type LibraryItem } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { mimeFromName, RpcError } from '../util';
@@ -47,7 +47,35 @@ export class FilesService {
   /** this run's key for visual replies' view links (`/pages/:id?v=`): a link opens that one page, never anything else */
   private pageKey = randomBytes(32);
 
-  constructor(private ctx: CoreCtx) {}
+  constructor(private ctx: CoreCtx) {
+    ctx.store.threads.setImageOffloader((data, mimeType, threadId) => this.storeToolImage(data, mimeType, threadId));
+  }
+
+  /**
+   * A tool's picture (a screenshot a bot read) as a file of its own, so the thread keeps a link (`/files/<id>`) rather
+   * than its base64. Named by its bytes' hash: the same picture sent again by the runtime (a tool call's updates
+   * repeat its whole content) is the same file. Kept out of Files and the Library (`internal`). Null if it can't be
+   * written: the picture then stays in the thread as it was.
+   */
+  storeToolImage(data: string, mimeType: string, threadId: string): string | null {
+    try {
+      const id = `file_t${createHash('sha256').update(data).digest('hex').slice(0, 24)}`;
+      if (this.getRecord(id)) return `/files/${id}`;
+      const bytes = Buffer.from(data, 'base64');
+      if (!bytes.length) return null;
+      const ext = (/^image\/(png|jpe?g|gif|webp)$/.exec(mimeType)?.[1] ?? 'png').replace('jpeg', 'jpg');
+      const dir = join(this.filesDir, id);
+      mkdirSync(dir, { recursive: true });
+      const name = `tool-image.${ext}`;
+      const storedPath = join(dir, name);
+      writeFileSync(storedPath, bytes);
+      this.register({ id, name, mimeType, size: bytes.length, url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), from: 'bot', internal: true });
+      return `/files/${id}`;
+    } catch (e) {
+      this.ctx.log.warn('could not keep a tool picture as a file', String(e));
+      return null;
+    }
+  }
 
   private get filesDir(): string { return this.ctx.paths.filesDir; }
 
@@ -74,10 +102,29 @@ export class FilesService {
 
   list(o: { threadId?: string; limit?: number } = {}): FileAttachment[] {
     return this.ctx.store.files.get()
-      .filter((f) => !o.threadId || f.threadId === o.threadId)
+      .filter((f) => !f.internal && (!o.threadId || f.threadId === o.threadId))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, o.limit ?? 50)
       .map((f) => this.toAttachment(f));
+  }
+
+  /**
+   * The Library page: every picture and clip, newest first, with its chat's bot and who shared it. A record from
+   * before `from` was kept is the bot's when the bot sent it from a place of its own (`path` outside its inbox), and
+   * yours when it was attached (no path, or one in a bot's inbox).
+   */
+  library(limit = 2000): LibraryItem[] {
+    const inbox = `${sep}inbox${sep}`;
+    const out: LibraryItem[] = [];
+    const all = this.ctx.store.files.get();
+    for (let i = all.length - 1; i >= 0 && out.length < limit; i--) {
+      const f = all[i]!;
+      if (f.internal || !/^(image|video)\//.test(f.mimeType)) continue;
+      const botId = f.threadId ? this.ctx.s.threads.get(f.threadId)?.botId : undefined;
+      const from = f.from ?? (f.path && !f.path.includes(inbox) ? 'bot' : 'you');
+      out.push({ ...this.toAttachment(f), createdAt: f.createdAt, ...(f.threadId ? { threadId: f.threadId } : {}), ...(botId ? { botId } : {}), from });
+    }
+    return out.sort((a, b) => b.createdAt - a.createdAt);
   }
 
   private register(rec: FileRecord): FileRecord {
@@ -112,7 +159,7 @@ export class FilesService {
     copyFileSync(rp, storedPath);
     const rec = this.register({
       id, name, mimeType: mimeFromName(name), size: statSync(storedPath).size, url: `/files/${id}`, path: rp, caption,
-      storedPath, threadId, createdAt: Date.now(),
+      storedPath, threadId, createdAt: Date.now(), from: 'bot',
     });
     const att = this.toAttachment(rec);
     this.ctx.bus.emit('file.created', att);
@@ -139,7 +186,7 @@ export class FilesService {
     const storedPath = join(dir, name);
     writeFileSync(storedPath, html, 'utf8');
     const rec = this.register({
-      id, name, mimeType: 'text/html', size: Buffer.byteLength(html), url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(),
+      id, name, mimeType: 'text/html', size: Buffer.byteLength(html), url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(), from: 'bot',
     });
     const att = this.toAttachment(rec);
     this.ctx.bus.emit('file.created', att);
@@ -167,7 +214,7 @@ export class FilesService {
     writeFileSync(storedPath, data);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: data.byteLength,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), from: 'you',
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
@@ -193,7 +240,7 @@ export class FilesService {
     renameSync(tempPath, storedPath);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: statSync(storedPath).size,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), from: 'you',
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;

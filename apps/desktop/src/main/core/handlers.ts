@@ -53,7 +53,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
   // watching a bot's own browser (taking control of it stays with full access)
   'browser.status', 'browser.watch',
-  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView',
+  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.library', 'files.pageView',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
@@ -507,6 +507,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'pairing.cancel': () => s.devices.cancelPairing(),
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
+    'files.library': (p) => s.files.library(p.limit),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),

@@ -10,7 +10,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
+import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptions } from '@appubot/chat-core';
@@ -69,6 +69,8 @@ export function readJson<T>(path: string): T | undefined {
 
 /** a write that failed (a full disk, a folder gone) is tried again this much later, until it lands */
 const WRITE_RETRY_MS = 5_000;
+/** a tool's picture bigger than this (base64 characters, ~6 KB) goes to a file of its own */
+export const OFFLOAD_MIN_CHARS = 8_000;
 
 export class JsonFile<T> {
   private value: T;
@@ -176,7 +178,8 @@ export interface StoredDirectApp {
   /** the app no longer takes the sign-in: connect it again */
   expired?: boolean;
 }
-export interface FileRecord extends FileAttachment { storedPath: string; threadId?: string; createdAt: number }
+/** `from`: who shared it (the Library page); records from before 2026-12-05 have none (FilesService `library` guesses) */
+export interface FileRecord extends FileAttachment { storedPath: string; threadId?: string; createdAt: number; from?: 'you' | 'bot'; /** a picture a tool returned (a screenshot it read), kept out of the chat's text: never listed in Files or the Library */ internal?: true }
 
 /** An archived chunk of a thread's older messages: `<n>.json` in its archive folder, with their time range. */
 export interface ArchiveRef { n: number; count: number; first: number; last: number }
@@ -288,6 +291,29 @@ export class ThreadStore {
     this.scheduleSave(thread.id);
   }
 
+  /**
+   * Where a tool's picture goes instead of the thread's JSON (FilesService `storeToolImage`): a screenshot a bot read is
+   * a few hundred KB of base64, and a thread with dozens of them was megabytes written whole at each save, sent whole
+   * to the window and parsed there (2026-12-05: two threads of 3.5 MB and 3 MB, 95% screenshots).
+   */
+  private offloader: ((data: string, mimeType: string, threadId: string) => string | null) | null = null;
+  setImageOffloader(fn: (data: string, mimeType: string, threadId: string) => string | null): void { this.offloader = fn; }
+
+  /** A tool call's pictures moved to files (their `uri`), in place; whether any was. */
+  offloadToolImages(threadId: string, part: Part): boolean {
+    if (!this.offloader || part.type !== 'tool_call') return false;
+    let moved = false;
+    for (const c of part.content) {
+      if (c.type !== 'image' || !c.data || c.data.length < OFFLOAD_MIN_CHARS) continue;
+      const uri = this.offloader(c.data, c.mimeType, threadId);
+      if (!uri) continue;
+      c.uri = uri;
+      c.data = '';
+      moved = true;
+    }
+    return moved;
+  }
+
   getMessages(id: string): Message[] {
     let m = this.messages.get(id);
     if (!m) { m = this.loadMessages(id); this.messages.set(id, m); }
@@ -302,8 +328,11 @@ export class ThreadStore {
       if (refs.length) this.refs.set(id, refs);
       const messages = parseMessages(tf.messages);
       const kept = withoutMemoryLines(messages);
+      // pictures older versions kept in the thread go to files once (`offloadToolImages`)
+      let offloaded = false;
+      for (const m of kept) for (const p of m.parts) if (this.offloadToolImages(id, p)) offloaded = true;
       // memory lines older versions left: the file is written without them
-      if (kept.length !== messages.length || kept.some((m, i) => m !== messages[i])) this.scheduleSave(id);
+      if (offloaded || kept.length !== messages.length || kept.some((m, i) => m !== messages[i])) this.scheduleSave(id);
       return kept;
     } catch (e) {
       this.log.warn(`store: could not read thread ${id}`, String(e));

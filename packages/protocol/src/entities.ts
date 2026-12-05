@@ -410,6 +410,18 @@ export const FileAttachmentSchema = z.object({
 });
 export type FileAttachment = z.infer<typeof FileAttachmentSchema>;
 
+/**
+ * A picture or a clip in the Library page (`files.library`): the file, when it came, the chat it came in and its bot,
+ * and who shared it: `you` (attached in a chat) or `bot` (a bot sent it, `send_file`).
+ */
+export const LibraryItemSchema = FileAttachmentSchema.extend({
+  createdAt: Timestamp,
+  threadId: Id.optional(),
+  botId: Id.optional(),
+  from: z.enum(['you', 'bot']),
+});
+export type LibraryItem = z.infer<typeof LibraryItemSchema>;
+
 /*
  * Computer actions. Pointer actions aimed at an app window (pid + windowId, by `element` token or by x/y pixels
  * of that window's snapshot) run in the background: the user's own mouse and focus are left alone.

@@ -235,8 +235,13 @@ export interface AppState {
   voiceMode: { botId: string; threadId: string | null } | null;
 }
 
-/** The pages that take the chat's place: what the bots did lately, and every chat searched. */
-export type MainPage = 'today' | 'search';
+/**
+ * The pages that take the chat's place: what the bots did lately, every chat searched, and the activity bar's pages
+ * (components/layout/ActivityBar.tsx): the Library of pictures, the Planning calendar, the Marketplace.
+ */
+export type MainPage = 'today' | 'search' | 'library' | 'planning' | 'marketplace';
+/** the activity bar's pages, which take the whole window beside it (the bots' list steps aside) */
+export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['library', 'planning', 'marketplace']);
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
@@ -723,9 +728,11 @@ export const ui = {
     });
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
-  /** The Connect apps popup (a dialog over whatever is on screen), on the directory or on the connected apps. */
-  openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view }); },
-  closeApps(): void { setState({ appsOpen: false }); },
+  /** The Marketplace's Apps page (it was a dialog over the chat), on the directory or on the connected apps. */
+  openApps(view: AppsView = 'browse'): void {
+    setState({ mainPage: 'marketplace', appsView: view, appsOpen: false, rightOpen: false, settingsSection: null, settingsTarget: null });
+  },
+  closeApps(): void { setState((s) => (s.mainPage === 'marketplace' ? { mainPage: null, appsOpen: false } : { appsOpen: false })); },
   openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void { setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false }); },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }); },
   /** Settings › Agents on `providerId`'s row, with its sign-in started there (`takeAgentSignIn`). */

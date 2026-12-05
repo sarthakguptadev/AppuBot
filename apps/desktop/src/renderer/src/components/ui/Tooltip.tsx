@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { appearanceNow } from '../../lib/appearance';
 
 type TriggerProps = { onMouseEnter?: (e: React.MouseEvent) => void; onMouseLeave?: (e: React.MouseEvent) => void; onFocus?: (e: React.FocusEvent) => void; onBlur?: (e: React.FocusEvent) => void };
-type Side = 'top' | 'bottom';
+type Side = 'top' | 'bottom' | 'right';
 
 const DELAY = 380;
 const GAP = 6;
@@ -22,6 +22,12 @@ function TooltipBubble({ label, anchor, side }: { label: ReactNode; anchor: DOMR
     if (!el) return;
     const { width: w, height: h } = el.getBoundingClientRect();
     const vw = window.innerWidth, vh = window.innerHeight;
+    if (side === 'right') {
+      // beside the trigger (the activity bar's icons), centred on it
+      const top = anchor.top + anchor.height / 2 - h / 2;
+      setAt({ left: Math.min(anchor.right + GAP + 2, vw - EDGE - w), top: Math.min(Math.max(top, EDGE), Math.max(EDGE, vh - EDGE - h)) });
+      return;
+    }
     let s = side;
     if (s === 'bottom' && anchor.bottom + GAP + h > vh - EDGE && anchor.top - GAP - h >= EDGE) s = 'top';
     else if (s === 'top' && anchor.top - GAP - h < EDGE && anchor.bottom + GAP + h <= vh - EDGE) s = 'bottom';

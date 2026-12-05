@@ -1,6 +1,7 @@
 // Inline details under an expanded tool row:
 // terminal output, diffs, text output, images, and the screen after a computer action.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
+import { useFileSrc } from '../cloud/remoteFiles';
 import { memo, useMemo } from 'react';
 import { FileText } from '../../components/ui/icons';
 import type { ToolContent } from '@appubot/protocol';
@@ -106,10 +107,17 @@ function FrameThumb({ frameId }: { frameId: string }) {
   );
 }
 
+/** A tool's picture: its bytes when the part still has them, else its file (main keeps big ones out of the thread). */
+function ToolImage({ data, uri, mimeType }: { data: string; uri?: string; mimeType: string }) {
+  const src = useFileSrc({ url: data ? `data:${mimeType};base64,${data}` : uri ?? '', mimeType });
+  if (!src) return null;
+  return <img src={src} alt="" loading="lazy" decoding="async" className="max-h-60 rounded-card border border-border-subtle" />;
+}
+
 function ContentBlock({ content, part }: { content: ToolContent; part: ToolCallPart }) {
   switch (content.type) {
     case 'diff': return <DiffBlock path={content.path} oldText={content.oldText} newText={content.newText} />;
-    case 'image': return <img src={`data:${content.mimeType};base64,${content.data}`} alt="" className="max-h-60 rounded-card border border-border-subtle" />;
+    case 'image': return <ToolImage data={content.data} uri={content.uri} mimeType={content.mimeType} />;
     case 'resource_link':
       return (
         <button

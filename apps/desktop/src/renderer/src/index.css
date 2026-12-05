@@ -478,7 +478,22 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
 [data-slot="switch"][aria-checked="true"] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ab-primary) 18%, transparent); transition: box-shadow 300ms var(--ease-out-quint), background-color 200ms; }
 [data-slot="switch"][aria-checked="false"] { box-shadow: 0 0 0 0 transparent; transition: box-shadow 300ms var(--ease-out-quint), background-color 200ms; }
 
+/* the activity bar's pages (Library, Planning, Marketplace) */
+@keyframes tile-in { from { opacity: 0; transform: translateY(10px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes shimmer-x { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes pop-up { 0% { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.06); } 100% { opacity: 1; transform: none; } }
+.ab-tile-in { animation: tile-in 420ms var(--ease-emphasized) both; }
+.ab-chip-in { animation: chip-in 340ms var(--ease-emphasized) both; }
+.ab-pop-up { animation: pop-up 360ms var(--ease-emphasized) both; }
+.ab-shimmer { background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--ab-fg) 7%, transparent) 50%, transparent 70%) 0 0 / 200% 100%; animation: shimmer-x 1.3s linear infinite; }
+@keyframes drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-40px, 24px) scale(1.12); } }
+@keyframes drift-2 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(36px, 18px) scale(.9); } }
+.ab-drift { animation: drift 14s ease-in-out infinite; will-change: transform; }
+.ab-drift-2 { animation: drift-2 18s ease-in-out infinite; will-change: transform; }
+/* a day of the Library off screen isn't laid out or painted until it scrolls near */
+.ab-library-day { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .glass-popover, .ab-backdrop-in, .ab-dialog-in, .group\/pill, .bg-unread, .bg-attention, .ab-fade-up, .ab-fade-in { animation: none !important; }
+  .glass-popover, .ab-backdrop-in, .ab-dialog-in, .group\/pill, .bg-unread, .bg-attention, .ab-fade-up, .ab-fade-in, .ab-tile-in, .ab-chip-in, .ab-pop-up, .ab-shimmer, .ab-drift, .ab-drift-2 { animation: none !important; }
   .group\/pill > :first-child, .ab-lean { transform: none !important; }
 }

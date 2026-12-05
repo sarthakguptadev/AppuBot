@@ -21,8 +21,9 @@ import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
 import { t, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
- * loaded, `GROW` at a time, then loads older pages */
-const WINDOW = 30;
+ * loaded, `GROW` at a time, then loads older pages. 16, not 30, since 2026-12-05: a bot's turn full of steps is a tall
+ * row, and laying out 30 of them was most of the half second a chat took to open */
+const WINDOW = 16;
 
 /** Chat search's requests to the transcript (window event `FIND_EVENT`). */
 export interface FindRequest { threadId: string; all?: boolean; detach?: boolean }

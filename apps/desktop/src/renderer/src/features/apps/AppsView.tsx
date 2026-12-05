@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { isDirectApp, type AppCategory, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { activeSlugs } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MoreHorizontal, Plus, Search, Trash2, X } from '../../components/ui/icons';
-import { Badge, Button, Dialog, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
+import { Badge, Button, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SegmentChip } from '../../components/ui/Tabs';
 import { ui, useStore } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
@@ -15,7 +15,7 @@ import {
 } from './appsData';
 
 /*
- * Connect apps: a dialog over whatever is on screen (a searchable directory of apps, by category). It opens on the
+ * Connect apps: the Marketplace's Apps page (once a dialog over whatever was on screen) (a searchable directory of apps, by category). It opens on the
  * directory: a search, the categories as chips, then Recommended for you and a section per category. Sections load as
  * they scroll into view; a chip or "View all" pages through one category and a search shows a flat list. The apps
  * already connected are a view of their own, behind the header's "3 connected": each with the bots that may use it (an
@@ -522,19 +522,9 @@ function Body() {
   return connected ? <Connected /> : <Browse />;
 }
 
-/** The Connect apps popup, opened from the sidebar, a bot's panel, Settings and the command palette (`ui.openApps`). */
-export function AppsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const tr = useT();
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={tr('nav.connectApps')}
-      headerAction={<ConnectedLink />}
-      className="h-[min(720px,calc(100vh-48px))] w-[min(880px,calc(100vw-48px))]"
-      bodyClassName="flex flex-col overflow-hidden p-0"
-    >
-      <Body />
-    </Dialog>
-  );
-}
+/**
+ * The Apps directory as the Marketplace's first page (features/marketplace/MarketplaceView.tsx; it was a dialog over the
+ * chat until 2026-12-05): the page gives it its header, with `AppsConnectedLink` at its end.
+ */
+export const AppsBody = Body;
+export const AppsConnectedLink = ConnectedLink;

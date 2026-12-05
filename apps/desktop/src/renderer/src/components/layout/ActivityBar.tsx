@@ -1,0 +1,85 @@
+/**
+ * The activity bar: a slim column at the window's left edge, before the bots' list, with one icon per page
+ * (2026-12-05, the owner's pick of "option 1"): Discussions (the bots and their chats), the Library (every picture
+ * shared with the bots or by them), Planning (the routines on a calendar) and the Marketplace (Apps, more to come).
+ * The page on screen has a pill behind its icon that slides from one to the next (motion's shared layout), and a bar
+ * at the edge. The bots' list shows with Discussions only; the other pages take the whole window beside the bar.
+ */
+import { motion } from 'motion/react';
+import { useT } from '../../lib/i18n';
+import { IS_MAC } from '../../lib/platform';
+import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
+import { Icon, Tooltip, cn } from '../ui';
+import { Album, Calendar, Chats, Store, type LucideIcon } from '../ui/icons';
+
+export type ActivityPage = 'chats' | 'library' | 'planning' | 'marketplace';
+
+const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
+  { id: 'chats', icon: Chats, label: 'nav.page.chats' },
+  { id: 'library', icon: Album, label: 'nav.page.library' },
+  { id: 'planning', icon: Calendar, label: 'nav.page.planning' },
+  { id: 'marketplace', icon: Store, label: 'nav.page.marketplace' },
+];
+
+/** the activity page on screen: any page that isn't one of the bar's own is the chats' */
+export const activityOf = (p: MainPage | null): ActivityPage => (p && WIDE_PAGES.has(p) ? (p as ActivityPage) : 'chats');
+
+export function openActivity(page: ActivityPage): void {
+  if (page === 'chats') { setState({ mainPage: null }); return; }
+  if (page === 'marketplace') { ui.openApps(); return; }
+  ui.openPage(page);
+}
+
+export function ActivityBar() {
+  const t = useT();
+  const on = useStore((s) => activityOf(s.mainPage));
+  // what needs the person on the chats' icon: a question or an approval waiting, else unread replies
+  const needs = useStore((s) => s.pendingPermissions.length > 0);
+  const unread = useStore((s) => Object.keys(s.unread).length > 0);
+  return (
+    <nav aria-label={t('nav.pages')} className={cn('drag flex w-[58px] shrink-0 flex-col items-center gap-1.5', IS_MAC ? 'pt-[46px]' : 'pt-3')}>
+      {PAGES.map((p, i) => {
+        const here = p.id === on;
+        const label = t(p.label);
+        return (
+          <Tooltip key={p.id} label={label} side="right">
+            <motion.button
+              type="button"
+              aria-label={label}
+              aria-current={here ? 'page' : undefined}
+              onClick={() => openActivity(p.id)}
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 0.04 * i, type: 'spring', stiffness: 420, damping: 30 }}
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.92 }}
+              className={cn(
+                'no-drag squircle relative grid size-10 place-items-center rounded-[12px] outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
+                here ? 'text-fg' : 'text-muted hover:text-fg-2',
+              )}
+            >
+              {here ? (
+                <>
+                  <motion.span layoutId="activity-pill" aria-hidden transition={{ type: 'spring', stiffness: 520, damping: 38 }} className="ab-edge absolute inset-0 rounded-[12px] bg-surface-2" />
+                  <motion.span layoutId="activity-edge" aria-hidden transition={{ type: 'spring', stiffness: 520, damping: 38 }} className="absolute -start-[9px] top-2 bottom-2 w-[3px] rounded-full bg-fg" />
+                </>
+              ) : null}
+              <motion.span
+                key={here ? 'on' : 'off'}
+                className="relative grid place-items-center"
+                initial={here ? { scale: 0.7, rotate: -12 } : false}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+              >
+                <Icon icon={p.icon} size={20} />
+              </motion.span>
+              {p.id === 'chats' && !here && (needs || unread) ? (
+                <span aria-hidden className={cn('absolute end-1.5 top-1.5 size-2 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', needs ? 'bg-attention' : 'bg-unread')} />
+              ) : null}
+            </motion.button>
+          </Tooltip>
+        );
+      })}
+    </nav>
+  );
+}

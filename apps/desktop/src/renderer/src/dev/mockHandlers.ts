@@ -867,6 +867,7 @@ export function createHandlers(g: MockGateway): Handlers {
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
     'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
+    'files.library': () => g.files.filter((f) => /^(image|video)\//.test(f.mimeType)).map((f, i) => ({ ...f, createdAt: Date.now() - i * 7_200_000, from: i % 2 ? 'you' as const : 'bot' as const })),
     'files.sendToDevices': (p) => addFile(p.path, p.caption),
 
     /* ---------- agent bridge ---------- */

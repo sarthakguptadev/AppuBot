@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
-  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
+  FileAttachmentSchema, LibraryItemSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
 import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -853,6 +853,8 @@ export const Methods = {
   'files.open': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** Where a visual reply (`page` part) loads from: the gateway path with a viewing key for that page only (this run). */
   'files.pageView': { params: z.object({ id: Id }), result: z.object({ path: z.string() }) },
+  /** every picture and clip shared with the bots or by them, newest first (the Library page) */
+  'files.library': { params: z.object({ limit: z.number().int().min(1).max(5000).default(2000) }).default({ limit: 2000 }), result: z.array(LibraryItemSchema) },
   'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50) }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 

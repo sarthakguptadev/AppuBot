@@ -1639,6 +1639,8 @@ export class ChatService {
       if (!idxMap.has(op.partIndex)) this.settleTail(run);
       const idx = this.mapIdx(idxMap, msg, op.partIndex, op.part);
       const part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
+      // a tool's picture goes to a file, the part keeps its link (ThreadStore `offloadToolImages`)
+      this.ctx.store.threads.offloadToolImages(threadId, part);
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
       threads.touchMessage(threadId);

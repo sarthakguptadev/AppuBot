@@ -26,10 +26,9 @@ const CloudWelcome = lazyComponent(() => import('../../features/cloud/CloudWelco
 const CloudDevicesDialog = lazyComponent(() => import('../../features/cloud/CloudDevicesDialog').then((m) => m.CloudDevicesDialog));
 const SelfHostedDialog = lazyComponent(() => import('../../features/cloud/SelfHostedDialog').then((m) => m.SelfHostedDialog));
 const FolderDialog = lazyComponent(() => import('../../features/folders/FolderDialog').then((m) => m.FolderDialog));
-const AppsDialog = lazyComponent(() => import('../../features/apps/AppsView').then((m) => m.AppsDialog));
 
 export function preloadDialogs(): void {
-  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, AppsDialog]) void c.preload();
+  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog]) void c.preload();
 }
 
 /** Mounted from the first time `open` is true (its chunk loading meanwhile), and kept so it can close with its motion. */
@@ -100,7 +99,6 @@ function QuitDialog() {
 /** All app-level dialogs stay mounted so their exit animations play. */
 export function ModalHost() {
   const modal = useStore((s) => s.modal);
-  const appsOpen = useStore((s) => s.appsOpen);
   const close = ui.closeModal;
   return (
     <>
@@ -111,7 +109,6 @@ export function ModalHost() {
       <OnceOpened open={modal?.kind === 'group'}><GroupEditorDialog open={modal?.kind === 'group'} onClose={close} groupId={modal?.kind === 'group' ? modal.groupId : undefined} withBotId={modal?.kind === 'group' ? modal.withBotId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'pair'}><PairDialog open={modal?.kind === 'pair'} onClose={close} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'phone-app'}><PhoneAppDialog open={modal?.kind === 'phone-app'} onClose={close} /></OnceOpened>
-      <OnceOpened open={appsOpen}><AppsDialog open={appsOpen} onClose={ui.closeApps} /></OnceOpened>
       <QuickSwitcher open={modal?.kind === 'quick'} onClose={close} />
       <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>

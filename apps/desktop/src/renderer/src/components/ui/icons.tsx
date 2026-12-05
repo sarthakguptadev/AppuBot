@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
+import { Album02Icon, Calendar03Icon, CallEnd01Icon, Chatting01Icon, ClipboardPasteIcon, DiceFaces03Icon, Store01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -204,6 +204,10 @@ export const SquareTerminal = createIcon(SquareTerminalIcon, 'SquareTerminal');
 export const Hammer = createIcon(HammerIcon, 'Hammer');
 export const Blocks = createIcon(PuzzleIcon, 'Blocks');
 export const CalendarClock = createIcon(TimeScheduleIcon, 'CalendarClock');
+export const Calendar = createIcon(Calendar03Icon, 'Calendar');
+export const Album = createIcon(Album02Icon, 'Album');
+export const Store = createIcon(Store01Icon, 'Store');
+export const Chats = createIcon(Chatting01Icon, 'Chats');
 export const Target = createIcon(Target02Icon, 'Target');
 export const Repeat = createIcon(RepeatIcon, 'Repeat');
 export const ListChecks = createIcon(CheckListIcon, 'ListChecks');

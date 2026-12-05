@@ -49,10 +49,25 @@ let pointer: { x: number; y: number } | null = null;
 let frame = 0;
 const calm = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
 
+/**
+ * Where each face is, measured at most every `RECT_TTL_MS`: measuring every face at each pointer move forced a layout
+ * per frame while a chat was being drawn (110 ms in a 40 s profile, 2026-12-05). A face's place barely moves under a
+ * moving pointer; scrolling or resizing measures again at once.
+ */
+const RECT_TTL_MS = 250;
+let rects = new WeakMap<Element, DOMRect>();
+let measuredAt = 0;
+const forget = () => { measuredAt = 0; };
+if (typeof window !== 'undefined') {
+  window.addEventListener('scroll', forget, { capture: true, passive: true });
+  window.addEventListener('resize', forget, { passive: true });
+}
 function look(): void {
   frame = 0;
   const els = [...lookers];
-  const at = els.map((el) => el.getBoundingClientRect());
+  const now = performance.now();
+  if (now - measuredAt > RECT_TTL_MS) { rects = new WeakMap(); measuredAt = now; }
+  const at = els.map((el) => { let r = rects.get(el); if (!r) { r = el.getBoundingClientRect(); rects.set(el, r); } return r; });
   els.forEach((el, i) => {
     const s = sinks.get(el);
     if (!s) return;

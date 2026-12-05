@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
-import { getState, ui, useStore } from '../../lib/store';
+import { getState, ui, useStore, WIDE_PAGES } from '../../lib/store';
+import { motion } from 'motion/react';
+import { ActivityBar } from './ActivityBar';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { TodayView } from '../../features/today/TodayView';
@@ -65,6 +67,27 @@ function useReadTracking(): void {
 
 // Settings (its pages, Billing's plan cards, Team…) isn't needed to show the chat: its code loads in a quiet moment
 // after launch, or at once when it is opened first
+// the activity bar's pages: their code loads when one is first opened
+const LibraryView = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
+const PlanningView = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
+const MarketplaceView = lazyComponent(() => import('../../features/marketplace/MarketplaceView').then((m) => m.MarketplaceView));
+
+/** A page coming on screen: it rises and fades in (no exit: the next one simply takes its place). Transform and
+ * opacity only, so it costs the compositor, not a layout or a repaint per frame. */
+function PageIn({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <motion.div
+      key={id}
+      className="flex min-h-0 min-w-0 flex-1"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 34, mass: 0.8 }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
 
 function SettingsHost() {
@@ -118,7 +141,8 @@ export function MainLayout() {
 
   return (
     <div className="app-shell flex h-full">
-      <Sidebar />
+      <ActivityBar />
+      {mainPage && WIDE_PAGES.has(mainPage) ? null : <Sidebar />}
       <main className="app-main flex min-w-0 flex-1 py-[3px] pr-[3px]">
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden">
           <ReconnectBanner />
@@ -127,9 +151,13 @@ export function MainLayout() {
           {cloudWaiting ? (
             <CloudPane />
           ) : mainPage ? (
-            <div className="flex min-h-0 flex-1">
-              {mainPage === 'today' ? <TodayView /> : <SearchView />}
-            </div>
+            <PageIn id={mainPage}>
+              {mainPage === 'today' ? <TodayView />
+                : mainPage === 'library' ? <LibraryView />
+                : mainPage === 'planning' ? <PlanningView />
+                : mainPage === 'marketplace' ? <MarketplaceView />
+                : <SearchView />}
+            </PageIn>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">
               <GroupView />

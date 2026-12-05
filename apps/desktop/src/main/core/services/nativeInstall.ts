@@ -68,15 +68,18 @@ export function openCodePackage(platform: NodeJS.Platform = process.platform, ar
   return undefined;
 }
 
-/** This Linux runs on musl (Alpine and the like) rather than glibc: Node's report names no glibc then. */
+let muslKnown: boolean | undefined;
+/**
+ * This Linux runs on musl (Alpine and the like) rather than glibc: its loader is /lib/ld-musl-<arch>.so.1. Looked at
+ * once. (It read Node's `process.report.getReport()` until 2026-12-05, asked again for every agent: that report took up
+ * to 9 s on an Omarchy machine, all of it with the main process stopped and the window frozen.)
+ */
 export function muslLinux(platform: NodeJS.Platform = process.platform): boolean {
   if (platform !== 'linux') return false;
-  try {
-    const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
-    return !!header && !header.glibcVersionRuntime;
-  } catch {
-    return false;
+  if (muslKnown === undefined) {
+    try { muslKnown = readdirSync('/lib').some((f) => f.startsWith('ld-musl-')); } catch { muslKnown = false; }
   }
+  return muslKnown;
 }
 
 /** The build of `agent` for this platform and processor, or undefined where its maker publishes none. */
