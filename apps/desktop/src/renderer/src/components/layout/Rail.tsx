@@ -19,10 +19,10 @@ import { PersonAvatar } from '../../features/cloud/CloudTeams';
  * The rail's round buttons: quiet on the window's coat (no fill at rest), a light fill under the pointer, the darker
  * one while pressed and for what is on screen or open, the app's focus ring for the keyboard only.
  */
-const RAIL_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const RAIL_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[43px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const RAIL_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 /** a computer's status on its circle's bottom-right edge, ringed in the window's colour like an avatar's presence dot */
-const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-3 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 /**
  * One computer in the rail: its icon in a circle, its name in the tooltip beside it. The one on screen is filled and
@@ -44,7 +44,7 @@ function ComputerButton({ c, switching, down }: { c: ComputerEntry; switching: b
         onClick={() => pickComputer(c)}
         className={cn(RAIL_BUTTON, c.current && RAIL_ON, c.pending && 'pointer-events-none')}
       >
-        <ComputerIcon c={{ ...c, warn: false }} size={16} busy={switching && c.current && c.kind === 'cloud'} />
+        <ComputerIcon c={{ ...c, warn: false }} size={20} busy={switching && c.current && c.kind === 'cloud'} />
         {dot && !c.pending ? <span aria-hidden data-dot={dot.slice(3)} className={cn(RAIL_DOT, dot)} /> : null}
       </button>
     </Tooltip>
@@ -127,15 +127,15 @@ export function Rail() {
   // the connection has been down a while, or at once for a refusal that waiting can't fix
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   return (
-    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', IS_MAC ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
-      <FlatLogo size={28} className="pointer-events-none select-none" />
-      <ul aria-label={t('nav.computers')} className="mt-[18px] flex flex-col items-center gap-2">
+    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', IS_MAC ? 'pt-[52px]' : 'pt-[10.5px]')} style={{ width: RAIL_WIDTH }}>
+      <FlatLogo size={43} className="pointer-events-none select-none" />
+      <ul aria-label={t('nav.computers')} className="mt-[22px] flex flex-col items-center gap-2.5">
         {computers.map((c) => <li key={c.key} className="flex"><ComputerButton c={c} switching={switching} down={down} /></li>)}
         {canAdd || canAddMore ? (
           <li className="flex">
             <Tooltip label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} side="right" always>
               <button type="button" aria-label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} onClick={canAddMore ? addComputer : addCloudComputer} className={RAIL_BUTTON}>
-                <Icon icon={Plus} size={16} />
+                <Icon icon={Plus} size={20} />
               </button>
             </Tooltip>
           </li>
