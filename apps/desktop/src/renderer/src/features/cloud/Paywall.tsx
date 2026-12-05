@@ -264,12 +264,12 @@ function Cell({ name, badge, highlight, off, price, cta, stat, after, groups }: 
   );
 }
 
-/** A card beside the plans for something they include (Your own server): its name, one word where a price goes, its button. */
+/** A card beside the plans for something they include (Your own server): its name, one word where a price goes, its button (an empty line under the word keeps the button level with the plans'). */
 export function OfferCell({ name, price, button, onClick, loading }: { name: string; price: string; button: string; onClick: () => void; loading?: boolean }) {
   return (
     <Cell
       name={name}
-      price={<Price price={price} sub="" />}
+      price={<Price price={price} sub={'\u00a0'} />}
       cta={<button type="button" className="pw-btn" disabled={loading} aria-busy={loading || undefined} onClick={onClick}>{button}</button>}
       groups={[]}
     />
