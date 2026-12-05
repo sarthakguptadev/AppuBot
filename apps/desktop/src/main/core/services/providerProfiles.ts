@@ -123,7 +123,7 @@ const SHELL_FILES = ['.zshrc', '.zprofile', '.zshenv', '.bashrc', '.bash_profile
 /** A path as a shell line wrote it, with `~` and `$HOME` expanded; undefined when it uses anything else. */
 function expand(raw: string, home: string): string | undefined {
   const v = raw.replace(/^(["'])(.*)\1$/, '$2').replace(/^~(?=$|\/)/, home).replace(/\$\{?HOME\}?(?=$|\/)/g, home).replace(/\/+$/, '');
-  return v && isAbsolute(v) && !/[$`*?]/.test(v) ? v : undefined;
+  return v && isAbsolute(v) && !/[$`*?]/.test(v) ? resolve(v) : undefined;
 }
 
 /** A profile's name from its folder: `.claude-work` -> "work", `accounts/second` -> "second". */
