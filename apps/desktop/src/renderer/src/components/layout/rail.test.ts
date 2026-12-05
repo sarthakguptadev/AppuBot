@@ -25,6 +25,14 @@ vi.mock('../../features/cloud/cloudClient', async (orig) => {
   return { ...real, useCloudLink };
 });
 
+// the apps connected, as the Connect apps button reads them
+const apps: { connections: { slug: string; status: string }[] | null; toolkits: { slug: string; name: string; logo?: string; categories: string[]; authKind: string }[] } = { connections: null, toolkits: [] };
+vi.mock('../../features/apps/appsData', async (orig) => {
+  const real = await orig<typeof import('../../features/apps/appsData')>();
+  const useAppsUi = Object.assign(<T,>(sel: (s: { connections: typeof apps.connections }) => T): T => sel({ connections: apps.connections }), { getState: () => apps, setState: () => {}, subscribe: () => () => {} });
+  return { ...real, useAppsLive: () => {}, useAppsUi, useConnectedApps: () => ({ slugs: apps.toolkits.map((k) => k.slug), toolkits: apps.toolkits, loading: false }) };
+});
+
 describe('rail', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, location: { search: '' } }; });
   /** a fresh mock account (the mock keeps its team between calls) */
@@ -105,5 +113,27 @@ describe('rail', async () => {
     expect(foot).toMatch(/<button[^>]*data-variant="secondary"[^>]*>.*Connect apps<\/button>/);
     expect(foot.match(/<button/g)?.length).toBe(1);
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);
+  });
+
+  it('shows three popular apps\' logos and Connect apps while nothing is connected', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    Object.assign(apps, { connections: [], toolkits: [] });
+    const foot = sidebar().split('</nav>').at(-1)!;
+    expect(foot.match(/<img/g)?.length).toBe(3);
+    expect(foot).toMatch(/>Connect apps<\/button>/);
+  });
+
+  it('shows the connected apps\' logos, three at most, and how many there are', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    const kit = (slug: string) => ({ slug, name: slug, logo: `https://logos.example/${slug}.svg`, categories: [], authKind: 'oauth2' });
+    Object.assign(apps, {
+      connections: ['gmail', 'slack', 'linear', 'figma', 'notion'].map((slug) => ({ slug, status: slug === 'notion' ? 'EXPIRED' : 'ACTIVE' })),
+      toolkits: ['gmail', 'slack', 'linear', 'figma', 'notion'].map(kit),
+    });
+    const foot = sidebar().split('</nav>').at(-1)!;
+    expect([...foot.matchAll(/<img[^>]*src="([^"]*)"/g)].map((m) => m[1])).toEqual(['gmail', 'slack', 'linear'].map((s) => `https://logos.example/${s}.svg`));
+    expect(foot).toMatch(/>4 apps<\/button>/);
+    expect(foot).toContain('aria-label="Connect apps, 4 apps"');
+    Object.assign(apps, { connections: null, toolkits: [] });
   });
 });
