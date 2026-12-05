@@ -886,5 +886,8 @@ export default {
   'whatsNew.allBody': 'Elke release, de nieuwste eerst.',
   'whatsNew.gotIt': 'Begrepen',
   'whatsNew.none': 'Nog geen release-opmerkingen.',
+  'whatsNew.previous': 'Vorige versie',
+  'whatsNew.next': 'Volgende',
+  'whatsNew.allReleases': 'Alle versies',
   'support.chatAria': 'Chat met Sarthak',
 } satisfies Translation<typeof en>;

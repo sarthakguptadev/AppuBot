@@ -861,5 +861,8 @@ export default {
   'whatsNew.allBody': '每次发布，最新的在前。',
   'whatsNew.gotIt': '知道了',
   'whatsNew.none': '还没有发布说明。',
+  'whatsNew.previous': '上一个版本',
+  'whatsNew.next': '下一个',
+  'whatsNew.allReleases': '所有版本',
   'support.chatAria': '与 Sarthak 聊天',
 } satisfies Translation<typeof en>;

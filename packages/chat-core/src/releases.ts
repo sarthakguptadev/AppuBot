@@ -5,51 +5,85 @@ import type { ReleaseNotes } from './whatsNew';
  * Settings › What's new, and on the website's /releases page (only versions already published there). Add the next
  * release's notes under the date it should ship (or earlier: an installed version shows the newest notes at or below
  * it), in plain words for users, like the release page's `Changelog:` lines.
- * The first feature is the one the card shows.
+ * The first feature is the one the card shows. The update dialog shows the release's `headline` (one short line), its
+ * first four features (put the biggest first) as title and `summary` (two short lines; the full `description` stays in
+ * Settings and on the website), an icon per feature, its header picture (made with the desktop's scripts/whats-new-header.mjs; without one it draws
+ * a stand-in with the version) and, only for real measured results, a card of one or two `stats` over the picture.
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
     version: '2026.1205.1',
+    headline: 'Home, your computers on the left and Settings for every bot',
     features: [
       {
-        id: 'settings-global',
-        title: 'Set things once for every bot',
-        description: 'Settings › Global holds the model, permissions, language, backup models, About you and instructions every bot uses. A bot can still have its own model, permissions or voice: its Details then show a reset button that takes it back to Global. Your bots keep their current settings.',
-      },
-      {
-        id: 'settings-tidy',
-        title: 'A tidier Settings',
-        description: 'Every row in a card is the same height, buttons and pickers are one size and one style, empty lists are a quiet line, and the explanations above each card are gone. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',
-      },
-      {
         id: 'home',
+        icon: 'home',
         title: 'Home: your day at a glance',
+        summary: 'Today is now Home: what needs you first, then what each bot is doing, your usage and what got done.',
         description: 'Today is now Home, with a house icon. What needs you comes first: answer questions, allow or reject, try a failed message again and reply to a bot right on the page, then mark things done. Beside it, each bot shows what it is doing and for how long, your plan limits and today\'s usage by model, the routines due next, what got done today and whether your computer is awake. Click a number at the top to jump to what it counts.',
       },
       {
         id: 'computer-rail',
+        icon: 'computer',
         title: 'Your computers on the left',
+        summary: 'A column on the left shows every computer you can use. Click one to switch to it.',
         description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it, also with Settings open, which then shows that computer\'s settings. Your account moved there too, and Connect apps is a full-width button under your bots.',
       },
       {
+        id: 'settings-global',
+        icon: 'settings',
+        title: 'Set things once for every bot',
+        summary: 'Settings › Global sets the model, permissions, language and instructions for every bot at once.',
+        description: 'Settings › Global holds the model, permissions, language, backup models, About you and instructions every bot uses. A bot can still have its own model, permissions or voice: its Details then show a reset button that takes it back to Global. Your bots keep their current settings.',
+      },
+      {
+        id: 'voice-call-choice',
+        icon: 'voice',
+        title: 'Choose how voice calls talk',
+        summary: 'Settings › Voice lets you pick how calls talk: Automatic, Live call or On this device.',
+        description: 'Settings › Voice now asks how calls talk: Automatic (a live call when it can, else on this device, as before), Live call (realtime voice through Codex, which needs a paid ChatGPT plan) or On this device (private, works offline, slower). Each shows whether it is ready, and the on-device voice can be downloaded right there. If you pick Live call and it can\'t start, the call says why and offers to go on with this device instead.',
+      },
+      {
+        id: 'live-call-reasons',
+        icon: 'chat',
+        title: 'Live calls say why they can’t start',
+        summary: 'Voice mode says why, like “Needs a paid ChatGPT plan”, instead of quietly switching.',
+        description: 'When a live call can’t start, voice mode now says why, like “Needs a paid ChatGPT plan”, instead of quietly switching to the voice on this computer.',
+      },
+      {
         id: 'computer-name-and-marks',
+        icon: 'bell',
         title: 'See which computer you are on',
+        summary: 'With more than one computer, its name sits above your bots and a dot marks one that needs you.',
         description: 'With more than one computer, the name of the one on screen sits above your bots. Click it for that computer\'s plan, devices and settings, or to rename a team\'s computer. A computer you are not looking at shows a dot when one of its bots needs you, and clicking a notification about a bot switches to its computer and opens the chat.',
       },
       {
         id: 'billing-popup',
+        icon: 'card',
         title: 'Plans side by side',
+        summary: 'Billing opens in its own window with every plan side by side.',
         description: 'Billing opens in its own large window with every plan side by side, the same cards as on appubot.com/pricing. Settings, the + on the left, the cloud card and Upgrade plan all open it, and changing or managing your plan works as before.',
       },
       {
+        id: 'settings-tidy',
+        icon: 'wrench',
+        title: 'A tidier Settings',
+        summary: 'Rows, buttons and pickers in Settings are one size and one style.',
+        description: 'Every row in a card is the same height, buttons and pickers are one size and one style, empty lists are a quiet line, and the explanations above each card are gone. Channels shows each bot\'s avatar by its name, and Backups puts Back up now beside the last backup.',
+      },
+      {
         id: 'no-citation-marks',
+        icon: 'eraser',
         title: 'No more stray source marks in replies',
+        summary: 'Replies no longer show marks like “citeturn0search0”.',
         description: 'Bots that search the web no longer leave marks like “citeturn0search0” in their replies, previews, notifications, copied text or messages on Telegram, Slack, Discord and WhatsApp. Chats you already have are cleaned too. A quote above the message box is a plain grey card.',
       },
       {
-        id: 'voice-call-choice',
-        title: 'Choose how voice calls talk',
-        description: 'Settings › Voice now asks how calls talk: Automatic (a live call when it can, else on this device, as before), Live call (realtime voice through Codex, which needs a paid ChatGPT plan) or On this device (private, works offline, slower). Each shows whether it is ready, and the on-device voice can be downloaded right there. If you pick Live call and it can\'t start, the call says why and offers to go on with this device instead.',
+        id: 'update-dialog',
+        icon: 'sparkles',
+        title: 'What’s new after every update',
+        summary: 'Opens once after an update with a picture for the release and its biggest changes.',
+        description: 'After an update, What’s new opens once with a picture made for the release, its biggest changes with an icon each, and buttons to step to earlier and later versions. Open it any time from Settings › What’s new.',
       },
     ],
   },

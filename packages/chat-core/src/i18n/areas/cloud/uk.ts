@@ -936,5 +936,8 @@ export default {
   'whatsNew.allBody': 'Усі випуски, спершу нові.',
   'whatsNew.gotIt': 'Зрозуміло',
   'whatsNew.none': 'Поки немає приміток до випуску.',
+  'whatsNew.previous': 'Попередня версія',
+  'whatsNew.next': 'Далі',
+  'whatsNew.allReleases': 'Усі випуски',
   'support.chatAria': 'Чат із Сартаком',
 } satisfies Translation<typeof en>;

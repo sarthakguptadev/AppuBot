@@ -861,5 +861,8 @@ export default {
   'whatsNew.allBody': 'Semua rilis, yang terbaru lebih dulu.',
   'whatsNew.gotIt': 'Mengerti',
   'whatsNew.none': 'Belum ada catatan rilis.',
+  'whatsNew.previous': 'Versi sebelumnya',
+  'whatsNew.next': 'Berikutnya',
+  'whatsNew.allReleases': 'Semua rilis',
   'support.chatAria': 'Mengobrol dengan Sarthak',
 } satisfies Translation<typeof en>;

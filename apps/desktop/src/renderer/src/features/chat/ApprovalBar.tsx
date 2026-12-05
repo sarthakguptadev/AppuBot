@@ -10,6 +10,7 @@ import { optimisticCall } from '../../lib/optimistic';
 import { useHotkey } from '../../lib/hooks';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { DiffBlock } from './ToolDetails';
+import { useApprovalOnScreen } from './approvalsOnScreen';
 import { useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 
@@ -43,6 +44,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
   const allowOnce = req.options.find((o) => o.kind === 'allow_once') ?? req.options.find((o) => o.kind.startsWith('allow'));
   const allowAlways = req.options.find((o) => o.kind === 'allow_always');
   const reject = req.options.find((o) => o.kind === 'reject_once') ?? req.options.find((o) => o.kind.startsWith('reject'));
+  useApprovalOnScreen();
 
   // the bar moves on the moment you answer (the next request, or away); a refused answer brings it back with an error
   const respond = (optionId: string) => {

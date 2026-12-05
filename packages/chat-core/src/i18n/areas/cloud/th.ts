@@ -861,5 +861,8 @@ export default {
   'whatsNew.allBody': 'ทุกรุ่น เรียงจากใหม่สุด',
   'whatsNew.gotIt': 'เข้าใจแล้ว',
   'whatsNew.none': 'ยังไม่มีบันทึกประจำรุ่น',
+  'whatsNew.previous': 'รุ่นก่อนหน้า',
+  'whatsNew.next': 'ถัดไป',
+  'whatsNew.allReleases': 'ทุกรุ่น',
   'support.chatAria': 'แชทกับ Sarthak',
 } satisfies Translation<typeof en>;

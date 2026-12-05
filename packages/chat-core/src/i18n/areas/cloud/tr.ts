@@ -886,5 +886,8 @@ export default {
   'whatsNew.allBody': 'Tüm sürümler, en yenisi önce.',
   'whatsNew.gotIt': 'Anladım',
   'whatsNew.none': 'Henüz sürüm notu yok.',
+  'whatsNew.previous': 'Önceki sürüm',
+  'whatsNew.next': 'Sonraki',
+  'whatsNew.allReleases': 'Tüm sürümler',
   'support.chatAria': 'Sarthak ile sohbet et',
 } satisfies Translation<typeof en>;

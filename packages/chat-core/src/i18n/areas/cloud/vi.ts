@@ -861,5 +861,8 @@ export default {
   'whatsNew.allBody': 'Mọi bản phát hành, mới nhất trước.',
   'whatsNew.gotIt': 'Đã hiểu',
   'whatsNew.none': 'Chưa có ghi chú phát hành.',
+  'whatsNew.previous': 'Phiên bản trước',
+  'whatsNew.next': 'Tiếp',
+  'whatsNew.allReleases': 'Tất cả bản phát hành',
   'support.chatAria': 'Trò chuyện với Sarthak',
 } satisfies Translation<typeof en>;

@@ -861,5 +861,8 @@ export default {
   'whatsNew.allBody': 'すべてのリリース（新しい順）。',
   'whatsNew.gotIt': '了解',
   'whatsNew.none': 'リリースノートはまだありません。',
+  'whatsNew.previous': '前のバージョン',
+  'whatsNew.next': '次へ',
+  'whatsNew.allReleases': 'すべてのリリース',
   'support.chatAria': 'Sarthakとチャット',
 } satisfies Translation<typeof en>;

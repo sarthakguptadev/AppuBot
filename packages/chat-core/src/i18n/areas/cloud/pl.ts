@@ -936,5 +936,8 @@ export default {
   'whatsNew.allBody': 'Każde wydanie, od najnowszego.',
   'whatsNew.gotIt': 'Rozumiem',
   'whatsNew.none': 'Jeszcze brak informacji o wydaniu.',
+  'whatsNew.previous': 'Poprzednia wersja',
+  'whatsNew.next': 'Dalej',
+  'whatsNew.allReleases': 'Wszystkie wydania',
   'support.chatAria': 'Czat z Sarthakiem',
 } satisfies Translation<typeof en>;

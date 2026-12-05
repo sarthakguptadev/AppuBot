@@ -886,5 +886,8 @@ export default {
   'whatsNew.allBody': 'हर रिलीज़, सबसे नई पहले।',
   'whatsNew.gotIt': 'समझ गया',
   'whatsNew.none': 'अभी कोई रिलीज़ नोट नहीं।',
+  'whatsNew.previous': 'पिछला संस्करण',
+  'whatsNew.next': 'अगला',
+  'whatsNew.allReleases': 'सभी रिलीज़',
   'support.chatAria': 'Sarthak से चैट करें',
 } satisfies Translation<typeof en>;

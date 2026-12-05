@@ -986,5 +986,8 @@ export default {
   'whatsNew.allBody': 'كل الإصدارات، الأحدث أولًا.',
   'whatsNew.gotIt': 'فهمت',
   'whatsNew.none': 'لا توجد ملاحظات إصدار بعد.',
+  'whatsNew.previous': 'الإصدار السابق',
+  'whatsNew.next': 'التالي',
+  'whatsNew.allReleases': 'كل الإصدارات',
   'support.chatAria': 'تحدّث مع Sarthak',
 } satisfies Translation<typeof en>;

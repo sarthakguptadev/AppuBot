@@ -1043,6 +1043,9 @@ export const en = {
   'whatsNew.allBody': 'Every release, newest first.',
   'whatsNew.gotIt': 'Got it',
   'whatsNew.none': 'No release notes yet.',
+  'whatsNew.previous': 'Previous version',
+  'whatsNew.next': 'Next',
+  'whatsNew.allReleases': 'All releases',
   // the support chat panel; Sarthak is the person who answers
   'support.chatAria': 'Chat with Sarthak',
 } as const;

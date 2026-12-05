@@ -936,5 +936,8 @@ export default {
   'whatsNew.allBody': 'Все выпуски, сначала новые.',
   'whatsNew.gotIt': 'Понятно',
   'whatsNew.none': 'Пока нет заметок о выпуске.',
+  'whatsNew.previous': 'Предыдущая версия',
+  'whatsNew.next': 'Далее',
+  'whatsNew.allReleases': 'Все выпуски',
   'support.chatAria': 'Чат с Сартаком',
 } satisfies Translation<typeof en>;

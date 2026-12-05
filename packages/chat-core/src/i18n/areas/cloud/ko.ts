@@ -861,5 +861,8 @@ export default {
   'whatsNew.allBody': '모든 릴리스, 최신 순.',
   'whatsNew.gotIt': '확인',
   'whatsNew.none': '아직 릴리스 노트가 없습니다.',
+  'whatsNew.previous': '이전 버전',
+  'whatsNew.next': '다음',
+  'whatsNew.allReleases': '모든 릴리스',
   'support.chatAria': 'Sarthak과 채팅',
 } satisfies Translation<typeof en>;

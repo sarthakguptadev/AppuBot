@@ -8,18 +8,64 @@
  */
 import { intlLocale } from './i18n';
 
+/** The picture beside a feature in the update dialog; each app draws these with its own icon set. */
+export const RELEASE_ICONS = [
+  'home', 'settings', 'computer', 'cloud', 'phone', 'voice', 'chat', 'apps', 'bot', 'users', 'bell', 'clock', 'card', 'shield', 'key',
+  'search', 'globe', 'file', 'folder', 'image', 'terminal', 'bolt', 'wrench', 'sparkles', 'check', 'eraser', 'chart', 'routine',
+] as const;
+export type ReleaseIcon = (typeof RELEASE_ICONS)[number];
+
 export interface ReleaseFeature {
   /** unique within its release */
   id: string;
   title: string;
-  /** one plain sentence or two */
+  /** one plain sentence or two: Settings › What's new and the website show it */
   description: string;
+  /** the update dialog's line instead of the description: up to about 100 characters, two short lines at most */
+  summary?: string;
+  /** `sparkles` when absent */
+  icon?: ReleaseIcon;
 }
+
+/** One side of a stat's comparison: a bar as long as `share` of the track (0 to 1), with its words at each end. */
+export interface ReleaseStatBar {
+  label: string;
+  value: string;
+  share: number;
+}
+
+/** A big number in the header's card, like "−62%" over "Opening prompt", with a before and an after bar under it. */
+export interface ReleaseStat {
+  value: string;
+  label: string;
+  before: ReleaseStatBar;
+  after: ReleaseStatBar;
+}
+
+/** How many features the update dialog shows; the rest are on appubot.com/releases and in Settings › What's new. */
+export const DIALOG_FEATURES = 4;
 
 export interface ReleaseNotes {
   /** like the app's own versions: year.MMDD.n (2026.1107.1), or year.month.day for releases before 2026-11-07 */
   version: string;
+  /** one short line under the version in the update dialog; the first feature's title when absent */
+  headline?: string;
+  /** one or two measured results, drawn as a card over the header picture; only real, measured numbers */
+  stats?: readonly ReleaseStat[];
   features: readonly ReleaseFeature[];
+}
+
+/** The line under a release's version: its headline, or its first feature's title. */
+export function releaseHeadline(notes: ReleaseNotes): string {
+  return notes.headline?.trim() || notes.features[0]?.title || '';
+}
+
+/** The release before and after this one in `notes` (newest first), for the update dialog's previous and next. */
+export function releaseNeighbours(notes: readonly ReleaseNotes[], version: string): { previous?: ReleaseNotes; next?: ReleaseNotes } {
+  const all = releasesNewestFirst(notes);
+  const i = all.findIndex((n) => n.version === version);
+  if (i < 0) return {};
+  return { previous: all[i + 1], next: all[i - 1] };
 }
 
 /**
@@ -72,7 +118,7 @@ export interface WhatsNewOpenState {
   /** the window is shown and focused (not a hidden relaunch after an update, nor a login start) */
   inFront: boolean;
   /** something else is up: a dialog (What's new itself too), Settings, the quit prompt, the update-required or
-   *  connection screen, voice mode */
+   *  connection screen, voice mode (a live call too), a bot's approval request */
   covered: boolean;
 }
 

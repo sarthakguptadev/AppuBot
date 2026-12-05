@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RELEASES } from './releases';
-import { compareVersions, notesFor, releaseDate, versionDay, releasesNewestFirst, whatsNewOpensNow, whatsNewToShow, type ReleaseNotes, type WhatsNewOpenState } from './whatsNew';
+import {
+  DIALOG_FEATURES, RELEASE_ICONS, compareVersions, notesFor, releaseDate, releaseHeadline, releaseNeighbours, versionDay, releasesNewestFirst, whatsNewOpensNow, whatsNewToShow,
+  type ReleaseNotes, type WhatsNewOpenState,
+} from './whatsNew';
 
 const notes = (version: string): ReleaseNotes => ({ version, features: [{ id: 'x', title: version, description: '' }] });
 const ALL = [notes('2026.10.21'), notes('2026.10.27'), notes('2026.9.30')];
@@ -41,6 +44,43 @@ describe('whatsNew', () => {
         expect(f.description.trim(), `${r.version} ${f.id}`).not.toBe('');
       }
     }
+  });
+
+  it('gives the update dialog one short headline, known icons and at most two real-looking stats', () => {
+    for (const r of RELEASES) {
+      if (r.headline !== undefined) {
+        expect(r.headline.trim(), r.version).not.toBe('');
+        expect(r.headline, r.version).not.toMatch(/\n/);
+        expect(r.headline.length, r.version).toBeLessThanOrEqual(80);
+      }
+      for (const f of r.features) {
+        if (f.icon) expect(RELEASE_ICONS, `${r.version} ${f.id}`).toContain(f.icon);
+        if (f.summary !== undefined) {
+          expect(f.summary.trim(), `${r.version} ${f.id}`).not.toBe('');
+          expect(f.summary, `${r.version} ${f.id}`).not.toMatch(/\n/);
+          expect(f.summary.length, `${r.version} ${f.id}`).toBeLessThanOrEqual(110);
+        }
+      }
+      // what the dialog shows of a release with a headline: a short line each
+      if (r.headline) for (const f of r.features.slice(0, DIALOG_FEATURES)) expect(f.summary, `${r.version} ${f.id}`).toBeDefined();
+      expect(r.stats?.length ?? 0, r.version).toBeLessThanOrEqual(2);
+      for (const s of r.stats ?? []) {
+        for (const b of [s.before, s.after]) expect(b.share >= 0 && b.share <= 1, `${r.version} ${s.label}`).toBe(true);
+      }
+    }
+  });
+
+  it('heads a release with its headline, or its first feature', () => {
+    expect(releaseHeadline({ ...notes('2026.10.27'), headline: 'Home and more' })).toBe('Home and more');
+    expect(releaseHeadline(notes('2026.10.27'))).toBe('2026.10.27');
+    expect(releaseHeadline({ ...notes('2026.10.27'), headline: '  ' })).toBe('2026.10.27');
+  });
+
+  it('steps to the release before and after', () => {
+    expect(releaseNeighbours(ALL, '2026.10.21')).toEqual({ previous: ALL[2], next: ALL[1] });
+    expect(releaseNeighbours(ALL, '2026.10.27')).toEqual({ previous: ALL[0], next: undefined });
+    expect(releaseNeighbours(ALL, '2026.9.30')).toEqual({ previous: undefined, next: ALL[0] });
+    expect(releaseNeighbours(ALL, '1.0.0')).toEqual({});
   });
 
   it('takes the newest notes at or below the installed version', () => {
