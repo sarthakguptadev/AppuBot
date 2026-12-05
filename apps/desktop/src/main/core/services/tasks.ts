@@ -182,16 +182,22 @@ export class TasksService {
   outboxNow(): Outbox { return structuredClone(this.outbox.get()); }
 
   /**
-   * Whether side threads have work under way: one queued or working, a report not read yet whose parent is still
-   * there, or a turn or wake about to start. An AppuBot Cloud computer stays up meanwhile; a tree only waiting on the
-   * person doesn't keep it up.
+   * Whether side threads have work under way: one queued or working, a report not read yet whose parent can be woken
+   * (it is there, hasn't ended, and isn't waiting on the person), or a turn or wake about to start. An AppuBot Cloud
+   * computer stays up meanwhile; a tree only waiting on the person doesn't keep it up.
    */
   busy(): boolean {
     if (!this.on) return false;
     if (this.wakeTimers.size || this.wakes.size || this.turnTimers.size) return true;
-    const threads = this.ctx.s.threads;
-    if (this.outbox.get().reports.some((r) => !r.consumed && !!threads.get(r.parentId))) return true;
+    if (this.outbox.get().reports.some((r) => !r.consumed && this.wakeable(r.parentId))) return true;
     return this.all().some((t) => { const s = taskState(t); return s === 'queued' || s === 'working'; });
+  }
+
+  /** whether a thread with reports to read can be woken by itself: it is there, hasn't ended, and doesn't wait on the person */
+  private wakeable(parentId: string): boolean {
+    const parent = this.ctx.s.threads.get(parentId);
+    if (!parent || (parent.task && isEnded(taskState(parent)))) return false;
+    return parent.status !== 'waiting' && !this.ctx.s.chat.listPermissions().some((p) => p.threadId === parentId);
   }
 
   /**
@@ -248,7 +254,8 @@ export class TasksService {
     if (running.length >= this.computerCap()) return false;
     if (running.filter((t) => t.task?.rootId === rootId).length >= this.caps(bot).atOnce) return false;
     const live = this.ctx.deps.cloud?.maxLiveSessions;
-    return !(live && live > 0 && this.ctx.s.chat.liveSessionCount() >= live);
+    // idle agents don't count: the side thread's own start closes one to make room
+    return !(live && live > 0 && this.ctx.s.chat.busySessionCount() >= live);
   }
 
   private tree(rootId: string): OutboxTree | undefined { return this.outbox.get().trees[rootId]; }
@@ -477,7 +484,12 @@ export class TasksService {
     this.wakeEnded(e);
     const th = this.ctx.s.threads.get(e.threadId);
     if (!th) return;
-    if (!th.task) { this.scheduleWake(th.id); return; }
+    if (!th.task) {
+      this.scheduleWake(th.id);
+      // its agent may be what a queued side thread waits for: free once this turn has let go of it
+      setImmediate(() => { try { this.pump(); } catch (err) { this.ctx.log.warn('side threads after a turn', errMsg(err)); } });
+      return;
+    }
     const id = th.id;
     // what it used and how many turns it took, whatever comes next
     const usage = e.usage ? { inputTokens: (th.task.usage?.inputTokens ?? 0) + e.usage.inputTokens, outputTokens: (th.task.usage?.outputTokens ?? 0) + e.usage.outputTokens } : th.task.usage;

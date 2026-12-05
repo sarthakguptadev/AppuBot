@@ -1399,6 +1399,16 @@ export class ChatService {
     return n;
   }
 
+  /** Agent sessions up now that can't make room for another (starting, running, waiting or closing): the idle ones can. */
+  busySessionCount(): number {
+    let n = 0;
+    for (const run of this.runs.values()) {
+      const info = run.sessionId ? this.ctx.runtime.getSession(run.sessionId) : undefined;
+      if (run.opening || (info && info.state !== 'closed' && info.state !== 'error' && (run.inflight || run.queue.length || run.leaving))) n++;
+    }
+    return n;
+  }
+
   private async makeRoomForSession(forRun: ThreadRun): Promise<void> {
     const cap = this.ctx.deps.cloud?.maxLiveSessions;
     if (!cap || cap <= 0) return;
