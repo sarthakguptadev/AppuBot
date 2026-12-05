@@ -48,7 +48,7 @@ export function ControlBarApp() {
 
   return (
     <div className={s.stage}>
-      <div role="status" aria-label={tr('controlBar.using', { bot: a.botName, computer: a.computer })} className={s.bar}>
+      <div role="status" aria-label={tr('controlBar.using', { bot: a.botName, computer: a.computer })} className={cn(s.bar, 'ab-pill')}>
         <BotAvatar shape={(a.botShape as BotShape | undefined) ?? 'circle'} color={a.botColor ?? 'var(--ab-accent)'} size={24} mood={a.busy ? 'tool' : undefined} />
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
           <span className="shrink-0 text-copy font-semibold tracking-ui" title={a.computer}>{a.botName}</span>

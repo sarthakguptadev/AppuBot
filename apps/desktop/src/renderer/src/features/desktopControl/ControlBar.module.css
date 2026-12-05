@@ -17,7 +17,7 @@
   padding: 20px 24px 28px;
 }
 
-/* 6px inside its edge all round, so the Stop button's corners sit concentric with its own */
+/* 6px inside its edge all round, so the Stop button sits concentric with it; round (ab-pill, ControlBarApp.tsx) */
 .bar {
   display: flex;
   align-items: center;
