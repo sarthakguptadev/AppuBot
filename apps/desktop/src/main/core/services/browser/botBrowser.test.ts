@@ -53,7 +53,7 @@ describe.skipIf(!binary)('a bot\u2019s own browser', () => {
   afterAll(async () => {
     await svc?.shutdown();
     srv?.close();
-    rmSync(data, { recursive: true, force: true });
+    rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('fills in a form, attaches a file and sends it', async () => {
