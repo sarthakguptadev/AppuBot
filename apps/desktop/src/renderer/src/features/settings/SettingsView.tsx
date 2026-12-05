@@ -234,17 +234,11 @@ function SettingsContent() {
 
   // each section starts at the top
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
-  // search results scroll their row into view once the section has rendered, and it lights up for a moment
+  // search results scroll their row into view once the section has rendered
   useEffect(() => {
     if (!target) return;
     const frame = requestAnimationFrame(() => {
-      const el = document.getElementById(target);
-      if (!el) return;
-      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      el.classList.remove('settings-found');
-      void el.offsetWidth;
-      el.classList.add('settings-found');
-      el.addEventListener('animationend', () => el.classList.remove('settings-found'), { once: true });
+      document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(frame);
   }, [section, target]);
