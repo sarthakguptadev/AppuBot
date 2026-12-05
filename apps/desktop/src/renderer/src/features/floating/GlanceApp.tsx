@@ -12,7 +12,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useRedu
 import { sentBubble, timeAgo } from '@appubot/chat-core';
 import type { BotMood } from '@appubot/chat-core';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
-import { ArrowUp, KeyRound, Plus } from '../../components/ui/icons';
+import { AlertTriangle, ArrowUp, CircleCheck, KeyRound, ListChecks, MessageCircle, Plus, Repeat, ShieldQuestion, Smile, type IconComponent } from '../../components/ui/icons';
 import { answerQuestion } from '../../lib/actions';
 import { useGatewayBoot } from '../../lib/boot';
 import { native } from '../../lib/native';
@@ -48,8 +48,10 @@ const SOFT = [0.25, 0.8, 0.25, 1] as const;
 const OUT = [0.22, 1, 0.36, 1] as const;
 const LIVELY = { type: 'spring', stiffness: 500, damping: 18 } as const;
 
-/** one mark for why it came out (its words are the accessible label) */
-const MARK: Record<Reason | 'clear', string> = { question: '💬', approval: '🚦', signin: '🔐', ask: '📝', failed: '🫠', finished: '🏁', routine: '🗓️', clear: '😊' };
+/** one mark for why it came out, a line icon from the app's set (its words are the accessible label) */
+const MARK: Record<Reason | 'clear', IconComponent> = {
+  question: MessageCircle, approval: ShieldQuestion, signin: KeyRound, ask: ListChecks, failed: AlertTriangle, finished: CircleCheck, routine: Repeat, clear: Smile,
+};
 const MOOD: Record<Reason | 'clear', BotMood> = { question: 'needs-you', approval: 'needs-you', signin: 'needs-you', ask: 'needs-you', failed: 'rest', finished: 'happy', routine: 'happy', clear: 'happy' };
 
 /** The page's zoom: the window's points per CSS pixel (1 in the browser preview). */
@@ -143,7 +145,7 @@ function Compact({ wake, clear, cells, count, still, slots }: {
             animate={{ opacity: 1, scale: 1, y: 0, rotate: 0, filter: 'blur(0px)', transition: { ...LIVELY, opacity: { duration: 0.16 }, filter: { duration: 0.16 } } }}
             exit={{ opacity: 0, scale: 0.96, filter: 'blur(4px)', transition: { duration: 0.1 } }}
           >
-            {MARK[reason]}
+            <Icon icon={MARK[reason]} size={16} />
           </motion.span>
         </AnimatePresence>
       </motion.span>
@@ -225,7 +227,7 @@ function AskBox({ ask, bot, others, sent, draftAtStart, onPage, onSent, onPin }:
         <p dir="auto" className={cn('glance-box-q text-copy font-display font-semibold tracking-[-0.04em]', sent !== null ? 'text-muted' : 'text-fg')}>{ask.text}</p>
         {sent !== null ? (
           <motion.div className="glance-box-sent" initial={{ opacity: 0, y: 4, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={LIVELY}>
-            <span dir="auto" className={cn(SENT_BUBBLE, 'max-w-[85%] truncate')} style={{ backgroundColor: tone.fill, color: tone.ink }}>{sent}</span>
+            <span dir="auto" className={cn(SENT_BUBBLE, 'glance-sent-bubble max-w-[85%] truncate')}>{sent}</span>
           </motion.div>
         ) : ask.kind === 'question' ? (
           ask.options.length ? (

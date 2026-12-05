@@ -11,8 +11,31 @@
   --g-ok: #00ba69;
   --g-fail: #d93a3a;
   --ab-coat-solid: #000;
-  /* the prompt box is drawn solid: the composer's glass over the island's black would turn grey */
-  --ab-composer: var(--ab-tone-raised);
+  /* Everything in it is the housing's black in every theme: the app's own pieces (the prompt box, its chips, field
+     and buttons, the approval's preview) take steps of light ink over the black instead of the app's surfaces. Tailwind's
+     colours are read from --color-*, set at the root, so both are given here. */
+  --ab-fg: #f5f5f5; --color-fg: #f5f5f5;
+  --ab-fg-2: rgb(245 245 245 / 0.72); --color-fg-2: rgb(245 245 245 / 0.72);
+  --ab-muted: rgb(245 245 245 / 0.5); --color-muted: rgb(245 245 245 / 0.5);
+  --ab-inverse: #000; --color-inverse: #000;
+  --ab-surface-2: rgb(245 245 245 / 0.08); --color-surface-2: rgb(245 245 245 / 0.08);
+  --ab-surface-3: rgb(245 245 245 / 0.13); --color-surface-3: rgb(245 245 245 / 0.13);
+  --ab-code-bg: rgb(245 245 245 / 0.05); --color-code-bg: rgb(245 245 245 / 0.05);
+  --ab-border: rgb(245 245 245 / 0.09); --color-border: rgb(245 245 245 / 0.09);
+  --ab-primary: #f5f5f5; --color-primary: #f5f5f5;
+  --ab-primary-fg: #000; --color-primary-fg: #000;
+  --ab-danger: #ff6b66; --color-danger: #ff6b66;
+  --ab-danger-soft: rgb(255 107 102 / 0.14); --color-danger-soft: rgb(255 107 102 / 0.14);
+  --ab-attention: #ffb94a; --color-attention: #ffb94a;
+  --ab-accent: #f58056; --color-accent: #f58056;
+  --ab-unread: #4c9dff; --color-unread: #4c9dff;
+  --ab-ring: rgb(245 245 245 / 0.55); --color-ring: rgb(245 245 245 / 0.55);
+  --ab-edge: rgb(245 245 245 / 0.07);
+  --ab-hairline: rgb(245 245 245 / 0.09);
+  --ab-composer: #0f0f0f;
+  --ab-bg: #000; --color-bg: #000;
+  --ab-surface-border: rgb(245 245 245 / 0.09);
+  --ab-composer-shadow: none;
   position: fixed;
   inset: 0 auto auto 0;
   color: var(--g-ink);
@@ -93,10 +116,8 @@
   flex-direction: column;
   padding: 6.5px;
   color: var(--ab-fg);
-  color-scheme: light;
   user-select: none;
 }
-:root.dark .glance-box { color-scheme: dark; }
 html:not([data-shape='squircle']) .glance-box { border-radius: 22px; }
 .glance-box-ask { padding: 8px 8px 4px; }
 .glance-box[data-sent] .glance-box-ask { padding-bottom: 2px; }
@@ -112,6 +133,7 @@ html:not([data-shape='squircle']) .glance-box { border-radius: 22px; }
 }
 .glance-box-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .glance-box-sent { display: flex; justify-content: flex-end; margin-top: 10px; }
+.glance-sent-bubble { background-color: var(--ab-surface-3); background-image: none; color: var(--ab-fg); }
 /* the composer's own row: the field, then the send circle in the bot's colour */
 .glance-box-field { display: flex; align-items: flex-end; gap: 8px; margin-top: 6px; padding-inline-start: 10px; }
 .glance-box-field input { height: 28px; user-select: text; }
@@ -138,10 +160,9 @@ html:not([data-shape='squircle']) .glance-box { border-radius: 22px; }
   border: 1px solid var(--ab-surface-border);
   border-top: 0;
   border-radius: 0 0 16px 16px;
-  background: var(--ab-composer);
-  opacity: 0.55;
+  background: #0b0b0b;
 }
-.glance-deck[data-depth='2'] { z-index: 0; margin-inline: 28px; opacity: 0.3; }
+.glance-deck[data-depth='2'] { z-index: 0; margin-inline: 28px; border-color: rgb(245 245 245 / 0.05); background: #060606; }
 
 .glance-grid {
   display: flex;
