@@ -55,7 +55,7 @@ describe('cloudPhase', async () => {
 });
 
 describe('words', async () => {
-  const { phaseWords, cloudLacks, planCard, pickerPlans, planName } = await import('./cloudView');
+  const { phaseWords, cloudLacks, serverLacks, planCard, pickerPlans, planName } = await import('./cloudView');
   it('words each phase', () => {
     expect(phaseWords('on-hold').label).toBe('Payment on hold');
     expect(phaseWords('running', view({ state: 'running', machine: { resizing: true } })).line).toMatch(/resized/);
@@ -96,6 +96,15 @@ describe('words', async () => {
   it('turns off what a cloud computer lacks, nothing on a Mac', () => {
     expect(Object.values(cloudLacks({ cloud: undefined })).some(Boolean)).toBe(false);
     expect(cloudLacks({ cloud: { state: 'ok' } })).toEqual({ voice: true, power: true, permissions: true, teach: false, agentCursor: true, vaultCards: true, background: true });
+  });
+  it('a server lacks the screen besides: no teach, Fix your computer, plan, desktop or cloud devices; a cloud computer none of those', () => {
+    expect(cloudLacks({ cloud: { state: 'ok', host: 'self' } })).toEqual({ voice: true, power: true, permissions: true, teach: true, agentCursor: true, vaultCards: true, background: true });
+    const all = { fix: true, plan: true, desktop: true, cloudDevices: true };
+    expect(serverLacks({ system: { cloud: { state: 'ok', host: 'self' } } })).toEqual(all);
+    expect(serverLacks({ team: 's:srv_1' })).toEqual(all);
+    for (const o of [{}, { system: { cloud: { state: 'ok' as const } } }, { team: 'c:ws_1' }, { team: 'team_acme' }]) {
+      expect(Object.values(serverLacks(o)).some(Boolean)).toBe(false);
+    }
   });
 });
 

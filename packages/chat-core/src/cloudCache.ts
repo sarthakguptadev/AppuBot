@@ -17,39 +17,50 @@ export const CLOUD_CACHE_OWN = 'own';
  * `cloud:c:<id>`, and what was saved before more computers keeps its meaning.
  */
 export const computerSlot = (id: string): string => `c:${id}`;
-/** The computer a slot names (null: a team's id, or the person's own first one). */
+/** The computer a slot names (null: a team's id, a server, or the person's own first one). */
 export const computerOfSlot = (slot?: string | null): string | null => (slot && slot.length > 2 && slot.startsWith('c:') ? slot.slice(2) : null);
-/** The team a slot names (undefined: the person's own first computer, or one more of theirs). */
-export const teamOfSlot = (slot?: string | null): string | undefined => (slot && !computerOfSlot(slot) ? slot : undefined);
-/** What a call about a slot's computer names it by: nothing, `{ team }` or `{ computer }`. */
+/**
+ * One of the person's own servers (`CloudWorkspace` of kind `server`) in the same word: `s:<id>`. Its keys read
+ * `server:<id>` (the rail, a saved place, a saved copy), so nothing saved for a cloud computer changes meaning.
+ */
+export const serverSlot = (id: string): string => `s:${id}`;
+/** The server a slot names (null: anything else). */
+export const serverOfSlot = (slot?: string | null): string | null => (slot && slot.length > 2 && slot.startsWith('s:') ? slot.slice(2) : null);
+/** The team a slot names (undefined: the person's own first computer, one more of theirs, or a server). */
+export const teamOfSlot = (slot?: string | null): string | undefined => (slot && !computerOfSlot(slot) && !serverOfSlot(slot) ? slot : undefined);
+/** What a call about a slot's computer names it by: nothing, `{ team }` or `{ computer }` (a server's id travels as `computer` too). */
 export function slotTarget(slot?: string | null): { team?: string; computer?: string } {
-  const computer = computerOfSlot(slot);
+  const computer = computerOfSlot(slot) ?? serverOfSlot(slot);
   return computer ? { computer } : slot ? { team: slot } : {};
 }
 
-/** A saved copy's key: `own`, `team:<id>` for a team's computer, `computer:<id>` for one more of the person's own. */
+/** A saved copy's key: `own`, `team:<id>` for a team's computer, `computer:<id>` for one more of the person's own, `server:<id>` for a server. */
 export const cloudCacheKey = (team?: string | null): string => {
   const computer = computerOfSlot(team);
-  return computer ? `computer:${computer}` : team ? `team:${team}` : CLOUD_CACHE_OWN;
+  const server = serverOfSlot(team);
+  return computer ? `computer:${computer}` : server ? `server:${server}` : team ? `team:${team}` : CLOUD_CACHE_OWN;
 };
 
-/** The slot a key is for: a team's id, `c:<id>` for one more computer of the person's own (null: their first). */
-export const teamOfCacheKey = (key: string): string | null => (key.startsWith('team:') ? key.slice(5) : key.startsWith('computer:') && key.length > 9 ? computerSlot(key.slice(9)) : null);
+/** The slot a key is for: a team's id, `c:<id>` for one more computer of the person's own, `s:<id>` for a server (null: their first). */
+export const teamOfCacheKey = (key: string): string | null => (key.startsWith('team:') ? key.slice(5)
+  : key.startsWith('computer:') && key.length > 9 ? computerSlot(key.slice(9))
+  : key.startsWith('server:') && key.length > 7 ? serverSlot(key.slice(7)) : null);
 
 const safeDir = (id: string): string => id.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
 
 /**
- * A computer's folder for what the desktop keeps of its files and pages (`<dataDir>/cloud-files/<own|team-<id>|computer-<id>>`):
+ * A computer's folder for what the desktop keeps of its files and pages (`<dataDir>/cloud-files/<own|team-<id>|computer-<id>|server-<id>>`):
  * `own`, or `team-<id>` (`computer-<id>` for one more of the person's own) with anything but letters, digits, `_`
  * and `-` made `_`.
  */
 export const cloudFilesDir = (team?: string | null): string => {
   const computer = computerOfSlot(team);
-  return computer ? `computer-${safeDir(computer)}` : team ? `team-${safeDir(team)}` : CLOUD_CACHE_OWN;
+  const server = serverOfSlot(team);
+  return computer ? `computer-${safeDir(computer)}` : server ? `server-${safeDir(server)}` : team ? `team-${safeDir(team)}` : CLOUD_CACHE_OWN;
 };
 
 /** The copy key a `cloudFilesDir` folder belongs to (null: not one of ours). */
-export const cacheKeyOfFilesDir = (dir: string): string | null => (dir === CLOUD_CACHE_OWN ? CLOUD_CACHE_OWN : /^team-[A-Za-z0-9_-]{1,80}$/.test(dir) ? `team:${dir.slice(5)}` : /^computer-[A-Za-z0-9_-]{1,80}$/.test(dir) ? `computer:${dir.slice(9)}` : null);
+export const cacheKeyOfFilesDir = (dir: string): string | null => (dir === CLOUD_CACHE_OWN ? CLOUD_CACHE_OWN : /^team-[A-Za-z0-9_-]{1,80}$/.test(dir) ? `team:${dir.slice(5)}` : /^computer-[A-Za-z0-9_-]{1,80}$/.test(dir) ? `computer:${dir.slice(9)}` : /^server-[A-Za-z0-9_-]{1,80}$/.test(dir) ? `server:${dir.slice(7)}` : null);
 
 /** computer states that mean its chats can't be reached any more (on hold or suspended still are the person's) */
 const GONE: ReadonlySet<CloudComputerState> = new Set(['none', 'deleted', 'failed', 'export-only']);
@@ -73,6 +84,8 @@ export interface CloudAccessFacts {
    * lists none (a backend from before them, or one that sells none), so no such copy is dropped.
    */
   computers?: { id: string; state: CloudComputerState | null }[] | null;
+  /** The person's own servers (their ids); absent: the account lists none, so no server's copy is dropped. */
+  servers?: string[] | null;
 }
 
 /** Of the copies kept (`keys`), the ones to drop now. */
@@ -85,6 +98,8 @@ export function lostCloudCaches(facts: CloudAccessFacts, keys: readonly string[]
   return keys.filter((key) => {
     const team = teamOfCacheKey(key);
     if (team === null) return ended || !facts.ownState || GONE.has(facts.ownState);
+    const server = serverOfSlot(team);
+    if (server !== null) return !!facts.servers && !facts.servers.includes(server);
     const computer = computerOfSlot(team);
     if (computer !== null) {
       if (!computers) return false;

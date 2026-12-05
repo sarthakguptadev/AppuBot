@@ -167,6 +167,8 @@ describe('more computers of the person’s own', () => {
     expect(workingClouds(v)).toEqual([{}, { team: 'c:ws_1' }, { team: 'acme' }]);
     expect(launchComputer('cloud:c:ws_1', { chosen: false, usable: workingClouds(v) })).toEqual({ team: 'c:ws_1' });
     expect(savedCloudComputer('cloud:c:ws_1')).toEqual({ team: 'c:ws_1' });
+    expect(savedCloudComputer('server:srv_1')).toEqual({ team: 's:srv_1' });
+    expect(savedCloudComputer('server:')).toBeNull();
   });
 
   it('names the first computer by the name it was given only where the account lists more computers', () => {

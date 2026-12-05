@@ -12,7 +12,7 @@ import {
   personalPaywall as cardsPersonal, workPaywall as cardsWork, paywallIntervals as intervalsOf,
   type PaywallCard, type PaywallKind, trialBadge,
   cloudPhase, hasComputer, teamAsView, type CloudPhase,
-  computerAsView, computerOfSlot, computerSlot, extraComputers, firstComputerName,
+  computerAsView, computerOfSlot, computerSlot, extraComputers, firstComputerName, serverOfSlot,
 } from '@appubot/chat-core';
 import type { BadgeTone } from '../../components/ui';
 import { t, tn } from '../../lib/i18n';
@@ -127,8 +127,21 @@ export interface CloudLacks { voice: boolean; power: boolean; permissions: boole
 export const NOTHING_LACKING: CloudLacks = { voice: false, power: false, permissions: false, teach: false, agentCursor: false, vaultCards: false, background: false };
 export function cloudLacks(system: Pick<SystemInfo, 'cloud'> | null | undefined): CloudLacks {
   if (!system?.cloud) return NOTHING_LACKING;
-  // teach mode records through its screen (live view / Open desktop), so it stays
-  return { voice: true, power: true, permissions: true, teach: false, agentCursor: true, vaultCards: true, background: true };
+  // teach mode records through its screen (live view / Open desktop), so it stays where there is one: a server shows none
+  return { voice: true, power: true, permissions: true, teach: system.cloud.host === 'self', agentCursor: true, vaultCards: true, background: true };
+}
+
+/**
+ * What one of the person's own servers lacks beside a cloud computer (its `SystemInfo.cloud.host` is `self`, or the
+ * window is on a server's slot): Fix your computer (it updates itself), a plan of its own, the screen and Open desktop
+ * (no screen port: the backend can't sign a link to one) and the cloud devices dialog (a server makes room for this
+ * Mac itself; its own Settings › Devices stays). Its `cloudLacks` apply too.
+ */
+export interface ServerLacks { fix: boolean; plan: boolean; desktop: boolean; cloudDevices: boolean }
+export const SERVER_LACKS_NOTHING: ServerLacks = { fix: false, plan: false, desktop: false, cloudDevices: false };
+export function serverLacks(o: { system?: Pick<SystemInfo, 'cloud'> | null; team?: string | null }): ServerLacks {
+  if (o.system?.cloud?.host !== 'self' && !serverOfSlot(o.team)) return SERVER_LACKS_NOTHING;
+  return { fix: true, plan: true, desktop: true, cloudDevices: true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------

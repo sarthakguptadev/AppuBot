@@ -17,9 +17,16 @@
  * More computers of the person's own: `&computers=<n>` makes the account list them (the backend sells them here), n of
  * them beside the first, 0 to 5; without it the account lists none and nothing about them shows. `&making=1`: the last
  * one is being set up; `&extra=on-hold|past-due|ending|running`: the first one's state; `&computernames=a,b`: their
- * names; `&server=1`: one more entry of a kind this app doesn't know (it is left out everywhere); `&on=computer`: the
+ * names; `&on=computer`: the
  * first one on screen; `&needs=computer`: a bot waits on it; `&addcap=<n>`: the most the backend lets a person hold.
  * Add a computer adds one, set up a few seconds later; Rename, Change plan and Manage billing act on that one alone.
+ * The person's own servers: `&servers=<n>` makes the account offer them (`servers` in its read) and list n of them, 0
+ * to 5; without it the account offers none and nothing about them shows. `&serverslots=<n>`: the places their plans
+ * include (default 2; at n or below, Add a computer's card says Upgrade); `&serverstate=online|offline|paused`: the
+ * first one's state; `&servernames=a,b`; `&serverpaired=0`: this Mac isn't paired with them yet; `&on=server`: the
+ * first one on screen. Add a computer › Your own server › Set up: `&claim=waiting` (it waits), `found` (the server
+ * answers at the first look), `expired` (the code runs out), `limit` (no place: the backend's refusal); by default the
+ * server answers a few seconds in. Open adds it, Remove takes it off.
  * No price is real: the mock's are placeholders, as the backend's would be (Dodo's products are the truth).
  */
 import type {
@@ -41,7 +48,8 @@ type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
   | 'cloudAccount.team' | 'cloudAccount.invite' | 'cloudAccount.resendInvite' | 'cloudAccount.revokeInvite' | 'cloudAccount.setMemberRole'
-  | 'cloudAccount.removeMember' | 'cloudAccount.renameTeam' | 'cloudAccount.setTeamLogins' | 'cloudAccount.leaveTeam' | 'cloudAccount.acceptInvite' | 'cloudAccount.declineInvite'>;
+  | 'cloudAccount.removeMember' | 'cloudAccount.renameTeam' | 'cloudAccount.setTeamLogins' | 'cloudAccount.leaveTeam' | 'cloudAccount.acceptInvite' | 'cloudAccount.declineInvite'
+  | 'cloudAccount.serverClaim' | 'cloudAccount.serverClaimStatus' | 'cloudAccount.serverClaimConfirm' | 'cloudAccount.serverClaimCancel' | 'cloudAccount.serverRemove' | 'cloudAccount.serverConnection'>;
 
 /** `dropSeat` on a removal: one seat fewer at the renewal, the backend's rule (chat-core `seatDropOffer`) */
 function seatDropSub(team: CloudTeam, dropSeat: boolean): CloudTeam['subscription'] | null {
@@ -214,8 +222,57 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
   const teams = teamsOf(state);
   const invites = state === 'team-invite' && !inviteAnswered ? [{ id: 'inv_for_me', teamId: 'team_acme', teamName: 'Acme', role: 'member' as const, invitedBy: 'priya@acme.com', expiresAt: Date.now() + 12 * DAY }] : [];
   const computers = computersDb();
-  return { ...base, account: { ...base.account!, ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}), ...(computers ? { computers: [...computers.map(mockComputerView), ...(q().get('server') === '1' ? [{ id: 'srv_mock', name: 'Home server', kind: 'server', paired: false }] : [])] } : {}) };
+  const servers = serversDb();
+  const listed = computers || servers ? [...(computers ?? []).map(mockComputerView), ...(servers ?? []).map(mockServerView)] : null;
+  return {
+    ...base, account: { ...base.account!, ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}),
+    ...(listed ? { computers: listed } : {}),
+    ...(servers ? { servers: { slots: serverSlots(), used: servers.length } } : {}),
+  };
 }
+
+/* ---------- the person's own servers ---------- */
+
+export interface MockServer { id: string; name: string; hostName: string; state: 'online' | 'offline' | 'paused'; paired: boolean; specs: { cpu: number; memoryMb: number; diskGb: number; os: string } }
+/** null: the account offers none (servers are off); undefined: not read from the address yet */
+let serverDb: MockServer[] | null | undefined;
+const SERVER_NAMES = ['Hetzner box', 'Home server', 'Office rack', 'Lab box', 'Spare box'];
+const SERVER_HOSTS = ['hetzner-box', 'nas', 'rack-01', 'lab', 'spare'];
+const serverSlots = (): number => { const n = q().get('serverslots'); return n !== null ? Math.max(0, Number(n) || 0) : 2; };
+
+function serversDb(): MockServer[] | null {
+  if (serverDb !== undefined) return serverDb;
+  const n = q().get('servers');
+  if (n === null) return (serverDb = null);
+  const names = (q().get('servernames') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const first = q().get('serverstate');
+  serverDb = Array.from({ length: Math.max(0, Math.min(5, Number(n) || 0)) }, (_, i): MockServer => ({
+    id: `srv_mock_${i + 1}`, name: names[i] ?? SERVER_NAMES[i]!, hostName: SERVER_HOSTS[i]!,
+    state: i === 0 && (first === 'offline' || first === 'paused') ? first : 'online', paired: q().get('serverpaired') !== '0',
+    specs: i === 0 ? { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' } : { cpu: 2, memoryMb: 4096, diskGb: 40, os: 'Debian 12' },
+  }));
+  return serverDb;
+}
+
+/** One of the person's servers as the account lists it (`CloudAccountView.computers`, kind `server`). */
+export function mockServerView(x: MockServer): CloudWorkspaceView {
+  return {
+    id: x.id, name: x.name, kind: 'server', status: x.state === 'paused' ? 'on_hold' : 'active',
+    computer: { state: x.state === 'paused' ? 'on-hold' : x.state === 'online' ? 'running' : 'stopped', noticeSeq: 0 },
+    server: { hostName: x.hostName, specs: x.specs, online: x.state !== 'offline', lastSeenAt: Date.now() - (x.state === 'offline' ? 3 * 3_600_000 : 30_000), version: '2026.1205.1' },
+    paired: x.paired,
+  };
+}
+
+function needServer(id: string): MockServer {
+  const x = serversDb()?.find((s) => s.id === id);
+  if (!x) throw new GatewayError('not_found', 'No such computer.');
+  return x;
+}
+
+/** the claim Set up made: when it began, and whether Not mine or Open ended it */
+let claimAt = 0;
+let claimEnded = false;
 
 /* ---------- more computers of the person's own ---------- */
 
@@ -530,6 +587,8 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock_computer' };
     },
     'cloudAccount.renameComputer': (p) => {
+      const srv = serversDb()?.find((x) => x.id === p.computer);
+      if (srv) { srv.name = p.name; g.later(refresh, 200); const { paired: _p, ...w } = mockServerView(srv); return w; }
       if (!computersDb()) throw new GatewayError('not_found', `computer not found: ${p.computer}`);
       g.later(refresh, 200);
       if (p.computer === view.account?.id) {
@@ -571,7 +630,52 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     'cloudAccount.cancelPlanChange': (p) => {
       if (p.computer) { needComputer(p.computer).scheduled = null; g.later(refresh, 200); return { ok: true as const }; }
       if (p.team) { const t = needAdmin(p.team); put(t, { ...t.team, subscription: { ...t.team.subscription!, scheduledChange: undefined } }); g.later(refresh, 200); return { ok: true as const }; } scheduledTo = null; if (state === 'scheduled') state = 'asleep'; g.later(refresh, 300); return { ok: true as const }; },
+    'cloudAccount.serverClaim': () => {
+      const servers = serversDb();
+      if (!servers) throw new GatewayError('not_found', 'No such route.');
+      if (q().get('claim') === 'limit' || servers.length >= serverSlots()) throw new GatewayError('plan_limit', 'Your plan has no place for another server.');
+      claimAt = Date.now();
+      claimEnded = false;
+      const code = 'K7QM-9TDW-X2PH';
+      return { id: 'clm_mock', code, expiresAt: Date.now() + 10 * 60_000, command: `curl -fsSL https://account.appubot.com/server | sh -s -- ${code}` };
+    },
+    'cloudAccount.serverClaimStatus': () => {
+      const how = q().get('claim');
+      if (claimEnded) return { state: 'done' as const };
+      if (how === 'expired') return { state: 'expired' as const };
+      if (how === 'waiting' || (how !== 'found' && Date.now() - claimAt < 5000)) return { state: 'waiting' as const };
+      return { state: 'found' as const, server: { id: 'srv_mock_new', hostName: 'hetzner-cx32', specs: { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' }, check: '4821' } };
+    },
+    'cloudAccount.serverClaimConfirm': (p) => {
+      const servers = serversDb();
+      if (!servers) throw new GatewayError('not_found', 'No such route.');
+      claimEnded = true;
+      const x: MockServer = { id: `srv_mock_${servers.length + 1}`, name: p.name, hostName: 'hetzner-cx32', state: 'online', paired: false, specs: { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' } };
+      servers.push(x);
+      g.later(refresh, 100);
+      const { paired: _paired, ...w } = mockServerView(x);
+      return w;
+    },
+    'cloudAccount.serverClaimCancel': () => { claimEnded = true; return { ok: true as const }; },
+    'cloudAccount.serverRemove': (p) => {
+      needServer(p.computer);
+      serverDb = serversDb()!.filter((x) => x.id !== p.computer);
+      g.later(refresh, 50);
+      return { ok: true as const };
+    },
+    'cloudAccount.serverConnection': (p) => {
+      const x = needServer(p.computer);
+      return x.paired ? { computer: x.id, room: 'a'.repeat(26), key: 'A'.repeat(43), token: 'mock-server-token', deviceId: `dev_mock_mac_${x.id}`, hostName: x.hostName, role: 'owner' as const, pairedAt: Date.now() - DAY } : null;
+    },
     'cloudAccount.pair': (p) => {
+      // one of the person's servers: by a grant, never refused for room (a paused one is refused by the backend)
+      const srv = p.computer ? serversDb()?.find((x) => x.id === p.computer) : undefined;
+      if (srv) {
+        if (srv.state === 'paused') throw new GatewayError('on_hold', 'This server is paused: your plan has no place for it.');
+        if (srv.state === 'offline') throw new GatewayError('not_ready', 'This server hasn’t been heard from lately.');
+        srv.paired = true; g.later(refresh, 100);
+        return { paired: true as const, deviceId: `dev_mock_mac_${srv.id}` };
+      }
       // `?devices=stuck`: the computer is full and no room could be made, so it refuses (CloudDevicesDialog lists them);
       // `?devices=full`: the backend makes room, the device unused longest goes, and the answer says which
       if (paired.length >= 3 && q().get('devices') === 'stuck') throw new GatewayError('device_limit', 'Your AppuBot computer already has 3 devices paired, the most it allows. Remove one in Settings › Devices, then try again.');
@@ -607,6 +711,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       move('running', 1200); return { ...computer(), state: 'waking' as const };
     },
     'cloudAccount.notices': (p) => {
+      if (p.computer && serversDb()?.some((x) => x.id === p.computer)) return { seq: 0, items: [] };
       const of = p.computer ? 'computer' : p.team ? 'team' : 'cloud';
       const seq = p.computer && p.computer !== 'ws_mock_1' ? 1 : noticesOf(p.computer ? 1 : p.team ? 2 : 4, of);
       return { seq, items: seq > p.after && noticed && mockNeeds() === of ? [{ seq, at: Date.now(), bot: 'Scout', kind: 'needs-you' as const, threadId: 'thr_mock_waiting' }] : [] };

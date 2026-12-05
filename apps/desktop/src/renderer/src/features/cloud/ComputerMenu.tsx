@@ -1,4 +1,4 @@
-import { Cloud, Laptop } from '../../components/ui/icons';
+import { Cloud, Laptop, Server } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { useMacName, useThisMacLabel } from '../../lib/macName';
 import { useCloud } from './cloudAccount';
@@ -22,10 +22,20 @@ export function CloudMark({ team, size, warn }: { team?: string; size: number; w
   );
 }
 
-/** A computer's icon: this Mac's laptop, a cloud for a cloud computer (a team's in its colour), a spinner while it's being set up or switched to. */
+/** One of the person's own servers: a server's lines in the quiet colour, dimmed while it is out of reach, amber while paused. */
+export function ServerMark({ size, warn, offline }: { size: number; warn?: boolean; offline?: boolean }) {
+  return (
+    <span className={cn('flex shrink-0', warn ? 'text-warning' : offline ? 'text-muted opacity-60' : 'text-fg-2')}>
+      <Icon icon={Server} size={size} />
+    </span>
+  );
+}
+
+/** A computer's icon: this Mac's laptop, a cloud for a cloud computer (a team's in its colour), a server's for a server, a spinner while it's being set up or switched to. */
 export function ComputerIcon({ c, size, busy }: { c: ComputerEntry; size: number; busy?: boolean }) {
   if (busy || c.pending) return <Spinner size={size - 2} className="shrink-0 text-muted" />;
   if (c.kind === 'local') return <Icon icon={Laptop} size={size} className="shrink-0" />;
+  if (c.server) return <ServerMark size={size} warn={c.warn} offline={c.server === 'offline'} />;
   return <CloudMark team={c.team ? c.teamName : undefined} size={size} warn={c.warn} />;
 }
 

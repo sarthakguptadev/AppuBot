@@ -17,6 +17,13 @@
  * word, chat-core `computerSlot`: a team's id, or `c:<id>`), paired as the person's own with its connection and
  * notice mark kept under its id. Nothing asks the backend about one while the account lists none.
  *
+ * The person's own servers (`computers` entries of kind `server`, only while servers are switched on): each is reached
+ * through AppuBot Connect's relay, never a public address. This Mac pairs with one by a grant the backend signs
+ * (`/v1/servers/:id/grant`): it opens the server's room, pins the key the grant's answer names and posts the grant to
+ * `/api/pair` inside the channel; the token is kept under `servers[<id>]` (a slot of its own, `s:<id>`: chat-core
+ * `serverSlot`). Claiming one (`serverClaim`…) and removing it go to the backend. Every call about a server is refused
+ * unless the account read lists it.
+ *
  * Nothing needs this service: a phone talks to the backend itself with the same client and pairs as the owner of a
  * cloud computer bought on the web. `APPUBOT_CLOUD_FAKE` (dev) puts an in-process fake
  * backend behind it (`cloudFake.ts`).
@@ -25,11 +32,12 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import {
+  ROOM_ID_RE, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerConnection,
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
-import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
-import { cloudNoticeTitle, cloudOnlyInEffect, computerOfSlot, computerSlot, extraComputers, firstComputerName, repairActive, teamOfSlot, workingClouds, computerDisplayName } from '@appubot/chat-core';
+import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
+import { cloudNoticeTitle, cloudOnlyInEffect, computerOfSlot, computerSlot, extraComputers, firstComputerName, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, workingClouds, computerDisplayName } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
@@ -71,6 +79,10 @@ const PAIR_TIMEOUT_MS = 200_000;
 
 /** this Mac paired to a cloud computer: its device token (sealed when `sealed`) and what the window needs */
 type StoredCloud = Omit<CloudConnection, 'token'> & { token: string; sealed: boolean };
+/** this Mac paired to one of the person's own servers: its room, the key pinned from the grant's answer, the device token (sealed when `sealed`) */
+type StoredServer = Omit<CloudServerConnection, 'token'> & { token: string; sealed: boolean };
+/** how long pairing with a server may take: it is never asleep, but the relay and its channel come first */
+const SERVER_PAIR_TIMEOUT_MS = 60_000;
 
 /** The session file: the token sealed (`secretBox`) or plain where there is no keychain, the pairing, the notice mark. */
 interface StoredAccount {
@@ -81,6 +93,8 @@ interface StoredAccount {
   teams?: Record<string, { cloud?: StoredCloud; noticeSeq?: number }>;
   /** each of the person's computers beyond their first this Mac is paired to, and its notice mark (by the computer's id; absent in files from before them) */
   computers?: Record<string, { cloud?: StoredCloud; noticeSeq?: number }>;
+  /** each of the person's own servers this Mac is paired to, and its notice mark (by the server's id; absent in files from before them) */
+  servers?: Record<string, { server?: StoredServer; noticeSeq?: number }>;
   /** the id this Mac pairs as (made once, so a re-pair replaces the same device) */
   deviceId?: string;
   /** the last cloud notice raised here */
@@ -180,21 +194,63 @@ export class CloudAccountService {
 
   /** what is kept for a target that isn't the person's first computer: a team's by its id, one more computer of theirs by its id */
   private keptOf(team: string): { cloud?: StoredCloud; noticeSeq?: number } | undefined {
+    const server = serverOfSlot(team);
+    if (server) return this.account?.servers?.[server];
     const computer = computerOfSlot(team);
     return computer ? this.account?.computers?.[computer] : this.account?.teams?.[team];
   }
 
   private keep(team: string, change: (was: { cloud?: StoredCloud; noticeSeq?: number }) => { cloud?: StoredCloud; noticeSeq?: number }): void {
     if (!this.account) return;
+    const server = serverOfSlot(team);
+    if (server) {
+      const all = { ...(this.account.servers ?? {}) };
+      const { server: kept, ...rest } = all[server] ?? {};
+      all[server] = { ...change(rest), ...(kept ? { server: kept } : {}) };
+      this.save({ ...this.account, servers: all });
+      return;
+    }
     const computer = computerOfSlot(team);
     const all = { ...((computer ? this.account.computers : this.account.teams) ?? {}) };
     all[computer ?? team] = change({ ...(all[computer ?? team] ?? {}) });
     this.save({ ...this.account, ...(computer ? { computers: all } : { teams: all }) });
   }
 
-  /** the stored pairing of a target: the person's own computer, a team's, or one more of the person's own */
+  /** the stored pairing of a target: the person's own computer, a team's, or one more of the person's own (a server's: `serverPairing`) */
   private cloudOf(team?: string): StoredCloud | undefined {
+    if (serverOfSlot(team)) return undefined;
     return team ? this.keptOf(team)?.cloud : this.account?.cloud;
+  }
+
+  /** this Mac's pairing with one of the person's servers */
+  private serverPairing(id: string): StoredServer | undefined {
+    return this.account?.servers?.[id]?.server;
+  }
+
+  /** remember (or forget, `undefined`) this Mac's pairing with a server */
+  private setServerPairing(id: string, server: StoredServer | undefined): void {
+    if (!this.account) return;
+    const all = { ...(this.account.servers ?? {}) };
+    const { server: _was, ...rest } = all[id] ?? {};
+    all[id] = server ? { ...rest, server } : rest;
+    this.save({ ...this.account, servers: all });
+  }
+
+  /** whether an id is one of the person's servers: listed as one by the account read, or paired with here */
+  isServer(id: string): boolean {
+    return !!this.account?.servers?.[id] || (this.view.computers ?? []).some((c) => c.id === id && c.kind === 'server');
+  }
+
+  /** the one word a call about a computer by its id travels in: a server's slot, else one more computer's of the person's own */
+  slotOf(id: string): string {
+    return this.isServer(id) ? serverSlot(id) : computerSlot(id);
+  }
+
+  /** a server the account read lists (else refused: nothing about a server is asked while servers are off, or after it went) */
+  private listedServer(id: string): CloudWorkspace {
+    const s = ownServers(this.view).find((c) => c.id === id);
+    if (!s) throw notFound('computer', id);
+    return s;
   }
 
   /** remember (or forget, `undefined`) a target's pairing */
@@ -213,10 +269,13 @@ export class CloudAccountService {
    * (`/v1/computers/:id/...`). Such a computer is only ever asked about while the account lists it, so nothing
    * reaches those routes where the backend sells none.
    */
-  private on(team?: string): CloudScope | undefined {
+  private on(team?: string, server = false): CloudScope | undefined {
+    const id = serverOfSlot(team);
+    // a server answers only what it has (its notices, its access log); anything else about one is refused here
+    if (id) { if (!server) throw notFound('computer', id); this.listedServer(id); return { computer: id }; }
     const computer = computerOfSlot(team);
     if (!computer) return team;
-    if (!this.view.computers?.some((c) => c.id === computer)) throw notFound('computer', computer);
+    if (!this.view.computers?.some((c) => c.id === computer && c.kind !== 'server')) throw notFound('computer', computer);
     return { computer };
   }
 
@@ -358,7 +417,7 @@ export class CloudAccountService {
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
     const merged = { ...this.view, ...next };
     const teams = merged.teams?.map((t) => ({ ...t, paired: !!this.cloudOf(t.team.id) }));
-    const computers = merged.computers?.map((c) => ({ ...c, paired: !!this.cloudOf(computerSlot(c.id)) }));
+    const computers = merged.computers?.map((c) => ({ ...c, paired: c.kind === 'server' ? !!this.serverPairing(c.id) : !!this.cloudOf(computerSlot(c.id)) }));
     this.view = { ...merged, ...(teams ? { teams } : {}), ...(computers ? { computers } : {}), signedIn: !!this.account, paired: !!this.account?.cloud, ...(this.signingIn() ? { signingIn: true } : { signingIn: undefined }) };
     const json = JSON.stringify(this.view);
     if (json !== this.lastSent) { this.lastSent = json; this.ctx.bus.emit('cloudAccount.updated', this.view); }
@@ -465,7 +524,7 @@ export class CloudAccountService {
   }
 
   private async doRefresh(): Promise<CloudAccountView> {
-    if (!this.account) return this.publish({ account: undefined, computer: undefined, teams: undefined, computers: undefined, ...(await this.catalogIfStale()) });
+    if (!this.account) return this.publish({ account: undefined, computer: undefined, teams: undefined, computers: undefined, servers: undefined, ...(await this.catalogIfStale()) });
     this.lastTry = Date.now();
     this.counts.reads += 1;
     try {
@@ -473,8 +532,8 @@ export class CloudAccountService {
       const o = await this.api.overview();
       const { account, computer } = o;
       const teams = this.takeTeams(account.teams?.map((t) => t.id) ?? [], o.teams, o.failedTeams ?? []);
-      const computers = this.takeComputers(o.computers);
-      const next: Partial<CloudAccountView> = { account, computer, teams, computers, error: undefined, readAt: Date.now() };
+      const computers = this.takeComputers(o.computers, !!o.servers);
+      const next: Partial<CloudAccountView> = { account, computer, teams, computers, servers: o.servers, error: undefined, readAt: Date.now() };
       Object.assign(next, await this.catalogIfStale());
       if (this.account?.email !== account.email) this.save({ ...this.account, email: account.email });
       this.failures = 0;
@@ -482,6 +541,7 @@ export class CloudAccountService {
       await this.noticesFrom(computer);
       for (const t of teams) if (t.computer) await this.noticesFrom(t.computer, t.team);
       for (const c of extraComputers(out)) if (c.computer) await this.noticesFrom(c.computer, undefined, c);
+      for (const c of ownServers(out)) if (c.computer) await this.noticesFrom(c.computer, undefined, c, true);
       return out;
     } catch (e) {
       // a refused session already signed out (`sessionRefused`), with its own word on why
@@ -522,7 +582,7 @@ export class CloudAccountService {
    * that failed to read comes by its id and name alone and keeps what was read before. Pairings of computers the list
    * no longer has are forgotten; with no list, nothing saved is touched.
    */
-  private takeComputers(read: CloudWorkspace[] | undefined): CloudWorkspaceView[] | undefined {
+  private takeComputers(read: CloudWorkspace[] | undefined, serversOn: boolean): CloudWorkspaceView[] | undefined {
     if (!read) return undefined;
     const before = new Map((this.view.computers ?? []).map((c) => [c.id, c]));
     const stale = Object.keys(this.account?.computers ?? {}).filter((id) => !read.some((c) => c.id === id));
@@ -531,7 +591,15 @@ export class CloudAccountService {
       for (const id of stale) delete computers[id];
       this.save({ ...this.account, computers });
     }
-    return read.map((c) => ({ ...(c.computer ? {} : before.get(c.id)), ...c, paired: !!this.cloudOf(computerSlot(c.id)) }));
+    // a server the list no longer has while servers are on (it was removed): its pairing goes too. With servers
+    // switched off they are only hidden, and come back with the switch: nothing saved is touched then
+    const goneServers = serversOn ? Object.keys(this.account?.servers ?? {}).filter((id) => !read.some((c) => c.id === id && c.kind === 'server')) : [];
+    if (goneServers.length && this.account) {
+      const servers = { ...(this.account.servers ?? {}) };
+      for (const id of goneServers) delete servers[id];
+      this.save({ ...this.account, servers });
+    }
+    return read.map((c) => ({ ...(c.computer ? {} : before.get(c.id)), ...c, paired: c.kind === 'server' ? !!this.serverPairing(c.id) : !!this.cloudOf(computerSlot(c.id)) }));
   }
 
   /* ------------------------------------------------------------ sign-in */
@@ -600,7 +668,7 @@ export class CloudAccountService {
     this.stopPolling();
     this.failures = 0;
     this.expectUntil = 0;
-    this.publish({ account: undefined, computer: undefined, teams: undefined, computers: undefined, readAt: undefined, error });
+    this.publish({ account: undefined, computer: undefined, teams: undefined, computers: undefined, servers: undefined, readAt: undefined, error });
   }
 
   /* ------------------------------------------------------------ the API */
@@ -648,6 +716,7 @@ export class CloudAccountService {
   async renameComputer(id: string, name: string): Promise<CloudWorkspace> {
     this.signedIn();
     const first = id === this.view.account?.id;
+    // a server is renamed by the same route (its name is the person's; its host name stays the machine's)
     if (!this.view.computers || !(first || this.view.computers.some((c) => c.id === id))) throw notFound('computer', id);
     const w = await this.call(() => this.api.renameComputer(id, name));
     const mine = this.view.computer;
@@ -711,8 +780,8 @@ export class CloudAccountService {
     return c;
   }
 
-  notices(after: number, team?: string): Promise<{ seq: number; items: CloudNotice[] }> { return this.call(() => this.api.notices(after, this.on(team))); }
-  accessLog(team?: string): Promise<{ items: { at: number; action: string; actor: 'system' | 'user' | 'support'; reason?: string }[] }> { return this.call(() => this.api.accessLog(this.on(team))); }
+  notices(after: number, team?: string): Promise<{ seq: number; items: CloudNotice[] }> { return this.call(() => this.api.notices(after, this.on(team, true))); }
+  accessLog(team?: string): Promise<{ items: { at: number; action: string; actor: 'system' | 'user' | 'support'; reason?: string }[] }> { return this.call(() => this.api.accessLog(this.on(team, true))); }
 
   /** Fix your computer: the saved copies Reset can go back to (owners; a team's admins). */
   backups(team?: string): Promise<CloudBackupList> { return this.call(() => this.api.backups(this.on(team))); }
@@ -786,6 +855,8 @@ export class CloudAccountService {
    */
   async pair(team?: string): Promise<{ paired: true; deviceId: string; replaced?: CloudPairedDevice[] }> {
     this.signedIn();
+    const server = serverOfSlot(team);
+    if (server) return this.pairServer(server);
     const deviceId = this.pairId();
     // the person's own computer: this Mac as its owner; a team's: the backend decides by the person's role there
     // (the id it pairs as goes along: a cloud computer that is full makes room for a new device, never for one coming back)
@@ -868,11 +939,114 @@ export class CloudAccountService {
   /** How the window reaches the cloud computer's channel (null until paired). Owner only; never in an event. */
   connection(team?: string): CloudConnection | null {
     this.notCloud();
+    // a server has no public address: the window asks `serverConnection` for its room
+    if (serverOfSlot(team)) return null;
     const c = this.cloudOf(team);
     if (!c) return null;
     const token = this.open(c.token, c.sealed);
     if (!token) return null;
     return { publicUrl: c.publicUrl, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(computerOfSlot(team) ? { computer: computerOfSlot(team)! } : team ? { team } : {}) };
+  }
+
+  /* ------------------------------------------------- the person's servers */
+
+  /** servers are offered here: the account read says how many places the person's plans include (absent while servers are off) */
+  private serversOffered(): void {
+    this.signedIn();
+    if (!this.view.servers) throw notFound('server', 'claim');
+  }
+
+  /** A claim code and the line to run on the server. Refused without a paid plan or a free place (the backend's `no_subscription`, `plan_limit`). */
+  serverClaim(): Promise<CloudServerClaim> {
+    this.serversOffered();
+    return this.call(() => this.api.serverClaim());
+  }
+
+  /** whether the server has used the code yet, and what it says it is */
+  serverClaimStatus(id: string): Promise<CloudServerClaimStatus> {
+    this.serversOffered();
+    return this.call(() => this.api.serverClaimStatus(id));
+  }
+
+  /** The found server is the person's: it joins their computers under `name`; the view takes it at once, then reads again. */
+  async serverClaimConfirm(id: string, name: string): Promise<CloudWorkspace> {
+    this.serversOffered();
+    const w = await this.call(() => this.api.serverClaimConfirm(id, name));
+    const list = this.view.computers ?? [];
+    if (w.kind === 'server') this.publish({ computers: list.some((c) => c.id === w.id) ? list.map((c) => (c.id === w.id ? { ...c, ...w } : c)) : [...list, { ...w, paired: !!this.serverPairing(w.id) }] });
+    await this.refresh().catch(() => undefined);
+    return w;
+  }
+
+  /** Not mine, or not now: the code stops working and a server found for it is forgotten. */
+  async serverClaimCancel(id: string): Promise<{ ok: true }> {
+    this.serversOffered();
+    await this.call(() => this.api.serverClaimCancel(id));
+    return { ok: true };
+  }
+
+  /** Take a server off the account: this Mac forgets its pairing at once and the server stops by itself (its files stay on it). */
+  async serverRemove(id: string): Promise<{ ok: true }> {
+    this.signedIn();
+    this.listedServer(id);
+    await this.call(() => this.api.serverRemove(id));
+    if (this.account?.servers?.[id]) {
+      const servers = { ...this.account.servers };
+      delete servers[id];
+      this.save({ ...this.account, servers });
+    }
+    this.publish({ computers: (this.view.computers ?? []).filter((c) => c.id !== id), ...(this.view.servers ? { servers: { ...this.view.servers, used: Math.max(0, this.view.servers.used - 1) } } : {}) });
+    void this.refresh().catch(() => undefined);
+    return { ok: true };
+  }
+
+  /** How the window reaches a server's channel: its room, the pinned key and this Mac's device token (null until paired). Never in an event. */
+  serverConnection(id: string): CloudServerConnection | null {
+    this.notCloud();
+    this.listedServer(id);
+    const c = this.serverPairing(id);
+    if (!c) return null;
+    const token = this.open(c.token, c.sealed);
+    if (!token) return null;
+    return { computer: id, room: c.room, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt };
+  }
+
+  /**
+   * Pair this Mac with one of the person's servers: a grant from the backend for this Mac's id (`/v1/servers/:id/grant`,
+   * refused while the server is paused or out of reach), then the server's room on AppuBot Connect's relay with the key
+   * the grant's answer names pinned, and `POST /api/pair` with `{ grant, device }` inside the channel. The server checks
+   * the grant itself and issues the device token, kept here under `servers[<id>]`.
+   */
+  private async pairServer(id: string): Promise<{ paired: true; deviceId: string }> {
+    const listed = this.listedServer(id);
+    const deviceId = this.pairId();
+    const g = await this.call(() => this.api.serverGrant(id, this.device(), deviceId, 'owner'));
+    const key = fromBase64Url(g.key);
+    if (!key || key.length !== 32 || !ROOM_ID_RE.test(g.room)) throw new RpcError('cloud_error', t('main.cloudAccount.badKey'));
+    const relayUrl = this.ctx.deps.connect?.relayUrl ?? process.env.APPUBOT_CONNECT_URL;
+    const session = relaySession({ connectId: g.room, macKey: key, WebSocketImpl: ws, idleMs: 1000, requestTimeoutMs: SERVER_PAIR_TIMEOUT_MS, ...(relayUrl ? { relayUrl } : {}), log: (...a) => this.ctx.log.debug('server pair', a.map(String).join(' ')) });
+    const name = listed.name || g.hostName;
+    let res: PairResponse;
+    try {
+      const r = await relayFetch(session)(`connect://${g.room}/api/pair`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ grant: g.grant, device: { id: deviceId, name: this.device().name, platform: 'desktop', appVersion: this.ctx.deps.version } }),
+      });
+      const body = (await res_json(r)) as PairResponse | { error?: string };
+      if (!r.ok || !('token' in body)) throw new RpcError('pair_failed', ('error' in body && body.error) || t('main.cloudAccount.yoursAnswered', { status: r.status }));
+      res = body;
+    } catch (e) {
+      if (e instanceof RpcError) throw e;
+      throw new RpcError('cloud_unreachable', t('main.cloudAccount.yoursUnreachable', { error: errMsg(e) }));
+    } finally {
+      session.close();
+    }
+    const sealed = this.seal(res.token);
+    if (this.account) this.save({ ...this.account, deviceId });
+    this.setServerPairing(id, { computer: id, room: g.room, key: g.key, token: sealed.value, sealed: sealed.sealed, deviceId: res.deviceId, hostName: res.hostName || g.hostName, role: res.role === 'owner' ? 'owner' : 'full', pairedAt: Date.now() });
+    this.ctx.log.info(`cloud: paired with the server ${name} as ${res.role}`);
+    this.publish({});
+    return { paired: true, deviceId: res.deviceId };
   }
 
   /* ----------------------------------------------------- notices, polling */
@@ -916,7 +1090,7 @@ export class CloudAccountService {
 
   /** a computer whose notices this Mac raises while hidden: the person's own, or a team's (or one more of theirs) this Mac is paired to */
   private hearsNotices(): boolean {
-    return !!this.view.computer?.computer || !!this.account?.cloud || [...Object.values(this.account?.teams ?? {}), ...Object.values(this.account?.computers ?? {})].some((t) => !!t.cloud);
+    return !!this.view.computer?.computer || !!this.account?.cloud || [...Object.values(this.account?.teams ?? {}), ...Object.values(this.account?.computers ?? {})].some((t) => !!t.cloud) || Object.values(this.account?.servers ?? {}).some((x) => !!x.server);
   }
 
   private windowHidden(): boolean {
@@ -963,19 +1137,19 @@ export class CloudAccountService {
     this.keep(team, (was) => ({ ...was, noticeSeq: seq }));
   }
 
-  /** `extra`: one more computer of the person's own (its id and name), where it is neither their first nor a team's */
-  private async noticesFrom(computer: CloudComputer, team?: CloudTeam, extra?: Pick<CloudWorkspace, 'id' | 'name'>): Promise<void> {
+  /** `extra`: one more computer of the person's own (its id and name), where it is neither their first nor a team's; `server`: that one is a server */
+  private async noticesFrom(computer: CloudComputer, team?: CloudTeam, extra?: Pick<CloudWorkspace, 'id' | 'name'>, server = false): Promise<void> {
     if (!this.account) return;
-    const id = team?.id ?? (extra ? computerSlot(extra.id) : undefined);
-    // a team's notices, and those of one more computer of the person's own, only once this Mac is paired to it (the person uses it from here)
-    if (id && !this.cloudOf(id)) return;
+    const id = team?.id ?? (extra ? (server ? serverSlot(extra.id) : computerSlot(extra.id)) : undefined);
+    // a team's notices, and those of one more computer of the person's own or a server, only once this Mac is paired to it (the person uses it from here)
+    if (id && !(server && extra ? this.serverPairing(extra.id) : this.cloudOf(id))) return;
     const last = this.noticeMark(id);
     // a counter that went backwards is a replaced computer: start from its new count
     if (computer.noticeSeq < last) this.setNoticeMark(id, 0);
     const from = this.noticeMark(id);
     if (computer.noticeSeq <= from) return;
     let r: { seq: number; items: CloudNotice[] };
-    try { r = await this.api.notices(from, this.on(id)); } catch (e) { this.ctx.log.debug('cloud: reading notices failed', errMsg(e)); return; }
+    try { r = await this.api.notices(from, this.on(id, true)); } catch (e) { this.ctx.log.debug('cloud: reading notices failed', errMsg(e)); return; }
     const hidden = this.ctx.deps.windowHidden?.() ?? !this.ctx.deps.isAppFocused?.();
     let seq = from;
     for (const n of r.items) {
@@ -987,7 +1161,7 @@ export class CloudAccountService {
       const where = extra ? extra.name : team ? computerDisplayName({ team: team.name }) : firstComputerName(this.view);
       const title = id ? `${cloudNoticeTitle(n.kind, n.bot)} · ${where}` : cloudNoticeTitle(n.kind, n.bot);
       // a click opens that computer, then the chat the notice is about
-      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', computer: id ? `cloud:${id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
+      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', computer: server && extra ? `server:${extra.id}` : id ? `cloud:${id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
     }
     if (r.seq > seq) seq = r.seq;
     if (this.account && seq !== from) this.setNoticeMark(id, seq);

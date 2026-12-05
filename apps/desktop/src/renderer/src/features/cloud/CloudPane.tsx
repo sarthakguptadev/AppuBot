@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CloudRepairKind } from '@appubot/protocol';
-import { fixOffer, fixText, repairOptions, unreachableFixes } from '@appubot/chat-core';
-import { Cloud, Laptop, RefreshCw, RotateCw, Settings, Wrench } from '../../components/ui/icons';
+import { fixOffer, fixText, repairOptions, serverOfSlot, unreachableFixes } from '@appubot/chat-core';
+import { Cloud, Laptop, RefreshCw, RotateCw, Server, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { machineParams, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
@@ -23,6 +23,8 @@ export function CloudPane() {
   // a team's computer reads as its own view (its plan and state), the person's own as the account's
   const teamView = link.team ? account?.teams?.find((t) => t.team.id === link.team) : undefined;
   const view = viewOfSlot(account, link.team);
+  // one of the person's servers: no plan or hosted computer's words, its own icon
+  const server = !!serverOfSlot(link.team);
   const phase = cloudPhase(view);
   const refused = link.conn === 'unauthorized' || link.conn === 'incompatible';
   const late = useHeldFor(!link.ready);
@@ -39,7 +41,7 @@ export function CloudPane() {
       <div className="drag h-16 shrink-0" />
       <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 pb-20 text-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2">
-          <Icon icon={Cloud} size={22} />
+          <Icon icon={server ? Server : Cloud} size={22} />
         </span>
         <div className="flex max-w-[420px] flex-col gap-1.5">
           <h2 className="text-[18px] leading-tight font-semibold tracking-[-0.01em] text-fg">
@@ -47,7 +49,7 @@ export function CloudPane() {
           </h2>
           <p className="text-copy leading-relaxed text-muted">
             {failed
-              ? link.error ?? words.line ?? t('cloud.pane.noAnswer')
+              ? link.error ?? (server ? t('cloud.pane.noAnswer') : words.line ?? t('cloud.pane.noAnswer'))
               : t('cloud.pane.pickUp')}
           </p>
         </div>

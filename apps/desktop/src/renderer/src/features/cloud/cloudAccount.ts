@@ -5,7 +5,7 @@
  * delete). The browser does the paying and signing in; the app only opens the links the Mac's core hands it.
  */
 import { create } from 'zustand';
-import type { CloudAccountView, CloudBackupList, CloudConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
+import type { CloudAccountView, CloudBackupList, CloudConnection, CloudServerClaim, CloudServerClaimStatus, CloudServerConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, CloudWorkspace, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
@@ -14,7 +14,7 @@ import { madeRoomNotice } from './devicesFull';
 import { t } from '../../lib/i18n';
 import { teamComputerLong, yourComputerCap } from './names';
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
-import { computerOfSlot, heldComputers, slotTarget, teamOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, heldComputers, serverOfSlot, slotTarget, teamOfSlot } from '@appubot/chat-core';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
 
@@ -27,7 +27,10 @@ export function cloudCall<K extends CloudMethod>(method: K, params: MethodParams
  * What the window needs to open the cloud computer's end-to-end channel as this Mac's owner device (its public
  * address, its pinned key, the device token the Mac's pairing got); null while this Mac isn't paired with it.
  */
-export function cloudConnection(team?: string): Promise<CloudConnection | null> {
+export function cloudConnection(team?: string): Promise<CloudConnection | CloudServerConnection | null> {
+  // one of the person's servers has no public address: its room on AppuBot Connect instead
+  const server = serverOfSlot(team);
+  if (server) return cloudCall('cloudAccount.serverConnection', { computer: server });
   return cloudCall('cloudAccount.connection', target(team));
 }
 
@@ -233,7 +236,8 @@ export async function pairCloud(team?: string): Promise<boolean | 'full'> {
   try {
     replaced = (await cloudCall('cloudAccount.pair', target(team), { timeoutMs: 200_000 })).replaced ?? [];
   } catch (e) {
-    if (e instanceof GatewayError && e.code === 'device_limit') {
+    // a server makes room for this Mac itself: it never answers device_limit
+    if (e instanceof GatewayError && e.code === 'device_limit' && !serverOfSlot(team)) {
       const teamName = teamOfSlot(team) ? useCloud.getState().view?.teams?.find((t) => t.team.id === team)?.team.name : undefined;
       ui.openModal({ kind: 'cloud-devices', message: errorMessage(e), ...(team ? { team } : {}), ...(teamName ? { teamName } : {}) });
       return 'full';
@@ -359,3 +363,39 @@ export const fixStart: { kind?: CloudRepairKind } = {};
 
 /** Where the paywall opens (Personal or Work, the interval, the team's size); the dev mock sets it from the URL. */
 export const paywallStart: { kind?: 'personal' | 'work'; members?: number; interval?: CloudInterval } = {};
+
+/* ---------- the person's own servers ---------- */
+
+/** an answer, or what went wrong in the backend's own words (the dialog shows it in one line) */
+export type Answer<T> = { ok: T } | { error: string; code?: string };
+async function answer<T>(key: string, fn: () => Promise<T>): Promise<Answer<T>> {
+  setBusy(key, true);
+  try { return { ok: await fn() }; } catch (e) { return { error: errorMessage(e), ...(e instanceof GatewayError ? { code: e.code } : {}) }; } finally { setBusy(key, false); }
+}
+
+/** A claim code and the line to run on the server (refused without a place). */
+export function claimServer(): Promise<Answer<CloudServerClaim>> {
+  return answer('serverClaim', () => cloudCall('cloudAccount.serverClaim', {}));
+}
+
+/** Whether the server has used the code yet (asked every 2 s while the dialog waits; a failed ask is tried again by the next). */
+export function serverClaimStatus(id: string): Promise<CloudServerClaimStatus | null> {
+  return cloudCall('cloudAccount.serverClaimStatus', { id }).catch(() => null);
+}
+
+/** Open: the found server is the person's, under `name`. */
+export function confirmServer(id: string, name: string): Promise<Answer<CloudWorkspace>> {
+  return answer('serverConfirm', () => cloudCall('cloudAccount.serverClaimConfirm', { id, name }));
+}
+
+/** Not mine, or the dialog closed while it waited: the code stops working. */
+export async function cancelServerClaim(id: string): Promise<void> {
+  await cloudCall('cloudAccount.serverClaimCancel', { id }).catch(() => undefined);
+}
+
+/** Take a server off the account; the view follows. */
+export async function removeServer(id: string): Promise<boolean> {
+  const r = await act(busyKey('serverRemove', id), t('cloud.devices.removeFailed'), () => cloudCall('cloudAccount.serverRemove', { computer: id }));
+  if (r) await loadCloud();
+  return !!r;
+}

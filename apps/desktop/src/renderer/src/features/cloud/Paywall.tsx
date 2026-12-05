@@ -46,7 +46,7 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}`;
 
-export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel, code }: {
+export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel, code, extra }: {
   view: CloudAccountView;
   choice: PlanChoice;
   /** `row`: one row at every width, shrinking (first-run setup); `site`: laid out as the site's /pricing lays them out, the whole row
@@ -69,6 +69,8 @@ export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut
   freeLabel?: string;
   /** a checkout's discount code, kept by the caller and sent with the next pick */
   code?: { value: string; onChange: (code: string) => void };
+  /** one more card after the plans' (Add a computer's Your own server: `OfferCell`) */
+  extra?: ReactNode;
 }) {
   const t = useT();
   // a first plan starts with the trial: a signed-in person's own (none once they've had a plan), else the catalog's; its days cost what the catalog says ("$1")
@@ -111,7 +113,7 @@ export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut
       </div>
 
       <div className="pw-grid">
-        <div className="pw-cols" data-cols={v.columns >= 4 ? 4 : v.columns}>
+        <div className="pw-cols" data-cols={Math.min(4, v.columns + (extra ? 1 : 0))}>
           {v.free ? <FreeCell onPick={onFree} label={freeLabel} /> : null}
           {v.cells.map((c) => (
             <Cell
@@ -140,6 +142,7 @@ export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut
             />
           ))}
           {v.custom ? <CustomCell /> : null}
+          {extra}
         </div>
       </div>
 
@@ -258,6 +261,28 @@ function Cell({ name, badge, highlight, off, price, cta, stat, after, groups }: 
         </div>
       ))}
     </article>
+  );
+}
+
+/** A card beside the plans for something they include (Your own server): its name, one word where a price goes, its button. */
+export function OfferCell({ name, price, button, onClick, loading }: { name: string; price: string; button: string; onClick: () => void; loading?: boolean }) {
+  return (
+    <Cell
+      name={name}
+      price={<Price price={price} sub="" />}
+      cta={<button type="button" className="pw-btn" disabled={loading} aria-busy={loading || undefined} onClick={onClick}>{button}</button>}
+      groups={[]}
+    />
+  );
+}
+
+/** Cards in the plan cards' grid on their own (Add a computer when only a server can be added). */
+export function OfferCards({ children }: { children: ReactNode }) {
+  return (
+    <div className="pw">
+      <style>{STYLE}</style>
+      <div className="pw-grid"><div className="pw-cols max-w-[320px]" data-cols={1}>{children}</div></div>
+    </div>
   );
 }
 

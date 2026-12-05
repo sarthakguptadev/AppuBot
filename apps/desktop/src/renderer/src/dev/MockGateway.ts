@@ -219,6 +219,11 @@ export class MockGateway implements GatewayLike {
     if (new URLSearchParams(location.search).get('on') === 'team') this.later(() => void switchComputer('cloud', 'team_acme'), 300);
     // `&on=computer`: the first of the person's computers beyond their first on screen (`&computers=<n>`)
     // (once the launch's own switch to the first cloud computer is over: a switch asked for meanwhile is dropped)
+    // `&on=server`: the first of the person's servers on screen (`&servers=<n>`)
+    if (new URLSearchParams(location.search).get('on') === 'server') {
+      const go = (): void => { if (useCloudLink.getState().switching) this.later(go, 200); else void switchComputer('cloud', 's:srv_mock_1'); };
+      this.later(go, 1500);
+    }
     if (new URLSearchParams(location.search).get('on') === 'computer') {
       const go = (): void => { if (useCloudLink.getState().switching) this.later(go, 200); else void switchComputer('cloud', 'c:ws_mock_1'); };
       this.later(go, 1500);

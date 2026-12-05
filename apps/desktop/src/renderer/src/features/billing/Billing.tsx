@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CloudAccountView, CloudInterval, CloudPlanChangePreview, CloudPlanId, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
-import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, cloudText, computerSlot, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName, trialPriceOf } from '@appubot/chat-core';
-import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Plus, Users, X } from '../../components/ui/icons';
+import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, cloudText, computerSlot, ownServers, serverPlaces, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName, trialPriceOf } from '@appubot/chat-core';
+import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Plus, Trash2, Users, X } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../components/ui';
 import { useNow } from '../../lib/hooks';
 import { machineParams, t, useT } from '../../lib/i18n';
@@ -12,7 +12,8 @@ import { CloudSignIn } from '../cloud/CloudSignIn';
 import { addComputer } from '../cloud/computers';
 import { InviteCard, SeatsDialog } from '../cloud/CloudTeams';
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../cloud/Paywall';
-import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../cloud/PlanParts';
+import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, ServerTile, TeamTile, type Fact } from '../cloud/PlanParts';
+import { RemoveServerDialog } from '../cloud/RemoveServer';
 import {
   cloudPhase, computerAsView, creditFact, extraComputers, hasPersonalPlan, mayAddComputer, ownComputerName, perText, phaseWords, planCard, planMove, planMoveLabel, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard,
@@ -354,6 +355,7 @@ export function BillingView() {
   const [code, setCode] = useState('');
   const [showPlans, setShowPlans] = useState(false);
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
+  const [removingServer, setRemovingServer] = useState<{ id: string; name: string } | null>(null);
   useCloudRefresh();
   // opened at a place (the plan cards from the rail's +, Your plan from search): there once it has drawn
   const landed = useRef(false);
@@ -430,6 +432,34 @@ export function BillingView() {
     </Section>
   );
 
+  // the person's own servers, where the account offers them: the places their plans include, each server in one
+  const places = serverPlaces(view);
+  const servers = ownServers(view);
+  const serversGroup = places.show ? (
+    <Section
+      title={t('shared.server.servers')}
+      action={<span className="text-ui text-muted tabular-nums">{t('shared.server.places', { used: places.used, slots: places.slots })}</span>}
+    >
+      {servers.length ? (
+        <SettingsCard>
+          {servers.map((x) => (
+            <LinkRow
+              key={x.id}
+              lead={<ServerTile size={32} />}
+              title={x.name}
+              action={(
+                <>
+                  <span className="text-ui text-muted">{t('shared.server.included')}</span>
+                  <MoreMenu items={[{ label: t('prefs.providers.remove'), icon: Trash2, danger: true, onSelect: () => setRemovingServer({ id: x.id, name: x.name }) }]} label={t('billing.moreFor', { name: x.name })} />
+                </>
+              )}
+            />
+          ))}
+        </SettingsCard>
+      ) : null}
+    </Section>
+  ) : null;
+
   const plansGroup = plansOpen ? (
     <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={freeFirst ? undefined : personal ? t('billing.startAgain') : t('billing.getComputer')}>
       {view.catalog ? (
@@ -464,6 +494,8 @@ export function BillingView() {
       ) : null}
 
       {freeFirst ? planGroup : plansGroup}
+
+      {serversGroup}
 
       {live || managed.length ? (
         <Section title={t('billing.payments')}>
@@ -512,6 +544,7 @@ export function BillingView() {
         </Section>
       ) : null}
 
+      <RemoveServerDialog server={removingServer} onClose={() => setRemovingServer(null)} />
       {seatsTeam?.team.plan ? <SeatsDialog view={view} t={seatsTeam} open={!!seatsFor} onClose={() => setSeatsFor(null)} /> : null}
       <Dialog
         open={!!pending}

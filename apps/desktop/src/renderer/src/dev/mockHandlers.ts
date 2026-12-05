@@ -165,13 +165,6 @@ export function createHandlers(g: MockGateway): Handlers {
     // the mock has no gateway to frame a kept page from: its cloud pages show their "can't be shown" line
     'cloudAccount.pageGet': () => null,
     'cloudAccount.pageSet': () => { throw new Error('Pages aren’t kept in the mock.'); },
-    // a person's own servers: in the protocol, not in the app (or the mock) yet
-    'cloudAccount.serverClaim': () => { throw new Error('The mock has no servers.'); },
-    'cloudAccount.serverClaimStatus': () => { throw new Error('The mock has no servers.'); },
-    'cloudAccount.serverClaimConfirm': () => { throw new Error('The mock has no servers.'); },
-    'cloudAccount.serverClaimCancel': () => { throw new Error('The mock has no servers.'); },
-    'cloudAccount.serverRemove': () => { throw new Error('The mock has no servers.'); },
-    'cloudAccount.serverConnection': () => { throw new Error('The mock has no servers.'); },
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

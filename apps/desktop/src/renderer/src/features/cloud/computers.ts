@@ -1,5 +1,5 @@
 import type { CloudAccountView } from '@appubot/protocol';
-import { computerNameSteps, computerOfSlot, computerSlot } from '@appubot/chat-core';
+import { computerNameSteps, computerOfSlot, computerSlot, ownServers, serverPlaces, serverSlot, serverState, type ServerState } from '@appubot/chat-core';
 import { ui } from '../../lib/store';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart } from './cloudAccount';
@@ -11,7 +11,9 @@ import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPl
  * account lists them: `team` is its slot, `c:<id>`, and its key `cloud:c:<id>`), a team's shared one. `warn`: on hold
  * or suspended (its cloud turns amber); `pending`: the person's own, still being set up (listed, can't be picked).
  * `short`: its name where there is little room (the sidebar's top strip): "This Mac", "Cloud", a team's bare name.
- * `needs`: off screen with a bot waiting for the person there (features/cloud/attention.ts).
+ * `needs`: off screen with a bot waiting for the person there (features/cloud/attention.ts). `server`: one of the
+ * person's own servers (where the account lists them: `team` is its slot, `s:<id>`, its key `server:<id>`), with its
+ * state: paused it turns amber as a cloud computer on hold does, offline its icon dims.
  */
 export interface ComputerEntry {
   key: string;
@@ -24,6 +26,7 @@ export interface ComputerEntry {
   warn: boolean;
   pending: boolean;
   needs: boolean;
+  server?: ServerState;
 }
 
 export interface ComputerList {
@@ -82,12 +85,21 @@ export function computerList({ view, supported, computer, team, macName, macShor
     ...(own ? [cloudEntry(own)] : []),
     ...(ownPending ? [{ key: 'cloud', kind: 'cloud' as const, name: ownName, short: cloudShortName(ownName), current: false, warn: false, pending: true, needs: false }] : []),
     ...extras,
+    // the person's own servers, after their cloud computers and before the teams'
+    ...(supported ? ownServers(view) : []).map((x): ComputerEntry => {
+      const slot = serverSlot(x.id);
+      const key = `server:${x.id}`;
+      const current = onCloud && team === slot;
+      const state = serverState(x);
+      return { key, kind: 'cloud', team: slot, teamName: x.name, name: x.name, short: x.name, current, warn: state === 'paused', pending: false, needs: waits(key, current), server: state };
+    }),
     ...targets.filter((t) => !!t.team && !extra(t)).map(cloudEntry),
   ];
   return {
     computers,
     canAdd: supported !== false && !own && !ownPending && !hasPersonalPlan(view),
-    canAddMore: !!supported && mayAddComputer(view, addRefusedAt),
+    // Add a computer: one more cloud computer may be added, or (where servers are offered) a server, for someone with a plan of their own
+    canAddMore: !!supported && (mayAddComputer(view, addRefusedAt) || (serverPlaces(view).show && hasPersonalPlan(view))),
   };
 }
 

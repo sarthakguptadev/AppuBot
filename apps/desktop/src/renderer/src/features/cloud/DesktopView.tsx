@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { cloudText, controlNote, controlPill, computerDisplayName, computerOfSlot } from '@appubot/chat-core';
+import { cloudText, controlNote, controlPill, computerDisplayName, computerOfSlot, serverOfSlot } from '@appubot/chat-core';
 import { ownComputerName } from './cloudView';
 import { RotateCw } from '../../components/ui/icons';
 import { Button, Spinner } from '../../components/ui';
@@ -39,6 +39,8 @@ export { useCloudDesktop } from './screenSession';
  * browser takes your keys straight away; `from`: the preview it grows out of
  */
 export function openCloudDesktop(team?: string, o: { screen?: string; teach?: boolean; signIn?: string; from?: DOMRect } = {}): void {
+  // one of the person's servers has no screen port to open
+  if (serverOfSlot(team)) return;
   useCloudDesktop.setState({ open: true, team, screen: o.screen, teach: !!o.teach, signIn: o.signIn, from: o.from });
 }
 export function closeCloudDesktop(): void { useCloudDesktop.setState({ open: false, screen: undefined, teach: false, signIn: undefined }); }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { TeachSession } from '@appubot/protocol';
+import { serverOfSlot } from '@appubot/chat-core';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2, X } from '../../components/ui/icons';
 import { Button, Icon, Spinner } from '../../components/ui';
@@ -44,7 +45,7 @@ function Recording({ t }: { t: TeachSession }) {
         <span className="shrink-0 text-muted">· {tn('skills.teach.steps', t.stepCount)}</span>
         <span className="shrink-0 font-mono text-note text-muted tabular-nums">· {clock(now - t.startedAt)}</span>
       </div>
-      {activeComputer() === 'cloud' && !useCloudDesktop.getState().open ? <Button size="sm" variant="secondary" onClick={() => openCloudDesktop(useCloudLink.getState().team, { teach: true })}>{tr('skills.teach.showScreen')}</Button> : null}
+      {activeComputer() === 'cloud' && !serverOfSlot(useCloudLink.getState().team) && !useCloudDesktop.getState().open ? <Button size="sm" variant="secondary" onClick={() => openCloudDesktop(useCloudLink.getState().team, { teach: true })}>{tr('skills.teach.showScreen')}</Button> : null}
       <Button size="sm" variant="ghost" loading={busy === 'cancel'} disabled={busy !== null} onClick={() => void stop(true)}>{tr('common.cancel')}</Button>
       <Button size="sm" variant="primary" loading={busy === 'stop'} disabled={busy !== null} onClick={() => void stop(false)}>{tr('skills.teach.stopLearn')}</Button>
     </>

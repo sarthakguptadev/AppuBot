@@ -19,7 +19,7 @@
  * the device token on it.
  */
 import { create } from 'zustand';
-import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
+import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, relaySession, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
 import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
@@ -27,12 +27,12 @@ import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
 import { getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
-import type { CloudConnection } from '@appubot/protocol';
+import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
-import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, savedCloudComputer, slotTarget, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
+import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
 import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
@@ -73,12 +73,17 @@ function expectsCloudAtLaunch(): boolean {
 
 export const useCloudLink = create<CloudLink>()(() => ({ computer: 'local', conn: 'idle', ready: false, switching: false, cached: false, placing: expectsCloudAtLaunch() }));
 
-/** what each computer had open, so switching back lands where you were (keyed `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`) */
+/** what each computer had open, so switching back lands where you were (keyed `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`, `server:<id>`) */
 type Place = Pick<AppState, 'selectedBotId' | 'threadPick'>;
 const places: Partial<Record<string, Place>> = {};
-const placeKey = (id: ComputerId, team?: string): string => (id === 'local' ? 'local' : team ? `cloud:${team}` : 'cloud');
+/** a computer's key: one of the person's servers (slot `s:<id>`) is `server:<id>`, so nothing kept for a cloud computer changes meaning */
+export const placeKey = (id: ComputerId, team?: string): string => {
+  if (id === 'local') return 'local';
+  const server = serverOfSlot(team);
+  return server ? `server:${server}` : team ? `cloud:${team}` : 'cloud';
+};
 
-/** The computer on screen, by the key the rail lists it under: `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`. */
+/** The computer on screen, by the key the rail lists it under: `local`, `cloud`, `cloud:<team>`, `cloud:c:<id>`, `server:<id>`. */
 export function screenComputerKey(): string {
   const l = useCloudLink.getState();
   return placeKey(l.computer, l.team);
@@ -127,11 +132,13 @@ function dropBlobs(): void {
 
 /* ---------- the client ---------- */
 
-let made: { info: CloudConnection; client: GatewayLike; offs: (() => void)[]; fetch: typeof fetch | null } | null = null;
+/** how the window reaches the computer: a cloud computer's public address, or a server's room on AppuBot Connect */
+export type ClientInfo = (CloudConnection | CloudServerConnection) & { team?: string };
+let made: { info: ClientInfo; client: GatewayLike; offs: (() => void)[]; fetch: typeof fetch | null } | null = null;
 let cipherSet = false;
 /** the dev mock's stand-in for the cloud computer (VITE_APPUBOT_MOCK) */
-let factory: ((info: CloudConnection) => GatewayLike) | null = null;
-export function setCloudClientFactory(fn: ((info: CloudConnection) => GatewayLike) | null): void { factory = fn; }
+let factory: ((info: ClientInfo) => GatewayLike) | null = null;
+export function setCloudClientFactory(fn: ((info: ClientInfo) => GatewayLike) | null): void { factory = fn; }
 
 /** each real cloud client's fetch through its channel (the dev mock has none) */
 const fetches = new WeakMap<GatewayLike, typeof fetch>();
@@ -150,8 +157,13 @@ export function blobPieces(blob: Blob): BodySource {
   };
 }
 
-/** The cloud's GatewayLike: GatewayClient over the channel, with files and uploads through it too. */
-function makeClient(info: CloudConnection): GatewayLike {
+/**
+ * The cloud's GatewayLike: GatewayClient over the channel, with files and uploads through it too. A cloud computer's
+ * channel runs straight to its public port (a sleeping one is woken by it, so its first answer may take minutes); a
+ * server's runs through AppuBot Connect's relay to its room (`connect://<room>`), never asleep, so the ordinary
+ * timeouts apply.
+ */
+export function makeClient(info: ClientInfo): GatewayLike {
   if (!cipherSet) {
     // AES-GCM through WebCrypto (native speed); the renderer has no node:crypto
     const c = webCryptoChannelCipher();
@@ -160,19 +172,29 @@ function makeClient(info: CloudConnection): GatewayLike {
   }
   const macKey = fromBase64Url(info.key);
   if (!macKey || macKey.length !== 32) throw new Error(t('cloud.view.keyMissing'));
-  const url = cloudDirectUrl(info.publicUrl);
-  const session = (): RelaySession => directSession({ url, macKey, cloud: true });
+  const device = { id: info.deviceId, name: macName(), platform: 'desktop' as const, appVersion: native().version };
+  const log = (...args: unknown[]) => console.warn('[cloud]', ...args);
+  let session: () => RelaySession;
+  let client: GatewayClient;
+  if ('room' in info) {
+    const room = info.room;
+    session = () => relaySession({ connectId: room, macKey });
+    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
+  } else {
+    const url = cloudDirectUrl(info.publicUrl);
+    session = () => directSession({ url, macKey, cloud: true });
+    client = new GatewayClient({
+      baseUrl: info.publicUrl,
+      token: info.token,
+      device,
+      // a sleeping computer is woken by the connection itself: its first answer may take minutes
+      connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000,
+      callTimeoutMs: 60_000,
+      openSocket: (u) => session().openSocket(pathOfUrl(u)),
+      log,
+    });
+  }
   const fetchImpl = relayFetch(session);
-  const client = new GatewayClient({
-    baseUrl: info.publicUrl,
-    token: info.token,
-    device: { id: info.deviceId, name: macName(), platform: 'desktop', appVersion: native().version },
-    // a sleeping computer is woken by the connection itself: its first answer may take minutes
-    connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000,
-    callTimeoutMs: 60_000,
-    openSocket: (u) => session().openSocket(pathOfUrl(u)),
-    log: (...args: unknown[]) => console.warn('[cloud]', ...args),
-  });
   fetches.set(client, fetchImpl);
   return Object.assign(client, {
     fileUrl: (file: Pick<FileAttachment, 'url'> | string): string => {
@@ -188,7 +210,7 @@ function makeClient(info: CloudConnection): GatewayLike {
 /** this Mac is paired with that cloud computer already (the person's own, one more of theirs, or a team's) */
 function pairedWith(team?: string): boolean {
   const v = useCloud.getState().view;
-  const extra = computerOfSlot(team);
+  const extra = computerOfSlot(team) ?? serverOfSlot(team);
   if (extra) return !!v?.computers?.find((c) => c.id === extra)?.paired;
   return team ? !!v?.teams?.find((t) => t.team.id === team)?.paired : !!v?.paired;
 }
@@ -420,12 +442,16 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view']): void {
     signedIn: view.signedIn, read: !!view.readAt && !view.error,
     accountStatus: view.account?.status ?? null, ownState: view.computer?.state ?? null,
     teams: view.teams ? view.teams.map((t) => ({ id: t.team.id, state: t.computer?.state ?? null })) : null,
-    computers: view.computers ? view.computers.map((c) => ({ id: c.id, state: c.computer?.state ?? null })) : null,
+    computers: view.computers ? view.computers.filter((c) => c.kind !== 'server').map((c) => ({ id: c.id, state: c.computer?.state ?? null })) : null,
+    servers: view.servers && view.computers ? ownServers(view).map((c) => c.id) : null,
   }, keys);
   for (const key of gone) { copies.delete(key); dropSendsFor(key); }
   // one more computer of the person's own that the account no longer lists (its plan ended and it was deleted): off the screen
   const extra = computerOfSlot(made?.info.team);
   if (extra && view.signedIn && view.readAt && !view.error && view.computers && !view.computers.some((c) => c.id === extra)) forgetTeamCloud(made!.info.team!);
+  // a server the account no longer lists while servers are on (it was removed): off the screen
+  const server = serverOfSlot(made?.info.team);
+  if (server && view.signedIn && view.readAt && !view.error && view.servers && !ownServers(view).some((c) => c.id === server)) forgetTeamCloud(made!.info.team!);
 }
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */
@@ -476,7 +502,10 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     const view = useCloud.getState().view ?? await loadCloud();
     const teamView = team && view ? view.teams?.find((t) => t.team.id === team) : undefined;
     const extra = computerOfSlot(team) ? extraComputers(view).find((c) => c.id === computerOfSlot(team)) : undefined;
-    const phase = cloudPhase(team && view && (teamView || extra) ? viewOfSlot(view, team) : team ? null : view);
+    // one of the person's servers: listed is enough (paused or offline, its notice says so on screen)
+    const server = serverOfSlot(team) ? serverOf(view, team) : undefined;
+    const phase = server ? 'running' : cloudPhase(team && view && (teamView || extra) ? viewOfSlot(view, team) : team ? null : view);
+    if (serverOfSlot(team) && !server) { setState({ settingsSection: 'account', settingsTarget: null }); return; }
     if (!canWork(phase) && phase !== 'on-hold') {
       // export-only, suspended, being set up: Settings › Account says what to do
       setState({ settingsSection: 'account', settingsTarget: null });
@@ -504,7 +533,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     setState({ conn: client.state === 'idle' || client.state === 'closed' ? 'connecting' : client.state });
     // the first time this computer is on screen here: what it is, so a fresh one doesn't read as the app reset
     const welcomeKey = cloudCacheKey(team);
-    if (!cloudWelcomedKeys().includes(welcomeKey)) {
+    if (!server && !cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
       ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}), ...(extra ? { name: extra.name } : {}) });
     }

@@ -10,8 +10,8 @@
  */
 import { create } from 'zustand';
 import { useEffect, useMemo } from 'react';
-import { GatewayClient, cloudDirectUrl, directSession } from '@appubot/client';
-import { fromBase64Url, type CloudConnection, type FileAttachment } from '@appubot/protocol';
+import { GatewayClient, cloudDirectUrl, directSession, relaySession } from '@appubot/client';
+import { fromBase64Url, type CloudConnection, type CloudServerConnection, type FileAttachment } from '@appubot/protocol';
 import { cloudGateway, errorMessage, fileUrl } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { t } from '../../lib/i18n';
@@ -60,8 +60,8 @@ export function useRemoteComputer(): string | null {
 const mock = (): boolean => import.meta.env.VITE_APPUBOT_MOCK === '1';
 
 /** each computer's connection (token, address, key), read from this Mac's core at most once a minute */
-const connections = new Map<string, { at: number; info: Promise<CloudConnection | null> }>();
-function connectionOf(team: string | undefined): Promise<CloudConnection | null> {
+const connections = new Map<string, { at: number; info: Promise<CloudConnection | CloudServerConnection | null> }>();
+function connectionOf(team: string | undefined): Promise<CloudConnection | CloudServerConnection | null> {
   const k = team ?? '';
   const have = connections.get(k);
   if (have && Date.now() - have.at < 60_000) return have.info;
@@ -91,7 +91,8 @@ const deps: Omit<RemoteFileDeps, 'disk'> = {
     const info = await connectionOf(teamOf(ref));
     const macKey = info ? fromBase64Url(info.key) : null;
     if (!info || !macKey || macKey.length !== 32) throw new Error(t('cloud.view.notReady'));
-    const session = directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
+    // a server's files come through its room on AppuBot Connect, a cloud computer's straight from its public port
+    const session = 'room' in info ? relaySession({ connectId: info.room, macKey }) : directSession({ url: cloudDirectUrl(info.publicUrl), macKey, cloud: true });
     const res = await session.request(
       { method: 'GET', path: `/files/${encodeURIComponent(ref.id)}?download=1`, headers: { authorization: `Bearer ${info.token}` } },
       undefined, { onProgress },

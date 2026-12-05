@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { controlDeadline } from '@appubot/chat-core';
+import { controlDeadline, serverOfSlot } from '@appubot/chat-core';
 import { parseComputerMessage, type CloudDesktopLink, type ScreenControl, type ViewerToComputer } from '@appubot/protocol';
 import { errorMessage } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
@@ -160,7 +160,7 @@ function viewerName(): string {
 function set(s: Partial<ScreenState>): void { useScreen.setState(s); }
 
 /** A view wants the screen (again with new wishes: the same key replaces them). */
-export function wantScreen(key: string, want: Want): void { wants.want(key, want); }
+export function wantScreen(key: string, want: Want): void { if (!serverOfSlot(want.team)) wants.want(key, want); }
 export function releaseScreen(key: string): void { wants.release(key); }
 
 function reconcile(list: Want[]): void {

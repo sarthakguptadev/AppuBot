@@ -37,7 +37,7 @@ export function ComputerName() {
     ...(rows.rename || rows.renameComputer ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => setRenaming(true) }] : []),
     ...(rows.plan ? [{ label: t('cloud.teams.fact.plan'), icon: CreditCard, hint: rows.plan.name ? <span className="text-note text-muted">{rows.plan.name}</span> : undefined, onSelect: () => ui.openBilling(rows.plan!.target) }] : []),
     { label: t('settings.page.devices'), icon: Smartphone, onSelect: () => ui.openSettings('devices') },
-    { label: t('common.settings'), icon: Settings, onSelect: () => ui.openSettings('general') },
+    { label: t('common.settings'), icon: Settings, onSelect: () => ui.openSettings(rows.settings ?? 'general') },
     ...(rows.add ? ['separator' as const, { label: cloudText('addAComputer'), icon: Plus, onSelect: addComputer }] : []),
   ];
   return (

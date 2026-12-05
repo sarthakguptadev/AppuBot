@@ -13,6 +13,7 @@ import { ComputerPanel } from '../../features/cloud/ComputerPanel';
 import { ComputerPromo } from '../../features/cloud/ComputerPromo';
 import { BrowserPanel } from '../../features/browser/BrowserPanel';
 import { useCloudLink } from '../../features/cloud/cloudClient';
+import { useServerLacks } from '../../features/cloud/useCloudLacks';
 import { ResizeHandle } from './ResizeHandle';
 import { PanelTabs } from '../ui/PanelTabs';
 import { useT } from '../../lib/i18n';
@@ -93,9 +94,11 @@ export function RightPanel() {
   const working = useStore((s) => { const t = selectSelectedThread(s); return !!t && t.botId === s.selectedBotId && t.status === 'running'; });
   // the bot's own browser has a tab only while it shows a page
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === s.selectedBotId));
-  const tab: RightTab = chosen === 'browser' && !browsing ? 'threads' : chosen;
+  // one of the person's servers has no screen to show here
+  const noScreen = useServerLacks().desktop;
+  const tab: RightTab = (chosen === 'browser' && !browsing) || (chosen === 'computer' && noScreen) ? 'threads' : chosen;
   const top = topOf(tab);
-  const tops = topTabs(t).filter((x) => x.id !== 'browser' || browsing);
+  const tops = topTabs(t).filter((x) => (x.id !== 'browser' || browsing) && (x.id !== 'computer' || !noScreen));
   if (top === 'advanced') lastAdvanced = tab;
   // a group's room has no bot of its own: only a remote computer's screen shows beside it
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));

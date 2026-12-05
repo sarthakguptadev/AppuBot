@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { computerDisplayName, computerSlot, repairActive, fixOffer } from '@appubot/chat-core';
-import type { CloudAccountView, CloudComputer, CloudTeamView } from '@appubot/protocol';
+import { computerDisplayName, computerSlot, ownServers, repairActive, fixOffer, serverSpecsText, serverState, type ServerState } from '@appubot/chat-core';
+import type { CloudAccountView, CloudComputer, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, Cloud, Laptop, LogOut } from '../../../components/ui/icons';
 import {
   Badge, Button, Icon, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, Spinner, cn, type BadgeTone,
@@ -14,7 +14,8 @@ import { forgetCloud, switchComputer, useCloudLink } from '../../cloud/cloudClie
 import { setCloudOnly, useCloudOnly } from '../../cloud/cloudOnly';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
-import { CloudTile, MacTile, RowIcon } from '../../cloud/PlanParts';
+import { CloudTile, MacTile, RowIcon, ServerTile } from '../../cloud/PlanParts';
+import { RemoveServerDialog } from '../../cloud/RemoveServer';
 import { FixComputerGroup } from '../../cloud/FixComputer';
 import { cloudPhase, computerAsView, extraComputers, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
@@ -82,6 +83,55 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
 }
 
 
+const SERVER_BADGE: Record<ServerState, { key: string; tone: BadgeTone }> = {
+  online: { key: 'shared.server.online', tone: 'success' },
+  offline: { key: 'shared.server.offline', tone: 'neutral' },
+  paused: { key: 'shared.server.paused', tone: 'warning' },
+};
+
+/**
+ * One of the person's own servers: its tile, name, Online / Offline / Paused and its machine; Manage opens its
+ * version and Remove this server under it. No plan, sleep, Fix your computer, backups or desktop: a server has none
+ * of them here (it updates itself, and its files are on the person's own machine).
+ */
+function ServerRow({ entry }: { entry: CloudWorkspaceView }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const badge = SERVER_BADGE[serverState(entry)];
+  return (
+    <>
+      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+        <ServerTile size={36} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className={cn(SETTINGS_ROW_TITLE, 'truncate')}>{entry.name}</h3>
+            <Badge tone={badge.tone}>{t(badge.key)}</Badge>
+          </div>
+          {entry.server ? <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{serverSpecsText(entry.server.specs)}</p> : null}
+        </div>
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {t('cloud.account.manage')}
+          <Icon icon={open ? ChevronDown : ChevronRight} size={12} className="text-muted" />
+        </Button>
+      </div>
+      {open ? (
+        <div className="bg-[color-mix(in_srgb,var(--ab-fg)_2%,transparent)]">
+          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+            <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1')}>{t('prefs.about.version')}</h3>
+            <span className="selectable text-ui text-muted tabular-nums">{entry.server?.version ?? '—'}</span>
+          </div>
+          <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+            <h3 className={cn(SETTINGS_ROW_TITLE, 'min-w-0 flex-1')}>{t('shared.server.remove')}</h3>
+            <Button size="sm" variant="danger" onClick={() => setRemoving(true)}>{t('prefs.providers.remove')}</Button>
+          </div>
+        </div>
+      ) : null}
+      <RemoveServerDialog server={removing ? { id: entry.id, name: entry.name } : null} onClose={() => setRemoving(false)} />
+    </>
+  );
+}
+
 /** what the computer row says under its name: the plan and the benefit, or what's going on */
 function ownLine(view: CloudAccountView, phase: CloudPhase): string {
   const sub = view.account?.subscription;
@@ -115,6 +165,7 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
         const p = cloudPhase(cv);
         return <ComputerRow key={x.id} tile={<CloudTile team={x.name} size={36} />} name={x.name} phase={p} view={cv} line={ownLine(cv, p)} computer={x.computer} team={computerSlot(x.id)} />;
       })}
+      {ownServers(view).map((x) => <ServerRow key={x.id} entry={x} />)}
       {teams.map((x) => <TeamComputerRow key={x.team.id} view={view} entry={x} />)}
       <ComputerRow
         tile={<MacTile size={36} />}

@@ -337,9 +337,11 @@ function ComputerSection() {
   if (!c) return null;
   const view = viewOfSlot(account, team);
   const down = conn !== 'connected';
-  const phase = c.kind === 'cloud' ? cloudPhase(view) : null;
-  const words = down ? t('common.reconnecting') : phase && phase !== 'running' ? phaseWords(phase, view).label : t('cloud.view.awake');
-  const dot = down ? 'bg-attention' : !phase || phase === 'running' ? 'bg-success' : phase === 'asleep' || phase === 'stopped' ? 'bg-[color-mix(in_srgb,var(--ab-fg)_30%,transparent)]' : 'bg-attention';
+  // one of the person's servers says Online, Offline or Paused; a cloud computer its phase
+  const phase = c.kind === 'cloud' && !c.server ? cloudPhase(view) : null;
+  const words = down ? t('common.reconnecting') : c.server ? t(`shared.server.${c.server}`) : phase && phase !== 'running' ? phaseWords(phase, view).label : t('cloud.view.awake');
+  const quiet = 'bg-[color-mix(in_srgb,var(--ab-fg)_30%,transparent)]';
+  const dot = down ? 'bg-attention' : c.server ? (c.server === 'online' ? 'bg-success' : c.server === 'offline' ? quiet : 'bg-attention') : !phase || phase === 'running' ? 'bg-success' : phase === 'asleep' || phase === 'stopped' ? quiet : 'bg-attention';
   return (
     <Section id="computer" title={t('home.computer')}>
       <button type="button" onClick={() => ui.openSettings('computer')} className="home-row flex items-center gap-3">

@@ -99,4 +99,14 @@ describe('computerMenuRows', () => {
     expect(planCardTarget()).not.toBe(planCardTarget('team_acme'));
     expect(planCardTarget('team_acme')).toContain('team_acme');
   });
+
+  it('gives one of the person\'s servers Rename and Settings › Account, with no plan; nothing while servers are off', async () => {
+    vi.resetModules();
+    const m = await import('../../dev/mockCloud');
+    const base = m.mockCloudView('running');
+    const server = m.mockServerView({ id: 'srv_1', name: 'Hetzner box', hostName: 'hetzner', state: 'online', paired: true, specs: { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' } });
+    const view = { ...base, computers: [server], servers: { slots: 2, used: 1 } };
+    expect(computerMenuRows({ kind: 'cloud', team: 's:srv_1' }, view)).toEqual({ rename: null, plan: null, renameComputer: { id: 'srv_1', name: 'Hetzner box' }, settings: 'account' });
+    expect(computerMenuRows({ kind: 'cloud', team: 's:srv_1' }, { ...view, servers: undefined })).toEqual({ rename: null, plan: null });
+  });
 });

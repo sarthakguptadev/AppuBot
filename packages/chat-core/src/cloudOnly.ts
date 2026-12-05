@@ -12,9 +12,10 @@
  * The account's phase (`cloudPhase`, `hasComputer`, `canWork`, `teamAsView`) lives here too, so the core reads a
  * computer as the window does; the desktop's `features/cloud/cloudView.ts` re-exports it.
  */
-import type { CloudAccountView, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
-import { computerOfSlot, computerSlot } from './cloudCache';
+import type { CloudAccountView, CloudServerSpecs, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
+import { computerOfSlot, computerSlot, serverOfSlot, serverSlot } from './cloudCache';
 import { computerDisplayName } from './cloud';
+import { t } from './i18n';
 
 export type CloudPhase =
   /** this Mac's AppuBot predates the cloud (`unknown_method`), or its status hasn't been read yet */
@@ -100,6 +101,47 @@ export function firstComputerName(v: CloudAccountView | null | undefined): strin
   return given && given !== computerDisplayName({ person: null }) ? given : computerDisplayName({ person: v?.account?.name });
 }
 
+/**
+ * The person's own servers (`kind` server: a machine of theirs running AppuBot, reached through AppuBot Connect), in
+ * the account's order. None where the account lists none, and none while servers are switched off (no `servers` in
+ * the read: an entry listed then is left out, as before).
+ */
+export function ownServers(v: CloudAccountView | null | undefined): CloudWorkspaceView[] {
+  return v?.signedIn && v.servers ? (v.computers ?? []).filter((c) => c.kind === 'server') : [];
+}
+
+/** The server a slot names, as the account lists it (null: not a server, or not listed). */
+export function serverOf(v: CloudAccountView | null | undefined, slot?: string | null): CloudWorkspaceView | null {
+  const id = serverOfSlot(slot);
+  return id ? ownServers(v).find((c) => c.id === id) ?? null : null;
+}
+
+/**
+ * A server as the apps show it: `paused` while the person's plans have no place for it (or support paused it): no
+ * turns, routines or new devices until one returns; `offline` when it has not been heard from in the last few
+ * minutes; else `online`.
+ */
+export type ServerState = 'online' | 'offline' | 'paused';
+export function serverState(s: Pick<CloudWorkspaceView, 'status' | 'computer' | 'server'>): ServerState {
+  if (s.status === 'on_hold' || s.status === 'suspended' || s.computer?.state === 'on-hold' || s.computer?.state === 'suspended') return 'paused';
+  return s.server?.online ? 'online' : 'offline';
+}
+
+/**
+ * Own servers on the person's plans: `show` where the account says how many places there are (`servers`, absent while
+ * servers are switched off), `free` when one is left (no paid plan includes none).
+ */
+export function serverPlaces(v: CloudAccountView | null | undefined): { show: boolean; free: boolean; slots: number; used: number } {
+  const p = v?.signedIn ? v.servers : undefined;
+  if (!p) return { show: false, free: false, slots: 0, used: 0 };
+  return { show: true, free: p.used < p.slots, slots: p.slots, used: p.used };
+}
+
+/** A server's machine in one line: "4 vCPU · 8 GB · 80 GB" (memory in whole GB). */
+export function serverSpecsText(s: CloudServerSpecs): string {
+  return t('shared.server.specs', { cpu: s.cpu, memory: Math.max(1, Math.round(s.memoryMb / 1024)), disk: s.diskGb });
+}
+
 /** How many computers a person may hold beside their first. The backend's own count decides; the apps only stop offering one it would refuse. */
 export const EXTRA_COMPUTERS_MAX = 5;
 
@@ -137,10 +179,13 @@ export function computerAsView(v: CloudAccountView, c: CloudWorkspaceView): Clou
 
 /**
  * The account as one of its cloud computers reads (`slot`, cloudCache.ts `computerSlot`): a team's by its id, one
- * more computer of the person's own by its slot; with no slot, or one the account doesn't list, the account itself.
+ * more computer of the person's own by its slot (a server's: no plan, no hosted computer); with no slot, or one the
+ * account doesn't list, the account itself.
  */
 export function viewOfSlot<V extends CloudAccountView | null | undefined>(v: V, slot?: string | null): CloudAccountView | V {
   if (!v || !slot) return v;
+  // a server has no plan or hosted computer of its own to read: a view with neither, never the account's first computer
+  if (serverOfSlot(slot)) return { signedIn: v.signedIn, paired: !!serverOf(v, slot)?.paired };
   const computer = computerOfSlot(slot);
   if (computer) {
     const c = extraComputers(v).find((x) => x.id === computer);
@@ -202,9 +247,10 @@ export function listsThisComputer(o: { inEffect: boolean; onThis: boolean; late:
   return !o.inEffect || o.onThis || o.late;
 }
 
-/** The computer kept as the one used last (`local`, `cloud`, `cloud:<team>`, desktop `appubot:lastComputer`): a cloud one, else null. */
+/** The computer kept as the one used last (`local`, `cloud`, `cloud:<team>`, `server:<id>`, desktop `appubot:lastComputer`): a cloud one or a server (its slot), else null. */
 export function savedCloudComputer(saved: string | null | undefined): CloudSpot | null {
   if (saved === 'cloud') return {};
+  if (saved?.startsWith('server:') && saved.length > 7) return { team: serverSlot(saved.slice(7)) };
   if (saved?.startsWith('cloud:') && saved.length > 6) return { team: saved.slice(6) };
   return null;
 }

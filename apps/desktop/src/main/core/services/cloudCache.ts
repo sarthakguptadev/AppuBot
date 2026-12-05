@@ -118,7 +118,8 @@ export class CloudCache {
       accountStatus: view.account?.status ?? null,
       ownState: view.computer?.state ?? null,
       teams: view.teams ? view.teams.map((t) => ({ id: t.team.id, state: t.computer?.state ?? null })) : null,
-      computers: view.computers ? view.computers.map((c) => ({ id: c.id, state: c.computer?.state ?? null })) : null,
+      computers: view.computers ? view.computers.filter((c) => c.kind !== 'server').map((c) => ({ id: c.id, state: c.computer?.state ?? null })) : null,
+      servers: view.servers && view.computers ? view.computers.filter((c) => c.kind === 'server').map((c) => c.id) : null,
     }, keys);
     for (const key of gone) {
       this.remove(key);

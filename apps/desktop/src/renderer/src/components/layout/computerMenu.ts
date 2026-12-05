@@ -4,10 +4,11 @@
  * manages (the team's own rename), Plan for a cloud computer with its plan's name beside it (its card in Billing).
  * Devices and Settings are every computer's: Settings shows the pages of the computer on screen. Where the account
  * lists more computers of the person's own, their cloud computers get Rename too (the computer's own name) and, while
- * one more may be added, Add a computer.
+ * one more may be added, Add a computer. One of the person's own servers: Rename, Devices and Settings (Settings ›
+ * Account, where its version and Remove are), with no plan of its own.
  */
 import type { CloudAccountView, CloudTeamView } from '@appubot/protocol';
-import { computerOfSlot } from '@appubot/chat-core';
+import { computerOfSlot, serverOf, serverOfSlot } from '@appubot/chat-core';
 import { extraComputers, hasComputer, hasPersonalPlan, mayAddComputer, ownComputerName, planName } from '../../features/cloud/cloudView';
 import type { ComputerEntry } from '../../features/cloud/computers';
 import { planCardTarget } from '../../features/settings/nav';
@@ -24,11 +25,17 @@ export interface ComputerMenuRows {
   renameComputer?: { id: string; name: string };
   /** one more computer can be added (the menu's last row; absent elsewhere) */
   add?: true;
+  /** the Settings page its Settings row opens (absent: General) */
+  settings?: 'account';
 }
 
 export function computerMenuRows(c: Pick<ComputerEntry, 'kind' | 'team'>, view: CloudAccountView | null | undefined, addRefusedAt?: number | null): ComputerMenuRows {
   if (c.kind !== 'cloud' || !view?.signedIn) return { rename: null, plan: null };
   const add = mayAddComputer(view, addRefusedAt) ? { add: true as const } : {};
+  if (serverOfSlot(c.team)) {
+    const entry = serverOf(view, c.team);
+    return entry ? { rename: null, plan: null, renameComputer: { id: entry.id, name: entry.name }, settings: 'account' } : { rename: null, plan: null };
+  }
   const extra = computerOfSlot(c.team);
   if (extra) {
     const entry = extraComputers(view).find((x) => x.id === extra);

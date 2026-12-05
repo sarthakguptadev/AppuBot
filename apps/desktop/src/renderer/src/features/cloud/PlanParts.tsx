@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { AlertTriangle, Cloud, Laptop, Info } from '../../components/ui/icons';
+import { AlertTriangle, Cloud, Laptop, Info, Server } from '../../components/ui/icons';
 import { teamTint } from '@appubot/chat-core';
 import { Icon, LogoMark, SETTINGS_CARD, cn } from '../../components/ui';
 
@@ -51,6 +51,15 @@ export function TeamTile({ name, size = 40, warn, className }: { name: string; s
       style={tile(size, { background: `linear-gradient(180deg, color-mix(in srgb, ${tint} 86%, #fff), ${tint})` })}
     >
       <LogoMark size={size} />
+    </span>
+  );
+}
+
+/** One of the person's own servers: a server's lines on the quiet fill. */
+export function ServerTile({ size = 40 }: { size?: number }) {
+  return (
+    <span aria-hidden className={cn(TILE, 'flex shrink-0 items-center justify-center bg-surface-3 text-fg-2')} style={tile(size)}>
+      <Icon icon={Server} size={Math.round(size * 0.48)} />
     </span>
   );
 }

@@ -1,7 +1,6 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, stripCitations, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
-import { computerSlot } from '@appubot/chat-core';
 import type { AgentContext, Role } from './auth';
 import type { CoreCtx } from './context';
 import { agentKind } from './services/analytics';
@@ -163,18 +162,6 @@ export function checkWorking(method: MethodName, stopped: { message: string } | 
   if (stopped && !STOPPED_ALLOWED.has(method)) throw new RpcError('update_required', stopped.message);
 }
 
-/**
- * Which cloud computer a `cloudAccount.*` call is about, in the one word the service takes: a team's id, or one more
- * computer of the person's own by its slot (chat-core `computerSlot`); nothing for their first.
- */
-const on = (p: { team?: string | undefined; computer?: string | undefined }): string | undefined => (p.computer ? computerSlot(p.computer) : p.team);
-/** a call's params with its target as that one word (`team`) */
-function onOf<T extends { team?: string | undefined; computer?: string | undefined }>(p: T): Omit<T, 'team' | 'computer'> & { team?: string } {
-  const { team: _team, computer: _computer, ...rest } = p;
-  const slot = on(p);
-  return { ...rest, ...(slot ? { team: slot } : {}) };
-}
-
 /** a kept recording's file extension, from what the client said it is */
 function extForMime(mime: string | undefined): string {
   const m = (mime ?? '').toLowerCase();
@@ -191,11 +178,19 @@ function agentCtx(cx: CallCtx): AgentContext {
   return cx.agent;
 }
 
-/** the answer to every `cloudAccount.server*` method until this app has servers of the person's own */
-const noServers = (): never => { throw new RpcError('unsupported', 'Servers of your own are not in this version of AppuBot.'); };
-
 export function buildHandlers(ctx: CoreCtx): Handlers {
   const s = ctx.s;
+  /**
+   * Which cloud computer a `cloudAccount.*` call is about, in the one word the service takes: a team's id, one more
+   * computer of the person's own by its slot (chat-core `computerSlot`), or a server's (`serverSlot`); nothing for their first.
+   */
+  const on = (p: { team?: string | undefined; computer?: string | undefined }): string | undefined => (p.computer ? s.cloudAccount.slotOf(p.computer) : p.team);
+  /** a call's params with its target as that one word (`team`) */
+  const onOf = <T extends { team?: string | undefined; computer?: string | undefined }>(p: T): Omit<T, 'team' | 'computer'> & { team?: string } => {
+    const { team: _team, computer: _computer, ...rest } = p;
+    const slot = on(p);
+    return { ...rest, ...(slot ? { team: slot } : {}) };
+  };
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
   const scopeOf = (cx: CallCtx): string => s.logins.scopeOfCall(cx);
   /** the connected apps of the caller's scope */
@@ -666,13 +661,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.declineInvite': (p) => s.cloudAccount.declineInvite(p.inviteId),
     'cloudAccount.backups': (p) => s.cloudAccount.backups(on(p)),
     'cloudAccount.repair': (p) => s.cloudAccount.repair(onOf(p)),
-    // a person's own servers: the methods are in the protocol, this app does not offer them yet
-    'cloudAccount.serverClaim': noServers,
-    'cloudAccount.serverClaimStatus': noServers,
-    'cloudAccount.serverClaimConfirm': noServers,
-    'cloudAccount.serverClaimCancel': noServers,
-    'cloudAccount.serverRemove': noServers,
-    'cloudAccount.serverConnection': noServers,
+    // a person's own servers (only where the account read lists them; pairing with one is `cloudAccount.pair` by its id)
+    'cloudAccount.serverClaim': () => s.cloudAccount.serverClaim(),
+    'cloudAccount.serverClaimStatus': (p) => s.cloudAccount.serverClaimStatus(p.id),
+    'cloudAccount.serverClaimConfirm': (p) => s.cloudAccount.serverClaimConfirm(p.id, p.name),
+    'cloudAccount.serverClaimCancel': (p) => s.cloudAccount.serverClaimCancel(p.id),
+    'cloudAccount.serverRemove': (p) => s.cloudAccount.serverRemove(p.computer),
+    'cloudAccount.serverConnection': (p) => s.cloudAccount.serverConnection(p.computer),
     'cloud.export': async () => {
       if (!ctx.deps.cloud) throw new RpcError('unsupported', t('main.handlers.exportCloudOnly'));
       const r = await s.cloudExport.export();
