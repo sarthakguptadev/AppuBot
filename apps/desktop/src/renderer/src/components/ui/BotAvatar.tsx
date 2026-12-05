@@ -21,7 +21,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Bot, BotShape, Character } from '@appubot/protocol';
 import {
-  BOT_BLINK_MS, BOT_GLANCE_BEATS, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker,
+  BOT_BLINK_MS, BOT_GAZE, BOT_GLANCE_BEATS, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker,
   characterKey, chiefBadgeSvg, motionSeed, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
@@ -85,6 +85,21 @@ function useLookAt(ref: RefObject<HTMLSpanElement | null>, on: boolean): void {
       document.documentElement.removeEventListener('pointerleave', onLeave);
     };
   }, [ref, on]);
+}
+
+/* Looking one way on purpose (`glance`: x to the right, y down, each -1..1): the head turns and nods as toward the
+   pointer and the eyes go that far to the visor's edge, and it faces you again once it's gone. */
+function useGlance(ref: RefObject<HTMLSpanElement | null>, glance: readonly [number, number] | null | undefined, on: boolean, html: string): void {
+  const gx = glance?.[0];
+  const gy = glance?.[1];
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const s = el ? sinks.get(el) : undefined;
+    if (!on || !s || gx === undefined || gy === undefined) return;
+    s.rig.look({ turn: gx * BOT_MOTION.lookTurn, pitch: -gy * BOT_MOTION.lookPitch, x: gx * BOT_GAZE.x, y: gy * (gy < 0 ? BOT_GAZE.up : BOT_GAZE.down) });
+    faces?.wake(s);
+    return () => { s.rig.look(null); faces?.wake(s); };
+  }, [ref, on, gx, gy, html]);
 }
 
 /* Resting moments (chat-core BOT_MOMENTS): one shared timer now and then has one resting avatar the window can show
@@ -212,7 +227,7 @@ export type BotPresence = 'working' | 'needs-you' | null;
 /** A picture character (a photo the user cropped): drawn round, no face. */
 const photoOf = (f: BotFigure): string | undefined => (typeof f === 'object' && (f as Partial<Character>).photo ? (f as Character).id : undefined);
 
-export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, className }: {
+export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, glance, className }: {
   bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { chief?: boolean }) | null;
   shape?: BotShape;
   /** what to draw, over the bot's own: a shape or a character (the look pickers' previews) */
@@ -236,6 +251,8 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   cheerKey?: number;
   /** a chief wears its badge here (only the sidebar's bot list asks); none under CHIEF_BADGE.min px. With it, presence sits top-right */
   badge?: boolean;
+  /** at rest, look this way (x to the right, y down, each -1..1; the chat header's capsule toward its chevron); none without motion */
+  glance?: readonly [number, number] | null;
   className?: string;
 }) {
   const uid = useId();
@@ -258,6 +275,7 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   useFace(ref, html, look, shown, !!compact, !!happy, moving, motionSeed(uid));
   useLookAt(ref, moving && !calmed && shown === 'rest' && size >= 16);
   useMoments(ref, moving && shown === 'rest' && size >= 16);
+  useGlance(ref, glance, moving && shown === 'rest', html);
   const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
   const dot = Math.max(7, Math.round(size * 0.24));
   const style = { width: size, height: size, ...BOT_MOTION_VARS, ...botVariety(motionSeed(uid)), '--ab-cy': middle } as CSSProperties;
