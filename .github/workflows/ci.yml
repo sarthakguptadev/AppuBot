@@ -17,7 +17,6 @@ jobs:
         include:
           - { name: rebased, ref: 65b7c277b8f71763f9a2e2268dab778130bc17d9 }
           - { name: original, ref: e7c677e2e7ec3b342f1809e19f7c90bffe0c3115 }
-          - { name: main, ref: 27433ea2171743238161b5eefc6d401251c91f02 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,32 +27,33 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C packages/mcp-bridge build
-      - name: Shell spawn timing
+      - name: Add an env-dump task
         shell: bash
-        working-directory: apps/desktop
         run: |
-          cat > spawn-timing.mjs <<'EOF'
+          cat > apps/desktop/spawn-timing.mjs <<'EOF'
           import { spawn } from 'node:child_process';
           import { win32 } from 'node:path';
-          const ps = win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+          const ps = win32.join(process.env.SystemRoot || process.env.windir || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
           const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(APPUBOT_|ELECTRON_)/i.test(k)));
-          console.log('env vars', Object.keys(env).length, 'bytes', JSON.stringify(env).length, 'PSModulePath', (env.PSModulePath || '').length);
-          for (let i = 0; i < 6; i++) {
-            const t0 = Date.now(); let tExit = 0;
+          console.log('ENV', Object.keys(env).length, 'vars:', Object.keys(env).sort().join(','));
+          for (let i = 0; i < 4; i++) {
+            const t0 = Date.now();
             await new Promise((done) => {
               const c = spawn(ps, ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'echo hi'], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env });
               c.stdout.resume(); c.stderr.resume();
-              c.once('exit', () => { tExit = Date.now() - t0; });
-              c.once('close', () => { console.log('run', i, 'exit', tExit, 'ms', 'close', Date.now() - t0, 'ms'); done(); });
+              c.once('close', () => { console.log('SPAWN', i, Date.now() - t0, 'ms'); done(); });
             });
           }
           EOF
-          node spawn-timing.mjs
-      - name: desktopControl alone
+          node -e "const f='apps/desktop/package.json';const p=require('./'+f);p.scripts.envdump='node spawn-timing.mjs';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          node -e "const f='turbo.json';const p=require('./'+f);p.tasks.envdump={cache:false};require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+      - name: Spawn timing, plain node
         working-directory: apps/desktop
-        run: npx vitest run src/main/core/services/desktopControl.test.ts --reporter=verbose
-        continue-on-error: true
-      - name: Whole desktop suite
-        working-directory: apps/desktop
-        run: npx vitest run --reporter=verbose 2>&1 | Select-String -Pattern 'desktopControl|sessionStart|another computer|waited for an install|Test Files|Tests |Duration'
+        run: node spawn-timing.mjs
+      - name: Spawn timing, under turbo (strict env)
+        run: npx turbo run envdump --filter=@appubot/desktop --output-logs=full
+      - name: Spawn timing, under turbo (loose env)
+        run: npx turbo run envdump --filter=@appubot/desktop --output-logs=full --env-mode=loose
+      - name: desktopControl under turbo (strict env)
+        run: npx turbo run test --filter=@appubot/desktop --output-logs=full -- src/main/core/services/desktopControl.test.ts
         continue-on-error: true
