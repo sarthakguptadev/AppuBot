@@ -50,9 +50,10 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /**
  * the chevron right after a bot's name, the only thing that shows or hides its threads: a round 28px button over the
  * room the name line keeps for it, so a long name truncates before it. Hidden until the row is under the pointer or
- * holds keyboard focus; it fades, so the name never moves.
+ * holds keyboard focus; it fades, so the name never moves. No fill behind it: hovered it only darkens, and keyboard
+ * focus draws a ring.
  */
-const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
@@ -308,7 +309,7 @@ export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] h
 
 /**
  * Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it.
- * It and the rail's account circle sit level with the chat's one-line composer: its height (43px) and its 16px off the window's bottom.
+ * It and the rail's account circle end where the chat's composer does: 16px off the window's bottom.
  */
 function ConnectApps() {
   const t = useT();
@@ -320,7 +321,7 @@ function ConnectApps() {
         aria-haspopup="dialog"
         onClick={() => ui.openApps()}
         className={cn(
-          'ab-press ab-pill squircle no-drag flex h-[43px] min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
+          'ab-press ab-pill squircle no-drag flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
           RAISED, open && RAISED_ON,
         )}
       >
