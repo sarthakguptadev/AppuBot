@@ -1,7 +1,7 @@
 import { useT } from '../../lib/i18n';
 import { cloudText } from '@appubot/chat-core';
 import { CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Plus, Settings, Smartphone, User, UserPlus } from '../ui/icons';
-import { Icon, Logo, Menu, Tooltip, cn, type MenuItem } from '../ui';
+import { FlatLogo, Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
@@ -108,7 +108,7 @@ function AccountButton() {
 }
 
 /**
- * The window's left edge, a quiet column of circles beside the bots: AppuBot's icon at the top (under macOS's traffic
+ * The window's left edge, a quiet column of circles beside the bots: AppuBot's icon at the top, drawn flat (under macOS's traffic
  * lights, which share the column's top), then every computer the app can switch to with the one on screen filled,
  * and Add a cloud computer where the person has no plan of their own; at the foot, who is signed in (Settings and
  * the account in its menu). No words: each name is in its tooltip. The room between drags the window.
@@ -122,7 +122,7 @@ export function Rail() {
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
   return (
     <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-2', IS_MAC ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
-      <Logo size={28} className="pointer-events-none shrink-0 select-none" />
+      <FlatLogo size={28} className="pointer-events-none select-none" />
       <ul aria-label={t('nav.computers')} className="mt-[18px] flex flex-col items-center gap-2">
         {computers.map((c) => <li key={c.key} className="flex"><ComputerButton c={c} switching={switching} down={down} /></li>)}
         {canAdd ? (
