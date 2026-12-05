@@ -141,7 +141,7 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
       case 'teach': ui.openModal({ kind: 'teach' }); break;
       case 'group': ui.openModal({ kind: 'group' }); break;
       case 'import': ui.openSettings('import'); break;
-      case 'cloud': ui.openSettings('billing'); break;
+      case 'cloud': ui.openBilling(); break;
       default: break;
     }
   };

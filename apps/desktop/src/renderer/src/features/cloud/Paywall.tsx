@@ -14,7 +14,7 @@ import { useT } from '../../lib/i18n';
 import { soldOutText } from './names';
 
 /**
- * The plan cards (Settings › Billing): THE paywall, appubot.com's plan cards, drawn from
+ * The plan cards (the Billing popup, first-run setup): THE paywall, appubot.com's plan cards, drawn from
  * chat-core `paywall.ts` exactly as the backend's account page draws them (`paywallView` for the cells, `paywallCss`
  * for the site's classes, colours, type and breakpoints, Geist as the site sets it). The control row (Personal | Work
  * at the left; "− 1 person +", whose steps across 1 and 2 switch Personal and Work, and Monthly | Yearly "2 months
@@ -46,9 +46,12 @@ export function usePlanChoice(start: { kind?: PaywallKind; interval?: CloudInter
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}`;
 
-export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel, code }: {
+export function PlanCards({ view, choice, layout = 'row', mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel, code }: {
   view: CloudAccountView;
   choice: PlanChoice;
+  /** `row`: one row at every width, shrinking (first-run setup); `site`: laid out as the site's /pricing lays them out, the whole row
+   * at full size where it fits and two across below it (the Billing popup) */
+  layout?: 'row' | 'site';
   /** `buy`: no plan yet (the Personal | Work switch, Free first); `personal`: changing one's own plan; `team`: a team's (the stepper is its seats) */
   mode: 'buy' | 'personal' | 'team';
   current?: CurrentPlan;
@@ -76,7 +79,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   };
 
   return (
-    <div className="pw" data-row="">
+    <div className="pw" data-row={layout === 'row' ? '' : undefined}>
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (

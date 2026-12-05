@@ -276,7 +276,7 @@ export function targetName(v: CloudAccountView | null | undefined, team: string 
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Settings › Billing and Team as plan cards (the 2026-11-05 revamp, /tmp/appubot-billing-revamp direction A): each
+// Billing and Settings › Team as plan cards (the 2026-11-05 revamp, /tmp/appubot-billing-revamp direction A): each
 // computer's plan is a card with its tile, a status badge, one action and a strip of facts with meters.
 
 /** The status badge on a plan card ("Active", "Payment failed", "Ending"…). */

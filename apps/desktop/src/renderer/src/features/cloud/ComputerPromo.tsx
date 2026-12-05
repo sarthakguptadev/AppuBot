@@ -72,7 +72,7 @@ export function ComputerPromo() {
               );
             })}
           </ul>
-          <Button variant="primary" size="lg" className="mt-5 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openSettings('billing')}>
+          <Button variant="primary" size="lg" className="mt-5 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openBilling()}>
             {cloudPromoCta(trialDays, trialPriceOf(view?.catalog))}
           </Button>
           {cheapest ? <p className="mt-2 text-center text-note text-muted">{setupFrom(trialDays, cheapest)}</p> : null}

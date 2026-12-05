@@ -65,7 +65,7 @@ function AccountButton() {
   const plan = accountPlan(view);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
-    ui.openSettings('billing', plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
+    ui.openBilling(plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
   };
   const planRows: MenuItem[] = !supported ? [] : [
     ...(plan.upgrade ? [{ label: t('nav.account.upgrade'), icon: CircleArrowUp, onSelect: upgrade }] : []),

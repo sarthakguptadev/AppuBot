@@ -20,6 +20,8 @@ export type AppsView = 'browse' | 'connected';
 export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'global' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'whats-new' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'api' | 'backups';
 /** an old name main still sends (`appubot:navigate {id: 'cloud'}` after a sign-in or checkout): opens Billing */
 export type LegacySettingsSection = 'cloud';
+/** a page Settings shows in place (Billing is a popup of its own: `ui.openBilling`) */
+export type SettingsPageId = Exclude<SettingsSection, 'billing'>;
 export type ComputerActionEvent = EventPayload<'computer.action'>;
 
 export type Modal =
@@ -197,11 +199,15 @@ export interface AppState {
   rightWidth: number;
   sidebarWidth: number;
   /** the settings page replacing the chat (null: settings closed) */
-  settingsSection: SettingsSection | null;
+  settingsSection: SettingsPageId | null;
   /** the Connect apps popup (the sidebar's "Connect apps"), a dialog of its own so a confirm can open over it */
   appsOpen: boolean;
   /** what it shows: the directory, or the apps already connected */
   appsView: AppsView;
+  /** the Billing popup (the plan cards, the plan and its payments), over whatever is on screen, Settings too */
+  billingOpen: boolean;
+  /** an anchor in it to scroll to once it shows (the plan cards, Your plan) */
+  billingTarget: string | null;
   /** a setting row/group anchor to scroll to once the section shows (settings search) */
   settingsTarget: string | null;
   /** an agent whose sign-in starts once Settings › Agents shows its row (a failed turn's Sign in: `ui.signInToAgent`) */
@@ -331,7 +337,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', billingOpen: false, billingTarget: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -662,15 +668,15 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings and the Connect apps popup (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {
-    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, settingsSection: null, settingsTarget: null, appsOpen: false }));
+    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, mainPage: null, settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
   },
   /** Show Today or Search in place of the chat (Search asking for `query`). */
   openPage(page: MainPage, query?: string): void {
-    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, appsOpen: false }));
+    setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
   },
   /** Show one thread of a bot (a Telegram chat too): selects its bot and remembers it as the bot's pick. */
   openThread(threadId: string): void {
@@ -680,7 +686,7 @@ export const ui = {
       return {
         ...panelFor(s, t.botId, null),
         selectedBotId: t.botId, selectedGroupId: null, mainPage: null, selectedThreadId: t.id, threadPick: { ...s.threadPick, [t.botId]: t.id },
-        settingsSection: null, settingsTarget: null, appsOpen: false,
+        settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false,
       };
     });
   },
@@ -713,10 +719,17 @@ export const ui = {
   /** The Connect apps popup (a dialog over whatever is on screen), on the directory or on the connected apps. */
   openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view }); },
   closeApps(): void { setState({ appsOpen: false }); },
-  openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void { setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false }); },
+  /** The Billing popup, over Settings when it is open (its nav row, its search), scrolled to `target` if given. */
+  openBilling(target?: string): void { setState({ billingOpen: true, billingTarget: target ?? null, appsOpen: false }); },
+  closeBilling(): void { setState({ billingOpen: false, billingTarget: null }); },
+  /** A Settings page; Billing (and the old Cloud page main still names) opens the Billing popup instead, Settings staying as it is. */
+  openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
+    if (section === 'billing' || section === 'cloud') { ui.openBilling(target); return; }
+    setState({ settingsSection: section, settingsTarget: target ?? null, appsOpen: false, billingOpen: false, billingTarget: null });
+  },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }); },
   /** Settings › Agents on `providerId`'s row, with its sign-in started there (`takeAgentSignIn`). */
-  signInToAgent(providerId: string): void { setState({ settingsSection: 'providers', settingsTarget: agentRowId(providerId), agentSignIn: providerId, appsOpen: false }); },
+  signInToAgent(providerId: string): void { setState({ settingsSection: 'providers', settingsTarget: agentRowId(providerId), agentSignIn: providerId, appsOpen: false, billingOpen: false }); },
   /** Whether `providerId`'s sign-in was asked for (`signInToAgent`); it is started once, by whoever takes it. */
   takeAgentSignIn(providerId: string): boolean {
     if (getState().agentSignIn !== providerId) return false;

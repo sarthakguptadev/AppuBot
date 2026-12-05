@@ -41,9 +41,10 @@ describe('settings nav', () => {
     expect([getState().settingsSection, getState().settingsTarget]).toEqual(['vault', 'setting-saved-items']);
     ui.openSettings('whats-new');
     expect(getState().settingsSection).toBe('whats-new');
-    // the old Cloud page is Billing
+    // the old Cloud page is Billing, now a popup over the page Settings shows
     ui.openSettings('cloud');
-    expect(getState().settingsSection).toBe('billing');
+    expect([getState().settingsSection, getState().billingOpen]).toEqual(['whats-new', true]);
+    ui.closeBilling();
     ui.closeSettings();
   });
 

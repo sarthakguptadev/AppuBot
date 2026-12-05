@@ -216,7 +216,7 @@ export let ACCOUNT_COMPUTERS_TITLE = '';
 export let ACCOUNT_WHERE_TITLE = '';
 /** the Fix your computer rows under a computer's Manage (Account) */
 export let FIX_COMPUTER_TITLE = '';
-/** Settings › Billing's groups */
+/** the Billing popup's groups (found by Settings' search, which opens the popup at them) */
 export let BILLING_PLAN_TITLE = '';
 export let BILLING_PLANS_TITLE = '';
 export let BILLING_TEAMS_TITLE = '';

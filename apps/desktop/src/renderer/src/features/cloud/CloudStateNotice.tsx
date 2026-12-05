@@ -48,7 +48,7 @@ export function CloudStateNotice() {
     case 'export-only':
       return (
         <NoticeCard tone="attention" icon={CreditCard} title={t('cloud.stateNotice.ended')} detail={exportOnlyText()}>
-          <Button size="sm" variant="primary" onClick={() => ui.openSettings('billing')}>{t('billing.seePlans')}</Button>
+          <Button size="sm" variant="primary" onClick={() => ui.openBilling()}>{t('billing.seePlans')}</Button>
         </NoticeCard>
       );
   }

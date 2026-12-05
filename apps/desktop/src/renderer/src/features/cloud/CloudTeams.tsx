@@ -173,7 +173,7 @@ export function SeatsDialog({ view, t: entry, open, onClose }: { view: CloudAcco
             </p>
           ) : null}
           {!check.ok && seats > team.maxMembers ? (
-            <div><Button size="sm" variant="outline" onClick={() => { onClose(); ui.openSettings('billing'); }}>{t('cloud.teams.changeInBilling')}</Button></div>
+            <div><Button size="sm" variant="outline" onClick={() => { onClose(); ui.openBilling(); }}>{t('cloud.teams.changeInBilling')}</Button></div>
           ) : null}
         </div>
       )}
@@ -209,7 +209,7 @@ export function TeamHeader({ view, t: entry, onInvite, onSeats }: { view: CloudA
     {
       label: t('cloud.teams.fact.plan'),
       value: plan ? `${plan}${price ? ` · ${perText(price)}` : ''}` : t('cloud.teams.fact.noPlan'),
-      sub: <>{card?.billing ? `${card.billing.replace(/ on /, ' ')} · ` : ''}<QuietLink onClick={() => ui.openSettings('billing')}>{t('cloud.teams.fact.billing')}</QuietLink></>,
+      sub: <>{card?.billing ? `${card.billing.replace(/ on /, ' ')} · ` : ''}<QuietLink onClick={() => ui.openBilling()}>{t('cloud.teams.fact.billing')}</QuietLink></>,
     },
     { label: t('cloud.teams.fact.role'), value: t('cloud.teams.admin'), sub: t('cloud.teams.adminNote') },
   ] : [
@@ -549,7 +549,7 @@ export function InviteDialog({ view, t: entry, open, onClose }: { view: CloudAcc
                 : tn('cloud.teams.short', short, { people: peopleText(all.length), left: free ? tn('cloud.teams.seatsCount', free) : t('cloud.teams.noSeats'), each: per ? ` (${t(interval === 'yearly' ? 'cloud.teams.eachYear' : 'cloud.teams.eachMonth', { price: per.display })})` : '' })}
             </div>
             {!check.ok ? (
-              <Button size="xs" variant="outline" className="shrink-0" onClick={() => { onClose(); ui.openSettings('billing'); }}>{t('billing.changePlan')}</Button>
+              <Button size="xs" variant="outline" className="shrink-0" onClick={() => { onClose(); ui.openBilling(); }}>{t('billing.changePlan')}</Button>
             ) : preview ? (
               <Button size="xs" variant="primary" className="shrink-0" loading={changing} onClick={() => void confirmSeats()}>{tn('cloud.teams.addSeatsN', short)}</Button>
             ) : (

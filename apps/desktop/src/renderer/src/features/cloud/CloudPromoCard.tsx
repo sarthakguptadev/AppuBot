@@ -5,7 +5,7 @@
  * river in purples and pinks, had nothing of the app in it): the person's own bots, as the roster draws them, riding a
  * cloud at night (`Scene`: ink tints over the sidebar's tone, the bots the only colour, so it follows the colour scheme
  * and the chosen background; they bob, the stars twinkle, and the bots cheer when the pointer comes onto the card). Under
- * it the roster's type and the offer as a small filled pill. It opens Settings › Billing's plan cards ("Try 3 days for
+ * it the roster's type and the offer as a small filled pill. It opens Billing's plan cards ("Try 3 days for
  * $1" while a first plan starts with the trial, "Try free for 3 days" where it is free). It comes back for them (the owner's calls, 2026-11-17): its ✕
  * (under the pointer) puts it away for a day, `CLOUD_PROMO_SNOOZE_MS` (localStorage `appubot.cloudPromoSnoozedUntil`),
  * and a dismissal for good saved by an older version (`appubot.cloudPromoDismissed`) is ignored. Mock:
@@ -118,7 +118,7 @@ export function CloudPromoCard() {
           <div className="group relative">
             <button
               type="button"
-              onClick={() => ui.openSettings('billing')}
+              onClick={() => ui.openBilling()}
               onMouseEnter={() => setCheer((n) => n + 1)}
               aria-label={t('cloud.card.aria', { title: promo.title, cta })}
               className="no-drag squircle flex w-full flex-col overflow-hidden rounded-[14px] bg-surface-2 text-start hover:bg-surface-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]"

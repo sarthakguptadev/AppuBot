@@ -5,7 +5,7 @@ import { SettingsSearch, SettingsX } from './settingsIcons';
 import './settings.css';
 import { Button, Icon, Kbd, MODAL_BACKDROP, MODAL_SURFACE, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
-import { ui, useStore, type SettingsSection } from '../../lib/store';
+import { ui, useStore, type SettingsPageId, type SettingsSection } from '../../lib/store';
 import { SETTINGS_NAV_ITEMS, transferTitle, settingsPage } from './nav';
 import { searchSettings, settingRows, type SettingRow } from './settingsSearch';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter } from '../../components/layout/PaletteRow';
@@ -30,7 +30,6 @@ import { VaultSection } from './sections/Vault';
 import { StorageSection } from './sections/Storage';
 import { BackupsSection } from './sections/Backups';
 import { AccountSection } from './sections/Account';
-import { BillingSection } from './sections/Billing';
 import { TeamSection } from './sections/Team';
 import { TransferSection } from './sections/Transfer';
 import { ImportSection } from './sections/Import';
@@ -49,7 +48,7 @@ import { useCloud } from '../cloud/cloudAccount';
  * of 38px rows; ✕ at the top right.
  */
 
-const PAGES: Record<SettingsSection, ComponentType> = {
+const PAGES: Record<SettingsPageId, ComponentType> = {
   general: GeneralSection,
   appearance: AppearanceSection,
   providers: ProvidersSection,
@@ -67,7 +66,6 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   'whats-new': WhatsNewSection,
   permissions: PermissionsSection,
   account: AccountSection,
-  billing: BillingSection,
   team: TeamSection,
   transfer: TransferSection,
   import: ImportSection,
@@ -107,6 +105,8 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
 }) {
   const t = useT();
   const active = useStore((s) => s.settingsSection) ?? 'general';
+  // Billing's row opens its popup in place of a page, and shows the darker fill while it is open
+  const billingOpen = useStore((s) => s.billingOpen);
   // its row carries a dot while a permission is missing
   const permissionsNeeded = usePermissionsNeeded();
   const shown = useShownPages();
@@ -118,12 +118,13 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
   const rows = (
     <ul className="flex flex-col gap-0.5">
       {items.map((r, i) => {
-        const on = !searching && r.id === active;
+        const on = !searching && (r.id === active || (r.id === 'billing' && billingOpen));
         return (
           <li key={r.id} className={cn(i > 0 && items[i - 1]!.group !== r.group && 'mt-2.5')}>
             <button
               type="button"
-              aria-current={on ? 'page' : undefined}
+              aria-current={on && r.id !== 'billing' ? 'page' : undefined}
+              aria-haspopup={r.id === 'billing' ? 'dialog' : undefined}
               className={cn(NAV_ROW, on ? NAV_ROW_ACTIVE : NAV_ROW_IDLE)}
               onClick={() => { setQuery(''); ui.openSettings(r.id); }}
             >

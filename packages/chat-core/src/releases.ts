@@ -32,6 +32,11 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it. Your account moved there too, and Connect apps is a full-width button under your bots.',
       },
       {
+        id: 'billing-popup',
+        title: 'Plans side by side',
+        description: 'Billing opens in its own large window with every plan side by side, the same cards as on appubot.com/pricing. Settings, the + on the left, the cloud card and Upgrade plan all open it, and changing or managing your plan works as before.',
+      },
+      {
         id: 'no-citation-marks',
         title: 'No more stray source marks in replies',
         description: 'Bots that search the web no longer leave marks like “citeturn0search0” in their replies, previews, notifications, copied text or messages on Telegram, Slack, Discord and WhatsApp. Chats you already have are cleaned too. A quote above the message box is a plain grey card.',

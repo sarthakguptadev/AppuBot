@@ -65,5 +65,5 @@ export function pickComputer(c: Pick<ComputerEntry, 'kind' | 'team' | 'pending'>
 /** Add a cloud computer: Billing's plan cards, on Personal. */
 export function addCloudComputer(): void {
   paywallStart.kind = 'personal';
-  ui.openSettings('billing', settingAnchorId(BILLING_PLANS_TITLE));
+  ui.openBilling(settingAnchorId(BILLING_PLANS_TITLE));
 }

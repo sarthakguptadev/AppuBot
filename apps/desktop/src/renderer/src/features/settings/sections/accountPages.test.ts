@@ -35,7 +35,7 @@ describe('account pages', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
   const { mockCloudView } = await import('../../../dev/mockCloud');
   const { AccountSection } = await import('./Account');
-  const { BillingSection } = await import('./Billing');
+  const { BillingView: BillingSection } = await import('../../billing/Billing');
   const { TeamSection } = await import('./Team');
   const render = (state: MockCloudState, page: () => unknown): string => {
     Object.assign(cloudState, { view: mockCloudView(state), supported: true, busy: {} });

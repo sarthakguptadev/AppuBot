@@ -4,7 +4,7 @@ import { teamTint } from '@appubot/chat-core';
 import { Icon, LogoMark, SETTINGS_CARD, cn } from '../../components/ui';
 
 /*
- * The pieces Settings › Billing and Team are built from (the 2026-11-05 revamp, direction A "Plan cards":
+ * The pieces the Billing popup and Settings › Team are built from (the 2026-11-05 revamp, direction A "Plan cards":
  * a card per plan): every computer has a tile (a cloud for a cloud computer, your own on the quiet
  * fill, a team's tinted with its colour; a laptop for this Mac), a team itself AppuBot's mark on its colour, every plan is a card (a coloured band when something needs
  * the person, the head with the tile, name, badges and one action, then a strip of facts with meters), and plain

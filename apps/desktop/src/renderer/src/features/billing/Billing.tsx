@@ -1,34 +1,36 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CloudAccountView, CloudInterval, CloudPlanChangePreview, CloudTeamView } from '@appubot/protocol';
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, keepDaysText, intervalLabel, peopleText, priceText, shortDate, computerDisplayName, trialPriceOf } from '@appubot/chat-core';
-import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
-import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
-import { useNow } from '../../../lib/hooks';
-import { machineParams, t, useT } from '../../../lib/i18n';
-import { Trans } from '../../../lib/Trans';
-import { ui } from '../../../lib/store';
-import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../../cloud/cloudAccount';
-import { CloudSignIn } from '../../cloud/CloudSignIn';
-import { InviteCard, SeatsDialog } from '../../cloud/CloudTeams';
-import { PlanCards, usePlanChoice, type CurrentPlan } from '../../cloud/Paywall';
-import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../../cloud/PlanParts';
+import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../components/ui/icons';
+import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../components/ui';
+import { useNow } from '../../lib/hooks';
+import { machineParams, t, useT } from '../../lib/i18n';
+import { Trans } from '../../lib/Trans';
+import { getState, ui } from '../../lib/store';
+import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../cloud/cloudAccount';
+import { CloudSignIn } from '../cloud/CloudSignIn';
+import { InviteCard, SeatsDialog } from '../cloud/CloudTeams';
+import { PlanCards, usePlanChoice, type CurrentPlan } from '../cloud/Paywall';
+import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../cloud/PlanParts';
 import {
   cloudPhase, creditFact, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planMoveLabel, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard,
-} from '../../cloud/cloudView';
-import { exportOnlyText, teamComputerLong, yourComputerCap } from '../../cloud/names';
-import { useCloudRefresh } from '../../cloud/useCloudRefresh';
-import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
-import { SectionLoading, SettingsEmptyState } from './shared';
+} from '../cloud/cloudView';
+import { exportOnlyText, teamComputerLong, yourComputerCap } from '../cloud/names';
+import { useCloudRefresh } from '../cloud/useCloudRefresh';
+import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../settings/nav';
+import { SectionLoading, SettingsEmptyState } from '../settings/sections/shared';
 
 /*
- * Settings › Billing (the 2026-11-05 revamp, direction A "Plan cards"):
+ * Billing, a popup of its own (`ui.openBilling`; Settings' Billing row, the rail's +, the promo card, Upgrade plan and the
+ * command palette all open it), with the site's plan cards laid out as /pricing lays them out:
  *  - invites waiting for this person on top, each a card with Decline / Join;
  *  - Your plan(s): a card per computer: the person's own ("Sarthak’s Cloud Computer") and each team's with a cloud tile (a team's in its colour), or Free
  *    on this Mac. A card has a status badge, one action (Change plan) and a ⋯ menu, a coloured band when something
  *    needs the person (a failed payment: Update card; ending: Keep my plan; a downgrade waiting: Keep <plan>), and a
  *    strip of facts: price (a team's as base + extra seats), next charge, seats with a meter, the launch bonus with one;
- *  - Change plan opens the site's plan cards under the list; picking one previews the change, then makes it;
+ *  - on a plan of their own that can change, its plan cards are open under the list, the current one marked; a team's
+ *    Change plan puts that team's cards there instead; picking one previews the change, then makes it;
  *  - no plan of their own: the plan cards (a team member gets one quiet row that opens them); on Free (no team) the
  *    plan cards come first and "Your plan · Free" under them;
  *  - Payments: payment method and invoices, both on Dodo's secure page; Teams: Start a team (Start another team once on one: a person may run several). Cancel plan lives in each plan card's ⋯ menu.
@@ -42,13 +44,15 @@ interface Pending { title: string; confirm: string; preview: CloudPlanChangePrev
 
 const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
-function Section({ id, title, action, children }: { id?: string; title: string; action?: ReactNode; children: ReactNode }) {
+function Section({ id, title, action, children }: { id?: string; /** none for the plan cards leading the popup */ title?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id ?? settingAnchorId(title)} className="flex scroll-mt-24 flex-col gap-3">
-      <div className="flex min-h-7 items-center justify-between gap-4">
-        <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
-        {action}
-      </div>
+    <section id={id ?? settingAnchorId(title ?? '')} className="flex scroll-mt-4 flex-col gap-3">
+      {title ? (
+        <div className="flex min-h-7 items-center justify-between gap-4">
+          <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
+          {action}
+        </div>
+      ) : null}
       {children}
     </section>
   );
@@ -223,7 +227,7 @@ function TeamPlanCard({ view, entry, onChange, onSeats }: { view: CloudAccountVi
 }
 
 /** The cards for a plan being changed (or a new team): opened from a card's Change plan or Start a team. */
-function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccountView; chooser: NonNullable<Chooser>; onClose: () => void; onPending: (p: Pending) => void }) {
+function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccountView; chooser: NonNullable<Chooser>; /** absent while they are the own plan's cards, open by default */ onClose?: () => void; onPending: (p: Pending) => void }) {
   const t = useT();
   const sub = view.account?.subscription;
   const entry = chooser.kind === 'team' ? (view.teams ?? []).find((x) => x.team.id === chooser.team) : undefined;
@@ -251,11 +255,12 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
   };
 
   return (
-    <Section id="billing-chooser" title={title} action={<Button size="icon-sm" variant="ghost" icon={X} aria-label={t('billing.closePlans')} onClick={onClose} />}>
+    <Section id="billing-chooser" title={title} action={onClose ? <Button size="icon-sm" variant="ghost" icon={X} aria-label={t('billing.closePlans')} onClick={onClose} /> : null}>
       {view.catalog ? (
         <PlanCards
           view={view}
           choice={choice}
+          layout="site"
           mode={chooser.kind === 'own' ? 'personal' : chooser.kind === 'team' ? 'team' : 'buy'}
           current={current}
           blocked={blocked}
@@ -268,7 +273,8 @@ function ChooserGroup({ view, chooser, onClose, onPending }: { view: CloudAccoun
   );
 }
 
-export function BillingSection() {
+/** What the Billing popup shows: invites, the plans, the plan cards, payments and teams. */
+export function BillingView() {
   const t = useT();
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
@@ -282,6 +288,14 @@ export function BillingSection() {
   const [showPlans, setShowPlans] = useState(false);
   const [seatsFor, setSeatsFor] = useState<string | null>(null);
   useCloudRefresh();
+  // opened at a place (the plan cards from the rail's +, Your plan from search): there once it has drawn
+  const landed = useRef(false);
+  useEffect(() => {
+    const target = getState().billingTarget;
+    if (landed.current || !view || !target) return;
+    landed.current = true;
+    requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }));
+  }, [view]);
   if (supported === false) return <SettingsEmptyState>{t('billing.updateApp')}</SettingsEmptyState>;
   if (!view) return <SectionLoading />;
 
@@ -294,6 +308,10 @@ export function BillingSection() {
   const invites = view.signedIn ? (view.account?.invites ?? []) : [];
   const email = view.account?.email;
   const seatsTeam = teams.find((x) => x.team.id === seatsFor);
+  // a plan of their own that can change: its cards are open under it until another plan's are asked for
+  const own = personal ? planCard(view, phase, now) : null;
+  const changeable = live && !!own && !own.attention && phase !== 'ending';
+  const shown: Chooser = chooser ?? (changeable ? { kind: 'own' } : null);
   const cheapest = (view.catalog?.plans ?? []).map((p) => p.monthly).filter((p) => !!p).sort((a, b) => a!.amount - b!.amount)[0];
 
   const open = (c: NonNullable<Chooser>) => { setChooser(c); scrollTo('billing-chooser'); };
@@ -335,9 +353,9 @@ export function BillingSection() {
   );
 
   const plansGroup = plansOpen ? (
-    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={personal ? t('billing.startAgain') : t('billing.getComputer')}>
+    <Section id={settingAnchorId(BILLING_PLANS_TITLE)} title={freeFirst ? undefined : personal ? t('billing.startAgain') : t('billing.getComputer')}>
       {view.catalog ? (
-        <PlanCards view={view} choice={choice} mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} code={{ value: code, onChange: setCode }} />
+        <PlanCards view={view} choice={choice} layout="site" mode="buy" soldOut={phase === 'sold-out'} loadingId={busy.checkout ? buying : null} onPick={(c, i, m) => void buy(c, i, m)} code={{ value: code, onChange: setCode }} />
       ) : <SettingsEmptyState>{t('billing.plansOffline')}</SettingsEmptyState>}
     </Section>
   ) : view.signedIn && !live ? (
@@ -357,8 +375,14 @@ export function BillingSection() {
 
       {freeFirst ? plansGroup : planGroup}
 
-      {chooser && view.signedIn ? (
-        <ChooserGroup key={chooser.kind === 'team' ? chooser.team : chooser.kind} view={view} chooser={chooser} onClose={() => setChooser(null)} onPending={setPending} />
+      {shown && view.signedIn ? (
+        <ChooserGroup
+          key={shown.kind === 'team' ? shown.team : shown.kind}
+          view={view}
+          chooser={shown}
+          {...(chooser && !(changeable && chooser.kind === 'own') ? { onClose: () => setChooser(null) } : {})}
+          onPending={setPending}
+        />
       ) : null}
 
       {freeFirst ? planGroup : plansGroup}
@@ -440,4 +464,20 @@ function changeWords(p: CloudPlanChangePreview, now: number): string {
     ? (p.chargeNow ? t('billing.change.chargeNow', { amount: p.chargeNow.display }) : t('billing.change.now'))
     : t('billing.change.on', { date: shortDate(p.effectiveAt, now) });
   return p.recurring ? `${when} ${t('billing.change.from', { price: priceText(p.recurring) })}` : when;
+}
+
+/** Billing as a popup: the app's dialog at its largest, so the plan cards stand side by side at the site's size. */
+export function BillingDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const tr = useT();
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={tr('settings.page.billing')}
+      className="h-[min(880px,calc(100vh-48px))] w-[min(1320px,calc(100vw-48px))]"
+      bodyClassName="pb-6"
+    >
+      <BillingView />
+    </Dialog>
+  );
 }
