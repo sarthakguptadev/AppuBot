@@ -29,6 +29,7 @@ import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { machineParams, tn, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
+import { ChatBackground } from './ChatBackground';
 
 const NONE: PermissionRequest[] = [];
 
@@ -223,7 +224,9 @@ export function ThreadView() {
   return (
     // `chat-wallpaper`: the Messages theme's lines behind the whole chat column (themes/messages.css)
     // `--ab-bot`: the bot's colour, for what in its chat is tinted with it (a code block's theme: components/rare/codeBlock.css)
-    <div className="chat-wallpaper flex h-full min-w-0 flex-1 flex-col" style={{ '--ab-bot': bot.color } as React.CSSProperties}>
+    // ChatBackground: the picture behind it all (Settings › Appearance › Chat background), under the header too
+    <div className="chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col" style={{ '--ab-bot': bot.color } as React.CSSProperties}>
+      <ChatBackground />
       <ChatHeader bot={bot} thread={thread} />
       {/* presenceAffectsLayout off: with it on, motion rebuilds this presence's context on every render of the chat
           card, so every animated element in every message on screen drew again with it (bench/renderer.mjs: ~1000

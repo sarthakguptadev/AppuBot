@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><body><script type="module">
+import { SCENES, rng } from './scenes.js';
+/** k colours standing for a picture's pixels (k-means++ seeded, then 24 rounds), darkest first */
+function paletteOf(data, k) {
+  const px = [];
+  for (let i = 0; i < data.length; i += 4 * 5) px.push([data[i], data[i + 1], data[i + 2]]);
+  const r = rng(1);
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const cs = [px[Math.floor(r() * px.length)].slice()];
+  while (cs.length < k) {
+    const ds = px.map((p) => Math.min(...cs.map((c) => d2(p, c))));
+    let t = r() * ds.reduce((a, b) => a + b, 0), i = 0;
+    while (t > ds[i] && i < ds.length - 1) { t -= ds[i]; i++; }
+    cs.push(px[i].slice());
+  }
+  for (let it = 0; it < 24; it++) {
+    const acc = cs.map(() => [0, 0, 0, 0]);
+    for (const p of px) { let bi = 0, bd = Infinity; for (let j = 0; j < k; j++) { const d = d2(p, cs[j]); if (d < bd) { bd = d; bi = j; } } const a = acc[bi]; a[0] += p[0]; a[1] += p[1]; a[2] += p[2]; a[3]++; }
+    acc.forEach((a, j) => { if (a[3]) cs[j] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; });
+  }
+  const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  return cs.sort((a, b) => lum(a) - lum(b)).map((c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''));
+}
+window.render = (id, dark, W, H, k, quality) => {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  SCENES[id](ctx, W, H, dark);
+  return { webp: c.toDataURL('image/webp', quality), palette: paletteOf(ctx.getImageData(0, 0, W, H).data, k) };
+};
+window.scenes = Object.keys(SCENES);
+window.ready = true;
+</script>

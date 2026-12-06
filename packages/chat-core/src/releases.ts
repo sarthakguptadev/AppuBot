@@ -86,6 +86,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Settings › Agents finds the other Claude Code and Codex accounts on your computer, like ~/.claude-work or a folder set in CLAUDE_CONFIG_DIR or CODEX_HOME, and adds each one under its agent with its login. Nothing is copied: each runs from its own folder. Remove one and it stays removed.',
       },
       {
+        id: 'chat-background',
+        icon: 'image',
+        title: 'A picture behind your chats',
+        summary: 'Settings › Appearance puts a dotted landscape or your own picture behind the chat.',
+        description: 'Settings › Appearance › Chat background puts one of eight dotted landscapes behind your chats, among them mountains, a forest, the ocean, a city and an aurora, each in a dark and a light version, or a picture of your own, which can be dotted too. Dim sets how far it steps back so messages stay easy to read. None, the default, keeps today\'s look.',
+      },
+      {
         id: 'update-dialog',
         icon: 'sparkles',
         title: 'What’s new after every update',

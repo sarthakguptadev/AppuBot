@@ -14,7 +14,7 @@ import { rpc } from '../../lib/gateway';
 import { connectionDropped } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
-import { useMessagesTheme } from '../../lib/appearance';
+import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
@@ -525,10 +525,12 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     if (topInView && loaded && mayHaveOlder && !paging) nearTop();
   }, [topInView, loaded, mayHaveOlder, paging, limit, nearTop]);
 
-  // the edge fades: over the chat's own flat colour they are two gradients laid on top (cheap); only the Messages
-  // theme, with its wallpaper behind the rows, masks the scroller itself, which made every scroll frame composite a
-  // masked layer (~15% more main-thread time scrolling a long chat: bench/scroll.mjs)
-  const wallpaper = useMessagesTheme();
+  // the edge fades: over the chat's own flat colour they are two gradients laid on top (cheap); only a wallpaper behind
+  // the rows (the Messages theme's, or Settings › Appearance › Chat background) masks the scroller itself, which made
+  // every scroll frame composite a masked layer (~15% more main-thread time scrolling a long chat: bench/scroll.mjs)
+  const messagesTheme = useMessagesTheme();
+  const behind = useChatBackgroundOn();
+  const wallpaper = messagesTheme || behind;
   const mask = wallpaper ? `linear-gradient(to bottom, ${edges.top ? 'transparent 0, black 10px' : 'black 0'}, ${edges.bottom ? 'black calc(100% - 18px), transparent 100%' : 'black 100%'})` : undefined;
   return (
     <div className="relative min-h-0 flex-1">

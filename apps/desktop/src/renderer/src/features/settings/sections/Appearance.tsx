@@ -1,21 +1,26 @@
 // Settings › Appearance: the colour scheme as three preview tiles,
 // the theme (packages/theme `palettes.ts`: the built-in ones and those designed here, by the person's bot) as a tile each,
-// the window's glass (macOS), how solid menus and the chat box are, and how chats read: maths, the send
+// what is behind the chat (a dithered wallpaper or a picture of the person's own, dimmed), the window's glass (macOS), how solid menus and the chat box are, and how chats read: maths, the send
 // shortcut, 12/24-hour times, the empty chat's animated background, and whether a chat shows the bot's work as a trail.
 // The scheme and the theme are this computer's settings; everything else stays on this device (lib/appearance.ts).
 import type { Settings } from '@appubot/protocol';
 import { DEFAULT_PALETTE, PALETTES, isBuiltInPalette, paletteOf, type Palette, type PaletteScheme } from '@appubot/theme';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Button, Icon, Switch, cn } from '../../../components/ui';
-import { X } from '../../../components/ui/icons';
+import { ImageIcon, X } from '../../../components/ui/icons';
 import { GLASS_DEFAULT, GLASS_MAX, GLASS_MIN, SOLID_DEFAULT, appearance, useAppearancePrefs } from '../../../lib/appearance';
 import { IS_MAC, shortcut } from '../../../lib/platform';
 import { useStore } from '../../../lib/store';
 import { useIsDark } from '../../../lib/theme';
 import { machineParams, useT } from '../../../lib/i18n';
-import { animatedBackgroundTitle, chatShowsTitle, clockTitle, colorSchemeTitle, glassOpacityTitle, mathTitle, sendShortcutTitle, shapeTitle, themeTitle, tooltipsTitle } from '../nav';
+import { animatedBackgroundTitle, chatBackgroundTitle, chatShowsTitle, clockTitle, colorSchemeTitle, glassOpacityTitle, mathTitle, sendShortcutTitle, shapeTitle, themeTitle, tooltipsTitle } from '../nav';
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
-import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented } from './shared';
+import { SectionLoading, SettingRow, SettingsCard, SettingsGroup, SettingsSegmented } from './shared';
+import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } from '../../chat/wallpapers';
+import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
+import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
+import { pushToast } from '../../../lib/store';
 
 type Theme = Settings['theme'];
 const NO_CUSTOM: readonly Palette[] = [];
@@ -96,6 +101,74 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
   );
 }
 
+/** a wallpaper drawn small, dithered as in the chat with finer dots, so its picture reads in a tile */
+function WallpaperPreview({ id, dark }: { id: Wallpaper; dark: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let live = true;
+    void wallpaperSource(id, dark).then((picture) => {
+      const canvas = ref.current;
+      if (!live || !canvas) return;
+      const { width, height } = canvas.getBoundingClientRect();
+      drawChatBackground(canvas, width, height, window.devicePixelRatio || 1, { background: id, dark, dither: true, picture, dotPx: 1 });
+    }, () => undefined);
+    return () => { live = false; };
+  }, [id, dark]);
+  return <canvas ref={ref} aria-hidden className="block size-full [image-rendering:pixelated]" />;
+}
+
+/**
+ * What is behind the chat: None (the page, as it was), the wallpapers and the person's own picture, as tiles.
+ * The last tile picks a picture while there is none; after that it is the picture, with a button to remove it.
+ */
+function BackgroundTiles({ value, dark }: { value: ChatBackground; dark: boolean }) {
+  const t = useT();
+  const picture = useChatPictureState();
+  const pick = () => {
+    void pickChatPicture().catch(() => pushToast({ title: t('appearance.chatBackground.unreadable'), level: 'error' }));
+  };
+  const tile = (key: ChatBackground, name: string, art: ReactNode, onClick: () => void, extra?: ReactNode) => {
+    const on = key === value && (key !== 'custom' || !!picture);
+    return (
+      <div key={key} className="relative min-w-0">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={on}
+          aria-label={name}
+          onClick={onClick}
+          className="group flex w-full flex-col gap-2 text-start outline-none"
+        >
+          <span className={tileFrame(on)}>{art}</span>
+          <span className={cn('truncate text-copy', on ? 'font-medium text-fg' : 'text-fg-2')}>{name}</span>
+        </button>
+        {extra}
+      </div>
+    );
+  };
+  return (
+    <div role="radiogroup" aria-label={chatBackgroundTitle()} className="grid w-full grid-cols-3 gap-3">
+      {tile('none', t('appearance.chatBackground.none'), <span className="block size-full bg-content" />, () => appearance.setChatBackground('none'))}
+      {WALLPAPERS.map((id) => tile(id, t(`appearance.chatBackground.${id}`), <WallpaperPreview id={id} dark={dark} />, () => appearance.setChatBackground(id)))}
+      {picture
+        ? tile(
+          'custom', t('appearance.chatBackground.custom'),
+          <img src={picture.url} alt="" draggable={false} className="block size-full object-cover" />,
+          () => appearance.setChatBackground('custom'),
+          <button
+            type="button"
+            aria-label={t('appearance.chatBackground.remove')}
+            onClick={() => void clearChatPicture()}
+            className="ab-pill absolute top-1 end-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+          >
+            <Icon icon={X} size={11} />
+          </button>,
+        )
+        : tile('custom', t('appearance.chatBackground.choose'), <span className="flex size-full items-center justify-center bg-[color:var(--ab-surface-2)] text-muted"><Icon icon={ImageIcon} size={20} /></span>, pick)}
+    </div>
+  );
+}
+
 /** The mode tiles: System (half and half), Light and Dark, the chosen one ringed, in the theme on screen. */
 function SchemeTiles({ value, palette }: { value: Theme; palette: Palette }) {
   const t = useT();
@@ -171,6 +244,23 @@ export function AppearanceSection() {
 
       <SettingsGroup title={themeTitle()} bare>
         <div className="pt-1"><ThemeTiles value={palette.id} custom={custom} dark={dark} /></div>
+      </SettingsGroup>
+
+      <SettingsGroup title={chatBackgroundTitle()} bare>
+        <div className="pt-1"><BackgroundTiles value={prefs.chatBackground} dark={dark} /></div>
+        {prefs.chatBackground !== 'none' ? (
+          <SettingsCard className="mt-3">
+            <SettingRow title={t('appearance.chatBackground.dim')}>
+              <Slider label={t('appearance.chatBackground.dim')} min={DIM_MIN} max={DIM_MAX} value={prefs.chatBackgroundDim} onChange={(v) => appearance.setChatBackgroundDim(v)} />
+              <span className="w-9 text-end text-copy leading-snug tabular-nums text-muted">{prefs.chatBackgroundDim}%</span>
+            </SettingRow>
+            {prefs.chatBackground === 'custom' ? (
+              <SettingRow title={t('appearance.chatBackground.dither')}>
+                <Switch label={t('appearance.chatBackground.dither')} checked={prefs.chatBackgroundDither} onChange={(v) => appearance.setChatBackgroundDither(v)} />
+              </SettingRow>
+            ) : null}
+          </SettingsCard>
+        ) : null}
       </SettingsGroup>
 
       <SettingsGroup title={t('appearance.interface')}>

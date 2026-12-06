@@ -53,6 +53,7 @@ export default {
   "prefs.title.storage.keepLogs": "Хранить журналы",
   "prefs.kw.colorScheme": "тема оформление тёмная светлая режим системная theme appearance dark light mode system",
   "prefs.kw.background": "фон цвет оттенок тема вид нейтральный сланец океан мох какао розовый слива индиго background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
+  "prefs.kw.chatBackground": "фон чата обои изображение фото точки сумерки сияние звёзды волны затемнение chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.translucency": "стекло непрозрачность прозрачность glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "стекло сплошной фон glass solid background",
   "prefs.kw.glassOpacity": "сплошной меню всплывающие окна поле ввода прозрачность стекло solid menus popovers composer transparency glass",

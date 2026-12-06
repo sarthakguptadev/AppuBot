@@ -56,6 +56,7 @@ export const en = {
   // the settings search: words that find each setting, besides its title (the English ones find it in every language)
   'prefs.kw.colorScheme': 'theme appearance dark light mode system',
   'prefs.kw.background': 'background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo',
+  'prefs.kw.chatBackground': 'chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom',
   'prefs.kw.translucency': 'glass opacity transparency vibrancy',
   'prefs.kw.reduceTransparency': 'glass solid background',
   'prefs.kw.glassOpacity': 'solid menus popovers composer transparency glass',

@@ -45,6 +45,12 @@ export interface AppuBotDesktopApi {
     | { op: 'read'; ref: RemoteFileRef }
     | { op: 'save'; ref: RemoteFileRef; bytes: Uint8Array }
     | { op: 'forget'; computer?: string }): Promise<string | Uint8Array | null>;
+  /**
+   * The picture behind the chat (main's electron/chatPicture.ts): `pick` asks for a PNG, JPEG or WebP and returns its
+   * bytes (null when none was picked); `save` keeps the window's screen-sized WebP of it in the app's data folder;
+   * `load` reads that back (null when there is none); `clear` forgets it. Absent from an older main process.
+   */
+  chatPicture?(req: { op: 'pick' | 'load' } | { op: 'save'; bytes: Uint8Array } | { op: 'clear' }): Promise<Uint8Array | boolean | null>;
   pickFiles(opts?: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] }): Promise<string[]>;
   /** Where a dropped or pasted file lives on disk ('' for one that has no file, like a copied screenshot). */
   pathForFile(file: File): string;

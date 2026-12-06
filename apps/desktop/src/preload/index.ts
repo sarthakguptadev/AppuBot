@@ -22,6 +22,7 @@ const api: AppuBotDesktopApi = {
   showInFolder: (p) => ipcRenderer.invoke('appubot:showInFolder', p),
   openNotices: () => ipcRenderer.invoke('appubot:openNotices'),
   remoteFile: (req) => ipcRenderer.invoke('appubot:remoteFile', req),
+  chatPicture: (req) => ipcRenderer.invoke('appubot:chatPicture', req),
   pickFiles: (opts) => ipcRenderer.invoke('appubot:pickFiles', opts ?? {}),
   pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } },
   imageToJpeg: (p) => ipcRenderer.invoke('appubot:imageToJpeg', p),

@@ -156,6 +156,7 @@ export const openAtLoginTitle = (): string => t('general.openAtLogin');
 /** Settings › Appearance's rows */
 export const colorSchemeTitle = (): string => t('appearance.colorScheme');
 export const themeTitle = (): string => t('appearance.theme');
+export const chatBackgroundTitle = (): string => t('appearance.chatBackground');
 export const glassOpacityTitle = (): string => t('appearance.glassOpacity');
 export const mathTitle = (): string => t('appearance.math');
 export const sendShortcutTitle = (): string => t('appearance.sendShortcut');
@@ -334,6 +335,7 @@ const key = (k: string) => (): string => t(k);
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', colorSchemeTitle, 'prefs.kw.colorScheme'),
   entry('appearance', themeTitle, 'prefs.kw.background'),
+  entry('appearance', chatBackgroundTitle, 'prefs.kw.chatBackground'),
   ...(IS_MAC ? [
     entry('appearance', key('appearance.translucency'), 'prefs.kw.translucency'),
     entry('appearance', key('appearance.reduceTransparency'), 'prefs.kw.reduceTransparency'),

@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { setClockStyle, type ClockStyle } from '@appubot/chat-core';
 import { paletteCss, paletteOf, type Palette } from '@appubot/theme';
 import { IS_MAC } from './platform';
+import { CHAT_BACKGROUNDS, DIM_DEFAULT, DIM_MAX, DIM_MIN, type ChatBackground } from '../features/chat/wallpapers';
 
 /*
  * Device-local appearance preferences (not synced to the gateway):
@@ -10,6 +11,8 @@ import { IS_MAC } from './platform';
  *  - glass opacity: how solid menus and the chat box are (dialogs are solid, like Settings) → --ab-solid-boost (-1…1, tokens.css)
  *  - render math, the send shortcut and the clock style (12/24 hours, chat-core `setClockStyle`)
  *  - the empty chat's animated dithered background (features/chat/DitherBackground.tsx)
+ *  - what is behind the chat pane (features/chat/ChatBackground.tsx): nothing (the default), a wallpaper or a picture
+ *    of the person's own (lib/chatPicture.ts), how much the page's colour dims it, and whether the picture is dithered
  *  - tooltips (components/ui/Tooltip.tsx): off unless turned on ('1' saved)
  *  - what a chat shows of the bot's work (features/chat/WorkTrail.tsx): its replies alone, or the work trail above
  *    them too; off unless turned on ('1' saved)
@@ -36,6 +39,9 @@ const THEME_KEY = 'appubot:app-theme';
 const BACKGROUND_KEY = 'appubot:background';
 const PALETTE_CSS_KEY = 'appubot:palette-css';
 const SHAPE_KEY = 'appubot:shape';
+const CHAT_BACKGROUND_KEY = 'appubot:chat-background';
+const CHAT_BACKGROUND_DIM_KEY = 'appubot:chat-background-dim';
+const CHAT_BACKGROUND_DITHER_KEY = 'appubot:chat-background-dither';
 /**
  * How buttons, one-line fields, chips, one-line rows (a menu's, Settings' list) and icon tiles are cut: `round` (the
  * default) makes them pills, and circles where they are square; `squircle` keeps the rounded squares they were until
@@ -85,10 +91,16 @@ export interface Appearance {
   theme: AppTheme;
   /** pills and circles, or squircles (Settings › Appearance › Buttons) */
   shape: ControlShape;
+  /** behind the chat pane: 'none' unless picked */
+  chatBackground: ChatBackground;
+  /** how much the page's colour lies over it, DIM_MIN..DIM_MAX */
+  chatBackgroundDim: number;
+  /** the person's own picture drawn as dots in AppuBot's inks; off unless turned on ('1' saved) */
+  chatBackgroundDither: boolean;
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -118,6 +130,13 @@ function read(): Appearance {
     // ?work=1|0: the work trail on or off for this page (the mocks and screenshots)
     const work = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('work');
     if (work === '1' || work === '0') prefs.workTrail = work === '1';
+    const background = localStorage.getItem(CHAT_BACKGROUND_KEY);
+    if (CHAT_BACKGROUNDS.includes(background as ChatBackground)) prefs.chatBackground = background as ChatBackground;
+    // ?bg=dusk|glow|stars|waves|none: for this page only (the mocks and screenshots)
+    const bg = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bg');
+    if (CHAT_BACKGROUNDS.includes(bg as ChatBackground)) prefs.chatBackground = bg as ChatBackground;
+    prefs.chatBackgroundDim = num(CHAT_BACKGROUND_DIM_KEY, DIM_MIN, DIM_MAX) ?? DIM_DEFAULT;
+    prefs.chatBackgroundDither = localStorage.getItem(CHAT_BACKGROUND_DITHER_KEY) === '1';
   } catch { /* storage unavailable */ }
   return prefs;
 }
@@ -198,6 +217,9 @@ function update(patch: Partial<Appearance>): void {
     keep(CLOCK_KEY, current.clock === 'auto' ? null : current.clock);
     keep(THEME_KEY, current.theme === DEFAULT_THEME ? null : current.theme);
     keep(SHAPE_KEY, current.shape === DEFAULT_SHAPE ? null : current.shape);
+    keep(CHAT_BACKGROUND_KEY, current.chatBackground === 'none' ? null : current.chatBackground);
+    keep(CHAT_BACKGROUND_DIM_KEY, current.chatBackgroundDim === DIM_DEFAULT ? null : String(current.chatBackgroundDim));
+    keep(CHAT_BACKGROUND_DITHER_KEY, current.chatBackgroundDither ? '1' : null);
   } catch { /* storage unavailable */ }
   apply();
   listeners.forEach((l) => l());
@@ -217,6 +239,9 @@ export const appearance = {
   setClock(c: ClockStyle): void { update({ clock: c }); },
   setTheme(theme: AppTheme): void { update({ theme }); },
   setShape(shape: ControlShape): void { update({ shape }); },
+  setChatBackground(chatBackground: ChatBackground): void { update({ chatBackground }); },
+  setChatBackgroundDim(v: number): void { update({ chatBackgroundDim: Math.min(DIM_MAX, Math.max(DIM_MIN, Math.round(v))) }); },
+  setChatBackgroundDither(on: boolean): void { update({ chatBackgroundDither: on }); },
 };
 
 function subscribe(l: () => void): () => void {
@@ -236,7 +261,7 @@ export function appearanceNow(): Appearance { return current; }
 
 /** Current appearance preferences (re-renders on change). */
 export function useAppearancePrefs(): Appearance {
-  return useSyncExternalStore(subscribe, () => current);
+  return useSyncExternalStore(subscribe, () => current, () => current);
 }
 
 /** Whether the Messages theme is on: the chat draws tails, times in the bubbles and neutral sent bubbles (re-renders on change). */
@@ -246,7 +271,7 @@ export function useMessagesTheme(): boolean {
 
 /** Changes each time a theme is painted (re-renders then, with its colours in place). */
 export function usePaintedPalette(): number {
-  return useSyncExternalStore(subscribe, () => paintedPalette);
+  return useSyncExternalStore(subscribe, () => paintedPalette, () => paintedPalette);
 }
 
 /** Whether the chat shows the bot's work as a trail above its replies (re-renders on change). */
@@ -257,4 +282,9 @@ export function useWorkTrail(): boolean {
 /** Apply the saved appearance on boot. Call after useThemeSync() so its data-glass effect runs first. */
 export function useAppearance(): void {
   useEffect(() => { apply(); }, []);
+}
+
+/** Whether something is behind the chat pane (re-renders on change): its own fades and masks give way to it. */
+export function useChatBackgroundOn(): boolean {
+  return useSyncExternalStore(subscribe, () => current.chatBackground !== 'none', () => current.chatBackground !== 'none');
 }

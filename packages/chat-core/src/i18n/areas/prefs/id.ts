@@ -53,6 +53,7 @@ export default {
   "prefs.title.storage.keepLogs": "Simpan log",
   "prefs.kw.colorScheme": "tema tampilan gelap terang mode sistem theme appearance dark light mode system",
   "prefs.kw.background": "latar belakang warna rona tema tampilan netral batu tulis samudra lumut kakao mawar plum nila background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
+  "prefs.kw.chatBackground": "latar obrolan wallpaper gambar foto titik senja pendar bintang ombak redup chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.translucency": "kaca opasitas transparansi glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "kaca solid latar belakang glass solid background",
   "prefs.kw.glassOpacity": "solid menu popover kotak tulis transparansi kaca solid menus popovers composer transparency glass",

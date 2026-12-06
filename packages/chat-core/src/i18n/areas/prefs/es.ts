@@ -53,6 +53,7 @@ export default {
   "prefs.title.storage.keepLogs": "Conservar registros",
   "prefs.kw.colorScheme": "tema apariencia oscuro claro modo sistema theme appearance dark light mode system",
   "prefs.kw.background": "fondo color tono tema aspecto neutro pizarra océano musgo cacao rosa ciruela índigo background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
+  "prefs.kw.chatBackground": "fondo chat fondo de pantalla imagen foto puntos atardecer resplandor estrellas olas atenuar chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.translucency": "cristal opacidad transparencia glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "cristal sólido fondo glass solid background",
   "prefs.kw.glassOpacity": "sólido menús ventanas emergentes cuadro de texto transparencia cristal solid menus popovers composer transparency glass",

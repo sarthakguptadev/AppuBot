@@ -14,6 +14,7 @@ import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackgr
 import { registerVoiceBarIpc } from './voiceBar';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
+import { registerChatPictureIpc } from './chatPicture';
 import { copyBytes } from '../core/services/cloudFiles';
 import { t } from '../core/i18n';
 
@@ -151,6 +152,7 @@ export function registerIpc(core: Core): void {
     return !(await shell.openPath(file));
   });
   registerRemoteFilesIpc(core.ctx.paths.dataDir, () => core.ctx.s.settings.get().storage.cloudCopyMb);
+  registerChatPictureIpc(core.ctx.paths.dataDir);
   ipcMain.handle('appubot:pickFiles', async (e, opts: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] } = {}) => {
     const properties: OpenDialogOptions['properties'] = [opts.directories ? 'openDirectory' : 'openFile'];
     if (opts.multiple) properties.push('multiSelections');

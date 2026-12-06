@@ -53,6 +53,7 @@ export default {
   "prefs.title.storage.keepLogs": "เก็บบันทึก",
   "prefs.kw.colorScheme": "ธีม รูปลักษณ์ มืด สว่าง โหมด ระบบ theme appearance dark light mode system",
   "prefs.kw.background": "พื้นหลัง สี โทนสี ธีม หน้าตา กลาง หินชนวน มหาสมุทร มอส โกโก้ กุหลาบ พลัม คราม background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
+  "prefs.kw.chatBackground": "พื้นหลัง แชต วอลเปเปอร์ รูปภาพ ภาพถ่าย จุด สนธยา แสงเรือง ดวงดาว คลื่น หรี่ chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.translucency": "กระจก ความทึบ ความโปร่งใส glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "กระจก ทึบ พื้นหลัง glass solid background",
   "prefs.kw.glassOpacity": "ทึบ เมนู ป๊อปโอเวอร์ ช่องพิมพ์ ความโปร่งใส กระจก solid menus popovers composer transparency glass",

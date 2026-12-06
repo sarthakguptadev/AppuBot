@@ -53,6 +53,7 @@ export default {
   "prefs.title.storage.keepLogs": "Logboeken bewaren",
   "prefs.kw.colorScheme": "thema weergave donker licht modus systeem theme appearance dark light mode system",
   "prefs.kw.background": "achtergrond kleur tint thema uiterlijk neutraal leisteen oceaan mos cacao roze pruim indigo background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
+  "prefs.kw.chatBackground": "chat achtergrond wallpaper afbeelding foto stippen schemering gloed sterren golven dimmen chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.translucency": "glas dekking transparantie glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "glas massief achtergrond glass solid background",
   "prefs.kw.glassOpacity": "massief menu’s pop-ups invoerveld transparantie glas solid menus popovers composer transparency glass",

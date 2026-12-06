@@ -53,6 +53,7 @@ export default {
   "prefs.title.storage.keepLogs": "ログを保持",
   "prefs.kw.colorScheme": "テーマ 外観 ダーク ライト モード システム theme appearance dark light mode system",
   "prefs.kw.background": "背景 色 色合い テーマ 見た目 ニュートラル スレート オーシャン モス ココア ローズ プラム インディゴ background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
+  "prefs.kw.chatBackground": "チャット 背景 壁紙 画像 写真 ドット 夕暮れ 光 星空 波 暗さ chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
   "prefs.kw.translucency": "ガラス 不透明度 透明度 glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "ガラス 不透明 背景 glass solid background",
   "prefs.kw.glassOpacity": "不透明 メニュー ポップオーバー 入力欄 透明度 ガラス solid menus popovers composer transparency glass",
