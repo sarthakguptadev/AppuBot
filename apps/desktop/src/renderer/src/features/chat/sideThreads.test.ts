@@ -1,7 +1,7 @@
 /**
- * Side threads in the chat: a report is a card in the failure card's surface (a tinted status circle, the title, one
- * line "Done · GPT-6.2 · 6m" after the agent's mark, the summary in three lines at most, Open); no bar above the
- * composer (the Threads tab lists what still goes); a side thread's header links back to the chat it came from.
+ * Side threads in the chat: the threads a turn started are one live card (a spinner while one works, a check once done,
+ * each model's mark), which leaves once they're all done; a report draws nothing; no bar above the composer (the
+ * Threads tab lists what still goes); a side thread's header links back to the chat it came from.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -29,50 +29,31 @@ const side = (id: string, state: string, parentId = 'main', o: Partial<Thread> =
 describe('side threads in the chat', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }; });
   const { setState } = await import('../../lib/store');
-  const { TaskReportCard, reportLook, tookText } = await import('./SideThreads');
+  const { StartedCard } = await import('./SideThreads');
   const { Notice } = await import('./Notices');
   const { ChatHeader } = await import('./ChatHeader');
-  const codex = ProviderSchema.parse({ id: 'codex', name: 'Codex', command: 'codex' });
-  const vendors = side('vendors', 'done', 'main', { models: [{ id: 'gpt-6.2', name: 'GPT-6.2' }] });
-  const report = (status: string, text = 'Found 23 vendors billed in October.'): Extract<Part, { type: 'system' }> => ({
-    type: 'system', level: 'info', text, task: { threadId: 'vendors', reportId: 'rep_1', status, title: 'List this month’s vendors', providerId: 'codex', modelId: 'gpt-6.2', tookMs: 6 * 60_000 + 10_000 },
+  const opencode = ProviderSchema.parse({ id: 'opencode', name: 'OpenCode', command: 'opencode' });
+  const report: Extract<Part, { type: 'system' }> = {
+    type: 'system', level: 'info', text: 'Found 23 vendors billed in October.', task: { threadId: 'vendors', reportId: 'rep_1', status: 'done', title: 'List this month’s vendors', providerId: 'opencode' },
+  };
+  const started = (ids: string[]): Extract<Part, { type: 'system' }> => ({ type: 'system', level: 'info', text: 'Started', started: { threadIds: ids } });
+  const ds = side('ds', 'working', 'main', { providerId: 'opencode', modelId: 'opencode/deepseek-v4.1-flash-free', models: [{ id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash (Free)' }] });
+  const nv = side('nv', 'done', 'main', { providerId: 'opencode', modelId: 'opencode/nemotron-3.5-free', models: [{ id: 'opencode/nemotron-3.5-free', name: 'Nemotron 3.5 Super VL (Free)' }] });
+
+  it('draws nothing for a report: the main thread answers in its own words', () => {
+    setState({ threads: [chat('main'), nv], providers: [opencode], catalogs: {}, pendingPermissions: [] } as never);
+    expect(renderToStaticMarkup(createElement(Notice, { part: report }))).toBe('');
   });
 
-  it('draws a report as its card: status circle, title, one status line, the summary clamped, Open', () => {
-    setState({ threads: [chat('main'), vendors], providers: [codex], catalogs: {} } as never);
-    const html = renderToStaticMarkup(createElement(Notice, { part: report('done') }));
-    expect(html).toContain('glass-raised');
-    expect(html).toContain('rounded-card');
-    expect(html).toContain('List this month’s vendors');
-    expect(html).toContain('Done · GPT-6.2 · 6m');
-    expect(html).toMatch(/line-clamp-3[^>]*>Found 23 vendors/);
-    expect(html).toContain('>Open<');
-    expect(html).toContain('text-success');
-  });
-
-  it('tints the circle for each way a report ends, and reads a status it does not know as done', () => {
-    setState({ threads: [vendors], providers: [codex], catalogs: {} } as never);
-    const card = (s: string) => renderToStaticMarkup(createElement(TaskReportCard, { part: report(s) }));
-    expect(card('failed')).toContain('text-danger');
-    expect(card('failed')).toContain('Failed · GPT-6.2');
-    expect(card('blocked')).toContain('bg-attention');
-    expect(card('question')).toContain('Question · ');
-    expect(card('stopped')).toContain('Stopped · ');
-    expect(reportLook('thinking-hard')).toBe('done');
-  });
-
-  it('names the model from the catalog when the side thread is gone, else its id', () => {
-    setState({ threads: [], providers: [codex], catalogs: { codex: { providerId: 'codex', models: [{ id: 'gpt-6.2', name: 'GPT-6.2 Codex', efforts: [] }], modes: [], checkedAt: 0 } } } as never);
-    expect(renderToStaticMarkup(createElement(TaskReportCard, { part: report('done') }))).toContain('Done · GPT-6.2 Codex · 6m');
-    setState({ catalogs: {} } as never);
-    expect(renderToStaticMarkup(createElement(TaskReportCard, { part: report('done') }))).toContain('Done · gpt-6.2 · 6m');
-  });
-
-  it('says how long it took in seconds, then whole minutes', () => {
-    expect(tookText(undefined)).toBe('');
-    expect(tookText(42_000)).toBe('42s');
-    expect(tookText(6 * 60_000 + 10_000)).toBe('6m');
-    expect(tookText(65 * 60_000)).toBe('1h 5m');
+  it('shows the threads a turn started live, each with its model maker\'s mark, and leaves once they are all done', () => {
+    setState({ threads: [chat('main'), ds, nv], providers: [opencode], catalogs: {}, pendingPermissions: [] } as never);
+    const html = renderToStaticMarkup(createElement(Notice, { part: started(['ds', 'nv']) }));
+    expect([...html.matchAll(/data-mark="(\w+)"/g)].map((m) => m[1])).toEqual(['working', 'done']);
+    expect(html).toContain('fill="#4D6BFE"');
+    expect(html).toContain('fill="#76B900"');
+    expect(html).toContain('DeepSeek V4.1 Flash (Free)');
+    setState({ threads: [chat('main'), { ...ds, status: 'idle', task: { ...ds.task!, state: 'done' } }, nv] } as never);
+    expect(renderToStaticMarkup(createElement(StartedCard, { part: started(['ds', 'nv']) }))).toBe('');
   });
 
   it('links a side thread\'s header back to its chat, and a chat\'s has none', () => {

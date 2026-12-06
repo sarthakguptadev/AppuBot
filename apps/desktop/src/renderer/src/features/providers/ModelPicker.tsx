@@ -30,7 +30,7 @@ import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, FAST_MODE_OPTION_IDS, 
 import {
   DEFAULT_MODEL_PICKER_SETTINGS, adjacentModelPickerProvider, agentInstanceEntries, buildModelPickerList, columnControls, describeComposerEffort, describeModelPickerSidebarItem,
   effortText, getAppModelOptionsForInstance, getDisplayModelName, getTraitsSelection, getTriggerDisplayModelName, giftModelName, resolveModelPickerInitialState,
-  selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, modelRowLimits, planLine, limitsForModel, modelLimitText, providerInitials, providerLogin, providerMark, formatTokens,
+  selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, modelRowLimits, planLine, limitsForModel, modelLimitText, modelMarkId, providerInitials, providerLogin, providerMark, formatTokens,
   type MessageResolver, type ModelLimits, type ModelPickerInput, type ModelPickerRow, type ModelPickerTab, type ModelPickerViewState, type TraitsSelectionInput,
 } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, Star, Workflow, Zap } from '../../components/ui/icons';
@@ -61,6 +61,13 @@ export interface ModelPick {
 type Agent = Pick<Provider, 'id' | 'name'> & Partial<Provider>;
 
 /** An agent's mark: its logo, a registry agent's icon, else its initials. */
+/** A thread's model as a mark: its maker's where the set has one, else the router's, else its agent's (chat-core `modelMarkId`). */
+export function ModelGlyph({ agent, model, size = 15, className }: { agent: Agent; model?: { id?: string; name?: string }; size?: number; className?: string }) {
+  const id = modelMarkId(agent.id, model);
+  if (id !== agent.id && providerMark(id)) return <ProviderLogo id={id} size={size} className={cn('text-fg', className)} />;
+  return <AgentGlyph agent={agent} size={size} className={className} />;
+}
+
 export function AgentGlyph({ agent, size = 15, className }: { agent: Agent; size?: number; className?: string }) {
   if (providerMark(agent.id)) return <ProviderLogo id={agent.id} size={size} className={cn('text-fg', className)} />;
   if (agent.iconSvg) return <RegistryIcon svg={agent.iconSvg} size={size} className={cn('text-fg', className)} />;

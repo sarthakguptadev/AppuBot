@@ -9,7 +9,7 @@ import { Button, Spinner, Tooltip, cn } from '../../components/ui';
 import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, deleteThread, renameThread } from '../../lib/actions';
 import { useStore } from '../../lib/store';
-import { AgentGlyph } from '../providers/ModelPicker';
+import { ModelGlyph } from '../providers/ModelPicker';
 import { useT } from '../../lib/i18n';
 
 /**
@@ -114,7 +114,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
               <span className={cn('min-w-0 flex-1 truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
               {agent || model ? (
                 <span data-thread-model className="flex max-w-[45%] shrink-0 items-center gap-1 text-note text-muted">
-                  {agent ? <AgentGlyph agent={agent} size={12} className="shrink-0 opacity-80" /> : null}
+                  {agent ? <ModelGlyph agent={agent} model={{ id: t.modelId, name: model }} size={12} className="shrink-0 opacity-80" /> : null}
                   {model ? <span className="truncate">{model}</span> : null}
                 </span>
               ) : null}

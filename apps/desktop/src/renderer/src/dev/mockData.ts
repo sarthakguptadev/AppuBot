@@ -647,6 +647,7 @@ const TASK_MODELS: Record<string, { id: string; name: string }[]> = {
   'claude-code': [{ id: 'sonnet', name: 'Sonnet 5.5' }, { id: 'haiku', name: 'Haiku 5' }],
   grok: [{ id: 'grok-5', name: 'Grok 5' }],
   cursor: [{ id: 'composer-2', name: 'Composer 2' }],
+  opencode: [{ id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash (Free)' }, { id: 'opencode/nemotron-3.5-super-vl-free', name: 'Nemotron 3.5 Super VL (Free)' }],
 };
 
 /**
@@ -699,9 +700,9 @@ export function mainThreads(): Thread[] {
   });
   return [
     side('th_lap_mac', 'MacBook Air 15″ (M5)', 'working', ago(12 * MIN), 'claude-code', 'Price, 4K export times in DaVinci Resolve, display and battery for the MacBook Air 15″ (M5), under ₹1 lakh.', undefined, 'Searching the web for “MacBook Air M5 DaVinci Resolve 4K export”'),
-    side('th_lap_zen', 'ASUS Zenbook 14 OLED', 'working', ago(12 * MIN) + 1_000, 'codex', 'Price, 4K export times in DaVinci Resolve, display and battery for the ASUS Zenbook 14 OLED, under ₹1 lakh.'),
+    side('th_lap_zen', 'ASUS Zenbook 14 OLED', 'done', ago(12 * MIN) + 1_000, 'opencode', 'Price, 4K export times in DaVinci Resolve, display and battery for the ASUS Zenbook 14 OLED, under ₹1 lakh.', '₹94,990 at Croma; exports a 10-minute 4K timeline in about 6 minutes in Resolve, with a 2.8K OLED and around 11 hours of battery.'),
     // started before the chat showed a brief alone: its first message still carries its agent's preface
-    side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'grok', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.', undefined, '(A side thread, started by "Appu". You have up to 30 turns; finish with report_to_parent.) # Lenovo Yoga Slim 7x Price, 4K export times in DaVinci Resolve'),
+    { ...side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'opencode', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.', undefined, '(A side thread, started by "Appu". You have up to 30 turns; finish with report_to_parent.) # Lenovo Yoga Slim 7x Price, 4K export times in DaVinci Resolve'), modelId: 'opencode/nemotron-3.5-super-vl-free' },
     side('th_croma', 'HDFC offers at Croma this week', 'done', ago(5 * MIN), 'claude-code', 'Croma’s bank offers on laptops this week, for HDFC cards.', '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.'),
     // done, and archived by the person
     { ...side('th_lap_list', 'Laptop shortlist under ₹1 lakh', 'done', ago(3 * 60 * MIN), 'codex', 'A shortlist of laptops under ₹1 lakh that edit 4K video well.', 'Three fit: MacBook Air 15″ (M5), ASUS Zenbook 14 OLED and Lenovo Yoga Slim 7x.'), archivedAt: ago(2 * 60 * MIN) },
