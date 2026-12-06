@@ -1278,7 +1278,7 @@ export class ChatService {
     await this.makeRoomForSession(run);
     const token = this.ctx.auth.issueAgentToken({ threadId: thread.id, botId: bot.id });
     // side threads on for the bot (a group's or a channel's chat starts none): their tools, and the agent's own subagents off
-    const sideThreads = this.ctx.s.tasks.on && bot.threads?.on !== false && thread.source !== 'group' && thread.source !== 'channel';
+    const sideThreads = this.ctx.s.tasks.on && thread.source !== 'group' && thread.source !== 'channel';
     const mcp = buildBridgeServer({
       bridgePath: this.ctx.paths.bridgePath,
       port: this.ctx.gateway.port,

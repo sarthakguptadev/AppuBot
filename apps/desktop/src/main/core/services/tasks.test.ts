@@ -196,7 +196,7 @@ describe('side threads', () => {
   }, 40_000);
 
   it('queues over the at-once cap and starts the queued one when a slot frees', async () => {
-    r.core.services.bots.update(r.bot.id, { threads: { on: true, agents: 'any', atOnce: 1 } });
+    r.core.services.settings.update({ threads: { ...SIDE_THREAD_DEFAULTS, atOnce: 1 } });
     try {
       const root = chat();
       const gate = held();
@@ -210,7 +210,7 @@ describe('side threads', () => {
       gate.open();
       await until(() => state(r.core, q2.threadId) === 'done');
       expect(r.prompts.some((p) => p.threadId === q2.threadId && isBrief(p.text))).toBe(true);
-    } finally { r.core.services.bots.update(r.bot.id, { threads: undefined }); }
+    } finally { r.core.services.settings.update({ threads: { ...SIDE_THREAD_DEFAULTS } }); }
   }, 30_000);
 
   it('refuses past each cap, with its error', async () => {
@@ -218,13 +218,15 @@ describe('side threads', () => {
     const root = chat();
     const forever = async () => { await new Promise(() => undefined); return 'ok'; };
     // depth
-    r.core.services.bots.update(r.bot.id, { threads: { on: true, agents: 'any', depth: 1 } });
+    r.core.services.settings.update({ threads: { ...SIDE_THREAD_DEFAULTS, depth: 1 } });
     plans.set('D1', forever);
     const d1 = start(root.id, 'D1');
     expect(() => start(d1.threadId, 'D2')).toThrow(expect.objectContaining({ code: 'depth_limit' }));
-    // off for the bot
-    r.core.services.bots.update(r.bot.id, { threads: { on: false, agents: 'any' } });
-    expect(() => start(root.id, 'Off')).toThrow(expect.objectContaining({ code: 'not_allowed' }));
+    // a bot's own switch from before side threads were how every bot works is read by none
+    r.core.services.bots.update(r.bot.id, { threads: { on: false, agents: 'any', depth: 3 } });
+    plans.set('Old off', forever);
+    expect(start(chat().id, 'Old off').state).toBe('working');
+    expect(r.core.services.tasks.caps(r.bot).depth).toBe(1);
     r.core.services.bots.update(r.bot.id, { threads: undefined });
     // threads per task
     r.core.services.settings.update({ threads: { ...SIDE_THREAD_DEFAULTS, perTask: 2 } });

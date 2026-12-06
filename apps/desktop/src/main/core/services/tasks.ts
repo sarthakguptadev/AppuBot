@@ -20,8 +20,9 @@
  * (10 s in, as goals) reports not posted yet are posted, parents with reports unread are woken again, side threads that
  * were working carry on, and queued ones start as slots allow.
  *
- * Off unless the computer runs side threads (`CoreDeps.sideThreads`, else `APPUBOT_SIDE_THREADS=1`): then every
- * method answers `unavailable`, and nothing here runs.
+ * Side threads are how every bot works. Off only where the computer says so (`CoreDeps.sideThreads` false, else
+ * `APPUBOT_SIDE_THREADS=0`, a kill switch with no setting of its own): then every method answers `unavailable`, and
+ * nothing here runs.
  */
 import type { z } from 'zod';
 import { createHash } from 'node:crypto';
@@ -149,7 +150,7 @@ export class TasksService {
   private closing = new Set<string>();
 
   constructor(private ctx: CoreCtx) {
-    this.on = ctx.deps.sideThreads ?? process.env.APPUBOT_SIDE_THREADS === '1';
+    this.on = ctx.deps.sideThreads ?? process.env.APPUBOT_SIDE_THREADS !== '0';
     this.outbox = new JsonFile<Outbox>(join(ctx.paths.dataDir, 'tasks.json'), () => ({ reports: [], starts: [], waits: {}, trees: {} }), 0, ctx.log, (raw) => {
       const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Outbox>;
       return { reports: Array.isArray(r.reports) ? r.reports : [], starts: Array.isArray(r.starts) ? r.starts : [], waits: r.waits && typeof r.waits === 'object' ? r.waits : {}, trees: r.trees && typeof r.trees === 'object' ? r.trees : {} };
@@ -231,16 +232,16 @@ export class TasksService {
 
   /* ------------------------------------------------------------------ caps */
 
-  /** A bot's caps: the computer's, its own lower ones, and on an AppuBot Cloud computer at most its agents but one at once. */
-  caps(bot: Pick<Bot, 'threads'>): TaskCaps {
+  /** A bot's caps: the computer's (`Settings.threads`), and on an AppuBot Cloud computer at most its agents but one at once. */
+  caps(_bot?: Pick<Bot, 'id'>): TaskCaps {
     const s = this.ctx.s.settings.get().threads;
-    const own = bot.threads;
     const c: TaskCaps = { atOnce: s?.atOnce ?? SIDE_THREAD_DEFAULTS.atOnce, depth: s?.depth ?? SIDE_THREAD_DEFAULTS.depth, perTask: s?.perTask ?? SIDE_THREAD_DEFAULTS.perTask, turns: s?.turns ?? SIDE_THREAD_DEFAULTS.turns, hours: s?.hours ?? SIDE_THREAD_DEFAULTS.hours, tokens: s?.tokens ?? SIDE_THREAD_DEFAULTS.tokens };
-    if (own?.atOnce) c.atOnce = Math.min(c.atOnce, own.atOnce);
-    if (own?.depth) c.depth = Math.min(c.depth, own.depth);
     c.atOnce = Math.min(c.atOnce, this.computerCap());
     return c;
   }
+
+  /** Side threads run only on their bot's own agent (Settings › Global › Side threads › Agents). */
+  private onlyOwn(): boolean { return this.ctx.s.settings.get().threads?.agents === 'own'; }
 
   /** side threads running at once on this computer: 6, or on an AppuBot Cloud computer its agents but one (kept for the chats) */
   private computerCap(): number {
@@ -339,7 +340,7 @@ export class TasksService {
   private start(parent: Thread, o: StartAsk): MethodResult<'agent.threads.start'> {
     const threads = this.ctx.s.threads;
     const bot = this.ctx.s.bots.require(parent.botId);
-    if (bot.threads?.on === false || parent.source === 'group' || parent.source === 'channel') throw new RpcError('not_allowed', t('main.threads.off'));
+    if (parent.source === 'group' || parent.source === 'channel') throw new RpcError('not_allowed', t('main.threads.off'));
     const caps = this.caps(bot);
     const rootId = parent.task?.rootId ?? parent.id;
     const depth = (parent.task?.depth ?? 0) + 1;
@@ -415,9 +416,9 @@ export class TasksService {
    * offers. Unsaid: the bot's Threads default, else its own agent and model.
    */
   private pick(bot: Bot, parent: Thread, o: { agent?: string; model?: string; effort?: string }): { agent: string; model?: string; effort?: string } {
-    const onlyOwn = bot.threads?.agents === 'own';
+    const onlyOwn = this.onlyOwn();
     const usable = this.ctx.s.providers.list().filter((p) => p.installed && p.enabled && p.auth?.state !== 'logged_out' && p.authStatus !== 'needs_auth' && (!onlyOwn || p.id === bot.providerId));
-    const def = bot.threads?.model;
+    const def = this.ctx.s.settings.get().threads?.model;
     const agent = o.agent ?? def?.providerId ?? bot.providerId;
     if (!usable.some((p) => p.id === agent)) {
       throw new RpcError('agent_unavailable', `No agent "${agent}" can run a side thread now (not installed, signed out${onlyOwn ? ', or not this bot\'s own' : ''}). Usable: ${usable.map((p) => p.id).join(', ') || 'none'}`, { agents: usable.map((p) => p.id) });
@@ -1056,7 +1057,7 @@ export class TasksService {
     const limits = this.ctx.s.limits.list(this.ctx.s.logins.scopeOfBot(bot));
     const catalog = this.ctx.s.providers.catalog;
     return this.ctx.s.providers.list()
-      .filter((p) => p.installed && p.enabled && (bot.threads?.agents !== 'own' || p.id === bot.providerId))
+      .filter((p) => p.installed && p.enabled && (!this.onlyOwn() || p.id === bot.providerId))
       .map((p): AgentThreadAgent => {
         const windows = limits.find((l) => l.providerId === p.id)?.windows ?? [];
         const left = windows.length ? Math.max(0, Math.min(100, ...windows.map((w) => 100 - w.usedPercent))) : undefined;

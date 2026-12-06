@@ -350,9 +350,9 @@ export interface CoreDeps {
   /** how long a thread is quiet before its bot is asked what to remember (20 minutes; tests shorten it) */
   memoryIdleSaveMs?: number;
   /**
-   * Whether this computer runs side threads (`services/tasks.ts`). Absent: only with `APPUBOT_SIDE_THREADS=1` in its
-   * env, read once as the core starts; off, every side-thread method answers `unavailable` and the hello doesn't
-   * name `threads`.
+   * Whether this computer runs side threads (`services/tasks.ts`). Absent: yes, unless `APPUBOT_SIDE_THREADS=0` is in
+   * its env (a kill switch, read once as the core starts); off, every side-thread method answers `unavailable` and the
+   * hello doesn't name `threads`.
    */
   sideThreads?: boolean;
   /** how long after the core starts side threads carry on (10 s; tests shorten it) */

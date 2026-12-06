@@ -350,7 +350,7 @@ export class BotsService {
     // one of the user's own computers lends this one its files (`services/macFiles.ts`): the bots are told
     const mac = this.ctx.s.macFiles?.linkedName();
     // side threads on for this bot: the guide to them (`renderThreadsGuide`), with its caps
-    const caps = bot?.id && bot.threads?.on !== false && this.ctx.s.tasks?.on ? this.ctx.s.tasks.caps(bot) : undefined;
+    const caps = bot?.id && this.ctx.s.tasks?.on ? this.ctx.s.tasks.caps() : undefined;
     const threads = caps ? { depthLeft: caps.depth, atOnce: caps.atOnce, perTask: caps.perTask } : undefined;
     return { ...(github ? { github } : {}), ...(threads ? { threads } : {}), cloud: !!this.ctx.deps.cloud, global: st.globalInstructions, ...(language ? { language } : {}), ...(replyLanguage ? { replyLanguage } : {}), ...(mac ? { mac } : {}) };
   }

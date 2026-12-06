@@ -232,7 +232,10 @@ export type BotFollow = (typeof BOT_FOLLOWS)[number];
  */
 export const SIDE_THREAD_DEFAULTS = { atOnce: 3, depth: 2, perTask: 20, turns: 30, hours: 6, tokens: 3_000_000 } as const;
 export const SIDE_THREAD_MAX = { atOnce: 8, depth: 3, perTask: 50, turns: 100, hours: 24 } as const;
-/** a bot's own side-thread settings (`Bot.threads`); a field left out takes the computer's (`Settings.threads`) */
+/**
+ * A bot's own side-thread settings (`Bot.threads`), from before side threads became how every bot works: computers
+ * now read none of it (on is always on, the rest is the computer's `Settings.threads`). Kept so old data still parses.
+ */
 export const BotThreadsSchema = z.object({
   on: z.boolean().default(true),
   /** the agents its side threads may run on: any signed-in one, or only its own */
@@ -312,7 +315,7 @@ export const BotSchema = z.object({
    * value is the bot's own. Plain strings, so a key a newer version adds still parses.
    */
   follows: z.array(z.string()).optional(),
-  /** side threads (`BotThreadsSchema`); absent: on, with the computer's caps. Unreadable: absent. */
+  /** side threads' settings from before they were the computer's (`BotThreadsSchema`); read by none now. Unreadable: absent. */
   threads: BotThreadsSchema.optional().catch(undefined),
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -1460,11 +1463,14 @@ export const SettingsSchema = z.object({
     glanceScreens: z.enum(['all', 'main']).default('all'),
   }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all' }),
   /**
-   * Side threads on this computer: its caps for every task's tree (a bot's own `threads` may lower `atOnce` and
-   * `depth`). `tokens`: a task's usage, where its agents report it, before AppuBot asks to keep going (0: never asks).
-   * Absent: `SIDE_THREAD_DEFAULTS`. Unreadable: absent.
+   * Side threads on this computer, for every bot: the agents they may run on (any signed-in one, or only the bot's
+   * own), what they run on when the bot doesn't say (`model`; absent: the bot's own agent and model), and the caps for
+   * every task's tree. `tokens`: a task's usage, where its agents report it, before AppuBot asks to keep going (0:
+   * never asks). Absent: `SIDE_THREAD_DEFAULTS`, any agent, the bot's own model. Unreadable: absent.
    */
   threads: z.object({
+    agents: z.enum(['any', 'own']).optional().catch(undefined),
+    model: BackupModelSchema.optional().catch(undefined),
     atOnce: z.number().int().min(1).max(SIDE_THREAD_MAX.atOnce).default(SIDE_THREAD_DEFAULTS.atOnce),
     depth: z.number().int().min(1).max(SIDE_THREAD_MAX.depth).default(SIDE_THREAD_DEFAULTS.depth),
     perTask: z.number().int().min(1).max(SIDE_THREAD_MAX.perTask).default(SIDE_THREAD_DEFAULTS.perTask),

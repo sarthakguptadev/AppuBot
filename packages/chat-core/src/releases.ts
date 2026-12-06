@@ -12,6 +12,19 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1206.1',
+    headline: 'Bots split big jobs into side threads',
+    features: [
+      {
+        id: 'side-threads',
+        icon: 'chat',
+        title: 'Side threads',
+        summary: 'A bot hands parts of a big job to side threads that work at the same time and report back.',
+        description: 'Ask a bot for something big, like comparing three laptops, and it hands each part to a side thread: a chat of its own that works at the same time, on the agent and model that suit it, and reports back when it is done. Side threads show under their chat in the sidebar and the Threads tab while they work, finished ones go under Show more, and Stop in the chat stops them all. Pick the agents they may use and how many run at once in Settings › Global.',
+      },
+    ],
+  },
+  {
     version: '2026.1205.1',
     headline: 'Home, your computers on the left and Settings for every bot',
     features: [
