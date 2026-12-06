@@ -12,7 +12,7 @@ import {
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
   BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
   CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
-  ComputerTerminal01Icon, Copy01Icon, Delete02Icon, Download04Icon, Upload04Icon, File01Icon, FileEditIcon, FlashIcon,
+  ComputerTerminal01Icon, Copy01Icon, Delete02Icon, ArchiveArrowDownIcon, ArchiveArrowUpIcon, Download04Icon, Upload04Icon, File01Icon, FileEditIcon, FlashIcon,
   FolderOpenIcon, FolderSearchIcon, Globe02Icon, HammerIcon, Image01Icon, InformationCircleIcon, InternetIcon, CleanIcon,
   Key01Icon, LaptopIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, MagicWand01Icon, Mic02Icon, Moon02Icon,
   MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
@@ -128,6 +128,8 @@ export const Copy = createIcon(Copy01Icon, 'Copy');
 export const Code = createIcon(SourceCodeIcon, 'Code');
 export const WrapText = createIcon(TextWrapIcon, 'WrapText');
 export const Trash2 = createIcon(Delete02Icon, 'Trash2');
+export const Archive = createIcon(ArchiveArrowDownIcon, 'Archive');
+export const Unarchive = createIcon(ArchiveArrowUpIcon, 'Unarchive');
 export const Download = createIcon(Download04Icon, 'Download');
 export const Upload = createIcon(Upload04Icon, 'Upload');
 export const ClipboardPaste = createIcon(ClipboardPasteIcon, 'ClipboardPaste');

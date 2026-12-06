@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { shownPreview, stripMarkdown, type Thread } from '@appubot/protocol';
 import { liveStepLabel, rosterTime, sidePreview, threadTitle } from '@appubot/chat-core';
-import { Pencil, RefreshCw, Square, Trash2 } from '../../components/ui/icons';
+import { Archive, Pencil, RefreshCw, Square, Trash2, Unarchive } from '../../components/ui/icons';
 import { Button, Spinner, Tooltip, cn } from '../../components/ui';
 import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, deleteThread, renameThread } from '../../lib/actions';
@@ -16,12 +16,14 @@ import { useT } from '../../lib/i18n';
  * One thread: its name, last message, time and state; renames in place and deletes (asked first) on hover. A side
  * thread (`side`) sits one step in under its chat, ends its first line in its mark (after a count of those still going
  * under it), says on its second line what it reported or is doing (`sidePreview`), and on hover stops (while it goes)
- * or tries again (once it failed) instead of renaming.
+ * or tries again (once it failed) instead of renaming. `archive`: next to delete, it archives one that is done, or
+ * takes an archived one back out.
  */
-export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, onHover, onOpen, onRename, onRenamed }: {
+export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, archive, onHover, onOpen, onRename, onRenamed }: {
   t: Thread; active: boolean; onScreen: boolean; unread: boolean; waiting: boolean; now: number; renaming: boolean;
   side?: { mark: ThreadMark; under: number; live: boolean; failed: boolean };
   nested?: boolean;
+  archive?: 'archive' | 'unarchive';
   onHover: () => void; onOpen: () => void; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
@@ -133,6 +135,15 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
                 <Button size="icon-xs" variant="plain" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
               </Tooltip>
             )}
+            {archive ? (
+              <Tooltip label={tr(archive === 'archive' ? 'chat.thread.archive' : 'chat.thread.unarchive')}>
+                <Button
+                  size="icon-xs" variant="plain" icon={archive === 'archive' ? Archive : Unarchive} tabIndex={-1}
+                  aria-label={tr(archive === 'archive' ? 'chat.thread.archive' : 'chat.thread.unarchive')}
+                  onClick={() => void call('threads.archive', { id: t.id, archived: archive === 'archive' })}
+                />
+              </Tooltip>
+            ) : null}
             <Tooltip label={tr('common.delete')}>
               <Button size="icon-xs" variant="plain" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger active:text-danger" />
             </Tooltip>

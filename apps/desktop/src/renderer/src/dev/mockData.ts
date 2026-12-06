@@ -703,5 +703,7 @@ export function mainThreads(): Thread[] {
     // started before the chat showed a brief alone: its first message still carries its agent's preface
     side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'grok', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.', undefined, '(A side thread, started by "Appu". You have up to 30 turns; finish with report_to_parent.) # Lenovo Yoga Slim 7x Price, 4K export times in DaVinci Resolve'),
     side('th_croma', 'HDFC offers at Croma this week', 'done', ago(5 * MIN), 'claude-code', 'Croma’s bank offers on laptops this week, for HDFC cards.', '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.'),
+    // done, and archived by the person
+    { ...side('th_lap_list', 'Laptop shortlist under ₹1 lakh', 'done', ago(3 * 60 * MIN), 'codex', 'A shortlist of laptops under ₹1 lakh that edit 4K video well.', 'Three fit: MacBook Air 15″ (M5), ASUS Zenbook 14 OLED and Lenovo Yoga Slim 7x.'), archivedAt: ago(2 * 60 * MIN) },
   ];
 }

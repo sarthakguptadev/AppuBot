@@ -3,11 +3,12 @@
  * last message, time, unread dot and state; a click opens it, and it renames in place or deletes (asked first) on
  * hover (the header switcher's own row, `ThreadRow`). A bot keeps its chat: side threads come from the bot, so the tab
  * has no New thread. Where the computer has side threads, it lists them as the sidebar does (chat-core
- * `listedThreads`) in two groups: In progress (still going or waiting on someone, each with its own still going one
- * step in under it), open whenever the tab shows, and Archived (finished side threads and older chats), closed then.
+ * `listedThreads`) in three groups (chat-core `threadGroups`): In progress (still going or waiting on someone, each
+ * with its own still going one step in under it), open whenever the tab shows; Done (finished, stopped or failed, each
+ * with Archive on hover) and Archived (what the person archived, with Unarchive), closed then.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isLiveTask, listedThreads, liveUnder, taskState, type ListedThread } from '@appubot/chat-core';
+import { THREAD_GROUPS, THREAD_GROUPS_OPEN, isGoing, isLiveTask, listedThreads, liveUnder, taskState, threadGroups, type ListedThread, type ThreadGroup } from '@appubot/chat-core';
 import type { Thread } from '@appubot/protocol';
 import { ChevronRight, MessageSquare } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
@@ -19,28 +20,11 @@ import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
 import { ThreadRow } from './ThreadSwitcher';
 import { useT } from '../../lib/i18n';
 
-/**
- * The tab's rows: with side threads, the sidebar's list (chat-core `listedThreads`) in tree order, those no longer
- * going marked `hidden` (Archived); else every chat, as before side threads.
- */
+/** The tab's rows: with side threads, the sidebar's list (chat-core `listedThreads`) in tree order; else every chat, as before side threads. */
 export function panelList(all: readonly Thread[], botId: string, sideThreads: boolean, main?: string): ListedThread<Thread>[] {
   return sideThreads || main ? listedThreads(all, botId, { open: true, main }) : wholeList(all, botId, false);
 }
 
-/** The groups: in progress (what `listedThreads` keeps on top) and archived (the rest), each in the list's order. */
-export function threadGroups(rows: readonly ListedThread<Thread>[]): { progress: ListedThread<Thread>[]; archived: ListedThread<Thread>[] } {
-  const archivedIds = new Set(rows.filter((r) => r.hidden).map((r) => r.thread.id));
-  return {
-    progress: rows.filter((r) => !r.hidden),
-    // a finished side thread of one still going sits one step in only under a row of its own group
-    archived: rows.filter((r) => r.hidden).map((r) => ({ ...r, nested: r.nested && archivedIds.has(r.thread.task?.parentId ?? '') })),
-  };
-}
-
-type GroupKey = 'progress' | 'archived';
-const GROUPS: readonly (readonly [GroupKey, 'chat.threads.inProgress' | 'chat.threads.archived'])[] = [['progress', 'chat.threads.inProgress'], ['archived', 'chat.threads.archived']];
-/** how the groups show each time the tab does */
-const GROUPS_OPEN: Record<GroupKey, boolean> = { progress: true, archived: false };
 
 /** A group's row: its name, how many it holds, and a chevron that turns as it opens; `action` at its end. */
 function GroupRow({ label, count, open, onToggle, action }: { label: string; count: number; open: boolean; onToggle: () => void; action?: ReactNode }) {
@@ -74,7 +58,7 @@ export function ThreadsPanel() {
   const rows = useMemo(() => (botId ? panelList(all, botId, sideThreads, bot?.mainThreadId) : []), [all, botId, sideThreads, bot?.mainThreadId]);
   const grouped = sideThreads || !!bot?.mainThreadId;
   const groups = useMemo(() => threadGroups(rows), [rows]);
-  const [open, setOpen] = useState(GROUPS_OPEN);
+  const [open, setOpen] = useState<Record<ThreadGroup, boolean>>(THREAD_GROUPS_OPEN);
   // two or more threads at work: Stop all, on In progress's row
   const working = useMemo(() => groups.progress.filter((r) => r.thread.task && isLiveTask(r.thread)).map((r) => r.thread), [groups]);
   const stopAll = () => { for (const k of working) void call('threads.task', { id: k.id, action: 'stop' }, { errorTitle: t('composer.stopFailed') }); };
@@ -85,7 +69,7 @@ export function ThreadsPanel() {
   // the bot's whole list (the snapshot carries 200 threads in all), as the header's switcher asks on opening
   useEffect(() => {
     setRenaming(null);
-    setOpen(GROUPS_OPEN);
+    setOpen(THREAD_GROUPS_OPEN);
     if (!botId) return;
     rpc('threads.list', { botId, limit: 200 }).then((list) => upsertThreads(list)).catch(() => undefined);
   }, [botId]);
@@ -100,6 +84,7 @@ export function ThreadsPanel() {
         waiting={state.waiting}
         side={t.task ? { mark: sideMark(t, all, state), under: liveUnder(all, t.id), live: isLiveTask(t), failed: taskState(t) === 'failed' } : undefined}
         nested={nested}
+        archive={!grouped || t.id === bot?.mainThreadId || isGoing(t) ? undefined : t.archivedAt ? 'unarchive' : 'archive'}
         renaming={renaming === t.id}
         onHover={() => undefined}
         onOpen={() => void openThread(t.id)}
@@ -118,7 +103,7 @@ export function ThreadsPanel() {
         {rows.length ? (
           grouped ? (
             <div className="flex flex-col gap-1.5">
-              {GROUPS.map(([k, label]) => groups[k].length ? (
+              {THREAD_GROUPS.map(([k, label]) => groups[k].length ? (
                 <section key={k}>
                   <GroupRow
                     label={t(label)} count={groups[k].length} open={open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
