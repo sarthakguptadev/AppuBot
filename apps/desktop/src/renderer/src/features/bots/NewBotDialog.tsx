@@ -12,9 +12,9 @@
  * what it's for and how they like it done, then it saves the answers itself.
  * Everything else about it is changed afterwards in its side panel.
  *
- * Beside Create, File or link takes a `.appubot` file or a link to a directory bot (ImportBot) and shows the bot's
- * preview (BotFilePreview), where Add makes it (botFileActions.ts); an `appubot://directory/add` link opens the dialog
- * on that preview (`useBotFilePreview`).
+ * Beside Create, Browse lists the bots at appu.bot/directory (BrowseBots) and File or link takes a `.appubot` file or a
+ * link to one (ImportBot). Either shows the bot's preview (BotFilePreview), where Add makes it (botFileActions.ts);
+ * an `appubot://directory/add` link opens the dialog on that preview (`useBotFilePreview`).
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BOT_COLORS, botShapesOf, type BotFile } from '@appubot/protocol';
@@ -30,10 +30,11 @@ import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
 import { useT } from '../../lib/i18n';
 import { LookTile } from './LookTile';
 import { BotFilePreview } from './BotFilePreview';
+import { BrowseBots } from './BrowseBots';
 import { ImportBot } from './ImportBot';
 import { addFromBotFile, useBotFilePreview } from './botFileActions';
 
-type Pane = 'create' | 'import';
+type Pane = 'create' | 'browse' | 'import';
 
 const botNames = () => getState().bots.map((b) => b.name);
 
@@ -153,7 +154,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
             label={t('bots.new.title')}
             value={pane}
             onChange={setPane}
-            options={[{ value: 'create', label: t('bots.new.tab.create') }, { value: 'import', label: t('bots.new.tab.import') }]}
+            options={[{ value: 'create', label: t('bots.new.tab.create') }, { value: 'browse', label: t('bots.new.tab.browse') }, { value: 'import', label: t('bots.new.tab.import') }]}
           />
         </div>
         <div className="relative">
@@ -232,7 +233,9 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
           </div>
           <button type="submit" hidden aria-hidden tabIndex={-1} />
         </form>
-        {preview ? null : pane === 'import' ? (
+        {preview ? null : pane === 'browse' ? (
+          <div className="absolute inset-0"><BrowseBots active={open} onPick={(b) => showSlug(b.slug)} /></div>
+        ) : pane === 'import' ? (
           <div className="absolute inset-0"><ImportBot onFile={(f) => showFile(f)} onSlug={showSlug} /></div>
         ) : null}
         </div>
