@@ -5,7 +5,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Fontsource registers "<Family> Variable" for variable fonts. One face for the whole app, headings included: Geist
-   (bundled, main.tsx), as appubot.com and the plan cards are set; a script it doesn't carry (Devanagari, Arabic, CJK,
+   (bundled, main.tsx), as appu.bot and the plan cards are set; a script it doesn't carry (Devanagari, Arabic, CJK,
    Thai…) falls to the system's face behind it. */
 @theme {
   --font-display: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Noto Sans Devanagari", system-ui, sans-serif;

@@ -85,7 +85,7 @@ describe('keys', async () => {
 
 describe('setting one up', async () => {
   const { nextServerStep, CLAIM_POLL_MS } = await import('./AddServer');
-  const claim: CloudServerClaim = { id: 'clm_1', code: 'K7QM-9TDW-X2PH', expiresAt: 10_000, command: 'curl -fsSL https://account.appubot.com/server | sh -s -- K7QM-9TDW-X2PH' };
+  const claim: CloudServerClaim = { id: 'clm_1', code: 'K7QM-9TDW-X2PH', expiresAt: 10_000, command: 'curl -fsSL https://account.appu.bot/server | sh -s -- K7QM-9TDW-X2PH' };
   const server = { id: 'srv_9', hostName: 'hetzner-cx32', specs: SPECS, check: '4821' };
 
   it('waits, then shows the server found, the code run out, or ends once the claim is done', () => {

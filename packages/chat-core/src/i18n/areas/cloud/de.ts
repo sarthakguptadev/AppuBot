@@ -872,7 +872,7 @@ export default {
   'update.noneYet': 'Es gibt noch keine neuere Version. Schau in Kürze wieder nach.',
   'update.checkAgain': 'Erneut prüfen',
   'update.now': 'Jetzt aktualisieren',
-  'update.fromSite': 'Oder lade sie von appubot.com herunter',
+  'update.fromSite': 'Oder lade sie von appu.bot herunter',
   'update.required': 'Update erforderlich',
   'whatsNew.cardAria': 'Neu: {title}',
   'whatsNew.newIn': 'Neu in AppuBot',

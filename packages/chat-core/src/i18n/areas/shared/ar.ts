@@ -1021,7 +1021,7 @@ export default {
   'shared.credit.used.shadcnUi': 'وميض النص.',
   'shared.credit.used.sileroVad': 'نموذج كشف نشاط الصوت المرفق مع وضع الصوت (silero_vad_v5.onnx).',
   'shared.credit.used.rareUi': 'مكوّنات متحركة من Swami Malode (https://github.com/swamimalode07/rare-ui)، نُقلت إلى src/renderer/src/components/rare: كرة وضع الصوت (FluidOrb)، والملاحظات الصوتية (VoiceNote)، وظهور الصور والملفات (GridReveal)، وعجلات الوقت والتاريخ (DurationPicker)، والحقول السرية في بطاقات الخزنة (PasswordInput)، والرموز لمرة واحدة (OTPInput)، والإشعارات (Toast)، والتفاعلات (EmojiReaction)، وشبكة النشاط في صفحة الاستخدام (GitHubActivity) والأرقام المتدحرجة (AnimatedCounter)، وكتل الشيفرة (CodeBlock)، وسطر العمل في المحادثة (AiStatus)، وعلامات الاختيار ومربعاتها (علامة قائمة المهام)، وزر الحذف الذي يسأل في مكانه (DeleteButton). تتبع عناصر التحكم والبطاقات والحركة في التطبيق لغة تصميم Rare UI منذ تحديث 2026-11-14.',
-  'shared.credit.used.geist': 'خط تطبيق سطح المكتب وبطاقات الخطط، كما في appubot.com (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1، Copyright 2024 The Geist Project Authors.',
+  'shared.credit.used.geist': 'خط تطبيق سطح المكتب وبطاقات الخطط، كما في appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1، Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'بعض شعارات الوكلاء. CC0 1.0: لا حاجة إلى الإسناد؛ الشعارات علامات تجارية لأصحابها.',
   'shared.credit.used.instrumentSans': 'خط العناوين في تطبيق الهاتف وشاشات التثبيت. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': 'خط الشيفرة والأوامر وأسماء الملفات. SIL Open Font License 1.1.',

@@ -18,6 +18,7 @@ export * from './endpoints';
 export * from './vault';
 export * from './connectors';
 export * from './voiceModels';
+export * from './hosts';
 export * from './cloud';
 export * from './browser';
 export * from './backup';

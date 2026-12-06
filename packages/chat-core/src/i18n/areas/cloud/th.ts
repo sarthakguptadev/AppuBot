@@ -848,7 +848,7 @@ export default {
   'update.noneYet': 'ยังไม่มีเวอร์ชันที่ใหม่กว่า ตรวจสอบอีกครั้งในอีกสักพัก',
   'update.checkAgain': 'ตรวจสอบอีกครั้ง',
   'update.now': 'อัปเดตเลย',
-  'update.fromSite': 'หรือดาวน์โหลดจาก appubot.com',
+  'update.fromSite': 'หรือดาวน์โหลดจาก appu.bot',
   'update.required': 'ต้องอัปเดต',
   'whatsNew.cardAria': 'มีอะไรใหม่: {title}',
   'whatsNew.newIn': 'ใหม่ใน AppuBot',

@@ -756,7 +756,7 @@ export default {
   'shared.credit.used.shadcnUi': 'Efek kilau teks.',
   'shared.credit.used.sileroVad': 'Model deteksi aktivitas suara yang disertakan mode suara (silero_vad_v5.onnx).',
   'shared.credit.used.rareUi': 'Komponen animasi oleh Swami Malode (https://github.com/swamimalode07/rare-ui), dipindahkan ke src/renderer/src/components/rare: bola mode suara (FluidOrb), catatan suara (VoiceNote), gambar dan file yang muncul (GridReveal), roda waktu dan tanggal (DurationPicker), kolom rahasia di kartu Brankas (PasswordInput), kode sekali pakai (OTPInput), pemberitahuan (Toast), reaksi (EmojiReaction), kisi aktivitas (GitHubActivity) dan angka bergulir (AnimatedCounter) di halaman Penggunaan, blok kode (CodeBlock), baris kerja chat (AiStatus), centang dan kotak centang (centang daftar tugas), serta tombol hapus yang bertanya di tempat (DeleteButton). Kontrol, kartu, dan gerak aplikasi sendiri mengikuti bahasa desain Rare UI sejak pembaruan 2026-11-14.',
-  'shared.credit.used.geist': 'Jenis huruf aplikasi desktop dan kartu paket, seperti appubot.com (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
+  'shared.credit.used.geist': 'Jenis huruf aplikasi desktop dan kartu paket, seperti appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Beberapa logo agen. CC0 1.0: tidak perlu atribusi; logo-logo itu adalah merek dagang pemiliknya.',
   'shared.credit.used.instrumentSans': 'Jenis huruf judul di aplikasi ponsel dan layar instalasi. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': 'Jenis huruf kode, perintah, dan nama file. SIL Open Font License 1.1.',

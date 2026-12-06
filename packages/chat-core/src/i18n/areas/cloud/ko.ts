@@ -848,7 +848,7 @@ export default {
   'update.noneYet': '아직 새 버전이 나오지 않았습니다. 잠시 후 다시 확인하세요.',
   'update.checkAgain': '다시 확인',
   'update.now': '지금 업데이트',
-  'update.fromSite': '또는 appubot.com에서 다운로드하세요',
+  'update.fromSite': '또는 appu.bot에서 다운로드하세요',
   'update.required': '업데이트 필요',
   'whatsNew.cardAria': '새로운 기능: {title}',
   'whatsNew.newIn': 'AppuBot의 새로운 기능',

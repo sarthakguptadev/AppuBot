@@ -32,7 +32,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import {
-  ROOM_ID_RE, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerConnection,
+  ACCOUNT_URL, ROOM_ID_RE, type CloudServerClaim, type CloudServerClaimStatus, type CloudServerConnection,
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
@@ -47,7 +47,7 @@ import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
 /** where the backend lives unless `CoreDeps.cloudBackendUrl` says otherwise */
-export const CLOUD_BACKEND_URL = 'https://account.appubot.com';
+export const CLOUD_BACKEND_URL = ACCOUNT_URL;
 /** a sign-in started but not finished is forgotten after this long */
 const SIGN_IN_TTL_MS = 15 * 60_000;
 /**

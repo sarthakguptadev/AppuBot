@@ -75,7 +75,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
         icon: 'card',
         title: 'Plans side by side',
         summary: 'Billing opens in its own window with every plan side by side.',
-        description: 'Billing opens in its own large window with every plan side by side, the same cards as on appubot.com/pricing. Settings, the + on the left, the cloud card and Upgrade plan all open it, and changing or managing your plan works as before.',
+        description: 'Billing opens in its own large window with every plan side by side, the same cards as on appu.bot/pricing. Settings, the + on the left, the cloud card and Upgrade plan all open it, and changing or managing your plan works as before.',
       },
       {
         id: 'settings-tidy',

@@ -809,7 +809,7 @@ export default {
   'shared.credit.used.shadcnUi': 'टेक्स्ट की चमक।',
   'shared.credit.used.sileroVad': 'वॉइस मोड के साथ आने वाला वॉइस एक्टिविटी मॉडल (silero_vad_v5.onnx)।',
   'shared.credit.used.rareUi': 'Swami Malode के एनिमेटेड कंपोनेंट (https://github.com/swamimalode07/rare-ui), src/renderer/src/components/rare में लाए गए: वॉइस मोड का गोला (FluidOrb), वॉइस नोट (VoiceNote), तस्वीरों और फ़ाइलों का दिखना (GridReveal), समय और तारीख के पहिए (DurationPicker), वॉल्ट कार्ड पर गुप्त फ़ील्ड (PasswordInput), वन-टाइम कोड (OTPInput), सूचनाएँ (Toast), रिएक्शन (EmojiReaction), उपयोग पेज का एक्टिविटी ग्रिड (GitHubActivity) और घूमते अंक (AnimatedCounter), कोड ब्लॉक (CodeBlock), चैट की काम वाली पंक्ति (AiStatus), टिक और चेकबॉक्स (टास्क सूची का टिक) और उसी जगह पूछने वाला डिलीट बटन (DeleteButton)। 2026-11-14 के बदलाव से ऐप के अपने कंट्रोल, कार्ड और मोशन Rare UI की डिज़ाइन भाषा का पालन करते हैं।',
-  'shared.credit.used.geist': 'डेस्कटॉप ऐप और प्लान कार्ड का टाइपफ़ेस, जैसा appubot.com पर है (@fontsource-variable/geist 5.3.0)। SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors।',
+  'shared.credit.used.geist': 'डेस्कटॉप ऐप और प्लान कार्ड का टाइपफ़ेस, जैसा appu.bot पर है (@fontsource-variable/geist 5.3.0)। SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors।',
   'shared.credit.used.simpleIcons': 'कुछ एजेंट लोगो। CC0 1.0: श्रेय की ज़रूरत नहीं; लोगो उनके मालिकों के ट्रेडमार्क हैं।',
   'shared.credit.used.instrumentSans': 'फ़ोन ऐप और इंस्टॉल स्क्रीन पर शीर्षकों का फ़ॉन्ट। SIL Open Font License 1.1।',
   'shared.credit.used.jetbrainsMono': 'कोड, कमांड और फ़ाइल नामों का फ़ॉन्ट। SIL Open Font License 1.1।',

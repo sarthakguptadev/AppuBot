@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { STOPPED_MESSAGE, stoppedMessage } from '@appubot/chat-core';
+import { siteUrl } from '@appubot/protocol';
 import { Download, RefreshCw } from '../ui/icons';
 import { Button, Logo, Spinner } from '../ui';
 import { native } from '../../lib/native';
 import { macCall, useAppUpdate } from '../../lib/thisMac';
 import { useT } from '../../lib/i18n';
 
-const DOWNLOAD_PAGE = 'https://appubot.com/download';
+const DOWNLOAD_PAGE = siteUrl('/download');
 
 /**
  * This version was stopped (the version policy in the releases repo): AppuBot refuses everything but updating, so the

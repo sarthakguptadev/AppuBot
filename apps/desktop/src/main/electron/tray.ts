@@ -9,7 +9,7 @@
  */
 import { Menu, Tray, app, nativeImage, shell, type MenuItemConstructorOptions, type NativeImage } from 'electron';
 import { onLocaleChange, t, tn } from '@appubot/chat-core';
-import { computerUseSupported, type EventName, type PowerStatus } from '@appubot/protocol';
+import { SITE_URL, computerUseSupported, type EventName, type PowerStatus } from '@appubot/protocol';
 import type { Core } from '../core/app';
 import { drawGlyph } from './trayGlyph';
 import { appIconPath, mainWindow, showMainWindow } from './window';
@@ -134,7 +134,7 @@ export function createTray(core: Core, quit: () => void): Tray {
           { label: t('menu.email', { address: 'sarthak@appubot.com' }), click: () => void shell.openExternal('mailto:sarthak@appubot.com') },
           { type: 'separator' },
           { label: t('tray.whatsNew'), click: () => go({ to: 'settings', id: 'whats-new' }) },
-          { label: 'appubot.com', click: () => void shell.openExternal('https://appubot.com') },
+          { label: 'appu.bot', click: () => void shell.openExternal(SITE_URL) },
         ],
       },
       { type: 'separator' },

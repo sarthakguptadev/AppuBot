@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { timeAgo } from '@appubot/chat-core';
 import { t, useT } from '../../../lib/i18n';
-import type { AppUpdateStatus } from '@appubot/protocol';
+import { SITE_URL, type AppUpdateStatus } from '@appubot/protocol';
 import { ExternalLink, MessageCircle, RefreshCw } from '../../../components/ui/icons';
 import { Button, Logo, cn } from '../../../components/ui';
 import { macCall, refreshMacSystem, useAppUpdate, useMacSystem } from '../../../lib/thisMac';
@@ -15,7 +15,7 @@ import { SETTINGS_ROW, SettingRow, SettingsCard, SettingsGroup } from './shared'
 
 /** Where AppuBot lives outside the app (the same as the website's); a row may carry more than one link. */
 const links = (): { title: string; description: string; links: { label: string; url: string }[] }[] => [
-  { title: t('prefs.about.website'), description: t('prefs.about.website.desc'), links: [{ label: 'appubot.com', url: 'https://appubot.com' }] },
+  { title: t('prefs.about.website'), description: t('prefs.about.website.desc'), links: [{ label: 'appu.bot', url: SITE_URL }] },
   { title: t('prefs.about.x'), description: t('prefs.about.x.desc'), links: [{ label: X_HANDLE, url: X_URL }, { label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] },
   ...(TELEGRAM_GROUP_URL ? [{ title: t('prefs.about.telegram'), description: t('prefs.about.telegram.desc'), links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),
   { title: t('prefs.about.email'), description: t('prefs.about.email.desc'), links: [{ label: 'sarthak@appubot.com', url: 'mailto:sarthak@appubot.com' }] },

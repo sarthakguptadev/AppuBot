@@ -756,7 +756,7 @@ export default {
   'shared.credit.used.shadcnUi': 'テキストのシマー効果。',
   'shared.credit.used.sileroVad': '音声モードに同梱の音声区間検出モデル (silero_vad_v5.onnx)。',
   'shared.credit.used.rareUi': 'Swami Malode によるアニメーションコンポーネント (https://github.com/swamimalode07/rare-ui)。src/renderer/src/components/rare に移植: 音声モードのオーブ (FluidOrb)、ボイスメモ (VoiceNote)、画像やファイルの表示 (GridReveal)、時刻と日付のホイール (DurationPicker)、保管庫カードの秘密フィールド (PasswordInput)、ワンタイムコード (OTPInput)、通知 (Toast)、リアクション (EmojiReaction)、使用状況ページのアクティビティグリッド (GitHubActivity) と回転する数字 (AnimatedCounter)、コードブロック (CodeBlock)、チャットの作業中の行 (AiStatus)、チェックマークとチェックボックス (タスクリストのチェック)、その場で確認する削除ボタン (DeleteButton)。2026-11-14 の刷新以降、アプリ独自のコントロール、カード、動きは Rare UI のデザイン言語に沿っています。',
-  'shared.credit.used.geist': 'デスクトップアプリとプランカードの書体 (appubot.com と同じ、@fontsource-variable/geist 5.3.0)。SIL Open Font License 1.1、Copyright 2024 The Geist Project Authors。',
+  'shared.credit.used.geist': 'デスクトップアプリとプランカードの書体 (appu.bot と同じ、@fontsource-variable/geist 5.3.0)。SIL Open Font License 1.1、Copyright 2024 The Geist Project Authors。',
   'shared.credit.used.simpleIcons': '一部のエージェントのロゴ。CC0 1.0: クレジット表記は不要。ロゴは各所有者の商標です。',
   'shared.credit.used.instrumentSans': 'スマートフォンアプリとインストール画面の見出しの書体。SIL Open Font License 1.1。',
   'shared.credit.used.jetbrainsMono': 'コード、コマンド、ファイル名の書体。SIL Open Font License 1.1。',

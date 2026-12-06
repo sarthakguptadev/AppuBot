@@ -756,7 +756,7 @@ export default {
   'shared.credit.used.shadcnUi': 'เอฟเฟกต์ข้อความระยิบระยับ',
   'shared.credit.used.sileroVad': 'โมเดลตรวจจับเสียงพูดที่มาพร้อมโหมดเสียง (silero_vad_v5.onnx)',
   'shared.credit.used.rareUi': 'คอมโพเนนต์แบบเคลื่อนไหวโดย Swami Malode (https://github.com/swamimalode07/rare-ui) นำมาใช้ใน src/renderer/src/components/rare: ลูกแก้วของโหมดเสียง (FluidOrb) โน้ตเสียง (VoiceNote) การปรากฏของรูปภาพและไฟล์ (GridReveal) วงล้อเวลาและวันที่ (DurationPicker) ช่องข้อมูลลับในการ์ดตู้นิรภัย (PasswordInput) รหัสใช้ครั้งเดียว (OTPInput) การแจ้งเตือน (Toast) รีแอ็กชัน (EmojiReaction) ตารางกิจกรรมในหน้าการใช้งาน (GitHubActivity) และตัวเลขที่หมุน (AnimatedCounter) บล็อกโค้ด (CodeBlock) บรรทัดสถานะการทำงานในแชท (AiStatus) เครื่องหมายถูกและช่องทำเครื่องหมาย (เครื่องหมายถูกในรายการงาน) และปุ่มลบที่ถามยืนยันในตำแหน่งเดิม (DeleteButton) ตัวควบคุม การ์ด และการเคลื่อนไหวของแอปเป็นไปตามภาษาดีไซน์ของ Rare UI ตั้งแต่การปรับโฉมเมื่อ 2026-11-14',
-  'shared.credit.used.geist': 'แบบอักษรของแอปเดสก์ท็อปและการ์ดแผน เหมือนกับ appubot.com (@fontsource-variable/geist 5.3.0) SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors',
+  'shared.credit.used.geist': 'แบบอักษรของแอปเดสก์ท็อปและการ์ดแผน เหมือนกับ appu.bot (@fontsource-variable/geist 5.3.0) SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors',
   'shared.credit.used.simpleIcons': 'โลโก้เอเจนต์บางส่วน CC0 1.0: ไม่ต้องระบุที่มา โลโก้เป็นเครื่องหมายการค้าของเจ้าของ',
   'shared.credit.used.instrumentSans': 'แบบอักษรหัวข้อในแอปโทรศัพท์และหน้าจอติดตั้ง SIL Open Font License 1.1',
   'shared.credit.used.jetbrainsMono': 'แบบอักษรของโค้ด คำสั่ง และชื่อไฟล์ SIL Open Font License 1.1',

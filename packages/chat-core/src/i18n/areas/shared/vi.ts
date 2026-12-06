@@ -756,7 +756,7 @@ export default {
   'shared.credit.used.shadcnUi': 'Hiệu ứng lấp lánh của chữ.',
   'shared.credit.used.sileroVad': 'Mô hình phát hiện giọng nói đi kèm chế độ giọng nói (silero_vad_v5.onnx).',
   'shared.credit.used.rareUi': 'Các thành phần động của Swami Malode (https://github.com/swamimalode07/rare-ui), được chuyển vào src/renderer/src/components/rare: quả cầu của chế độ giọng nói (FluidOrb), ghi chú thoại (VoiceNote), ảnh và tệp hiện ra (GridReveal), bánh xe giờ và ngày (DurationPicker), trường bí mật trên thẻ Két (PasswordInput), mã một lần (OTPInput), thông báo (Toast), biểu cảm (EmojiReaction), lưới hoạt động (GitHubActivity) và số chạy (AnimatedCounter) của trang Mức dùng, khối mã (CodeBlock), dòng làm việc của cuộc trò chuyện (AiStatus), dấu tích và ô đánh dấu (dấu tích của danh sách việc) và nút xóa hỏi lại tại chỗ (DeleteButton). Các điều khiển, thẻ và chuyển động riêng của ứng dụng theo ngôn ngữ thiết kế của Rare UI kể từ đợt làm mới 2026-11-14.',
-  'shared.credit.used.geist': 'Kiểu chữ của ứng dụng máy tính và thẻ gói, giống appubot.com (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
+  'shared.credit.used.geist': 'Kiểu chữ của ứng dụng máy tính và thẻ gói, giống appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Một số logo tác nhân. CC0 1.0: không cần ghi công; các logo là nhãn hiệu của chủ sở hữu.',
   'shared.credit.used.instrumentSans': 'Kiểu chữ tiêu đề trong ứng dụng điện thoại và trên màn hình cài đặt. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': 'Kiểu chữ của mã, lệnh và tên tệp. SIL Open Font License 1.1.',

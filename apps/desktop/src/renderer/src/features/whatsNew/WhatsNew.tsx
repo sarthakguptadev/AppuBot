@@ -4,7 +4,7 @@
  * other screens after an update, the dialog opens by itself (`useWhatsNewAutoOpen`; the card stays as the fallback).
  * The dialog shows one release: its header picture (`headerArt.ts`, with a stats card over it when the release has
  * one), its version, date and headline, and its features with an icon each; previous and next step through the
- * releases, All releases opens appubot.com/releases. Settings › What's new lists every release, the command palette
+ * releases, All releases opens appu.bot/releases. Settings › What's new lists every release, the command palette
  * opens the dialog. What was seen is the app version kept in localStorage (this app's own, whichever computer is on
  * screen); onboarding records the version a new install starts on, so only updates are announced.
  */
@@ -15,6 +15,7 @@ import {
   DIALOG_FEATURES, WHATS_NEW_OPEN_DELAY_MS, notesFor, releaseDate, releaseHeadline, releaseNeighbours, releasesNewestFirst, whatsNewOpensNow, whatsNewToShow,
   type ReleaseIcon, type ReleaseNotes, type ReleaseStat,
 } from '@appubot/chat-core';
+import { siteUrl } from '@appubot/protocol';
 import {
   AppsAdd, ArrowRight, ArrowUpRight, AudioLines, BarChart3, Bell, Bot, CalendarClock, ChevronLeft, ChevronRight, CircleCheck, Clock, Cloud, CreditCard,
   Eraser, FileText, FolderOpen, Globe, House, ImageIcon, KeyRound, Laptop, MessageCircle, Search, Settings, ShieldCheck, Smartphone, Sparkles,
@@ -32,7 +33,7 @@ import { RELEASES } from './releases';
 import { tn, useT } from '../../lib/i18n';
 
 const SEEN_KEY = 'appubot.whatsNewSeen';
-export const ALL_RELEASES_URL = 'https://appubot.com/releases';
+export const ALL_RELEASES_URL = siteUrl('/releases');
 
 /**
  * The mocks show the newest notes as just installed: `?whatsnew=1` (or `auto`) opens them by itself as after an

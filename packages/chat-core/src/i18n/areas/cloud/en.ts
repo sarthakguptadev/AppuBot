@@ -1027,7 +1027,7 @@ export const en = {
   'update.noneYet': 'No newer version is out yet. Check again in a little while.',
   'update.checkAgain': 'Check again',
   'update.now': 'Update now',
-  'update.fromSite': 'Or download it from appubot.com',
+  'update.fromSite': 'Or download it from appu.bot',
   'update.required': 'Update required',
   // What’s new: the frame around the release notes (the notes themselves stay English); {title} is a release note’s title
   'whatsNew.cardAria': 'What’s new: {title}',

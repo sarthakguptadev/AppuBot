@@ -21,6 +21,7 @@ describe('support chat (Chatwoot)', () => {
     expect(isChatwootPage('http://app.chatwoot.com/widget')).toBe(false);
     expect(isChatwootPage('https://app.chatwoot.com.evil.com/')).toBe(false);
     expect(isChatwootPage('https://www.chatwoot.com/')).toBe(false);
+    expect(isChatwootPage('https://appu.bot')).toBe(false);
     expect(isChatwootPage('https://appubot.com')).toBe(false);
     expect(isChatwootPage('not a url')).toBe(false);
   });

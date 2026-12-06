@@ -872,7 +872,7 @@ export default {
   'update.noneYet': 'Henüz daha yeni bir sürüm yok. Biraz sonra yeniden kontrol edin.',
   'update.checkAgain': 'Yeniden kontrol et',
   'update.now': 'Şimdi güncelle',
-  'update.fromSite': 'Ya da appubot.com adresinden indirin',
+  'update.fromSite': 'Ya da appu.bot adresinden indirin',
   'update.required': 'Güncelleme gerekli',
   'whatsNew.cardAria': 'Yenilikler: {title}',
   'whatsNew.newIn': 'AppuBot’ta yeni',
