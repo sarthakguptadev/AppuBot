@@ -65,4 +65,13 @@ describe('side threads in the chat', async () => {
     expect(html).toMatch(/data-parent-link[^>]*title="October GST filing"/);
     expect(renderToStaticMarkup(createElement(ChatHeader, { bot, thread: main }))).not.toContain('data-parent-link');
   });
+
+  it('dots a bot\'s header for a reply in its other chats, never for its threads once it has a main thread', () => {
+    const main = chat('main');
+    const k = side('k', 'done');
+    const bot = BotSchema.parse({ id: 'b1', slug: 'appu', name: 'Appu', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0 });
+    setState({ threads: [main, k], bots: [bot], pendingPermissions: [], unread: { k: 'm1' }, rightOpen: false } as never);
+    expect(renderToStaticMarkup(createElement(ChatHeader, { bot, thread: main }))).toContain('bg-unread');
+    expect(renderToStaticMarkup(createElement(ChatHeader, { bot: { ...bot, mainThreadId: 'main' }, thread: main }))).not.toContain('bg-unread');
+  });
 });

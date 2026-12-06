@@ -56,7 +56,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const onFocus = (e: FocusEvent<HTMLButtonElement>) => setFocused(e.currentTarget.matches(':focus-visible'));
   // the bot's own browser is running: one press opens its live view (the side panel's Browser tab)
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
-  const othersUnread = useStore((s) => s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
+  // a bot with a main thread: its threads carry their own marks in the lists, so none dots its header
+  const othersUnread = useStore((s) => !bot.mainThreadId && s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
   const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 

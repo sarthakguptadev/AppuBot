@@ -7,7 +7,7 @@
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
-import { conversationSeparators, foldRoutineRuns, hiddenThreadLine, isMemoryNotice, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
+import { conversationSeparators, foldRoutineRuns, hiddenThreadLine, isMemoryNotice, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
@@ -170,6 +170,12 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const unreadFrom = useStore((s) => { const u = s.unread[threadId]; return typeof u === 'string' ? u : null; });
   const [newFrom, setNewFrom] = useState(unreadFrom);
   if (unreadFrom && !newFrom) setNewFrom(unreadFrom);
+  // once you write in the chat after it, what came before is read: the line goes
+  const wrote = useStore((s) => {
+    const c = newFrom ? s.convo[threadId] : undefined;
+    return !!c && wroteSince(c.ids.map((id) => c.byId[id]!).filter(Boolean), newFrom!);
+  });
+  if (wrote && newFrom && !unreadFrom) setNewFrom(null);
   /** ids present when the chat first loaded (or paged in): a later one you sent from here brings the end back into view */
   const known = useRef<Set<string> | null>(null);
   if (!known.current && loaded) known.current = new Set(ids);
