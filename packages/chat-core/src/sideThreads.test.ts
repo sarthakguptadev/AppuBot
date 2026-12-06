@@ -182,6 +182,8 @@ describe("a bot with a main thread: its list", () => {
     expect(ids(g.archived)).toEqual(['k-arch']);
     expect(g.progress.find((r) => r.thread.id === 'k-work-1')!.nested).toBe(true);
     expect(g.done.find((r) => r.thread.id === 'k-work-2')!.nested).toBe(false);
+     // one that just finished stays in In progress while its check draws
+    expect(ids(threadGroups(listedThreads(all, 'bot_a', { main: 'main', open: true }), new Set(['k-done'])).progress)).toContain('k-done');
   });
 
   it('opens the bot on its main thread in the roster', () => {
