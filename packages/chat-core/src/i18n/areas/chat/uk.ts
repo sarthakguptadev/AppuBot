@@ -159,6 +159,8 @@ export default {
   'chat.threads.pickBot': 'Виберіть бота, щоб побачити його розмови.',
   'chat.threads.label': 'Розмови: {name}',
   'chat.threads.none': 'Розмов ще немає',
+  'chat.threads.inProgress': 'У роботі',
+  'chat.threads.archived': 'В архіві',
   'chat.threads.firstMessage': 'Ваше перше повідомлення боту {name} почне розмову.',
   'chat.elsewhere.one': 'Чекає на вас у «{title}»',
   'chat.elsewhere.more': 'Чекає на вас у «{title}» і ще в {others}',

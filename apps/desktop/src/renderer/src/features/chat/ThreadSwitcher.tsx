@@ -87,19 +87,22 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             <span className="flex min-w-0 items-center gap-1.5">
               <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
               <span className="min-w-1 flex-1" />
-              {side ? (
-                <>
-                  <SideCount count={side.under} />
-                  <StatusMark mark={side.mark} />
-                </>
-              ) : (
-                <>
-                  {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-                  {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="size-2 shrink-0 rounded-full bg-attention" /> : null}
-                  {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
-                </>
-              )}
-              <time className="shrink-0 text-note tabular-nums text-muted transition-opacity group-hover/thread:opacity-0">{rosterTime(t.updatedAt, now)}</time>
+              {/* where it stands and when: the hover actions take this place, so all of it gives way to them */}
+              <span className="flex shrink-0 items-center gap-1.5 transition-opacity group-hover/thread:opacity-0">
+                {side ? (
+                  <>
+                    <SideCount count={side.under} />
+                    <StatusMark mark={side.mark} />
+                  </>
+                ) : (
+                  <>
+                    {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
+                    {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="size-2 shrink-0 rounded-full bg-attention" /> : null}
+                    {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
+                  </>
+                )}
+                <time className="shrink-0 text-note tabular-nums text-muted">{rosterTime(t.updatedAt, now)}</time>
+              </span>
             </span>
             <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
           </button>

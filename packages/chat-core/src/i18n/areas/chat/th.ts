@@ -150,6 +150,8 @@ export default {
   'chat.threads.pickBot': 'เลือกบอทเพื่อดูบทสนทนาของบอท',
   'chat.threads.label': 'บทสนทนาของ {name}',
   'chat.threads.none': 'ยังไม่มีบทสนทนา',
+  'chat.threads.inProgress': 'กำลังดำเนินการ',
+  'chat.threads.archived': 'เก็บถาวร',
   'chat.threads.firstMessage': 'ข้อความแรกของคุณถึง {name} จะเริ่มบทสนทนาใหม่',
   'chat.elsewhere.one': 'รอคุณอยู่ใน “{title}”',
   'chat.elsewhere.more': 'รอคุณอยู่ใน “{title}” และ{others}',

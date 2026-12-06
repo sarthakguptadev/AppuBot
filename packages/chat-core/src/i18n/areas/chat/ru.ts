@@ -159,6 +159,8 @@ export default {
   'chat.threads.pickBot': 'Выберите бота, чтобы увидеть его треды.',
   'chat.threads.label': 'Треды: {name}',
   'chat.threads.none': 'Тредов пока нет',
+  'chat.threads.inProgress': 'В работе',
+  'chat.threads.archived': 'В архиве',
   'chat.threads.firstMessage': 'Ваше первое сообщение боту {name} начнёт тред.',
   'chat.elsewhere.one': 'Ждёт вас в «{title}»',
   'chat.elsewhere.more': 'Ждёт вас в «{title}» и ещё в {others}',

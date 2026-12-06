@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'কোনো বটের থ্রেড দেখতে সেটি বেছে নিন।',
   'chat.threads.label': '{name}-এর থ্রেড',
   'chat.threads.none': 'এখনো কোনো থ্রেড নেই',
+  'chat.threads.inProgress': 'চলছে',
+  'chat.threads.archived': 'আর্কাইভ',
   'chat.threads.firstMessage': '{name}-কে আপনার প্রথম মেসেজ একটি থ্রেড শুরু করে।',
   'chat.elsewhere.one': '“{title}”-এ আপনার অপেক্ষায়',
   'chat.elsewhere.more': '“{title}” ও {others}-এ আপনার অপেক্ষায়',

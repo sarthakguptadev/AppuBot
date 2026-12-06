@@ -155,6 +155,8 @@ export const en = {
   'chat.threads.pickBot': 'Pick a bot to see its threads.',
   'chat.threads.label': '{name}’s threads',
   'chat.threads.none': 'No threads yet',
+  'chat.threads.inProgress': 'In progress',
+  'chat.threads.archived': 'Archived',
   'chat.threads.firstMessage': 'Your first message to {name} starts one.',
   'chat.elsewhere.one': 'Waiting for you in “{title}”',
   'chat.elsewhere.more': 'Waiting for you in “{title}” and {others}',

@@ -150,6 +150,8 @@ export default {
   'chat.threads.pickBot': '选择一个机器人以查看它的对话。',
   'chat.threads.label': '{name} 的对话',
   'chat.threads.none': '还没有对话',
+  'chat.threads.inProgress': '进行中',
+  'chat.threads.archived': '已归档',
   'chat.threads.firstMessage': '你发给 {name} 的第一条消息会开启一个对话。',
   'chat.elsewhere.one': '在“{title}”中等你',
   'chat.elsewhere.more': '在“{title}”和{others}中等你',

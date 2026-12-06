@@ -165,6 +165,8 @@ export default {
   'chat.threads.pickBot': 'اختر روبوتًا لترى محادثاته.',
   'chat.threads.label': 'محادثات {name}',
   'chat.threads.none': 'لا محادثات بعد',
+  'chat.threads.inProgress': 'قيد التنفيذ',
+  'chat.threads.archived': 'مؤرشفة',
   'chat.threads.firstMessage': 'رسالتك الأولى إلى {name} تبدأ محادثة.',
   'chat.elsewhere.one': 'ينتظرك في «{title}»',
   'chat.elsewhere.more': 'ينتظرك في «{title}» و{others}',

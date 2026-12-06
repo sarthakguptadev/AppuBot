@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'Scegli un bot per vedere i suoi thread.',
   'chat.threads.label': 'Thread di {name}',
   'chat.threads.none': 'Ancora nessun thread',
+  'chat.threads.inProgress': 'In corso',
+  'chat.threads.archived': 'Archiviati',
   'chat.threads.firstMessage': 'Il tuo primo messaggio a {name} ne apre uno.',
   'chat.elsewhere.one': 'Ti aspetta in «{title}»',
   'chat.elsewhere.more': 'Ti aspetta in «{title}» e {others}',

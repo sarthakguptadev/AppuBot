@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'किसी बॉट के थ्रेड देखने के लिए उसे चुनें।',
   'chat.threads.label': '{name} के थ्रेड',
   'chat.threads.none': 'अभी कोई थ्रेड नहीं',
+  'chat.threads.inProgress': 'जारी',
+  'chat.threads.archived': 'संग्रहीत',
   'chat.threads.firstMessage': '{name} को आपका पहला मैसेज एक थ्रेड शुरू करता है।',
   'chat.elsewhere.one': '“{title}” में आपका इंतज़ार कर रहा है',
   'chat.elsewhere.more': '“{title}” और {others} में आपका इंतज़ार कर रहा है',

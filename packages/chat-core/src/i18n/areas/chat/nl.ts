@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'Kies een bot om zijn gesprekken te zien.',
   'chat.threads.label': 'Gesprekken van {name}',
   'chat.threads.none': 'Nog geen gesprekken',
+  'chat.threads.inProgress': 'Bezig',
+  'chat.threads.archived': 'Gearchiveerd',
   'chat.threads.firstMessage': 'Je eerste bericht aan {name} begint er een.',
   'chat.elsewhere.one': 'Wacht op je in ‘{title}’',
   'chat.elsewhere.more': 'Wacht op je in ‘{title}’ en {others}',

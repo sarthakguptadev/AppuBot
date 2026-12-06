@@ -150,6 +150,8 @@ export default {
   'chat.threads.pickBot': 'Pilih bot untuk melihat percakapannya.',
   'chat.threads.label': 'Percakapan {name}',
   'chat.threads.none': 'Belum ada percakapan',
+  'chat.threads.inProgress': 'Sedang berjalan',
+  'chat.threads.archived': 'Diarsipkan',
   'chat.threads.firstMessage': 'Pesan pertama Anda ke {name} memulai percakapan.',
   'chat.elsewhere.one': 'Menunggu Anda di “{title}”',
   'chat.elsewhere.more': 'Menunggu Anda di “{title}” dan {others}',

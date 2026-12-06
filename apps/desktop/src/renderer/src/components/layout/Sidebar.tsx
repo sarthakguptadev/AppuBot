@@ -20,7 +20,7 @@ import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
 import { ComputerName } from './ComputerName';
 import { useComputers } from '../../features/cloud/ComputerMenu';
-import { BotThreads, StatusMark } from './ThreadList';
+import { BotThreads, StatusMark, sidebarRows } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
@@ -393,7 +393,7 @@ export function Sidebar() {
   const onScreenBotId = threads.find((x) => x.id === onScreenThreadId)?.botId;
   useEffect(() => { if (hydrated) setOpenBots((s) => threadShown(s, onScreenThreadId, onScreenBotId)); }, [hydrated, onScreenThreadId, onScreenBotId]);
   /** bots with threads to list: the others get no chevron */
-  const withThreads = useMemo(() => { const mains = new Set(bots.map((b) => b.mainThreadId)); return new Set(threads.filter((x) => x.source !== 'group' && !mains.has(x.id)).map((x) => x.botId)); }, [threads, bots]);
+  const withThreads = useMemo(() => new Set(bots.filter((b) => sidebarRows(threads, b).length).map((b) => b.id)), [threads, bots]);
 
   const rows = useMemo(
     () => buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),

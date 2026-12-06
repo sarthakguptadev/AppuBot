@@ -150,6 +150,8 @@ export default {
   'chat.threads.pickBot': '봇을 선택하면 스레드가 표시됩니다.',
   'chat.threads.label': '{name}의 스레드',
   'chat.threads.none': '아직 스레드가 없습니다',
+  'chat.threads.inProgress': '진행 중',
+  'chat.threads.archived': '보관됨',
   'chat.threads.firstMessage': '{name}에게 첫 메시지를 보내면 스레드가 시작됩니다.',
   'chat.elsewhere.one': '‘{title}’에서 기다리는 중',
   'chat.elsewhere.more': '‘{title}’ 외 {others}에서 기다리는 중',

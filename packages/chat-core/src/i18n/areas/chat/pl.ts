@@ -159,6 +159,8 @@ export default {
   'chat.threads.pickBot': 'Wybierz bota, żeby zobaczyć jego wątki.',
   'chat.threads.label': 'Wątki: {name}',
   'chat.threads.none': 'Brak wątków',
+  'chat.threads.inProgress': 'W toku',
+  'chat.threads.archived': 'Zarchiwizowane',
   'chat.threads.firstMessage': 'Twoja pierwsza wiadomość do {name} zacznie wątek.',
   'chat.elsewhere.one': 'Czeka na ciebie w „{title}”',
   'chat.elsewhere.more': 'Czeka na ciebie w „{title}” i {others}',

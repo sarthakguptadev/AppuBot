@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'Konuşmalarını görmek için bir bot seçin.',
   'chat.threads.label': '{name} konuşmaları',
   'chat.threads.none': 'Henüz konuşma yok',
+  'chat.threads.inProgress': 'Devam eden',
+  'chat.threads.archived': 'Arşivlenen',
   'chat.threads.firstMessage': '{name} adlı bota ilk mesajınız bir konuşma başlatır.',
   'chat.elsewhere.one': '“{title}” içinde sizi bekliyor',
   'chat.elsewhere.more': '“{title}” ve {others} içinde sizi bekliyor',

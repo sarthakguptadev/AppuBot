@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'Elige un bot para ver sus hilos.',
   'chat.threads.label': 'Hilos de {name}',
   'chat.threads.none': 'Aún no hay hilos',
+  'chat.threads.inProgress': 'En curso',
+  'chat.threads.archived': 'Archivados',
   'chat.threads.firstMessage': 'Tu primer mensaje a {name} abre uno.',
   'chat.elsewhere.one': 'Te espera en «{title}»',
   'chat.elsewhere.more': 'Te espera en «{title}» y {others}',

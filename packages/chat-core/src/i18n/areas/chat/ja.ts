@@ -150,6 +150,8 @@ export default {
   'chat.threads.pickBot': 'ボットを選ぶとそのスレッドが表示されます。',
   'chat.threads.label': '{name} のスレッド',
   'chat.threads.none': 'まだスレッドはありません',
+  'chat.threads.inProgress': '進行中',
+  'chat.threads.archived': 'アーカイブ',
   'chat.threads.firstMessage': '{name} に最初のメッセージを送るとスレッドが始まります。',
   'chat.elsewhere.one': '「{title}」であなたを待っています',
   'chat.elsewhere.more': '「{title}」と{others}であなたを待っています',

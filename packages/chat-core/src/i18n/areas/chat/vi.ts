@@ -150,6 +150,8 @@ export default {
   'chat.threads.pickBot': 'Chọn một bot để xem các cuộc trò chuyện của nó.',
   'chat.threads.label': 'Cuộc trò chuyện của {name}',
   'chat.threads.none': 'Chưa có cuộc trò chuyện',
+  'chat.threads.inProgress': 'Đang thực hiện',
+  'chat.threads.archived': 'Đã lưu trữ',
   'chat.threads.firstMessage': 'Tin nhắn đầu tiên bạn gửi {name} sẽ bắt đầu một cuộc trò chuyện.',
   'chat.elsewhere.one': 'Đang chờ bạn trong “{title}”',
   'chat.elsewhere.more': 'Đang chờ bạn trong “{title}” và {others}',

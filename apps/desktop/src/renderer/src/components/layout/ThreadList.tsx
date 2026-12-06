@@ -1,4 +1,4 @@
-import { t as tr, tn, useT } from '../../lib/i18n';
+import { t as tr, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
@@ -11,7 +11,6 @@ import { upsertThreads, useStore } from '../../lib/store';
 
 /** threads an expanded bot shows at first, and how many more each "Show more" adds */
 const THREADS_SHOWN = 5;
-const THREADS_MORE = 10;
 /** a side thread that just finished keeps its place this long while its check draws, then goes under Show more */
 export const LANDING_MS = 1400;
 
@@ -24,7 +23,6 @@ const STILL: Transition = { duration: 0 };
  */
 const ROW = 'no-drag flex h-[30px] w-full min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-2.5 text-start text-ui leading-normal outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NESTED = 'ps-[22px]';
-const ROW_HOVER = 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 
 type RowState = { onScreen: boolean; unread: boolean; waiting: boolean; working: boolean };
@@ -122,10 +120,15 @@ function useArrivals(all: readonly Thread[], botId: string): ReadonlyMap<string,
 /**
  * A bot's threads, opening under its row (chat-core `listedThreads`): its chats by latest activity, each followed by
  * its side threads that are still going (one step in), a chat with live ones on top; each row ending in where it
- * stands, or else when it was last active. Then "Show more" while there are more: finished side threads (under their
- * own chat) and older chats, ten at a time. The open thread always shows, however far down it is. Opening it brings the
- * bot's whole list in (the snapshot carries 200 threads in all).
+ * stands, or else when it was last active. Only what is still going: finished side threads and older chats are in
+ * the side panel's Threads tab (Archived). Opening it brings the bot's whole list in (the snapshot carries 200 threads
+ * in all).
  */
+/** What a bot's list in the sidebar shows: its threads still going (one just finished keeps its place a moment, `landing`). */
+export function sidebarRows<T extends Thread>(all: readonly T[], bot: Pick<Bot, 'id' | 'mainThreadId'>, landing?: ReadonlySet<string>): ListedThread<T>[] {
+  return listedThreads(all, bot.id, { shown: THREADS_SHOWN, landing, main: bot.mainThreadId }).filter((r) => !r.hidden);
+}
+
 export function BotThreads({ bot }: { bot: Bot }) {
   const tr = useT();
   const reduced = !!useReducedMotion();
@@ -135,18 +138,8 @@ export function BotThreads({ bot }: { bot: Bot }) {
   const pending = useStore((s) => s.pendingPermissions);
   const arrived = useArrivals(all, bot.id);
   const landing = useMemo(() => new Set([...arrived].filter(([, s]) => s === 'done').map(([id]) => id)), [arrived]);
-  /** rows from behind Show more on screen, in its order */
-  const [more, setMore] = useState(0);
-  /** rows from here on (of those behind Show more) came with the last "Show more": they come in one after another */
-  const [arrivedFrom, setArrivedFrom] = useState(0);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const rows = useMemo(() => listedThreads(all, bot.id, { shown: THREADS_SHOWN, landing, open: more > 0, main: bot.mainThreadId }), [all, bot.id, bot.mainThreadId, landing, more]);
-  const behind = useMemo(() => rows.filter((r) => r.hidden).map((r) => r.thread.id), [rows]);
-  const shown = useMemo(() => {
-    const out = new Set(behind.slice(0, more));
-    return rows.filter((r) => !r.hidden || out.has(r.thread.id) || r.thread.id === onScreenId);
-  }, [rows, behind, more, onScreenId]);
-  const left = behind.filter((id, i) => i >= more && id !== onScreenId).length;
+  const shown = useMemo(() => sidebarRows(all, bot, landing), [all, bot, landing]);
 
   useEffect(() => {
     void rpc('threads.list', { botId: bot.id, limit: 200 }).then((l) => upsertThreads(l)).catch(() => undefined);
@@ -163,8 +156,6 @@ export function BotThreads({ bot }: { bot: Bot }) {
       <ul className="mt-0.5 mb-2 ms-[44px] flex flex-col" aria-label={tr('nav.botThreads', { name: bot.name })}>
         <AnimatePresence initial={false}>
           {shown.map(({ thread: t, nested }) => {
-            const at = behind.indexOf(t.id);
-            const delay = at < 0 ? 0 : Math.max(0, Math.min(at - arrivedFrom, 9)) * 0.028;
             const state = {
               onScreen: t.id === onScreenId,
               unread: !!unread[t.id],
@@ -180,7 +171,7 @@ export function BotThreads({ bot }: { bot: Bot }) {
                 initial={reduced ? false : { opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0, height: 'auto' }}
                 exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
-                transition={reduced ? STILL : { ...SPRING, opacity: { duration: 0.18, delay }, y: { ...SPRING, delay } }}
+                transition={reduced ? STILL : { ...SPRING, opacity: { duration: 0.18 } }}
                 className="relative overflow-hidden"
               >
                 <ThreadRow
@@ -194,17 +185,6 @@ export function BotThreads({ bot }: { bot: Bot }) {
             );
           })}
         </AnimatePresence>
-        {left > 0 ? (
-          <motion.li layout={reduced ? false : 'position'} transition={reduced ? STILL : SPRING}>
-            <button
-              type="button"
-              onClick={() => { setArrivedFrom(more); setMore(Math.min(behind.length, more + THREADS_MORE)); }}
-              className={cn(ROW, ROW_HOVER, 'h-7 text-muted/80 hover:text-fg-2')}
-            >
-              {tn('nav.botThreads.more', Math.min(THREADS_MORE, left))}
-            </button>
-          </motion.li>
-        ) : null}
       </ul>
     </motion.div>
   );

@@ -153,6 +153,8 @@ export default {
   'chat.threads.pickBot': 'Choisissez un bot pour voir ses fils.',
   'chat.threads.label': 'Fils de {name}',
   'chat.threads.none': 'Pas encore de fils',
+  'chat.threads.inProgress': 'En cours',
+  'chat.threads.archived': 'Archivés',
   'chat.threads.firstMessage': 'Votre premier message à {name} en ouvre un.',
   'chat.elsewhere.one': 'Vous attend dans « {title} »',
   'chat.elsewhere.more': 'Vous attend dans « {title} » et {others}',

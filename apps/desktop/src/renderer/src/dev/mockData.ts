@@ -689,8 +689,8 @@ export const MAIN_NEW = 'th_appu_main';
 /** `?main=1`: the threads Appu's main thread started: three laptops being researched, and Croma's offers, done */
 export function mainThreads(): Thread[] {
   const root = IDS.main;
-  const side = (id: string, title: string, state: string, at: number, agent: string, brief: string, report?: string): Thread => thread({
-    id, botId: IDS.appu, title, providerId: agent, modelId: TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!,
+  const side = (id: string, title: string, state: string, at: number, agent: string, brief: string, report?: string, said?: string): Thread => thread({
+    id, botId: IDS.appu, title, providerId: agent, modelId: TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!, ...(said ? { lastMessagePreview: said } : {}),
     status: threadStatusOf(state as TaskState), createdAt: at, updatedAt: at + 2 * MIN, lastActiveAt: 0,
     task: {
       parentId: root, rootId: root, depth: 1, state, brief, by: 'bot', maxTurns: 30, turns: report ? 5 : 2,
@@ -698,9 +698,10 @@ export function mainThreads(): Thread[] {
     },
   });
   return [
-    side('th_lap_mac', 'MacBook Air 15″ (M5)', 'working', ago(12 * MIN), 'claude-code', 'Price, 4K export times in DaVinci Resolve, display and battery for the MacBook Air 15″ (M5), under ₹1 lakh.'),
+    side('th_lap_mac', 'MacBook Air 15″ (M5)', 'working', ago(12 * MIN), 'claude-code', 'Price, 4K export times in DaVinci Resolve, display and battery for the MacBook Air 15″ (M5), under ₹1 lakh.', undefined, 'Searching the web for “MacBook Air M5 DaVinci Resolve 4K export”'),
     side('th_lap_zen', 'ASUS Zenbook 14 OLED', 'working', ago(12 * MIN) + 1_000, 'codex', 'Price, 4K export times in DaVinci Resolve, display and battery for the ASUS Zenbook 14 OLED, under ₹1 lakh.'),
-    side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'grok', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.'),
+    // started before the chat showed a brief alone: its first message still carries its agent's preface
+    side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'grok', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.', undefined, '(A side thread, started by "Appu". You have up to 30 turns; finish with report_to_parent.) # Lenovo Yoga Slim 7x Price, 4K export times in DaVinci Resolve'),
     side('th_croma', 'HDFC offers at Croma this week', 'done', ago(5 * MIN), 'claude-code', 'Croma’s bank offers on laptops this week, for HDFC cards.', '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.'),
   ];
 }
