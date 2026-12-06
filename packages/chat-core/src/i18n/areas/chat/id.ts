@@ -83,6 +83,7 @@ export default {
   'chat.task.open': 'Buka',
   'chat.task.question': 'Pertanyaan',
   'chat.task.done': 'Selesai: {count}',
+  'chat.task.started_other': 'Percakapan dimulai: {count}',
   'chat.task.stopAll': 'Hentikan semua',
   'chat.markdown.copy': 'Salin',
   'chat.markdown.copied': 'Disalin',

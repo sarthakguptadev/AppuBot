@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'Es geht weiter, sobald das Limit zurückgesetzt wird. Bis dahin kann ein anderes Modell oder eine andere KI übernehmen.',
   'shared.turn.context.title': 'Dieser Thread enthält mehr, als das Modell lesen kann',
   'shared.turn.context.body': 'Ein neuer Thread beginnt kurz, und {bot} nimmt sein Gedächtnis mit. Ein Modell, das mehr auf einmal liest, kann auch diesen übernehmen.',
+  'shared.turn.context.bodyMain': '{bot} macht in einer frischen Sitzung weiter, mit seinem Gedächtnis und den letzten Runden.',
   'shared.turn.signIn.title': '{agent} braucht deine Anmeldung',
   'shared.turn.signIn.body': 'Melde dich erneut an oder wähle eine andere KI für {bot}.',
   'shared.turn.network.title': 'Ein Verbindungsproblem hat {bot} gestoppt',

@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'Het komt terug als de limiet wordt gereset. Tot dan kan een ander model of AI verdergaan.',
   'shared.turn.context.title': 'Er staat meer in deze chat dan het model kan lezen',
   'shared.turn.context.body': 'Een nieuwe chat begint kort, en {bot} neemt zijn geheugen mee. Een model dat meer tegelijk leest, kan deze ook aan.',
+  'shared.turn.context.bodyMain': '{bot} gaat verder in een nieuwe sessie, met zijn geheugen en de laatste beurten.',
   'shared.turn.signIn.title': '{agent} wil dat je inlogt',
   'shared.turn.signIn.body': 'Log opnieuw in, of kies een andere AI voor {bot}.',
   'shared.turn.network.title': 'Een verbindingsprobleem heeft {bot} gestopt',

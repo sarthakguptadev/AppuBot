@@ -303,6 +303,7 @@ export default {
   'shared.turn.limit.body': 'Akan kembali saat batasnya direset. Sampai saat itu, model atau AI lain bisa melanjutkan.',
   'shared.turn.context.title': 'Percakapan ini berisi lebih banyak dari yang bisa dibaca model',
   'shared.turn.context.body': 'Percakapan baru dimulai singkat, dan {bot} membawa memorinya. Model yang bisa membaca lebih banyak sekaligus juga bisa menangani yang ini.',
+  'shared.turn.context.bodyMain': '{bot} lanjut di sesi baru, dengan memorinya dan giliran terakhir.',
   'shared.turn.signIn.title': '{agent} meminta Anda masuk',
   'shared.turn.signIn.body': 'Masuk lagi, atau pilih AI lain untuk {bot}.',
   'shared.turn.network.title': 'Masalah koneksi menghentikan {bot}',

@@ -83,6 +83,7 @@ export default {
   'chat.task.open': '열기',
   'chat.task.question': '질문',
   'chat.task.done': '완료: {count}',
+  'chat.task.started_other': '시작한 스레드: {count}',
   'chat.task.stopAll': '모두 중지',
   'chat.markdown.copy': '복사',
   'chat.markdown.copied': '복사됨',

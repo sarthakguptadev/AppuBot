@@ -428,6 +428,7 @@ export default {
   'shared.turn.limit.body': 'يعود عند إعادة ضبط الحد. حتى ذلك الحين، يمكن لنموذج أو ذكاء اصطناعي آخر المتابعة.',
   'shared.turn.context.title': 'هذه المحادثة أطول مما يستطيع النموذج قراءته',
   'shared.turn.context.body': 'تبدأ المحادثة الجديدة قصيرة، ويحمل {bot} ذاكرته معه. ويمكن أيضًا لنموذج يقرأ أكثر دفعة واحدة أن يتولى هذه المحادثة.',
+  'shared.turn.context.bodyMain': 'يكمل {bot} في جلسة جديدة، مع ذاكرته وآخر الأدوار.',
   'shared.turn.signIn.title': 'يحتاج {agent} إلى أن تسجّل الدخول',
   'shared.turn.signIn.body': 'سجّل الدخول مجددًا، أو اختر ذكاءً اصطناعيًا آخر لـ {bot}.',
   'shared.turn.network.title': 'مشكلة في الاتصال أوقفت {bot}',

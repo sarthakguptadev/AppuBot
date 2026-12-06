@@ -303,6 +303,7 @@ export default {
   'shared.turn.limit.body': '한도가 초기화되면 다시 사용할 수 있습니다. 그때까지는 다른 모델이나 AI로 계속할 수 있습니다.',
   'shared.turn.context.title': '이 스레드에 모델이 읽을 수 있는 양보다 많은 내용이 있습니다',
   'shared.turn.context.body': '새 스레드는 짧게 시작하고, {bot}은(는) 메모리를 가져갑니다. 한 번에 더 많이 읽는 모델이라면 이 스레드도 이어갈 수 있습니다.',
+  'shared.turn.context.bodyMain': '{bot}이(가) 기억과 최근 대화를 가지고 새 세션에서 이어가요.',
   'shared.turn.signIn.title': '{agent}에 로그인해야 합니다',
   'shared.turn.signIn.body': '다시 로그인하거나 {bot}에 다른 AI를 선택하세요.',
   'shared.turn.network.title': '연결 문제로 {bot}이(가) 멈췄습니다',

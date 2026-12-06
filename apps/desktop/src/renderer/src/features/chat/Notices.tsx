@@ -5,7 +5,7 @@ import { TaskCheck, TaskLabel } from '../../components/rare/TaskCheck';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AgentGlyph } from '../providers/ModelPicker';
-import { TaskReportCard } from './SideThreads';
+import { StartedCard, TaskReportCard } from './SideThreads';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -40,6 +40,7 @@ const WHY_KEY = { limit: 'chat.backup.why.limit', 'sign-in': 'chat.backup.why.si
  */
 export function Notice({ part }: { part: P<'system'> }) {
   if (part.task) return <TaskReportCard part={part} />;
+  if (part.started) return <StartedCard part={part} />;
   return <PlainNotice part={part} />;
 }
 

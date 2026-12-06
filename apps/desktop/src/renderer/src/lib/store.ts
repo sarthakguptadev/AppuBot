@@ -264,13 +264,20 @@ function saveUnread(u: Record<string, Unread>): void {
 /** The element id of an agent's row in Settings › Agents (a settings target). */
 export const agentRowId = (providerId: string): string => `agent-${providerId}`;
 
-/** A bot's current thread: where turns that name no thread go, and what a bot opens on without a pick. */
-export function chatThreadFor(s: Pick<AppState, 'threads'>, botId: string | null): string | null {
-  return botId ? (currentChat(s.threads, botId)?.id ?? null) : null;
+/** A bot's main thread (`Bot.mainThreadId`) once this app has it: what opening the bot opens. */
+export function mainThreadOf(s: Pick<AppState, 'threads' | 'bots'>, botId: string | null): string | null {
+  const main = botId ? s.bots.find((b) => b.id === botId)?.mainThreadId : undefined;
+  return main && s.threads.some((t) => t.id === main) ? main : null;
+}
+
+/** A bot's current thread: where turns that name no thread go (its main thread), and what a bot opens on without a pick. */
+export function chatThreadFor(s: Pick<AppState, 'threads'> & { bots?: AppState['bots'] }, botId: string | null): string | null {
+  if (!botId) return null;
+  return (s.bots ? mainThreadOf({ threads: s.threads, bots: s.bots }, botId) : null) ?? currentChat(s.threads, botId)?.id ?? null;
 }
 
 /** The thread a bot shows: its pick while that still is one of its threads (a Telegram chat too), else its current one. */
-export function threadFor(s: Pick<AppState, 'threads' | 'threadPick'>, botId: string | null): string | null {
+export function threadFor(s: Pick<AppState, 'threads' | 'threadPick'> & { bots?: AppState['bots'] }, botId: string | null): string | null {
   if (!botId) return null;
   const pick = s.threadPick[botId];
   const t = pick ? s.threads.find((x) => x.id === pick) : undefined;
@@ -410,7 +417,7 @@ export function hydrate(snap: Snapshot): void {
     const botIds = new Set(bots.map((b) => b.id));
     const selectedBotId = s.selectedBotId && botIds.has(s.selectedBotId) ? s.selectedBotId : (snap.bots[0]?.id ?? null);
     const threads = [...fullThreads(snap.threads, s.threads), ...s.threads.filter((t) => isLocalCopy(t.id))];
-    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick }, selectedBotId);
+    const selectedThreadId = threadFor({ threads, threadPick: s.threadPick, bots }, selectedBotId);
     const selectedGroupId = s.selectedGroupId && (snap.groups ?? []).some((g) => g.id === s.selectedGroupId) ? s.selectedGroupId : null;
     return {
       ...panelFor(s, selectedBotId, selectedGroupId),
@@ -699,7 +706,7 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings and the Connect apps popup (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, mainPage: null, selectedThreadId: mainThreadOf(s, botId) ?? threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {

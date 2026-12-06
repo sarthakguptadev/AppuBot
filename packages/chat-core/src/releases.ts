@@ -13,14 +13,21 @@ import type { ReleaseNotes } from './whatsNew';
 export const RELEASES: readonly ReleaseNotes[] = [
   {
     version: '2026.1206.1',
-    headline: 'Bots split big jobs into side threads',
+    headline: 'Each bot leads its own threads from one main chat',
     features: [
+      {
+        id: 'main-thread',
+        icon: 'chat',
+        title: 'One main chat per bot',
+        summary: 'Click a bot and you are in its main chat. Big asks go to threads it starts, follows and reports back on.',
+        description: 'Every bot now has one main chat that stays: click the bot anywhere and you are in it. Ask for something quick and it answers there. Ask for something big, like comparing three laptops, and it starts a thread for each part, follows them, answers their questions and brings you the result in the main chat. The sidebar and the Threads tab list only those threads: the ones still going on top, finished ones under Show more. Open any thread to talk to it directly. Your earlier chats are kept as threads under Show more, and the bot still remembers everything it knew.',
+      },
       {
         id: 'side-threads',
         icon: 'chat',
-        title: 'Side threads',
-        summary: 'A bot hands parts of a big job to side threads that work at the same time and report back.',
-        description: 'Ask a bot for something big, like comparing three laptops, and it hands each part to a side thread: a chat of its own that works at the same time, on the agent and model that suit it, and reports back when it is done. Side threads show under their chat in the sidebar and the Threads tab while they work, finished ones go under Show more, and Stop in the chat stops them all. Pick the agents they may use and how many run at once in Settings › Global.',
+        title: 'Threads work at the same time',
+        summary: 'Each thread runs on the agent and model that suit it, and reports back when it is done.',
+        description: 'Threads a bot starts work at the same time, each on the agent and model that suit its part, and report back to the main chat when they are done. Stop in the chat stops them all. Pick the agents they may use, their model and how many run at once in Settings › Global.',
       },
     ],
   },

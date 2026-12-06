@@ -85,6 +85,8 @@ export default {
   'chat.task.open': 'Openen',
   'chat.task.question': 'Vraag',
   'chat.task.done': '{count} klaar',
+  'chat.task.started_one': 'Eén gesprek gestart',
+  'chat.task.started_other': 'Gesprekken gestart: {count}',
   'chat.task.stopAll': 'Alles stoppen',
   'chat.markdown.copy': 'Kopiëren',
   'chat.markdown.copied': 'Gekopieerd',

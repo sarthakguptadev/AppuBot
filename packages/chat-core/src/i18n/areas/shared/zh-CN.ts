@@ -303,6 +303,7 @@ export default {
   'shared.turn.limit.body': '上限重置后即可恢复。在此之前，可以换用其他模型或 AI 继续。',
   'shared.turn.context.title': '这个对话的内容超出了模型能读取的量',
   'shared.turn.context.body': '新对话从简短开始，{bot} 会带上它的记忆。一次能读取更多内容的模型也能继续这个对话。',
+  'shared.turn.context.bodyMain': '{bot} 会在新会话中接着做，带上记忆和最近的对话。',
   'shared.turn.signIn.title': '{agent} 需要你登录',
   'shared.turn.signIn.body': '重新登录，或为 {bot} 选择另一个 AI。',
   'shared.turn.network.title': '连接问题导致 {bot} 停止了',

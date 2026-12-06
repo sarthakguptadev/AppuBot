@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
-import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
+import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
 import { chatInFront, getState, saveChatInFront, ui, useStore } from '../../lib/store';
@@ -34,13 +34,6 @@ function useShortcuts(): void {
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
   useHotkey((e) => cmd(e) && e.key === ',', () => ui.openSettings());
-  // ⌘N: a new thread with the selected bot (settings steps aside so you see it)
-  useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'n', () => {
-    const s = getState();
-    if (isDialogOpen() || !s.selectedBotId) return;
-    if (s.settingsSection !== null) ui.closeSettings();
-    void startThread(s.selectedBotId);
-  });
   // ⌘1…⌘9 jump to the n-th bot
   useHotkey((e) => cmd(e) && !e.shiftKey && /^[1-9]$/.test(e.key), (e) => {
     const bot = getState().bots[Number(e.key) - 1];

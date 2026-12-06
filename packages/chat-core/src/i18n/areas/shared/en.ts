@@ -372,6 +372,7 @@ export const en = {
   'shared.turn.limit.body': 'It comes back when the limit resets. Until then, another model or AI can carry on.',
   'shared.turn.context.title': 'This thread has more in it than the model can read',
   'shared.turn.context.body': 'A new thread starts short, and {bot} brings its memory along. A model that reads more at once can also take this one.',
+  'shared.turn.context.bodyMain': '{bot} picks up in a fresh session, with its memory and the latest turns.',
   'shared.turn.signIn.title': '{agent} needs you to sign in',
   'shared.turn.signIn.body': 'Sign in again, or pick another AI for {bot}.',
   'shared.turn.network.title': 'A connection problem stopped {bot}',

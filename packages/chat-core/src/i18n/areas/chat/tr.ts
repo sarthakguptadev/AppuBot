@@ -85,6 +85,8 @@ export default {
   'chat.task.open': 'Aç',
   'chat.task.question': 'Soru',
   'chat.task.done': 'Biten: {count}',
+  'chat.task.started_one': 'Bir konuşma başlattı',
+  'chat.task.started_other': 'Başlatılan konuşmalar: {count}',
   'chat.task.stopAll': 'Tümünü durdur',
   'chat.markdown.copy': 'Kopyala',
   'chat.markdown.copied': 'Kopyalandı',

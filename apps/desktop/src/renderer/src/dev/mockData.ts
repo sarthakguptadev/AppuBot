@@ -67,6 +67,8 @@ export interface MockOptions {
   threadList: boolean;
   /** `?tasks=1`: Appu's current chat started side threads, in every state (one with two of its own), and the computer names `threads` */
   tasks: boolean;
+  /** `?main=1`: Appu has a main thread (`Bot.mainThreadId`) that started three threads; `?main=upgrade`: Appu's first look after the upgrade (a fresh main thread, its old chats listed as threads) */
+  mainThread?: 'on' | 'upgrade';
   /** `?editor=1` opens the side panel on Details (a bot's settings) for the bot on screen */
   editor: boolean;
   /** `?editor=new`: the New bot dialog open */
@@ -173,6 +175,7 @@ export function readOptions(): MockOptions {
     unread: q.get('unread') === '1',
     threadList: q.get('threadlist') === '1',
     tasks: q.get('tasks') === '1',
+    mainThread: q.get('main') === '1' ? 'on' : q.get('main') === 'upgrade' ? 'upgrade' : undefined,
     editor: q.get('editor') === '1',
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
@@ -550,11 +553,11 @@ export function buildSeed(opts: MockOptions): Seed {
   const messages = buildMessages(opts);
   // Appu has four threads (the current one last sent to), Ledger one, plus a Telegram chat of Ledger's (on its own)
   const threads: Thread[] = [
-    thread({ id: IDS.main, botId: IDS.appu, title: opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}) }),
+    thread({ id: IDS.main, botId: IDS.appu, title: opts.mainThread === 'on' ? 'Appu' : opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}) }),
     thread({ id: IDS.appuScreens, botId: IDS.appu, title: 'Tidy the Desktop screenshots', createdAt: ago(DAY + 2 * HOUR + MIN), lastActiveAt: ago(DAY + 2 * HOUR) }),
     thread({ id: IDS.appuGoa, botId: IDS.appu, title: 'Goa trip in December', createdAt: ago(3 * DAY + HOUR + MIN), lastActiveAt: ago(3 * DAY + HOUR) }),
     thread({ id: IDS.appuDaily, botId: IDS.appu, title: 'Everyday errands', createdAt: ago(40 * DAY), lastActiveAt: ago(4 * DAY) }),
-    thread({ id: IDS.appuRoutines, botId: IDS.appu, title: 'Asana check', status: 'running', lastMessagePreview: '2 new tasks for you: “Logo review” (due Friday) and a comment from Anna on “Budget 2027”.', createdAt: ago(4 * HOUR), lastActiveAt: ago(2 * MIN) }),
+    thread({ id: IDS.appuRoutines, botId: IDS.appu, title: 'Asana check', status: opts.mainThread === 'on' ? 'idle' : 'running', lastMessagePreview: '2 new tasks for you: “Logo review” (due Friday) and a comment from Anna on “Budget 2027”.', createdAt: ago(4 * HOUR), lastActiveAt: ago(2 * MIN) }),
     // only where asked for: it is the newest thread, so it would be Appu's current one everywhere
     ...(opts.thread === 'work' ? [thread({ id: IDS.appuWork, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(20 * MIN), lastActiveAt: ago(MIN) })] : []),
     ...(opts.thread === 'note' || opts.thread === 'question' || opts.thread === 'waits' ? [thread({ id: IDS.appuMidJob, botId: IDS.appu, title: 'October expense report', status: 'running', createdAt: ago(6 * MIN), lastActiveAt: ago(MIN) })] : []),
@@ -574,6 +577,7 @@ export function buildSeed(opts: MockOptions): Seed {
       thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
     ] : []),
     ...(opts.tasks ? taskThreads() : []),
+    ...(opts.mainThread === 'on' ? mainThreads() : opts.mainThread === 'upgrade' ? [thread({ id: MAIN_NEW, botId: IDS.appu, title: 'Appu', createdAt: ago(MIN), lastActiveAt: ago(MIN) })] : []),
     thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', ...(opts.busy ? { status: 'running' as const } : {}), createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
     // the film's Pixel has its own chat, where Echo wrote to it directly
@@ -612,6 +616,7 @@ export function buildSeed(opts: MockOptions): Seed {
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/AppuBot/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
+        : opts.mainThread && b.id === IDS.appu ? { ...b, pinned: false, mainThreadId: opts.mainThread === 'on' ? IDS.main : MAIN_NEW }
         : (opts.threadList || opts.tasks) && b.id === IDS.appu ? { ...b, pinned: false }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' }
         : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
@@ -675,5 +680,27 @@ export function taskThreads(): Thread[] {
     side('th_task_vendors', 'List this month’s vendors', 'done', ago(40 * MIN), { report: ['done', 'Found 23 vendors billed in October; 3 are new this month (Brightline Studio, Kaveri Logistics, Nimbus Cloud). The list is in gst/oct/vendors.csv.'] }),
     side('th_task_rates', 'Find GST rate changes for 2026', 'done', ago(38 * MIN), { agent: 'claude-code', report: ['done', 'Two changes apply from 1 October: SaaS stays at 18%, and courier services move from 18% to 12%. Kaveri Logistics invoices need the new rate.'] }),
     side('th_task_acme', 'Summarise the Acme contract', 'done', ago(36 * MIN), { agent: 'cursor', report: ['done', 'Acme pays ₹4.2 L a quarter, net 30, with GST on top; the contract renews on 1 April unless either side gives 60 days’ notice.'] }),
+  ];
+}
+
+/** `?main=upgrade`: the main thread the upgrade gave Appu, nothing said in it yet */
+export const MAIN_NEW = 'th_appu_main';
+
+/** `?main=1`: the threads Appu's main thread started: three laptops being researched, and Croma's offers, done */
+export function mainThreads(): Thread[] {
+  const root = IDS.main;
+  const side = (id: string, title: string, state: string, at: number, agent: string, brief: string, report?: string): Thread => thread({
+    id, botId: IDS.appu, title, providerId: agent, modelId: TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!,
+    status: threadStatusOf(state as TaskState), createdAt: at, updatedAt: at + 2 * MIN, lastActiveAt: 0,
+    task: {
+      parentId: root, rootId: root, depth: 1, state, brief, by: 'bot', maxTurns: 30, turns: report ? 5 : 2,
+      live: 0, total: 0, startedAt: at, ...(report ? { endedAt: at + 3 * MIN, report: { status: 'done', summary: report, at: at + 3 * MIN } } : {}),
+    },
+  });
+  return [
+    side('th_lap_mac', 'MacBook Air 15″ (M5)', 'working', ago(12 * MIN), 'claude-code', 'Price, 4K export times in DaVinci Resolve, display and battery for the MacBook Air 15″ (M5), under ₹1 lakh.'),
+    side('th_lap_zen', 'ASUS Zenbook 14 OLED', 'working', ago(12 * MIN) + 1_000, 'codex', 'Price, 4K export times in DaVinci Resolve, display and battery for the ASUS Zenbook 14 OLED, under ₹1 lakh.'),
+    side('th_lap_yoga', 'Lenovo Yoga Slim 7x', 'working', ago(12 * MIN) + 2_000, 'grok', 'Price, 4K export times in DaVinci Resolve, display and battery for the Lenovo Yoga Slim 7x, under ₹1 lakh.'),
+    side('th_croma', 'HDFC offers at Croma this week', 'done', ago(5 * MIN), 'claude-code', 'Croma’s bank offers on laptops this week, for HDFC cards.', '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.'),
   ];
 }

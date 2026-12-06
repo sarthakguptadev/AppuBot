@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'Il revient quand la limite se réinitialise. D’ici là, un autre modèle ou une autre IA peut prendre le relais.',
   'shared.turn.context.title': 'Ce fil contient plus que ce que le modèle peut lire',
   'shared.turn.context.body': 'Un nouveau fil repart court, et {bot} emporte sa mémoire. Un modèle qui lit davantage d’un coup peut aussi reprendre celui-ci.',
+  'shared.turn.context.bodyMain': '{bot} reprend dans une nouvelle session, avec sa mémoire et les derniers échanges.',
   'shared.turn.signIn.title': '{agent} a besoin que vous vous connectiez',
   'shared.turn.signIn.body': 'Reconnectez-vous, ou choisissez une autre IA pour {bot}.',
   'shared.turn.network.title': 'Un problème de connexion a arrêté {bot}',

@@ -83,6 +83,7 @@ export default {
   'chat.task.open': '開く',
   'chat.task.question': '質問',
   'chat.task.done': '完了: {count}',
+  'chat.task.started_other': '開始したスレッド: {count}',
   'chat.task.stopAll': 'すべて停止',
   'chat.markdown.copy': 'コピー',
   'chat.markdown.copied': 'コピーしました',

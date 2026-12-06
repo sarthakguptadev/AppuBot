@@ -24,8 +24,8 @@ import { tn, useT } from '../../lib/i18n';
  * The tab's rows: with side threads, the sidebar's list (chat-core `listedThreads`), the rows behind Show more marked
  * `hidden` until `more`, then in tree order; else every chat, as before side threads.
  */
-export function panelList(all: readonly Thread[], botId: string, sideThreads: boolean, more: boolean): ListedThread<Thread>[] {
-  return sideThreads ? listedThreads(all, botId, { open: more }) : wholeList(all, botId, false);
+export function panelList(all: readonly Thread[], botId: string, sideThreads: boolean, more: boolean, main?: string): ListedThread<Thread>[] {
+  return sideThreads || main ? listedThreads(all, botId, { open: more, main }) : wholeList(all, botId, false);
 }
 
 export function ThreadsPanel() {
@@ -39,7 +39,7 @@ export function ThreadsPanel() {
   const sideThreads = useStore((s) => s.sideThreads);
   /** the rows behind Show more are on screen */
   const [more, setMore] = useState(false);
-  const rows = useMemo(() => (botId ? panelList(all, botId, sideThreads, more) : []), [all, botId, sideThreads, more]);
+  const rows = useMemo(() => (botId ? panelList(all, botId, sideThreads, more, bot?.mainThreadId) : []), [all, botId, sideThreads, more, bot?.mainThreadId]);
   const shown = useMemo(() => (more ? rows : rows.filter((r) => !r.hidden || r.thread.id === onScreenId)), [rows, more, onScreenId]);
   const left = rows.length - shown.length;
   const waiting = useMemo(() => new Set(pending.map((p) => p.threadId)), [pending]);

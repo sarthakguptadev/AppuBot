@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
 import { isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
-import { MoreHorizontal, Pencil, RefreshCw, Square, SquarePen, Trash2 } from '../ui/icons';
+import { MoreHorizontal, Pencil, RefreshCw, Square, Trash2 } from '../ui/icons';
 import { Button, Menu, Spinner, cn, type MenuItem } from '../ui';
-import { call, deleteThread, openThread, renameThread, startThread } from '../../lib/actions';
+import { call, deleteThread, openThread, renameThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { upsertThreads, useStore } from '../../lib/store';
 
@@ -140,7 +140,7 @@ export function BotThreads({ bot }: { bot: Bot }) {
   /** rows from here on (of those behind Show more) came with the last "Show more": they come in one after another */
   const [arrivedFrom, setArrivedFrom] = useState(0);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const rows = useMemo(() => listedThreads(all, bot.id, { shown: THREADS_SHOWN, landing, open: more > 0 }), [all, bot.id, landing, more]);
+  const rows = useMemo(() => listedThreads(all, bot.id, { shown: THREADS_SHOWN, landing, open: more > 0, main: bot.mainThreadId }), [all, bot.id, bot.mainThreadId, landing, more]);
   const behind = useMemo(() => rows.filter((r) => r.hidden).map((r) => r.thread.id), [rows]);
   const shown = useMemo(() => {
     const out = new Set(behind.slice(0, more));
@@ -294,7 +294,6 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
           trigger={(p) => <Button {...p} size="icon-xs" variant="plain" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions className="size-[22px]" />}
           items={side ? sideActions(t) : [
             { label: tr('common.rename'), icon: Pencil, onSelect: onRename },
-            { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void startThread(t.botId) },
             'separator',
             { label: tr('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: () => deleteThread(t.id) },
           ]}

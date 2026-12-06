@@ -83,6 +83,7 @@ export default {
   'chat.task.open': 'Mở',
   'chat.task.question': 'Câu hỏi',
   'chat.task.done': 'Xong: {count}',
+  'chat.task.started_other': 'Cuộc trò chuyện đã bắt đầu: {count}',
   'chat.task.stopAll': 'Dừng tất cả',
   'chat.markdown.copy': 'Sao chép',
   'chat.markdown.copied': 'Đã sao chép',

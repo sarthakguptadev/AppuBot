@@ -7,9 +7,9 @@
 import { useState } from 'react';
 import type { Message } from '@appubot/protocol';
 import { agentDisplayName, turnFailure, type FailureFix } from '@appubot/chat-core';
-import { AlertTriangle, LogIn, RefreshCw, SquarePen } from '../../components/ui/icons';
+import { AlertTriangle, LogIn, RefreshCw } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { sendMessage, startThread } from '../../lib/actions';
+import { sendMessage } from '../../lib/actions';
 import { ui, useStore } from '../../lib/store';
 import { ThreadModelPicker } from './ComposerBar';
 import { useT } from '../../lib/i18n';
@@ -35,7 +35,8 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   });
   const latest = useStore((s) => { const c = s.convo[msg.threadId]; return !!c && c.ids[c.ids.length - 1] === msg.id; });
   const [busy, setBusy] = useState(false);
-  const f = turnFailure(msg.error, { botName, agentName: provider ? agentDisplayName(provider, providers) : undefined, asked: !!asked });
+  // its bot's chats carry on: a try again starts a fresh session (the computer's), never a new chat
+  const f = turnFailure(msg.error, { botName, agentName: provider ? agentDisplayName(provider, providers) : undefined, asked: !!asked, fresh: true });
   const fixes: FailureFix[] = latest && thread ? f.fixes : [];
   const retry = async () => {
     if (!thread || !asked || busy) return;
@@ -69,7 +70,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
               if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('chat.failure.retry')}</Button>;
               // Sign in starts the agent's sign-in on its row in Settings › Agents; Install opens the page
               if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => (f.kind === 'sign-in' && provider ? ui.signInToAgent(provider.id) : ui.openSettings('providers'))}>{f.agentsLabel}</Button>;
-              return <Button key={fix} size="sm" variant={variant} icon={SquarePen} onClick={() => void startThread(thread!.botId)}>{t('chat.failure.newThread')}</Button>;
+              return null;
             })}
           </div>
         ) : null}

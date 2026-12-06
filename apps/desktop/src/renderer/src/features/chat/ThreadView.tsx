@@ -171,7 +171,8 @@ export function ThreadView() {
   const botId = bot?.id;
   const threadId = thread?.id;
   const idle = !thread || thread.status === 'idle';
-  const isCurrent = useStore((s) => !!botId && (!threadId || currentChat(s.threads, botId)?.id === threadId));
+  // the bot's own chat: its main thread, else (an older computer) the one it's on now
+  const isCurrent = useStore((s) => { const main = bot?.mainThreadId; return !!botId && (!threadId || (main ? main === threadId : currentChat(s.threads, botId)?.id === threadId)); });
   useEffect(() => {
     if (!botId || !connected || !idle || !isCurrent || !(isEmpty || !threadId)) return;
     // a thread still on its way to the computer (New thread just pressed) is opened by that very call

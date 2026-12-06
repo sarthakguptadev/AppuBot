@@ -702,7 +702,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
         text('Done - moved **63 screenshots** into `~/Pictures/Screenshots/` (July → October). Your Desktop is clear.'),
       ]),
     ],
-    [appu]: withPills([
+    [appu]: opts.mainThread === 'on' ? withPills(laptopsMain(appu), opts) : withPills([
       msg('m_inbox_1', appu, 'user', ago(3 * HOUR), [text('Check my Mail inbox for anything unread since yesterday. Summarise what needs a reply today and draft short answers for the easy ones.')], { via: 'routine', routine: { id: IDS.routineInbox, name: 'Morning inbox digest' } }),
       msg('m_inbox_2', appu, 'agent', ago(3 * HOUR) + 40_000, [
         text('**4 emails need you today:**\n\n1. **Priya (Ledgerworks)** - needs the September bank statement by Wednesday.\n2. **Acme Corp** - asking for the retainer invoice.\n3. **Razorpay** - settlement report for Oct 9 is ready.\n4. **Rahul** - lunch Thursday? I drafted a “yes, 1pm works”.\n\nThe other 11 are newsletters; I left them unread.'),
@@ -766,4 +766,23 @@ function taskSide(): Record<string, Message[]> {
       ], { status: 'streaming' }),
     ],
   };
+}
+
+/** a turn's "started N threads" line where the main thread reads it: AppuBot's message with the part that carries them */
+function started(id: string, threadId: string, at: number, ids: string[], titles: string[]): Message {
+  return msg(id, threadId, 'agent', at, [{ type: 'system', level: 'info', text: `Started ${ids.length} thread${ids.length === 1 ? '' : 's'}: ${titles.join(', ')}`, started: { threadIds: ids } }], { via: 'system' });
+}
+
+/** `?main=1`: Appu's main thread: three laptops handed to threads, then Croma's offers, whose report is back */
+function laptopsMain(id: string): Message[] {
+  return [
+    msg('m_main_1', id, 'user', ago(12 * MIN) - 20_000, [text('Research 3 laptops under ₹1 lakh for video editing and compare them, one thread each.')]),
+    msg('m_main_2', id, 'agent', ago(12 * MIN) - 6_000, [text('On it: one thread per laptop. I’ll compare them once all three are in.')]),
+    started('m_main_s1', id, ago(12 * MIN) + 3_000, ['th_lap_mac', 'th_lap_zen', 'th_lap_yoga'], ['MacBook Air 15″ (M5)', 'ASUS Zenbook 14 OLED', 'Lenovo Yoga Slim 7x']),
+    msg('m_main_3', id, 'user', ago(5 * MIN) - 15_000, [text('Also check if Croma has HDFC offers this week.')]),
+    started('m_main_s2', id, ago(5 * MIN), ['th_croma'], ['HDFC offers at Croma this week']),
+    report('m_main_r1', id, ago(2 * MIN), '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.',
+      { threadId: 'th_croma', reportId: 'rep_th_croma_1', status: 'done', title: 'HDFC offers at Croma this week', providerId: 'claude-code', modelId: 'sonnet', tookMs: 3 * MIN }),
+    msg('m_main_4', id, 'agent', ago(2 * MIN) + 5_000, [text('Croma takes 10% off with HDFC credit cards (up to ₹7,500) till Sunday, so any of the three gets cheaper there. The laptops are still being researched.')]),
+  ];
 }

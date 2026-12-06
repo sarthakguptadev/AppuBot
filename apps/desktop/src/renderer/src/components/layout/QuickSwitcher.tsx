@@ -1,9 +1,9 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, House, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, House, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
-import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
+import { openBot, openThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
 import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
@@ -24,7 +24,7 @@ import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } f
 import { t, useLocale, useT } from '../../lib/i18n';
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
-type PageId = 'theme' | 'model' | 'effort' | 'new-thread' | 'settings';
+type PageId = 'theme' | 'model' | 'effort' | 'settings';
 
 interface Row {
   /** what a pick remembers it by: `bot:<id>`, `thread:<id>`, `action:<id>`, `theme:dark`… */
@@ -116,11 +116,6 @@ function pages(botId: string | null): Record<PageId, Page | null> {
       title: t('nav.palette.effort'), icon: Zap, placeholder: t('nav.palette.effort.placeholder'), nested: (x) => t('nav.palette.effort.nested', { value: x }),
       rows: efforts.map((e) => pick(`effort:${e.id}`, e.name, () => void setThreadEffort(thread, e.id), { icon: Zap, checked: thread.effortId === e.id })),
     } : null,
-    // "New thread in…", in AppuBot's terms: with any bot
-    'new-thread': s.bots.length > 1 ? {
-      title: t('nav.palette.newThreadWith'), icon: SquarePen, placeholder: t('nav.palette.newThreadWith.placeholder'), nested: (x) => t('nav.palette.newThreadWith.nested', { name: x }),
-      rows: s.bots.map((b) => pick(`new-thread:${b.id}`, b.name, () => void startThread(b.id), { bot: b, sub: b.job, checked: b.id === botId })),
-    } : null,
     settings: {
       title: t('common.settings'), icon: Settings, placeholder: t('nav.palette.settings.placeholder'),
       rows: SETTINGS_PAGES.map((t) => pick(`tab:${t.id}`, t.label, () => ui.openSettings(t.id), { icon: t.icon, verb: 'Open' })),
@@ -143,8 +138,6 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     return p ? [{ key: `page:${id}`, icon: p.icon, label, page: id, verb: 'Open', ...(words ? { find: [keywords(words)] } : {}) }] : [];
   };
   return [
-    ...(botId ? [a('new-thread', SquarePen, t('sidebar.newThread'), () => void startThread(botId), shortcut('N'))] : []),
-    ...page('new-thread', t('nav.palette.action.newThreadWith'), 'chat start'),
     a('new-bot', Plus, t('sidebar.newBot'), () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
     a('today', House, t('today.title'), () => ui.openPage('today'), undefined, 'home dashboard today inbox digest feed needs done usage bots'),
     ...(canSearchMessages() ? [a('search', Search, t('common.search'), () => ui.openPage('search'), undefined, 'find messages chats')] : []),

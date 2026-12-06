@@ -83,6 +83,7 @@ export default {
   'chat.task.open': 'เปิด',
   'chat.task.question': 'คำถาม',
   'chat.task.done': 'เสร็จแล้ว: {count}',
+  'chat.task.started_other': 'บทสนทนาที่เริ่ม: {count}',
   'chat.task.stopAll': 'หยุดทั้งหมด',
   'chat.markdown.copy': 'คัดลอก',
   'chat.markdown.copied': 'คัดลอกแล้ว',

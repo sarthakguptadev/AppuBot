@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'Volverá cuando se reinicie el límite. Mientras tanto, otro modelo u otra IA puede continuar.',
   'shared.turn.context.title': 'Este hilo tiene más de lo que el modelo puede leer',
   'shared.turn.context.body': 'Un hilo nuevo empieza corto y {bot} se lleva su memoria. Un modelo que lea más de una vez también puede con este.',
+  'shared.turn.context.bodyMain': '{bot} sigue en una sesión nueva, con su memoria y los últimos turnos.',
   'shared.turn.signIn.title': '{agent} necesita que inicies sesión',
   'shared.turn.signIn.body': 'Vuelve a iniciar sesión o elige otra IA para {bot}.',
   'shared.turn.network.title': 'Un problema de conexión detuvo a {bot}',

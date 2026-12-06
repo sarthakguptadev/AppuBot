@@ -73,7 +73,7 @@ export class MockGateway implements GatewayLike {
   readonly cloud: boolean;
 
   /** what this computer names in its hello: side threads with `?tasks=1` */
-  get serverFeatures(): readonly string[] { return this.opts.tasks ? [THREADS_FEATURE] : []; }
+  get serverFeatures(): readonly string[] { return this.opts.tasks || this.opts.mainThread ? [THREADS_FEATURE] : []; }
 
   constructor(opts: { cloud?: boolean; hostName?: string } = {}) {
     this.cloud = !!opts.cloud;

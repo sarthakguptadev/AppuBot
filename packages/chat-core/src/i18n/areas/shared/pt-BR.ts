@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'Ele volta quando o limite for renovado. Até lá, outro modelo ou IA pode continuar.',
   'shared.turn.context.title': 'Esta conversa tem mais do que o modelo consegue ler',
   'shared.turn.context.body': 'Uma conversa nova começa curta, e {bot} leva a memória junto. Um modelo que lê mais de uma vez também pode assumir esta.',
+  'shared.turn.context.bodyMain': '{bot} continua numa sessão nova, com a memória e as últimas mensagens.',
   'shared.turn.signIn.title': '{agent} precisa que você entre',
   'shared.turn.signIn.body': 'Entre de novo ou escolha outra IA para {bot}.',
   'shared.turn.network.title': 'Um problema de conexão parou {bot}',

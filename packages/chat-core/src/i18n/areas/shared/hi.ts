@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'सीमा रीसेट होने पर यह लौट आता है। तब तक कोई और मॉडल या AI काम जारी रख सकता है।',
   'shared.turn.context.title': 'इस थ्रेड में मॉडल की पढ़ने की क्षमता से ज़्यादा है',
   'shared.turn.context.body': 'नया थ्रेड छोटा शुरू होता है, और {bot} अपनी मेमोरी साथ ले जाता है। एक बार में ज़्यादा पढ़ने वाला मॉडल भी इसे सँभाल सकता है।',
+  'shared.turn.context.bodyMain': '{bot} एक नए सेशन में आगे बढ़ेगा, अपनी मेमोरी और हाल की बातचीत के साथ।',
   'shared.turn.signIn.title': '{agent} चाहता है कि आप साइन इन करें',
   'shared.turn.signIn.body': 'दोबारा साइन इन करें, या {bot} के लिए कोई और AI चुनें।',
   'shared.turn.network.title': 'कनेक्शन की समस्या से {bot} रुक गया',

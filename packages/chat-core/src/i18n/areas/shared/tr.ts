@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'Sınır sıfırlandığında geri gelir. O zamana kadar başka bir model veya yapay zekâ devam edebilir.',
   'shared.turn.context.title': 'Bu konuşmada modelin okuyabileceğinden fazlası var',
   'shared.turn.context.body': 'Yeni bir konuşma kısa başlar ve {bot} belleğini yanında getirir. Aynı anda daha fazlasını okuyan bir model de bunu üstlenebilir.',
+  'shared.turn.context.bodyMain': '{bot} hafızası ve son konuşmalarla yeni bir oturumda devam eder.',
   'shared.turn.signIn.title': '{agent} giriş yapmanızı istiyor',
   'shared.turn.signIn.body': 'Tekrar giriş yapın veya {bot} için başka bir yapay zekâ seçin.',
   'shared.turn.network.title': 'Bir bağlantı sorunu {bot} botunu durdurdu',

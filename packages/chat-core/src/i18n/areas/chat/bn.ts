@@ -85,6 +85,8 @@ export default {
   'chat.task.open': 'খুলুন',
   'chat.task.question': 'প্রশ্ন',
   'chat.task.done': 'শেষ: {count}',
+  'chat.task.started_one': 'একটি থ্রেড শুরু হয়েছে',
+  'chat.task.started_other': 'শুরু হওয়া থ্রেড: {count}',
   'chat.task.stopAll': 'সব থামান',
   'chat.markdown.copy': 'কপি করুন',
   'chat.markdown.copied': 'কপি হয়েছে',

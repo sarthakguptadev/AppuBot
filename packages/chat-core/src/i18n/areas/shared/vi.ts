@@ -303,6 +303,7 @@ export default {
   'shared.turn.limit.body': 'Nó sẽ quay lại khi giới hạn được đặt lại. Trong lúc đó, một mô hình hoặc AI khác có thể làm tiếp.',
   'shared.turn.context.title': 'Cuộc trò chuyện này dài hơn mức mô hình có thể đọc',
   'shared.turn.context.body': 'Cuộc trò chuyện mới bắt đầu ngắn gọn, và {bot} mang theo bộ nhớ của nó. Một mô hình đọc được nhiều hơn mỗi lần cũng có thể xử lý cuộc này.',
+  'shared.turn.context.bodyMain': '{bot} tiếp tục trong một phiên mới, với bộ nhớ và các lượt gần nhất.',
   'shared.turn.signIn.title': '{agent} cần bạn đăng nhập',
   'shared.turn.signIn.body': 'Đăng nhập lại, hoặc chọn AI khác cho {bot}.',
   'shared.turn.network.title': 'Sự cố kết nối đã làm {bot} dừng lại',

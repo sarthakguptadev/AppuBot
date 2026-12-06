@@ -74,6 +74,16 @@ describe('side threads in the Threads tab and the palette', async () => {
     expect(render(false)).not.toContain('New thread');
   });
 
+  it('never lists a bot\'s main thread: its threads, still going on top, the rest behind Show more', () => {
+    const withMain = { ...bot, mainThreadId: 'main' };
+    setState({ bots: [withMain], selectedBotId: 'b1', selectedGroupId: null, threads: all, selectedThreadId: 'main', unread: {}, pendingPermissions: [], sideThreads: true } as never);
+    const html = renderToStaticMarkup(createElement(ThreadsPanel));
+    expect(rows(html)).toEqual(['k-wait', 'k-fail', 'k-work', 'k-work-1']);
+    expect(row(html, 'k-work-1')).toContain('ps-[22px]');
+    expect(html).toContain('Show 3 more');
+    expect(panelList(all, 'b1', true, true, 'main').map((r) => r.thread.id)).toEqual(['k-wait', 'k-fail', 'k-work', 'k-work-1', 'k-done', 'c1', 'c2']);
+  });
+
   it('leaves side threads out of the palette\'s latest chats', () => {
     expect(recentChats(all, 'b1').map((t) => t.id)).toEqual(['main', 'c1', 'c2']);
   });

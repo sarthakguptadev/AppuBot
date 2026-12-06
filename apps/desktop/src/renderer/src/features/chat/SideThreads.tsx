@@ -8,7 +8,7 @@ import { AlertCircle, Check, Workflow } from '../../components/ui/icons';
 import { Button, Icon, cn } from '../../components/ui';
 import { StatusMark, shownState, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, openThread } from '../../lib/actions';
-import { t, useT } from '../../lib/i18n';
+import { t, tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AgentGlyph } from '../providers/ModelPicker';
 import { NoticeCard } from './NoticeCard';
@@ -132,5 +132,46 @@ export function ThreadsBar({ thread }: { thread: Thread }) {
       {bar.done ? <span className="pe-1 text-note text-muted tabular-nums">{t('chat.task.done', { count: bar.done })}</span> : null}
       <Button size="sm" variant="ghost" className="text-muted" onClick={stopAll}>{t('chat.task.stopAll')}</Button>
     </NoticeCard>
+  );
+}
+
+/**
+ * The threads a turn of the main thread started (the system part's `started`), in the report card's surface: how many,
+ * then a row for each (where it stands, its title, the model it runs on) that opens it. A thread the snapshot doesn't
+ * hold yet is left out until it comes.
+ */
+export function StartedCard({ part }: { part: SystemPart }) {
+  useT();
+  const ids = part.started!.threadIds;
+  const all = useStore((s) => s.threads);
+  const pending = useStore((s) => s.pendingPermissions);
+  const rows = useMemo(() => ids.map((id) => all.find((x) => x.id === id)).filter((x): x is Thread => !!x), [ids, all]);
+  const providers = useStore((s) => s.providers);
+  return (
+    <section aria-label={tn('chat.task.started', ids.length)} className="chat-generative glass-raised squircle w-full max-w-[34rem] rounded-card">
+      <div className="flex flex-col px-1.5 pt-2.5 pb-1.5">
+        <span className="px-2.5 pb-1 text-ui leading-snug text-muted">{tn('chat.task.started', ids.length)}</span>
+        {rows.map((k) => {
+          const waiting = pending.some((p) => p.threadId === k.id);
+          const st = waiting ? 'waiting' : shownState(k, all);
+          const agent = providers.find((p) => p.id === k.providerId);
+          const model = k.models.find((m) => m.id === k.modelId)?.name;
+          return (
+            <button
+              key={k.id}
+              type="button"
+              data-thread-id={k.id}
+              onClick={() => void openThread(k.id)}
+              className="ab-press flex h-9 w-full items-center gap-2.5 rounded-[calc(var(--radius-card)-6px)] px-2.5 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
+            >
+              <StatusMark mark={markFor(st)} />
+              <span className="min-w-0 flex-1 truncate text-copy text-fg">{threadTitle(k)}</span>
+              {agent ? <AgentGlyph agent={agent} size={13} className="shrink-0 opacity-80" /> : null}
+              {model ? <span className="shrink-0 text-ui text-muted">{model}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

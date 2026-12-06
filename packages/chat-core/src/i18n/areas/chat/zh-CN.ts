@@ -83,6 +83,7 @@ export default {
   'chat.task.open': '打开',
   'chat.task.question': '问题',
   'chat.task.done': '已完成：{count}',
+  'chat.task.started_other': '已开始的对话：{count}',
   'chat.task.stopAll': '全部停止',
   'chat.markdown.copy': '复制',
   'chat.markdown.copied': '已复制',

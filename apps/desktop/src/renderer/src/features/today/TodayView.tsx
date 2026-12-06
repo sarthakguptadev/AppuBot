@@ -259,7 +259,7 @@ function Body({ item, what, name, sent, onSent }: { item: FeedItem; what: FeedKi
         </>
       );
     case 'failed': {
-      const f = turnFailure(what.message?.error, { botName: name, asked: !!what.asked });
+      const f = turnFailure(what.message?.error, { botName: name, asked: !!what.asked, fresh: true });
       return (
         <>
           <Ask text={f.title} dim={!open} />

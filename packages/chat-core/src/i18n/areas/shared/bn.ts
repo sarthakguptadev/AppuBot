@@ -328,6 +328,7 @@ export default {
   'shared.turn.limit.body': 'সীমা রিসেট হলে এটি ফিরে আসে। ততক্ষণ অন্য মডেল বা AI কাজ চালিয়ে যেতে পারে।',
   'shared.turn.context.title': 'এই থ্রেডে মডেলের পড়ার ক্ষমতার চেয়ে বেশি আছে',
   'shared.turn.context.body': 'নতুন থ্রেড ছোট থেকে শুরু হয়, আর {bot} তার মেমরি সঙ্গে নেয়। একবারে বেশি পড়তে পারে এমন মডেলও এটি নিতে পারে।',
+  'shared.turn.context.bodyMain': '{bot} নতুন সেশনে আবার শুরু করবে, তার মেমরি আর সাম্প্রতিক কথোপকথন নিয়ে।',
   'shared.turn.signIn.title': '{agent}-এ আপনাকে সাইন ইন করতে হবে',
   'shared.turn.signIn.body': 'আবার সাইন ইন করুন, অথবা {bot}-এর জন্য অন্য AI বেছে নিন।',
   'shared.turn.network.title': 'সংযোগ সমস্যায় {bot} থেমে গেছে',

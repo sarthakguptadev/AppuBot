@@ -303,6 +303,7 @@ export default {
   'shared.turn.limit.body': '上限がリセットされると再開します。それまでは別のモデルや AI で続けられます。',
   'shared.turn.context.title': 'このスレッドはモデルが読める量を超えています',
   'shared.turn.context.body': '新しいスレッドは短い状態で始まり、{bot}は記憶を引き継ぎます。一度に多く読めるモデルなら、このスレッドも扱えます。',
+  'shared.turn.context.bodyMain': '{bot} はメモリと直近のやり取りを持って、新しいセッションで続けます。',
   'shared.turn.signIn.title': '{agent}へのサインインが必要です',
   'shared.turn.signIn.body': 'もう一度サインインするか、{bot}に別の AI を選んでください。',
   'shared.turn.network.title': '接続の問題で{bot}が止まりました',

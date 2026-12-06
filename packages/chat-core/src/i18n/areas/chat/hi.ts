@@ -85,6 +85,8 @@ export default {
   'chat.task.open': 'खोलें',
   'chat.task.question': 'सवाल',
   'chat.task.done': 'पूरे: {count}',
+  'chat.task.started_one': 'एक थ्रेड शुरू किया',
+  'chat.task.started_other': 'शुरू किए थ्रेड: {count}',
   'chat.task.stopAll': 'सब बंद करें',
   'chat.markdown.copy': 'कॉपी करें',
   'chat.markdown.copied': 'कॉपी हो गया',

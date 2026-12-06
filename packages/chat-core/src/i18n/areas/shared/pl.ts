@@ -378,6 +378,7 @@ export default {
   'shared.turn.limit.body': 'Wróci, gdy limit się zresetuje. Do tego czasu może kontynuować inny model lub AI.',
   'shared.turn.context.title': 'Ten wątek zawiera więcej, niż model jest w stanie przeczytać',
   'shared.turn.context.body': 'Nowy wątek zaczyna się krótko, a {bot} zabiera ze sobą swoją pamięć. Model, który czyta więcej naraz, też może przejąć ten.',
+  'shared.turn.context.bodyMain': '{bot} kontynuuje w nowej sesji, z pamięcią i ostatnimi turami.',
   'shared.turn.signIn.title': '{agent} prosi o zalogowanie się',
   'shared.turn.signIn.body': 'Zaloguj się ponownie albo wybierz inne AI dla {bot}.',
   'shared.turn.network.title': 'Problem z połączeniem zatrzymał {bot}',

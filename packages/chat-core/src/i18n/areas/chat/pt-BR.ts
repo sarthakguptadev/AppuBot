@@ -85,6 +85,8 @@ export default {
   'chat.task.open': 'Abrir',
   'chat.task.question': 'Pergunta',
   'chat.task.done': 'Concluídas: {count}',
+  'chat.task.started_one': 'Iniciou uma conversa',
+  'chat.task.started_other': 'Conversas iniciadas: {count}',
   'chat.task.stopAll': 'Parar todas',
   'chat.markdown.copy': 'Copiar',
   'chat.markdown.copied': 'Copiado',
