@@ -9,6 +9,7 @@ import { Button, Spinner, Tooltip, cn } from '../../components/ui';
 import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, deleteThread, renameThread } from '../../lib/actions';
 import { useStore } from '../../lib/store';
+import { AgentGlyph } from '../providers/ModelPicker';
 import { useT } from '../../lib/i18n';
 
 /**
@@ -47,6 +48,9 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
     return undefined;
   });
   const preview = side ? sidePreview(t, step) : shownPreview(t.lastMessagePreview) ? stripMarkdown(shownPreview(t.lastMessagePreview)) : '';
+  // the agent and model it runs on, under its time
+  const agent = useStore((s) => s.providers.find((p) => p.id === t.providerId));
+  const model = t.models.find((m) => m.id === t.modelId)?.name;
 
   return (
     <div
@@ -104,7 +108,15 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
                 <time className="shrink-0 text-note tabular-nums text-muted">{rosterTime(t.updatedAt, now)}</time>
               </span>
             </span>
-            <span className={cn('truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className={cn('min-w-0 flex-1 truncate text-ui leading-[17px]', unread ? 'text-fg-2' : 'text-muted')}>{preview || tr('chat.thread.noMessages')}</span>
+              {agent || model ? (
+                <span data-thread-model className="flex max-w-[45%] shrink-0 items-center gap-1 text-note text-muted">
+                  {agent ? <AgentGlyph agent={agent} size={12} className="shrink-0 opacity-80" /> : null}
+                  {model ? <span className="truncate">{model}</span> : null}
+                </span>
+              ) : null}
+            </span>
           </button>
           {/* hover actions sit over the time */}
           <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">

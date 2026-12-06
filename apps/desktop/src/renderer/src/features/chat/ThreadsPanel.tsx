@@ -6,13 +6,13 @@
  * `listedThreads`) in two groups: In progress (still going or waiting on someone, each with its own still going one
  * step in under it), open whenever the tab shows, and Archived (finished side threads and older chats), closed then.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isLiveTask, listedThreads, liveUnder, taskState, type ListedThread } from '@appubot/chat-core';
 import type { Thread } from '@appubot/protocol';
 import { ChevronRight, MessageSquare } from '../../components/ui/icons';
-import { EmptyState, Icon, cn } from '../../components/ui';
+import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { sideMark, wholeList } from '../../components/layout/ThreadList';
-import { openThread } from '../../lib/actions';
+import { call, openThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
@@ -42,20 +42,23 @@ const GROUPS: readonly (readonly [GroupKey, 'chat.threads.inProgress' | 'chat.th
 /** how the groups show each time the tab does */
 const GROUPS_OPEN: Record<GroupKey, boolean> = { progress: true, archived: false };
 
-/** A group's row: its name, how many it holds, and a chevron that turns as it opens. */
-function GroupRow({ label, count, open, onToggle }: { label: string; count: number; open: boolean; onToggle: () => void }) {
+/** A group's row: its name, how many it holds, and a chevron that turns as it opens; `action` at its end. */
+function GroupRow({ label, count, open, onToggle, action }: { label: string; count: number; open: boolean; onToggle: () => void; action?: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-expanded={open}
-      onClick={onToggle}
-      data-thread-group
-      className="squircle flex h-11 w-full items-center gap-2 rounded-row bg-surface-2 px-3.5 text-start outline-none transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-    >
-      <span className="truncate text-copy font-medium text-fg">{label}</span>
-      <span className="shrink-0 text-copy tabular-nums text-muted">{count}</span>
-      <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200 ease-rare motion-reduce:transition-none rtl:-scale-x-100', open && 'rotate-90')} />
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        data-thread-group
+        className="squircle flex h-11 w-full items-center gap-2 rounded-row bg-surface-2 px-3.5 text-start outline-none transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      >
+        <span className="truncate text-copy font-medium text-fg">{label}</span>
+        <span className="shrink-0 text-copy tabular-nums text-muted">{count}</span>
+        <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-200 ease-rare motion-reduce:transition-none rtl:-scale-x-100', open && 'rotate-90')} />
+      </button>
+      {action ? <span className="absolute inset-y-0 end-1.5 flex items-center">{action}</span> : null}
+    </div>
   );
 }
 
@@ -72,6 +75,9 @@ export function ThreadsPanel() {
   const grouped = sideThreads || !!bot?.mainThreadId;
   const groups = useMemo(() => threadGroups(rows), [rows]);
   const [open, setOpen] = useState(GROUPS_OPEN);
+  // two or more threads at work: Stop all, on In progress's row
+  const working = useMemo(() => groups.progress.filter((r) => r.thread.task && isLiveTask(r.thread)).map((r) => r.thread), [groups]);
+  const stopAll = () => { for (const k of working) void call('threads.task', { id: k.id, action: 'stop' }, { errorTitle: t('composer.stopFailed') }); };
   const waiting = useMemo(() => new Set(pending.map((p) => p.threadId)), [pending]);
   const now = useNow();
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -114,7 +120,10 @@ export function ThreadsPanel() {
             <div className="flex flex-col gap-1.5">
               {GROUPS.map(([k, label]) => groups[k].length ? (
                 <section key={k}>
-                  <GroupRow label={t(label)} count={groups[k].length} open={open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))} />
+                  <GroupRow
+                    label={t(label)} count={groups[k].length} open={open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
+                    action={k === 'progress' && working.length >= 2 ? <Button size="sm" variant="plain" onClick={stopAll}>{t('chat.task.stopAll')}</Button> : undefined}
+                  />
                   {open[k] ? <div role="listbox" aria-label={t(label)} className="py-1">{groups[k].map(row)}</div> : null}
                 </section>
               ) : null)}

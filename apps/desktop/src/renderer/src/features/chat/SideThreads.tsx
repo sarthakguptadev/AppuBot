@@ -1,17 +1,16 @@
 // Side threads in the chat (protocol `Thread.task`, chat-core sideThreads.ts): a side thread's report where the thread
-// that started it reads it (a card on the system part that carries it), the bar above the composer listing a chat's
-// side threads while any goes. (A side thread's header links back to its chat: ChatHeader's ParentLink.)
+// that started it reads it (a card on the system part that carries it), and the threads a turn started. Those still
+// going are in the side panel's Threads tab. (A side thread's header links back to its chat: ChatHeader's ParentLink.)
 import { useMemo } from 'react';
 import { catalogModel, type Part, type TaskState, type Thread } from '@appubot/protocol';
-import { TASK_STATE_ORDER, childrenOf, formatClockDuration, formatDuration, isLiveTask, isOpenTask, threadTitle } from '@appubot/chat-core';
-import { AlertCircle, Check, Workflow } from '../../components/ui/icons';
+import { formatClockDuration, formatDuration, threadTitle } from '@appubot/chat-core';
+import { AlertCircle, Check } from '../../components/ui/icons';
 import { Button, Icon, cn } from '../../components/ui';
 import { StatusMark, shownState, type ThreadMark } from '../../components/layout/ThreadList';
-import { call, openThread } from '../../lib/actions';
+import { openThread } from '../../lib/actions';
 import { t, tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AgentGlyph } from '../providers/ModelPicker';
-import { NoticeCard } from './NoticeCard';
 
 type SystemPart = Extract<Part, { type: 'system' }>;
 type ReportLook = 'done' | 'failed' | 'blocked' | 'question' | 'stopped';
@@ -80,60 +79,7 @@ export function TaskReportCard({ part }: { part: SystemPart }) {
   );
 }
 
-const rank = (s: TaskState): number => TASK_STATE_ORDER.indexOf(s);
 const markFor = (s: TaskState): ThreadMark => s;
-
-/** A chat's side threads for its bar: those not done, strongest first (then newest), how many are done, and whether one waits on the person. */
-export function barOf(all: readonly Thread[], id: string, pending: ReadonlySet<string>): { open: { thread: Thread; state: TaskState }[]; done: number; live: Thread[]; needsYou: boolean } {
-  const kids = childrenOf(all, id);
-  const open = kids.filter(isOpenTask).map((k) => ({ thread: k, state: pending.has(k.id) ? 'waiting' as const : shownState(k, all) }));
-  open.sort((a, b) => rank(a.state) - rank(b.state) || b.thread.createdAt - a.thread.createdAt);
-  return { open, done: kids.length - open.length, live: kids.filter(isLiveTask), needsYou: open.some((o) => o.state === 'waiting') };
-}
-
-/**
- * Above the composer while any of the chat's side threads still goes, in the notice card's look: Threads, one pill
- * per side thread not done (its mark and title; a click opens it), how many are done, and Stop all. Its icon carries
- * the attention dot while one waits on the person.
- */
-export function ThreadsBar({ thread }: { thread: Thread }) {
-  useT();
-  const all = useStore((s) => s.threads);
-  const pending = useStore((s) => s.pendingPermissions);
-  const bar = useMemo(() => barOf(all, thread.id, new Set(pending.map((p) => p.threadId))), [all, thread.id, pending]);
-  if (!bar.live.length) return null;
-  const stopAll = () => { for (const k of bar.live) void call('threads.task', { id: k.id, action: 'stop' }, { errorTitle: t('composer.stopFailed') }); };
-  return (
-    <NoticeCard
-      icon={Workflow}
-      tone={bar.needsYou ? 'attention' : undefined}
-      title={t('nav.panel.threads')}
-      detail={(
-        <div className="-ms-0.5 mt-1 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
-          {bar.open.map(({ thread: k, state }) => (
-            <button
-              key={k.id}
-              type="button"
-              data-thread-id={k.id}
-              onClick={() => void openThread(k.id)}
-              title={threadTitle(k)}
-              className={cn(
-                'ab-pill ab-press squircle flex h-6 max-w-[11rem] shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5 text-note text-fg-2 outline-none',
-                'bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
-              )}
-            >
-              <StatusMark mark={markFor(state)} />
-              <span className="truncate">{threadTitle(k)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    >
-      {bar.done ? <span className="pe-1 text-note text-muted tabular-nums">{t('chat.task.done', { count: bar.done })}</span> : null}
-      <Button size="sm" variant="ghost" className="text-muted" onClick={stopAll}>{t('chat.task.stopAll')}</Button>
-    </NoticeCard>
-  );
-}
 
 /**
  * The threads a turn of the main thread started (the system part's `started`), in the report card's surface: how many,

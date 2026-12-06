@@ -1,9 +1,7 @@
 /**
  * Side threads in the chat: a report is a card in the failure card's surface (a tinted status circle, the title, one
- * line "Done · GPT-6.2 · 6m" after the agent's mark, the summary in three lines at most, Open); the bar above the
- * composer lists the chat's side threads not done while any goes (its mark and title each, strongest first), how many
- * are done and Stop all, with the attention dot while one waits on the person; a side thread's header links back to
- * the chat it came from.
+ * line "Done · GPT-6.2 · 6m" after the agent's mark, the summary in three lines at most, Open); no bar above the
+ * composer (the Threads tab lists what still goes); a side thread's header links back to the chat it came from.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -31,7 +29,7 @@ const side = (id: string, state: string, parentId = 'main', o: Partial<Thread> =
 describe('side threads in the chat', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }; });
   const { setState } = await import('../../lib/store');
-  const { TaskReportCard, ThreadsBar, barOf, reportLook, tookText } = await import('./SideThreads');
+  const { TaskReportCard, reportLook, tookText } = await import('./SideThreads');
   const { Notice } = await import('./Notices');
   const { ChatHeader } = await import('./ChatHeader');
   const codex = ProviderSchema.parse({ id: 'codex', name: 'Codex', command: 'codex' });
@@ -75,36 +73,6 @@ describe('side threads in the chat', async () => {
     expect(tookText(42_000)).toBe('42s');
     expect(tookText(6 * 60_000 + 10_000)).toBe('6m');
     expect(tookText(65 * 60_000)).toBe('1h 5m');
-  });
-
-  const kids = [side('k-work', 'working'), side('k-fail', 'failed'), side('k-wait', 'waiting'), side('k-queued', 'queued'), side('k-done', 'done'), side('k-done2', 'done'), side('other', 'working', 'elsewhere')];
-
-  it('lists the chat\'s side threads not done in the bar, strongest first, with the count done', () => {
-    const bar = barOf([chat('main'), ...kids], 'main', new Set());
-    expect(bar.open.map((o) => o.thread.id)).toEqual(['k-wait', 'k-fail', 'k-work', 'k-queued']);
-    expect(bar.done).toBe(2);
-    expect(bar.needsYou).toBe(true);
-    setState({ threads: [chat('main'), ...kids], pendingPermissions: [] } as never);
-    const html = renderToStaticMarkup(createElement(ThreadsBar, { thread: chat('main') }));
-    expect([...html.matchAll(/data-thread-id="([^"]+)"/g)].map((m) => m[1])).toEqual(['k-wait', 'k-fail', 'k-work', 'k-queued']);
-    expect(html).toContain('>Threads<');
-    expect(html).toContain('2 done');
-    expect(html).toContain('Stop all');
-    expect(html).toContain('bg-attention');
-    expect(html).toContain('chat-composer-surface');
-  });
-
-  it('puts the attention dot on its icon only while one waits on the person (an approval counts)', () => {
-    const quiet = [side('a', 'working'), side('b', 'queued')];
-    expect(barOf(quiet, 'main', new Set()).needsYou).toBe(false);
-    expect(barOf(quiet, 'main', new Set(['b'])).needsYou).toBe(true);
-    setState({ threads: [chat('main'), ...quiet], pendingPermissions: [] } as never);
-    expect(renderToStaticMarkup(createElement(ThreadsBar, { thread: chat('main') }))).not.toContain('bg-attention');
-  });
-
-  it('has no bar once none goes', () => {
-    setState({ threads: [chat('main'), side('x', 'done'), side('y', 'failed')], pendingPermissions: [] } as never);
-    expect(renderToStaticMarkup(createElement(ThreadsBar, { thread: chat('main') }))).toBe('');
   });
 
   it('links a side thread\'s header back to its chat, and a chat\'s has none', () => {

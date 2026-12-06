@@ -108,6 +108,19 @@ describe('side threads in the Threads tab and the palette', async () => {
     expect(none).not.toContain('first message');
   });
 
+  it('offers Stop all on In progress\'s row while two or more threads work, and names each row\'s model', () => {
+    const withMain = { ...bot, mainThreadId: 'main' };
+    const models = [{ id: 'gpt-6.2', name: 'GPT-6.2' }];
+    const threads = all.map((x) => (x.id === 'k-work' ? { ...x, models, modelId: 'gpt-6.2' } : x));
+    setState({ bots: [withMain], selectedBotId: 'b1', selectedGroupId: null, threads, selectedThreadId: 'main', unread: {}, pendingPermissions: [], sideThreads: true } as never);
+    const html = renderToStaticMarkup(createElement(ThreadsPanel));
+    expect(html.split('data-thread-group')[1]!.split('data-thread-group')[0]).toContain('Stop all');
+    expect(row(html, 'k-work')).toMatch(/data-thread-model[^>]*>(<[^>]*>)*[^<]*GPT-6\.2/);
+    // one at work: nothing to stop all of
+    setState({ threads: [chat('main'), side('only', 'working')] } as never);
+    expect(renderToStaticMarkup(createElement(ThreadsPanel))).not.toContain('Stop all');
+  });
+
   it('leaves side threads out of the palette\'s latest chats', () => {
     expect(recentChats(all, 'b1').map((t) => t.id)).toEqual(['main', 'c1', 'c2']);
   });
