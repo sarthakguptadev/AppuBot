@@ -187,7 +187,7 @@ export function SignInButton({ size = 'md', again = false }: { size?: 'sm' | 'md
   );
 }
 
-function SearchField({ value, onChange, inputRef }: { value: string; onChange: (v: string) => void; inputRef: React.Ref<HTMLInputElement> }) {
+export function SearchField({ value, onChange, inputRef, placeholder }: { value: string; onChange: (v: string) => void; inputRef?: React.Ref<HTMLInputElement>; placeholder?: string }) {
   const tr = useT();
   return (
     <label className="ab-pill squircle no-drag flex h-9 min-w-0 items-center gap-2 rounded-control bg-surface-2 px-3 transition-[box-shadow,background-color] duration-150 ease-rare hover:bg-surface-3 focus-within:shadow-[0_0_0_2px_var(--ab-ring)]">
@@ -198,8 +198,8 @@ function SearchField({ value, onChange, inputRef }: { value: string; onChange: (
         onChange={(e) => onChange(e.target.value)}
         // a query clears first; the next Escape closes the dialog
         onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.preventDefault(); e.stopPropagation(); onChange(''); } }}
-        placeholder={tr('apps.view.search')}
-        aria-label={tr('apps.view.search')}
+        placeholder={placeholder ?? tr('apps.view.search')}
+        aria-label={placeholder ?? tr('apps.view.search')}
         spellCheck={false}
         className="min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
       />
@@ -247,7 +247,7 @@ function useChipFit(chips: unknown): [React.RefObject<HTMLDivElement | null>, { 
  * The directory's categories as a row of chips, "All" first: as many as fit on one line, the rest under More. One
  * picked from More (or from a section's "View all") moves to the front of the row, where it shows.
  */
-function Categories({ categories, value, onPick }: { categories: AppCategory[]; value: string | null; onPick: (id: string | null) => void }) {
+export function Categories({ categories, value, onPick }: { categories: Pick<AppCategory, 'id' | 'name'>[]; value: string | null; onPick: (id: string | null) => void }) {
   const tr = useT();
   const [front, setFront] = useState<string | null>(null);
   const ordered = useMemo(() => {
