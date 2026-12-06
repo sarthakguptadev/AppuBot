@@ -42,7 +42,7 @@ export interface ReleaseStat {
   after: ReleaseStatBar;
 }
 
-/** How many features the update dialog shows; the rest are on appubot.com/releases and in Settings › What's new. */
+/** How many features the update dialog shows; the rest are on appu.bot/releases and in Settings › What's new. */
 export const DIALOG_FEATURES = 4;
 
 export interface ReleaseNotes {

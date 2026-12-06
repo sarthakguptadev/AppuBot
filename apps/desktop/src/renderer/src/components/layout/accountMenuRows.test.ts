@@ -80,6 +80,6 @@ describe('the account menu', async () => {
     expect(html).toContain('aria-label="Get it on Google Play"');
     expect(html).toMatch(/app-store\.svg/);
     expect(html).toMatch(/google-play\.png/);
-    expect(PHONE_DOWNLOAD_URL).toBe('https://appubot.com/download#phone');
+    expect(PHONE_DOWNLOAD_URL).toBe('https://appu.bot/download#phone');
   });
 });

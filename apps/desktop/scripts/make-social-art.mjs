@@ -80,7 +80,7 @@ function bannerBody(pictures) {
   <span>Meet</span><img src="${tileSvg()}" style="width:98px; height:98px; transform:translateY(4px); filter:drop-shadow(0 10px 24px rgba(0,0,0,.5))"><span>AppuBot</span>
 </div>
 <div class="abs" style="left:0; right:0; top:240px; text-align:center; font-size:29px; font-weight:450; letter-spacing:-.2px; color:#a3a7ad">AI teammates that use your apps for you.</div>
-<div class="abs" style="left:0; right:0; top:296px; text-align:center; font-size:19px; font-weight:550; letter-spacing:.2px; color:#F7831E">appubot.com</div>
+<div class="abs" style="left:0; right:0; top:296px; text-align:center; font-size:19px; font-weight:550; letter-spacing:.2px; color:#F7831E">appu.bot</div>
 <div class="abs" style="left:0; right:0; bottom:0; height:80px; background:linear-gradient(180deg, transparent, rgba(10,10,10,.35))"></div>
 ${bots}`;
 }

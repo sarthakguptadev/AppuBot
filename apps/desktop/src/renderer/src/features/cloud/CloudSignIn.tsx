@@ -9,7 +9,7 @@ import { signInToCloud, useCloud } from './cloudAccount';
 const ANCHOR = settingAnchorId(ACCOUNT_YOU_TITLE);
 
 /**
- * Signing in to AppuBot (plan §6.5): the browser opens account.appubot.com/sign-in (Google, Apple, or an email and
+ * Signing in to AppuBot (plan §6.5): the browser opens appu.bot/app/sign-in (Google, Apple, or an email and
  * a password) and comes back to AppuBot by itself (`appubot://cloud/signed-in`). Meanwhile the row says it is waiting;
  * the free product never needs this. Settings › Account shows it in place of the person, and Billing under the plan.
  */

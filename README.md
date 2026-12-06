@@ -45,11 +45,11 @@ works on your own computer or around the clock in AppuBot Cloud, and answers you
 </p>
 
 <p>
-<a href="https://appubot.com">appubot.com</a> &nbsp;·&nbsp;
-<a href="https://appubot.com/pricing">AppuBot Cloud</a> &nbsp;·&nbsp;
-<a href="https://appubot.com/compare">Compare</a> &nbsp;·&nbsp;
-<a href="https://appubot.com/compare/grok-bot">Open source Grok Bot alternative, compared</a> &nbsp;·&nbsp;
-<a href="https://appubot.com/faq">FAQ</a>
+<a href="https://appu.bot">appu.bot</a> &nbsp;·&nbsp;
+<a href="https://appu.bot/pricing">AppuBot Cloud</a> &nbsp;·&nbsp;
+<a href="https://appu.bot/compare">Compare</a> &nbsp;·&nbsp;
+<a href="https://appu.bot/compare/grok-bot">Open source Grok Bot alternative, compared</a> &nbsp;·&nbsp;
+<a href="https://appu.bot/faq">FAQ</a>
 </p>
 
 <sub>Free to download · no account, no card · AppuBot Cloud from $19 a month · open source</sub>
@@ -234,7 +234,7 @@ Not sure which Mac you have? Apple menu › About This Mac: "Chip: Apple M…" m
 
 | On your phone | AppuBot Cloud |
 | --- | --- |
-| Message your bots and watch them work from anywhere: [App Store](https://apps.apple.com/app/id6829390070) · [Google Play](https://play.google.com/store/apps/details?id=com.appubot.app) | Your bots on a cloud computer of their own, so they keep working while your laptop is closed or off. Optional and paid: [plans and prices](https://appubot.com/pricing) |
+| Message your bots and watch them work from anywhere: [App Store](https://apps.apple.com/app/id6829390070) · [Google Play](https://play.google.com/store/apps/details?id=com.appubot.app) | Your bots on a cloud computer of their own, so they keep working while your laptop is closed or off. Optional and paid: [plans and prices](https://appu.bot/pricing) |
 
 AppuBot updates itself. It looks for new versions in the background, downloads them, and installs them the next time it restarts. You can also check from **Settings › About**.
 
@@ -302,7 +302,7 @@ The app is free on your own computer, and stays that way. AppuBot Cloud is the o
 | **Max** | $79 a month | 4 vCPU, 16 GB memory, 40 GB storage |
 | **Ultra** | $109 a month | 4 vCPU, 32 GB memory, 80 GB storage |
 
-**Work plans** give a team one shared cloud computer, with shared bots, routines and apps: Team, Business and Scale, from $69 a month. Every plan has unlimited bots and no hour limits, starts with a 3-day trial for $1, and yearly billing gives two months free. Prices in US dollars, before tax. See [appubot.com/pricing](https://appubot.com/pricing).
+**Work plans** give a team one shared cloud computer, with shared bots, routines and apps: Team, Business and Scale, from $69 a month. Every plan has unlimited bots and no hour limits, starts with a 3-day trial for $1, and yearly billing gives two months free. Prices in US dollars, before tax. See [appu.bot/pricing](https://appu.bot/pricing).
 
 ## AppuBot vs Grok Bot, OpenAI dots and Meta Muse
 
@@ -316,7 +316,7 @@ Grok Bot (xAI), dots (OpenAI) and Muse (Meta) work on a computer in the cloud. A
 | How many agents | As many bots as you like | Many bots, sharing one cloud computer | One dot to start | One Muse per person |
 | Where you talk to it | The desktop app and Telegram | Desktop app and iOS | ChatGPT, Slack, Teams and calls | Muse app, muse.ai and WhatsApp |
 
-<sub>From the makers' own pages, as of 17 October 2026. Sources and the full comparison: <a href="https://appubot.com/compare">appubot.com/compare</a>.</sub>
+<sub>From the makers' own pages, as of 17 October 2026. Sources and the full comparison: <a href="https://appu.bot/compare">appu.bot/compare</a>.</sub>
 
 **Looking at MausBot, OpenBot, OpenClaw, Hermes Agent, Manus or Claude Cowork?** AppuBot is one app you install and use straight away:
 
@@ -390,16 +390,16 @@ Yes, with AppuBot Cloud: buy a plan on the website, sign in on the phone app, an
 <details>
 <summary><b>Can I cancel AppuBot Cloud?</b></summary>
 <br>
-Any time, on account.appubot.com. Your plan runs to the end of the period you paid for. Cancel during the trial and you pay only its $1, and you can ask for a full refund within 14 days of your first payment.
+Any time, on appu.bot/app/account. Your plan runs to the end of the period you paid for. Cancel during the trial and you pay only its $1, and you can ask for a full refund within 14 days of your first payment.
 </details>
 
 <details>
 <summary><b>Is it AppuBot or Appu Bot?</b></summary>
 <br>
-AppuBot, one word, but Appu Bot is the same app: the one at appubot.com, made by Sarthak Gupta. Appu is also the name of the first bot you get.
+AppuBot, one word, but Appu Bot is the same app: the one at appu.bot, made by Sarthak Gupta. Appu is also the name of the first bot you get.
 </details>
 
-More answers in the <a href="https://appubot.com/faq">FAQ</a>.
+More answers in the <a href="https://appu.bot/faq">FAQ</a>.
 
 ## Download or build it yourself?
 
@@ -512,7 +512,7 @@ The companies that build and back AppuBot.
 | [Loops](https://loops.so/?ref=appubot) | Sponsors AppuBot: the email platform for software companies. |
 | [Rare UI](https://www.rareui.com/?ref=appubot) | Animated React components used in the app, by Swami Malode. |
 
-**Want your product here?** AI models, cloud computers, tools and the services apps are built on: partners and sponsors get a post on X, a badge here and on [appubot.com/partners](https://appubot.com/partners), a link to their site, a place in our ads, and the views and traffic that come with them. [✉️ Become a partner](mailto:sarthak@appubot.com?subject=Partnering%20with%20AppuBot).
+**Want your product here?** AI models, cloud computers, tools and the services apps are built on: partners and sponsors get a post on X, a badge here and on [appu.bot/partners](https://appu.bot/partners), a link to their site, a place in our ads, and the views and traffic that come with them. [✉️ Become a partner](mailto:sarthak@appubot.com?subject=Partnering%20with%20AppuBot).
 
 ## Contributing
 
@@ -539,5 +539,5 @@ Every version of AppuBot, from the first release on, is available under the Apac
 
 <p align="center">
 <img src="assets/icon.png" alt="" width="72"><br>
-<sub>Made by Sarthak Gupta (<a href="https://x.com/sarthakguptadev">@sarthakguptadev</a>)<br><a href="https://appubot.com">appubot.com</a> · <a href="https://x.com/AppuBot_">@AppuBot_</a> · <a href="mailto:sarthak@appubot.com">sarthak@appubot.com</a></sub>
+<sub>Made by Sarthak Gupta (<a href="https://x.com/sarthakguptadev">@sarthakguptadev</a>)<br><a href="https://appu.bot">appu.bot</a> · <a href="https://x.com/AppuBot_">@AppuBot_</a> · <a href="mailto:sarthak@appubot.com">sarthak@appubot.com</a></sub>
 </p>

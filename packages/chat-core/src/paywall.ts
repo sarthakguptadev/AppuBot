@@ -1,5 +1,5 @@
 /**
- * The paywall: ONE design, the landing page's plan cards (appubot.com/pricing). Every other surface draws its cards
+ * The paywall: ONE design, the landing page's plan cards (appu.bot/pricing). Every other surface draws its cards
  * from here so they can't drift: the desktop's Settings › Billing (`Paywall.tsx`), the backend's account and team
  * pages, and the phone's paywall.
  *

@@ -187,7 +187,7 @@
     "name": "Geist",
     "by": "Vercel",
     "url": "https://github.com/vercel/geist-font",
-    "used": "The desktop app's typeface, and the plan cards', as appubot.com is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors."
+    "used": "The desktop app's typeface, and the plan cards', as appu.bot is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors."
   },
   {
     "kind": "asset",

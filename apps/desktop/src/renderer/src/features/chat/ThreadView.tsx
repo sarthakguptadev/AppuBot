@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
+import { botAccentVars } from '@appubot/theme';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
-import { Button, EmptyState, Icon } from '../../components/ui';
+import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
@@ -29,6 +30,7 @@ import { useCloudLacks } from '../cloud/useCloudLacks';
 import { machineParams, tn, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 import { ChatBackground } from './ChatBackground';
+import { useChatBackgroundOn } from '../../lib/appearance';
 
 const NONE: PermissionRequest[] = [];
 
@@ -89,6 +91,7 @@ function NotificationsPill({ onDismiss, chip }: { onDismiss: () => void; chip?: 
 export function ThreadView() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
+  const overPicture = useChatBackgroundOn();
   const thread = useStore(selectSelectedThread);
   const threads = useStore((s) => s.threads);
   const allPending = useStore((s) => s.pendingPermissions);
@@ -221,9 +224,9 @@ export function ThreadView() {
   const draftKey = thread ? `thread:${thread.id}` : `bot:${bot.id}`;
   return (
     // `chat-wallpaper`: the Messages theme's lines behind the whole chat column (themes/messages.css)
-    // `--ab-bot`: the bot's colour, for what in its chat is tinted with it (a code block's theme: components/rare/codeBlock.css)
+    // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
     // ChatBackground: the picture behind it all (Settings › Appearance › Chat background), under the header too
-    <div className="chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col" style={{ '--ab-bot': bot.color } as React.CSSProperties}>
+    <div className={cn('chat-wallpaper bot-accent relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')} style={botAccentVars(bot.color) as React.CSSProperties}>
       <ChatBackground />
       <ChatHeader bot={bot} thread={thread} />
       {/* presenceAffectsLayout off: with it on, motion rebuilds this presence's context on every render of the chat

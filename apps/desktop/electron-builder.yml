@@ -84,7 +84,7 @@ mac:
   # with a Developer ID (and notarized) for macOS to open it and to accept an update
   target: [dmg, zip]
   # Download names carry the arch and no version, so github.com/…/releases/latest/download/<name> is always the newest
-  # (appubot.com/download/<build>; the version is in each release's tag). Apple silicon and Intel are separate builds,
+  # (appu.bot/download/<build>; the version is in each release's tag). Apple silicon and Intel are separate builds,
   # listed in one latest-mac.yml, where the updater tells them apart by "arm64" in the name
   artifactName: AppuBot-${arch}.${ext}
   hardenedRuntime: true

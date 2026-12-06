@@ -87,7 +87,7 @@ export function Cta({ title, onClick, icon, mark, loading, disabled, variant = '
         'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
         disabled && !loading ? 'bg-surface-2 text-muted'
           : variant === 'ink' ? 'bg-fg text-bg hover:bg-[color-mix(in_srgb,var(--ab-fg)_86%,var(--ab-bg))]'
-            : 'bg-accent text-white hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)] active:bg-accent-strong',
+            : 'bg-accent text-on-accent hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)] active:bg-accent-strong',
       )}
     >
       {loading ? <Spinner size={17} /> : icon ? <Icon icon={icon} size={18} /> : mark}

@@ -848,7 +848,7 @@ export default {
   'update.noneYet': '还没有更新的版本。请稍后再检查。',
   'update.checkAgain': '重新检查',
   'update.now': '立即更新',
-  'update.fromSite': '或从 appubot.com 下载',
+  'update.fromSite': '或从 appu.bot 下载',
   'update.required': '需要更新',
   'whatsNew.cardAria': '新功能：{title}',
   'whatsNew.newIn': 'AppuBot 新功能',

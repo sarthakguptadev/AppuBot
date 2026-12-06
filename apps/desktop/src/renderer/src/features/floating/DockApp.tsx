@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { foldRoutineRuns, routineOf, sentBubble, type RosterRow, type TranscriptItem } from '@appubot/chat-core';
+import { botAccentVars } from '@appubot/theme';
 import type { Message } from '@appubot/protocol';
 import { ArrowUp, ExternalLink, X } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Spinner, Tooltip, cn } from '../../components/ui';
@@ -114,7 +115,7 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
   };
 
   return (
-    <section data-float-hit="" data-from={edge} aria-label={bot.name} className="float-card flex h-[480px] w-[360px] flex-col">
+    <section data-float-hit="" data-from={edge} aria-label={bot.name} className="float-card bot-accent flex h-[480px] w-[360px] flex-col" style={botAccentVars(bot.color) as React.CSSProperties}>
       <header className="flex items-center gap-2 p-2.5 ps-3">
         <BotAvatar bot={bot} size={28} compact presence={row.presence} mood={mood} />
         <span dir="auto" className="min-w-0 flex-1 truncate text-copy font-semibold tracking-ui">{bot.name}</span>

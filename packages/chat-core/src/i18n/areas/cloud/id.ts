@@ -848,7 +848,7 @@ export default {
   'update.noneYet': 'Belum ada versi yang lebih baru. Periksa lagi sebentar lagi.',
   'update.checkAgain': 'Periksa lagi',
   'update.now': 'Perbarui sekarang',
-  'update.fromSite': 'Atau unduh dari appubot.com',
+  'update.fromSite': 'Atau unduh dari appu.bot',
   'update.required': 'Pembaruan diperlukan',
   'whatsNew.cardAria': 'Yang baru: {title}',
   'whatsNew.newIn': 'Baru di AppuBot',

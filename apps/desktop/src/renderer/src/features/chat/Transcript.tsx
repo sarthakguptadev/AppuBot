@@ -55,7 +55,7 @@ export function Separator({ label }: { label: string }) {
 }
 
 /**
- * Where the replies you haven't seen begin: a hairline across the column with NEW in the accent,
+ * Where the replies you haven't seen begin: a hairline across the column with NEW in the accent (the bot's colour),
  * centred. It stays while the chat is open and is gone the next time it opens (lib/store.ts `unread`).
  */
 export function NewDivider() {
@@ -63,7 +63,7 @@ export function NewDivider() {
   return (
     <div role="separator" aria-label={t('chat.transcript.new')} className="chat-new mt-3 mb-3 flex items-center gap-3 px-1">
       <span aria-hidden className="h-px flex-1 bg-accent/45" />
-      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent uppercase">{t('chat.transcript.new')}</span>
+      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
       <span aria-hidden className="h-px flex-1 bg-accent/45" />
     </div>
   );

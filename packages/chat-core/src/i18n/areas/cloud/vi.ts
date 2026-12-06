@@ -848,7 +848,7 @@ export default {
   'update.noneYet': 'Chưa có phiên bản mới hơn. Hãy kiểm tra lại sau ít phút.',
   'update.checkAgain': 'Kiểm tra lại',
   'update.now': 'Cập nhật ngay',
-  'update.fromSite': 'Hoặc tải về từ appubot.com',
+  'update.fromSite': 'Hoặc tải về từ appu.bot',
   'update.required': 'Cần cập nhật',
   'whatsNew.cardAria': 'Có gì mới: {title}',
   'whatsNew.newIn': 'Mới trong AppuBot',

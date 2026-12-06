@@ -848,7 +848,7 @@ export default {
   'update.noneYet': '新しいバージョンはまだ公開されていません。しばらくしてからもう一度確認してください。',
   'update.checkAgain': 'もう一度確認',
   'update.now': '今すぐアップデート',
-  'update.fromSite': 'またはappubot.comからダウンロード',
+  'update.fromSite': 'またはappu.botからダウンロード',
   'update.required': 'アップデートが必要です',
   'whatsNew.cardAria': '新機能：{title}',
   'whatsNew.newIn': 'AppuBotの新機能',

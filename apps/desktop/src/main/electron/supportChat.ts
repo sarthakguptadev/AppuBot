@@ -18,9 +18,10 @@ import { BrowserWindow, WebContentsView, app, ipcMain, nativeTheme, session, she
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  chatwootChatUrl, chatwootMessage, chatwootSetup, chatwootToken, isChatwootClose, isChatwootPage, isChatwootReply,
-  readChatwootMessage, type SupportUser,
+  chatwootChatUrl, chatwootMessage, chatwootSetup, chatwootToken, chatwootUserAgent, isChatwootClose, isChatwootPage,
+  isChatwootReply, readChatwootMessage, type SupportUser,
 } from '@appubot/protocol';
+import type { Logger } from '../core/util';
 import { browserMayOpen, mainWindow, showMainWindow } from './window';
 
 const PARTITION = 'persist:support-chat';
@@ -46,6 +47,7 @@ let toldUser = '';
 let user: SupportUser = {};
 let plan: string | undefined;
 let unread = 0;
+let log: Logger | undefined;
 
 const tokenFile = (): string => join(app.getPath('userData'), 'support-chat.json');
 
@@ -67,6 +69,8 @@ function supportSession(): Electron.Session {
     sessionReady = true;
     s.setPermissionRequestHandler((_wc, permission, done) => done(ALLOWED_PERMISSIONS.has(permission)));
     s.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
+    // without the app's name: Chatwoot answers a user agent with "AppuBot/…" in it as a crawler's, with an empty page
+    s.setUserAgent(chatwootUserAgent(s.getUserAgent()));
   }
   return s;
 }
@@ -133,6 +137,9 @@ function makeView(win: BrowserWindow): WebContentsView {
   });
   wc.on('will-redirect', (e, url) => { if (!isChatwootPage(url)) e.preventDefault(); });
   wc.on('did-start-loading', () => { pageReady = false; });
+  wc.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
+    if (isMainFrame) log?.warn('support chat: the page did not load', { code, description, url: url.split('?')[0] });
+  });
   // Escape in the chat collapses it, like Escape in the window
   wc.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'Escape') { e.preventDefault(); tellPage('appubot:supportToggle', { open: false }); }
@@ -186,7 +193,8 @@ function applyPanel(win: BrowserWindow, state: PanelState): void {
   if (unread) { unread = 0; tellPage('appubot:supportUnread', { count: 0 }); }
 }
 
-export function registerSupportChatIpc(): void {
+export function registerSupportChatIpc(logger: Logger): void {
+  log = logger;
   ipcMain.on('appubot:supportPanel', (e, raw: unknown) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win || win !== mainWindow() || !raw || typeof raw !== 'object') return;

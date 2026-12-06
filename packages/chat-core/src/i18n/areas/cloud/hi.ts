@@ -872,7 +872,7 @@ export default {
   'update.noneYet': 'अभी कोई नया संस्करण नहीं आया है। थोड़ी देर बाद फिर जाँचें।',
   'update.checkAgain': 'फिर से जाँचें',
   'update.now': 'अभी अपडेट करें',
-  'update.fromSite': 'या appubot.com से डाउनलोड करें',
+  'update.fromSite': 'या appu.bot से डाउनलोड करें',
   'update.required': 'अपडेट ज़रूरी है',
   'whatsNew.cardAria': 'नया क्या है: {title}',
   'whatsNew.newIn': 'AppuBot में नया',

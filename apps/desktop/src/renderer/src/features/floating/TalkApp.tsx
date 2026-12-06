@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { useShallow } from 'zustand/react/shallow';
 import { MotionConfig } from 'motion/react';
 import { sentBubble, type BotMood } from '@appubot/chat-core';
+import { botAccentVars } from '@appubot/theme';
 import { VOICE_MAX_SECONDS, type Bot } from '@appubot/protocol';
 import { ArrowUp, Check, ChevronDown, ExternalLink, MicSolid, X, type IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, Spinner, Tooltip, cn } from '../../components/ui';
@@ -300,7 +301,7 @@ export function TalkApp() {
     <MotionConfig reducedMotion="user">
       <div className="fixed inset-0 flex items-end justify-center">
         <div ref={stage} className="px-5 pb-5 pt-6" style={picking ? { paddingTop: Math.max(24, pickHeight(bots.length) + 8) } : undefined}>
-          <section data-float-hit="" aria-label={t('floating.talk.title')} className="float-card w-[360px]">
+          <section data-float-hit="" aria-label={t('floating.talk.title')} className={cn('float-card w-[360px]', bot && 'bot-accent')} style={bot ? (botAccentVars(bot.color) as CSSProperties) : undefined}>
             <header className="flex items-center gap-1 p-2.5">
               <Menu
                 key={menuKey}

@@ -1,6 +1,6 @@
 /**
  * AppuBot Cloud: the contract between the apps (desktop, phone), the Mac's `cloudAccount` service, the cloud
- * gateway and the backend (account.appubot.com),
+ * gateway and the backend (https://appu.bot/app, `ACCOUNT_URL`; the old account.appubot.com still answers),
  * §5.7, §5.8, §6.2, §6.3, §6.5, §6.6, §6.7. Three kinds of shape live here:
  *
  * - the backend's HTTP API (`/v1/...`), typed for `packages/client/src/cloudApi.ts` and the Worker's handlers;
@@ -16,9 +16,10 @@ import { AppConnectionSchema, AppToolkitSchema, CloudTeamLogins } from './entiti
 import { withoutRetired } from './freeModels';
 import { ROOM_ID_RE } from './connect';
 import { PAIR_GRANT_MAX } from './pairGrant';
+import { ACCOUNT_URL } from './hosts';
 
 /** the backend's public origin (staging: account-staging.appubot.com) */
-export const CLOUD_API_URL = 'https://account.appubot.com';
+export const CLOUD_API_URL = ACCOUNT_URL;
 /** the version prefix of every backend route */
 export const CLOUD_API_PREFIX = '/v1';
 /**
@@ -1109,7 +1110,7 @@ const ok = z.object({ ok: z.literal(true) });
 export const CloudGatewayMethods = {
   /** the view as last read (and a fresh read when `refresh`) */
   'cloudAccount.status': { params: z.object({ refresh: z.boolean().optional() }), result: CloudAccountViewSchema },
-  /** starts the browser sign-in (PKCE): opens `account.appubot.com/sign-in` and waits for the deep link */
+  /** starts the browser sign-in (PKCE): opens `appu.bot/app/sign-in` and waits for the deep link */
   'cloudAccount.signIn': { params: z.object({}), result: z.object({ url: z.string().url(), state: z.string() }) },
   /** the deep link came back (`appubot://cloud/signed-in?code&state`); main calls this itself */
   'cloudAccount.finishSignIn': { params: z.object({ code: z.string(), state: z.string() }), result: CloudAccountViewSchema },
@@ -1125,7 +1126,7 @@ export const CloudGatewayMethods = {
   'cloudAccount.renameComputer': { params: CloudComputerRenameRequestSchema.extend({ computer: z.string().min(1).max(80) }), result: CloudWorkspaceSchema },
   /** a Dodo customer-portal link (a team's: admins only) */
   'cloudAccount.portal': { params: z.object(Target), result: CloudPortalResponseSchema },
-  /** the web account page (`account.appubot.com/account`, or a team's page), opened in the browser */
+  /** the web account page (`appu.bot/app/account`, or a team's page), opened in the browser */
   'cloudAccount.accountPage': { params: z.object(Target), result: z.object({ url: z.string().url() }) },
   /** what a plan change would do (charge now, when it applies, the shape; a team's seats too) */
   'cloudAccount.previewPlanChange': { params: CloudPlanChangeRequestSchema.extend(Target), result: CloudPlanChangePreviewSchema },
