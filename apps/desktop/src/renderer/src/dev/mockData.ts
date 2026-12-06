@@ -69,6 +69,8 @@ export interface MockOptions {
   tasks: boolean;
   /** `?main=1`: Appu has a main thread (`Bot.mainThreadId`) that started three threads; `?main=upgrade`: Appu's first look after the upgrade (a fresh main thread, its old chats listed as threads) */
   mainThread?: 'on' | 'upgrade';
+  /** `?main=1&done=1`: every thread main started is done */
+  threadsDone?: boolean;
   /** `?editor=1` opens the side panel on Details (a bot's settings) for the bot on screen */
   editor: boolean;
   /** `?editor=new`: the New bot dialog open */
@@ -176,6 +178,7 @@ export function readOptions(): MockOptions {
     threadList: q.get('threadlist') === '1',
     tasks: q.get('tasks') === '1',
     mainThread: q.get('main') === '1' ? 'on' : q.get('main') === 'upgrade' ? 'upgrade' : undefined,
+    threadsDone: q.get('done') === '1',
     editor: q.get('editor') === '1',
     newBot: q.get('editor') === 'new',
     updateRequired: q.get('update') === 'required',
@@ -577,7 +580,7 @@ export function buildSeed(opts: MockOptions): Seed {
       thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
     ] : []),
     ...(opts.tasks ? taskThreads() : []),
-    ...(opts.mainThread === 'on' ? mainThreads() : opts.mainThread === 'upgrade' ? [thread({ id: MAIN_NEW, botId: IDS.appu, title: 'Appu', createdAt: ago(MIN), lastActiveAt: ago(MIN) })] : []),
+    ...(opts.mainThread === 'on' ? mainThreads(opts.threadsDone) : opts.mainThread === 'upgrade' ? [thread({ id: MAIN_NEW, botId: IDS.appu, title: 'Appu', createdAt: ago(MIN), lastActiveAt: ago(MIN) })] : []),
     thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', ...(opts.busy ? { status: 'running' as const } : {}), createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
     // the film's Pixel has its own chat, where Echo wrote to it directly
@@ -688,7 +691,7 @@ export function taskThreads(): Thread[] {
 export const MAIN_NEW = 'th_appu_main';
 
 /** `?main=1`: the threads Appu's main thread started: three laptops being researched, and Croma's offers, done */
-export function mainThreads(): Thread[] {
+export function mainThreads(allDone = false): Thread[] {
   const root = IDS.main;
   const side = (id: string, title: string, state: string, at: number, agent: string, brief: string, report?: string, said?: string): Thread => thread({
     id, botId: IDS.appu, title, providerId: agent, modelId: TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!, ...(said ? { lastMessagePreview: said } : {}),
@@ -698,7 +701,8 @@ export function mainThreads(): Thread[] {
       live: 0, total: 0, startedAt: at, ...(report ? { endedAt: at + 3 * MIN, report: { status: 'done', summary: report, at: at + 3 * MIN } } : {}),
     },
   });
-  return [
+  const ended = (t: Thread): Thread => (allDone && t.task && t.task.state !== 'done' ? { ...t, status: 'idle', task: { ...t.task, state: 'done', endedAt: t.task.startedAt + 4 * MIN } } : t);
+  return ([
     side('th_lap_mac', 'MacBook Air 15″ (M5)', 'working', ago(12 * MIN), 'claude-code', 'Price, 4K export times in DaVinci Resolve, display and battery for the MacBook Air 15″ (M5), under ₹1 lakh.', undefined, 'Searching the web for “MacBook Air M5 DaVinci Resolve 4K export”'),
     side('th_lap_zen', 'ASUS Zenbook 14 OLED', 'done', ago(12 * MIN) + 1_000, 'opencode', 'Price, 4K export times in DaVinci Resolve, display and battery for the ASUS Zenbook 14 OLED, under ₹1 lakh.', '₹94,990 at Croma; exports a 10-minute 4K timeline in about 6 minutes in Resolve, with a 2.8K OLED and around 11 hours of battery.'),
     // started before the chat showed a brief alone: its first message still carries its agent's preface
@@ -706,5 +710,5 @@ export function mainThreads(): Thread[] {
     side('th_croma', 'HDFC offers at Croma this week', 'done', ago(5 * MIN), 'claude-code', 'Croma’s bank offers on laptops this week, for HDFC cards.', '10% off with HDFC credit cards, up to ₹7,500, till Sunday; no-cost EMI for 6 months on top.'),
     // done, and archived by the person
     { ...side('th_lap_list', 'Laptop shortlist under ₹1 lakh', 'done', ago(3 * 60 * MIN), 'codex', 'A shortlist of laptops under ₹1 lakh that edit 4K video well.', 'Three fit: MacBook Air 15″ (M5), ASUS Zenbook 14 OLED and Lenovo Yoga Slim 7x.'), archivedAt: ago(2 * 60 * MIN) },
-  ];
+  ]).map(ended);
 }
