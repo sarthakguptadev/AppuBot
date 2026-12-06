@@ -263,6 +263,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot ทำต่อไม่ได้',
   'main.threads.off': 'เธรดย่อยปิดอยู่สำหรับบอตนี้',
   'main.threads.couldntStart': 'AppuBot เริ่มไม่ได้',
+  'main.threads.started': 'เริ่มแล้ว: {titles}',
+  'main.threads.mainStays': 'บทสนทนาหลักจะอยู่ตลอด: เปลี่ยนชื่อหรือลบไม่ได้',
   'main.threads.agentStopped': 'เอเจนต์หยุดแล้ว: {error}',
   'main.threads.outOfTurns': 'ใช้ครบ {count} รอบโดยไม่มีรายงาน',
   'main.threads.outOfTime': 'หมดเวลาโดยไม่มีรายงาน',

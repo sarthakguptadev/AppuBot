@@ -273,6 +273,8 @@ export default {
   'main.goals.couldntCarryOn': 'تعذّر على AppuBot المتابعة',
   'main.threads.off': 'سلاسل المحادثة الجانبية متوقفة لهذا الروبوت',
   'main.threads.couldntStart': 'تعذّر على AppuBot بدؤها',
+  'main.threads.started': 'بدأ: {titles}',
+  'main.threads.mainStays': 'المحادثة الرئيسية باقية: لا يمكن إعادة تسميتها أو حذفها',
   'main.threads.agentStopped': 'توقف الوكيل: {error}',
   'main.threads.outOfTurns': 'استخدم أدواره الـ {count} دون تقرير',
   'main.threads.outOfTime': 'نفد الوقت دون تقرير',

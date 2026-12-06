@@ -265,6 +265,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot kon niet verder',
   'main.threads.off': 'Zijthreads staan uit voor deze bot',
   'main.threads.couldntStart': 'AppuBot kon hem niet starten',
+  'main.threads.started': 'Gestart: {titles}',
+  'main.threads.mainStays': 'Het hoofdgesprek blijft: het kan niet worden hernoemd of verwijderd',
   'main.threads.agentStopped': 'De agent is gestopt: {error}',
   'main.threads.outOfTurns': 'Heeft zijn {count} beurten zonder verslag gebruikt',
   'main.threads.outOfTime': 'De tijd is om zonder verslag',

@@ -93,7 +93,9 @@ describe('resuming', () => {
     const bootId = c.bootId!;
     expect(bootId).toBeTruthy();
     const since = c.lastSeq;
-    await c.call('threads.rename', { id: thread.id, title: 'Replayed' });
+    // a chat other than the bot's main thread (which keeps its name)
+    const named = core.services.threads.create({ botId: bot.id });
+    await c.call('threads.rename', { id: named.id, title: 'Replayed' });
     const replay = await rawSession({ lastSeq: since, bootId }, (f) => f.some((x) => x.type === 'event' && x.event === 'thread.updated'));
     expect(replay[0]).toMatchObject({ type: 'hello', ok: true, bootId });
     expect(replay[0]!.gap).toBeUndefined();

@@ -1,8 +1,8 @@
 /**
- * A bot's threads, each its own agent session: a send names its thread or goes to the current one (started or sent to
- * last); a new thread starts a brand-new session that only knows the bot's memory; a thread that lost its session is
- * primed with its own turns; the thread the user leaves is asked, hidden, what to remember; a bot keeps two agents.
- * Threads older versions made ("New chat") are just threads.
+ * A bot's threads, each its own agent session: a send names its thread or goes to the bot's main thread; a new thread
+ * (an older app's New thread) starts a brand-new session that only knows the bot's memory; a thread that lost its
+ * session is primed with its own turns; the thread the user leaves is asked, hidden, what to remember; a bot keeps
+ * its main thread's agent and its latest other one. Threads older versions made ("New chat") are just threads.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -103,6 +103,11 @@ beforeAll(async () => {
     ['agent', now - DAY + 60_000, 'Moved 63 screenshots.'],
   ]);
   seedThread('thr_telegram', now - 2 * DAY, [['user', now - 2 * DAY, 'sent from telegram'], ['agent', now - 2 * DAY + 1, 'telegram reply']], { source: 'channel', channel: 'telegram:42' });
+  // the chat made after the older one is the bot's main thread here (the empty one the app made at its start goes)
+  const made = core.services.threads.mainOf(bot.id)!;
+  core.services.bots.setMain(bot.id, current.id);
+  await core.services.threads.delete(made.id);
+  bot = core.services.bots.require(bot.id);
 });
 
 afterAll(async () => {
@@ -128,7 +133,7 @@ describe('threads of a bot', () => {
     expect(since.messages.every((m) => m.threadId !== 'thr_telegram')).toBe(true);
   });
 
-  it('keeps threads.create for older phones: it returns the current thread, never a new one', async () => {
+  it('keeps threads.create for older phones: it returns the main thread, never a new one', async () => {
     const t = await owner.call('threads.create', { botId: bot.id, title: 'A new chat please' });
     expect(t.id).toBe(current.id);
     expect((await owner.call('threads.list', { botId: bot.id })).length).toBe(3);
@@ -268,7 +273,9 @@ describe('threads of a bot', () => {
 
   it('starts a new thread on a brand-new session: no resume, none of the earlier conversation, only the memory', async () => {
     const left = (await sessionOf(current.id))!;
-    await owner.call('threads.rename', { id: current.id, title: 'Desktop cleanup' });
+    // the main thread keeps its name
+    await expect(owner.call('threads.rename', { id: current.id, title: 'Desktop cleanup' })).rejects.toMatchObject({ code: 'not_allowed' });
+    await expect(owner.call('threads.delete', { id: current.id })).rejects.toMatchObject({ code: 'not_allowed' });
     const before = (await owner.call('threads.history', { id: current.id, limit: 500 })).messages.length;
     // the thread it leaves is asked, hidden, what to remember
     const asked: string[] = [];
@@ -302,7 +309,7 @@ describe('threads of a bot', () => {
     expect(runtime.prompts.filter((p) => isMemorySave(textOf(p.blocks[0]))).map((p) => p.sessionId)).toEqual([left]);
     const after = (await owner.call('threads.history', { id: current.id, limit: 500 })).messages;
     expect(after).toHaveLength(before);
-    expect((await owner.call('threads.get', { id: current.id })).thread).toMatchObject({ title: 'Desktop cleanup', status: 'idle' });
+    expect((await owner.call('threads.get', { id: current.id })).thread).toMatchObject({ title: current.title, status: 'idle' });
     expect(seen).toEqual([]);
     for (const off of offs) off();
     runtime.reply = null;
@@ -310,7 +317,7 @@ describe('threads of a bot', () => {
     // starting again before saying anything gives the same thread
     expect((await owner.call('threads.start', { botId: bot.id })).id).toBe(t.id);
     // its first turn: the session started for it, the memory (with what was just saved) and the message, nothing else
-    const r = await turn({ botId: bot.id }, 'hi, new thread');
+    const r = await turn({ botId: bot.id, threadId: t.id }, 'hi, new thread');
     expect(r.threadId).toBe(t.id);
     expect(runtime.created.length).toBe(created + 1);
     expect(r.blocks).toHaveLength(2);
@@ -320,7 +327,7 @@ describe('threads of a bot', () => {
     started = (await owner.call('threads.get', { id: t.id })).thread;
   });
 
-  it('continues an older thread when a send names it, and makes it current; the left one may only touch its memory', async () => {
+  it('continues an older thread when a send names it (older apps take it as current); turns that name none, a routine\'s too, go to the main thread; the left one may only touch its memory', async () => {
     // the thread left behind (the one just started) is asked what to remember: its tools are off but for its memory,
     // and what it tries anyway is refused without asking the user
     const tried: unknown[] = [];
@@ -342,16 +349,15 @@ describe('threads of a bot', () => {
     const convo = r.blocks.map(textOf).find((x) => x.includes('<conversation-so-far>'))!;
     expect(convo).toContain('User: Make an invoice for Acme');
     expect(convo).not.toMatch(/Tidy my Desktop|hi, new thread/);
-    // it is current now: turns that name no thread go there, a routine's too
+    // older apps take it as current; turns that name no thread go to the main thread, a routine's too
     const list = await owner.call('threads.list', { botId: bot.id });
     expect(currentChat(list, bot.id)?.id).toBe(older.id);
     expect(list.find((x) => x.id === older.id)!.lastActiveAt).toBeGreaterThan(started.lastActiveAt!);
     const r2 = await turn({ botId: bot.id }, 'and one more');
-    expect(r2.threadId).toBe(older.id);
-    expect(r2.blocks.map(textOf)).toEqual(['and one more']);
+    expect(r2.threadId).toBe(current.id);
     const routine = await owner.call('routines.create', { botId: bot.id, name: 'Morning', prompt: 'Morning summary', schedule: '0 9 * * *', enabled: false });
-    const ran = new Promise<void>((resolve) => { const off = owner.on('message.completed', (m) => { if (m.threadId === older.id) { off(); resolve(); } }); });
-    expect((await owner.call('routines.runNow', { id: routine.id })).id).toBe(older.id);
+    const ran = new Promise<void>((resolve) => { const off = owner.on('message.completed', (m) => { if (m.threadId === current.id) { off(); resolve(); } }); });
+    expect((await owner.call('routines.runNow', { id: routine.id })).id).toBe(current.id);
     await ran;
 
     await vi.waitFor(() => expect(tried).toEqual(['forbidden', true]));
@@ -363,20 +369,21 @@ describe('threads of a bot', () => {
     runtime.reply = null;
   });
 
-  it('keeps the agents of a bot\'s two latest threads and lets older idle ones go; a message there resumes it', async () => {
-    const sid = (await sessionOf(current.id))!;
+  it('keeps the agents of a bot\'s main thread and its latest other thread, and lets older idle ones go; a message there resumes it', async () => {
+    const sid = (await sessionOf(started.id))!;
     await vi.waitFor(() => expect(runtime.sessions.has(sid)).toBe(false));
-    expect(await sessionOf(current.id)).toBe(sid);
-    expect(runtime.sessions.has((await sessionOf(started.id))!)).toBe(true);
+    expect(await sessionOf(started.id)).toBe(sid);
+    expect(runtime.sessions.has((await sessionOf(current.id))!)).toBe(true);
     expect(runtime.sessions.has((await sessionOf(older.id))!)).toBe(true);
 
-    const r = await turn({ botId: bot.id, threadId: current.id }, 'remember me?');
+    const r = await turn({ botId: bot.id, threadId: started.id }, 'remember me?');
     expect(runtime.created.at(-1)!.resumeSessionId).toBe(sid);
     expect(r.blocks.map(textOf)).toEqual(['remember me?']);
-    // now the thread before last goes (once the one just left has said what to remember)
-    const startedSid = (await sessionOf(started.id))!;
-    await vi.waitFor(() => expect(runtime.sessions.has(startedSid)).toBe(false));
+    // now the other thread goes (once the one just left has said what to remember); the main thread's stays
+    const olderSid = (await sessionOf(older.id))!;
+    await vi.waitFor(() => expect(runtime.sessions.has(olderSid)).toBe(false));
     await vi.waitFor(() => expect(core.services.chat.isHiddenTurn(older.id)).toBe(false));
+    expect(runtime.sessions.has((await sessionOf(current.id))!)).toBe(true);
   });
 
   it('continues each thread on another provider with a fresh session, primed with the memory and its own turns', async () => {
@@ -391,7 +398,7 @@ describe('threads of a bot', () => {
     expect(runtime.created.at(-1)).toMatchObject({ providerId: 'codex' });
     expect(runtime.created.at(-1)!.resumeSessionId).toBeUndefined();
     expect(textOf(r.blocks[0])).toContain('<memory>');
-    expect(textOf(r.blocks[1])).toContain('User: remember me?');
+    expect(textOf(r.blocks[1])).toContain('User: and one more');
     expect(textOf(r.blocks[1])).not.toContain('Make an invoice');
     expect(textOf(r.blocks[2])).toBe('hello codex');
   });

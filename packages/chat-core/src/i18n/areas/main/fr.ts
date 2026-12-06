@@ -265,6 +265,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot n’a pas pu continuer',
   'main.threads.off': 'Les fils secondaires sont désactivés pour ce bot',
   'main.threads.couldntStart': 'AppuBot n’a pas pu le démarrer',
+  'main.threads.started': 'Lancés : {titles}',
+  'main.threads.mainStays': 'Le fil principal reste : il ne peut être ni renommé ni supprimé',
   'main.threads.agentStopped': 'L’agent s’est arrêté : {error}',
   'main.threads.outOfTurns': 'A utilisé ses {count} tours sans rapport',
   'main.threads.outOfTime': 'A manqué de temps sans rapport',

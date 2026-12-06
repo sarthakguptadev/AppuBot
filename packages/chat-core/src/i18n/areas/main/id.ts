@@ -263,6 +263,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot tidak bisa melanjutkan',
   'main.threads.off': 'Utas samping nonaktif untuk bot ini',
   'main.threads.couldntStart': 'AppuBot tidak bisa memulainya',
+  'main.threads.started': 'Dimulai: {titles}',
+  'main.threads.mainStays': 'Percakapan utama tetap ada: tidak bisa diganti nama atau dihapus',
   'main.threads.agentStopped': 'Agen berhenti: {error}',
   'main.threads.outOfTurns': 'Memakai {count} gilirannya tanpa laporan',
   'main.threads.outOfTime': 'Kehabisan waktu tanpa laporan',

@@ -263,6 +263,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot không thể tiếp tục',
   'main.threads.off': 'Luồng phụ đang tắt cho bot này',
   'main.threads.couldntStart': 'AppuBot không thể khởi động nó',
+  'main.threads.started': 'Đã bắt đầu: {titles}',
+  'main.threads.mainStays': 'Cuộc trò chuyện chính luôn ở lại: không thể đổi tên hay xoá',
   'main.threads.agentStopped': 'Tác tử đã dừng: {error}',
   'main.threads.outOfTurns': 'Đã dùng hết {count} lượt mà không có báo cáo',
   'main.threads.outOfTime': 'Hết thời gian mà không có báo cáo',

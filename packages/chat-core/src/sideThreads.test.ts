@@ -146,6 +146,38 @@ describe("an open bot's list", () => {
   });
 });
 
+describe("a bot with a main thread: its list", () => {
+  const main = chat('main');
+  const kids = [
+    side('k-work', 'main', 'working'), side('k-wait', 'main', 'waiting'), side('k-done', 'main', 'done', { task: { parentId: 'main', rootId: 'main', depth: 1, state: 'done', brief: '', startedAt: T0, endedAt: T0 + 500 } as Thread['task'] }),
+  ];
+  const deep = [side('k-work-1', 'k-work', 'working', {}, 2), side('k-work-2', 'k-work', 'done', {}, 2)];
+  // chats from before the main thread: one still running, one waiting on the person, two done with
+  const older = [chat('o-run', { status: 'running', lastActiveAt: T0 - 50 }), chat('o-ask', { status: 'waiting', lastActiveAt: T0 - 60 }), chat('o-1', { lastActiveAt: T0 + 400 }), chat('o-2', { lastActiveAt: T0 - 90 })];
+  const all = [main, ...kids, ...deep, ...older];
+  const ids = (rows: { thread: Thread }[]) => rows.map((r) => r.thread.id);
+
+  it('never lists the main thread; what is still going on top, strongest first (then newest), each with its own under it', () => {
+    const rows = listedThreads(all, 'bot_a', { main: 'main' });
+    expect(ids(rows)).not.toContain('main');
+    const top = rows.filter((r) => !r.hidden);
+    expect(ids(top)).toEqual(['o-ask', 'k-wait', 'o-run', 'k-work', 'k-work-1']);
+    expect(top.filter((r) => r.nested).map((r) => r.thread.id)).toEqual(['k-work-1']);
+  });
+
+  it('puts everything else behind Show more, latest first, and opened, in place', () => {
+    const rows = listedThreads(all, 'bot_a', { main: 'main' });
+    expect(ids(rows.filter((r) => r.hidden))).toEqual(['k-work-2', 'k-done', 'o-1', 'o-2']);
+    expect(ids(listedThreads(all, 'bot_a', { main: 'main', open: true }))).toEqual(['o-ask', 'k-wait', 'o-run', 'k-work', 'k-work-1', 'k-work-2', 'k-done', 'o-1', 'o-2']);
+  });
+
+  it('opens the bot on its main thread in the roster', () => {
+    const bot = BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0, mainThreadId: 'main' });
+    const [row] = buildRoster([bot], all, { unread: {}, waiting: new Set() });
+    expect(row!.chat?.id).toBe('main');
+  });
+});
+
 describe('roster and Home', () => {
   it("never previews a side thread's words on the bot's row, but its attention counts", () => {
     const main = chat('main', { lastMessagePreview: 'On it.' });

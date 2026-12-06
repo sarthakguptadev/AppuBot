@@ -263,6 +263,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot は続行できませんでした',
   'main.threads.off': 'このボットのサイドスレッドはオフです',
   'main.threads.couldntStart': 'AppuBot が開始できませんでした',
+  'main.threads.started': '開始: {titles}',
+  'main.threads.mainStays': 'メインスレッドは残ります。名前の変更や削除はできません',
   'main.threads.agentStopped': 'エージェントが停止しました: {error}',
   'main.threads.outOfTurns': '報告なしで {count} ターンを使い切りました',
   'main.threads.outOfTime': '報告なしで時間切れになりました',

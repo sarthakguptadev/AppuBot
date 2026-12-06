@@ -265,6 +265,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot no pudo continuar',
   'main.threads.off': 'Los hilos secundarios están desactivados para este bot',
   'main.threads.couldntStart': 'AppuBot no pudo iniciarlo',
+  'main.threads.started': 'Iniciados: {titles}',
+  'main.threads.mainStays': 'El hilo principal se queda: no se puede renombrar ni borrar',
   'main.threads.agentStopped': 'El agente se detuvo: {error}',
   'main.threads.outOfTurns': 'Usó sus {count} turnos sin informe',
   'main.threads.outOfTime': 'Se quedó sin tiempo sin informe',

@@ -56,7 +56,7 @@ export function resolveInclude(include?: BotExportInclude): Omit<BotExportInclud
   return { memory: include?.memory !== false, skills: include?.skills !== false, files: include?.files !== false, routines: include?.routines !== false, chats: include?.chats !== false };
 }
 
-interface BundleBot { name: string; emoji?: string; color: string; shape: string; job: string; instructions: string; providerId: string; modelId?: string; modeId?: string; effort: string; fast: boolean; computerUse: boolean; appsOff: string[]; pinned: boolean }
+interface BundleBot { name: string; emoji?: string; color: string; shape: string; job: string; instructions: string; providerId: string; modelId?: string; modeId?: string; effort: string; fast: boolean; computerUse: boolean; appsOff: string[]; pinned: boolean; mainThreadId?: string }
 interface BundleFile { id: string; name: string; mimeType: string; size: number; threadId?: string; createdAt: number; entry: string }
 
 export class BotBundleService {
@@ -91,7 +91,7 @@ export class BotBundleService {
       const fields: BundleBot = {
         name: bot.name, emoji: bot.emoji, color: bot.color, shape: bot.shape, job: bot.job, instructions: bot.instructions, providerId: bot.providerId,
         ...(bot.modelId ? { modelId: bot.modelId } : {}), ...(bot.modeId ? { modeId: bot.modeId } : {}), effort: bot.effort, fast: bot.fast,
-        computerUse: bot.computerUse, appsOff: bot.appsOff, pinned: bot.pinned,
+        computerUse: bot.computerUse, appsOff: bot.appsOff, pinned: bot.pinned, ...(bot.mainThreadId ? { mainThreadId: bot.mainThreadId } : {}),
       };
       await zip.bytes('bot.json', Buffer.from(JSON.stringify(fields, null, 2)));
       const character = this.ctx.s.characters?.get(bot.characterId);
@@ -366,6 +366,13 @@ export class BotBundleService {
         this.ctx.bus.emit('thread.updated', thread);
         counts.threads++;
         counts.messages += messages.length;
+      }
+      // its main thread, when the bundle has it: the one made with the bot here goes (nothing was said in it)
+      const main = typeof fields.mainThreadId === 'string' ? threadMap.get(fields.mainThreadId) : undefined;
+      if (main && this.ctx.store.threads.get(main)) {
+        const made = this.ctx.s.threads.mainOf(bot.id);
+        this.ctx.s.bots.setMain(bot.id, main);
+        if (made && made.id !== main) await this.ctx.s.threads.delete(made.id);
       }
       // routines
       for (const raw of json<unknown[]>('routines.json') ?? []) {

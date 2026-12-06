@@ -265,6 +265,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot চালিয়ে যেতে পারেনি',
   'main.threads.off': 'এই বটের জন্য সাইড থ্রেড বন্ধ আছে',
   'main.threads.couldntStart': 'AppuBot এটি শুরু করতে পারেনি',
+  'main.threads.started': 'শুরু হয়েছে: {titles}',
+  'main.threads.mainStays': 'মূল থ্রেডটি থাকবে: এর নাম বদলানো বা মোছা যায় না',
   'main.threads.agentStopped': 'এজেন্ট থেমে গেছে: {error}',
   'main.threads.outOfTurns': 'কোনো রিপোর্ট ছাড়াই এর {count}টি টার্ন শেষ হয়েছে',
   'main.threads.outOfTime': 'কোনো রিপোর্ট ছাড়াই সময় শেষ হয়েছে',

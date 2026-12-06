@@ -265,6 +265,8 @@ export default {
   'main.goals.couldntCarryOn': 'O AppuBot não conseguiu continuar',
   'main.threads.off': 'As conversas paralelas estão desativadas para este bot',
   'main.threads.couldntStart': 'O AppuBot não conseguiu iniciá-la',
+  'main.threads.started': 'Iniciadas: {titles}',
+  'main.threads.mainStays': 'A conversa principal fica: não dá para renomear nem apagar',
   'main.threads.agentStopped': 'O agente parou: {error}',
   'main.threads.outOfTurns': 'Usou seus {count} turnos sem relatório',
   'main.threads.outOfTime': 'O tempo acabou sem relatório',

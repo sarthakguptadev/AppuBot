@@ -392,7 +392,7 @@ describe('resuming', () => {
 
     // missed meanwhile: a reply going on, the chat renamed in the middle of it
     for (const w of ['two ', 'three ']) { delta(w); await sleep(40); }
-    core.services.threads.rename(thread.id, 'Missed rename');
+    core.services.threads.update(thread.id, { title: 'Missed rename' }, false);
     for (const w of ['four ', 'five']) { delta(w); await sleep(40); }
     core.ctx.bus.flush();
     const missed = core.ctx.bus.since(since)!;

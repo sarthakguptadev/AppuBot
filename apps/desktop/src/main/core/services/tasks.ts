@@ -53,6 +53,8 @@ const TASK_RESUME_MS = 10_000;
 export const WAKE_RETRY_MS = [30_000, 120_000, 600_000] as const;
 /** starts a minute in one task's tree */
 export const STARTS_PER_MINUTE = 10;
+/** a start this soon after the thread's "started" line (with nothing said since) joins it */
+export const STARTED_JOIN_MS = 5 * 60_000;
 /** how long a starter's `key` returns the thread it started */
 const START_KEY_MS = 24 * 3_600_000;
 /** how long the same title and brief from the same thread returns the thread they started (no `key`) */
@@ -267,9 +269,18 @@ export class TasksService {
     return cap > 0 ? cap + (this.tree(rootId)?.extraTokens ?? 0) : 0;
   }
 
+  /**
+   * A tree's side threads in its current run: from its first live one on (`OutboxTree.since`), which starts again
+   * once none is live. What the per-task and usage caps count: a bot's main thread heads one tree for good.
+   */
+  private runOf(rootId: string, all = this.all()): Thread[] {
+    const since = this.tree(rootId)?.since ?? 0;
+    return treeOf(all, rootId).filter((t) => isLiveTask(t) || (t.task?.startedAt ?? 0) >= since);
+  }
+
   private overBudget(rootId: string, bot: Bot): boolean {
     const cap = this.tokenCap(rootId, bot);
-    return cap > 0 && treeOf(this.all(), rootId).reduce((n, t) => n + tokensOf(t), 0) >= cap;
+    return cap > 0 && this.runOf(rootId).reduce((n, t) => n + tokensOf(t), 0) >= cap;
   }
 
   /* ------------------------------------------------------------- the state */
@@ -351,10 +362,14 @@ export class TasksService {
     if (again) return this.started(threads.require(again.threadId), caps);
     if (depth > caps.depth) throw new RpcError('depth_limit', `No side threads from here: a task goes ${caps.depth} level${caps.depth === 1 ? '' : 's'} deep at most. Do this part yourself.`, { depth: caps.depth });
     const tree = treeOf(this.all(), rootId);
-    if (tree.length >= caps.perTask) throw new RpcError('task_full', `This task has had ${caps.perTask} side threads, its most. Reuse one with message_thread, or do the rest yourself.`, { perTask: caps.perTask });
+    // nothing live under it: this start begins a new run, whose caps count from zero; a run stopped at its usage cap
+    // holds until the person lets it go on, or its hours have passed (a main thread heads one tree for good)
+    const hit = this.tree(rootId)?.budgetHit;
+    const fresh = !tree.some(isLiveTask) && !(hit && now - hit < caps.hours * 3_600_000);
+    if (!fresh && this.runOf(rootId).length >= caps.perTask) throw new RpcError('task_full', `This task has had ${caps.perTask} side threads, its most. Reuse one with message_thread, or do the rest yourself.`, { perTask: caps.perTask });
     const recent = (this.rate.get(rootId) ?? []).filter((at) => now - at < 60_000);
     if (recent.length >= STARTS_PER_MINUTE) throw new RpcError('too_fast', `Over ${STARTS_PER_MINUTE} side threads started in a minute in this task. Wait for reports before starting more.`);
-    if (this.overBudget(rootId, bot)) throw new RpcError('budget', 'This task reached its usage cap: nothing new starts until the person lets it go on.');
+    if (!fresh && this.overBudget(rootId, bot)) throw new RpcError('budget', 'This task reached its usage cap: nothing new starts until the person lets it go on.');
     const pick = this.pick(bot, parent, o);
     const mode = this.modeFor(parent, pick.agent, o.mode);
     // never more than what started it: its tools narrowed further, never widened
@@ -383,14 +398,39 @@ export class TasksService {
     this.outbox.update((x) => {
       x.starts.push({ key, parentId: parent.id, threadId: created.id, at: now });
       // a tree's run starts with its first live side thread: its time cap counts from then
-      if (!tree.some(isLiveTask) || !x.trees[rootId]) x.trees[rootId] = { ...x.trees[rootId], since: now, timeHit: undefined };
+      if (fresh || !x.trees[rootId]) x.trees[rootId] = { since: now };
     });
     this.save();
+    this.postStarted(parent.id, created.id);
     this.rate.set(rootId, [...recent, now]);
     this.recount(rootId);
     this.ctx.log.info(`side thread ${created.id} of ${parent.id} (depth ${depth}, ${task.state}) on ${pick.agent}${pick.model ? ` ${pick.model}` : ''}`);
     if (room) this.launch(created.id);
     return this.started(threads.require(created.id), caps);
+  }
+
+  /**
+   * The line in the thread that started it saying so (a system part's `started`): the threads one turn starts share
+   * one line, so a start while the newest message is such a line from the last few minutes joins it. Its text names
+   * them for apps that don't read `started`.
+   */
+  private postStarted(parentId: string, childId: string): void {
+    const threads = this.ctx.s.threads;
+    const last = threads.messages(parentId, { limit: 1 }).at(-1);
+    const part = last?.via === 'system' && last.parts.length === 1 && last.parts[0]!.type === 'system' ? last.parts[0] : undefined;
+    const ids = part?.started && Date.now() - last!.createdAt < STARTED_JOIN_MS ? [...part.started.threadIds, childId] : [childId];
+    const text = t('main.threads.started', { titles: ids.map((id) => threads.get(id)?.title ?? '').filter(Boolean).join(', ') });
+    const next: Part = { type: 'system', level: 'info', text, started: { threadIds: ids } };
+    if (ids.length > 1) {
+      last!.parts[0] = next;
+      last!.updatedAt = Date.now();
+      threads.touchMessage(parentId);
+      this.ctx.bus.emit('message.part', { threadId: parentId, messageId: last!.id, partIndex: 0, part: structuredClone(next) });
+    } else {
+      const at = Math.max(Date.now(), (last?.createdAt ?? 0) + 1);
+      threads.addMessage({ id: newId('msg'), threadId: parentId, role: 'agent', parts: [next], status: 'complete', via: 'system', createdAt: at, updatedAt: at });
+    }
+    threads.flush(parentId);
   }
 
   private started(th: Thread, caps: TaskCaps): MethodResult<'agent.threads.start'> {
@@ -399,7 +439,7 @@ export class TasksService {
     const running = all.filter((t) => t.task?.rootId === task.rootId && isRunning(t)).length;
     return {
       threadId: th.id, state: taskState(th) ?? 'working', agent: th.providerId, ...(th.modelId ? { model: th.modelId } : {}), ...(th.effortId ? { effort: th.effortId } : {}),
-      depth: task.depth, slotsLeft: Math.max(0, caps.atOnce - running), threadsLeft: Math.max(0, caps.perTask - treeOf(all, task.rootId).length),
+      depth: task.depth, slotsLeft: Math.max(0, caps.atOnce - running), threadsLeft: Math.max(0, caps.perTask - this.runOf(task.rootId, all).length),
     };
   }
 

@@ -269,6 +269,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot nie mógł kontynuować',
   'main.threads.off': 'Wątki poboczne są wyłączone dla tego bota',
   'main.threads.couldntStart': 'AppuBot nie mógł go uruchomić',
+  'main.threads.started': 'Uruchomione: {titles}',
+  'main.threads.mainStays': 'Główny wątek zostaje: nie można zmienić jego nazwy ani go usunąć',
   'main.threads.agentStopped': 'Agent się zatrzymał: {error}',
   'main.threads.outOfTurns': 'Wykorzystał swoje {count} tur bez raportu',
   'main.threads.outOfTime': 'Skończył mu się czas bez raportu',

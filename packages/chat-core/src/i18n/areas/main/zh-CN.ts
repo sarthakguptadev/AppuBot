@@ -263,6 +263,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot 无法继续',
   'main.threads.off': '此机器人的侧线程已关闭',
   'main.threads.couldntStart': 'AppuBot 无法启动它',
+  'main.threads.started': '已开始：{titles}',
+  'main.threads.mainStays': '主对话会一直保留：不能重命名或删除',
   'main.threads.agentStopped': '代理已停止：{error}',
   'main.threads.outOfTurns': '用完了 {count} 轮仍未汇报',
   'main.threads.outOfTime': '时间用完仍未汇报',

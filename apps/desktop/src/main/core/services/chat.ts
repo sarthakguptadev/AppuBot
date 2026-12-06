@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CitationStream, FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -97,6 +97,8 @@ export function backupCarryNote(from: string, done: string): string {
 
 interface ThreadRun {
   threadId: string;
+  /** the thread's next session starts fresh (a main thread's context near full, or the last turn found it too long) */
+  fresh?: boolean;
   /** tool calls the floor refused this turn (by id): each is told once, and never stops the turn twice */
   floorRefused?: Set<string>;
   sessionId?: string;
@@ -165,8 +167,10 @@ export interface TurnUsage { inputTokens: number; outputTokens: number }
 export interface TurnCompleted { threadId: string; message: Message; via: Via; status: 'complete' | 'cancelled' | 'error'; usage?: TurnUsage }
 
 const CONFIG_OPS = new Set(['modes', 'models', 'efforts', 'fast', 'commands', 'mode_changed', 'title']);
-/** A bot's threads (Telegram chats aside) whose agents stay up: its current one and the one before; older ones are let go when idle. */
+/** A bot's threads (Telegram chats aside) whose agents stay up: its main thread and the latest other; older ones are let go when idle. */
 export const LIVE_THREADS_PER_BOT = 2;
+/** how full a main thread's agent context gets before its next session starts fresh (primed with its recent turns) */
+export const MAIN_CONTEXT_ROLLOVER = 0.85;
 /** How long a reaction waits before the bot hears of it (`answerReaction`). */
 const REACTION_WAIT_MS = 3000;
 /** how soon after a turn ends a reaction made during it is answered (the turn's own bookkeeping settles first) */
@@ -407,7 +411,8 @@ export class ChatService {
     if (thread.source !== 'channel' && thread.source !== 'group' && !thread.task) this.makeCurrent(thread, now);
     const userMsg: Message = { id: newId('msg'), threadId: thread.id, role: 'user', parts, status: 'complete', via, ...(opts.from ? { from: opts.from } : {}), ...(opts.routine && via === 'routine' ? { routine: opts.routine } : {}), ...(p.clientId ? { clientId: p.clientId } : {}), createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(userMsg);
-    if (isDefaultTitle(thread.title) && text.trim()) this.ctx.s.threads.rename(thread.id, autoTitle(text));
+    // a bot's main thread keeps its name (the bot's)
+    if (isDefaultTitle(thread.title) && text.trim() && !this.ctx.s.threads.isMain(thread.id)) this.ctx.s.threads.rename(thread.id, autoTitle(text));
 
     // an AppuBot Cloud computer the backend paused (payment on hold, plan ended): the message is kept, and answered
     // with the reason instead of a turn (the agent never starts)
@@ -554,6 +559,12 @@ export class ChatService {
   startThread(botId: string, source: 'desktop' | 'mobile' = 'desktop'): Thread {
     const bot = this.ctx.s.bots.require(botId);
     const threads = this.ctx.s.threads;
+    // its main thread nobody has written in yet: the bot opens that one
+    const main = threads.mainOf(bot.id);
+    if (main && threads.isUntouched(main.id) && !this.runs.get(main.id)?.queue.length) {
+      this.openThread(main, bot);
+      return threads.require(main.id);
+    }
     const prev = currentChat(threads.conversationThreads(bot.id), bot.id);
     const prevRun = prev && this.runs.get(prev.id);
     if (prev && threads.isUntouched(prev.id) && !prevRun?.queue.length) {
@@ -749,7 +760,8 @@ export class ChatService {
     // a live side thread keeps its agent until it ends (`TasksService` closes it then)
     const live = this.ctx.s.threads.conversationThreads(botId)
       .filter((t) => { const r = this.runs.get(t.id); return !isLiveTask(t) && !!(r?.sessionId || r?.opening); })
-      .sort((a, b) => threadActiveAt(b) - threadActiveAt(a) || b.createdAt - a.createdAt);
+      // its main thread's first, kept up whatever was active last
+      .sort((a, b) => Number(this.ctx.s.threads.isMain(b.id)) - Number(this.ctx.s.threads.isMain(a.id)) || threadActiveAt(b) - threadActiveAt(a) || b.createdAt - a.createdAt);
     for (const t of live.slice(LIVE_THREADS_PER_BOT)) {
       const run = this.runs.get(t.id)!;
       if (run.inflight || run.queue.length || run.opening || run.leaving || !run.sessionId) continue;
@@ -802,6 +814,10 @@ export class ChatService {
     run.inflight = true;
     run.cancelled = false;
     run.job = job;
+    {
+      const th = this.ctx.s.threads.get(run.threadId);
+      if (th?.context && th.context.used >= th.context.size * MAIN_CONTEXT_ROLLOVER && this.ctx.s.threads.isMain(th.id)) run.fresh = true;
+    }
     run.idxMap = new Map();
     run.earlier = undefined;
     // a new turn starts its notes afresh, and may open as the last one did ("On it")
@@ -1138,6 +1154,8 @@ export class ChatService {
   private finish(run: ThreadRun, status: 'complete' | 'cancelled' | 'error', stopReason?: string, error?: string): void {
     const msg = run.agentMsg;
     if (!msg) return;
+    // the chat's context overflowed: its next turn (a try again) starts a fresh session, primed with its recent turns
+    if (status === 'error' && failureKind(error) === 'context') run.fresh = true;
     this.flushTerminals(run);
     this.dropOpeningNote(run);
     // what the bot offered as the person's next step, with the last words of a reply it finished
@@ -1261,11 +1279,15 @@ export class ChatService {
     // session starts, so a change restarts it, resuming the conversation
     const pickStart = this.pickStart(thread);
     const startKey = JSON.stringify(pickStart.settings);
+    // a bot's main thread never ends, its agent's context does: near full, its next session starts fresh, primed with
+    // its recent turns and the bot's memory (the chat keeps every message)
+    const full = !!run.fresh;
+    run.fresh = false;
     if (run.sessionId) {
       const sid = run.sessionId;
       const info = rt.getSession(sid);
       const alive = !!info && info.state !== 'closed' && info.state !== 'error';
-      if (alive && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
+      if (alive && !full && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1316,7 +1338,8 @@ export class ChatService {
       ...(Object.keys(pickStart.settings).length ? { sessionSettings: pickStart.settings } : {}),
     };
     let info: SessionInfo | undefined;
-    const resumeId = thread.acpSessionId;
+    const resumeId = full ? undefined : thread.acpSessionId;
+    if (full) this.ctx.log.info(`thread ${thread.id}: the main thread's context is full; starting a fresh session`);
     try {
       // the agent says itself whether it can load a session (and starts a new one when it can't): the providers list
       // only knows that once some session has run, so it isn't asked here
@@ -1374,6 +1397,7 @@ export class ChatService {
     for (const op of early) if (CONFIG_OPS.has(op.op) && op.op !== 'title') this.onTurnOp(info.id, op);
     if (now) info = await this.catchUp(info, thread, now);
     this.ctx.s.threads.update(thread.id, {
+      ...(full ? { context: undefined } : {}),
       acpSessionId: info.id,
       modes: info.modes,
       models: info.models,
@@ -1631,8 +1655,8 @@ export class ChatService {
         return;
       case 'title': {
         const title = stripCitations(op.title).trim();
-        // a side thread keeps the title it was started with: its cards and lists name it by that
-        if (title && !thread.memoryTurns && !thread.task) threads.update(threadId, { title: title.slice(0, 120) }, false);
+        // a side thread keeps the title it was started with: its cards and lists name it by that; a main thread its bot's
+        if (title && !thread.memoryTurns && !thread.task && !threads.isMain(threadId)) threads.update(threadId, { title: title.slice(0, 120) }, false);
         return;
       }
       case 'usage':

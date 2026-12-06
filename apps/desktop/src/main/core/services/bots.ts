@@ -429,7 +429,17 @@ export class BotsService {
     this.scaffold(bot, true);
     this.ctx.store.bots.update((l) => [...l, bot]);
     this.ctx.bus.emit('bot.updated', bot);
-    return bot;
+    // its main thread, where the person talks to it
+    this.ctx.s.threads.mainFor(bot.id);
+    return this.require(bot.id);
+  }
+
+  /** Names the bot's main thread (`ThreadsService.mainFor`). */
+  setMain(id: string, threadId: string): Bot {
+    const next: Bot = { ...this.require(id), mainThreadId: threadId };
+    this.ctx.store.bots.update((l) => l.map((b) => (b.id === id ? next : b)));
+    this.ctx.bus.emit('bot.updated', next);
+    return next;
   }
 
   /**
@@ -484,12 +494,15 @@ export class BotsService {
     // generated files follow the profile; a CLAUDE.md/AGENTS.md the user made their own stays theirs
     this.scaffold(next, false);
     this.ctx.bus.emit('bot.updated', next);
+    // its main thread goes by its name
+    const main = next.name !== prev.name ? this.ctx.s.threads.mainOf(id) : undefined;
+    if (main) this.ctx.s.threads.update(main.id, { title: next.name }, false);
     // its agent settings apply to its threads: another provider continues each on a fresh, primed session; another
     // model, effort, fast mode or mode switches its current thread's (new threads start with the bot's own)
     if (next.providerId !== prev.providerId) {
       void this.ctx.s.chat.switchProvider(next).catch((e) => this.ctx.log.warn(`switching ${next.name} to ${next.providerId} failed`, String(e)));
     } else {
-      const chat = currentChat(this.ctx.s.threads.list({ limit: 10_000 }), id);
+      const chat = this.ctx.s.threads.mainOf(id) ?? currentChat(this.ctx.s.threads.list({ limit: 10_000 }), id);
       // a chat on a backup model goes back to the bot's new model once that can answer
       if (chat?.fallback && next.modelId !== prev.modelId) this.ctx.s.threads.update(chat.id, { fallback: { ...chat.fallback, modelId: next.modelId } }, false);
       else if (chat && next.modelId && next.modelId !== prev.modelId && next.modelId !== chat.modelId) {
@@ -513,7 +526,7 @@ export class BotsService {
 
   async delete(id: string, deleteWorkspace: boolean): Promise<{ ok: true }> {
     const bot = this.require(id);
-    for (const t of this.ctx.s.threads.list().filter((t) => t.botId === id)) await this.ctx.s.threads.delete(t.id).catch(() => undefined);
+    for (const t of this.ctx.s.threads.list({ limit: 100_000 }).filter((t) => t.botId === id)) await this.ctx.s.threads.delete(t.id, { withBot: true }).catch(() => undefined);
     for (const r of this.ctx.s.routines.list().filter((r) => r.botId === id)) this.ctx.s.routines.delete(r.id);
     this.ctx.store.bots.update((l) => l.filter((b) => b.id !== id));
     this.ctx.s.memory?.forget(id);

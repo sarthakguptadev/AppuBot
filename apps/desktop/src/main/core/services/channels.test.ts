@@ -417,24 +417,21 @@ describe('telegram commands', () => {
     expect(core.services.bots.require(bot.id).effort).toBe('high');
   });
 
-  it('goes back to an earlier chat', async () => {
-    const first = current();
-    core.services.threads.rename(first.id, 'Taxes');
-    core.services.chat.send({ threadId: first.id, text: 'hi' });
-    const fresh = core.services.chat.startThread(bot.id);
-    expect(current().id).toBe(fresh.id);
-    await say('/chats');
-    await tap(sent.at(-1)!.buttons!.find((b) => b.startsWith('Taxes'))!);
-    expect(current().id).toBe(first.id);
+  it('talks in the bot\'s main thread: no /new, /chats or /rename, which go to the agent like other words', async () => {
+    const spy = vi.spyOn(core.services.chat, 'send');
+    try {
+      for (const cmd of ['/new', '/chats', '/rename Taxes']) await say(cmd);
+      expect(spy.mock.calls.map((c) => [c[0].threadId, c[0].text])).toEqual([[current().id, '/new'], [current().id, '/chats'], [current().id, '/rename Taxes']]);
+    } finally { spy.mockRestore(); }
+    expect(current().title).toBe(core.services.bots.require(bot.id).name);
+    await say('/help');
+    expect(replies.at(-1)).not.toMatch(/\/new|\/chats|\/rename/);
   });
 
-  it('says where things stand, and renames the chat', async () => {
-    await say('/rename   Year <end>');
-    expect(current().title).toBe('Year <end>');
-    expect(replies.at(-1)).toBe('✏️ Renamed this chat to <b>Year &lt;end&gt;</b>.');
+  it('says where things stand', async () => {
     await say('/status');
     expect(replies.at(-1)).toContain('<b>🤖 Ledger');
-    expect(replies.at(-1)).toContain('💬 Chat: <b>Year &lt;end&gt;</b>');
+    expect(replies.at(-1)).toContain(`💬 Chat: <b>${core.services.bots.require(bot.id).name}</b>`);
     // its agent is up again since the chat was sent to: the fake agent's own names
     expect(replies.at(-1)).toContain(`🎛 Model: <b>${modelName(current())}</b>\n💭 Effort: <b>High</b>`);
     await say('/help');

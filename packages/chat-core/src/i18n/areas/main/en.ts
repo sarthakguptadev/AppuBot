@@ -266,6 +266,8 @@ export const en = {
   'main.goals.couldntCarryOn': 'AppuBot couldn’t carry on',
   'main.threads.off': 'Side threads are off for this bot',
   'main.threads.couldntStart': 'AppuBot couldn’t start it',
+  'main.threads.started': 'Started: {titles}',
+  'main.threads.mainStays': 'The main thread stays: it can’t be renamed or deleted',
   'main.threads.agentStopped': 'The agent stopped: {error}',
   'main.threads.outOfTurns': 'Used its {count} turns without a report',
   'main.threads.outOfTime': 'Ran out of time without a report',

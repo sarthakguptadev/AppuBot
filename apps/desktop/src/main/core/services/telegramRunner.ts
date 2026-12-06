@@ -13,7 +13,7 @@ import type { StoredChannel, TelegramProfileSync } from '../store';
 import { errMsg, RpcError } from '../util';
 import { machineParams, t } from '../i18n';
 import type { TurnCompleted } from './chat';
-import { agentMenu, agentName, chatsMenu, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
+import { agentMenu, agentName, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
 import type { ChannelsService } from './channels';
 import { GETME_RETRY_MS, PHOTO_PX, TIMEOUT_TEXT, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
 
@@ -324,10 +324,8 @@ export class TelegramRunner {
     if (stopped) { await cx.reply(`⚠️ ${stopped.message}`); return true; }
     const choices = (t: Thread) => s.providers.choices(t.providerId).catch(() => ({ models: [], efforts: [], modes: [] }));
     switch (cmd) {
-      case 'new': s.chat.startThread(bot.id); await say(`✨ ${t('telegram.reply.newChat')}`); break;
       case 'stop': this.stopTyping(chatId); await s.chat.cancel(this.threadFor()); await say(`⏹ <b>${t('telegram.reply.stopped')}</b>`); break;
       case 'status': await say(statusText(bot, this.thread(), s.providers.list())); break;
-      case 'chats': await this.sendMenu(chatId, chatsMenu(this.thread(), s.threads.conversationThreads(bot.id))); break;
       case 'model': {
         // a chat whose agent hasn't started yet: the lists that agent gave before
         const th = this.thread();
@@ -364,12 +362,6 @@ export class TelegramRunner {
         break;
       }
       case 'routines': await this.sendMenu(chatId, routinesMenu(bot, s.routines.list())); break;
-      case 'rename': {
-        if (!arg) { await say(t('telegram.reply.renameHow', { example: `<code>/rename ${esc(t('telegram.reply.renameExample'))}</code>` })); break; }
-        const th = s.threads.rename(this.threadFor(), arg);
-        await say(`✏️ ${t('telegram.reply.renamed', { title: `<b>${esc(th.title)}</b>` })}`);
-        break;
-      }
     }
     return true;
   }

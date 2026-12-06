@@ -1,14 +1,16 @@
 /**
  * Threads: CRUD, message storage, auto titles, status transitions. A bot has many threads, each its own agent
- * session (ChatService); its current one (`chatFor`: started or sent to last) takes turns that name no thread, and
- * `history` still reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
+ * session (ChatService); its main thread (`Bot.mainThreadId`, `chatFor`) is where the person talks to it and takes
+ * turns that name no thread; the others are threads it started and chats from before it had one. `history` still
+ * reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, currentChat, messagePreview, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
+import { ThreadSchema, messagePreview, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx } from '../context';
-import { notFound } from '../util';
+import { RpcError, notFound } from '../util';
+import { t } from '../i18n';
 
 /** The title a thread gets until its first message names it (older versions called it "New chat"). */
 export const DEFAULT_TITLE = NEW_THREAD_TITLE;
@@ -44,9 +46,35 @@ export class ThreadsService {
       .slice(0, o.limit ?? 100);
   }
 
-  /** The bot's current thread (started or sent to last, Telegram chats aside), created on first use. */
+  /** The bot's main thread, made the first time it's needed: where turns that name no thread go. */
   chatFor(botId: string): Thread {
-    return currentChat(this.store.list(), botId) ?? this.create({ botId });
+    return this.mainFor(botId);
+  }
+
+  /** The bot's main thread (`Bot.mainThreadId`), when it has one here. */
+  mainOf(botId: string): Thread | undefined {
+    const id = this.ctx.s.bots.get(botId)?.mainThreadId;
+    return id ? this.store.get(id) : undefined;
+  }
+
+  /**
+   * The bot's main thread, made when it has none: a new bot, a bot from before main threads (its chats stay as they
+   * are, listed as its threads), or one whose main thread is gone. It starts empty, with the bot's memory.
+   */
+  mainFor(botId: string): Thread {
+    const had = this.mainOf(botId);
+    if (had) return had;
+    const bot = this.ctx.s.bots.require(botId);
+    const main = this.create({ botId, title: bot.name });
+    this.ctx.s.bots.setMain(botId, main.id);
+    this.ctx.log.info(`bot ${bot.name}: main thread ${main.id}`);
+    return main;
+  }
+
+  /** Whether `id` is its bot's main thread (never renamed or deleted on its own). */
+  isMain(id: string): boolean {
+    const th = this.store.get(id);
+    return !!th && this.ctx.s.bots.get(th.botId)?.mainThreadId === id;
   }
 
   /** All of a bot's threads but Telegram chats. */
@@ -172,10 +200,15 @@ export class ThreadsService {
   }
 
   /** A rename isn't activity: the thread keeps its place in the lists. */
-  rename(id: string, title: string): Thread { return this.update(id, { title: title.replace(/\s+/g, ' ').trim().slice(0, 120) || DEFAULT_TITLE }, false); }
+  rename(id: string, title: string): Thread {
+    if (this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
+    return this.update(id, { title: title.replace(/\s+/g, ' ').trim().slice(0, 120) || DEFAULT_TITLE }, false);
+  }
 
-  async delete(id: string): Promise<{ ok: true }> {
+  /** `withBot`: its bot is being deleted, main thread and all. */
+  async delete(id: string, o: { withBot?: boolean } = {}): Promise<{ ok: true }> {
     this.require(id);
+    if (!o.withBot && this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
     // the side threads it started go with it (`TasksService`)
     await this.ctx.s.tasks?.beforeDelete(id);
     await this.ctx.s.chat.closeThread(id);

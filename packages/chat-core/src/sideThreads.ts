@@ -88,8 +88,9 @@ export interface ListedThread<T> {
 export function listedThreads<T extends Thread>(
   all: readonly T[],
   botId: string,
-  o: { shown?: number; landing?: ReadonlySet<string>; open?: boolean } = {},
+  o: { shown?: number; landing?: ReadonlySet<string>; open?: boolean; main?: string } = {},
 ): ListedThread<T>[] {
+  if (o.main) return mainsThreads(all, botId, o.main, o);
   const landing = o.landing ?? new Set<string>();
   const shown = o.shown ?? 5;
   const byId = new Map(all.map((t) => [t.id, t]));
@@ -113,6 +114,36 @@ export function listedThreads<T extends Thread>(
   });
   // a side thread whose chat isn't listed (gone, or another bot's): at the end, behind Show more
   for (const t of mine) if (t.task && !out.some((r) => r.thread.id === t.id)) out.push({ thread: t, nested: false, hidden: !live(t) });
+  return o.open ? out : [...out.filter((r) => !r.hidden), ...out.filter((r) => r.hidden)];
+}
+
+/**
+ * A bot with a main thread (`Bot.mainThreadId`): its threads, never the main thread itself. The threads main started
+ * and any other chat of the bot (one from before main, a channel's, one an older app made) are rows of their own, each
+ * followed one step in by its side threads that aren't done. Still going on top (a side thread that isn't done, a chat
+ * running or waiting on someone), strongest state first, then newest; behind "Show N more" everything else, latest
+ * first, with its finished side threads under it once opened.
+ */
+function mainsThreads<T extends Thread>(all: readonly T[], botId: string, main: string, o: { landing?: ReadonlySet<string>; open?: boolean }): ListedThread<T>[] {
+  const landing = o.landing ?? new Set<string>();
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const mine = botThreads(all, botId).filter((t) => t.id !== main);
+  const top = (t: T): boolean => !t.task || t.task.parentId === main || !byId.has(t.task.parentId) || byId.get(t.task.parentId)!.botId !== botId;
+  const rows = mine.filter(top);
+  const state = (t: T): TaskState | undefined => (landing.has(t.id) ? 'working' : t.task ? taskState(t) : t.status === 'waiting' ? 'waiting' : t.status === 'running' ? 'working' : undefined);
+  const live = (t: T): boolean => landing.has(t.id) || (t.task ? isOpenTask(t) : t.status === 'waiting' || t.status === 'running');
+  const when = (t: T): number => t.task?.endedAt ?? (t.lastActiveAt || t.updatedAt || t.createdAt);
+  const on = rows.filter(live).sort((a, b) => rank(state(a) ?? 'working') - rank(state(b) ?? 'working') || b.createdAt - a.createdAt || (a.id < b.id ? 1 : -1));
+  const off = rows.filter((t) => !live(t)).sort((a, b) => when(b) - when(a));
+  const out: ListedThread<T>[] = [];
+  for (const [list, hidden] of [[on, false], [off, true]] as const) {
+    for (const r of list) {
+      out.push({ thread: r, nested: false, hidden });
+      const own = mine.filter((k) => k.task?.parentId === r.id);
+      for (const k of own.filter((x) => isOpenTask(x) || landing.has(x.id))) out.push({ thread: k, nested: true, hidden });
+      for (const k of own.filter((x) => !isOpenTask(x) && !landing.has(x.id))) out.push({ thread: k, nested: true, hidden: true });
+    }
+  }
   return o.open ? out : [...out.filter((r) => !r.hidden), ...out.filter((r) => r.hidden)];
 }
 
@@ -147,6 +178,18 @@ export function renderThreadsGuide(o: { depthLeft: number; atOnce: number; perTa
     '- Side threads are your only way to run work in parallel: never use a subagent, background agent or task tool of your own. Only side threads show to the person, who can watch, steer and stop them. When the person asks for side threads, or for parts done in parallel, start them with start_thread.',
     '- Approvals and questions in a side thread go to the person, never to you. Tell the person what you are doing in a line, and give them the result when everything is in.',
   ];
+  lines.push(
+    '',
+    '## Your main thread',
+    'The person talks to you in your main thread: one chat that stays, named after you. There you lead, like a lead with a team: you take each ask, hand the work to threads, follow them, and bring the person the result. In a side thread, work on its brief instead; in any other chat the person opens, answer them there.',
+    '- Answer quick questions and one-step asks yourself, right there.',
+    '- Anything bigger (research, several steps, parts that can run in parallel, anything that takes more than a few minutes) goes to threads: one per independent part, each with a brief that stands on its own: the goal, what done looks like, where to save results, anything it must not do. Say in a line what you started, then end your turn.',
+    '- Follow them: when a report or a question comes, answer it, steer with message_thread, stop what is no longer needed, start what is missing.',
+    '- When the work is in, merge it and give the person the answer, result first and short. Never relay status noise: no "still working", no step-by-step updates, no repeating what a report card already shows.',
+    '- The person can open any thread and talk to it directly; you hear from it again when it reports.',
+    '- Chats the person had with you before the main thread are kept: read_bot_history reads them when the person refers to one.',
+    '- A routine\'s run comes to you as a message: do it (with threads when it is big), and when nothing needs the person, say so in a few words.',
+  );
   if (o.side) {
     lines.push(
       '',

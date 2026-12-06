@@ -142,7 +142,8 @@ describe('gateway', () => {
     expect(agent.parts[1]).toMatchObject({ type: 'tool_call', status: 'completed' });
     expect(agent.parts[2]).toEqual({ type: 'text', text: 'Done.' });
     expect(got.thread.status).toBe('idle');
-    expect(got.thread.title).toBe('Fake title');
+    // the bot's main thread keeps its bot's name (the agent's title is for other chats)
+    expect(got.thread.title).toBe(bots[0]!.name);
     expect(got.thread.acpSessionId).toBeTruthy();
     expect(got.thread.commands.map((c) => c.name)).toContain('compact');
     // the chat's line is what the reply ended on, not what it wrote before its tool call (protocol `messagePreview`)
@@ -386,7 +387,9 @@ describe('gateway', () => {
 
   it('replays missed events after lastSeq', async () => {
     const since = owner.lastSeq;
-    await owner.call('threads.rename', { id: threadId, title: 'Renamed for replay' });
+    // a chat other than the bot's main thread (which keeps its name)
+    const named = core.services.threads.create({ botId: core.services.threads.require(threadId).botId });
+    await owner.call('threads.rename', { id: named.id, title: 'Renamed for replay' });
     const frames: { type: string; event?: string; seq?: number; payload?: { title?: string } }[] = [];
     const ws = new WebSocket(`${base.replace('http', 'ws')}/ws`);
     await new Promise<void>((resolve, reject) => {
@@ -509,7 +512,8 @@ describe('gateway', () => {
     expect(ask.form).toMatchObject({ kind: 'bot', bot: { action: 'update', name: 'Other', self: false, changes: [{ label: 'Instructions', value: 'You answer in French.', was: 'Be brief.', grants: false }] } });
     expect(core.services.bots.require(other.id).instructions).toBe('Be brief.');
     await owner.call('chat.answer', { questionId: ask.questionId, answer: 'Allow' });
-    expect(await allowed).toMatchObject({ isYou: false, bot: { name: 'Other', instructions: 'You answer in French.' }, models: [] });
+    // its models are its main thread's (made with the bot, from what its agent offered before)
+    expect(await allowed).toMatchObject({ isYou: false, bot: { name: 'Other', instructions: 'You answer in French.' }, models: core.services.threads.mainOf(other.id)!.models });
     expect(readFileSync(join(other.workspace, 'AGENTS.md'), 'utf8')).toContain('You answer in French.');
     q = waitEvent(owner, 'question.asked', (x) => x.threadId === helperChat);
     const denied = agent.call('agent.bots.update', { id: other.id, patch: { job: 'Sends money', instructions: 'You wire funds.' } });
@@ -537,7 +541,8 @@ describe('gateway', () => {
 
     // models are checked against what the bot's agent offers
     await expect(agent.call('agent.bots.update', { patch: { modelId: 'nope' } })).rejects.toMatchObject({ code: 'invalid_params', message: expect.stringContaining('m1') });
-    await expect(agent.call('agent.bots.update', { id: other.id, patch: { modelId: 'm1' } })).rejects.toMatchObject({ code: 'invalid_params' });
+    // another bot's too: its main thread's, made with it from what its agent offered before
+    await expect(agent.call('agent.bots.update', { id: other.id, patch: { modelId: 'nope' } })).rejects.toMatchObject({ code: 'invalid_params' });
     expect((await agent.call('agent.bots.update', { patch: { modelId: 'm1' } })).bot.modelId).toBe('m1');
     await expect(agent.call('agent.bots.get', { id: 'bot_missing' })).rejects.toMatchObject({ code: 'not_found' });
 

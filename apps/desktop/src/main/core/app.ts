@@ -196,6 +196,8 @@ export function createCore(deps: CoreDeps): Core {
       // threads that were mid-turn when the app quit (a side thread's own state, `Thread.task`, is kept: TasksService
       // carries it on once it is up)
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
+      // every bot has its main thread (bots from before main threads get theirs now; their chats stay as they are)
+      for (const b of s.bots.list()) s.threads.mainFor(b.id);
       const retitled = s.threads.resetMemoryTitles();
       if (retitled) log.info(`threads: ${retitled} title(s) taken from memory turns reset`);
       // before anything that can fail: it also undoes lid mode a crashed run left on

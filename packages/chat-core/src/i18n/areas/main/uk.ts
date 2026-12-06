@@ -269,6 +269,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot не зміг продовжити',
   'main.threads.off': 'Побічні треди для цього бота вимкнено',
   'main.threads.couldntStart': 'AppuBot не зміг його запустити',
+  'main.threads.started': 'Запущено: {titles}',
+  'main.threads.mainStays': 'Головна розмова лишається: її не можна перейменувати чи видалити',
   'main.threads.agentStopped': 'Агент зупинився: {error}',
   'main.threads.outOfTurns': 'Використав свої {count} ходів без звіту',
   'main.threads.outOfTime': 'Час вийшов без звіту',

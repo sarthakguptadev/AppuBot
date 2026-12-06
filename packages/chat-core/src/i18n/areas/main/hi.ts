@@ -265,6 +265,8 @@ export default {
   'main.goals.couldntCarryOn': 'AppuBot आगे नहीं बढ़ पाया',
   'main.threads.off': 'इस बॉट के लिए साइड थ्रेड बंद हैं',
   'main.threads.couldntStart': 'AppuBot इसे शुरू नहीं कर पाया',
+  'main.threads.started': 'शुरू किए: {titles}',
+  'main.threads.mainStays': 'मुख्य थ्रेड बना रहता है: इसका नाम बदला या इसे हटाया नहीं जा सकता',
   'main.threads.agentStopped': 'एजेंट रुक गया: {error}',
   'main.threads.outOfTurns': 'बिना रिपोर्ट के इसके {count} टर्न खत्म हो गए',
   'main.threads.outOfTime': 'बिना रिपोर्ट के समय खत्म हो गया',
