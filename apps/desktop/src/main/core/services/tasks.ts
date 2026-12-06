@@ -33,7 +33,7 @@ import {
   type AgentThreadAgent, type AgentThreadSummary, type Bot, type Message, type MethodName, type MethodResult, type Methods, type Part, type TaskReportRef,
   type TaskState, type Thread, type ThreadTask,
 } from '@appubot/protocol';
-import { childrenOf, isLiveTask, liveUnder, renderReports, renderTaskBrief, taskContinuePrompt, taskState, threadStatusOf, treeOf } from '@appubot/chat-core';
+import { childrenOf, isLiveTask, liveUnder, renderReports, taskBriefPreface, taskContinuePrompt, taskState, threadStatusOf, treeOf } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -500,8 +500,9 @@ export class TasksService {
     try {
       if (threads.isEmpty(id)) {
         const parent = threads.get(th.task.parentId);
-        const text = renderTaskBrief({ title: th.title, brief: th.task.brief, from: parent?.title ?? bot.name, depthLeft: this.caps(bot).depth - th.task.depth, maxTurns: th.task.maxTurns });
-        this.ctx.s.chat.send({ threadId: id, text, attachments: [], images: [] }, 'bot', { quiet: true, from: { botId: bot.id, name: bot.name } });
+        // the chat shows the brief as the person would write it; its agent also reads how it came and its limits
+        const preface = taskBriefPreface({ title: th.title, from: parent?.title ?? bot.name, depthLeft: this.caps(bot).depth - th.task.depth, maxTurns: th.task.maxTurns });
+        this.ctx.s.chat.send({ threadId: id, text: th.task.brief, attachments: [], images: [] }, 'bot', { quiet: true, from: { botId: bot.id, name: bot.name }, preface });
       } else this.ctx.s.chat.ownTurn(id, taskContinuePrompt({ turns: th.task.turns, maxTurns: th.task.maxTurns, quiet: this.quiet.get(id) ?? 0 }));
     } catch (e) {
       this.ctx.log.warn(`side thread ${id} couldn't start`, errMsg(e));

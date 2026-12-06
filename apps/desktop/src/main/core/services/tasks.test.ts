@@ -118,6 +118,18 @@ describe('side threads', () => {
     expect(r.core.services.threads.get(a.threadId)?.lastActiveAt).toBe(0);
   }, 30_000);
 
+  it('shows the brief alone in the side thread, while its agent also reads where it comes from', async () => {
+    const root = chat();
+    const a = start(root.id, 'Linux distros', { brief: 'Compare the best Linux distros' });
+    await until(() => state(r.core, a.threadId) === 'done');
+    const first = r.core.services.threads.messages(a.threadId, { limit: 5 })[0]!;
+    expect(first.parts.map((p) => (p.type === 'text' ? p.text : '')).join('')).toBe('Compare the best Linux distros');
+    expect(r.core.services.threads.get(a.threadId)?.lastMessagePreview ?? '').not.toContain('A side thread');
+    const prompt = r.prompts.find((p) => p.threadId === a.threadId && isBrief(p.text))!.text;
+    expect(prompt).toContain('# Linux distros');
+    expect(prompt.endsWith('Compare the best Linux distros')).toBe(true);
+  }, 30_000);
+
   it('the turn that starts side threads is no result yet: no notice until the wake after the last report', async () => {
     const root = chat();
     const gate = held();
