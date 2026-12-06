@@ -3,7 +3,7 @@ import { BotSchema, MessageSchema, SettingsSchema, ThreadSchema, currentChat, ty
 import { buildRoster } from './roster';
 import { todayItems } from './today';
 import {
-  childrenOf, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
+  childrenOf, hiddenThreadLine, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
   sidePreview, taskBriefPreface, taskContinuePrompt, taskState, threadGroups, threadStatusOf, treeOf,
 } from './sideThreads';
 
@@ -209,6 +209,25 @@ describe('roster and Home', () => {
     const finished = side('f', 'main', 'done', { lastMessagePreview: 'done', updatedAt: now - 1000 });
     const items = todayItems({ threads: [waiting, finished], routines: [], waiting: new Set(), now });
     expect(items.map((x) => x.threadId)).toEqual(['w']);
+  });
+});
+
+describe('the thread lines a chat draws', () => {
+  const going = side('l-go', 'main', 'working');
+  const ended = side('l-end', 'main', 'done');
+  const failed = side('l-fail', 'main', 'failed');
+  const started = (ids: string[]) => ({ parts: [{ type: 'system', text: 'Started', started: { threadIds: ids } }] });
+
+  it('never draws a report: its agent answers in its own words', () => {
+    expect(hiddenThreadLine({ parts: [{ type: 'system', text: 'Done', task: { threadId: 'l-end' } }] }, [ended])).toBe(true);
+    expect(hiddenThreadLine({ parts: [{ type: 'text', text: 'Hi' }] }, [ended])).toBe(false);
+  });
+
+  it('keeps a Started line while one of its threads still goes, and drops it once none does', () => {
+    expect(hiddenThreadLine(started(['l-go', 'l-end']), [going, ended])).toBe(false);
+    expect(hiddenThreadLine(started(['l-end', 'l-fail']), [ended, failed])).toBe(true);
+    // its threads gone (deleted): nothing left to show
+    expect(hiddenThreadLine(started(['l-gone']), [going])).toBe(true);
   });
 });
 
