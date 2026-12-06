@@ -347,6 +347,25 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .06), transparent); }
 .dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .03), transparent); }
 .dark .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .01), transparent); }
+/* a bot's chat: its colour is the accent (the tones are set inline from @appubot/theme `botAccentVars`). A group's
+   shared pieces take a neutral accent, each member's messages and asks their own. Tailwind's colours are read from
+   --color-*, resolved at the root, so both are given here. */
+.bot-accent {
+  --ab-accent: var(--ab-bot); --ab-accent-strong: var(--ab-bot-text); --ab-accent-soft: color-mix(in srgb, var(--ab-bot) 13%, transparent);
+  --ab-link: var(--ab-bot-text); --ab-ring: color-mix(in srgb, var(--ab-bot) 70%, transparent); --ab-on-accent: var(--ab-bot-ink);
+}
+.dark .bot-accent {
+  --ab-accent-strong: var(--ab-bot-text-dark); --ab-accent-soft: color-mix(in srgb, var(--ab-bot) 16%, transparent);
+  --ab-link: var(--ab-bot-text-dark); --ab-ring: color-mix(in srgb, var(--ab-bot) 65%, transparent);
+}
+.room-accent {
+  --ab-accent: var(--ab-primary); --ab-accent-strong: var(--ab-fg); --ab-accent-soft: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+  --ab-link: var(--ab-fg); --ab-ring: color-mix(in srgb, var(--ab-fg) 45%, transparent); --ab-on-accent: var(--ab-primary-fg);
+}
+:is(.bot-accent, .room-accent) {
+  --color-accent: var(--ab-accent); --color-accent-strong: var(--ab-accent-strong); --color-accent-soft: var(--ab-accent-soft);
+  --color-link: var(--ab-link); --color-ring: var(--ab-ring); --color-on-accent: var(--ab-on-accent);
+}
 /* your message in the bot's colour: everything inside takes the bubble's ink (set inline as --ab-fg/--ab-link) */
 .chat-bubble-sent { --ab-muted: color-mix(in srgb, currentColor 72%, transparent); --ab-border: color-mix(in srgb, currentColor 35%, transparent); }
 .chat-bubble-sent .chat-markdown a { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
@@ -380,7 +399,7 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
   font-size: 12px; line-height: 1; font-weight: 600; color: var(--ab-fg); background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
 }
 .dark .gen-q-key { background: #414141; color: #fff; }
-.gen-q-key[data-chosen], .dark .gen-q-key[data-chosen] { background: var(--ab-accent); color: #fff; }
+.gen-q-key[data-chosen], .dark .gen-q-key[data-chosen] { background: var(--ab-accent); color: var(--ab-on-accent); }
 /* with a picture behind the chat (Settings › Appearance › Chat background: ThreadView and GroupView add
    .chat-over-picture), its cards wear the bot's bubble, see-through with its sheen, instead of the solid raised tone:
    question, form, failure and report cards, the approval docked on the composer and the lines above it. The composer

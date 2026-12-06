@@ -100,5 +100,5 @@ export const heroGlow = ['#F9730C', '#FFB053', '#A5BBFC', '#F4F7FF'] as const;
 
 export { BACKGROUNDS, DEFAULT_BACKGROUND, backgroundOf, isBackgroundId, withBackground } from './backgrounds';
 export type { Background, BackgroundId, BackgroundTones } from './backgrounds';
-export { DEFAULT_PALETTE, PALETTES, contrast, isBuiltInPalette, linkTone, luminance, paletteCss, paletteOf, paletteProblems, paletteVars } from './palettes';
+export { DEFAULT_PALETTE, PALETTES, botAccent, botAccentVars, contrast, inkOn, isBuiltInPalette, linkTone, luminance, paletteCss, paletteOf, paletteProblems, paletteVars } from './palettes';
 export type { Palette, PaletteScheme } from './palettes';

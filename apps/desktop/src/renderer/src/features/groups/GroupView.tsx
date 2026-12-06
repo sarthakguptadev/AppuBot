@@ -32,6 +32,7 @@ import { SENT_BUBBLE } from '../chat/UserMessage';
 import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
 import { deleteGroup, loadGroup, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
 import { intlLocale } from '@appubot/chat-core';
+import { botAccentVars } from '@appubot/theme';
 import { t, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 
@@ -152,7 +153,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   }
   const name = groupAuthorName(m.from);
   return (
-    <div className={cn('group/msg flex w-full items-start gap-2 px-1', gap)}>
+    <div className={cn('group/msg flex w-full items-start gap-2 px-1', bot && 'bot-accent', gap)} style={bot ? (botAccentVars(bot.color) as React.CSSProperties) : undefined}>
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
@@ -224,7 +225,7 @@ function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
   return (
     <>
       {asks.map(({ part, bot }) => (
-        <div key={part.questionId} className="flex w-full items-end gap-2 px-1 pb-3.5">
+        <div key={part.questionId} className={cn('flex w-full items-end gap-2 px-1 pb-3.5', bot && 'bot-accent')} style={bot ? (botAccentVars(bot.color) as React.CSSProperties) : undefined}>
           <span className="w-[26px] shrink-0">{bot ? <BotAvatar bot={bot} size={26} mood="needs-you" /> : null}</span>
           <div className="min-w-0 max-w-[88%] flex-1">
             {part.form ? <FormCard part={part} botName={bot?.name ?? tr('groups.aBot')} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? tr('groups.aBot')} expired={false} />}
@@ -392,7 +393,7 @@ export function GroupView() {
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div className={cn('chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')}>
+    <div className={cn('chat-wallpaper room-accent relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')}>
       <ChatBackground />
       <GroupHeader group={group} chat={chat} />
       <div className="relative flex min-h-0 flex-1 flex-col">

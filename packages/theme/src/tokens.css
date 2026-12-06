@@ -36,6 +36,7 @@
   --color-accent: var(--ab-accent);
   --color-accent-strong: var(--ab-accent-strong);
   --color-accent-soft: var(--ab-accent-soft);
+  --color-on-accent: var(--ab-on-accent);
   --color-link: var(--ab-link);
   --color-ring: var(--ab-ring);
   --color-success: var(--ab-success);
@@ -133,7 +134,7 @@
   --ab-border:rgba(28,28,28,.1); --ab-border-subtle:rgba(28,28,28,.06);
   --ab-primary:#1c1c1c; --ab-primary-fg:#ffffff;
   --ab-accent:#ee7944; --ab-accent-strong:#c74614; --ab-accent-soft:rgba(238,121,68,.13);
-  --ab-link:#c74614; --ab-ring:color-mix(in srgb, #ee7944 70%, transparent);
+  --ab-link:#c74614; --ab-ring:color-mix(in srgb, #ee7944 70%, transparent); --ab-on-accent:#fff;
   --ab-success:#3f7f1f; --ab-success-soft:rgba(110,163,53,.14); --ab-warning:#8a5f1a; --ab-warning-soft:rgba(254,177,43,.18);
   /* a status dot that needs you (a bot waiting, not signed in, reconnecting): --ab-warning is a text colour, a dark
      brown that reads as a muddy dot on light; dark mode's warning is already this amber */
