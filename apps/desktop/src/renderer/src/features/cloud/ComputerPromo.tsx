@@ -50,7 +50,7 @@ export function ComputerPromo() {
     <div className="flex h-full flex-col overflow-y-auto px-4 pt-1 pb-16">
       <div
         onMouseEnter={() => setCheer((n) => n + 1)}
-        className="squircle flex flex-col overflow-hidden rounded-card bg-surface-2"
+        className="squircle flex shrink-0 flex-col overflow-hidden rounded-card bg-surface-2"
       >
         <div className="px-6 pt-4"><Scene cheer={cheer} /></div>
         <div className="flex flex-col px-5 pt-1 pb-5">
