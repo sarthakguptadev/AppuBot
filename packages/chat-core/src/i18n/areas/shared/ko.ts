@@ -756,7 +756,7 @@ export default {
   'shared.credit.used.shadcnUi': '텍스트 반짝임 효과.',
   'shared.credit.used.sileroVad': '음성 모드에 포함된 음성 활동 감지 모델(silero_vad_v5.onnx).',
   'shared.credit.used.rareUi': 'Swami Malode의 애니메이션 컴포넌트(https://github.com/swamimalode07/rare-ui)를 src/renderer/src/components/rare에 이식: 음성 모드의 구체(FluidOrb), 음성 메모(VoiceNote), 사진과 파일이 나타나는 효과(GridReveal), 시간과 날짜 휠(DurationPicker), 금고 카드의 비밀 필드(PasswordInput), 일회용 코드(OTPInput), 알림(Toast), 반응(EmojiReaction), 사용량 페이지의 활동 그리드(GitHubActivity)와 굴러가는 숫자(AnimatedCounter), 코드 블록(CodeBlock), 채팅의 작업 중 표시줄(AiStatus), 체크 표시와 체크박스(작업 목록의 체크), 그 자리에서 확인하는 삭제 버튼(DeleteButton). 2026-11-14 개편 이후 앱의 컨트롤, 카드, 움직임은 Rare UI의 디자인 언어를 따릅니다.',
-  'shared.credit.used.geist': '데스크톱 앱과 요금제 카드의 서체로, appubot.com과 같습니다(@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
+  'shared.credit.used.geist': '데스크톱 앱과 요금제 카드의 서체로, appu.bot과 같습니다(@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': '일부 에이전트 로고. CC0 1.0: 출처 표기 불필요, 로고는 각 소유자의 상표입니다.',
   'shared.credit.used.instrumentSans': '휴대폰 앱과 설치 화면의 제목 서체. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': '코드, 명령, 파일 이름의 서체. SIL Open Font License 1.1.',

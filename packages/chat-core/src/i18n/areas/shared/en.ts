@@ -959,7 +959,7 @@ export const en = {
   'shared.credit.used.shadcnUi': 'The text shimmer.',
   'shared.credit.used.sileroVad': 'The voice activity model voice mode ships (silero_vad_v5.onnx).',
   'shared.credit.used.rareUi': 'Animated components by Swami Malode (https://github.com/swamimalode07/rare-ui), ported into src/renderer/src/components/rare: voice mode\'s orb (FluidOrb), voice notes (VoiceNote), pictures and files appearing (GridReveal), the time and date wheels (DurationPicker), secret fields on Vault cards (PasswordInput), one-time codes (OTPInput), notices (Toast), reactions (EmojiReaction), the Usage page\'s activity grid (GitHubActivity) and rolling numbers (AnimatedCounter), code blocks (CodeBlock), the chat\'s working line (AiStatus), ticks and checkboxes (the task list\'s check) and the delete button that asks in place (DeleteButton). The app\'s own controls, cards and motion follow Rare UI\'s design language since the 2026-11-14 overhaul.',
-  'shared.credit.used.geist': 'The desktop app\'s typeface, and the plan cards\', as appubot.com is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
+  'shared.credit.used.geist': 'The desktop app\'s typeface, and the plan cards\', as appu.bot is set (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Some agent logos. CC0 1.0: no attribution needed; the logos are their owners\' trademarks.',
   'shared.credit.used.instrumentSans': 'The face of headings in the phone app and on the install screens. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': 'The face of code, commands and file names. SIL Open Font License 1.1.',

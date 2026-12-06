@@ -968,7 +968,7 @@ export default {
   'update.noneYet': 'لا يوجد إصدار أحدث بعد. تحقق مجددًا بعد قليل.',
   'update.checkAgain': 'تحقق مجددًا',
   'update.now': 'التحديث الآن',
-  'update.fromSite': 'أو نزّله من appubot.com',
+  'update.fromSite': 'أو نزّله من appu.bot',
   'update.required': 'التحديث مطلوب',
   'whatsNew.cardAria': 'الجديد: {title}',
   'whatsNew.newIn': 'جديد في AppuBot',

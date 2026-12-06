@@ -76,7 +76,7 @@ const dmgBody = `
 <div class="abs" style="left:0; right:0; top:46px; text-align:center; font-size:23px; font-weight:650; letter-spacing:-.2px">Drag AppuBot into Applications</div>
 <div class="abs" style="left:0; right:0; top:80px; text-align:center; font-size:13.5px; color:rgba(30,23,19,.72)">Then open it from Applications, or with Spotlight.</div>
 ${dmgArrow()}
-<div class="abs" style="left:0; right:0; bottom:20px; text-align:center; font-size:11.5px; font-weight:500; color:rgba(255,244,232,.82)">appubot.com</div>`;
+<div class="abs" style="left:0; right:0; bottom:20px; text-align:center; font-size:11.5px; font-weight:500; color:rgba(255,244,232,.82)">appu.bot</div>`;
 
 /* ---------- Windows: the installer's sidebar (welcome and finish pages) and its pages' header ---------- */
 const SIDEBAR = { w: 164, h: 314 };
@@ -86,7 +86,7 @@ const sidebarBody = `
 <img class="abs" src="${TILE}" style="left:${(SIDEBAR.w - 76) / 2}px; top:62px; width:76px; height:76px; filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))">
 <div class="abs" style="left:0; right:0; top:160px; text-align:center; font-size:21px; font-weight:650; letter-spacing:-.2px; color:${CREAM}">AppuBot</div>
 <div class="abs" style="left:14px; right:14px; top:190px; text-align:center; font-size:11.5px; line-height:1.4; color:rgba(255,242,226,.66)">AI teammates that use your apps for you</div>
-<div class="abs" style="left:0; right:0; bottom:16px; text-align:center; font-size:10.5px; font-weight:500; color:rgba(255,242,226,.5)">appubot.com</div>`;
+<div class="abs" style="left:0; right:0; bottom:16px; text-align:center; font-size:10.5px; font-weight:500; color:rgba(255,242,226,.5)">appu.bot</div>`;
 
 const HEADER = { w: 150, h: 57 };
 const headerBody = `

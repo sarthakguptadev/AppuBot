@@ -809,7 +809,7 @@ export default {
   'shared.credit.used.shadcnUi': 'টেক্সটের ঝিলিক।',
   'shared.credit.used.sileroVad': 'ভয়েস মোডের সাথে আসা ভয়েস অ্যাক্টিভিটি মডেল (silero_vad_v5.onnx)।',
   'shared.credit.used.rareUi': 'Swami Malode-এর অ্যানিমেটেড কম্পোনেন্ট (https://github.com/swamimalode07/rare-ui), src/renderer/src/components/rare-এ আনা: ভয়েস মোডের গোলক (FluidOrb), ভয়েস নোট (VoiceNote), ছবি ও ফাইলের আবির্ভাব (GridReveal), সময় ও তারিখের চাকা (DurationPicker), ভল্ট কার্ডের গোপন ফিল্ড (PasswordInput), ওয়ান-টাইম কোড (OTPInput), বিজ্ঞপ্তি (Toast), প্রতিক্রিয়া (EmojiReaction), ব্যবহার পেজের অ্যাক্টিভিটি গ্রিড (GitHubActivity) আর ঘূর্ণায়মান সংখ্যা (AnimatedCounter), কোড ব্লক (CodeBlock), চ্যাটের কাজের লাইন (AiStatus), টিক ও চেকবক্স (টাস্ক তালিকার টিক) এবং জায়গায় জিজ্ঞেস করা ডিলিট বোতাম (DeleteButton)। 2026-11-14-এর সংস্কারের পর থেকে অ্যাপের নিজস্ব কন্ট্রোল, কার্ড ও মোশন Rare UI-এর ডিজাইন ভাষা অনুসরণ করে।',
-  'shared.credit.used.geist': 'ডেস্কটপ অ্যাপ আর প্ল্যান কার্ডের টাইপফেস, appubot.com-এর মতো (@fontsource-variable/geist 5.3.0)। SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors।',
+  'shared.credit.used.geist': 'ডেস্কটপ অ্যাপ আর প্ল্যান কার্ডের টাইপফেস, appu.bot-এর মতো (@fontsource-variable/geist 5.3.0)। SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors।',
   'shared.credit.used.simpleIcons': 'কিছু এজেন্ট লোগো। CC0 1.0: কৃতিত্ব দরকার নেই; লোগোগুলো তাদের মালিকদের ট্রেডমার্ক।',
   'shared.credit.used.instrumentSans': 'ফোন অ্যাপ আর ইনস্টল স্ক্রিনের শিরোনামের ফন্ট। SIL Open Font License 1.1।',
   'shared.credit.used.jetbrainsMono': 'কোড, কমান্ড আর ফাইলের নামের ফন্ট। SIL Open Font License 1.1।',

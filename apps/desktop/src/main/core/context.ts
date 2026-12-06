@@ -93,7 +93,7 @@ export interface CloudDeps {
   publicUrl: string;
   /** what the backend must send the control API (`Authorization: Bearer`), from the instance's env */
   controlToken: string;
-  /** the AppuBot Cloud backend (`https://account.appubot.com`) and what this computer sends it */
+  /** the AppuBot Cloud backend (`https://appu.bot/app`, or the old `https://account.appubot.com`) and what this computer sends it */
   backendUrl: string;
   backendToken: string;
   /** agent sessions kept up at once across every bot (the 4 GB computer's measured room: V2) */
@@ -376,7 +376,7 @@ export interface CoreDeps {
   /** this is an AppuBot Cloud computer (see `CloudDeps`); absent everywhere else */
   cloud?: CloudDeps;
   /**
-   * The AppuBot Cloud backend the Mac's `cloudAccount` service talks to (default `https://account.appubot.com`; a staging
+   * The AppuBot Cloud backend the Mac's `cloudAccount` service talks to (default `https://appu.bot/app`; a staging
    * backend, or a fake in tests). Only read on the user's own computer, never on the cloud one.
    */
   cloudBackendUrl?: string;

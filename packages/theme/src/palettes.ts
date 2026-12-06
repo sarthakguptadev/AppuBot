@@ -127,12 +127,43 @@ function mix(a: string, b: string, t: number): string {
  * smallest darker (light) or lighter (dark) step of it that does.
  */
 export function linkTone(s: PaletteScheme, dark: boolean): string {
+  return readableTone(s.accent, s.page, dark) ?? s.ink;
+}
+
+/** `color` as text on `ground`: itself when it reads there (4.5:1), else its smallest lighter (dark) or darker (light) step that does. */
+function readableTone(color: string, ground: string, dark: boolean): string | null {
   const toward = dark ? '#ffffff' : '#000000';
   for (let i = 0; i <= 20; i += 1) {
-    const c = mix(s.accent, toward, i * 0.04);
-    if (contrast(c, s.page) >= 4.5) return c;
+    const c = mix(color, toward, i * 0.04);
+    if (contrast(c, ground) >= 4.5) return c;
   }
-  return s.ink;
+  return null;
+}
+
+/** The ink for text on a fill of `color`: white while it reads at 2.5:1 (where the app's own accents sit), else black. */
+export function inkOn(color: string): string {
+  return contrast(color, '#ffffff') >= 2.5 ? '#ffffff' : '#000000';
+}
+
+/**
+ * A bot's colour as the accent of its chat: the fill, the ink on it, and the colour as text on the chat's bubbles and
+ * cards in light and in dark. One that isn't a hex colour is the neutral grey.
+ */
+export function botAccent(color: string): { fill: string; ink: string; text: string; textDark: string } {
+  const short = /^#[0-9a-f]{3}$/i.test(color) ? '#' + [...color.slice(1)].map((c) => c + c).join('') : color;
+  const fill = HEX.test(short) ? short.toLowerCase() : '#8e8e93';
+  return {
+    fill,
+    ink: inkOn(fill),
+    text: readableTone(fill, '#efefef', false) ?? '#000000',
+    textDark: readableTone(fill, '#1f1f1f', true) ?? '#ffffff',
+  };
+}
+
+/** `botAccent` as the custom properties desktop's `.bot-accent` reads. */
+export function botAccentVars(color: string): Record<string, string> {
+  const a = botAccent(color);
+  return { '--ab-bot': a.fill, '--ab-bot-ink': a.ink, '--ab-bot-text': a.text, '--ab-bot-text-dark': a.textDark };
 }
 
 /**

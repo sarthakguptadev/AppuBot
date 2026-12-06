@@ -5,7 +5,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Fontsource registers "<Family> Variable" for variable fonts. One face for the whole app, headings included: Geist
-   (bundled, main.tsx), as appubot.com and the plan cards are set; a script it doesn't carry (Devanagari, Arabic, CJK,
+   (bundled, main.tsx), as appu.bot and the plan cards are set; a script it doesn't carry (Devanagari, Arabic, CJK,
    Thai…) falls to the system's face behind it. */
 @theme {
   --font-display: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Noto Sans Devanagari", system-ui, sans-serif;
@@ -347,6 +347,25 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .06), transparent); }
 .dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .03), transparent); }
 .dark .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .01), transparent); }
+/* a bot's chat: its colour is the accent (the tones are set inline from @appubot/theme `botAccentVars`). A group's
+   shared pieces take a neutral accent, each member's messages and asks their own. Tailwind's colours are read from
+   --color-*, resolved at the root, so both are given here. */
+.bot-accent {
+  --ab-accent: var(--ab-bot); --ab-accent-strong: var(--ab-bot-text); --ab-accent-soft: color-mix(in srgb, var(--ab-bot) 13%, transparent);
+  --ab-link: var(--ab-bot-text); --ab-ring: color-mix(in srgb, var(--ab-bot) 70%, transparent); --ab-on-accent: var(--ab-bot-ink);
+}
+.dark .bot-accent {
+  --ab-accent-strong: var(--ab-bot-text-dark); --ab-accent-soft: color-mix(in srgb, var(--ab-bot) 16%, transparent);
+  --ab-link: var(--ab-bot-text-dark); --ab-ring: color-mix(in srgb, var(--ab-bot) 65%, transparent);
+}
+.room-accent {
+  --ab-accent: var(--ab-primary); --ab-accent-strong: var(--ab-fg); --ab-accent-soft: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+  --ab-link: var(--ab-fg); --ab-ring: color-mix(in srgb, var(--ab-fg) 45%, transparent); --ab-on-accent: var(--ab-primary-fg);
+}
+:is(.bot-accent, .room-accent) {
+  --color-accent: var(--ab-accent); --color-accent-strong: var(--ab-accent-strong); --color-accent-soft: var(--ab-accent-soft);
+  --color-link: var(--ab-link); --color-ring: var(--ab-ring); --color-on-accent: var(--ab-on-accent);
+}
 /* your message in the bot's colour: everything inside takes the bubble's ink (set inline as --ab-fg/--ab-link) */
 .chat-bubble-sent { --ab-muted: color-mix(in srgb, currentColor 72%, transparent); --ab-border: color-mix(in srgb, currentColor 35%, transparent); }
 .chat-bubble-sent .chat-markdown a { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
@@ -380,7 +399,22 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
   font-size: 12px; line-height: 1; font-weight: 600; color: var(--ab-fg); background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
 }
 .dark .gen-q-key { background: #414141; color: #fff; }
-.gen-q-key[data-chosen], .dark .gen-q-key[data-chosen] { background: var(--ab-accent); color: #fff; }
+.gen-q-key[data-chosen], .dark .gen-q-key[data-chosen] { background: var(--ab-accent); color: var(--ab-on-accent); }
+/* with a picture behind the chat (Settings › Appearance › Chat background: ThreadView and GroupView add
+   .chat-over-picture), its cards wear the bot's bubble, see-through with its sheen, instead of the solid raised tone:
+   question, form, failure and report cards, the approval docked on the composer and the lines above it. The composer
+   itself stays solid. Important, to win over each theme's own card fill. wallpapers.test.ts checks their text over
+   every colour of every wallpaper. */
+.chat-over-picture :is(.gen-q, .glass-raised, .chat-approval, .chat-composer-surface:not(.chat-composer)) {
+  background-color: var(--ab-agent-bubble) !important;
+  background-image: linear-gradient(rgb(255 255 255 / .16), transparent) !important;
+  box-shadow: none !important;
+}
+.dark .chat-over-picture :is(.gen-q, .glass-raised, .chat-approval, .chat-composer-surface:not(.chat-composer)) {
+  background-image: linear-gradient(rgb(255 255 255 / .03), transparent) !important;
+}
+.chat-over-picture :is(button.gen-q-row:enabled:hover, label.gen-q-row:hover) { background: color-mix(in srgb, var(--ab-fg) 6%, transparent) !important; }
+.chat-over-picture :is(button.gen-q-row:enabled:active, label.gen-q-row:active) { background: color-mix(in srgb, var(--ab-fg) 11%, transparent) !important; }
 /* the chosen one: a ring (never a border, so a choice keeps its size) and a deeper fill */
 .gen-choice[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ab-primary) 60%, var(--ab-border)); background: color-mix(in srgb, var(--ab-primary) 9%, transparent); }
 .gen-choices[data-unavailable] .gen-choice { opacity: .55; }

@@ -35,6 +35,7 @@ import {
 } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, Star, Workflow, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Skeleton, Spinner, cn } from '../../components/ui';
+import { SEGMENT, SEGMENT_SIZE, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store';
 import { ProviderLogo, RegistryIcon } from './providerLogos';
@@ -427,10 +428,23 @@ export function OptionsColumn({ traits, onSelect, onToggle, modelName, onLeave, 
   );
 }
 
-const FOOT_GROUP = 'flex shrink-0 rounded-control-sm bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] p-0.5';
-const FOOT_SEGMENT = 'ab-pill flex h-6 min-w-0 items-center justify-center gap-1 rounded-[6px] px-2 text-note outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-const FOOT_ON = 'bg-[var(--ab-popover)] font-medium text-fg shadow-[0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
-const FOOT_OFF = 'text-muted hover:text-fg';
+const FOOT_GROUP = cn(SEGMENT_TRACK, 'shrink-0');
+// the focus ring is FootLabel's, over the chip: the light chip would cover the segment's own inset ring
+const FOOT_SEGMENT = cn(SEGMENT, SEGMENT_SIZE.sm, 'group min-w-0 gap-1 focus-visible:shadow-none');
+const FOOT_ON = 'text-fg';
+const FOOT_OFF = 'text-muted hover:bg-surface-2 hover:text-fg';
+
+/** One segment of the footer: the chosen one carries the app's segment chip, the same for a speed and for Ultracode. */
+function FootLabel({ on, icon, label }: { on: boolean; icon?: ReactNode; label: string }) {
+  return (
+    <>
+      {on ? <SegmentChip /> : null}
+      <span aria-hidden className="squircle pointer-events-none absolute inset-0 hidden rounded-[inherit] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)] group-focus-visible:block" />
+      {icon}
+      <span className="relative truncate">{label}</span>
+    </>
+  );
+}
 
 /**
  * The picker's footer, under its three columns: the chosen model's speed (its tiers, or Standard and Fast) and
@@ -449,7 +463,7 @@ export function OptionsFooter({ traits, onSelect, onToggle }: {
   if (!speedSelect && !fastToggle && !ultracodeToggle) return null;
   const fastOn = fastToggle?.currentValue === true;
   const ultraOn = ultracodeToggle?.currentValue === true;
-  const bolt = <Icon icon={Zap} size={12} className="shrink-0 [&_path]:fill-current" />;
+  const bolt = <Icon icon={Zap} size={12} className="relative shrink-0 [&_path]:fill-current" />;
   return (
     <div data-model-picker-footer className="hairline-t flex shrink-0 flex-wrap items-center gap-2 bg-[color-mix(in_srgb,var(--ab-fg)_2.5%,transparent)] px-3 py-1.5">
       {speedSelect ? (
@@ -458,8 +472,7 @@ export function OptionsFooter({ traits, onSelect, onToggle }: {
             const on = c.id === selection.selectValue(speedSelect);
             return (
               <button key={c.id} type="button" role="radio" aria-checked={on} data-speed={c.label} title={c.description} onClick={() => { if (!on && selection.changeSelect(speedSelect, c.id)) onSelect(speedSelect, c.id); }} className={cn(FOOT_SEGMENT, on ? FOOT_ON : FOOT_OFF)}>
-                {c.label === 'Fast' || c.label === 'Ultrafast' ? bolt : null}
-                <span className="truncate">{c.label}</span>
+                <FootLabel on={on} icon={c.label === 'Fast' || c.label === 'Ultrafast' ? bolt : undefined} label={c.label} />
               </button>
             );
           })}
@@ -468,8 +481,7 @@ export function OptionsFooter({ traits, onSelect, onToggle }: {
         <div role="radiogroup" aria-label={tr('agents.model.fast')} className={FOOT_GROUP}>
           {([false, true] as const).map((value) => (
             <button key={String(value)} type="button" role="radio" aria-checked={fastOn === value} data-speed={value ? 'Fast' : 'Standard'} onClick={() => { if (fastOn !== value) onToggle(fastToggle, value); }} className={cn(FOOT_SEGMENT, fastOn === value ? FOOT_ON : FOOT_OFF)}>
-              {value ? bolt : null}
-              <span className="truncate">{value ? tr('agents.model.fastShort') : tr('agents.model.standard')}</span>
+              <FootLabel on={fastOn === value} icon={value ? bolt : undefined} label={value ? tr('agents.model.fastShort') : tr('agents.model.standard')} />
             </button>
           ))}
         </div>
@@ -477,8 +489,7 @@ export function OptionsFooter({ traits, onSelect, onToggle }: {
       {ultracodeToggle ? (
         <div className={FOOT_GROUP}>
           <button type="button" aria-pressed={ultraOn} data-ultracode title={ultracodeToggle.description} onClick={() => onToggle(ultracodeToggle, !ultraOn)} className={cn(FOOT_SEGMENT, ultraOn ? FOOT_ON : FOOT_OFF)}>
-            <Icon icon={Workflow} size={12} className="shrink-0" />
-            <span className="truncate">{ultracodeToggle.label}</span>
+            <FootLabel on={ultraOn} icon={<Icon icon={Workflow} size={12} className="relative shrink-0" />} label={ultracodeToggle.label} />
           </button>
         </div>
       ) : null}

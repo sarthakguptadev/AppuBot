@@ -920,7 +920,7 @@ export default {
   'update.noneYet': 'Новішої версії поки немає. Перевірте трохи згодом.',
   'update.checkAgain': 'Перевірити знову',
   'update.now': 'Оновити зараз',
-  'update.fromSite': 'Або завантажте її з appubot.com',
+  'update.fromSite': 'Або завантажте її з appu.bot',
   'update.required': 'Потрібне оновлення',
   'whatsNew.cardAria': 'Що нового: {title}',
   'whatsNew.newIn': 'Нове в AppuBot',

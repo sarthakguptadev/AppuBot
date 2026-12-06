@@ -1,5 +1,5 @@
 /**
- * The typed client for AppuBot Cloud's backend (account.appubot.com; protocol `cloud.ts`),
+ * The typed client for AppuBot Cloud's backend (appu.bot/app; protocol `cloud.ts`),
  * used by the Mac's core (`services/cloudAccount.ts`) and the phone. Plain fetch, zod-checked answers, errors as
  * `CloudApiError` with the backend's own code (`CloudErrorCode`) so callers can branch (on hold, plan ended…).
  * It holds a session token; the PKCE helpers make the apps' browser sign-in (§6.5: the page signs in with Firebase).

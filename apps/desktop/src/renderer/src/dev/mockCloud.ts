@@ -393,7 +393,7 @@ function makeTeam(role: CloudTeamRole): MockTeam {
   ];
   return { state: (q().get('teamcloud') as MockTeam['state'] | null) ?? 'asleep', paired: true, team: recount({
     id: 'team_acme', name: q().get('teamname') ?? 'Acme', role, plan: 'team', interval: 'monthly', status: 'active', seats: 5, members: 0, used: 0,
-    minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://account.appubot.com/account/teams/team_acme',
+    minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://appu.bot/app/account/teams/team_acme',
     subscription: { status: 'active', plan: 'team', interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats: 5 },
   }) };
 }
@@ -550,7 +550,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   const teamAnswer = (team: CloudTeam): CloudTeam => { g.later(refresh, 200); return team; };
   return {
     'cloudAccount.status': () => view,
-    'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://account.appubot.com/sign-in?mock=1', state: 'mock-state' }; },
+    'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://appu.bot/app/sign-in?mock=1', state: 'mock-state' }; },
     'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
     'cloudAccount.checkout': (p) => {
@@ -601,7 +601,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return w;
     },
     'cloudAccount.portal': (p) => { if (p.computer) needComputer(p.computer); if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
-    'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://account.appubot.com/account/teams/${p.team}` : 'https://account.appubot.com/account' }; },
+    'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://appu.bot/app/account/teams/${p.team}` : 'https://appu.bot/app/account' }; },
     'cloudAccount.previewPlanChange': (p) => (p.computer ? preview(p, needComputer(p.computer).plan) : p.team ? teamChange(needAdmin(p.team), p) : preview(p)),
     'cloudAccount.changePlan': (p) => {
       if (p.computer) {

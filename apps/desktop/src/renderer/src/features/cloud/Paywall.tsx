@@ -14,7 +14,7 @@ import { useT } from '../../lib/i18n';
 import { soldOutText } from './names';
 
 /**
- * The plan cards (the Billing popup, first-run setup): THE paywall, appubot.com's plan cards, drawn from
+ * The plan cards (the Billing popup, first-run setup): THE paywall, appu.bot's plan cards, drawn from
  * chat-core `paywall.ts` exactly as the backend's account page draws them (`paywallView` for the cells, `paywallCss`
  * for the site's classes, colours, type and breakpoints, Geist as the site sets it). The control row (Personal | Work
  * at the left; "− 1 person +", whose steps across 1 and 2 switch Personal and Work, and Monthly | Yearly "2 months

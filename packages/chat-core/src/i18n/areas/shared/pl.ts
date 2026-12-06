@@ -915,7 +915,7 @@ export default {
   'shared.credit.used.shadcnUi': 'Połysk tekstu.',
   'shared.credit.used.sileroVad': 'Model wykrywania głosu dołączony do trybu głosowego (silero_vad_v5.onnx).',
   'shared.credit.used.rareUi': 'Animowane komponenty autorstwa Swamiego Malode (https://github.com/swamimalode07/rare-ui), przeniesione do src/renderer/src/components/rare: kula trybu głosowego (FluidOrb), notatki głosowe (VoiceNote), pojawiające się obrazy i pliki (GridReveal), kółka godziny i daty (DurationPicker), tajne pola na kartach Sejfu (PasswordInput), kody jednorazowe (OTPInput), powiadomienia (Toast), reakcje (EmojiReaction), siatka aktywności strony Użycie (GitHubActivity) i przewijane liczby (AnimatedCounter), bloki kodu (CodeBlock), linia pracy czatu (AiStatus), znaczniki i pola wyboru (znacznik listy zadań) oraz przycisk usuwania, który pyta w miejscu (DeleteButton). Własne kontrolki, karty i animacje aplikacji od odświeżenia 2026-11-14 stosują język projektowy Rare UI.',
-  'shared.credit.used.geist': 'Krój pisma aplikacji desktopowej i kart planów, tak jak na appubot.com (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
+  'shared.credit.used.geist': 'Krój pisma aplikacji desktopowej i kart planów, tak jak na appu.bot (@fontsource-variable/geist 5.3.0). SIL Open Font License 1.1, Copyright 2024 The Geist Project Authors.',
   'shared.credit.used.simpleIcons': 'Niektóre logo agentów. CC0 1.0: bez wymogu uznania autorstwa; logo są znakami towarowymi ich właścicieli.',
   'shared.credit.used.instrumentSans': 'Krój nagłówków w aplikacji na telefon i na ekranach instalacji. SIL Open Font License 1.1.',
   'shared.credit.used.jetbrainsMono': 'Krój kodu, poleceń i nazw plików. SIL Open Font License 1.1.',

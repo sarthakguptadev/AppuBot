@@ -756,7 +756,7 @@ export default {
   'shared.credit.used.shadcnUi': '文字闪光效果。',
   'shared.credit.used.sileroVad': '语音模式附带的语音活动检测模型（silero_vad_v5.onnx）。',
   'shared.credit.used.rareUi': 'Swami Malode 制作的动画组件（https://github.com/swamimalode07/rare-ui），移植到 src/renderer/src/components/rare：语音模式的光球（FluidOrb）、语音备忘（VoiceNote）、图片和文件的出现效果（GridReveal）、时间和日期滚轮（DurationPicker）、保险库卡片上的密码字段（PasswordInput）、一次性验证码（OTPInput）、通知（Toast）、表情回应（EmojiReaction）、用量页面的活动网格（GitHubActivity）和滚动数字（AnimatedCounter）、代码块（CodeBlock）、聊天中的工作状态行（AiStatus）、勾选和复选框（任务列表的勾选）以及原地确认的删除按钮（DeleteButton）。自 2026-11-14 改版以来，应用自身的控件、卡片和动效都遵循 Rare UI 的设计语言。',
-  'shared.credit.used.geist': '桌面应用和套餐卡片的字体，与 appubot.com 相同（@fontsource-variable/geist 5.3.0）。SIL Open Font License 1.1，Copyright 2024 The Geist Project Authors。',
+  'shared.credit.used.geist': '桌面应用和套餐卡片的字体，与 appu.bot 相同（@fontsource-variable/geist 5.3.0）。SIL Open Font License 1.1，Copyright 2024 The Geist Project Authors。',
   'shared.credit.used.simpleIcons': '部分智能体标志。CC0 1.0：无需署名；这些标志是其所有者的商标。',
   'shared.credit.used.instrumentSans': '手机应用和安装界面中的标题字体。SIL Open Font License 1.1。',
   'shared.credit.used.jetbrainsMono': '代码、命令和文件名的字体。SIL Open Font License 1.1。',
