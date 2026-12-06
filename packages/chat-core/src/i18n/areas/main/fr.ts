@@ -918,4 +918,8 @@ export default {
   'today.digest.body': 'Vous attend : {needs} · Terminé : {done}',
   'tray.computerOffline': '{name} (hors ligne)',
   'tray.noBots': 'Aucun bot pour l’instant',
+  'main.tasks.done': 'La tâche de fond « {name} » est terminée',
+  'main.tasks.failed': 'La tâche de fond « {name} » a échoué',
+  'main.tasks.stopped': 'La tâche de fond « {name} » a été arrêtée',
+  'main.dashboard.allowCommand': '{name} veut que la carte du tableau de bord « {card} » lance cette commande toutes les {every} min pour se mettre à jour :\n\n{command}',
 } satisfies Translation<typeof en>;

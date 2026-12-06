@@ -928,4 +928,8 @@ export default {
   'today.digest.body': 'Perlu kamu: {needs} · Selesai: {done}',
   'tray.computerOffline': '{name} (luring)',
   'tray.noBots': 'Belum ada bot',
+  'main.tasks.done': 'Tugas latar “{name}” selesai',
+  'main.tasks.failed': 'Tugas latar “{name}” gagal',
+  'main.tasks.stopped': 'Tugas latar “{name}” dihentikan',
+  'main.dashboard.allowCommand': '{name} ingin kartu Dasbor “{card}” menjalankan perintah ini setiap {every} menit untuk memperbarui dirinya:\n\n{command}',
 } satisfies Translation<typeof en>;

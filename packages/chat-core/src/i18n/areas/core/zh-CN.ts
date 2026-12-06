@@ -257,4 +257,6 @@ export default {
   'server.check': '立即检查',
   'server.updateNow': '立即更新',
   'sidebar.dropToPin': '拖到这里即可置顶',
+  'general.lightSubagents': '轻量子代理',
+  'general.lightSubagents.desc': 'Claude Code 的子代理使用其小型快速模型（Haiku）：回复更快，消耗的令牌少得多。关闭时：使用机器人的模型。',
 } satisfies Translation<typeof en>;

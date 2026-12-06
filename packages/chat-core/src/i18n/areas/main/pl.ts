@@ -949,4 +949,8 @@ export default {
   'today.digest.body': 'Czeka na ciebie: {needs} · Gotowe: {done}',
   'tray.computerOffline': '{name} (offline)',
   'tray.noBots': 'Brak botów',
+  'main.tasks.done': 'Zadanie w tle „{name}” zakończone',
+  'main.tasks.failed': 'Zadanie w tle „{name}” nie powiodło się',
+  'main.tasks.stopped': 'Zadanie w tle „{name}” zatrzymane',
+  'main.dashboard.allowCommand': '{name} chce, by karta pulpitu „{card}” co {every} min uruchamiała to polecenie, aby się odświeżyć:\n\n{command}',
 } satisfies Translation<typeof en>;

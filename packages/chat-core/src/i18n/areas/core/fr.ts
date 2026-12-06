@@ -258,4 +258,6 @@ export default {
   'server.check': 'Vérifier',
   'server.updateNow': 'Mettre à jour',
   'sidebar.dropToPin': 'Déposer ici pour épingler',
+  'general.lightSubagents': 'Sous-agents légers',
+  'general.lightSubagents.desc': 'Les sous-agents de Claude Code tournent sur son petit modèle rapide (Haiku) : ils répondent plus vite et consomment beaucoup moins de tokens. Désactivé : ils utilisent le modèle du bot.',
 } satisfies Translation<typeof en>;

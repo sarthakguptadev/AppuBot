@@ -17,13 +17,14 @@ const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((
 // the windows over other apps (features/floating): push to talk, the bots at the top of the screen, the dock
 const TalkApp = lazy(() => import('./features/floating/TalkApp').then((m) => ({ default: m.TalkApp })));
 const GlanceApp = lazy(() => import('./features/floating/GlanceApp').then((m) => ({ default: m.GlanceApp })));
+const DashboardWindowApp = lazy(() => import('./features/dashboard/DashboardWindowApp').then((m) => ({ default: m.DashboardWindowApp })));
 const DockApp = lazy(() => import('./features/floating/DockApp').then((m) => ({ default: m.DockApp })));
 
 // the menu bar's voice call opens this page in a window of its own: `?view=voicebar&bot=<id>`; the windows over
 // other apps: `?view=talk`, `?view=glance`, `?view=dock`
 const view = new URLSearchParams(window.location.search);
 const bar = view.get('view') === 'voicebar' ? view.get('bot') : null;
-const SIDE_VIEWS = { talk: TalkApp, glance: GlanceApp, dock: DockApp } as const;
+const SIDE_VIEWS = { talk: TalkApp, glance: GlanceApp, dock: DockApp, dashboard: DashboardWindowApp } as const;
 const Side = SIDE_VIEWS[view.get('view') as keyof typeof SIDE_VIEWS] ?? null;
 
 const render = () => createRoot(document.getElementById('root')!).render(

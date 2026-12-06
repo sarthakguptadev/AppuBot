@@ -280,4 +280,6 @@ export const en = {
   'server.check': 'Check now',
   'server.updateNow': 'Update now',
   'sidebar.dropToPin': 'Drop here to pin',
+  'general.lightSubagents': 'Light subagents',
+  'general.lightSubagents.desc': 'Claude Code\'s subagents run on its small, fast model (Haiku): they answer sooner and cost far fewer tokens. Off: they use the bot\'s model.',
 } as const;

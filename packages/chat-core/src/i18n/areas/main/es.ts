@@ -918,4 +918,8 @@ export default {
   'today.digest.body': 'Te necesita: {needs} · Hecho: {done}',
   'tray.computerOffline': '{name} (sin conexión)',
   'tray.noBots': 'Aún no hay bots',
+  'main.tasks.done': 'La tarea en segundo plano «{name}» terminó',
+  'main.tasks.failed': 'La tarea en segundo plano «{name}» falló',
+  'main.tasks.stopped': 'La tarea en segundo plano «{name}» se detuvo',
+  'main.dashboard.allowCommand': '{name} quiere que la tarjeta del panel «{card}» ejecute este comando cada {every} min para actualizarse:\n\n{command}',
 } satisfies Translation<typeof en>;

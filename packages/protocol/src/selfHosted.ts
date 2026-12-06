@@ -80,10 +80,16 @@ export const SelfHostedMethods = {
     params: z.object({ id: SelfId.optional() }).default({}),
     result: z.object({ computers: z.record(z.string(), z.object({ up: z.boolean(), ms: z.number().optional() })) }),
   },
+  /** replies its bots sent since the person last looked at it, per computer (`remoteWatch`), the computer menu's number */
+  'selfHosted.unread': { params: z.object({}).default({}), result: z.object({ counts: z.record(z.string(), z.number()) }) },
+  /** the person is looking at it now: its count goes back to nothing */
+  'selfHosted.seen': { params: z.object({ id: SelfId }), result: z.object({ ok: z.literal(true) }) },
 } as const;
 
 export const SelfHostedEvents = {
   'selfHosted.updated': SelfHostedListSchema,
   /** a bot on one of the other computers has something to say while this app is in front (`remoteWatch`) */
+  /** a computer's unread count moved (`selfHosted.unread`) */
+  'selfHosted.unread': z.object({ id: z.string(), count: z.number() }),
   'selfHosted.notice': z.object({ id: z.string(), computerId: z.string(), computerName: z.string(), title: z.string(), body: z.string(), level: z.enum(['info', 'success', 'warning', 'error']), threadId: z.string().optional() }),
 } as const;

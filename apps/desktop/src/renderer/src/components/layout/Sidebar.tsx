@@ -7,7 +7,7 @@ import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, type Bot
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { SIDEBAR_RAIL, SIDEBAR_WIDTH, setSidebarFolded, setState, ui, useStore } from '../../lib/store';
+import { SIDEBAR_RAIL, SIDEBAR_WIDTH, setSidebarFolded, setState, ui, useBotUnreadCount, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
@@ -19,7 +19,7 @@ import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../fe
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
-import { BotThreads, StatusMark } from './ThreadList';
+import { BotThreads, StatusMark, UnreadCount } from './ThreadList';
 import { loadOpenBots, saveOpenBots } from './openBots';
 import { AnimatePresence, motion } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
@@ -40,8 +40,6 @@ const PINNED_AVATAR = 56;
 const TILE = 'squircle relative min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-2 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
-/** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
-const TILE_UNREAD = 'absolute -start-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
@@ -205,6 +203,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
 }) {
   const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
+  const unreadCount = useBotUnreadCount(bot.id);
   return (
     <div
       {...botDragProps(bot)}
@@ -228,7 +227,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
             <span dir="auto" className={ROW_NAME}>{bot.name}</span>
             {bot.title ? <TitleTag title={bot.title} /> : null}
             <span className="min-w-1 flex-1" />
-            {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
+            {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} count={unreadCount} />}
             {expanded === undefined ? null : <span aria-hidden className="w-4 shrink-0" />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
@@ -282,8 +281,8 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
  * bottom-left (the chief's badge has the right), while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
 function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
-  const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
+  const unreadCount = useBotUnreadCount(bot.id);
   return (
     <div
       {...botDragProps(bot)}
@@ -298,9 +297,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
       >
         <span className="relative">
           <span className="ab-lean grid place-items-center"><BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} /></span>
-          {unread && !presence ? (
-            <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
-          ) : null}
+          {unread && !presence ? <UnreadCount count={unreadCount} className="absolute -start-1 -bottom-1 ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
         </span>
         <span className="flex max-w-full min-w-0 flex-col items-center">
           <span className={cn(TILE_NAME, 'max-w-full')}>{bot.name}</span>
@@ -493,8 +490,8 @@ function RailLabel({ anchor, name, title }: { anchor: DOMRect | null; name: stri
 }
 
 /** One bot or group in the rail: its character, its presence or unread dot, a wash when open, its name on hover. */
-function RailItem({ label, title, selected, unread, onClick, onContextMenu, delay = 0, children }: {
-  label: string; title?: string; selected: boolean; unread: boolean; onClick: () => void; onContextMenu?: (e: ReactMouseEvent) => void;
+function RailItem({ label, title, selected, unread, unreadCount = 0, onClick, onContextMenu, delay = 0, children }: {
+  label: string; title?: string; selected: boolean; unread: boolean; unreadCount?: number; onClick: () => void; onContextMenu?: (e: ReactMouseEvent) => void;
   /** its entrance's delay, so the rail fills in one after another */
   delay?: number;
   children: ReactNode;
@@ -520,7 +517,7 @@ function RailItem({ label, title, selected, unread, onClick, onContextMenu, dela
         className={cn('squircle no-drag relative grid size-[50px] place-items-center rounded-[14px] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]', selected ? ROW_ON : 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]')}
       >
         {children}
-        {unread && !selected ? <span aria-hidden className="absolute end-1 top-1 size-2.5 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
+        {unread && !selected ? (unreadCount ? <UnreadCount count={unreadCount} className="absolute end-0.5 top-0.5 ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : <span aria-hidden className="absolute end-1 top-1 size-2.5 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" />) : null}
       </motion.button>
       <RailLabel anchor={anchor} name={label} title={title} />
     </motion.li>
@@ -538,6 +535,14 @@ function BotRail({ rows, groups }: { rows: ReturnType<typeof buildRoster>; group
   const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
   const bots = useStore((s) => s.bots);
   const ordered = [...rows.filter((r) => r.bot.pinned), ...rows.filter((r) => !r.bot.pinned)];
+  const unreadMarks = useStore((s) => s.unread);
+  const unreadCounts = useStore((s) => s.unreadCount);
+  const threads = useStore((s) => s.threads);
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const x of threads) if (x.source !== 'group' && unreadMarks[x.id]) m.set(x.botId, (m.get(x.botId) ?? 0) + Math.max(1, unreadCounts[x.id] ?? 1));
+    return m;
+  }, [threads, unreadMarks, unreadCounts]);
   return (
     <>
       {/* on a Mac the window's buttons sit at the top left: the fold button goes under them */}
@@ -550,7 +555,7 @@ function BotRail({ rows, groups }: { rows: ReturnType<typeof buildRoster>; group
           {ordered.map((r, k) => (
             <RailItem
               key={r.bot.id} delay={Math.min(k, 12) * 0.025}
-              label={r.bot.name} title={r.bot.title} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread}
+              label={r.bot.name} title={r.bot.title} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} unreadCount={counts.get(r.bot.id) ?? 0}
               onClick={() => (r.chat ? void openThread(r.chat.id) : openBot(r.bot.id))}
             >
               <BotAvatar bot={r.bot} size={40} presence={r.presence} badge compact />

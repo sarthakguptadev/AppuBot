@@ -1283,4 +1283,10 @@ export default {
   'shared.effort.max': 'Максимальний',
   'shared.effort.ultra': 'Ультра',
   'shared.effort.default': 'Типовий',
+  'shared.form.bot.title': 'Посада',
+  'shared.form.bot.model': 'Модель',
+  'shared.form.bot.effort': 'Міркування',
+  'shared.form.bot.fast': 'Швидкий режим',
+  'shared.form.bot.permissions': 'Дозволи',
+  'shared.form.bot.apps': 'Застосунки',
 } satisfies Translation<typeof en>;

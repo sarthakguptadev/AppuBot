@@ -5,13 +5,13 @@
  *  - Its subagents: their characters side by side; the menu lists each with its name, its job and how it is doing,
  *    and one opens its chat in a tab of the top bar, to read only (SubagentView).
  */
-import { memo, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, ChevronDown, SquareTerminal, XCircle } from '../../components/ui/icons';
-import { DotAvatar, Icon, Popover, Spinner, cn } from '../../components/ui';
+import { BotAvatar, Icon, Popover, Spinner, cn } from '../../components/ui';
 import { getLocale } from '@appubot/chat-core';
 import { useT } from '../../lib/i18n';
 import { subTabs } from './subTabs';
-import { backgroundTasks, subagents, type BgTask, type Subagent, type TaskState } from './turnExtras';
+import { backgroundTasks, liveSubagents, liveTasks, subagents, type BgTask, type Subagent, type TaskState } from './turnExtras';
 import { useThreadMessages } from './useThreadMessages';
 
 /** the menus' look: the app's own (Menu.tsx's glass popover, rounded, its rows) */
@@ -25,6 +25,18 @@ const TONE: Record<TaskState | Subagent['state'], string> = { running: 'bg-accen
 
 function StateDot({ state }: { state: keyof typeof TONE }) {
   return <span aria-hidden className={cn('size-2 shrink-0 rounded-full', TONE[state], state === 'running' && 'animate-pulse')} />;
+}
+
+/** A subagent's avatar: one of Appu's own shapes in its colour, at work while it runs. */
+export function SubagentAvatar({ agent, size, still }: { agent: Pick<Subagent, 'shape' | 'color' | 'state'>; size: number; still?: boolean }) {
+  return <BotAvatar shape={agent.shape} color={agent.color} size={size} mood={agent.state === 'running' ? 'working' : 'rest'} still={still ?? agent.state !== 'running'} cheer={false} />;
+}
+
+/** The time, a minute at a time: what has been finished for an hour leaves the bar without anything else changing. */
+export function useMinuteNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
+  return now;
 }
 
 const clock = (ts?: number) => (ts ? new Date(ts).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) : '');
@@ -74,7 +86,7 @@ function SubagentsMenu({ list, threadId }: { list: Subagent[]; threadId: string 
         <span className="flex -space-x-2">
           {list.slice(0, 2).map((a) => (
             <span key={a.toolCallId} className="rounded-full ring-2 ring-[var(--ab-surface-2,var(--ab-bg))]">
-              <DotAvatar look={a.look} color={a.color} size={20} state={a.state === 'running' ? 'thinking' : 'idle'} still={a.state !== 'running'} />
+              <SubagentAvatar agent={a} size={20} />
             </span>
           ))}
         </span>
@@ -92,7 +104,7 @@ function SubagentsMenu({ list, threadId }: { list: Subagent[]; threadId: string 
               onClick={() => { setOpen(false); subTabs.open(threadId, a.toolCallId); }}
               className={ROW}
             >
-              <DotAvatar look={a.look} color={a.color} size={34} state={a.state === 'running' ? 'thinking' : a.state === 'failed' ? 'error' : 'idle'} />
+              <SubagentAvatar agent={a} size={34} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex items-center gap-1.5 text-ui font-semibold text-fg">{a.name}{a.kind ? <span className="truncate text-[11px] font-normal text-muted">{a.kind}</span> : null}</span>
                 <span className="truncate text-note text-muted">{a.task}</span>
@@ -108,8 +120,9 @@ function SubagentsMenu({ list, threadId }: { list: Subagent[]; threadId: string 
 
 export const ThreadActivity = memo(function ThreadActivity({ threadId }: { threadId: string }) {
   const messages = useThreadMessages(threadId);
-  const tasks = useMemo(() => backgroundTasks(messages), [messages]);
-  const agents = useMemo(() => subagents(messages), [messages]);
+  const now = useMinuteNow();
+  const tasks = useMemo(() => liveTasks(backgroundTasks(messages), now), [messages, now]);
+  const agents = useMemo(() => liveSubagents(subagents(messages), now), [messages, now]);
   if (!tasks.length && !agents.length) return null;
   return (
     <div className="flex shrink-0 items-center gap-1.5">

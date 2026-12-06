@@ -257,4 +257,6 @@ export default {
   'server.check': 'Periksa sekarang',
   'server.updateNow': 'Perbarui sekarang',
   'sidebar.dropToPin': 'Letakkan di sini untuk menyematkan',
+  'general.lightSubagents': 'Subagen ringan',
+  'general.lightSubagents.desc': 'Subagen Claude Code berjalan di model kecil dan cepatnya (Haiku): menjawab lebih cepat dan memakai jauh lebih sedikit token. Mati: memakai model bot.',
 } satisfies Translation<typeof en>;

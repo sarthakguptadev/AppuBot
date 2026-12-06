@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
-import { backgroundTasks, latestPlan, subagentPersona, subagents } from './turnExtras';
+import { BotShape } from '@appubot/protocol';
+import { backgroundTasks, latestPlan, liveSubagents, liveTasks, SIDE_WORK_KEEP_MS, subagentPersona, subagents } from './turnExtras';
 
 const msg = (parts: Message['parts'], status: Message['status'] = 'complete', id = 'm1'): Message =>
   ({ id, threadId: 't', role: 'agent', parts, status, createdAt: 1, updatedAt: 1 }) as unknown as Message;
@@ -35,5 +36,28 @@ describe("what an agent has going beside its reply", () => {
     expect(list[0]).toMatchObject({ task: 'Find the bug', kind: 'explore', state: 'done', answer: 'Found it' });
     expect(list[0]!.steps.map((s) => s.type === 'tool_call' && s.toolCallId)).toEqual(['s1']);
     expect(subagentPersona('task1')).toEqual(subagentPersona('task1'));
+  });
+
+  it('wears one of Appu\'s own shapes', () => {
+    expect(BotShape.options).toContain(subagentPersona('task1').shape);
+  });
+
+  it('drops a stopped terminal at once, and what has been quiet or finished for an hour', () => {
+    const now = 10 * SIDE_WORK_KEEP_MS;
+    const base = { command: 'x', output: '', toolCallId: 'c' };
+    const tasks = [
+      { ...base, id: 'a', state: 'stopped' as const, lastAt: now },
+      { ...base, id: 'b', state: 'running' as const, lastAt: now - 60_000 },
+      { ...base, id: 'c', state: 'done' as const, lastAt: now - SIDE_WORK_KEEP_MS - 1 },
+      { ...base, id: 'd', state: 'running' as const, lastAt: now - SIDE_WORK_KEEP_MS - 1 },
+    ];
+    expect(liveTasks(tasks, now).map((x) => x.id)).toEqual(['b']);
+  });
+
+  it('keeps a finished subagent in the bar for an hour', () => {
+    const [a] = subagents([msg([call({ toolCallId: 'task1', title: 'Task', rawInput: { description: 'd', prompt: 'p' }, endedAt: 1000 })])]);
+    expect(liveSubagents([a!], 1000 + SIDE_WORK_KEEP_MS - 1)).toHaveLength(1);
+    expect(liveSubagents([a!], 1000 + SIDE_WORK_KEEP_MS + 1)).toHaveLength(0);
+    expect(liveSubagents([{ ...a!, state: 'running' }], 1000 + 5 * SIDE_WORK_KEEP_MS)).toHaveLength(1);
   });
 });

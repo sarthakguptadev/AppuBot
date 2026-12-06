@@ -190,6 +190,9 @@ export function GeneralSection() {
             onChange={(defaultModeId) => void updateSettings({ defaultModeId })}
           />
         </SettingRow>
+        <SettingRow title={t('general.lightSubagents')} description={t('general.lightSubagents.desc')}>
+          <Switch label={t('general.lightSubagents')} checked={settings.lightSubagents ?? true} onChange={(lightSubagents) => void updateSettings({ lightSubagents })} />
+        </SettingRow>
         {/* a computer from before backup models keeps none */}
         {backupModels ? (
           <SettingRow title={t('bots.panel.backups')} controlClassName={AGENT_CONTROL}>

@@ -935,4 +935,8 @@ export default {
   'today.digest.body': 'Precisa de você: {needs} · Concluído: {done}',
   'tray.computerOffline': '{name} (offline)',
   'tray.noBots': 'Nenhum bot ainda',
+  'main.tasks.done': 'A tarefa em segundo plano “{name}” terminou',
+  'main.tasks.failed': 'A tarefa em segundo plano “{name}” falhou',
+  'main.tasks.stopped': 'A tarefa em segundo plano “{name}” foi interrompida',
+  'main.dashboard.allowCommand': '{name} quer que o cartão do painel “{card}” execute este comando a cada {every} min para se atualizar:\n\n{command}',
 } satisfies Translation<typeof en>;

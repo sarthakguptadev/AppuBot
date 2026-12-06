@@ -107,7 +107,9 @@ export function stripMarkdown(md: string): string {
     .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
     .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?!\w)/g, '$1$2')
     .replace(/(^|[^\w_])_(?=\S)([^_\n]*?\S)_(?!\w)/g, '$1$2')
-    .replace(/~~(.+?)~~/g, '$1');
+    .replace(/~~(.+?)~~/g, '$1')
+    .replace(/==(?=\S)([^=\n]*?\S)==/g, '$1')
+    .replace(/\+\+(?=\S)([^+\n]*?\S)\+\+/g, '$1');
 }
 
 /**

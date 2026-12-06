@@ -936,4 +936,8 @@ export const en = {
   'today.digest.body': 'Needs you: {needs} · Done: {done}',
   'tray.computerOffline': '{name} (offline)',
   'tray.noBots': 'No bots yet',
+  'main.tasks.done': 'Background task “{name}” finished',
+  'main.tasks.failed': 'Background task “{name}” failed',
+  'main.tasks.stopped': 'Background task “{name}” stopped',
+  'main.dashboard.allowCommand': '{name} wants the Dashboard card “{card}” to run this command every {every} min to refresh itself:\n\n{command}',
 } as const;

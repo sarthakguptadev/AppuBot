@@ -935,4 +935,8 @@ export default {
   'today.digest.body': 'आपका इंतज़ार: {needs} · हो गया: {done}',
   'tray.computerOffline': '{name} (ऑफ़लाइन)',
   'tray.noBots': 'अभी कोई बॉट नहीं',
+  'main.tasks.done': 'बैकग्राउंड टास्क “{name}” पूरा हुआ',
+  'main.tasks.failed': 'बैकग्राउंड टास्क “{name}” विफल रहा',
+  'main.tasks.stopped': 'बैकग्राउंड टास्क “{name}” रुक गया',
+  'main.dashboard.allowCommand': '{name} चाहता है कि डैशबोर्ड कार्ड “{card}” खुद को अपडेट करने के लिए हर {every} मिनट यह कमांड चलाए:\n\n{command}',
 } satisfies Translation<typeof en>;

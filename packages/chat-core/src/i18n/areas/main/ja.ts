@@ -928,4 +928,8 @@ export default {
   'today.digest.body': '対応が必要: {needs} · 完了: {done}',
   'tray.computerOffline': '{name}（オフライン）',
   'tray.noBots': 'まだボットがいません',
+  'main.tasks.done': 'バックグラウンドタスク「{name}」が完了しました',
+  'main.tasks.failed': 'バックグラウンドタスク「{name}」が失敗しました',
+  'main.tasks.stopped': 'バックグラウンドタスク「{name}」が停止しました',
+  'main.dashboard.allowCommand': '{name} が、ダッシュボードのカード「{card}」を更新するため、{every} 分ごとにこのコマンドを実行しようとしています：\n\n{command}',
 } satisfies Translation<typeof en>;

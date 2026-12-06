@@ -4,6 +4,7 @@
  * and dialogs that say where something is kept or runs read it, so a cloud computer's pages never say "this Mac".
  */
 import { computerDisplayName, getLocale } from '@appubot/chat-core';
+import { isSelfHostedTarget } from '@appubot/protocol';
 import { THIS_MACHINE } from '../../lib/platform';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
@@ -49,4 +50,12 @@ export function useCloudUpToDate(): boolean | undefined {
   const team = useCloudLink((s) => s.team);
   const upToDate = useCloud((s) => (team ? s.view?.teams?.find((t) => t.team.id === team)?.computer : s.view?.computer)?.fix?.upToDate);
   return remote ? upToDate : undefined;
+}
+
+/**
+ * The computer on screen is a self-hosted one (a VPS, another PC): it pairs phones itself, with a QR carrying its own
+ * public addresses, as this computer does (an AppuBot Cloud computer pairs them through the account instead).
+ */
+export function useSelfHostedOnScreen(): boolean {
+  return useCloudLink((s) => s.computer === 'cloud' && isSelfHostedTarget(s.team));
 }

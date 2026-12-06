@@ -257,4 +257,6 @@ export default {
   'server.check': 'Kiểm tra ngay',
   'server.updateNow': 'Cập nhật ngay',
   'sidebar.dropToPin': 'Thả vào đây để ghim',
+  'general.lightSubagents': 'Tác tử phụ nhẹ',
+  'general.lightSubagents.desc': 'Các tác tử phụ của Claude Code chạy trên mô hình nhỏ, nhanh (Haiku): trả lời sớm hơn và tốn ít token hơn nhiều. Tắt: dùng mô hình của bot.',
 } satisfies Translation<typeof en>;

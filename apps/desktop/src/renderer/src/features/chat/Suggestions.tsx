@@ -126,7 +126,12 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
     return m?.role === 'user' ? [m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(' ')] : [];
   }) : []), [conv]);
   const offered = useMemo(() => cleanFollowUps(followUps ?? []).filter((line) => !hiddenFollowUps.has(`${seed}\n${followUpKey(line)}`)), [followUps, seed, hiddenFollowUps.size]);
-  const picked = useMemo(() => pickPills({ facts, seed: `${bot.id}:${seed}`, room, hide: hidden, followUps: offered, sent }), [facts, seed, room, bot.id, hidden.size, offered, sent]);
+  // the app's own ideas (connect an app, pair a phone…) only open a chat, before it is about anything: once the person
+  // and the bot are talking, the pills are the bot's follow-ups on what was said (2026-12-06: "suggestions must fit the
+  // message or the discussion")
+  const early = sent.length <= 1;
+  const picked = useMemo(() => pickPills({ facts, seed: `${bot.id}:${seed}`, room: early || offered.length ? room : 0, hide: hidden, followUps: offered, sent }), [facts, seed, room, bot.id, hidden.size, offered, sent, early]);
+  const suggestions = early ? picked.suggestions : [];
   const row = `${threadId}\n${seed}`;
   const away = (id: SuggestionId) => { hidden.add(id); hiddenRows.add(row); redraw((n) => n + 1); };
   const followUpAway = (line: string) => { hiddenFollowUps.add(`${seed}\n${followUpKey(line)}`); hiddenRows.add(row); redraw((n) => n + 1); };
@@ -152,7 +157,7 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
       {picked.followUps.map((line) => (
         <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('chat.suggest.hide')} />
       ))}
-      {picked.suggestions.map((s) => (
+      {suggestions.map((s) => (
         <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('chat.suggest.hide')} />
       ))}
     </>

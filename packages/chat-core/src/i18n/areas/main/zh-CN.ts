@@ -928,4 +928,8 @@ export default {
   'today.digest.body': '需要你：{needs} · 已完成：{done}',
   'tray.computerOffline': '{name}（离线）',
   'tray.noBots': '还没有机器人',
+  'main.tasks.done': '后台任务“{name}”已完成',
+  'main.tasks.failed': '后台任务“{name}”失败',
+  'main.tasks.stopped': '后台任务“{name}”已停止',
+  'main.dashboard.allowCommand': '{name} 希望仪表板卡片“{card}”每 {every} 分钟运行此命令以自动刷新：\n\n{command}',
 } satisfies Translation<typeof en>;

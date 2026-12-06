@@ -935,4 +935,8 @@ export default {
   'today.digest.body': 'Wacht op jou: {needs} · Klaar: {done}',
   'tray.computerOffline': '{name} (offline)',
   'tray.noBots': 'Nog geen bots',
+  'main.tasks.done': 'Achtergrondtaak ‘{name}’ is klaar',
+  'main.tasks.failed': 'Achtergrondtaak ‘{name}’ is mislukt',
+  'main.tasks.stopped': 'Achtergrondtaak ‘{name}’ is gestopt',
+  'main.dashboard.allowCommand': '{name} wil dat de dashboardkaart ‘{card}’ elke {every} min deze opdracht uitvoert om zichzelf bij te werken:\n\n{command}',
 } satisfies Translation<typeof en>;

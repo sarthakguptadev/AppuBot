@@ -574,6 +574,13 @@ export const QuestionFormSchema = z.object({
     /** the agent it runs on, as the apps name it */
     agent: z.string().optional(),
     computerUse: z.boolean().optional(),
+    /** a new bot's title, model, effort, fast mode, approval level and apps, as the apps name them */
+    title: z.string().optional(),
+    model: z.string().optional(),
+    effort: z.string().optional(),
+    fast: z.boolean().optional(),
+    mode: z.string().optional(),
+    apps: z.array(z.string()).optional(),
     /** the caller changing itself */
     self: z.boolean().default(false),
     changes: z.array(FormChangeSchema).default([]),
@@ -632,6 +639,8 @@ export const PartSchema = z.discriminatedUnion('type', [
      * chat's own model again (`back`). `text` says it in words for apps that don't read this.
      */
     model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
+    /** a background task of the bot's (`run_task`) that ended, opening the turn it woke the bot for */
+    task: z.object({ id: z.string(), name: z.string(), state: z.enum(['done', 'failed', 'stopped']) }).optional(),
   }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the
@@ -1256,6 +1265,8 @@ export const SettingsSchema = z.object({
   defaultEffort: z.string().default(''),
   /** fast mode for new bots (`Bot.fast`; applied where the model offers it) */
   defaultFast: z.boolean().default(false),
+  /** Claude Code's subagents run on its small, fast model (Haiku) instead of the bot's: far fewer tokens (2026-12-06) */
+  lightSubagents: z.boolean().default(true),
   /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it, e.g. Claude Code's Bypass, "Full access") */
   defaultModeId: z.string().default('bypassPermissions'),
   /** backup models for every bot without its own list (`Bot.backups`); absent: none. Older computers leave it out. */

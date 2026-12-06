@@ -258,4 +258,6 @@ export default {
   'server.check': 'अभी जाँचें',
   'server.updateNow': 'अभी अपडेट करें',
   'sidebar.dropToPin': 'पिन करने के लिए यहाँ छोड़ें',
+  'general.lightSubagents': 'हल्के सब-एजेंट',
+  'general.lightSubagents.desc': 'Claude Code के सब-एजेंट उसके छोटे, तेज़ मॉडल (Haiku) पर चलते हैं: वे जल्दी जवाब देते हैं और बहुत कम टोकन खर्च करते हैं। बंद होने पर: वे बॉट का मॉडल इस्तेमाल करते हैं।',
 } satisfies Translation<typeof en>;

@@ -963,4 +963,8 @@ export default {
   'today.digest.body': 'بانتظارك: {needs} · تم: {done}',
   'tray.computerOffline': '{name} (غير متصل)',
   'tray.noBots': 'لا بوتات بعد',
+  'main.tasks.done': 'انتهت المهمة الخلفية «{name}»',
+  'main.tasks.failed': 'فشلت المهمة الخلفية «{name}»',
+  'main.tasks.stopped': 'توقفت المهمة الخلفية «{name}»',
+  'main.dashboard.allowCommand': 'يريد {name} أن تشغّل بطاقة لوحة المعلومات «{card}» هذا الأمر كل {every} دقيقة لتحديث نفسها:\n\n{command}',
 } satisfies Translation<typeof en>;

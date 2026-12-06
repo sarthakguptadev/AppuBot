@@ -1,5 +1,5 @@
 import { Button, Dialog } from '../../components/ui';
-import { useThisComputer } from '../cloud/thisComputer';
+import { useSelfHostedOnScreen, useThisComputer } from '../cloud/thisComputer';
 import { PairingView } from './PairingView';
 import { machineParams, useT } from '../../lib/i18n';
 
@@ -11,16 +11,19 @@ import { machineParams, useT } from '../../lib/i18n';
 export function PairDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const computer = useThisComputer();
+  // a self-hosted computer pairs a phone itself (its QR carries its public address)
+  const selfHosted = useSelfHostedOnScreen();
+  const remote = computer.remote && !selfHosted;
   return (
     <Dialog
       open={open}
       onClose={onClose}
       size="sm"
       title={t('prefs.pair.title')}
-      description={computer.remote ? t('prefs.pair.remote.desc', { name: computer.name }) : t('prefs.pair.desc')}
+      description={remote ? t('prefs.pair.remote.desc', { name: computer.name }) : t('prefs.pair.desc')}
       footer={<Button variant="primary" data-autofocus onClick={onClose}>{t('prefs.common.done')}</Button>}
     >
-      {computer.remote ? (
+      {remote ? (
         <p className="pt-2 pb-1 text-copy leading-relaxed text-fg-2">
           {t('prefs.pair.remote.body', { name: computer.name, ...machineParams() })}
         </p>

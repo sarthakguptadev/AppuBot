@@ -22,6 +22,8 @@ const DONT_ALLOW = (): string => t('main.vault.dontAllow');
 const allows = (answer: string | null | undefined): boolean => !!answer && [ALLOW(), 'Allow'].some((w) => w.toLowerCase() === answer.trim().toLowerCase());
 /** the longest job / instructions a bot may propose for another bot: the user reviews all of it, so it must fit on screen */
 const STEER_MAX = { job: 300, instructions: 4000 } as const;
+/** how long a bot that didn't wait for another's reply may still be told of it */
+const BOT_REPLY_LATER_MS = 3 * 60 * 60_000;
 /** the biggest file `transcribe_audio` reads (a video's sound included) */
 const HEAR_MAX_BYTES = 100 * 1024 * 1024;
 const OGG_EXT = new Set(['ogg', 'oga', 'opus']);
@@ -73,6 +75,12 @@ export class AgentBridgeService {
   context(a: AgentContext): { botId: string; threadId: string; botName: string; workspace: string; computerUse: boolean } {
     const bot = this.bot(a);
     return { botId: bot.id, threadId: a.threadId, botName: bot.name, workspace: bot.workspace, computerUse: bot.computerUse && computerUseSupported(process.platform) };
+  }
+
+  /** The user's Allow, asked in the caller's chat (a dashboard card's refresh command). */
+  async allowed(a: AgentContext, question: string): Promise<boolean> {
+    const { answer } = await this.ask(a, question, [ALLOW(), DONT_ALLOW()], 600);
+    return allows(answer);
   }
 
   async ask(a: AgentContext, question: string, options: string[], timeoutSec: number): Promise<{ answer: string | null }> {
@@ -398,9 +406,21 @@ export class AgentBridgeService {
     const wait = p.wait !== false;
     const preface = renderBotMessagePreface({ from: { id: me.id, name: me.name }, you: { id: to.id, name: to.name }, waits: wait });
     const r = this.ctx.s.chat.send({ threadId: thread.id, text: p.text, attachments: [], images: [] }, 'bot', { quiet: true, from: { botId: me.id, name: me.name }, preface, hop });
-    if (!wait) return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: false };
+    // not waiting, or the wait running out: the caller hears the reply when it comes, in a turn of its own (2026-12-06:
+    // "it can launch helpers and be notified when they finish")
+    const later = () => {
+      if (p.notify === false || !a.threadId) return;
+      void this.waitReply(r.agentMessageId, BOT_REPLY_LATER_MS).then((done) => {
+        if (!done || !this.ctx.s.threads.get(a.threadId)) return;
+        const reply = done.status === 'cancelled' ? '(stopped before answering)' : replyTextOf(done.message) || '(no answer)';
+        try {
+          this.ctx.s.chat.ownTurn(a.threadId, `[From AppuBot, not from the user: ${to.name} answered the message you sent it.]\n\n${reply.slice(0, 20000)}\n\nCarry on with what you asked it for, and tell the user what came of it.`, { notify: true });
+        } catch (e) { this.ctx.log.warn('telling a bot of a reply failed', String(e)); }
+      });
+    };
+    if (!wait) { later(); return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: false }; }
     const done = await this.waitReply(r.agentMessageId, BOT_MESSAGE_WAIT_MS);
-    if (!done) return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: true };
+    if (!done) { later(); return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: true }; }
     if (done.status === 'cancelled') return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: '(stopped before answering)', timedOut: false };
     return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: replyTextOf(done.message) || '(no answer)', timedOut: false };
   }
@@ -655,7 +675,10 @@ export class AgentBridgeService {
     return this.detail(a, this.ctx.s.bots.update(bot.id, p));
   }
 
-  /** A new bot, once the user allows it. It starts quiet (no greeting: the user isn't in its chat). */
+  /**
+   * A new bot, once the user allows it, set up in one go (title, look, agent, model, effort, mode, apps): the card lays
+   * each choice out as a row. It starts quiet (no greeting: the user isn't in its chat).
+   */
   async createBot(a: AgentContext, p: MethodParams<'agent.bots.create'>): Promise<MethodResult<'agent.bots.create'>> {
     const name = cleanBotName(p.name);
     if (!name) throw new RpcError('invalid_params', 'A bot needs a name');
@@ -667,10 +690,41 @@ export class AgentBridgeService {
     }
     if (p.computerUse === true) noComputerUseHere();
     const computerUse = p.computerUse ?? false;
+    // the caller's own chat knows its agent's models, efforts and modes: a pick on that agent is checked against them
+    const mine = this.chatOf(a.botId);
+    const sameAgent = providerId === this.bot(a).providerId;
+    let model: string | undefined;
+    if (p.modelId) {
+      const models = sameAgent ? mine?.models ?? [] : [];
+      const m = models.find((x) => x.id === p.modelId);
+      if (sameAgent && models.length && !m) throw new RpcError('invalid_params', `No model "${p.modelId}". Models: ${models.map((x) => x.id).join(', ')}`);
+      model = m?.name ?? p.modelId;
+    }
+    if (p.effort && sameAgent) {
+      const efforts = mine?.efforts ?? [];
+      if (efforts.length && !efforts.some((e) => e.id === p.effort)) throw new RpcError('invalid_params', `No effort "${p.effort}". Efforts: ${efforts.map((e) => e.id).join(', ')}`);
+    }
+    let mode: string | undefined;
+    if (p.modeId) {
+      const level = approvalLevel(permissionChoice(providerId, p.modeId));
+      mode = level ? t(LEVEL_NAME[level]) : p.modeId;
+    }
+    if (p.characterId && !this.ctx.s.characters.get(p.characterId)) {
+      const all = this.ctx.s.characters.list();
+      throw new RpcError('invalid_params', all.length ? `No character "${p.characterId}". Characters: ${all.map((c) => `${c.id} (${c.name})`).join(', ')}` : 'There are no characters yet');
+    }
+    // apps: only those named (every connected app when left out, as for any new bot)
+    const connected = this.ctx.s.composioFor(this.ctx.s.logins.scopeOfBot(this.bot(a))).connectedSlugs();
+    const appsOff = p.appsOn ? connected.filter((slug) => !p.appsOn!.includes(slug)) : undefined;
+    const appNames = p.appsOn?.filter((slug) => connected.includes(slug)).map((slug) => this.ctx.s.composio.appName(slug));
+    const title = p.title?.trim() || undefined;
     const lines = [
       t('main.agentBridge.newBot', { name: this.bot(a).name, bot: name }), '',
       t('main.agentBridge.runsOnLine', { agent: this.agentName(providerId) }),
+      ...(model ? [`${t('shared.form.bot.model')}: ${model}`] : []),
+      ...(mode ? [`${t('shared.form.bot.permissions')}: ${mode}`] : []),
       t(computerUse ? 'main.agentBridge.computerUseOnLine' : 'main.agentBridge.computerUseOffLine'),
+      ...(title ? [`${t('shared.form.bot.title')}: ${title}`] : []),
       ...(p.job?.trim() ? ['', t('main.agentBridge.jobLine', { job: p.job.trim() })] : []),
       ...(p.instructions?.trim() ? ['', t('main.agentBridge.instructionsLine'), p.instructions.trim()] : []),
     ];
@@ -679,7 +733,10 @@ export class AgentBridgeService {
     const form: QuestionForm = {
       kind: 'bot', fields: botCardFields(name),
       bot: {
-        action: 'create', name, ...look, agent: this.agentName(providerId), computerUse, self: false, changes: [],
+        action: 'create', name, ...look, ...(p.characterId ? { characterId: p.characterId } : {}), agent: this.agentName(providerId), computerUse, self: false,
+        changes: p.chief ? [{ label: t('main.agentBridge.label.chief'), value: t('main.agentBridge.chiefYes'), grants: true }] : [],
+        ...(title ? { title } : {}), ...(model ? { model } : {}), ...(p.effort ? { effort: p.effort } : {}), ...(p.fast ? { fast: true } : {}),
+        ...(mode ? { mode } : {}), ...(appNames ? { apps: appNames } : {}),
         ...(p.job?.trim() ? { job: p.job.trim() } : {}), ...(p.instructions?.trim() ? { instructions: p.instructions.trim() } : {}),
       },
     };
@@ -688,7 +745,11 @@ export class AgentBridgeService {
       if (!n) throw new RpcError('invalid_params', t('main.agentBridge.nameNeeded'), { problems: { name: t('main.agentBridge.required') } });
       return n;
     }, (n) => `Allowed: ${n}`);
-    const bot = this.ctx.s.bots.create({ ...p, name: picked ?? name, providerId, computerUse }, { ...(this.bot(a).memberId ? { memberId: this.bot(a).memberId } : {}) });
+    const { appsOn: _on, ...fields } = p;
+    const bot = this.ctx.s.bots.create(
+      { ...fields, name: picked ?? name, providerId, computerUse, ...(title !== undefined ? { title } : {}), ...(appsOff ? { appsOff } : {}) },
+      { ...(this.bot(a).memberId ? { memberId: this.bot(a).memberId } : {}) },
+    );
     return this.detail(a, bot);
   }
 

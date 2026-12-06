@@ -935,4 +935,8 @@ export default {
   'today.digest.body': 'আপনার অপেক্ষায়: {needs} · সম্পন্ন: {done}',
   'tray.computerOffline': '{name} (অফলাইন)',
   'tray.noBots': 'এখনো কোনো বট নেই',
+  'main.tasks.done': 'পটভূমির কাজ “{name}” শেষ হয়েছে',
+  'main.tasks.failed': 'পটভূমির কাজ “{name}” ব্যর্থ হয়েছে',
+  'main.tasks.stopped': 'পটভূমির কাজ “{name}” থেমে গেছে',
+  'main.dashboard.allowCommand': '{name} চায় ড্যাশবোর্ড কার্ড “{card}” নিজেকে হালনাগাদ করতে প্রতি {every} মিনিটে এই কমান্ড চালাক:\n\n{command}',
 } satisfies Translation<typeof en>;

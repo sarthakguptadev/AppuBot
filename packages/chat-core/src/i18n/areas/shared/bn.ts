@@ -1141,4 +1141,10 @@ export default {
   'shared.effort.max': 'সর্বোচ্চ',
   'shared.effort.ultra': 'আল্ট্রা',
   'shared.effort.default': 'ডিফল্ট',
+  'shared.form.bot.title': 'পদবি',
+  'shared.form.bot.model': 'মডেল',
+  'shared.form.bot.effort': 'চিন্তার মাত্রা',
+  'shared.form.bot.fast': 'দ্রুত মোড',
+  'shared.form.bot.permissions': 'অনুমতি',
+  'shared.form.bot.apps': 'অ্যাপ',
 } satisfies Translation<typeof en>;

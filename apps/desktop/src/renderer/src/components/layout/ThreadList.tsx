@@ -32,11 +32,21 @@ export type ThreadMark = 'waiting' | 'working' | 'unread' | null;
 const markOf = (s: Omit<RowState, 'onScreen'>): ThreadMark => (s.waiting ? 'waiting' : s.working ? 'working' : s.unread ? 'unread' : null);
 
 /** A small mark at the end of a row: the attention colour while it waits on you, turning while it works, blue when unread. */
-export function StatusMark({ mark }: { mark: ThreadMark }) {
+/** How many replies wait to be read: a small pill with the number (99+ past that). */
+export function UnreadCount({ count, className }: { count: number; className?: string }) {
+  const tr = useT();
+  return (
+    <span role="img" aria-label={`${tr('sidebar.unread')}: ${count}`} className={cn('grid h-[17px] min-w-[17px] shrink-0 place-items-center rounded-full bg-unread px-[5px] text-[10.5px] leading-none font-semibold tabular-nums text-white', className)}>
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+export function StatusMark({ mark, count }: { mark: ThreadMark; count?: number }) {
   const tr = useT();
   if (mark === 'working') return <span role="img" aria-label={tr('shared.roster.working')} className="flex h-[11px] shrink-0 items-center text-fg-2"><WorkingDots size={3.5} /></span>;
   if (mark === 'waiting') return <span role="img" aria-label={tr('sidebar.needsYou')} className="size-[7px] shrink-0 rounded-full bg-attention" />;
-  if (mark === 'unread') return <span role="img" aria-label={tr('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" />;
+  if (mark === 'unread') return count ? <UnreadCount count={count} /> : <span role="img" aria-label={tr('sidebar.unread')} className="size-[7px] shrink-0 rounded-full bg-unread" />;
   return null;
 }
 
@@ -160,6 +170,7 @@ function ThreadRow({ t, state, renaming, onRename, onRenamed }: {
   }
 
   const title = threadTitle(t);
+  const unreadOf = useStore((s) => s.unreadCount[t.id] ?? 1);
   return (
     <div
       className="group/thread relative"
@@ -183,7 +194,7 @@ function ThreadRow({ t, state, renaming, onRename, onRenamed }: {
           {title}
         </span>
         <span className="flex shrink-0 items-center text-note tabular-nums text-muted/80 transition-opacity group-focus-within/thread:opacity-0 group-hover/thread:opacity-0">
-          {markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
+          {markOf(state) ? <StatusMark mark={markOf(state)} count={unreadOf} /> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">

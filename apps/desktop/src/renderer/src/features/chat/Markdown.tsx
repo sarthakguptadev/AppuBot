@@ -17,6 +17,7 @@ import { MentionChip } from './MentionChip';
 import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
+import { remarkMarks } from './remarkMarks';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
@@ -172,7 +173,7 @@ const components: Components = {
     : null),
 };
 
-const remarkPlugins = [remarkGfm, remarkAlerts];
+const remarkPlugins = [remarkGfm, remarkAlerts, remarkMarks];
 // $x^2$, $$…$$, \(…\) and \[…\] typeset as maths, made $$ first by chat-core `normalizeMathDelimiters` (a lone $ is a
 // price, never maths); KaTeX's own errors show in place rather than throwing.
 // KaTeX (~250 KB, plus its CSS) is a chunk of its own: loaded in a quiet moment after launch, or at once when a text
@@ -186,7 +187,7 @@ export function loadMath(): Promise<void> {
   mathLoading ??= Promise.all([import('remark-math'), import('rehype-katex'), import('katex/dist/katex.min.css')])
     .then(([remarkMath, rehypeKatex]) => {
       mathPlugins = {
-        remark: [remarkGfm, [remarkMath.default, { singleDollarTextMath: false }], remarkAlerts],
+        remark: [remarkGfm, [remarkMath.default, { singleDollarTextMath: false }], remarkAlerts, remarkMarks],
         rehype: [[rehypeKatex.default, { throwOnError: false, strict: false }]],
       };
       for (const l of mathListeners) l();

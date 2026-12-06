@@ -373,6 +373,10 @@ export interface Services {
   handoffs: HandoffService;
   /** goals bots work toward on their own (`services/goals.ts`) */
   goals: GoalsService;
+  /** commands bots run in the background, waking them when they end (`run_task`) */
+  tasks: import('./services/bgTasks').BackgroundTasksService;
+  /** the Dashboard's cards (`services/dashboard.ts`) */
+  dashboard: import('./services/dashboard').DashboardService;
   channels: ChannelsService;
   /** the bots' Slack and Discord accounts (`services/messengers.ts`); started and stopped with `channels` */
   messengers: MessengersService;

@@ -9,6 +9,7 @@ import { ActivityBar } from './ActivityBar';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { SearchView } from '../../features/search/SearchView';
+import { DashboardView } from '../../features/dashboard/DashboardView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
 import { SupportWidget } from '../../features/support/SupportWidget';
 import { useWhatsNewAutoOpen } from '../../features/whatsNew/WhatsNew';
@@ -160,6 +161,7 @@ export function MainLayout() {
                 : mainPage === 'planning' ? <PlanningView />
                 : mainPage === 'marketplace' ? <MarketplaceView />
                 : mainPage === 'usage' ? <UsageView />
+                : mainPage === 'dashboard' ? <DashboardView />
                 : <SearchView />}
             </PageIn>
           ) : groupOpen ? (

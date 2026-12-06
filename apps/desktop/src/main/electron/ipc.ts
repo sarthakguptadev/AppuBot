@@ -1,4 +1,5 @@
 /** IPC handlers for every `appubot:*` channel the preload exposes (see src/preload/api.d.ts). */
+import { openDashboardWindow } from './dashboardWindow';
 import { execFile, spawn } from 'node:child_process';
 import { cancelAuthRelay, catchAuthReturn, type AuthRelayRequest } from './authRelay';
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -137,6 +138,7 @@ export function registerIpc(core: Core): void {
   // screen: this Mac's gateway hears nothing of what is sent to an AppuBot computer
   ipcMain.on('appubot:usedApp', () => core.ctx.s.appUpdate.noteActivity());
   ipcMain.handle('appubot:openExternal', (_e, url: string) => openExternalSafe(String(url)));
+  ipcMain.handle('appubot:openDashboard', () => openDashboardWindow());
   // an agent's sign-in on your AppuBot computer, finished in this computer's browser: its return is caught here
   ipcMain.handle('appubot:authRelay', (_e, req: AuthRelayRequest) => catchAuthReturn({ url: String(req?.url), port: Number(req?.port), path: String(req?.path) }, openExternalSafe));
   ipcMain.handle('appubot:authRelayCancel', (_e, port: number) => { cancelAuthRelay(Number(port)); });

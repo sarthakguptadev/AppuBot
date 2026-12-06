@@ -1070,4 +1070,10 @@ export default {
   'shared.effort.max': 'สูงสุด',
   'shared.effort.ultra': 'อัลตร้า',
   'shared.effort.default': 'ค่าเริ่มต้น',
+  'shared.form.bot.title': 'ตำแหน่ง',
+  'shared.form.bot.model': 'โมเดล',
+  'shared.form.bot.effort': 'การใช้เหตุผล',
+  'shared.form.bot.fast': 'โหมดเร็ว',
+  'shared.form.bot.permissions': 'สิทธิ์',
+  'shared.form.bot.apps': 'แอป',
 } satisfies Translation<typeof en>;

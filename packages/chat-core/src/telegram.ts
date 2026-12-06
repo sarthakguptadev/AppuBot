@@ -30,6 +30,9 @@ export function telegramInline(src: string): string {
     .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?![*\w])/g, '$1<i>$2</i>')
     .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)/g, '$1<i>$2</i>')
     .replace(/~~(?=\S)([^\n]*?\S)~~/g, '<s>$1</s>')
+    // AppuBot's ++underline++ is Telegram's <u>; its ==highlight== has no tag there, so it goes bold
+    .replace(/\+\+(?=\S)([^+\n]*?\S)\+\+/g, '<u>$1</u>')
+    .replace(/==(?=\S)([^=\n]*?\S)==/g, '<b>$1</b>')
     .replace(/\|\|(?=\S)([^\n]*?\S)\|\|/g, '<tg-spoiler>$1</tg-spoiler>');
   // placeholders can nest (a link's text holding code), so restore until none are left
   for (let i = 0; i < 4 && s.includes('\u0000'); i++) s = s.replace(/\u0000(\d+)\u0000/g, (_, n: string) => held[Number(n)] ?? '');
@@ -43,7 +46,8 @@ export function stripInline(src: string): string {
     .replace(/!?\[([^\]\n]*)\]\(([^)\s]+)[^)]*\)/g, (_, t: string, u: string) => t || u)
     .replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1')
     .replace(/(^|[^*\w])\*(?=\S)([^*\n]+?)\*(?![*\w])/g, '$1$2').replace(/(^|[^\w])_(?=\S)([^_\n]+?)_(?!\w)/g, '$1$2')
-    .replace(/~~(.+?)~~/g, '$1');
+    .replace(/~~(.+?)~~/g, '$1')
+    .replace(/==(?=\S)([^=\n]*?\S)==/g, '$1').replace(/\+\+(?=\S)([^+\n]*?\S)\+\+/g, '$1');
 }
 
 /** One piece of the message: a single line or a whole block, already HTML. `pre` pieces can be split by line. */

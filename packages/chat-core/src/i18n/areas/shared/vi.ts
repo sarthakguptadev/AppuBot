@@ -1070,4 +1070,10 @@ export default {
   'shared.effort.max': 'Tối đa',
   'shared.effort.ultra': 'Siêu cao',
   'shared.effort.default': 'Mặc định',
+  'shared.form.bot.title': 'Chức danh',
+  'shared.form.bot.model': 'Mô hình',
+  'shared.form.bot.effort': 'Suy luận',
+  'shared.form.bot.fast': 'Chế độ nhanh',
+  'shared.form.bot.permissions': 'Quyền',
+  'shared.form.bot.apps': 'Ứng dụng',
 } satisfies Translation<typeof en>;

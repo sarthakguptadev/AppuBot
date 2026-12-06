@@ -3,7 +3,7 @@
 // room's header keeps the older strip and capsule (CRUMB, HEADER_STRIP below; GroupView).
 import { useEffect, useMemo } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
-import { BotAvatar, Button, DotAvatar, Icon, Menu, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { GlobeSimple, PanelRight, Pin, Plus, SquarePen, X } from '../../components/ui/icons';
 import { shortcut } from '../../lib/platform';
 import { botTabs, useBotTabs } from './botTabs';
@@ -12,9 +12,9 @@ import { useWorkMood } from '../../lib/workMood';
 import { useT } from '../../lib/i18n';
 import { setPinned, startThread, updateBot } from '../../lib/actions';
 import { ThreadModelPicker } from './ComposerBar';
-import { ThreadActivity } from './ThreadActivity';
+import { SubagentAvatar, ThreadActivity, useMinuteNow } from './ThreadActivity';
 import { subTabs, useThreadTabs } from './subTabs';
-import { subagents } from './turnExtras';
+import { liveSubagents, subagents } from './turnExtras';
 import { useThreadMessages } from './useThreadMessages';
 
 /**
@@ -83,7 +83,8 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const browsing = useStore((s) => !!s.computer?.browsers?.some((b) => b.botId === bot.id) && !(s.rightOpen && s.rightTab === 'browser'));
   const tabs = useThreadTabs(thread?.id);
   const messages = useThreadMessages(tabs.open.length ? thread?.id : undefined);
-  const agents = useMemo(() => new Map(subagents(messages).map((a) => [a.toolCallId, a])), [messages]);
+  const now = useMinuteNow();
+  const agents = useMemo(() => new Map(liveSubagents(subagents(messages), now).map((a) => [a.toolCallId, a])), [messages, now]);
   const onChat = !tabs.active;
   // the bots open as tabs: this one always (botTabs.ts)
   const bots = useStore((s) => s.bots);
@@ -108,7 +109,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           return (
             <div key={id} role="tab" aria-selected={on} className={cn(TAB, 'min-w-[36px] shrink pe-1', on ? TAB_ON : TAB_OFF)}>
               <button type="button" onClick={() => subTabs.show(thread.id, id)} className="flex min-w-0 items-center gap-2 outline-none">
-                <DotAvatar look={a.look} color={a.color} size={20} state={a.state === 'running' ? 'thinking' : a.state === 'failed' ? 'error' : 'idle'} still={!on} />
+                <SubagentAvatar agent={a} size={20} still={!on || a.state !== 'running'} />
                 <span className="min-w-0 truncate font-medium">{a.name}</span>
               </button>
               <button type="button" aria-label={t('chat.tabs.close', { name: a.name })} onClick={() => subTabs.close(thread.id, id)} className={TAB_X}>

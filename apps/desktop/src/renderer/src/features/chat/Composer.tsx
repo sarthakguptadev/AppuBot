@@ -298,6 +298,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       { kind: 'app', name: 'planning', description: t('nav.page.planning'), run: go(() => ui.openPage('planning')) },
       { kind: 'app', name: 'library', description: t('nav.page.library'), run: go(() => ui.openPage('library')) },
       { kind: 'app', name: 'usage', description: t('nav.page.usage'), run: go(() => ui.openPage('usage')) },
+      { kind: 'app', name: 'phone', description: t('nav.palette.action.pair'), run: go(() => ui.openModal({ kind: 'pair' })) },
       { kind: 'app', name: 'settings', description: t('common.settings'), run: go(() => ui.openSettings()) },
     ];
     return [...agent, ...own, ...app.filter((a) => !names.has(a.name))];

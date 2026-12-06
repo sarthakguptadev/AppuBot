@@ -348,6 +348,17 @@ export class ProvidersService {
   }
 
   /**
+   * A chat session's environment: its login's keys (`secretEnv`), and for Claude Code its subagents on the small, fast
+   * model (Settings › General, on by default) and none of its side calls that only dress the screen; not through
+   * someone else's endpoint (a key login's own address), whose model names aren't Claude's.
+   */
+  sessionEnv(id: string, scope = ''): Record<string, string> | undefined {
+    const env = this.secretEnv(id, scope);
+    if (providerBase(id) !== 'claude-code' || id === APPUBOT_AI_PROVIDER_ID || env?.ANTHROPIC_BASE_URL) return env;
+    return { ...env, DISABLE_NON_ESSENTIAL_MODEL_CALLS: '1', ...(this.ctx.s.settings.get().lightSubagents ? { CLAUDE_CODE_SUBAGENT_MODEL: 'haiku' } : {}) };
+  }
+
+  /**
    * Save the keys `methodId` asks for (its `vars`), then sign in with them: an `agent` login (Gemini's API key) is
    * selected with `authenticate`, an `env_var` one is tried in a short session. Values only ever go to the agent.
    */

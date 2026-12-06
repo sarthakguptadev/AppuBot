@@ -928,4 +928,8 @@ export default {
   'today.digest.body': 'รอคุณอยู่: {needs} · เสร็จแล้ว: {done}',
   'tray.computerOffline': '{name} (ออฟไลน์)',
   'tray.noBots': 'ยังไม่มีบอต',
+  'main.tasks.done': 'งานเบื้องหลัง “{name}” เสร็จแล้ว',
+  'main.tasks.failed': 'งานเบื้องหลัง “{name}” ล้มเหลว',
+  'main.tasks.stopped': 'งานเบื้องหลัง “{name}” หยุดแล้ว',
+  'main.dashboard.allowCommand': '{name} ต้องการให้การ์ดแดชบอร์ด “{card}” เรียกคำสั่งนี้ทุก {every} นาทีเพื่ออัปเดตตัวเอง:\n\n{command}',
 } satisfies Translation<typeof en>;

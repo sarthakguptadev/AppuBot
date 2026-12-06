@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { isSelfHostedTarget, selfHostedTarget } from '@appubot/protocol';
 import { checkSelfHosted, loadSelfHosted, useSelfHosted } from './selfHosted';
 import { Icon, Menu, Spinner, cn, type MenuItem } from '../../components/ui';
+import { UnreadCount } from '../../components/layout/ThreadList';
 import { useT } from '../../lib/i18n';
 import { useMacName } from '../../lib/macName';
 import { ui } from '../../lib/store';
@@ -95,6 +96,8 @@ export function ComputerMenu({ inSettings = false, rail = false }: {
   const selfHosted = useSelfHosted((s) => s.computers);
   const selfSupported = useSelfHosted((s) => s.supported);
   const status = useSelfHosted((s) => s.status);
+  const waiting = useSelfHosted((s) => s.unread);
+  const waitingElsewhere = Object.entries(waiting).filter(([target]) => !(onCloud && team === target)).reduce((n, [, c]) => n + c, 0);
   // whether each self-hosted computer answers: asked now and every half minute (a health line each, nothing more)
   useEffect(() => {
     void loadSelfHosted().then(() => checkSelfHosted());
@@ -151,6 +154,7 @@ export function ComputerMenu({ inSettings = false, rail = false }: {
         onSelect: () => void switchComputer('cloud', target),
         hint: (
           <span className="flex items-center gap-2">
+            {!on && waiting[target] ? <UnreadCount count={waiting[target]!} /> : null}
             {!on && s?.up && s.ms !== undefined ? <span className="text-note text-muted tabular-nums">{t('cloud.status.ms', { ms: s.ms })}</span> : null}
             {!on && reach === 'down' ? <span className="text-note text-danger">{t('cloud.status.down')}</span> : null}
             {check(on)}
@@ -218,6 +222,7 @@ export function ComputerMenu({ inSettings = false, rail = false }: {
           )}
         >
           {mark}
+          {waitingElsewhere ? <UnreadCount count={waitingElsewhere} className="absolute -top-1.5 -end-1.5 z-10 ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]" /> : null}
           {/* on a remote computer the dot says how it is reached; on this one, blue, so the button reads as a switch */}
           {onCloud && team ? (
             <ReachDot reach={reachOf(team, onSelf) ?? 'unknown'} className="top-px end-px ring-[var(--ab-coat-solid,var(--ab-bg))]" />

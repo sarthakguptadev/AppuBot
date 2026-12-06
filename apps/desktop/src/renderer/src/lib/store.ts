@@ -203,6 +203,8 @@ export interface AppState {
    * the chat's "NEW" line goes (`true` from before 2026-11-27, or a reply with no id: unread, no line)
    */
   unread: Record<string, Unread>;
+  /** how many replies came in each unread thread since it was last read (the badges' number; 1 when unknown) */
+  unreadCount: Record<string, number>;
   rightOpen: boolean;
   rightTab: RightTab;
   rightWidth: number;
@@ -239,9 +241,9 @@ export interface AppState {
  * The pages that take the chat's place: what the bots did lately, every chat searched, and the activity bar's pages
  * (components/layout/ActivityBar.tsx): the Library of pictures, the Planning calendar, the Marketplace.
  */
-export type MainPage = 'search' | 'library' | 'planning' | 'marketplace' | 'usage';
+export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'marketplace' | 'usage';
 /** the activity bar's pages, which take the whole window beside it (the bots' list steps aside) */
-export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['library', 'planning', 'marketplace', 'usage']);
+export const WIDE_PAGES: ReadonlySet<MainPage> = new Set<MainPage>(['search', 'dashboard', 'library', 'planning', 'marketplace', 'usage']);
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
@@ -262,6 +264,24 @@ export const isSideView = (): boolean =>
 function saveUnread(u: Record<string, Unread>): void {
   if (isSideView()) return;
   try { localStorage.setItem(UNREAD_KEY, JSON.stringify(u)); } catch { /* storage unavailable */ }
+}
+const UNREAD_COUNT_KEY = 'appubot:unreadCount:v1';
+function loadUnreadCount(): Record<string, number> {
+  try { return JSON.parse(localStorage.getItem(UNREAD_COUNT_KEY) ?? '{}') as Record<string, number>; } catch { return {}; }
+}
+function saveUnreadCount(c: Record<string, number>): void {
+  if (isSideView()) return;
+  try { localStorage.setItem(UNREAD_COUNT_KEY, JSON.stringify(c)); } catch { /* storage unavailable */ }
+}
+/** A bot's unread replies, across its own threads (not its groups'). */
+export function useBotUnreadCount(botId: string): number {
+  return useStore((s) => unreadIn(s, s.threads.filter((t) => t.botId === botId && t.source !== 'group').map((t) => t.id)));
+}
+/** Unread replies in these threads (each unread thread counts at least one). */
+export function unreadIn(s: Pick<AppState, 'unread' | 'unreadCount'>, threadIds: Iterable<string>): number {
+  let n = 0;
+  for (const id of threadIds) if (s.unread[id]) n += Math.max(1, s.unreadCount[id] ?? 1);
+  return n;
 }
 
 /** The element id of an agent's row in Settings › Agents (a settings target). */
@@ -347,7 +367,7 @@ const initial: AppState = {
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
-  selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
+  selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(), unreadCount: loadUnreadCount(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH, sidebarFolded: foldedAtStart(),
   settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
@@ -712,10 +732,13 @@ export const ui = {
   /** a reply the user hasn't seen: the thread's first one keeps the mark (the chat's "NEW" line goes above it) */
   markUnread(threadId: string, messageId?: string): void {
     setState((s) => {
-      if (s.unread[threadId]) return {};
+      // each reply counts; the thread's first unread one keeps the mark
+      const unreadCount = { ...s.unreadCount, [threadId]: s.unread[threadId] ? (s.unreadCount[threadId] ?? 1) + 1 : 1 };
+      saveUnreadCount(unreadCount);
+      if (s.unread[threadId]) return { unreadCount };
       const unread: Record<string, Unread> = { ...s.unread, [threadId]: messageId ?? true };
       saveUnread(unread);
-      return { unread };
+      return { unread, unreadCount };
     });
   },
   markRead(threadId: string): void {
@@ -724,7 +747,10 @@ export const ui = {
       const unread = { ...s.unread };
       delete unread[threadId];
       saveUnread(unread);
-      return { unread };
+      const unreadCount = { ...s.unreadCount };
+      delete unreadCount[threadId];
+      saveUnreadCount(unreadCount);
+      return { unread, unreadCount };
     });
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },

@@ -233,7 +233,13 @@ export const botCardFields = (name: string): FormField[] => [{ id: 'name', label
 export function botCardSetup(bot: NonNullable<QuestionForm['bot']>): FormChange[] {
   const rows: FormChange[] = [];
   if (bot.agent) rows.push({ label: t('shared.form.bot.runsOn'), value: bot.agent, grants: false });
+  if (bot.title?.trim()) rows.push({ label: t('shared.form.bot.title'), value: bot.title.trim(), grants: false });
+  if (bot.model) rows.push({ label: t('shared.form.bot.model'), value: bot.model, grants: false });
+  if (bot.effort) rows.push({ label: t('shared.form.bot.effort'), value: bot.effort, grants: false });
+  if (bot.fast) rows.push({ label: t('shared.form.bot.fast'), value: t('shared.form.on'), grants: false });
+  if (bot.mode) rows.push({ label: t('shared.form.bot.permissions'), value: bot.mode, grants: true });
   if (bot.computerUse !== undefined) rows.push({ label: t('shared.form.bot.computerUse'), value: bot.computerUse ? t('shared.form.on') : t('shared.form.off'), grants: bot.computerUse });
+  if (bot.apps?.length) rows.push({ label: t('shared.form.bot.apps'), value: bot.apps.join(', '), grants: true });
   if (bot.job?.trim()) rows.push({ label: t('shared.form.bot.job'), value: bot.job.trim(), grants: false });
   if (bot.instructions?.trim()) rows.push({ label: t('shared.form.bot.instructions'), value: bot.instructions.trim(), grants: false });
   return rows;
@@ -241,7 +247,7 @@ export function botCardSetup(bot: NonNullable<QuestionForm['bot']>): FormChange[
 
 /** The rows a card lays out: a new bot's setup, or a change's `changes` (was → value). */
 export function formChangeRows(form: Pick<QuestionForm, 'kind' | 'bot' | 'routine'>): FormChange[] {
-  if (form.kind === 'bot' && form.bot) return form.bot.action === 'create' ? botCardSetup(form.bot) : form.bot.changes;
+  if (form.kind === 'bot' && form.bot) return form.bot.action === 'create' ? [...botCardSetup(form.bot), ...form.bot.changes] : form.bot.changes;
   if (form.kind === 'routine' && form.routine) return form.routine.changes;
   return [];
 }

@@ -12,7 +12,7 @@ import { machineParams, t, useT } from '../../../lib/i18n';
 import { setState, ui, useStore } from '../../../lib/store';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings } from './shared';
 import { TailscaleGuide } from '../TailscaleGuide';
-import { useThisComputer } from '../../cloud/thisComputer';
+import { useSelfHostedOnScreen, useThisComputer } from '../../cloud/thisComputer';
 import { settingAnchorId } from '../nav';
 
 const PLATFORM_ICON: Partial<Record<Device['platform'], LucideIcon>> = {
@@ -200,6 +200,7 @@ export function DevicesSection() {
   const devices = useStore((s) => s.devices);
   // a remote computer's devices are paired through the account; its Connect, Wi-Fi and Tailscale settings don't apply
   const computer = useThisComputer();
+  const selfHosted = useSelfHostedOnScreen();
   const now = useNow(30_000);
   const [selfId, setSelfId] = useState<string | null>(null);
 
@@ -226,8 +227,8 @@ export function DevicesSection() {
           <EmptyState
             icon={Smartphone}
             title={t('prefs.devices.none')}
-            body={computer.remote ? t('prefs.devices.none.remote', { name: computer.name }) : t('prefs.devices.none.body')}
-            action={computer.remote ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
+            body={computer.remote && !selfHosted ? t('prefs.devices.none.remote', { name: computer.name }) : t('prefs.devices.none.body')}
+            action={computer.remote && !selfHosted ? undefined : <Button size="sm" variant="secondary" icon={QrCode} onClick={() => ui.openModal({ kind: 'pair' })}>{t('prefs.pair.title')}</Button>}
           />
         ) : null}
         {!others.length ? (

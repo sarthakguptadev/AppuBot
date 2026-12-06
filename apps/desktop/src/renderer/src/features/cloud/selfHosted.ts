@@ -14,9 +14,11 @@ export interface SelfHostedStore {
   status: Record<string, { up: boolean; ms?: number; at: number }>;
   /** false: this computer's core predates self-hosted computers (`unknown_method`); null: not read yet */
   supported: boolean | null;
+  /** replies waiting on each (`self:<id>` → count), heard by this computer's core (`remoteWatch`) */
+  unread: Record<string, number>;
 }
 
-export const useSelfHosted = create<SelfHostedStore>()(() => ({ computers: [], status: {}, supported: null }));
+export const useSelfHosted = create<SelfHostedStore>()(() => ({ computers: [], status: {}, supported: null, unread: {} }));
 
 let reading: Promise<SelfHostedComputer[]> | null = null;
 

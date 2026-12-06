@@ -949,4 +949,8 @@ export default {
   'today.digest.body': 'Ждёт вас: {needs} · Готово: {done}',
   'tray.computerOffline': '{name} (не в сети)',
   'tray.noBots': 'Ботов пока нет',
+  'main.tasks.done': 'Фоновая задача «{name}» завершена',
+  'main.tasks.failed': 'Фоновая задача «{name}» не удалась',
+  'main.tasks.stopped': 'Фоновая задача «{name}» остановлена',
+  'main.dashboard.allowCommand': '{name} хочет, чтобы карточка панели «{card}» каждые {every} мин запускала эту команду для обновления:\n\n{command}',
 } satisfies Translation<typeof en>;

@@ -260,4 +260,6 @@ export default {
   'server.check': 'Sprawdź teraz',
   'server.updateNow': 'Zaktualizuj teraz',
   'sidebar.dropToPin': 'Upuść tutaj, aby przypiąć',
+  'general.lightSubagents': 'Lekkie podagenty',
+  'general.lightSubagents.desc': 'Podagenty Claude Code działają na jego małym, szybkim modelu (Haiku): odpowiadają szybciej i zużywają znacznie mniej tokenów. Wyłączone: używają modelu bota.',
 } satisfies Translation<typeof en>;

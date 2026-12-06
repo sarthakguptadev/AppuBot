@@ -928,4 +928,8 @@ export default {
   'today.digest.body': '확인 필요: {needs} · 완료: {done}',
   'tray.computerOffline': '{name} (오프라인)',
   'tray.noBots': '아직 봇이 없어요',
+  'main.tasks.done': '백그라운드 작업 “{name}” 완료',
+  'main.tasks.failed': '백그라운드 작업 “{name}” 실패',
+  'main.tasks.stopped': '백그라운드 작업 “{name}” 중지됨',
+  'main.dashboard.allowCommand': '{name}이(가) 대시보드 카드 “{card}”를 새로 고치려고 {every}분마다 이 명령을 실행하려 합니다:\n\n{command}',
 } satisfies Translation<typeof en>;

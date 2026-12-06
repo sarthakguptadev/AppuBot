@@ -918,4 +918,8 @@ export default {
   'today.digest.body': 'Braucht dich: {needs} · Erledigt: {done}',
   'tray.computerOffline': '{name} (offline)',
   'tray.noBots': 'Noch keine Bots',
+  'main.tasks.done': 'Hintergrundaufgabe „{name}“ ist fertig',
+  'main.tasks.failed': 'Hintergrundaufgabe „{name}“ ist fehlgeschlagen',
+  'main.tasks.stopped': 'Hintergrundaufgabe „{name}“ wurde gestoppt',
+  'main.dashboard.allowCommand': '{name} möchte, dass die Dashboard-Karte „{card}“ alle {every} Min. diesen Befehl ausführt, um sich zu aktualisieren:\n\n{command}',
 } satisfies Translation<typeof en>;

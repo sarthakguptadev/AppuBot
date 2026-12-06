@@ -1070,4 +1070,10 @@ export default {
   'shared.effort.max': '최대',
   'shared.effort.ultra': '울트라',
   'shared.effort.default': '기본값',
+  'shared.form.bot.title': '직함',
+  'shared.form.bot.model': '모델',
+  'shared.form.bot.effort': '추론',
+  'shared.form.bot.fast': '빠른 모드',
+  'shared.form.bot.permissions': '권한',
+  'shared.form.bot.apps': '앱',
 } satisfies Translation<typeof en>;

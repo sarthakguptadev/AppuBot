@@ -3,7 +3,8 @@
  * message it got, the steps it took as they came, and its answer, live while it works.
  */
 import { useMemo } from 'react';
-import { DotAvatar, Spinner } from '../../components/ui';
+import { Spinner } from '../../components/ui';
+import { SubagentAvatar } from './ThreadActivity';
 import { useT } from '../../lib/i18n';
 import { ChatMarkdown } from './Markdown';
 import { ToolRow } from './ToolRow';
@@ -16,13 +17,12 @@ export function SubagentView({ threadId, id }: { threadId: string; id: string })
   const messages = useThreadMessages(threadId);
   const agent = useMemo(() => subagents(messages).find((a) => a.toolCallId === id), [messages, id]);
   if (!agent) return <div className="flex flex-1 items-center justify-center text-ui text-muted">{t('chat.subagents.gone')}</div>;
-  const state = agent.state === 'running' ? 'thinking' : agent.state === 'failed' ? 'error' : 'success';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-5 [scrollbar-gutter:stable]">
         <div className="chat-column flex flex-col gap-5 py-6">
           <div className="ab-fade-up flex items-center gap-3">
-            <DotAvatar look={agent.look} color={agent.color} size={44} state={state} />
+            <SubagentAvatar agent={agent} size={44} />
             <div className="flex min-w-0 flex-col">
               <span className="truncate text-lead font-semibold text-fg">{agent.name}</span>
               <span className="truncate text-note text-muted">{agent.kind ? `${agent.kind} · ` : ''}{t(`chat.subagents.state.${agent.state}`)}</span>
@@ -42,7 +42,7 @@ export function SubagentView({ threadId, id }: { threadId: string; id: string })
           {agent.state === 'running' ? <p className="flex items-center gap-2 text-ui text-muted"><Spinner size={12} />{t('chat.subagents.working')}</p> : null}
           {agent.answer ? (
             <div className="flex items-start gap-3">
-              <DotAvatar look={agent.look} color={agent.color} size={26} state="idle" still />
+              <SubagentAvatar agent={agent} size={26} still />
               <div className="min-w-0 flex-1"><ChatMarkdown text={agent.answer} /></div>
             </div>
           ) : null}

@@ -228,6 +228,13 @@ server.registerTool('remember', { description: U.remember.description, inputSche
     return text(`${r.added ? 'Saved to your memory.' : 'Your memory already says that.'}${size}`);
   } catch (e) { return err(e); }
 });
+server.registerTool('remember_about_user', { description: U.remember_about_user.description, inputSchema: U.remember_about_user.input.shape, _meta: always }, async (a) => {
+  try {
+    await waitConnected();
+    const r = await client.call('agent.about.add', a);
+    return text(r.added ? 'Saved to About you, for all the user\'s bots.' : 'About you already says that.');
+  } catch (e) { return err(e); }
+});
 server.registerTool('update_memory', { description: U.update_memory.description, inputSchema: U.update_memory.input.shape, _meta: always }, async (a) => {
   try {
     await waitConnected();
@@ -397,7 +404,8 @@ if (apps) {
 }
 
 const B = botTools;
-const json = (v: unknown) => JSON.stringify(v, null, 2);
+/** compact: the same facts in far fewer tokens than indented JSON */
+const json = (v: unknown) => JSON.stringify(v);
 server.registerTool('list_bots', { description: B.list_bots.description, inputSchema: B.list_bots.input.shape }, async () => {
   try { await waitConnected(); return text(json(await client.call('agent.bots.list', {}))); } catch (e) { return err(e); }
 });
@@ -418,10 +426,11 @@ server.registerTool('update_bot', { description: B.update_bot.description, input
     return text(`${note}\n\n${json(r)}`);
   } catch (e) { return err(e); }
 });
-server.registerTool('create_bot', { description: B.create_bot.description, inputSchema: B.create_bot.input.shape }, async ({ agent_id, computer_use, ...fields }) => {
+server.registerTool('create_bot', { description: B.create_bot.description, inputSchema: B.create_bot.input.shape }, async ({ agent_id, computer_use, character_id, model_id, mode_id, apps_on, ...fields }) => {
   try {
     await waitConnected();
-    const r = await client.call('agent.bots.create', { ...fields, ...(agent_id ? { providerId: agent_id } : {}), ...(computer_use !== undefined ? { computerUse: computer_use } : {}) });
+    const extra = Object.fromEntries(Object.entries({ providerId: agent_id, computerUse: computer_use, characterId: character_id, modelId: model_id, modeId: mode_id, appsOn: apps_on }).filter(([, v]) => v !== undefined));
+    const r = await client.call('agent.bots.create', { ...fields, ...extra });
     return text(`Made ${r.bot.name}. It is in the sidebar, ready for the user.\n\n${json(r)}`);
   } catch (e) { return err(e); }
 });
@@ -434,11 +443,12 @@ server.registerTool('react', { description: B.react.description, inputSchema: B.
 });
 const routineLine = (r: { id: string; name: string; when: string; schedule: string; enabled: boolean; deliverTo: string; nextRunAt?: number }) =>
   `- ${r.name} (id ${r.id}): ${r.when} [${r.schedule}], ${r.enabled ? 'on' : 'off'}, results: ${r.deliverTo === 'thread' ? 'kept in the chat' : 'notify'}${r.nextRunAt ? `, next ${new Date(r.nextRunAt).toLocaleString()}` : ''}`;
-server.registerTool('message_bot', { description: B.message_bot.description, inputSchema: B.message_bot.input.shape, _meta: always }, async ({ bot, text: t, wait }) => {
+server.registerTool('message_bot', { description: B.message_bot.description, inputSchema: B.message_bot.input.shape, _meta: always }, async ({ bot, text: t, wait, notify }) => {
   try {
     await waitConnected();
-    const r = await client.call('agent.bots.message', { bot, text: t, ...(wait === undefined ? {} : { wait }) });
-    if (r.reply === null) return text(r.timedOut ? `${r.bot.name} is still working on it (no reply within the wait). Its answer stays in its chat; the user can read it there.` : `Sent to ${r.bot.name}. Its reply stays in its chat.`);
+    const r = await client.call('agent.bots.message', { bot, text: t, ...(wait === undefined ? {} : { wait }), ...(notify === undefined ? {} : { notify }) });
+    const later = notify === false ? 'Its answer stays in its chat.' : 'AppuBot wakes you in this chat with its answer when it comes: you can end your turn now.';
+    if (r.reply === null) return text(r.timedOut ? `${r.bot.name} is still working on it (no reply within the wait). ${later}` : `Sent to ${r.bot.name}. ${later}`);
     return text(`${r.bot.name} replied:\n${r.reply}`);
   } catch (e) { return err(e); }
 });
@@ -478,6 +488,55 @@ server.registerTool('library', { description: B.library.description, inputSchema
 });
 server.registerTool('marketplace', { description: B.marketplace.description, inputSchema: B.marketplace.input.shape }, async (a) => {
   try { await waitConnected(); return text((await client.call('agent.market', a)).text); } catch (e) { return err(e); }
+});
+server.registerTool('dashboard_view', { description: B.dashboard_view.description, inputSchema: B.dashboard_view.input.shape }, async () => {
+  try { await waitConnected(); return text((await client.call('agent.dashboard.get', {})).text); } catch (e) { return err(e); }
+});
+server.registerTool('dashboard_set_card', { description: B.dashboard_set_card.description, inputSchema: B.dashboard_set_card.input.shape }, async ({ refresh, ...rest }) => {
+  try {
+    await waitConnected();
+    const card = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+    const r = await client.call('agent.dashboard.set', {
+      ...card,
+      ...(refresh === null ? { refresh: null } : refresh ? { refresh: { everyMin: refresh.every_min, ...(refresh.command ? { command: refresh.command } : {}), ...(refresh.url ? { url: refresh.url } : {}), ...(refresh.path ? { path: refresh.path } : {}) } } : {}),
+    });
+    return text(r.text);
+  } catch (e) { return err(e); }
+});
+server.registerTool('dashboard_remove_card', { description: B.dashboard_remove_card.description, inputSchema: B.dashboard_remove_card.input.shape }, async ({ id }) => {
+  try { await waitConnected(); return text((await client.call('agent.dashboard.remove', { id })).text); } catch (e) { return err(e); }
+});
+server.registerTool('run_task', { description: B.run_task.description, inputSchema: B.run_task.input.shape }, async ({ notify_on, timeout_min, ...rest }) => {
+  try {
+    await waitConnected();
+    const r = await client.call('agent.tasks.start', { ...rest, ...(notify_on ? { notifyOn: notify_on } : {}), ...(timeout_min ? { timeoutMin: timeout_min } : {}) });
+    return text(`Started in the background: task id: ${r.id}. ${rest.wake === false ? 'You will not be woken when it ends; read it with task_output.' : 'AppuBot wakes you in this chat when it ends'}${notify_on ? ' or prints a line you watch for' : ''}. You can end your turn now.`);
+  } catch (e) { return err(e); }
+});
+server.registerTool('task_output', { description: B.task_output.description, inputSchema: B.task_output.input.shape }, async ({ task_id, lines }) => {
+  try { await waitConnected(); return text((await client.call('agent.tasks.output', { id: task_id, ...(lines ? { lines } : {}) })).text); } catch (e) { return err(e); }
+});
+server.registerTool('stop_task', { description: B.stop_task.description, inputSchema: B.stop_task.input.shape }, async ({ task_id }) => {
+  try { await waitConnected(); return text((await client.call('agent.tasks.stop', { id: task_id })).text); } catch (e) { return err(e); }
+});
+server.registerTool('list_tasks', { description: B.list_tasks.description, inputSchema: B.list_tasks.input.shape }, async () => {
+  try { await waitConnected(); return text((await client.call('agent.tasks.list', {})).text); } catch (e) { return err(e); }
+});
+server.registerTool('app_overview', { description: B.app_overview.description, inputSchema: B.app_overview.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.overview', a)).text); } catch (e) { return err(e); }
+});
+server.registerTool('open_in_app', { description: B.open_in_app.description, inputSchema: B.open_in_app.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.navigate', a)).text); } catch (e) { return err(e); }
+});
+server.registerTool('update_app_settings', { description: B.update_app_settings.description, inputSchema: B.update_app_settings.input.shape }, async (a) => {
+  try {
+    await waitConnected();
+    const p = Object.fromEntries(Object.entries({
+      defaultProviderId: a.default_agent_id, defaultModelId: a.default_model_id, defaultEffort: a.default_effort, defaultFast: a.default_fast,
+      notifyDesktop: a.notify_desktop, notifyMobile: a.notify_phone, chatView: a.chat_view,
+    }).filter(([, v]) => v !== undefined));
+    return text((await client.call('agent.settings.update', p)).text);
+  } catch (e) { return err(e); }
 });
 server.registerTool('list_routines', { description: B.list_routines.description, inputSchema: B.list_routines.input.shape }, async ({ bot_id }) => {
   try {

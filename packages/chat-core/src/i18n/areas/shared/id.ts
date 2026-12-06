@@ -1070,4 +1070,10 @@ export default {
   'shared.effort.max': 'Maksimum',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Bawaan',
+  'shared.form.bot.title': 'Jabatan',
+  'shared.form.bot.model': 'Model',
+  'shared.form.bot.effort': 'Penalaran',
+  'shared.form.bot.fast': 'Mode cepat',
+  'shared.form.bot.permissions': 'Izin',
+  'shared.form.bot.apps': 'Aplikasi',
 } satisfies Translation<typeof en>;

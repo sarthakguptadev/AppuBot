@@ -12,14 +12,16 @@ import { useT } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
 import { setState, ui, useStore, WIDE_PAGES, type MainPage } from '../../lib/store';
 import { Icon, Tooltip, cn } from '../ui';
-import { Album, Calendar, Chats, Gauge, Store, type LucideIcon } from '../ui/icons';
+import { Album, Calendar, Chats, Gauge, LayoutDashboard, Search, Store, type LucideIcon } from '../ui/icons';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { AccountButton } from './Sidebar';
 
-export type ActivityPage = 'chats' | 'library' | 'planning' | 'usage' | 'marketplace';
+export type ActivityPage = 'chats' | 'search' | 'dashboard' | 'library' | 'planning' | 'usage' | 'marketplace';
 
 const PAGES: { id: ActivityPage; icon: LucideIcon; label: string }[] = [
   { id: 'chats', icon: Chats, label: 'nav.page.chats' },
+  { id: 'search', icon: Search, label: 'common.search' },
+  { id: 'dashboard', icon: LayoutDashboard, label: 'nav.page.dashboard' },
   { id: 'library', icon: Album, label: 'nav.page.library' },
   { id: 'planning', icon: Calendar, label: 'nav.page.planning' },
   { id: 'usage', icon: Gauge, label: 'nav.page.usage' },

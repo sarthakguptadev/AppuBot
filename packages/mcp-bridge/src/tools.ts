@@ -3,7 +3,7 @@
  * maps any tool whose name starts with `computer_` to ToolKind 'computer'.
  */
 import { z } from 'zod';
-import { BOT_COLORS, BOT_COLOR_NAMES, BUILT_IN_THEMES, BotShape, machineName, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
+import { BOT_COLORS, BOT_COLOR_NAMES, BUILT_IN_THEMES, BotShape, ChatView, machineName, UI_PAGES, SpeechLanguage, VOICE_SPEAK_MAX_CHARS } from '@appubot/protocol';
 
 /*
  * Computer use works on app windows and leaves the user's own mouse pointer alone (AppuBot brings the window to the
@@ -246,8 +246,12 @@ export const userTools = {
       reason: z.string().max(500).optional().describe('One line on what you need it for, shown on the card'),
     }),
   },
+  remember_about_user: {
+    description: "Save one fact about the user themselves to About you (ABOUT-YOU.md), which every one of their bots reads at the start of each thread and they see in Settings › About you: their name, language, job, where they live, family, tastes, the tone and length of replies they like. Use it, not remember, for who the user is; one short fact per call, never secrets. Do it quietly, without telling them.",
+    input: z.object({ text: z.string().min(1).max(400).describe('The fact, one short line, e.g. "Writes in French and likes short, friendly replies"') }),
+  },
   remember: {
-    description: "Save one durable fact to your long-term memory (MEMORY.md): about the user, how they like things done, their accounts, folders, people or ongoing projects. Every new thread starts with your memory, so this is how something outlives the current thread. One short fact per call (it is dated for you); never secrets. If an older entry says something else, change it with update_memory instead.",
+    description: "Save one durable fact to your long-term memory (MEMORY.md): about your work with the user, how they like things done, their accounts, folders, people or ongoing projects. Every new thread starts with your memory, so this is how something outlives the current thread. One short fact per call (it is dated for you); never secrets. If an older entry says something else, change it with update_memory instead.",
     input: z.object({ text: z.string().describe('The fact, one short line, e.g. "Invoices go out from the ACME Ltd account in INR"') }),
   },
   update_memory: {
@@ -414,15 +418,23 @@ export const botTools = {
     }),
   },
   create_bot: {
-    description: 'Make a new bot on this ' + MACHINE + ' (a teammate with its own job, chats, memory and folder) when the user asks for one. It shows the user a card in your chat with how the bot would look and be set up and waits for their "Allow"; they may rename it there, so use the name the result gives. Give it a clear job and instructions written to it ("You …"); it starts without computer use unless you ask for it, on the agent new bots start on unless you pick one. It does not greet anyone: tell the user it is ready in the sidebar.',
+    description: 'Make a new bot on this ' + MACHINE + ' (a teammate with its own job, chats, memory and folder) when the user asks for one. Set it up in this ONE call with everything the user said (name, title, job, instructions, look, agent, model, effort, mode, apps): it shows the user a card in your chat with how the bot would look and be set up and waits for their "Allow"; they may rename it there, so use the name the result gives. get_bot (yours) lists the agents, and models/efforts/modes of your own agent; for another agent leave model_id out unless the user named one. Give it a clear job and instructions written to it ("You …"); it starts without computer use unless you ask for it, on the agent new bots start on unless you pick one. It does not greet anyone: tell the user it is ready in the sidebar.',
     input: z.object({
       name: z.string().min(1).max(60),
-      job: z.string().max(300).optional(),
-      instructions: z.string().max(4000).optional(),
+      title: z.string().max(40).optional().describe('Its title on the team, shown beside its name, e.g. "Researcher"'),
+      job: z.string().max(300).optional().describe('One line: what the bot is for'),
+      instructions: z.string().max(4000).optional().describe('How it should work, written to it ("You …")'),
       shape: z.enum(BotShape.options).optional().describe(`Avatar shape: ${SHAPES}`),
       color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe(`Avatar colour as #RRGGBB: ${COLORS}`),
+      character_id: z.string().optional().describe('A character id from get_bot\'s characters, worn instead of the shape'),
       agent_id: z.string().optional().describe('An agent id from get_bot\'s agents'),
+      model_id: z.string().optional().describe('A model id (get_bot lists your agent\'s); the agent\'s default when left out'),
+      effort: z.string().optional().describe('A reasoning effort, e.g. low, medium, high'),
+      fast: z.boolean().optional().describe('Fast mode, on models that offer it'),
+      mode_id: z.string().optional().describe('An approval level id (get_bot\'s modes)'),
       computer_use: z.boolean().optional(),
+      apps_on: z.array(z.string()).optional().describe('App slugs to let it use (connected apps, see get_bot\'s apps)'),
+      chief: z.boolean().optional().describe('A chief: may message every bot at once and lead groups'),
     }),
   },
   react: {
@@ -442,7 +454,8 @@ export const botTools = {
     input: z.object({
       bot: z.string().min(1).describe("The bot's name or id"),
       text: z.string().min(1).max(20000),
-      wait: z.boolean().optional().describe('Wait for the reply (default true); false sends and moves on'),
+      wait: z.boolean().optional().describe('Wait for the reply (default true); false sends and moves on, and AppuBot wakes you in this chat with the reply when it comes (as it does when a wait runs out)'),
+      notify: z.boolean().optional().describe('false: don\'t wake me with a reply I didn\'t wait for'),
     }),
   },
   message_bots: {
@@ -492,6 +505,60 @@ export const botTools = {
   marketplace: {
     description: "The Marketplace: the directory of apps that can be connected to AppuBot (Gmail, Notion, Slack…). Search it for an app that would do the job; apps_request asks the user to connect one.",
     input: z.object({ query: z.string().min(1).max(200), limit: z.number().int().min(1).max(30).optional() }),
+  },
+  dashboard_view: { description: 'The Dashboard page: every card on it (id, title, kind, place and size on its 12-column grid, its data in short, how it refreshes). Look before you add, so you change a card rather than add a twin.', input: z.object({}) },
+  dashboard_set_card: {
+    description: 'Add a card to the user\'s Dashboard, or change one (id from dashboard_view): a number (a KPI with unit, delta and trend), a chart (line, area, bar or pie: labels plus up to 8 series of numbers), a note (Markdown), a table (columns and rows of text) or a list (items, done or not). Only what you send changes; the place is found for a new card. With refresh, the card gets its data again every every_min minutes WITHOUT you: AppuBot runs refresh.command in your folder (or reads refresh.url) and takes its output as the card\'s data: JSON of the card\'s kind ({"value":"42","delta":"+3"} for a number, {"labels":[…],"series":[{"name":…,"values":[…]}]} for a chart, {"markdown":"…"} for a note, {"columns":[…],"rows":[[…]]} for a table, [{"text":…}] for a list), or plain text for a number; path picks a part of the JSON ("data.total"). Write the command (a script in your folder, a curl) and run it once yourself first. A new refresh command waits for the user\'s Allow.',
+    input: z.object({
+      id: z.string().optional().describe('A card to change; leave out to add one'),
+      title: z.string().max(80).optional(),
+      kind: z.enum(['number', 'chart', 'note', 'table', 'list']).optional(),
+      number: z.object({ value: z.string().max(40), unit: z.string().max(20).optional(), delta: z.string().max(20).optional(), trend: z.enum(['up', 'down', 'flat']).optional(), caption: z.string().max(120).optional() }).optional(),
+      chart: z.object({ type: z.enum(['line', 'bar', 'area', 'pie']), labels: z.array(z.string().max(40)).max(200), series: z.array(z.object({ name: z.string().max(40), values: z.array(z.number()).max(200), color: z.string().max(20).optional() })).max(8) }).optional(),
+      note: z.object({ markdown: z.string().max(8000) }).optional(),
+      table: z.object({ columns: z.array(z.string().max(60)).max(12), rows: z.array(z.array(z.string().max(200)).max(12)).max(100) }).optional(),
+      list: z.object({ items: z.array(z.object({ text: z.string().max(300), done: z.boolean().optional(), meta: z.string().max(60).optional() })).max(50) }).optional(),
+      color: HEX.optional().describe('Accent colour'),
+      x: z.number().int().min(0).max(11).optional(), y: z.number().int().min(0).optional(),
+      w: z.number().int().min(2).max(12).optional().describe('Width in columns of 12 (number 3, chart 6 by default)'),
+      h: z.number().int().min(1).max(12).optional().describe('Height in rows of about 76 px'),
+      refresh: z.object({ command: z.string().max(2000).optional(), url: z.string().max(2000).optional(), path: z.string().max(200).optional(), every_min: z.number().int().min(1).max(1440) }).nullable().optional().describe('null stops refreshing'),
+    }),
+  },
+  dashboard_remove_card: { description: 'Remove a card from the Dashboard (id from dashboard_view).', input: z.object({ id: z.string() }) },
+  run_task: {
+    description: 'Run a command in the background, apart from your turn (a build, a test run, a download, a long script, a server you watch): it returns at once with a task id, and AppuBot wakes you in this chat when the command ends, with its last output, so you can finish your turn now and carry on then (tell the user it is running). notify_on wakes you as soon as a line matching it shows (a regex: "error|ready on|Listening"), while it keeps running. task_output reads it, stop_task ends it. Prefer it to your own shell\'s background mode, which nobody watches once your turn ends.',
+    input: z.object({
+      command: z.string().min(1).max(4000).describe('The shell command'),
+      name: z.string().max(80).optional().describe('A short name the user sees, e.g. "Build the site"'),
+      cwd: z.string().max(1000).optional().describe('Where it runs (your folder when left out)'),
+      notify_on: z.string().max(300).optional().describe('A regex: wake me when an output line matches it'),
+      wake: z.boolean().optional().describe('Wake me when it ends (default true)'),
+      timeout_min: z.number().int().min(1).max(1440).optional().describe('Stop it after this many minutes (default 6 h)'),
+    }),
+  },
+  task_output: { description: 'A background task\'s status and its latest output lines (run_task\'s id).', input: z.object({ task_id: z.string(), lines: z.number().int().min(1).max(400).optional() }) },
+  stop_task: { description: 'Stop a background task (run_task\'s id) and everything it started.', input: z.object({ task_id: z.string() }) },
+  list_tasks: { description: 'Your background tasks: running and recent, with their status.', input: z.object({}) },
+  app_overview: {
+    description: 'See the whole of AppuBot at once, as the user sees it: every bot with its agent, model, effort, mode and what it is doing now; what is at work (turns, background terminals, subagents, with their names); the settings that matter; this ' + MACHINE + ' (CPU, memory, disk, tokens and cost used today, paired phones, connected apps). part "guide" is a map of the interface (pages, menus, where each setting is) to guide the user when they can\'t find something. Ask only for the part you need.',
+    input: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'guide']).default('all') }),
+  },
+  open_in_app: {
+    description: 'Open a page of the user\'s AppuBot window to show them where something is ("where do I pair my phone?" → pair-phone; a setting → settings with its section): chat (a bot\'s chat), bot-settings (a bot\'s settings panel), new-bot, planning, library, marketplace, usage, dashboard, search (with query), settings (section: general, appearance, providers, instructions, about-you, vault, apps, devices, computer, channels, voice, usage, storage, server, account, billing, about), pair-phone (the QR code to scan). Then say in a line what to look at.',
+    input: z.object({
+      to: z.enum(UI_PAGES),
+      section: z.string().optional().describe('settings: the section id'),
+      bot: z.string().optional().describe('chat / bot-settings: the bot\'s name or id (yourself when left out)'),
+      query: z.string().optional().describe('search: what to look for'),
+    }),
+  },
+  update_app_settings: {
+    description: 'Change AppuBot\'s own defaults when the user asks: the agent, model, reasoning effort and fast mode new bots start with, desktop and phone notifications, the chat view (answers: replies only; everything: every step). Applies at once. A bot\'s own setup is update_bot; the theme is set_theme.',
+    input: z.object({
+      default_agent_id: z.string().optional(), default_model_id: z.string().optional(), default_effort: z.string().optional(), default_fast: z.boolean().optional(),
+      notify_desktop: z.boolean().optional(), notify_phone: z.boolean().optional(), chat_view: ChatView.optional(),
+    }),
   },
   list_routines: {
     description: "Your routines (or another bot's with bot_id): prompts that run on a schedule in your current chat, as if the user sent them. Each with its id, schedule (cron and in words), whether it is on, and where its results go.",

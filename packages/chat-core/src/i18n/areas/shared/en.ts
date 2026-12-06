@@ -1360,4 +1360,10 @@ export const en = {
   'shared.effort.max': 'Max',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Default',
+  'shared.form.bot.title': 'Title',
+  'shared.form.bot.model': 'Model',
+  'shared.form.bot.effort': 'Reasoning',
+  'shared.form.bot.fast': 'Fast mode',
+  'shared.form.bot.permissions': 'Permissions',
+  'shared.form.bot.apps': 'Apps',
 } as const;

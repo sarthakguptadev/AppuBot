@@ -31,6 +31,8 @@ import { TeachService } from './services/teach';
 import { RoutinesService } from './services/routines';
 import { GroupsService } from './services/groups';
 import { HandoffService } from './services/handoffs';
+import { BackgroundTasksService } from './services/bgTasks';
+import { DashboardService } from './services/dashboard';
 import { GoalsService } from './services/goals';
 import { ChannelsService } from './services/channels';
 import { MessengersService } from './services/messengers';
@@ -155,6 +157,8 @@ export function createCore(deps: CoreDeps): Core {
   s.groups = new GroupsService(ctx);
   s.handoffs = new HandoffService(ctx);
   s.goals = new GoalsService(ctx);
+  s.tasks = new BackgroundTasksService(ctx);
+  s.dashboard = new DashboardService(ctx);
   s.channels = new ChannelsService(ctx);
   s.messengers = new MessengersService(ctx);
   s.cloudExport = new CloudExportService(ctx);
@@ -242,6 +246,8 @@ export function createCore(deps: CoreDeps): Core {
         // every chat's messages into the search index, in the background
         s.search.start();
         s.digest.start();
+        // the Dashboard's cards that refresh themselves
+        s.dashboard.start();
         // the person's other computers: their notices and their bots in the tray
         s.remotes.start();
       }
@@ -275,6 +281,8 @@ export function createCore(deps: CoreDeps): Core {
       await step('teach', () => s.teach.shutdown());
       await step('routines', () => s.routines.stop());
       s.groups.shutdown();
+      s.tasks.shutdown();
+      s.dashboard.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();
       await step('channels', () => s.channels.stop(false));

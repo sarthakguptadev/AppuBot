@@ -257,4 +257,6 @@ export default {
   'server.check': 'ตรวจตอนนี้',
   'server.updateNow': 'อัปเดตตอนนี้',
   'sidebar.dropToPin': 'วางที่นี่เพื่อปักหมุด',
+  'general.lightSubagents': 'เอเจนต์ย่อยแบบเบา',
+  'general.lightSubagents.desc': 'เอเจนต์ย่อยของ Claude Code ทำงานบนโมเดลขนาดเล็กที่เร็ว (Haiku): ตอบเร็วขึ้นและใช้โทเค็นน้อยลงมาก ปิด: ใช้โมเดลของบอท',
 } satisfies Translation<typeof en>;

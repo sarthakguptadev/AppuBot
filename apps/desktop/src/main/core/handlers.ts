@@ -1,5 +1,5 @@
 /** RPC method table + role gating + hello snapshot. */
-import { library, market, planning } from './services/agentLook';
+import { library, market, navigate, overview, planning, updateSettings } from './services/agentLook';
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
@@ -63,10 +63,10 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.about.add', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
-  'agent.planning', 'agent.library', 'agent.market',
+  'agent.planning', 'agent.library', 'agent.market', 'agent.overview', 'agent.navigate', 'agent.settings.update', 'agent.tasks.start', 'agent.tasks.output', 'agent.tasks.stop', 'agent.tasks.list', 'agent.dashboard.get', 'agent.dashboard.set', 'agent.dashboard.remove',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
@@ -144,7 +144,7 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
  * What an agent may still do during a hidden turn (AppuBot asking what to remember, or about a reaction): its memory,
  * and reacting back to the user's message; nothing else the user would see.
  */
-const HIDDEN_ALLOWED = new Set<MethodName>(['agent.remember', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall', 'agent.context', 'agent.react', 'system.ping']);
+const HIDDEN_ALLOWED = new Set<MethodName>(['agent.remember', 'agent.about.add', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall', 'agent.context', 'agent.react', 'system.ping']);
 
 /** Throws `forbidden` for an agent's call that would act or show in the chat while its thread runs a hidden turn. */
 export function checkHiddenTurn(method: MethodName, cx: CallCtx, isHidden: (threadId: string) => boolean): void {
@@ -538,6 +538,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.transcribe': (p, cx) => s.agentBridge.transcribe(agentCtx(cx), p.path, p.language),
     'agent.speak': (p, cx) => s.agentBridge.speak(agentCtx(cx), p),
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),
+    'agent.about.add': (p, cx) => s.bots.addAbout(agentCtx(cx).botId, p.text),
     'agent.memory.read': (_p, cx) => s.agentBridge.readMemory(agentCtx(cx)),
     'agent.memory.update': (p, cx) => s.agentBridge.updateMemory(agentCtx(cx), p.find, p.text),
     'agent.memory.forget': (p, cx) => s.agentBridge.forgetMemory(agentCtx(cx), p.text),
@@ -552,6 +553,20 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.planning': (p, cx) => planning(ctx, agentCtx(cx), p),
     'agent.library': (p, cx) => { agentCtx(cx); return library(ctx, p); },
     'agent.market': (p, cx) => market(ctx, agentCtx(cx), p),
+    'agent.overview': (p, cx) => overview(ctx, agentCtx(cx), p),
+    'agent.dashboard.get': () => ({ text: s.dashboard.describe() }),
+    'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
+    'agent.dashboard.remove': (p) => { s.dashboard.remove(p.id); return { text: `Removed card ${p.id}.` }; },
+    'dashboard.get': () => s.dashboard.get(),
+    'dashboard.layout': (p) => s.dashboard.layout(p.cards, p.moved),
+    'dashboard.remove': (p) => s.dashboard.remove(p.id),
+    'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
+    'agent.tasks.start': async (p, cx) => ({ id: await s.tasks.start(agentCtx(cx), p) }),
+    'agent.tasks.output': (p, cx) => ({ text: s.tasks.output(agentCtx(cx), p.id, p.lines) }),
+    'agent.tasks.stop': (p, cx) => ({ text: s.tasks.stop(agentCtx(cx), p.id) }),
+    'agent.tasks.list': (_p, cx) => ({ text: s.tasks.list(agentCtx(cx)) }),
+    'agent.navigate': (p, cx) => navigate(ctx, agentCtx(cx), p),
+    'agent.settings.update': (p) => updateSettings(ctx, p),
     'agent.routines.list': (p, cx) => s.agentBridge.listRoutines(agentCtx(cx), p.botId),
     'agent.routines.create': (p, cx) => s.agentBridge.createRoutine(agentCtx(cx), p),
     'agent.routines.update': (p, cx) => s.agentBridge.updateRoutine(agentCtx(cx), p.id, p.patch),
@@ -621,6 +636,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'selfHosted.remove': (p) => s.selfHosted.remove(p.id),
     'selfHosted.connection': (p) => s.selfHosted.connection(p.id),
     'selfHosted.status': (p) => s.selfHosted.status(p.id),
+    'selfHosted.unread': () => ({ counts: s.remotes?.unread() ?? {} }),
+    'selfHosted.seen': (p) => s.remotes?.seen(p.id) ?? { ok: true as const },
     'cloudAccount.cacheGet': (p) => s.cloudAccount.cacheGet(p.team),
     'cloudAccount.cacheSet': (p) => s.cloudAccount.cacheSet(p.team, p.data),
     'cloudAccount.pageGet': (p) => s.cloudAccount.pageGet(p.team, p.id),

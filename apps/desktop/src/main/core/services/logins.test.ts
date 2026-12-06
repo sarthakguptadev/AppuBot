@@ -74,7 +74,7 @@ describe('each person uses their own logins', () => {
     expect(opened.loginHome).toBe(join(dataDir, 'members', 'acc_ada', 'home'));
     expect(opened.loginScope).toBe('member:acc_ada');
     expect(existsSync(opened.loginHome!)).toBe(true);
-    expect(core.services.chat.hooks.secretEnv?.('claude-code', opened.loginScope)).toEqual({ ANTHROPIC_API_KEY: 'ada-key' });
+    expect(core.services.chat.hooks.secretEnv?.('claude-code', opened.loginScope)).toEqual({ ANTHROPIC_API_KEY: 'ada-key', DISABLE_NON_ESSENTIAL_MODEL_CALLS: '1', CLAUDE_CODE_SUBAGENT_MODEL: 'haiku' });
     await until(() => s.threads.messages(r.userMessage.threadId).some((m) => m.id === r.agentMessageId && m.status === 'complete'));
     // Vaults are per person: Bo's phone lists Bo's, Ada's bot sees Ada's, and neither sees the other's
     s.vault.save({ kind: 'login', name: 'Ada’s bank', username: 'ada', secrets: { password: 'ada-pw' } }, memberScope('acc_ada'));

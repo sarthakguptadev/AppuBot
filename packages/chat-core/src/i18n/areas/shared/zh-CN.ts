@@ -1070,4 +1070,10 @@ export default {
   'shared.effort.max': '最高',
   'shared.effort.ultra': '极致',
   'shared.effort.default': '默认',
+  'shared.form.bot.title': '头衔',
+  'shared.form.bot.model': '模型',
+  'shared.form.bot.effort': '推理',
+  'shared.form.bot.fast': '快速模式',
+  'shared.form.bot.permissions': '权限',
+  'shared.form.bot.apps': '应用',
 } satisfies Translation<typeof en>;

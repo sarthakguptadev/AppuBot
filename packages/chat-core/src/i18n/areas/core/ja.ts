@@ -257,4 +257,6 @@ export default {
   'server.check': '今すぐ確認',
   'server.updateNow': '今すぐ更新',
   'sidebar.dropToPin': 'ここにドロップしてピン留め',
+  'general.lightSubagents': '軽量サブエージェント',
+  'general.lightSubagents.desc': 'Claude Code のサブエージェントを小型で高速なモデル（Haiku）で動かします。応答が速く、トークン消費も大幅に減ります。オフにするとボットのモデルを使います。',
 } satisfies Translation<typeof en>;

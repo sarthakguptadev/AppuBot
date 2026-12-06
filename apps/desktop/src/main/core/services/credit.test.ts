@@ -66,7 +66,8 @@ describe('the included credit on a cloud computer', () => {
     expect(s().bots.list().every((b) => b.providerId === APPUBOT_AI_PROVIDER_ID && b.modelId === 'claude-haiku-5-5')).toBe(true);
     // the runtime's hook: the gateway environment for AppuBot AI alone
     expect(runtime().hooks.secretEnv?.(APPUBOT_AI_PROVIDER_ID)).toEqual({ ANTHROPIC_BASE_URL: 'https://cloud.test/v1/ai', ANTHROPIC_AUTH_TOKEN: 'ck_first', CLAUDE_CODE_DISABLE_FAST_MODE: '1', ANTHROPIC_MODEL: 'claude-haiku-5-5', ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-sonnet-5-5', ANTHROPIC_DEFAULT_FABLE_MODEL: 'claude-sonnet-5-5' });
-    expect(runtime().hooks.secretEnv?.('claude-code')).toBeUndefined();
+    // Claude Code with no key of its own: nothing but its subagents on the small model, and no side calls
+    expect(runtime().hooks.secretEnv?.('claude-code')).toEqual({ DISABLE_NON_ESSENTIAL_MODEL_CALLS: '1', CLAUDE_CODE_SUBAGENT_MODEL: 'haiku' });
   });
 
   it('keeps AppuBot AI to Sonnet and Haiku with no fast mode: other picks refused with words, old ones dropped', async () => {

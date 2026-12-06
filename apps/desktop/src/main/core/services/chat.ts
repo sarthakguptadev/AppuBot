@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -44,6 +44,8 @@ type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 type TriedModel = Pick<BackupModel, 'providerId' | 'modelId'> & { reason: BackupReason };
 /** the i18n key part of each reason */
 const REASON_KEY = { limit: 'limit', 'sign-in': 'signIn', down: 'down' } as const;
+/** the pause before a turn that hit a passing error (overloaded, a 5xx, a dropped connection) is tried again once */
+const TRANSIENT_RETRY_MS = 3000;
 
 interface Job {
   /**
@@ -64,6 +66,8 @@ interface Job {
   spoken?: boolean;
   /** its reply goes after this moment (a turn of AppuBot's own that follows a notice it just posted) */
   after?: number;
+  /** a line from AppuBot that opens the reply (what woke the bot: a background task that ended) */
+  note?: Part;
   /** the bot's opening line in a new thread (`openThread`): it never notifies, not even when it fails */
   opener?: boolean;
   /** words for the agent before the message, never stored (a message from another bot or a group: who speaks, the rules) */
@@ -304,7 +308,7 @@ export class ChatService {
       },
       onSessionState: (info) => this.onSessionState(info),
       log: (level, msg, meta) => this.ctx.log[level](`[runtime] ${msg}`, meta),
-      secretEnv: (providerId, scope) => this.ctx.s.providers.secretEnv(providerId, scope),
+      secretEnv: (providerId, scope) => this.ctx.s.providers.sessionEnv(providerId, scope),
       // a sign-in the user started (Antigravity's Google page): in their own browser
       openAuthUrl: (_providerId, url) => void Promise.resolve(this.ctx.deps.openExternal(url)).catch((e) => this.ctx.log.warn('opening a sign-in page failed', errMsg(e))),
     };
@@ -534,7 +538,7 @@ export class ChatService {
     run.job = job;
     run.idxMap = new Map();
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1);
-    const agentMsg: Message = { id: job.agentMessageId, threadId: run.threadId, role: 'agent', parts: [], status: 'streaming', via: job.via, createdAt: now, updatedAt: now };
+    const agentMsg: Message = { id: job.agentMessageId, threadId: run.threadId, role: 'agent', parts: job.note ? [structuredClone(job.note)] : [], status: 'streaming', via: job.via, createdAt: now, updatedAt: now };
     run.agentMsg = agentMsg;
     threads.addMessage(agentMsg);
   }
@@ -816,12 +820,22 @@ export class ChatService {
       // read once: it takes the reactions waiting to be heard, and a backup taking over is given the same message
       const base = this.buildBlocks(job);
       let result: { stopReason: string } | undefined;
+      let retried = false;
       for (;;) {
         try {
           result = await this.attempt(run, job, base);
           break;
         } catch (e) {
           if (run.cancelled) throw e;
+          // a passing hiccup on the way to the model (overloaded, a 5xx, a dropped connection) before the turn did
+          // anything: the same model once more after a short pause, instead of a failed turn or a backup
+          if (!retried && failureKind(errMsg(e)) === 'network' && !agentMsg.parts.some((p) => p.type === 'tool_call')) {
+            retried = true;
+            this.ctx.log.info(`thread ${run.threadId}: a passing error (${errMsg(e).slice(0, 120)}), trying again`);
+            await new Promise((r) => setTimeout(r, TRANSIENT_RETRY_MS));
+            if (run.cancelled) throw e;
+            continue;
+          }
           const next = await this.failOver(run, errMsg(e), tried);
           if (next === 'moved') continue;
           if (!next) throw e;
@@ -1945,7 +1959,7 @@ export class ChatService {
    * A turn of AppuBot's own on a thread (a goal's next step): `text` is its prompt, never stored or shown; the bot's
    * reply shows as its message. No "done" notification.
    */
-  ownTurn(threadId: string, text: string): string {
+  ownTurn(threadId: string, text: string, o: { notify?: boolean; note?: Part } = {}): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
     if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', t('main.chat.computerPaused'));
@@ -1953,7 +1967,9 @@ export class ChatService {
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
     // the clock: messages made within the same millisecond are stamped one after another
     const newest = this.ctx.s.threads.messages(threadId, { limit: 1 }).at(-1)?.createdAt ?? 0;
-    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), quiet: true });
+    // `notify`: the bot was woken by something it was waiting on (a background task, another bot's reply): its answer
+    // is news, so it notifies like any reply
+    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), ...(o.notify ? {} : { quiet: true }), ...(o.note ? { note: o.note } : {}) });
     return agentMessageId;
   }
 

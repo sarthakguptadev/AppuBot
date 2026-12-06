@@ -26,6 +26,8 @@ interface Watched {
   threads: Map<string, Thread>;
   /** open approval requests: id → thread */
   asks: Map<string, string>;
+  /** replies its bots sent since the person last looked at it */
+  unread: number;
 }
 
 export class RemoteWatchService {
@@ -109,7 +111,7 @@ export class RemoteWatchService {
       openSocket: (u) => session().openSocket(pathOfUrl(u)),
       log: (...a: unknown[]) => this.ctx.log.debug('remote watch', a.map(String).join(' ')),
     });
-    const w: Watched = { name, client, up: false, bots: new Map(), threads: new Map(), asks: new Map() };
+    const w: Watched = { name, client, up: false, bots: new Map(), threads: new Map(), asks: new Map(), unread: 0 };
     this.watched.set(id, w);
     client.onState((state) => {
       const up = state === 'connected';
@@ -120,7 +122,7 @@ export class RemoteWatchService {
       }
       // refused for good (removed there, a version too old): no point trying again until the app restarts
       if (state === 'unauthorized' || state === 'incompatible') client.close();
-      if (up !== w.up) { w.up = up; this.changed(); }
+      if (up !== w.up) { w.up = up; this.ctx.log.info(`remote watch: ${w.name} ${up ? 'connected' : `not connected (${state})`}`); this.changed(); }
     });
     client.on('bot.updated', (b: EventPayload<'bot.updated'>) => { w.bots.set(b.id, b); this.changed(); });
     client.on('bot.deleted', (p: EventPayload<'bot.deleted'>) => { w.bots.delete(p.id); this.changed(); });
@@ -132,8 +134,33 @@ export class RemoteWatchService {
     client.on('thread.deleted', (p: EventPayload<'thread.deleted'>) => { w.threads.delete(p.id); this.changed(); });
     client.on('permission.requested', (p: EventPayload<'permission.requested'>) => { w.asks.set(p.id, p.threadId); this.changed(); });
     client.on('permission.resolved', (p: EventPayload<'permission.resolved'>) => { w.asks.delete(p.id); this.changed(); });
-    client.on('notification', (n: EventPayload<'notification'>) => this.notice(id, w.name, n));
+    client.on('notification', (n: EventPayload<'notification'>) => { this.ctx.log.info(`remote watch: a notice from ${w.name}: ${n.title}`); this.notice(id, w.name, n); });
+    // a reply of one of its bots (a routine's run too): one more to read there, unless the window shows that computer
+    client.on('message.completed', (m: EventPayload<'message.completed'>) => {
+      if (m.status !== 'complete' || m.nothingNew) return;
+      const t = w.threads.get(m.threadId);
+      if (t?.source === 'group') return;
+      w.unread += 1;
+      this.ctx.bus.emit('selfHosted.unread', { id: selfHostedTarget(id), count: w.unread });
+      this.changed();
+    });
     client.connect();
+  }
+
+  /** Replies waiting on each computer (`self:<id>` → count). */
+  unread(): Record<string, number> {
+    return Object.fromEntries([...this.watched].filter(([, w]) => w.unread > 0).map(([id, w]) => [selfHostedTarget(id), w.unread]));
+  }
+
+  /** The person opened that computer: nothing waits there any more. */
+  seen(id: string): { ok: true } {
+    const w = this.watched.get(id);
+    if (w?.unread) {
+      w.unread = 0;
+      this.ctx.bus.emit('selfHosted.unread', { id: selfHostedTarget(id), count: 0 });
+      this.changed();
+    }
+    return { ok: true };
   }
 
   /** A notice from `id`: the system's notification here, or, with the app in front, a toast in it. */

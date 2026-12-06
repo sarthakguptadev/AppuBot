@@ -1425,4 +1425,10 @@ export default {
   'shared.effort.max': 'أقصى',
   'shared.effort.ultra': 'فائق',
   'shared.effort.default': 'افتراضي',
+  'shared.form.bot.title': 'اللقب',
+  'shared.form.bot.model': 'النموذج',
+  'shared.form.bot.effort': 'التفكير',
+  'shared.form.bot.fast': 'الوضع السريع',
+  'shared.form.bot.permissions': 'الأذونات',
+  'shared.form.bot.apps': 'التطبيقات',
 } satisfies Translation<typeof en>;

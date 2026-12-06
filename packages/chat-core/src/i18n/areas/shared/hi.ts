@@ -1141,4 +1141,10 @@ export default {
   'shared.effort.max': 'अधिकतम',
   'shared.effort.ultra': 'अल्ट्रा',
   'shared.effort.default': 'डिफ़ॉल्ट',
+  'shared.form.bot.title': 'पद',
+  'shared.form.bot.model': 'मॉडल',
+  'shared.form.bot.effort': 'सोच का स्तर',
+  'shared.form.bot.fast': 'तेज़ मोड',
+  'shared.form.bot.permissions': 'अनुमतियाँ',
+  'shared.form.bot.apps': 'ऐप्स',
 } satisfies Translation<typeof en>;

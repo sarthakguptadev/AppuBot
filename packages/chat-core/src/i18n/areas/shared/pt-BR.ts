@@ -1141,4 +1141,10 @@ export default {
   'shared.effort.max': 'Máximo',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Padrão',
+  'shared.form.bot.title': 'Cargo',
+  'shared.form.bot.model': 'Modelo',
+  'shared.form.bot.effort': 'Raciocínio',
+  'shared.form.bot.fast': 'Modo rápido',
+  'shared.form.bot.permissions': 'Permissões',
+  'shared.form.bot.apps': 'Apps',
 } satisfies Translation<typeof en>;

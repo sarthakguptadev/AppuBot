@@ -1,8 +1,9 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
+import { FRAME_RING, type SettingsSection, arriveMessage, byId, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
+import { useDashboard } from '../features/dashboard/dashboardData';
 import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
@@ -346,6 +347,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'pairing.updated':
       setState({ pairing: payload as P<'pairing.updated'> });
       return;
+    /* a bot shows the user where something is (its open_in_app tool) */
+    case 'ui.navigate':
+      navigateTo(payload as P<'ui.navigate'>);
+      return;
     case 'connect.status':
       // AppuBot Connect's state also rides system.updated; this keeps the Devices row fresh between those
       setState((s) => (s.system ? { system: { ...s.system, connect: payload as P<'connect.status'> } } : {}));
@@ -395,11 +400,30 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     /* a bot on another computer said something: features/cloud/elsewhere.ts toasts it */
     case 'selfHosted.notice':
+    case 'selfHosted.unread':
+      return;
+    case 'dashboard.updated':
+      useDashboard.setState({ board: payload as P<'dashboard.updated'> });
       return;
 
     default: {
       const exhaustive: never = event;
       void exhaustive;
     }
+  }
+}
+
+const SETTINGS_SECTIONS = new Set<SettingsSection>(['general', 'vault', 'appearance', 'providers', 'instructions', 'about-you', 'apps', 'devices', 'computer', 'channels', 'voice', 'usage', 'storage', 'about', 'whats-new', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'api', 'server']);
+
+/** Opens the page a bot asked for (`ui.navigate`). */
+function navigateTo(to: P<'ui.navigate'>): void {
+  switch (to.to) {
+    case 'chat': if (to.botId) ui.selectBot(to.botId); return;
+    case 'bot-settings': if (to.botId) ui.selectBot(to.botId); ui.openRight('bot'); return;
+    case 'new-bot': ui.openModal({ kind: 'new-bot' }); return;
+    case 'pair-phone': ui.openModal({ kind: 'pair' }); return;
+    case 'search': ui.openPage('search', to.query); return;
+    case 'settings': ui.openSettings(to.section && SETTINGS_SECTIONS.has(to.section as SettingsSection) ? (to.section as SettingsSection) : 'general'); return;
+    default: ui.openPage(to.to);
   }
 }

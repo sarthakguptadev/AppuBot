@@ -2,6 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
+import { settle, type Dashboard } from '@appubot/protocol';
 import { messageRawText, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
@@ -169,6 +170,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'selfHosted.remove': () => OK,
     'selfHosted.connection': () => null,
     'selfHosted.status': () => ({ computers: {} }),
+    'selfHosted.unread': () => ({ counts: {} }),
+    'selfHosted.seen': () => ({ ok: true as const }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,
@@ -1029,6 +1032,21 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.planning': () => ({ text: '' }),
     'agent.library': () => ({ text: '' }),
     'agent.market': () => ({ text: '' }),
+    'agent.overview': () => ({ text: '' }),
+    'agent.navigate': () => ({ text: '' }),
+    'agent.settings.update': () => ({ text: '' }),
+    'agent.about.add': () => ({ added: true }),
+    'dashboard.get': () => mockBoard,
+    'dashboard.layout': (p) => { mockBoard = { cards: settle(mockBoard.cards.map((c) => ({ ...c, ...(p.cards.find((x) => x.id === c.id) ?? {}) })), p.moved) }; return mockBoard; },
+    'dashboard.remove': (p) => { mockBoard = { cards: mockBoard.cards.filter((c) => c.id !== p.id) }; return mockBoard; },
+    'dashboard.refresh': () => mockBoard,
+    'agent.dashboard.get': () => ({ text: '' }),
+    'agent.dashboard.set': () => ({ id: 'card_mock', text: '' }),
+    'agent.dashboard.remove': () => ({ text: '' }),
+    'agent.tasks.start': () => ({ id: 'task_mock' }),
+    'agent.tasks.output': () => ({ text: '' }),
+    'agent.tasks.stop': () => ({ text: '' }),
+    'agent.tasks.list': () => ({ text: '' }),
     'system.stats': () => ({ hostName: 'vps', platform: 'linux', arch: 'x64', osRelease: '6.12', cpuModel: 'AMD EPYC', cores: 4, cpuPct: 20 + Math.round(Math.random() * 30), load: [0.8, 0.6, 0.5], memTotal: 8e9, memUsed: 3.1e9 + Math.random() * 4e8, diskTotal: 150e9, diskUsed: 61e9, uptimeSec: 86_400 * 3, appMem: 2.4e8, appUptimeSec: 7200, busy: 1 }),
     'server.status': () => ({ server: true, commit: 'e5c84a3', branch: 'self-hosted-computers', upstream: 'origin/self-hosted-computers', commitAt: Date.now() - 3_600_000, autoUpdate: true, everyMin: 30, behind: 0, checking: false, lastCheckAt: Date.now() - 120_000, lastResult: { kind: 'current' as const } }),
     'server.configure': (p) => ({ server: true, autoUpdate: p.autoUpdate ?? true, everyMin: p.everyMin ?? 30, behind: 0, checking: false }),
@@ -1120,3 +1138,14 @@ let mockLink: MacLinkStatus = {
   links: [{ id: 'lnk_mock', name: 'Ada’s Cloud Computer', createdAt: Date.now() - 3 * 86_400_000, lastUsedAt: Date.now() - 40 * 60_000, lastSavedAt: Date.now() - 38 * 60_000, lastSavedName: 'launch-article.md' }],
 };
 let mockMacFiles: MacFilesStatus = { linked: { linkId: 'lnk_mock', name: 'Ada’s MacBook Pro', since: Date.now() - 3 * 86_400_000 } };
+
+/** the Dashboard's sample cards (?dashboard=0: none) */
+const now = Date.now();
+let mockBoard: Dashboard = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('dashboard') === '0' ? { cards: [] } : { cards: [
+  { id: 'c1', title: 'Revenue this month', kind: 'number', x: 0, y: 0, w: 3, h: 2, number: { value: '€12,480', delta: '+8.2 %', trend: 'up', caption: 'vs last month' }, botId: 'bot_appu', updatedAt: now - 300_000, refresh: { command: 'node revenue.js', everyMin: 60, lastAt: now - 300_000 } },
+  { id: 'c2', title: 'Open invoices', kind: 'number', x: 3, y: 0, w: 3, h: 2, number: { value: '7', caption: '3 overdue' }, color: '#FF6B6B', updatedAt: now - 3_600_000 },
+  { id: 'c3', title: 'Sales by week', kind: 'chart', x: 6, y: 0, w: 6, h: 4, chart: { type: 'area', labels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'], series: [{ name: 'Sales', values: [3, 5, 4, 7, 6, 9, 8, 12] }, { name: 'Target', values: [5, 5, 6, 6, 7, 7, 8, 8] }] }, updatedAt: now - 600_000 },
+  { id: 'c4', title: 'Notes', kind: 'note', x: 0, y: 2, w: 6, h: 3, note: { markdown: '**Launch** on Friday.\n\n- ==Send the invoices==\n- Call Anna about the Q2 numbers\n- ++Check++ the GST line' }, updatedAt: now - 7_200_000 },
+  { id: 'c5', title: 'Top clients', kind: 'table', x: 6, y: 4, w: 6, h: 3, table: { columns: ['Client', 'Invoices', 'Total'], rows: [['Acme Corp', '4', '€5,200'], ['Globex', '2', '€3,100'], ['Initech', '3', '€2,480']] }, updatedAt: now - 900_000 },
+  { id: 'c6', title: 'Spend by channel', kind: 'chart', x: 0, y: 5, w: 6, h: 3, chart: { type: 'pie', labels: ['Ads', 'Tools', 'Hosting'], series: [{ name: 'Spend', values: [40, 35, 25] }] }, updatedAt: now - 900_000 },
+] };

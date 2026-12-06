@@ -262,4 +262,6 @@ export default {
   'server.check': 'تحقق الآن',
   'server.updateNow': 'حدّث الآن',
   'sidebar.dropToPin': 'أفلِت هنا للتثبيت',
+  'general.lightSubagents': 'وكلاء فرعيون خفيفون',
+  'general.lightSubagents.desc': 'تعمل الوكلاء الفرعيون في Claude Code على نموذجه الصغير السريع (Haiku): يجيبون أسرع ويستهلكون رموزًا أقل بكثير. عند الإيقاف: يستخدمون نموذج البوت.',
 } satisfies Translation<typeof en>;

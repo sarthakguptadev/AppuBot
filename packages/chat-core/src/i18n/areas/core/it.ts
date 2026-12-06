@@ -258,4 +258,6 @@ export default {
   'server.check': 'Controlla ora',
   'server.updateNow': 'Aggiorna ora',
   'sidebar.dropToPin': 'Rilascia qui per fissare',
+  'general.lightSubagents': 'Subagenti leggeri',
+  'general.lightSubagents.desc': 'I subagenti di Claude Code usano il suo modello piccolo e veloce (Haiku): rispondono prima e consumano molti meno token. Disattivato: usano il modello del bot.',
 } satisfies Translation<typeof en>;

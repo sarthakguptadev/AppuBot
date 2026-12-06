@@ -257,4 +257,6 @@ export default {
   'server.check': '지금 확인',
   'server.updateNow': '지금 업데이트',
   'sidebar.dropToPin': '여기에 놓아 고정',
+  'general.lightSubagents': '가벼운 하위 에이전트',
+  'general.lightSubagents.desc': 'Claude Code의 하위 에이전트가 작고 빠른 모델(Haiku)로 실행됩니다. 더 빨리 답하고 토큰을 훨씬 적게 씁니다. 끄면 봇의 모델을 사용합니다.',
 } satisfies Translation<typeof en>;

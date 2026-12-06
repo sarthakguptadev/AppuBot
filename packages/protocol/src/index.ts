@@ -18,6 +18,7 @@ export * from './connectors';
 export * from './voiceModels';
 export * from './cloud';
 export * from './selfHosted';
+export * from './dashboard';
 export * from './browser';
 export * from './viewerControl';
 export * from './transfer';

@@ -16,8 +16,8 @@ export function bridgeTool(title: string): string | undefined {
   return /^(?:mcp__appubot__|appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
 }
 
-const MEMORY_BRIDGE = new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
-const MEMORY_TITLES = new Set(['Remember', 'Update memory', 'Forget', 'Read memory']);
+const MEMORY_BRIDGE = new Set(['remember', 'remember_about_user', 'update_memory', 'forget', 'read_memory', 'recall']);
+const MEMORY_TITLES = new Set(['Remember', 'Remember about you', 'Update memory', 'Forget', 'Read memory']);
 
 /** A call to the bot's own memory tools (saving, changing, reading or searching MEMORY.md). */
 export function isMemoryTool(t: Pick<ToolCallPart, 'title'>): boolean {

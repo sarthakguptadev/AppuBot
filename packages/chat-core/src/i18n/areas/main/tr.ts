@@ -935,4 +935,8 @@ export default {
   'today.digest.body': 'Seni bekliyor: {needs} · Bitti: {done}',
   'tray.computerOffline': '{name} (çevrimdışı)',
   'tray.noBots': 'Henüz bot yok',
+  'main.tasks.done': 'Arka plan görevi “{name}” bitti',
+  'main.tasks.failed': 'Arka plan görevi “{name}” başarısız oldu',
+  'main.tasks.stopped': 'Arka plan görevi “{name}” durduruldu',
+  'main.dashboard.allowCommand': '{name}, “{card}” pano kartının kendini yenilemek için her {every} dakikada bu komutu çalıştırmasını istiyor:\n\n{command}',
 } satisfies Translation<typeof en>;

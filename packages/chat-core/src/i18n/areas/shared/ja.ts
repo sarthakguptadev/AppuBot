@@ -1070,4 +1070,10 @@ export default {
   'shared.effort.max': '最大',
   'shared.effort.ultra': 'ウルトラ',
   'shared.effort.default': 'デフォルト',
+  'shared.form.bot.title': '肩書き',
+  'shared.form.bot.model': 'モデル',
+  'shared.form.bot.effort': '推論',
+  'shared.form.bot.fast': '高速モード',
+  'shared.form.bot.permissions': '権限',
+  'shared.form.bot.apps': 'アプリ',
 } satisfies Translation<typeof en>;

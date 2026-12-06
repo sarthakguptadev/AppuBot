@@ -258,4 +258,6 @@ export default {
   'server.check': 'Şimdi kontrol et',
   'server.updateNow': 'Şimdi güncelle',
   'sidebar.dropToPin': 'Sabitlemek için buraya bırakın',
+  'general.lightSubagents': 'Hafif alt ajanlar',
+  'general.lightSubagents.desc': 'Claude Code\'un alt ajanları küçük ve hızlı modelinde (Haiku) çalışır: daha çabuk yanıt verir ve çok daha az token harcar. Kapalı: botun modelini kullanırlar.',
 } satisfies Translation<typeof en>;

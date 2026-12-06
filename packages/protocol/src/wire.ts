@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
+  BotSchema, BotShape, ChatView, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, SystemStatsSchema, ServerStatusSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, LibraryItemSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
@@ -16,6 +16,7 @@ import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind,
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
 import { SelfHostedEvents, SelfHostedMethods } from './selfHosted';
+import { DashboardEvents, DashboardMethods } from './dashboard';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -175,6 +176,18 @@ const HistoryCursor = z.object({ id: Id, createdAt: Timestamp, role: z.enum(['us
  * (Composio slugs) for that bot. What grants abilities (computer use or apps on, Bypass permissions, another agent)
  * and another bot's name/job/instructions wait for the user's "Allow" in the caller's chat.
  */
+/** A page of the app a bot can open for the user. */
+export const UI_PAGES = ['chat', 'bot-settings', 'new-bot', 'planning', 'library', 'marketplace', 'usage', 'dashboard', 'search', 'settings', 'pair-phone'] as const;
+export const UiNavigateSchema = z.object({
+  to: z.enum(UI_PAGES),
+  /** settings: the section (general, appearance, providers, apps, devices, computer, channels, voice, usage, storage, server…) */
+  section: z.string().optional(),
+  botId: z.string().optional(),
+  threadId: z.string().optional(),
+  /** search: what to look for */
+  query: z.string().optional(),
+});
+export type UiNavigate = z.infer<typeof UiNavigateSchema>;
 export const AgentBotPatch = patchOf(BotSchema.pick({
   name: true, color: true, shape: true, characterId: true, job: true, title: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, fast: true, computerUse: true, chief: true,
 })).extend({ appsTurnOn: z.array(z.string()).optional(), appsTurnOff: z.array(z.string()).optional() });
@@ -933,6 +946,8 @@ export const Methods = {
    * it already says that); `memory.update` replaces the one line containing `find` (an empty `text` removes it);
    * `memory.forget` removes every line containing `text`. `chars` is the memory's size afterwards.
    */
+  /** a fact about the user themselves, for every one of their bots (ABOUT-YOU.md, Settings › About you) */
+  'agent.about.add': { params: z.object({ text: z.string().min(1).max(400) }), result: z.object({ added: z.boolean() }) },
   'agent.remember': { params: z.object({ text: z.string() }), result: z.object({ ok: z.literal(true), path: z.string(), added: z.boolean(), chars: z.number().int() }) },
   'agent.memory.read': { params: Empty, result: z.object({ memory: z.string(), path: z.string(), chars: z.number().int() }) },
   'agent.memory.update': {
@@ -967,6 +982,29 @@ export const Methods = {
   'agent.planning': { params: z.object({ from: z.string().optional(), days: z.number().int().min(1).max(31).optional(), bot: z.string().optional(), paused: z.boolean().optional() }).default({}), result: z.object({ text: z.string() }) },
   /** files shared in the chats (the Library), as text with their paths */
   'agent.library': { params: z.object({ query: z.string().optional(), kind: z.enum(['any', 'image', 'video', 'audio', 'document']).optional(), from: z.enum(['any', 'user', 'bots']).optional(), bot: z.string().optional(), days: z.number().int().min(1).max(3650).optional(), limit: z.number().int().min(1).max(100).optional() }).default({}), result: z.object({ text: z.string() }) },
+  /**
+   * The app as a whole, for a bot to know and explain it: the bots (agent, model, what each is doing), what is at work
+   * now (turns, background terminals, subagents), the settings that matter, this computer, and a map of the interface.
+   */
+  'agent.overview': { params: z.object({ part: z.enum(['all', 'bots', 'activity', 'settings', 'computer', 'guide']).default('all') }).default({ part: 'all' }), result: z.object({ text: z.string() }) },
+  /** opens a page of the user's app (every window showing this computer), to show them where something is */
+  'agent.navigate': { params: UiNavigateSchema.omit({ botId: true, threadId: true }).extend({ bot: z.string().optional() }), result: z.object({ text: z.string() }) },
+  /** the app's own defaults a bot may change for the user (new bots' agent and model, notifications, the chat's view) */
+  'agent.settings.update': {
+    params: z.object({
+      defaultProviderId: z.string().optional(), defaultModelId: z.string().optional(), defaultEffort: z.string().optional(), defaultFast: z.boolean().optional(),
+      notifyDesktop: z.boolean().optional(), notifyMobile: z.boolean().optional(), chatView: ChatView.optional(),
+    }),
+    result: z.object({ text: z.string() }),
+  },
+  /** a command a bot runs in the background; AppuBot wakes the bot when it ends or prints a line it watches for */
+  'agent.tasks.start': {
+    params: z.object({ command: z.string().min(1).max(4000), name: z.string().max(80).optional(), cwd: z.string().max(1000).optional(), notifyOn: z.string().max(300).optional(), wake: z.boolean().optional(), timeoutMin: z.number().int().min(1).max(1440).optional() }),
+    result: z.object({ id: z.string() }),
+  },
+  'agent.tasks.output': { params: z.object({ id: z.string(), lines: z.number().int().min(1).max(400).optional() }), result: z.object({ text: z.string() }) },
+  'agent.tasks.stop': { params: z.object({ id: z.string() }), result: z.object({ text: z.string() }) },
+  'agent.tasks.list': { params: z.object({}).default({}), result: z.object({ text: z.string() }) },
   /** apps of the Marketplace's directory */
   'agent.market': { params: z.object({ query: z.string().min(1).max(200), limit: z.number().int().min(1).max(30).optional() }), result: z.object({ text: z.string() }) },
   'agent.routines.list': { params: z.object({ botId: Id.optional() }).default({}), result: z.array(RoutineSchema.extend({ when: z.string() })) },
@@ -982,7 +1020,7 @@ export const Methods = {
    * `{reply: null}` at once. `broadcast` (a chief only): the same to every other bot (or `botIds`), replies gathered.
    */
   'agent.bots.message': {
-    params: z.object({ bot: z.string().min(1), text: z.string().min(1).max(20000), wait: z.boolean().default(true) }),
+    params: z.object({ bot: z.string().min(1), text: z.string().min(1).max(20000), wait: z.boolean().default(true), /** not waiting (or the wait ran out): the caller is woken with the reply when it comes */ notify: z.boolean().optional() }),
     result: z.object({ bot: z.object({ id: Id, name: z.string() }), threadId: Id, reply: z.string().nullable(), timedOut: z.boolean().default(false) }),
   },
   'agent.bots.broadcast': {
@@ -1004,6 +1042,8 @@ export const Methods = {
     params: z.object({
       name: z.string(), job: z.string().optional(), instructions: z.string().optional(), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       shape: BotShape.optional(), providerId: Id.optional(), computerUse: z.boolean().optional(),
+      title: z.string().max(40).optional(), characterId: z.string().optional(), modelId: z.string().optional(), effort: z.string().optional(),
+      fast: z.boolean().optional(), modeId: z.string().optional(), appsOn: z.array(z.string()).optional(), chief: z.boolean().optional(),
     }),
     result: AgentBotDetailSchema,
   },
@@ -1211,6 +1251,7 @@ export const Methods = {
   ...BrowserMethods,
   /* self-hosted computers this app pairs with (selfHosted.ts, owner only) */
   ...SelfHostedMethods,
+  ...DashboardMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1289,6 +1330,8 @@ export const Events = {
   'device.updated': DeviceSchema,
   'device.deleted': z.object({ id: Id }),
   'pairing.updated': PairingInfoSchema.nullable(),
+  /** a bot shows the user where something is: the windows open that page (`agent.navigate`) */
+  'ui.navigate': UiNavigateSchema,
   'connect.status': ConnectStatusSchema,
   'file.created': FileAttachmentSchema,
   'settings.updated': SettingsSchema,
@@ -1302,6 +1345,7 @@ export const Events = {
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
   ...SelfHostedEvents,
+  ...DashboardEvents,
   ...BrowserEvents,
 } as const;
 

@@ -1141,4 +1141,10 @@ export default {
   'shared.effort.max': 'En yüksek',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Varsayılan',
+  'shared.form.bot.title': 'Unvan',
+  'shared.form.bot.model': 'Model',
+  'shared.form.bot.effort': 'Akıl yürütme',
+  'shared.form.bot.fast': 'Hızlı mod',
+  'shared.form.bot.permissions': 'İzinler',
+  'shared.form.bot.apps': 'Uygulamalar',
 } satisfies Translation<typeof en>;

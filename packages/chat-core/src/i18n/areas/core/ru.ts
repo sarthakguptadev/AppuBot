@@ -260,4 +260,6 @@ export default {
   'server.check': 'Проверить сейчас',
   'server.updateNow': 'Обновить сейчас',
   'sidebar.dropToPin': 'Перетащите сюда, чтобы закрепить',
+  'general.lightSubagents': 'Лёгкие субагенты',
+  'general.lightSubagents.desc': 'Субагенты Claude Code работают на его маленькой быстрой модели (Haiku): отвечают быстрее и тратят гораздо меньше токенов. Выкл.: используют модель бота.',
 } satisfies Translation<typeof en>;
