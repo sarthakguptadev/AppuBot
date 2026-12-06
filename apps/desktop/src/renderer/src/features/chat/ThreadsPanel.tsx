@@ -60,7 +60,7 @@ export function ThreadsPanel() {
     <div className="flex h-full flex-col">
       {/* room under the last row for the support bubble in the window's corner */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
-        {shown.length ? (
+        {shown.length || left > 0 ? (
           <div role="listbox" aria-label={t('chat.threads.label', { name: bot.name })}>
             {shown.map(({ thread: t, nested }) => {
               const state = { unread: !!unread[t.id], waiting: t.status === 'waiting' || waiting.has(t.id), working: t.status === 'running' };
@@ -91,7 +91,8 @@ export function ThreadsPanel() {
             ) : null}
           </div>
         ) : (
-          <EmptyState icon={MessageSquare} title={t('chat.threads.none')} body={t('chat.threads.firstMessage', { name: bot.name })} />
+          // with a main thread, the bot starts threads itself (a computer from before: your first message makes one)
+          <EmptyState icon={MessageSquare} title={t('chat.threads.none')} body={bot.mainThreadId ? undefined : t('chat.threads.firstMessage', { name: bot.name })} />
         )}
       </div>
     </div>

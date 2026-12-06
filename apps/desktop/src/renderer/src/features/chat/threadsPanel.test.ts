@@ -84,6 +84,22 @@ describe('side threads in the Threads tab and the palette', async () => {
     expect(panelList(all, 'b1', true, true, 'main').map((r) => r.thread.id)).toEqual(['k-wait', 'k-fail', 'k-work', 'k-work-1', 'k-done', 'c1', 'c2']);
   });
 
+  it('lists an upgraded bot\'s only chat from before main behind Show more, never the empty state', () => {
+    const withMain = { ...bot, mainThreadId: 'main2' };
+    const upgraded = [chat('hello'), chat('main2')];
+    setState({ bots: [withMain], selectedBotId: 'b1', selectedGroupId: null, threads: upgraded, selectedThreadId: 'main2', unread: {}, pendingPermissions: [], sideThreads: true } as never);
+    const html = renderToStaticMarkup(createElement(ThreadsPanel));
+    expect(rows(html)).toEqual([]);
+    expect(html).toContain('Show 1 more');
+    expect(html).not.toContain('No threads yet');
+    expect(panelList(upgraded, 'b1', true, true, 'main2').map((r) => r.thread.id)).toEqual(['hello']);
+    // only the main thread: no threads yet, and no word about a first message starting one
+    setState({ threads: [chat('main2')] } as never);
+    const none = renderToStaticMarkup(createElement(ThreadsPanel));
+    expect(none).toContain('No threads yet');
+    expect(none).not.toContain('first message');
+  });
+
   it('leaves side threads out of the palette\'s latest chats', () => {
     expect(recentChats(all, 'b1').map((t) => t.id)).toEqual(['main', 'c1', 'c2']);
   });

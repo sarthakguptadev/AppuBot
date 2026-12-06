@@ -89,6 +89,14 @@ describe('an open bot with side threads', async () => {
     expect(html).not.toContain('Show');
   });
 
+  it('shows an upgraded bot\'s only chat from before main behind Show more, with main itself never a row', () => {
+    const withMain = { ...bot, mainThreadId: 'main2' };
+    setState({ threads: [chat('hello'), chat('main2', 'Appu')], selectedThreadId: 'main2', unread: {}, pendingPermissions: [] } as never);
+    const html = renderToStaticMarkup(createElement(BotThreads, { bot: withMain }));
+    expect(rows(html)).toEqual([]);
+    expect(html).toContain('Show 1 more');
+  });
+
   it('keeps the open thread in sight, even a finished side thread behind Show more', () => {
     const html = render(all, { selectedThreadId: 'k-done' });
     expect(rows(html).map((r) => r.id)).toContain('k-done');
