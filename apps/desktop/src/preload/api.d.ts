@@ -1,3 +1,5 @@
+import type { BotFile, DirectoryIndex } from '@appubot/protocol';
+
 /** A file of another computer: which one (`own`, `team-<id>`), its id there, its name and size. */
 export interface RemoteFileRef { computer: string; id: string; name: string; size?: number }
 
@@ -52,6 +54,17 @@ export interface AppuBotDesktopApi {
    */
   chatPicture?(req: { op: 'pick' | 'load' } | { op: 'save'; bytes: Uint8Array } | { op: 'clear' }): Promise<Uint8Array | boolean | null>;
   pickFiles(opts?: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] }): Promise<string[]>;
+  /** Saves text the window made (a bot's .appubot file) where the person picks, Downloads to start; its path, or null when cancelled. */
+  saveFile?(req: { name: string; text: string; filter?: { name: string; extensions: string[] } }): Promise<string | null>;
+  /**
+   * The bot directory at appu.bot, fetched by main (electron/directory.ts): its list, one bot's file by its slug (both
+   * checked against the protocol's schemas), or counting an add. Absent from a main process older than the window.
+   */
+  directory?(req: { kind: 'index' }): Promise<DirectoryIndex>;
+  directory?(req: { kind: 'bot'; slug: string }): Promise<BotFile>;
+  directory?(req: { kind: 'added'; slug: string }): Promise<null>;
+  /** An `appubot://directory/add` link: first with its slug alone (loading), then with the bot's file or `failed`. */
+  onBotFile?(cb: (link: { slug: string; file?: BotFile; failed?: boolean }) => void): () => void;
   /** Where a dropped or pasted file lives on disk ('' for one that has no file, like a copied screenshot). */
   pathForFile(file: File): string;
   /** A picture on disk the window can't decode (HEIC, TIFF…) as a JPEG ≤2048px (macOS `sips`, else nativeImage); null when it can't. */

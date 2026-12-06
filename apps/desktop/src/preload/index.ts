@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { BotFile } from '@appubot/protocol';
 import type { AppuBotDesktopApi, GlanceShape } from './api';
 
 const api: AppuBotDesktopApi = {
@@ -24,6 +25,13 @@ const api: AppuBotDesktopApi = {
   remoteFile: (req) => ipcRenderer.invoke('appubot:remoteFile', req),
   chatPicture: (req) => ipcRenderer.invoke('appubot:chatPicture', req),
   pickFiles: (opts) => ipcRenderer.invoke('appubot:pickFiles', opts ?? {}),
+  saveFile: (req) => ipcRenderer.invoke('appubot:saveFile', req),
+  directory: (req: { kind: string; slug?: string }) => ipcRenderer.invoke('appubot:directory', req),
+  onBotFile: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, link: { slug: string; file?: BotFile; failed?: boolean }) => cb(link);
+    ipcRenderer.on('appubot:botFile', h);
+    return () => ipcRenderer.off('appubot:botFile', h);
+  },
   pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } },
   imageToJpeg: (p) => ipcRenderer.invoke('appubot:imageToJpeg', p),
   fileThumbnail: (p) => ipcRenderer.invoke('appubot:fileThumbnail', p),

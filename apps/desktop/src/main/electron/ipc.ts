@@ -15,6 +15,7 @@ import { registerVoiceBarIpc } from './voiceBar';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerChatPictureIpc } from './chatPicture';
+import { registerDirectoryIpc } from './directory';
 import { copyBytes } from '../core/services/cloudFiles';
 import { t } from '../core/i18n';
 
@@ -153,6 +154,16 @@ export function registerIpc(core: Core): void {
   });
   registerRemoteFilesIpc(core.ctx.paths.dataDir, () => core.ctx.s.settings.get().storage.cloudCopyMb);
   registerChatPictureIpc(core.ctx.paths.dataDir);
+  registerDirectoryIpc();
+  // a file the window made (a bot's .appubot export), saved where the person picks; its path, or null when cancelled
+  ipcMain.handle('appubot:saveFile', async (e, req: { name: string; text: string; filter?: { name: string; extensions: string[] } }) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts = { defaultPath: join(app.getPath('downloads'), String(req?.name ?? 'file').replace(/[\\/:*?"<>|]/g, '-')), ...(req?.filter ? { filters: [req.filter] } : {}) };
+    const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (res.canceled || !res.filePath) return null;
+    writeFileSync(res.filePath, String(req.text ?? ''), 'utf8');
+    return res.filePath;
+  });
   ipcMain.handle('appubot:pickFiles', async (e, opts: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] } = {}) => {
     const properties: OpenDialogOptions['properties'] = [opts.directories ? 'openDirectory' : 'openFile'];
     if (opts.multiple) properties.push('multiSelections');

@@ -34,10 +34,10 @@ import { PasswordManagerMark } from '../settings/brandLogos';
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
 /** a picker at a row's end: its value in the row's own type, its chevron on the row's right edge, a long name cut short */
-const ROW_PICKER = '-me-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink';
+export const ROW_PICKER = '-me-2 [&>button]:text-ui [&_.truncate]:min-w-0 [&_.truncate]:shrink';
 
 /** One line of a list: what it is at the left, its value or control at the end. */
-function Row({ label, children }: { label: string; children: ReactNode }) {
+export function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className={ROW}>
       <span className={ROW_LABEL}>{label}</span>
