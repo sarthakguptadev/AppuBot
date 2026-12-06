@@ -161,10 +161,11 @@ export const THREAD_GROUPS_OPEN: Readonly<Record<ThreadGroup, boolean>> = { prog
 /**
  * The Threads tab's groups (the phone's sheet the same), each in the list's order: In progress (going, `isGoing`),
  * Done (finished, stopped or failed) and Archived (what the person archived once it was done). A row sits one step in
- * only under a row of its own group.
+ * only under a row of its own group. `landing`: side threads that just finished, kept in In progress a moment while their
+ * check draws.
  */
-export function threadGroups<T extends Thread>(rows: readonly ListedThread<T>[]): Record<ThreadGroup, ListedThread<T>[]> {
-  const groupOf = (t: T): ThreadGroup => (isGoing(t) ? 'progress' : t.archivedAt ? 'archived' : 'done');
+export function threadGroups<T extends Thread>(rows: readonly ListedThread<T>[], landing?: ReadonlySet<string>): Record<ThreadGroup, ListedThread<T>[]> {
+  const groupOf = (t: T): ThreadGroup => (isGoing(t) || landing?.has(t.id) ? 'progress' : t.archivedAt ? 'archived' : 'done');
   const out: Record<ThreadGroup, ListedThread<T>[]> = { progress: [], done: [], archived: [] };
   const where = new Map(rows.map((r) => [r.thread.id, groupOf(r.thread)]));
   for (const r of rows) {
