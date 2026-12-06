@@ -1,21 +1,32 @@
 /**
  * The side panel's first tab, Threads: every thread of the bot on screen, the latest activity first, each with its
  * last message, time, unread dot and state; a click opens it, and it renames in place or deletes (asked first) on
- * hover (the header switcher's own row, `ThreadRow`). New thread is the tab's one action, at its top right. Where the
- * computer has side threads, each chat is followed by its own, one step in with their marks (the sidebar's list).
+ * hover (the header switcher's own row, `ThreadRow`). A bot keeps its chat: side threads come from the bot, so the tab
+ * has no New thread. Where the computer has side threads, it lists them as the sidebar does (chat-core
+ * `listedThreads`): the chat on top with its side threads still going one step in under it, then "Show N more" for
+ * finished side threads and older chats.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { isLiveTask, liveUnder, taskState } from '@appubot/chat-core';
-import { MessageSquare, SquarePen } from '../../components/ui/icons';
-import { Button, EmptyState } from '../../components/ui';
-import { PanelHeader } from '../../components/layout/PanelChrome';
+import { isLiveTask, listedThreads, liveUnder, taskState, type ListedThread } from '@appubot/chat-core';
+import type { Thread } from '@appubot/protocol';
+import { MessageSquare } from '../../components/ui/icons';
+import { EmptyState, cn } from '../../components/ui';
+import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { sideMark, wholeList } from '../../components/layout/ThreadList';
-import { openThread, startThread } from '../../lib/actions';
+import { openThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
 import { ThreadRow } from './ThreadSwitcher';
-import { useT } from '../../lib/i18n';
+import { tn, useT } from '../../lib/i18n';
+
+/**
+ * The tab's rows: with side threads, the sidebar's list (chat-core `listedThreads`), the rows behind Show more marked
+ * `hidden` until `more`, then in tree order; else every chat, as before side threads.
+ */
+export function panelList(all: readonly Thread[], botId: string, sideThreads: boolean, more: boolean): ListedThread<Thread>[] {
+  return sideThreads ? listedThreads(all, botId, { open: more }) : wholeList(all, botId, false);
+}
 
 export function ThreadsPanel() {
   const t = useT();
@@ -26,36 +37,32 @@ export function ThreadsPanel() {
   const pending = useStore((s) => s.pendingPermissions);
   const botId = bot?.id;
   const sideThreads = useStore((s) => s.sideThreads);
-  // with side threads, each chat followed by its own, one step in (the sidebar's list, opened in full)
-  const rows = useMemo(() => (botId ? wholeList(all, botId, sideThreads) : []), [all, botId, sideThreads]);
+  /** the rows behind Show more are on screen */
+  const [more, setMore] = useState(false);
+  const rows = useMemo(() => (botId ? panelList(all, botId, sideThreads, more) : []), [all, botId, sideThreads, more]);
+  const shown = useMemo(() => (more ? rows : rows.filter((r) => !r.hidden || r.thread.id === onScreenId)), [rows, more, onScreenId]);
+  const left = rows.length - shown.length;
   const waiting = useMemo(() => new Set(pending.map((p) => p.threadId)), [pending]);
   const now = useNow();
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [starting, setStarting] = useState(false);
 
   // the bot's whole list (the snapshot carries 200 threads in all), as the header's switcher asks on opening
   useEffect(() => {
     setRenaming(null);
+    setMore(false);
     if (!botId) return;
     rpc('threads.list', { botId, limit: 200 }).then((list) => upsertThreads(list)).catch(() => undefined);
   }, [botId]);
 
   if (!bot) return <EmptyState title={t('chat.threads.noBot')} body={t('chat.threads.pickBot')} />;
-  const newThread = async () => {
-    if (starting) return;
-    setStarting(true);
-    await startThread(bot.id);
-    setStarting(false);
-  };
 
   return (
     <div className="flex h-full flex-col">
-      <PanelHeader actions={<Button variant="secondary" size="sm" icon={SquarePen} loading={starting} onClick={() => void newThread()}>{t('chat.failure.newThread')}</Button>} />
       {/* room under the last row for the support bubble in the window's corner */}
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
-        {rows.length ? (
+        {shown.length ? (
           <div role="listbox" aria-label={t('chat.threads.label', { name: bot.name })}>
-            {rows.map(({ thread: t, nested }) => {
+            {shown.map(({ thread: t, nested }) => {
               const state = { unread: !!unread[t.id], waiting: t.status === 'waiting' || waiting.has(t.id), working: t.status === 'running' };
               return (
               <ThreadRow
@@ -73,6 +80,15 @@ export function ThreadsPanel() {
               />
               );
             })}
+            {left > 0 ? (
+              <button
+                type="button"
+                onClick={() => setMore(true)}
+                className={cn('squircle flex h-8 w-full items-center rounded-row px-2.5 text-start text-ui text-muted outline-none hover:text-fg-2', ROW_HOVER)}
+              >
+                {tn('nav.botThreads.more', left)}
+              </button>
+            ) : null}
           </div>
         ) : (
           <EmptyState icon={MessageSquare} title={t('chat.threads.none')} body={t('chat.threads.firstMessage', { name: bot.name })} />
