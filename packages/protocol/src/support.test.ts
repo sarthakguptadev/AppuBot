@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHATWOOT, CHATWOOT_PREFIX, chatwootChatUrl, chatwootMessage, chatwootSetup, chatwootToken, isChatwootClose,
+  CHATWOOT, CHATWOOT_PREFIX, chatwootChatUrl, chatwootMessage, chatwootSetup, chatwootToken, chatwootUserAgent, isChatwootClose,
   isChatwootPage, isChatwootReply, readChatwootMessage,
 } from './util';
 
@@ -14,6 +14,15 @@ describe('support chat (Chatwoot)', () => {
   it('brings back an earlier conversation, and drops a token that isn’t one', () => {
     expect(new URL(chatwootChatUrl({ conversation: ' abc.DEF-1_2 ' })).searchParams.get('cw_conversation')).toBe('abc.DEF-1_2');
     expect(new URL(chatwootChatUrl({ conversation: 'a&b=c' })).searchParams.has('cw_conversation')).toBe(false);
+  });
+
+  it('sends Chatwoot a user agent without the app’s name in it', () => {
+    const plain = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Electron/44.7.0 Safari/537.36';
+    expect(chatwootUserAgent(plain.replace('Chrome/', 'AppuBot/2026.1205.1 Chrome/'))).toBe(plain);
+    expect(chatwootUserAgent(plain.replace('Chrome/', 'appubot/0.1.0 Chrome/'))).toBe(plain);
+    expect(chatwootUserAgent(`${plain} AppuBot`)).toBe(plain);
+    expect(chatwootUserAgent(plain)).toBe(plain);
+    expect(chatwootUserAgent(plain.replace('Safari/', 'MyAppuBotHelper/1 Safari/'))).toContain('MyAppuBotHelper/1');
   });
 
   it('knows Chatwoot’s pages from others', () => {
