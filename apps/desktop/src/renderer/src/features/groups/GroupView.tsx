@@ -362,6 +362,7 @@ export function GroupView() {
   const loaded = useStore((s) => (chatId ? !!s.groupLoaded[chatId] : false));
   const conn = useStore((s) => s.conn);
   const { animatedBackground, chatBackground } = useAppearancePrefs();
+  const overPicture = chatBackground !== 'none';
   const allBots = useStore((s) => s.bots);
   const members = useMemo(() => (group ? group.botIds.map((b) => allBots.find((x) => x.id === b)).filter((b): b is Bot => !!b) : []), [group, allBots]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -391,7 +392,7 @@ export function GroupView() {
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div className="chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col">
+    <div className={cn('chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')}>
       <ChatBackground />
       <GroupHeader group={group} chat={chat} />
       <div className="relative flex min-h-0 flex-1 flex-col">

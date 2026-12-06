@@ -1,8 +1,8 @@
 // The chat's background (Settings › Appearance › Chat background): landscapes painted in code
 // (scripts/make-chat-wallpapers.mjs) and bundled smooth, in a dark and a light version, or the person's own picture.
 // They are dithered here, on the chat pane's own grid of dots, by error diffusion (Atkinson) into a few colours each,
-// so the picture fits any window and every dot stays one crisp square at any scale (ChatBackground.tsx draws one pixel
-// per dot and scales it up with no smoothing).
+// so every dot stays one crisp square at any scale (one pixel per dot, scaled up with no smoothing). The picture is
+// one image covering the whole window, and the chat pane shows its part of it (ChatBackground.tsx, `placement`).
 import { WALLPAPER_INKS } from './wallpapers/wallpaperInks';
 
 export const WALLPAPERS = ['mountains', 'peaks', 'forest', 'ocean', 'dunes', 'city', 'aurora', 'hills'] as const;
@@ -10,6 +10,22 @@ export type Wallpaper = (typeof WALLPAPERS)[number];
 /** what is behind the chat: nothing (the page, as before), a wallpaper, or the person's own picture */
 export type ChatBackground = 'none' | Wallpaper | 'custom';
 export const CHAT_BACKGROUNDS: readonly ChatBackground[] = ['none', ...WALLPAPERS, 'custom'];
+
+export interface Size { width: number; height: number }
+export interface Placement { x: number; y: number; width: number; height: number }
+
+/**
+ * Where a picture drawn to cover a window of `drawn` CSS px goes inside a pane whose top left corner sits at
+ * `pane` in the window, now that the window is `window` px: still covering the whole window, centred on it, so the
+ * pane is a view onto one picture that stays put when the pane moves or changes size. Snapped to device pixels.
+ */
+export function placement(drawn: Size, window: Size, pane: { left: number; top: number }, dpr: number): Placement {
+  const s = Math.max(window.width / drawn.width, window.height / drawn.height);
+  const width = drawn.width * s;
+  const height = drawn.height * s;
+  const snap = (v: number) => Math.round(v * dpr) / dpr;
+  return { x: snap((window.width - width) / 2 - pane.left), y: snap((window.height - height) / 2 - pane.top), width, height };
+}
 
 /** a dot's side in CSS px, rounded to whole device pixels */
 export const BACKGROUND_DOT_PX = 2;
@@ -24,7 +40,7 @@ export const PICTURE_COLOURS = 8;
  */
 export const DIM_DEFAULT = 50;
 /** at the default Dim, the brightest the dark scheme's picture gets and the darkest the light's (relative luminance) */
-const DARK_BOUND = 0.085;
+const DARK_BOUND = 0.06;
 const LIGHT_BOUND = 0.48;
 export const DIM_MIN = 0;
 export const DIM_MAX = 90;

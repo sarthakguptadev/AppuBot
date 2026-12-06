@@ -132,7 +132,7 @@ function read(): Appearance {
     if (work === '1' || work === '0') prefs.workTrail = work === '1';
     const background = localStorage.getItem(CHAT_BACKGROUND_KEY);
     if (CHAT_BACKGROUNDS.includes(background as ChatBackground)) prefs.chatBackground = background as ChatBackground;
-    // ?bg=dusk|glow|stars|waves|none: for this page only (the mocks and screenshots)
+    // ?bg=<a wallpaper>|custom|none: for this page only (the mocks and screenshots)
     const bg = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bg');
     if (CHAT_BACKGROUNDS.includes(bg as ChatBackground)) prefs.chatBackground = bg as ChatBackground;
     prefs.chatBackgroundDim = num(CHAT_BACKGROUND_DIM_KEY, DIM_MIN, DIM_MAX) ?? DIM_DEFAULT;
