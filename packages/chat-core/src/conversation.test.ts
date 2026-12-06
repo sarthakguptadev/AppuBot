@@ -3,6 +3,7 @@ import type { Message, Part } from '@appubot/protocol';
 import {
   SESSION_GAP_MS, compareMessages, conversationPreface, conversationSeparators, conversationTurns, historyPage,
   selectRecentTurns, separatorLabel, transcriptText,
+  wroteSince,
 } from './conversation';
 import { setClockStyle } from './format';
 
@@ -160,5 +161,14 @@ describe('transcriptText voice parts', () => {
     expect(transcriptText(msg('user', 1, [voice]))).toBe('[a voice message]');
     expect(transcriptText(msg('agent', 1, [voice]))).toBe('[read aloud]');
     expect(transcriptText(msg('agent', 1, [text('Sure.'), voice]))).toBe('Sure.');
+  });
+});
+
+describe("a chat's NEW line", () => {
+  const m = (id: string, role: 'user' | 'agent') => ({ id, role });
+  it('stays until you write in the chat after it', () => {
+    expect(wroteSince([m('a', 'user'), m('b', 'agent'), m('c', 'agent')], 'b')).toBe(false);
+    expect(wroteSince([m('a', 'user'), m('b', 'agent'), m('c', 'user')], 'b')).toBe(true);
+    expect(wroteSince([m('a', 'user')], 'gone')).toBe(false);
   });
 });

@@ -71,6 +71,15 @@ const clock = (d: Date): string => clockTime(d.getTime());
  * null when the message continues the sitting before it. A separator goes above the first message, where the day
  * changes, and after a gap of `SESSION_GAP_MS` or more (4 hours).
  */
+/**
+ * Whether a chat's NEW line (above `from`, the first reply you hadn't seen) has done its work: you've written in the
+ * chat since, so what came before is read.
+ */
+export function wroteSince(messages: readonly Pick<Message, 'id' | 'role'>[], from: string): boolean {
+  const i = messages.findIndex((m) => m.id === from);
+  return i >= 0 && messages.slice(i + 1).some((m) => m.role === 'user');
+}
+
 export function separatorLabel(createdAt: number, previousCreatedAt: number | null, now: number = Date.now()): string | null {
   const cur = new Date(createdAt);
   if (Number.isNaN(cur.getTime())) return null;

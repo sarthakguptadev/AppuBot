@@ -203,6 +203,17 @@ describe('roster and Home', () => {
     expect(row!.presence).toBe('needs-you');
   });
 
+  it("marks a bot with a main thread unread only for its main thread, never for its threads' replies", () => {
+    const main = chat('main');
+    const s = side('s', 'main', 'done');
+    const older = chat('older');
+    const bot = BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', providerId: 'claude-code', workspace: '/w', createdAt: T0, updatedAt: T0, mainThreadId: 'main' });
+    expect(buildRoster([bot], [main, s, older], { unread: { s: 'm1', older: true }, waiting: new Set() })[0]!.unread).toBe(false);
+    expect(buildRoster([bot], [main, s, older], { unread: { main: 'm2' }, waiting: new Set() })[0]!.unread).toBe(true);
+    // a bot from before main threads: any of its chats
+    expect(buildRoster([{ ...bot, mainThreadId: undefined }], [main, older], { unread: { older: true }, waiting: new Set() })[0]!.unread).toBe(true);
+  });
+
   it("lists a side thread on Home only while it needs the person", () => {
     const now = T0 + 60_000;
     const waiting = side('w', 'main', 'waiting', { status: 'waiting', lastMessagePreview: 'x', updatedAt: now - 1000 });
