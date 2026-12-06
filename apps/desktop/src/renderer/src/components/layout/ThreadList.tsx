@@ -24,7 +24,7 @@ const STILL: Transition = { duration: 0 };
  */
 const ROW = 'no-drag flex h-[30px] w-full min-w-0 items-center gap-2 squircle rounded-row pe-2 ps-2.5 text-start text-ui leading-normal outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const ROW_NESTED = 'ps-[22px]';
-const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
+const ROW_HOVER = 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 
 type RowState = { onScreen: boolean; unread: boolean; waiting: boolean; working: boolean };
@@ -268,7 +268,7 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
         aria-current={state.onScreen || undefined}
         onClick={() => void openThread(t.id)}
         title={title}
-        className={cn(ROW, nested && ROW_NESTED, state.onScreen ? ROW_ON : 'group-hover/thread:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]')}
+        className={cn(ROW, nested && ROW_NESTED, state.onScreen ? ROW_ON : 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none group-hover/thread:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]')}
       >
         <span
           dir="auto"

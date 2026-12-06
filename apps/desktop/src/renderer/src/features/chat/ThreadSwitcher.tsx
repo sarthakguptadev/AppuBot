@@ -56,7 +56,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
       onMouseMove={onHover}
       className={cn(
         'group/thread relative rounded-row',
-        onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]' : active && 'bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)]',
+        onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]' : active ? 'bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)]' : !renaming && 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]',
       )}
     >
       {renaming ? (
