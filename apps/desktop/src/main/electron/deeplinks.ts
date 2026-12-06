@@ -12,14 +12,20 @@
  * - `appubot://apps/signed-in?code=…&state=…` (or `?error=…`, protocol `APPS_SIGNED_IN_LINK`): the Composio sign-in the
  *   window ran for the cloud computer came back. The cloud holds the sign-in, so the window (whose second gateway client
  *   reaches it) hands it over with `apps.finishSignIn` (`appubot:appsSignedIn`); this Mac's own sign-in never comes
- *   here (it returns to the gateway's loopback page).
+ *   here (it returns to the gateway's loopback page);
+ * - `appubot://directory/add?slug=…` (protocol `directoryLinkSlug`): Add to AppuBot on a directory page. The bot's
+ *   file is fetched from https://appu.bot/directory/<slug>.appubot only (`directory.ts`), checked against the bot file's
+ *   schema and shown in New bot's preview, where nothing is added until the person presses Add. Any other host, path or
+ *   slug is dropped.
  *
  * The core finishes them (`cloudLinks.ts`, which keeps a link until the core is up) and the app comes forward on
  * Settings › Cloud. Only a link `parseCloudLink` reads goes on. macOS hands links to `open-url`; Windows and Linux
  * start a second instance with the link in its argv.
  */
 import { app } from 'electron';
+import { directoryLinkSlug } from '@appubot/protocol';
 import { handleCloudLink } from './cloudLinks';
+import { directoryBotForLink } from './directory';
 import { mainWindow, showMainWindow } from './window';
 
 export type CloudLink =
@@ -97,6 +103,20 @@ function showCloudSettings(log: (msg: string) => void): void {
 export function handle(url: string, log: (msg: string) => void): void {
   log(`deep link: ${url.split('?')[0]}`);
   if (app.isReady()) showMainWindow();
+  const slug = directoryLinkSlug(url);
+  if (slug) {
+    // the window opens New bot's preview at once (loading), then gets the file or the failure
+    const open = () => {
+      sendToWindow('appubot:botFile', { slug }, log);
+      directoryBotForLink(slug).then(
+        (file) => sendToWindow('appubot:botFile', { slug, file }, log),
+        (e) => { log(`deep link: directory bot ${slug}: ${String(e)}`); sendToWindow('appubot:botFile', { slug, failed: true }, log); },
+      );
+    };
+    if (app.isReady()) open();
+    else void app.whenReady().then(open);
+    return;
+  }
   const apps = parseAppsLink(url);
   if (apps) {
     if (app.isReady()) sendToWindow('appubot:appsSignedIn', apps, log);

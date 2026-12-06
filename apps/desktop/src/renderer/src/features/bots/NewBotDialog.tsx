@@ -11,19 +11,29 @@
  * the rest up itself in its first chat (`ChatService.greet`, core `renderIntroPrompt`): a few questions one at a time,
  * what it's for and how they like it done, then it saves the answers itself.
  * Everything else about it is changed afterwards in its side panel.
+ *
+ * Beside Create, File or link takes a `.appubot` file or a link to a directory bot (ImportBot) and shows the bot's
+ * preview (BotFilePreview), where Add makes it (botFileActions.ts); an `appubot://directory/add` link opens the dialog
+ * on that preview (`useBotFilePreview`).
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BOT_COLORS, botShapesOf } from '@appubot/protocol';
-import { randomBotName } from '@appubot/chat-core';
+import { BOT_COLORS, botShapesOf, type BotFile } from '@appubot/protocol';
+import { botFileAgent, randomBotName, type BotFileAgent } from '@appubot/chat-core';
 import { Dice } from '../../components/ui/icons';
 import { PanelTabs } from '../../components/ui/PanelTabs';
-import { BotAvatar, Button, Dialog, Icon, cn } from '../../components/ui';
+import { BotAvatar, Button, Dialog, Icon, SettingsSegmented, cn } from '../../components/ui';
+import { directoryBot } from '../../lib/directory';
 import { createBot } from '../../lib/actions';
 import { getState, useStore } from '../../lib/store';
 import { GenerateTab, ImageTab, LOOK_TABS, type LookTab } from './CharacterPicker';
 import { newBotForm, normalize, randomLook, shapeLabel } from './botForm';
 import { useT } from '../../lib/i18n';
 import { LookTile } from './LookTile';
+import { BotFilePreview } from './BotFilePreview';
+import { ImportBot } from './ImportBot';
+import { addFromBotFile, useBotFilePreview } from './botFileActions';
+
+type Pane = 'create' | 'import';
 
 const botNames = () => getState().bots.map((b) => b.name);
 
@@ -44,6 +54,19 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const worn = characterId ? characters.find((c) => c.id === characterId) : undefined;
   // the preview cheers at each pick
   const [cheer, setCheer] = useState<number | undefined>(undefined);
+  const [pane, setPane] = useState<Pane>('create');
+  const preview = useBotFilePreview((s) => s.preview);
+  const catalogs = useStore((s) => s.catalogs);
+  const [agent, setAgent] = useState<BotFileAgent>({ providerId: 'claude-code', modelId: '' });
+  const [computerUse, setComputerUse] = useState(false);
+  const [adding, setAdding] = useState(false);
+  // a file arriving starts on the person's own agent and model, the file's suggestion where they have it
+  const file = preview?.file;
+  useEffect(() => {
+    if (!file) return;
+    setAgent(botFileAgent(file, { providers, catalogs, defaultProviderId: settings?.defaultProviderId ?? 'claude-code', defaultModelId: settings?.defaultModelId ?? '' }));
+    setComputerUse(file.computerUse);
+  }, [file]);
 
   // a name and a look of its own each time it opens
   useEffect(() => {
@@ -53,7 +76,27 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     setCharacterId('');
     setTab('bot');
     setCheer(undefined);
+    setAdding(false);
+    if (!useBotFilePreview.getState().preview) setPane('create');
   }, [open]);
+
+  const showFile = (f: BotFile, slug?: string) => useBotFilePreview.setState({ preview: { file: f, ...(slug ? { slug } : {}) } });
+  const showSlug = (slug: string) => {
+    useBotFilePreview.setState({ preview: { slug, loading: true } });
+    directoryBot(slug).then(
+      (f) => { if (useBotFilePreview.getState().preview?.slug === slug) showFile(f, slug); },
+      () => { if (useBotFilePreview.getState().preview?.slug === slug) useBotFilePreview.setState({ preview: { slug, error: t('bots.import.fetchFailed') } }); },
+    );
+  };
+  const back = () => useBotFilePreview.setState({ preview: null });
+  const close = () => { back(); onClose(); };
+  const add = async () => {
+    if (!file || adding) return;
+    setAdding(true);
+    const ok = await addFromBotFile({ ...file, computerUse }, agent, preview?.slug);
+    setAdding(false);
+    if (ok) close();
+  };
 
   const picked = (patch: Partial<typeof look>) => {
     setLook((l) => ({ ...l, ...patch }));
@@ -79,24 +122,42 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     // a name emptied by hand is "New Bot", and the bot asks what to call it in its first chat
     // shows at once (lib/actions.ts takes it back with an error if the computer refuses); the bot greets and sets itself up
     void createBot({ ...normalize(form({ ...look, ...(name.trim() ? { name: name.trim() } : {}) })), ...(characterId ? { characterId } : {}), greet: true });
-    onClose();
+    close();
   };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       size="sm"
       className="w-[520px]"
       title={t('bots.new.title')}
-      footer={(
+      footer={preview ? (
         <>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="secondary" onClick={back}>{t('common.back')}</Button>
+          <Button variant="primary" disabled={!file || adding} onClick={() => void add()}>{t('prefs.common.add')}</Button>
+        </>
+      ) : pane === 'create' ? (
+        <>
+          <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
           <Button variant="primary" onClick={() => create()}>{t('bots.new.create')}</Button>
         </>
+      ) : (
+        <Button variant="secondary" onClick={close}>{t('common.cancel')}</Button>
       )}
     >
-        <form onSubmit={create} className="flex flex-col items-center pb-1">
+      {/* one height for every pane: Create's, the others laid over it (the preview over the tabs too) */}
+      <div className="relative">
+        <div aria-hidden={preview ? true : undefined} inert={preview ? true : undefined} className={cn('mb-4 flex justify-center', preview && 'invisible')}>
+          <SettingsSegmented<Pane>
+            label={t('bots.new.title')}
+            value={pane}
+            onChange={setPane}
+            options={[{ value: 'create', label: t('bots.new.tab.create') }, { value: 'import', label: t('bots.new.tab.import') }]}
+          />
+        </div>
+        <div className="relative">
+        <form onSubmit={create} aria-hidden={pane !== 'create' || !!preview || undefined} inert={pane !== 'create' || !!preview || undefined} className={cn('flex flex-col items-center pb-1', (pane !== 'create' || preview) && 'invisible')}>
           <div className="flex h-[112px] shrink-0 items-center justify-center">
             {worn ? <BotAvatar figure={worn} color={look.color} size={96} cheerKey={cheer} /> : <BotAvatar shape={look.shape} color={look.color} size={96} cheerKey={cheer} />}
           </div>
@@ -171,6 +232,16 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
           </div>
           <button type="submit" hidden aria-hidden tabIndex={-1} />
         </form>
+        {preview ? null : pane === 'import' ? (
+          <div className="absolute inset-0"><ImportBot onFile={(f) => showFile(f)} onSlug={showSlug} /></div>
+        ) : null}
+        </div>
+        {preview ? (
+          <div className="absolute inset-0 -mx-1 overflow-y-auto px-1">
+            <BotFilePreview preview={preview} agent={agent} onAgent={setAgent} computerUse={computerUse} onComputerUse={setComputerUse} />
+          </div>
+        ) : null}
+      </div>
     </Dialog>
   );
 }

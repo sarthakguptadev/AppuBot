@@ -64,6 +64,8 @@ export * from './optimistic';
 export * from './forms';
 export * from './passwordCsv';
 export * from './botImport';
+export * from './botFile';
+export * from './directory';
 export * from './agentUpdates';
 export * from './efforts';
 export * from './i18n';

@@ -2,7 +2,8 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, FolderOpen, House, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
+import { ChevronDown, ChevronRight, Download, FolderOpen, House, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
+import { exportBot } from '../../features/bots/botFileActions';
 import { useTodayFeed } from '../../features/today/TodayView';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -255,6 +256,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
           // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
           ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => ui.openModal({ kind: 'group', withBotId: bot.id }) }] : []),
           ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => void call('system.openPath', { path: bot.workspace }) }]),
+          { label: t('sidebar.exportBot'), icon: Download, onSelect: () => void exportBot(bot) },
           'separator',
           {
             label: t('sidebar.deleteBot'), icon: Trash2, danger: true,
