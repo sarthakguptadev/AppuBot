@@ -4,7 +4,7 @@ import { buildRoster } from './roster';
 import { todayItems } from './today';
 import {
   childrenOf, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
-  sidePreview, taskContinuePrompt, taskState, threadStatusOf, treeOf,
+  sidePreview, taskBriefPreface, taskContinuePrompt, taskState, threadStatusOf, treeOf,
 } from './sideThreads';
 
 const T0 = 1_760_000_000_000;
@@ -215,6 +215,7 @@ describe('what the agents are told', () => {
     expect(b).toContain('# Vendors');
     expect(b).toContain('"October GST"');
     expect(b.endsWith('List them.')).toBe(true);
+    expect(b).toBe(`${taskBriefPreface({ title: 'Vendors', from: 'October GST', depthLeft: 1, maxTurns: 30 })}\nList them.`);
     expect(taskContinuePrompt({ turns: 3, maxTurns: 30, quiet: 1 })).toContain('turn 4 of 30');
     expect(taskContinuePrompt({ turns: 3, maxTurns: 30, quiet: 2 })).toContain('without a report');
     expect(taskContinuePrompt({ turns: 29, maxTurns: 30, quiet: 0 })).toContain('Only 1 turn left');
@@ -252,7 +253,9 @@ describe("a side thread's line in the lists", () => {
     const working = withTask('working', { brief: '## Task\nFind the March invoices' }, { lastMessagePreview: 'Found 31 in **Gmail**' });
     expect(sidePreview(working, 'Reading invoices.csv')).toBe('Reading invoices.csv');
     expect(sidePreview(working)).toBe('Found 31 in Gmail');
-    expect(sidePreview(withTask('working', { brief: '## Task\nFind the March invoices' }))).toBe('Task Find the March invoices');
+    expect(sidePreview(withTask('working', { brief: '## Task\nFind the March invoices\nfrom Gmail' }))).toBe('Find the March invoices');
+    // its first message from before the chat showed the brief alone: never the agent's preface
+    expect(sidePreview(withTask('working', { brief: 'Compare Linux distros' }, { lastMessagePreview: '(A side thread, started by "Sprout". You have up to 15 turns; finish with report_to_parent.) # Distros Compare Linux distros' }))).toBe('Compare Linux distros');
     // a report from before a retry is not what it is doing now
     expect(sidePreview(withTask('working', { brief: 'Try again', ...report('failed', 'old') }))).toBe('Try again');
     expect(sidePreview(withTask('queued', { brief: 'Wait for a slot' }))).toBe('Wait for a slot');

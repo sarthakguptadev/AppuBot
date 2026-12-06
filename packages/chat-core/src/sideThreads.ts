@@ -149,6 +149,12 @@ function mainsThreads<T extends Thread>(all: readonly T[], botId: string, main: 
 
 const oneLine = (s: string | undefined): string => (s ? stripMarkdown(s).replace(/\s+/g, ' ').trim() : '');
 
+/** A brief's first real line: the first that says something (a heading only names a section), in plain words. */
+const briefLine = (brief: string): string => {
+  const lines = brief.split('\n').filter((l) => l.trim());
+  return oneLine(lines.find((l) => !/^\s*#/.test(l)) ?? lines[0]);
+};
+
 /**
  * A side thread's second line in the lists, the words its report card shows: once it reported (done, failed and why,
  * stopped, or a question for the thread that started it), its summary; while it works, what it is doing (`step`, the
@@ -160,7 +166,9 @@ export function sidePreview(t: WithTask & { lastMessagePreview?: string }, step?
   const live = isLiveState(s);
   const report = (!live || s === 'blocked') && t.task.report ? oneLine(t.task.report.summary) : '';
   if (report) return report;
-  return (live && step) || oneLine(shownPreview(t.lastMessagePreview)) || oneLine(t.task.brief);
+  // a side thread whose first message still carries its agent's preface (one started before the chat showed the brief alone)
+  const said = shownPreview(t.lastMessagePreview);
+  return (live && step) || (said.startsWith(BRIEF_PREFACE) ? '' : oneLine(said)) || briefLine(t.task.brief);
 }
 
 /* ------------------------------------------------------------------ what the agents are told */
@@ -203,14 +211,20 @@ export function renderThreadsGuide(o: { depthLeft: number; atOnce: number; perTa
   return lines.join('\n');
 }
 
-/** A side thread's first message: its brief, where it comes from, and how to finish. */
+const BRIEF_PREFACE = '(A side thread, started by';
+
+/** What a side thread's agent reads first: where it comes from and how to finish, then its brief. */
 export function renderTaskBrief(o: { title: string; brief: string; from: string; depthLeft: number; maxTurns: number }): string {
+  return `${taskBriefPreface(o)}\n${o.brief.trim()}`;
+}
+
+/** How a side thread's brief opens for its agent; the chat shows the brief alone (the message's agent-only preface). */
+export function taskBriefPreface(o: { title: string; from: string; depthLeft: number; maxTurns: number }): string {
   return [
-    `(A side thread, started by "${o.from}". You have up to ${o.maxTurns} turns; finish with report_to_parent.${o.depthLeft > 0 ? '' : ' Do this work yourself: no side threads from here.'})`,
+    `${BRIEF_PREFACE} "${o.from}". You have up to ${o.maxTurns} turns; finish with report_to_parent.${o.depthLeft > 0 ? '' : ' Do this work yourself: no side threads from here.'})`,
     '',
     `# ${o.title}`,
     '',
-    o.brief.trim(),
   ].join('\n');
 }
 
