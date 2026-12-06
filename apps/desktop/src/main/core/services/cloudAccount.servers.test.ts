@@ -69,7 +69,7 @@ const backend: typeof fetch = async (input, init) => {
   if (!st.on) return refuse(404, 'not_found', 'No such route.');
   if (path === '/servers/claims' && method === 'POST') {
     if (st.list.length >= st.slots) return refuse(409, 'plan_limit', 'No place left.');
-    return json(200, { id: 'clm_1', code: 'K7QM-9TDW-X2PH', expiresAt: Date.now() + 600_000, command: 'curl -fsSL https://account.appu.bot/server | sh -s -- K7QM-9TDW-X2PH' });
+    return json(200, { id: 'clm_1', code: 'K7QM-9TDW-X2PH', expiresAt: Date.now() + 600_000, command: 'curl -fsSL https://account.appubot.com/server | sh -s -- K7QM-9TDW-X2PH' });
   }
   if (path === '/servers/claims/clm_1' && method === 'GET') {
     return json(200, { state: st.claim, ...(st.claim === 'found' ? { server: { id: SERVER_ID, hostName: 'hetzner-box', specs: { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Debian 12' }, check: '4821' } } : {}) });

@@ -1,7 +1,6 @@
 /**
- * AppuBot's own updates: electron-updater reading the update feed (https://updates.appu.bot/desktop), the first entry of
- * electron-builder.yml's `publish` (built into the app as `resources/app-update.yml`; builds from before the feed read the
- * public GitHub releases repo instead). The core decides when to check (core/services/appUpdate.ts);
+ * AppuBot's own updates: electron-updater reading the public GitHub releases repo that electron-builder.yml's `publish`
+ * names (built into the app as `resources/app-update.yml`). The core decides when to check (core/services/appUpdate.ts);
  * a newer release downloads at once and installs on the next quit, or now through `install` (Settings › About).
  */
 import { VERSION_POLICY_URL } from '@appubot/chat-core';

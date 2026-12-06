@@ -1,10 +1,6 @@
 name: Release
-# Builds AppuBot for macOS (Apple silicon, Intel), Windows (x64, Arm) and Linux (x64, Arm) and publishes it twice: to
-# the update feed at https://updates.appu.bot/desktop (the R2 bucket appubot-updates, under desktop/), which installed
-# apps read first, then as a release here, which older installs still read. The R2 upload needs the secrets
-# R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (an R2 token that can write appubot-updates); without them,
-# or if the upload fails, the run stops before the GitHub release, so no app is told about files the feed lacks.
-# The version is the day's date in India and that day's release counted from 1
+# Builds AppuBot for macOS (Apple silicon, Intel), Windows (x64, Arm) and Linux (x64, Arm) and publishes it here, where
+# installed apps look for updates. The version is the day's date in India and that day's release counted from 1
 # (2026.1107.1, 2026.1107.2), above every earlier version, also the old one-a-day 2026.11.7 kind. Untick
 # "Publish" for a test build: the installers stay on the run's page for a day and nothing is published.
 # The release page lists What's Changed for users, never commit titles: every "Changelog: <line>" in the source's
@@ -263,45 +259,6 @@ jobs:
             echo "<!-- source: $head -->"
           } > "$RUNNER_TEMP/notes.md"
           echo "What's Changed: $(grep -c '^- ' "$RUNNER_TEMP/notes.md") lines"
-      # the update feed. The installers keep one name across versions (electron-builder.yml), so each version's go in a
-      # folder of its own (desktop/<version>/, cached for good) and the feed's update files (desktop/latest*.yml, never
-      # cached) name them there; the GitHub release keeps the plain names. Installers and blockmaps go up first and the
-      # update files last, so an app only hears of a version once its files are there.
-      - env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-        run: |
-          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
-            echo "::error::Add the secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY to upload the update feed to R2. Nothing was published."
-            exit 1
-          fi
-          if ! command -v aws > /dev/null; then
-            echo "::error::The AWS CLI isn't on this runner, so the update feed can't be uploaded to R2. Nothing was published."
-            exit 1
-          fi
-          mkdir feed
-          for f in out/latest*.yml; do
-            sed -E "s#^(  - url: |path: )#\1$VERSION/#" "$f" > "feed/$(basename "$f")"
-          done
-          if grep -hE '^(  - url: |path: )' feed/*.yml | grep -v ": $VERSION/" ; then
-            echo "::error::The feed's update files name a file outside $VERSION/. Nothing was published."
-            exit 1
-          fi
-          r2=(--endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors)
-          if ! aws s3 cp out/ "s3://appubot-updates/desktop/$VERSION/" --recursive --exclude 'latest*.yml' --cache-control 'public, max-age=31536000, immutable' "${r2[@]}"; then
-            echo "::error::Uploading the installers to R2 (appubot-updates/desktop/$VERSION/) failed. Nothing was published on GitHub."
-            exit 1
-          fi
-          if ! aws s3 cp feed/ s3://appubot-updates/desktop/ --recursive --cache-control no-cache "${r2[@]}"; then
-            echo "::error::Uploading the update files (latest*.yml) to R2 failed. Nothing was published on GitHub."
-            exit 1
-          fi
-          echo "Update feed: $(find out -type f ! -name 'latest*.yml' | wc -l) files in desktop/$VERSION/, $(ls feed | wc -l) update files in desktop/"
       - env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}

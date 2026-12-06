@@ -32,17 +32,14 @@ extraResources:
   # `electron-vite build`: scripts/notices.mjs)
   - from: node_modules/.cache/appubot-notices/THIRD_PARTY_NOTICES.txt
     to: THIRD_PARTY_NOTICES.txt
-# Updates: the release workflow (.github/workflows/release.yml) builds each OS and architecture with
-# `--publish never`, merges the update files, uploads everything to the update feed (the R2 bucket behind
-# https://updates.appu.bot/desktop) and then publishes the same files as a GitHub release. Every build gets the FIRST
-# entry here as app-update.yml, which electron-updater reads (electron/appUpdater.ts): the feed. GitHub Releases
-# stay second, and installs from before the feed keep reading them.
+# Updates: the source repo stays private, so builds go to the GitHub Releases of a public repo of their own
+# (that repo's own .github/workflows/release.yml checks this repo out, builds each OS and architecture with
+# `--publish never`, merges the update files and publishes the release). Every build gets this as app-update.yml,
+# which electron-updater reads (electron/appUpdater.ts; no token needed, the repo is public).
 publish:
-  - provider: generic
-    url: https://updates.appu.bot/desktop
-  - provider: github
-    owner: sarthakguptadev
-    repo: appubot
+  provider: github
+  owner: sarthakguptadev
+  repo: appubot
 asarUnpack:
   - "**/node_modules/@trycua/**"
   - "**/node_modules/@ubjs/**"

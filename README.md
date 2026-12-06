@@ -390,7 +390,7 @@ Yes, with AppuBot Cloud: buy a plan on the website, sign in on the phone app, an
 <details>
 <summary><b>Can I cancel AppuBot Cloud?</b></summary>
 <br>
-Any time, on account.appu.bot. Your plan runs to the end of the period you paid for. Cancel during the trial and you pay only its $1, and you can ask for a full refund within 14 days of your first payment.
+Any time, on appu.bot/app/account. Your plan runs to the end of the period you paid for. Cancel during the trial and you pay only its $1, and you can ask for a full refund within 14 days of your first payment.
 </details>
 
 <details>
