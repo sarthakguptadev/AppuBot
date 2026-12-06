@@ -298,14 +298,23 @@ export const CLAUDE_SUBAGENT_TOOLS = ['Agent', 'Task'] as const;
 export const CODEX_SESSION_CONFIG = { features: { multi_agent: false, multi_agent_v2: false } } as const;
 
 /**
+ * Claude Code connects to MCP servers in the background and builds the first turn's prompt without the ones still
+ * starting, so a bot's first turn could go without AppuBot's tools (side threads among them). Off, it waits for them
+ * (up to its connect timeout) before the first turn.
+ */
+export const CLAUDE_MCP_BLOCKING = { MCP_CONNECTION_NONBLOCKING: 'false' } as const;
+
+/**
  * Provider-specific runtime env (computed at spawn time, PATH-dependent): the user's own CLI for an adapter to drive
  * (`adapterCli`: `CLAUDE_CODE_EXECUTABLE` for Claude Code, `CODEX_PATH` for Codex, so the CLI you install
- * and update is the one that runs), and Codex's session config (`CODEX_SESSION_CONFIG`). Values already present in
+ * and update is the one that runs), Codex's session config (`CODEX_SESSION_CONFIG`) and Claude Code's wait for its MCP
+ * servers before the first turn (`CLAUDE_MCP_BLOCKING`). Values already present in
  * the inherited/spec env win.
  */
 export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.ProcessEnv): Promise<Record<string, string>> {
   const base = providerBase(spec.id);
-  const config: Record<string, string> = base === 'codex' && !baseEnv.CODEX_CONFIG && !spec.env.CODEX_CONFIG ? { CODEX_CONFIG: JSON.stringify(CODEX_SESSION_CONFIG) } : {};
+  const config: Record<string, string> = base === 'codex' && !baseEnv.CODEX_CONFIG && !spec.env.CODEX_CONFIG ? { CODEX_CONFIG: JSON.stringify(CODEX_SESSION_CONFIG) }
+    : base === 'claude-code' && !baseEnv.MCP_CONNECTION_NONBLOCKING && !spec.env.MCP_CONNECTION_NONBLOCKING ? { ...CLAUDE_MCP_BLOCKING } : {};
   const cli = ADAPTER_CLI[base];
   if (!cli || baseEnv[cli.env] || spec.env[cli.env]) return config;
   const path = await adapterCli(spec, baseEnv);

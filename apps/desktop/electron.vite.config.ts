@@ -1,6 +1,7 @@
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -22,9 +23,18 @@ const ortWasm = (): Plugin => ({
   },
 });
 
+// the agents' MCP bridge (packages/mcp-bridge/dist, which main starts for every agent) is built with main, `dev` too:
+// one left from an older build offers only the tools it had then
+const mcpBridge = (): Plugin => ({
+  name: 'appubot-mcp-bridge',
+  buildStart() {
+    execFileSync(process.execPath, ['build.mjs'], { cwd: resolve('../../packages/mcp-bridge'), stdio: 'inherit' });
+  },
+});
+
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@appubot/whatsapp', '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm()],
+    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@appubot/whatsapp', '@modelcontextprotocol/sdk'] }), noticesPlugin('main'), ortWasm(), mcpBridge()],
     resolve: { alias: { '@main': resolve('src/main') } },
     // voiceHost: the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js);
     // memoryWorker: the thread that runs the memory search model (core/services/memoryEmbedder.ts)
