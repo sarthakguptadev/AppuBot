@@ -33,7 +33,7 @@ import {
   type AgentThreadAgent, type AgentThreadSummary, type Bot, type Message, type MethodName, type MethodResult, type Methods, type Part, type TaskReportRef,
   type TaskState, type Thread, type ThreadTask,
 } from '@appubot/protocol';
-import { childrenOf, isLiveTask, liveUnder, renderReports, taskBriefPreface, taskContinuePrompt, taskState, threadStatusOf, treeOf } from '@appubot/chat-core';
+import { childrenOf, isLiveTask, isReportLine, liveUnder, renderReports, taskBriefPreface, taskContinuePrompt, taskState, threadStatusOf, treeOf } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -411,12 +411,15 @@ export class TasksService {
 
   /**
    * The line in the thread that started it saying so (a system part's `started`): the threads one turn starts share
-   * one line, so a start while the newest message is such a line from the last few minutes joins it. Its text names
-   * them for apps that don't read `started`.
+   * one line, so a start while the newest message is such a line from the last few minutes (reports after it aside,
+   * which the apps don't draw) joins it. Its text names them for apps that don't read `started`.
    */
   private postStarted(parentId: string, childId: string): void {
     const threads = this.ctx.s.threads;
-    const last = threads.messages(parentId, { limit: 1 }).at(-1);
+    const recent = threads.messages(parentId, { limit: 20 });
+    let i = recent.length - 1;
+    while (i >= 0 && recent[i]!.via === 'system' && isReportLine(recent[i]!)) i--;
+    const last = recent[i];
     const part = last?.via === 'system' && last.parts.length === 1 && last.parts[0]!.type === 'system' ? last.parts[0] : undefined;
     const ids = part?.started && Date.now() - last!.createdAt < STARTED_JOIN_MS ? [...part.started.threadIds, childId] : [childId];
     const text = t('main.threads.started', { titles: ids.map((id) => threads.get(id)?.title ?? '').filter(Boolean).join(', ') });
@@ -427,7 +430,7 @@ export class TasksService {
       threads.touchMessage(parentId);
       this.ctx.bus.emit('message.part', { threadId: parentId, messageId: last!.id, partIndex: 0, part: structuredClone(next) });
     } else {
-      const at = Math.max(Date.now(), (last?.createdAt ?? 0) + 1);
+      const at = Math.max(Date.now(), (recent.at(-1)?.createdAt ?? 0) + 1);
       threads.addMessage({ id: newId('msg'), threadId: parentId, role: 'agent', parts: [next], status: 'complete', via: 'system', createdAt: at, updatedAt: at });
     }
     threads.flush(parentId);

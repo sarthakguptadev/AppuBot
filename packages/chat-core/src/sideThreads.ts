@@ -175,6 +175,24 @@ export function threadGroups<T extends Thread>(rows: readonly ListedThread<T>[],
   return out;
 }
 
+type Line = { parts: readonly { type: string; text?: string; task?: unknown; started?: { threadIds: readonly string[] } }[] };
+
+/** A side thread's report in the chat that started it (a system part's `task`): its agent reads it and answers in its own words. */
+export const isReportLine = (m: Line): boolean => m.parts.length > 0 && m.parts.every((p) => p.type === 'system' && !!p.task);
+
+/** The threads a Started line names (a system part's `started`). */
+export const startedIds = (m: Line): readonly string[] | undefined => (m.parts.length === 1 && m.parts[0]!.type === 'system' ? m.parts[0]!.started?.threadIds : undefined);
+
+/**
+ * A line of a chat the apps don't draw: a side thread's report, and a Started line once none of its threads is still
+ * going (it leaves the chat then; one with a thread still going stays, live).
+ */
+export function hiddenThreadLine(m: Line, all: readonly (Pick<Thread, 'id'> & WithTask)[]): boolean {
+  if (isReportLine(m)) return true;
+  const ids = startedIds(m);
+  return !!ids && !ids.some((id) => isLiveTask(all.find((x) => x.id === id)));
+}
+
 const oneLine = (s: string | undefined): string => (s ? stripMarkdown(s).replace(/\s+/g, ' ').trim() : '');
 
 /** A brief's first real line: the first that says something (a heading only names a section), in plain words. */

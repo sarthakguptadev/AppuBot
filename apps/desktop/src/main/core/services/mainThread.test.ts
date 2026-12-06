@@ -119,10 +119,13 @@ describe('a bot\'s main thread', () => {
     const main = s.threads.mainFor(bot.id);
     const start = (title: string) => s.tasks.startSide({ parentId: main.id, title, brief: `Look into ${title}` }, 'desktop');
     const a = start('MacBook Air');
+    // a report after it (the apps don't draw those) doesn't split the line
+    s.threads.addMessage({ id: 'm_rep', threadId: main.id, role: 'agent', parts: [{ type: 'system', level: 'info', text: 'Done', task: { threadId: 'th_x', reportId: 'rep_x', status: 'done', title: 'X' } }], status: 'complete', via: 'system', createdAt: Date.now(), updatedAt: Date.now() });
     const b = start('Zenbook');
+    const lines = s.threads.messages(main.id).filter((m) => m.via === 'system' && m.parts[0]?.type === 'system' && m.parts[0].started);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.parts).toEqual([{ type: 'system', level: 'info', text: 'Started: MacBook Air, Zenbook', started: { threadIds: [a.id, b.id] } }]);
     let last = s.threads.messages(main.id).at(-1)!;
-    expect(last.parts).toEqual([{ type: 'system', level: 'info', text: 'Started: MacBook Air, Zenbook', started: { threadIds: [a.id, b.id] } }]);
-    expect(s.threads.messages(main.id).filter((m) => m.via === 'system')).toHaveLength(1);
     // two going: this run is full
     expect(() => start('Yoga')).toThrow(expect.objectContaining({ code: 'task_full' }));
     // once they're done, the next start begins a new run
