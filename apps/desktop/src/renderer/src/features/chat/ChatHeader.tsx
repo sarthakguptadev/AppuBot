@@ -32,11 +32,15 @@ export const CRUMB_LEAD = 'shrink-0 pe-[13.5px] ps-[7.5px]';
 export const CRUMB_TEXT = 'truncate text-copy font-medium leading-5 text-fg';
 /**
  * under the pointer or keyboard focus a chevron follows the name (18px, muted: its stroke 10px after the name and 15px
- * before the capsule's end) and the avatar looks up toward it; at rest neither. Keyboard focus gets the hover's fill too.
+ * before the capsule's end) and the avatar looks up toward it; at rest neither. Its slot opens from nothing to 17.5px
+ * (the gap before it taken back) as the chevron fades in where it ends up, so the capsule grows on both sides and stays
+ * centred, the avatar and name sliding over by half; with reduced motion it snaps.
  */
-export const CRUMB_CHEVRON = 'hidden -me-[4.5px] -ms-1 text-muted group-hover/crumb:block group-focus-visible/crumb:block rtl:-scale-x-100';
-/** the 17.5px the chevron adds grow the capsule past its end, so the avatar and the name stay where they are */
-export const CRUMB_OPENS = 'focus-visible:bg-surface-3 hover:-me-[17.5px] focus-visible:-me-[17.5px]';
+export const CRUMB_CHEVRON_SLOT = 'relative -ms-2 h-[18px] w-0 shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none group-hover/crumb:w-[17.5px] group-focus-visible/crumb:w-[17.5px]';
+/** the chevron in its slot */
+export const CRUMB_CHEVRON = 'pointer-events-none absolute start-1 top-0 text-muted opacity-0 transition-opacity duration-200 ease-out motion-reduce:transition-none group-hover/crumb:opacity-100 group-focus-visible/crumb:opacity-100 rtl:-scale-x-100';
+/** keyboard focus gets the hover's fill too */
+export const CRUMB_OPENS = 'focus-visible:bg-surface-3';
 /** where the avatar looks while the chevron shows: up and toward it */
 const GLANCE: readonly [number, number] = [1, -1];
 const GLANCE_RTL: readonly [number, number] = [-1, -1];
@@ -88,7 +92,9 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
           />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
           {unreadDot}
-          <Icon icon={ChevronRight} size={18} className={CRUMB_CHEVRON} />
+          <span aria-hidden className={CRUMB_CHEVRON_SLOT}>
+            <Icon icon={ChevronRight} size={18} className={CRUMB_CHEVRON} />
+          </span>
         </button>
       </Tooltip>
       </div>

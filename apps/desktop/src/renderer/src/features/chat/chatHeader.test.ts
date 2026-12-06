@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CRUMB, CRUMB_CAPSULE, CRUMB_CHEVRON, CRUMB_LEAD, CRUMB_OPENS } from './ChatHeader';
+import { CRUMB, CRUMB_CAPSULE, CRUMB_CHEVRON, CRUMB_CHEVRON_SLOT, CRUMB_LEAD, CRUMB_OPENS } from './ChatHeader';
 
 const classes = (s: string) => s.split(/\s+/);
 
@@ -15,7 +15,14 @@ describe('the header capsule', () => {
   });
 
   it('shows its chevron only under the pointer or keyboard focus, and keyboard focus gets the hover fill', () => {
-    expect(classes(CRUMB_CHEVRON)).toEqual(expect.arrayContaining(['hidden', 'group-hover/crumb:block', 'group-focus-visible/crumb:block', 'text-muted']));
-    expect(classes(CRUMB_OPENS)).toEqual(expect.arrayContaining(['focus-visible:bg-surface-3', 'hover:-me-[17.5px]', 'focus-visible:-me-[17.5px]']));
+    expect(classes(CRUMB_CHEVRON_SLOT)).toEqual(expect.arrayContaining(['w-0', 'group-hover/crumb:w-[17.5px]', 'group-focus-visible/crumb:w-[17.5px]']));
+    expect(classes(CRUMB_CHEVRON)).toEqual(expect.arrayContaining(['opacity-0', 'group-hover/crumb:opacity-100', 'group-focus-visible/crumb:opacity-100', 'text-muted']));
+    expect(classes(CRUMB_OPENS)).toContain('focus-visible:bg-surface-3');
+  });
+
+  it('stays centred as the chevron opens: its slot takes back the gap before it and grows the capsule on both sides, animated unless motion is reduced', () => {
+    expect(classes(CRUMB_CHEVRON_SLOT)).toEqual(expect.arrayContaining(['-ms-2', 'transition-[width]', 'motion-reduce:transition-none']));
+    expect(classes(CRUMB_OPENS).some((c) => /(^|:)-?m[es]-/.test(c))).toBe(false);
+    expect(classes(CRUMB_CHEVRON)).toEqual(expect.arrayContaining(['transition-opacity', 'motion-reduce:transition-none', 'pointer-events-none']));
   });
 });
