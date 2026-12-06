@@ -168,7 +168,7 @@ export function sidePreview(t: WithTask & { lastMessagePreview?: string }, step?
   if (report) return report;
   // a side thread whose first message still carries its agent's preface (one started before the chat showed the brief alone)
   const said = shownPreview(t.lastMessagePreview);
-  return (live && step) || (said.startsWith(BRIEF_PREFACE) ? '' : oneLine(said)) || briefLine(t.task.brief);
+  return (live && step) || (said.startsWith(BRIEF_PREFACE) ? '' : oneLine(said)) || briefLine(t.task.brief ?? '');
 }
 
 /* ------------------------------------------------------------------ what the agents are told */
