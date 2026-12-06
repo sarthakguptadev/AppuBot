@@ -291,7 +291,7 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed }: {
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 flex -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
         <Menu
-          trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions className="size-[22px] aria-expanded:bg-surface-3" />}
+          trigger={(p) => <Button {...p} size="icon-xs" variant="plain" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions className="size-[22px]" />}
           items={side ? sideActions(t) : [
             { label: tr('common.rename'), icon: Pencil, onSelect: onRename },
             { label: tr('sidebar.newThread'), icon: SquarePen, onSelect: () => void startThread(t.botId) },

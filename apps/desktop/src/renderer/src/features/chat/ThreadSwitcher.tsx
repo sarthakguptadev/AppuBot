@@ -107,19 +107,19 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
           <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
             {side?.live ? (
               <Tooltip label={tr('composer.stop')}>
-                <Button size="icon-xs" variant="ghost" icon={Square} aria-label={tr('composer.stop')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })} />
+                <Button size="icon-xs" variant="plain" icon={Square} aria-label={tr('composer.stop')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })} />
               </Tooltip>
             ) : side?.failed ? (
               <Tooltip label={tr('chat.failure.retry')}>
-                <Button size="icon-xs" variant="ghost" icon={RefreshCw} aria-label={tr('chat.failure.retry')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'retry' })} />
+                <Button size="icon-xs" variant="plain" icon={RefreshCw} aria-label={tr('chat.failure.retry')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'retry' })} />
               </Tooltip>
             ) : side ? null : (
               <Tooltip label={tr('common.rename')}>
-                <Button size="icon-xs" variant="ghost" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
+                <Button size="icon-xs" variant="plain" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
               </Tooltip>
             )}
             <Tooltip label={tr('common.delete')}>
-              <Button size="icon-xs" variant="ghost" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger" />
+              <Button size="icon-xs" variant="plain" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger active:text-danger" />
             </Tooltip>
           </span>
         </>

@@ -4,7 +4,7 @@ import { cn } from './cn';
 import { Icon } from './Icon';
 import { Spinner } from './Spinner';
 
-export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'outline';
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'plain' | 'danger' | 'outline';
 export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'icon' | 'icon-sm' | 'icon-xs';
 
 /*
@@ -20,6 +20,7 @@ const variants: Record<ButtonVariant, string> = {
   secondary: 'ab-edge bg-surface-2 text-fg hover:bg-surface-3 active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]',
   outline: 'bg-transparent text-fg shadow-[inset_0_0_0_1px_var(--ab-border)] hover:bg-surface-2 active:bg-surface-3',
   ghost: 'text-fg-2 hover:bg-surface-2 hover:text-fg active:bg-surface-3',
+  plain: 'text-muted hover:text-fg-2 active:text-fg aria-expanded:text-fg',
   danger: 'bg-danger-soft text-danger hover:bg-[color-mix(in_srgb,var(--ab-danger)_15%,transparent)]',
 };
 const sizes: Record<ButtonSize, string> = {
