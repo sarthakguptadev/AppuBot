@@ -341,11 +341,6 @@ export class MockGateway implements GatewayLike {
   }
 }
 
-/** the preview's gateway, for the dev pages that seed it (dev/todayDemo.ts) */
-let current: MockGateway | null = null;
-export const mockGateway = (): MockGateway | null => current;
-
 export function createMockGateway(): GatewayLike {
-  current = new MockGateway();
-  return current;
+  return new MockGateway();
 }

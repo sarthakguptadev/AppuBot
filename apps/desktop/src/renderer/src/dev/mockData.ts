@@ -22,8 +22,8 @@ import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, 
 /* ---------- URL switches ---------- */
 export interface MockOptions {
   onboarded: boolean;
-  /** `?main=today` opens Today, `?main=search&q=…` Search with that query */
-  main?: 'today' | 'search';
+  /** `?main=search&q=…` opens Search with that query */
+  main?: 'search';
   search?: string;
   /** `?cloudonly=1`: this Mac's "Only in the cloud" is on (Settings › Account › Where your bots work) */
   cloudOnly?: boolean;
@@ -153,7 +153,7 @@ export function readOptions(): MockOptions {
   const panel = q.get('panel');
   return {
     onboarded: q.get('onboarding') !== '1',
-    main: (['today', 'search'] as const).find((x) => x === q.get('main')),
+    main: q.get('main') === 'search' ? 'search' : undefined,
     search: q.get('q') ?? undefined,
     cloudOnly: q.get('cloudonly') === '1',
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,

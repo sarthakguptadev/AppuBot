@@ -31,7 +31,7 @@ const AGENTS = [
   { id: 'grok', name: 'Grok', share: 0.04 },
 ];
 
-/** each bot's share of the bots' part, by folder (the Home page's demo crew, then the mock's own two) */
+/** each bot's share of the bots' part, by folder */
 const BOTS = [
   { dir: 'pixel', share: 0.24 }, { dir: 'rivet', share: 0.19 }, { dir: 'scout', share: 0.15 }, { dir: 'nova', share: 0.12 }, { dir: 'quill', share: 0.1 },
   { dir: 'juno', share: 0.08 }, { dir: 'tally', share: 0.07 }, { dir: 'echo', share: 0.05 }, { dir: 'appu', share: 0.6 }, { dir: 'ledger', share: 0.4 },

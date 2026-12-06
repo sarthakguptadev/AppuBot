@@ -1,6 +1,6 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, House, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, updateBot } from '../../lib/actions';
@@ -139,7 +139,6 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
   };
   return [
     a('new-bot', Plus, t('sidebar.newBot'), () => ui.openModal({ kind: 'new-bot' }), undefined, 'create add agent'),
-    a('today', House, t('today.title'), () => ui.openPage('today'), undefined, 'home dashboard today inbox digest feed needs done usage bots'),
     ...(canSearchMessages() ? [a('search', Search, t('common.search'), () => ui.openPage('search'), undefined, 'find messages chats')] : []),
     ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
     ...(s.selectedThreadId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),

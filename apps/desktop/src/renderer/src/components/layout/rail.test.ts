@@ -1,7 +1,7 @@
 /**
  * The rail at the window's left edge: AppuBot's icon, every computer to switch to (the one on screen filled, with its
  * connection's dot), Add a cloud computer without a plan of their own, then who is signed in (Settings and the account
- * in its menu). The sidebar's top strip keeps only Home, search and +, and Connect apps is a full-width pill at its foot
+ * in its menu). The sidebar's top strip keeps only search and +, and Connect apps is a full-width pill at its foot
  * with four apps' logos after its name. With two computers or more the strip starts with the name of the one on screen
  * (its menu holds that computer's own things), and a computer off screen with a bot waiting carries the attention dot.
  */
@@ -188,9 +188,9 @@ describe('rail', async () => {
     expect(mac.classes).toContain('focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]');
     expect(mac.classes).toContain('hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]');
     expect(mac.classes).toContain('min-w-0');
-    expect(strip(sidebar()).match(/<button/g)?.length).toBe(4);
-    // it leads the strip, before Home
-    expect(strip(sidebar()).indexOf('aria-haspopup="menu"')).toBeLessThan(strip(sidebar()).indexOf('aria-label="Home"'));
+    expect(strip(sidebar()).match(/<button/g)?.length).toBe(3);
+    // it leads the strip, before search
+    expect(strip(sidebar()).indexOf('aria-haspopup="menu"')).toBeLessThan(strip(sidebar()).indexOf('aria-label="Search"'));
     show(view, { computer: 'cloud' });
     expect(nameButton(sidebar())).toMatchObject({ text: 'Cloud', label: expect.stringMatching(/Cloud Computer$/) });
     show(view, { computer: 'cloud', team: 'team_acme' });
@@ -214,14 +214,15 @@ describe('rail', async () => {
     }
   });
 
-  it('keeps only Home, search and + in the top strip with one computer, Connect apps at the foot, and no account or computer button in the sidebar', async () => {
+  it('keeps only search and + in the top strip with one computer, Connect apps at the foot, and no account or computer button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     // a build without the account service lists this Mac alone
     cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(3);
-    expect(strip).toContain('aria-label="Home"');
+    expect(strip.match(/<button/g)?.length).toBe(2);
+    expect(strip).toContain('aria-label="Search"');
+    expect(strip).not.toContain('aria-label="Home"');
     expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
     expect(html).not.toContain('Computer:');
     const foot = html.split('</nav>').at(-1)!;

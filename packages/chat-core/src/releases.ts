@@ -33,15 +33,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
   },
   {
     version: '2026.1205.1',
-    headline: 'Home, your computers on the left and Settings for every bot',
+    headline: 'Your computers on the left and Settings for every bot',
     features: [
-      {
-        id: 'home',
-        icon: 'home',
-        title: 'Home: your day at a glance',
-        summary: 'Today is now Home: your usage as charts, plan limits as rings, and every bot and what needs you below.',
-        description: 'Today is now Home, with a house icon. Tiles at the top show your tokens, estimated cost, what got done and what needs you, for today, 7 days or 30 days. A chart shows tokens per hour or day and which models used them, rings show what is left of each plan limit and of your cloud computer\'s included Claude, and every bot has a card with what it is doing and its own token use. Answer questions, allow or reject and try a failed message again right on the page, and see the routines due in the next day on a timeline. Click any of it to open it.',
-      },
       {
         id: 'computer-rail',
         icon: 'computer',
@@ -237,9 +230,9 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Each bot now browses the web in its own Chrome, apart from your windows, and stays signed in to the sites you sign it in to. Watch it from the Browser tab, take control to sign in or solve a check, then hand it back. When a site refuses it, like a Google sign-in, the bot moves the task to your own browser.',
       },
       {
-        id: 'today',
-        title: 'Today: what your bots did',
-        description: 'Today, at the top of the sidebar, lists what needs you, replies you haven’t read and what your bots finished in the last day. Each one opens its chat. Turn on Daily digest in Settings › General to get a summary every morning.',
+        id: 'daily-digest',
+        title: 'A morning summary',
+        description: 'Turn on Daily digest in Settings › General to get one notification every morning with how many chats need you and what your bots finished.',
       },
       {
         id: 'search-every-chat',

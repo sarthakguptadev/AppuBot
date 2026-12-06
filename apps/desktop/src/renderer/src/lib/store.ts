@@ -238,7 +238,7 @@ export interface AppState {
 }
 
 /** The pages that take the chat's place: what the bots did lately, and every chat searched. */
-export type MainPage = 'today' | 'search';
+export type MainPage = 'search';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;

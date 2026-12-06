@@ -2,8 +2,7 @@ import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, FolderOpen, House, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
-import { useTodayFeed } from '../../features/today/TodayView';
+import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
@@ -56,9 +55,6 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
  */
 const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-
-/** the attention dot on a strip button's corner, ringed in the sidebar's colour like an avatar's */
-const STRIP_DOT = 'absolute -end-px -top-px size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 /** The chosen row's wash, in place (nothing slides between rows). */
 function RowWash() {
@@ -302,7 +298,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
 }
 
 /**
- * The top strip's round buttons (Home, search, +), Connect apps and the rail's account button are the app's secondary button (components/ui/Button.tsx): an
+ * The top strip's round buttons (search, +), Connect apps and the rail's account button are the app's secondary button (components/ui/Button.tsx): an
  * ink fill with a hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
  * while pressed or while what they open is open.
  */
@@ -356,23 +352,6 @@ function AppStack() {
   );
 }
 
-/**
- * Home in the top strip, beside search: a round button like its neighbours with the house icon, darker while the page
- * is open, with the roster's attention dot while a chat needs you (features/home).
- */
-function HomeButton({ on }: { on: boolean }) {
-  const t = useT();
-  const needs = useTodayFeed().some((x) => x.feed === 'needs');
-  return (
-    <Tooltip label={t('today.title')}>
-      <button type="button" aria-label={t('today.title')} aria-pressed={on} onClick={() => ui.openPage('today')} className={cn(STRIP_BUTTON, RAISED, on && cn(RAISED_ON, 'text-fg'))}>
-        <Icon icon={House} size={16} />
-        {needs ? <span role="img" aria-label={t('sidebar.needsYou')} className={STRIP_DOT} /> : null}
-      </button>
-    </Tooltip>
-  );
-}
-
 export function Sidebar() {
   const t = useT();
   const bots = useStore((s) => s.bots);
@@ -406,7 +385,6 @@ export function Sidebar() {
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
   const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
-  const mainPage = useStore((s) => s.mainPage);
   const sortedGroups = useMemo(() => (groupsSupported ? [...allGroups] : []).sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [allGroups, groupsSupported]);
   // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
@@ -417,15 +395,14 @@ export function Sidebar() {
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
-            apart: Home, search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster has no field)
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right two round buttons, 11px
+            apart: search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster has no field)
             and +, which makes a bot (a group starts from a bot's menu). With two computers or more, the name of the one
             on screen leads the strip (ComputerName): its words start on the roster's left edge, and on macOS further
             in, its button 12px clear of the traffic lights (they end 8px into this strip). The computers and the
             account are in the rail; Connect apps is at the foot. The room between drags the window. */}
         <div className={cn('drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5', named ? (IS_MAC ? 'ps-5' : 'ps-1.5') : 'pl-6')}>
           <ComputerName />
-          <HomeButton on={mainPage === 'today'} />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
