@@ -144,6 +144,7 @@ export function renderThreadsGuide(o: { depthLeft: number; atOnce: number; perTa
     '- list_threads and read_thread show where they stand; message_thread steers one, update_thread changes its model, stop_thread stops one and everything under it.',
     `- At most ${o.atOnce} run at once (more wait their turn) and ${o.perTask} in a task. ${o.depthLeft > 0 ? `Side threads you start can go ${o.depthLeft} level${o.depthLeft === 1 ? '' : 's'} deeper.` : 'You can\'t start side threads from here: do the work yourself.'}`,
     '- Split work only where parts really are independent; small tasks are faster done yourself.',
+    '- Side threads are your only way to run work in parallel: never use a subagent, background agent or task tool of your own. Only side threads show to the person, who can watch, steer and stop them. When the person asks for side threads, or for parts done in parallel, start them with start_thread.',
     '- Approvals and questions in a side thread go to the person, never to you. Tell the person what you are doing in a line, and give them the result when everything is in.',
   ];
   if (o.side) {

@@ -423,7 +423,7 @@ export class AgentSession {
       const mcpServers = toAcpMcpServers(this.opts.mcpServers ?? [], init.agentCapabilities?.mcpCapabilities, (msg) => this.hooks.log('warn', `[${this.spec.id}] ${msg}`));
 
       // what this agent's sessions start with beyond plain ACP (Claude Code: its model catalog)
-      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings, this.opts.floorHook);
+      const sessionMeta = providerSessionMeta(this.spec, this.opts.sessionSettings, this.opts.floorHook, this.opts.noSubagents);
       const meta = sessionMeta ? { _meta: sessionMeta } : {};
       let modes: SessionModeState | null | undefined;
       let configOptions: SessionConfigOption[] | null | undefined;

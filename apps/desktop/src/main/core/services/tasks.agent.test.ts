@@ -12,6 +12,9 @@ import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
 import type { CreateSessionOptions, McpServerStdio } from '@appubot/agent-runtime';
 import { createCore, type Core } from '../app';
+import { THREADS_FEATURE } from '@appubot/protocol';
+import { listedThreads } from '@appubot/chat-core';
+import { snapshotThreads } from '../sideThreadsGate';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 
@@ -102,6 +105,43 @@ describe('side threads through the agent tools', () => {
     const sibling = await agent(core, bridgeOf(runtime, started[0]!).APPUBOT_TOKEN!);
     clients.push(sibling);
     await expect(sibling.call('agent.threads.read', { threadId: started[1]!, last: 5 })).rejects.toMatchObject({ code: 'not_in_tree' });
+    for (const c of clients) c.close();
+  }, 40_000);
+
+  it('"research 3 laptops … one side thread each": the agent\'s own subagents are off, three side threads start and show on top while they work, then go under Show more', async () => {
+    const { core, runtime } = await boot(true);
+    const bot = core.services.bots.list()[0]!;
+    expect(readFileSync(join(bot.workspace, 'CLAUDE.md'), 'utf8')).toContain('never use a subagent, background agent or task tool of your own');
+    const clients: GatewayClient[] = [];
+    const started: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    runtime.reply = async (text, sid) => {
+      const th = core.services.threads.list({ limit: 10_000 }).find((t) => t.acpSessionId === sid);
+      if (!th) return 'ok';
+      const me = await agent(core, bridgeOf(runtime, th.id).APPUBOT_TOKEN!);
+      clients.push(me);
+      if (th.task) { await held; await me.call('agent.threads.report', { status: 'done', summary: `${th.title}: ₹90k` }); return 'Reported.'; }
+      if (text.includes('(Side thread report')) return 'All three are in.';
+      for (const title of ['Gaming laptop', 'MacBook Air', 'Windows ultrabook']) started.push((await me.call('agent.threads.start', { title, brief: `Research the best ${title} under ₹1 lakh in India.` })).threadId);
+      await me.call('agent.threads.wait', { until: 'all' });
+      return 'Started three side threads.';
+    };
+    const chat = core.services.threads.create({ botId: bot.id });
+    core.services.chat.send({ threadId: chat.id, text: 'research 3 laptops under ₹1 lakh and compare them, one side thread each', attachments: [], images: [] }, 'desktop');
+    await until(() => started.length === 3 && started.every((id) => core.services.threads.get(id)?.task?.state === 'working'));
+    // the chat's agent was started with its own subagents off (Claude Code's Agent and Task tools)
+    expect(runtime.created.find((c) => c.env?.APPUBOT_THREAD_ID === chat.id)?.noSubagents).toBe(true);
+    // what the person's app holds (its snapshot, as a connection that reads side threads gets it) and lists
+    const seen = () => snapshotThreads(core.services.threads.list({ limit: 10_000 }), [THREADS_FEATURE]);
+    const top = () => listedThreads(seen(), bot.id).filter((r) => !r.hidden).map((r) => r.thread.id);
+    expect(top()[0]).toBe(chat.id);
+    expect(top().slice(1, 4).sort()).toEqual([...started].sort());
+    release();
+    await until(() => started.every((id) => core.services.threads.get(id)?.task?.state === 'done'));
+    expect(seen().filter((t) => started.includes(t.id))).toHaveLength(3);
+    expect(top()).not.toEqual(expect.arrayContaining(started.slice(0, 1)));
+    expect(listedThreads(seen(), bot.id, { open: true }).map((r) => r.thread.id)).toEqual(expect.arrayContaining(started));
     for (const c of clients) c.close();
   }, 40_000);
 

@@ -93,6 +93,13 @@ export interface CreateSessionOptions extends LoginEnv {
    * command at every permission mode and refuses what it refuses. Other agents' actions reach AppuBot's approvals.
    */
   floorHook?: string;
+  /**
+   * The bot runs side threads through AppuBot's own tools (`start_thread`): the agent's built-in subagents are off,
+   * so parallel work becomes side threads the person sees, not background agents only the agent knows of. Claude Code
+   * takes it per session (its `Agent`/`Task` tools disallowed); Codex and OpenCode have theirs off for every session
+   * (`providerRuntimeEnv`, the desktop's OpenCode config).
+   */
+  noSubagents?: boolean;
 }
 
 export interface SessionInfo {

@@ -58,7 +58,8 @@ export function providerKeyFor(e: Pick<ModelEndpoint, 'kind' | 'name'>, taken: S
  * reached only by writing JavaScript for its `execute` tool, so a bot had none of AppuBot's tools to call
  * (AppuBot#41). With `execute` denied OpenCode offers every tool to the model itself, as the other agents do.
  * OpenCode 1 has no such tool and ignores the rule; OpenCode 2.0 and 2.1 (`version`) have no other way to a server's
- * tools than Code Mode, so there it stays on.
+ * tools than Code Mode, so there it stays on. Its own subagents (`task`) are denied too: a bot hands parallel work to
+ * AppuBot's side threads, which the person sees.
  */
 export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): string {
   const provider = Object.fromEntries(endpoints.map((e) => [e.providerKey, {
@@ -70,7 +71,7 @@ export function openCodeConfig(endpoints: StoredEndpoint[], version?: string): s
   const codeModeOnly = /^v?2\.[01]\./.test(version ?? '');
   return JSON.stringify({
     $schema: 'https://opencode.ai/config.json',
-    ...(codeModeOnly ? {} : { permission: { execute: 'deny' } }),
+    permission: { ...(codeModeOnly ? {} : { execute: 'deny' }), task: 'deny' },
     ...(endpoints.length ? { provider } : {}),
   });
 }

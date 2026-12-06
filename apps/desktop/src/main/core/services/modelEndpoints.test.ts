@@ -75,8 +75,9 @@ describe('model endpoint helpers', () => {
 
   // OpenCode 2 keeps a session's MCP tools behind its `execute` tool; with that denied the model is offered them itself
   it("turns OpenCode's Code Mode off, except where it is the only way to a server's tools", () => {
-    for (const version of [undefined, '2.4.1', '2.2.0', '1.19.6']) expect(JSON.parse(openCodeConfig([], version)).permission).toEqual({ execute: 'deny' });
-    for (const version of ['2.0.32', '2.1.4']) expect(JSON.parse(openCodeConfig([], version)).permission).toBeUndefined();
+    for (const version of [undefined, '2.4.1', '2.2.0', '1.19.6']) expect(JSON.parse(openCodeConfig([], version)).permission).toEqual({ execute: 'deny', task: 'deny' });
+    // its own subagents stay off everywhere: parallel work goes to AppuBot's side threads
+    for (const version of ['2.0.32', '2.1.4']) expect(JSON.parse(openCodeConfig([], version)).permission).toEqual({ task: 'deny' });
   });
 });
 
@@ -84,7 +85,7 @@ describe('model endpoints', () => {
   it("gives OpenCode's tools to its model with no endpoint saved, and says nothing of the bridge or its token", async () => {
     const { runtime } = await start();
     const env = runtime.hooks.secretEnv?.('opencode');
-    expect(JSON.parse(env!.OPENCODE_CONFIG_CONTENT!)).toEqual({ $schema: 'https://opencode.ai/config.json', permission: { execute: 'deny' } });
+    expect(JSON.parse(env!.OPENCODE_CONFIG_CONTENT!)).toEqual({ $schema: 'https://opencode.ai/config.json', permission: { execute: 'deny', task: 'deny' } });
     expect(runtime.hooks.secretEnv?.('claude-code')?.OPENCODE_CONFIG_CONTENT).toBeUndefined();
     expect(runtime.hooks.secretEnv?.('codex')?.OPENCODE_CONFIG_CONTENT).toBeUndefined();
   });

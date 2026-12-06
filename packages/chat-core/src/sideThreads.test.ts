@@ -168,6 +168,7 @@ describe('roster and Home', () => {
 describe('what the agents are told', () => {
   it('guides a chat, and a side thread on how to finish', () => {
     const g = renderThreadsGuide({ depthLeft: 2, atOnce: 3, perTask: 20, side: false });
+    expect(g).toContain('never use a subagent, background agent or task tool of your own');
     expect(g).toContain('start_thread');
     expect(g).toContain('wait_threads');
     expect(g).toContain('2 levels deeper');

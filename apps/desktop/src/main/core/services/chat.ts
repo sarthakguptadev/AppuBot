@@ -1277,6 +1277,8 @@ export class ChatService {
     // least recently used make room; when every one is busy the turn is refused rather than the computer overcommitted
     await this.makeRoomForSession(run);
     const token = this.ctx.auth.issueAgentToken({ threadId: thread.id, botId: bot.id });
+    // side threads on for the bot (a group's or a channel's chat starts none): their tools, and the agent's own subagents off
+    const sideThreads = this.ctx.s.tasks.on && bot.threads?.on !== false && thread.source !== 'group' && thread.source !== 'channel';
     const mcp = buildBridgeServer({
       bridgePath: this.ctx.paths.bridgePath,
       port: this.ctx.gateway.port,
@@ -1290,8 +1292,7 @@ export class ChatService {
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
-      // side threads' tools where they are on for the bot (a group's or a channel's chat starts none)
-      threads: this.ctx.s.tasks.on && bot.threads?.on !== false && thread.source !== 'group' && thread.source !== 'channel',
+      threads: sideThreads,
       sideThread: !!thread.task,
       launcher: this.ctx.deps.bridgeLauncher,
     });
@@ -1301,6 +1302,8 @@ export class ChatService {
       mcpServers: [mcp],
       // AppuBot's floor before each of Claude Code's shell commands, at every mode (`floorHook.ts` in the bridge)
       floorHook: floorHookCommand(this.ctx.deps.bridgeLauncher ?? defaultBridgeLauncher(), this.ctx.paths.bridgePath),
+      // parallel work goes to AppuBot's side threads, which the person sees, not the agent's own hidden subagents
+      ...(sideThreads ? { noSubagents: true } : {}),
       env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,
