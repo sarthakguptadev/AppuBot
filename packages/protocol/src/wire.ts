@@ -435,6 +435,8 @@ export const Methods = {
    */
   'threads.tree': { params: z.object({ id: Id }), result: z.array(ThreadSchema) },
   'threads.task': { params: z.object({ id: Id, action: z.enum(['stop', 'retry', 'reopen']) }), result: ThreadSchema },
+  /** Archive a thread that isn't going (`Thread.archivedAt`), or take it out of Archived; never the main thread. */
+  'threads.archive': { params: z.object({ id: Id, archived: z.boolean() }), result: ThreadSchema },
   'threads.startSide': {
     params: z.object({ parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional() }),
     result: ThreadSchema,

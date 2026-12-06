@@ -65,6 +65,26 @@ describe('a bot\'s main thread', () => {
     expect(s.threads.get(main.id)).toBeUndefined();
   });
 
+  it('archives a thread that is done, never main nor one still going, takes it back out, and unarchives it when it goes again', async () => {
+    const { core } = await boot();
+    const s = core.services;
+    const bot = s.bots.create({ name: 'Ada', providerId: 'claude-code' });
+    const main = s.threads.mainOf(bot.id)!;
+    expect(() => s.threads.archive(main.id, true)).toThrow(expect.objectContaining({ code: 'not_allowed' }));
+    s.chat.send({ botId: bot.id, text: 'hello', attachments: [], images: [] }, 'desktop');
+    const other = s.chat.startThread(bot.id);
+    const at = s.threads.require(other.id).updatedAt;
+    const archived = s.threads.archive(other.id, true);
+    expect(archived.archivedAt).toBeGreaterThan(0);
+    // not activity: it keeps its place
+    expect(archived.updatedAt).toBe(at);
+    expect(s.threads.archive(other.id, false).archivedAt).toBeUndefined();
+    s.threads.archive(other.id, true);
+    s.threads.update(other.id, { status: 'running' });
+    expect(s.threads.require(other.id).archivedAt).toBeUndefined();
+    expect(() => s.threads.archive(other.id, true)).toThrow(expect.objectContaining({ code: 'invalid_params' }));
+  });
+
   it('comes to a bot from before main threads at start; its chats stay as they were', async () => {
     const first = await boot();
     const s = first.core.services;

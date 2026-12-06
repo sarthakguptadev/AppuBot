@@ -496,6 +496,11 @@ export const ThreadSchema = z.object({
    */
   lastActiveAt: Timestamp.optional(),
   /**
+   * When the person archived it (`threads.archive`), once it was done: the Threads tab lists it under Archived. Taken
+   * off when it goes again. Absent: not archived, or an older computer.
+   */
+  archivedAt: Timestamp.optional().catch(undefined),
+  /**
    * A side thread's task (`ThreadTaskSchema`): absent on every other thread. A side thread is never its bot's current
    * one (`lastActiveAt` stays 0, like a group's). Unreadable: absent.
    */
