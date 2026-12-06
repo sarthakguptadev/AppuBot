@@ -4,7 +4,7 @@ import { buildRoster } from './roster';
 import { todayItems } from './today';
 import {
   childrenOf, isLiveTask, isSideThread, listedThreads, liveUnder, renderReports, renderTaskBrief, renderThreadsGuide, rollUpState,
-  sidePreview, taskBriefPreface, taskContinuePrompt, taskState, threadStatusOf, treeOf,
+  sidePreview, taskBriefPreface, taskContinuePrompt, taskState, threadGroups, threadStatusOf, treeOf,
 } from './sideThreads';
 
 const T0 = 1_760_000_000_000;
@@ -169,6 +169,19 @@ describe("a bot with a main thread: its list", () => {
     const rows = listedThreads(all, 'bot_a', { main: 'main' });
     expect(ids(rows.filter((r) => r.hidden))).toEqual(['k-work-2', 'k-done', 'o-1', 'o-2']);
     expect(ids(listedThreads(all, 'bot_a', { main: 'main', open: true }))).toEqual(['o-ask', 'k-wait', 'o-run', 'k-work', 'k-work-1', 'k-work-2', 'k-done', 'o-1', 'o-2']);
+  });
+
+  it('groups the list: In progress (going), Done, and Archived (what the person archived), each one step in only under its own group', () => {
+    const failed = side('k-fail', 'main', 'failed');
+    const shelved = side('k-arch', 'main', 'done', { archivedAt: T0 + 900 });
+    // archived, then going again: In progress
+    const back = side('k-back', 'main', 'working', { archivedAt: T0 + 900 });
+    const g = threadGroups(listedThreads([...all, failed, shelved, back], 'bot_a', { main: 'main', open: true }));
+    expect(ids(g.progress)).toEqual(['o-ask', 'k-wait', 'k-back', 'o-run', 'k-work', 'k-work-1']);
+    expect(ids(g.done).sort()).toEqual(['k-done', 'k-fail', 'k-work-2', 'o-1', 'o-2']);
+    expect(ids(g.archived)).toEqual(['k-arch']);
+    expect(g.progress.find((r) => r.thread.id === 'k-work-1')!.nested).toBe(true);
+    expect(g.done.find((r) => r.thread.id === 'k-work-2')!.nested).toBe(false);
   });
 
   it('opens the bot on its main thread in the roster', () => {

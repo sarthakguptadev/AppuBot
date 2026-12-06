@@ -48,7 +48,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
-  'threads.start', 'threads.warm', 'threads.goal', 'threads.tree', 'threads.task', 'threads.startSide',
+  'threads.start', 'threads.warm', 'threads.goal', 'threads.tree', 'threads.task', 'threads.archive', 'threads.startSide',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
@@ -277,6 +277,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // side threads (services/tasks.ts): `unavailable` while this computer doesn't run them
     'threads.tree': (p) => { s.threads.require(p.id); return treeOf(s.threads.list({ limit: 100_000 }), p.id); },
     'threads.task': (p) => (s.tasks.on ? s.tasks.act(p.id, p.action) : sideThreadsOff()),
+    'threads.archive': (p) => s.threads.archive(p.id, p.archived),
     'threads.startSide': (p, cx) => (s.tasks.on ? s.tasks.startSide(p, cx.role === 'owner' ? 'desktop' : 'mobile') : sideThreadsOff()),
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),

@@ -5,7 +5,7 @@
  * reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
 import { ThreadSchema, messagePreview, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
-import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
+import { NEW_THREAD_TITLE, isDefaultThreadTitle, isGoing, isLiveTask } from '@appubot/chat-core';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CoreCtx } from '../context';
@@ -193,7 +193,9 @@ export class ThreadsService {
   /** Patch + persist + emit `thread.updated`. */
   update(id: string, patch: Partial<Thread>, touch = true): Thread {
     const prev = this.require(id);
-    const next: Thread = { ...prev, ...patch, id, updatedAt: touch ? Date.now() : prev.updatedAt };
+    // an archived thread that goes again leaves Archived
+    const going = patch.status === 'running' || patch.status === 'waiting' || (!!patch.task && isLiveTask({ task: patch.task }));
+    const next: Thread = { ...prev, ...patch, ...(going && prev.archivedAt ? { archivedAt: undefined } : {}), id, updatedAt: touch ? Date.now() : prev.updatedAt };
     this.store.put(next);
     this.ctx.bus.emit('thread.updated', next);
     return next;
@@ -203,6 +205,14 @@ export class ThreadsService {
   rename(id: string, title: string): Thread {
     if (this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
     return this.update(id, { title: title.replace(/\s+/g, ' ').trim().slice(0, 120) || DEFAULT_TITLE }, false);
+  }
+
+  /** Into Archived once it's done, or back out; not the main thread, nor one still going. Not activity either. */
+  archive(id: string, archived: boolean): Thread {
+    const th = this.require(id);
+    if (this.isMain(id)) throw new RpcError('not_allowed', t('main.threads.mainStays'));
+    if (archived && isGoing(th)) throw new RpcError('invalid_params', t('main.threads.cantNow'));
+    return this.update(id, { archivedAt: archived ? th.archivedAt ?? Date.now() : undefined }, false);
   }
 
   /** `withBot`: its bot is being deleted, main thread and all. */

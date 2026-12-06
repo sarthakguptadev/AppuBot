@@ -147,6 +147,33 @@ function mainsThreads<T extends Thread>(all: readonly T[], botId: string, main: 
   return o.open ? out : [...out.filter((r) => !r.hidden), ...out.filter((r) => r.hidden)];
 }
 
+/** Going: a side thread still at work or waiting on someone, or a chat running or waiting on someone. */
+export const isGoing = (t: WithTask & Pick<Thread, 'status'>): boolean => (t.task ? isLiveTask(t) : t.status === 'running' || t.status === 'waiting');
+
+export type ThreadGroup = 'progress' | 'done' | 'archived';
+/** The groups in their order, each with its name. */
+export const THREAD_GROUPS: readonly (readonly [ThreadGroup, 'chat.threads.inProgress' | 'chat.threads.done' | 'chat.threads.archived'])[] = [
+  ['progress', 'chat.threads.inProgress'], ['done', 'chat.threads.done'], ['archived', 'chat.threads.archived'],
+];
+/** How the groups show each time the list does (never kept): In progress open, the others closed. */
+export const THREAD_GROUPS_OPEN: Readonly<Record<ThreadGroup, boolean>> = { progress: true, done: false, archived: false };
+
+/**
+ * The Threads tab's groups (the phone's sheet the same), each in the list's order: In progress (going, `isGoing`),
+ * Done (finished, stopped or failed) and Archived (what the person archived once it was done). A row sits one step in
+ * only under a row of its own group.
+ */
+export function threadGroups<T extends Thread>(rows: readonly ListedThread<T>[]): Record<ThreadGroup, ListedThread<T>[]> {
+  const groupOf = (t: T): ThreadGroup => (isGoing(t) ? 'progress' : t.archivedAt ? 'archived' : 'done');
+  const out: Record<ThreadGroup, ListedThread<T>[]> = { progress: [], done: [], archived: [] };
+  const where = new Map(rows.map((r) => [r.thread.id, groupOf(r.thread)]));
+  for (const r of rows) {
+    const g = where.get(r.thread.id)!;
+    out[g].push({ ...r, nested: r.nested && where.get(r.thread.task?.parentId ?? '') === g });
+  }
+  return out;
+}
+
 const oneLine = (s: string | undefined): string => (s ? stripMarkdown(s).replace(/\s+/g, ' ').trim() : '');
 
 /** A brief's first real line: the first that says something (a heading only names a section), in plain words. */
