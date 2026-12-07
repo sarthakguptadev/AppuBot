@@ -94,6 +94,7 @@ export default {
   'app.error.loadThread': 'Не вдалося завантажити розмову',
   'app.error.cloudNoAnswer': 'Ваш комп\'ютер AppuBot не відповів вчасно. Спробуйте ще раз за хвилину.',
   'app.error.pin': 'Не вдалося закріпити {name}',
+  'app.error.move': 'Не вдалося перемістити {name}',
   'app.error.unpin': 'Не вдалося відкріпити {name}',
   'app.error.openThread': 'Не вдалося відкрити розмову',
   'app.error.newThread': 'Не вдалося почати нову розмову',

@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'Impossible de charger le fil',
   'app.error.cloudNoAnswer': 'Votre ordinateur AppuBot n’a pas répondu à temps. Réessayez dans une minute.',
   'app.error.pin': 'Impossible d’épingler {name}',
+  'app.error.move': 'Impossible de déplacer {name}',
   'app.error.unpin': 'Impossible de désépingler {name}',
   'app.error.openThread': 'Impossible d’ouvrir le fil',
   'app.error.newThread': 'Impossible de démarrer un nouveau fil',

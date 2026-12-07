@@ -1,5 +1,5 @@
 import { useT } from '../../lib/i18n';
-import { useEffect, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
@@ -29,6 +29,8 @@ import { BotThreads, StatusMark, sidebarRows } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
+import { moveBot, sendWaiting, useWaitingOrders, withWaiting } from '../../features/cloud/botOrder';
+import { slideOf, useRowDrag } from './rowDrag';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -61,6 +63,13 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
  */
 const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+
+/** a row being dragged: lifted off the list, solid in the chosen row's tone, following the pointer; held, it doesn't shrink */
+const LIFTED = 'squircle relative z-10 cursor-grabbing rounded-row bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,var(--ab-coat-solid,var(--ab-bg)))] shadow-[0_8px_24px_rgba(0,0,0,.14),0_1px_3px_rgba(0,0,0,.08),inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)] dark:bg-[color-mix(in_srgb,var(--ab-fg)_11%,var(--ab-coat-solid,var(--ab-bg)))] dark:shadow-[0_10px_28px_rgba(0,0,0,.55),0_2px_6px_rgba(0,0,0,.4),inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] [&_.ab-press]:![transform:none]';
+/** the rows a dragged one passes slide aside, opening the gap it will land in */
+const SLIDING = 'transition-transform duration-150 ease-[var(--ease-t3)] motion-reduce:transition-none';
+/** that gap: a sunken well the row's size, where letting go puts it */
+const LANDING = 'squircle pointer-events-none absolute inset-x-0 rounded-row bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] transition-[top] duration-150 ease-[var(--ease-t3)] motion-reduce:transition-none';
 
 /** The chosen row's wash, in place (nothing slides between rows). */
 function RowWash() {
@@ -495,20 +504,30 @@ export function Sidebar() {
   const shape = computers.map((c) => `${c.key}${c.current ? '*' : ''}${c.pending ? '~' : ''}`).join(' ');
   useEffect(() => { if (many) loadRosters(computers); }, [shape]);
   const groupsHere = useMemo(() => (groupsSupported ? allGroups : []), [allGroups, groupsSupported]);
+  // places dragged on a computer not on screen, waiting for it (features/cloud/botOrder.ts)
+  const waiting = useWaitingOrders((s) => s.waiting);
+  const hereKey = computers.find((c) => c.current)?.key ?? 'local';
   const parts = useMemo((): ComputerLists[] => {
-    const here: ComputerLists = { key: computers.find((c) => c.current)?.key ?? 'local', bots, threads, groups: groupsHere, here: true, live: true };
+    const here: ComputerLists = { key: hereKey, bots: withWaiting(bots, waiting[hereKey]), threads, groups: groupsHere, here: true, live: true };
     if (!many) return [here];
     return computers.flatMap((c): ComputerLists[] => {
       if (filter && c.key !== filter) return [];
       if (c.current) return [here];
       const r = lists[c.key];
-      return r ? [{ key: c.key, ...r, here: false }] : [];
+      return r ? [{ key: c.key, ...r, bots: withWaiting(r.bots, waiting[c.key]), here: false }] : [];
     });
-  }, [shape, many, filter, lists, bots, threads, groupsHere]);
+  }, [shape, many, filter, lists, bots, threads, groupsHere, waiting]);
+  useEffect(() => { if (hydrated && !cloudLoading) sendWaiting(hereKey, bots); }, [hydrated, cloudLoading, hereKey, bots, waiting[hereKey]]);
   const { pinned, listed, pinnedGroups, groups, count } = useMemo(
     () => allBots(parts, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),
     [parts, unread, pending],
   );
+  // a bot row dragged up or down (or ⌥↑ ⌥↓) takes its new place on its own computer
+  const listRef = useRef<HTMLUListElement>(null);
+  const { drag, rowProps } = useRowDrag({
+    rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-bot-row]') ?? []),
+    onDrop: (from, to) => moveBot(listed, from, to, hereKey),
+  });
   // where each row's bot lives, on every row (one computer too: the owner's call, 2026-12-07)
   const wheres = useMemo(() => {
     const out: Record<string, Where> = {};
@@ -537,7 +556,7 @@ export function Sidebar() {
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
         {tab === 'bots' ? (
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
+        <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (
@@ -550,17 +569,22 @@ export function Sidebar() {
               ))}
             </ul>
           ) : null}
-          <ul className="flex flex-col gap-px">
-            {listed.map((r) => {
+          <ul ref={listRef} className="relative flex flex-col gap-px">
+            {drag ? <li aria-hidden className={LANDING} style={{ top: drag.at, height: drag.height }} /> : null}
+            {listed.map((r, i) => {
               const threadsHere = r.here && withThreads.has(r.bot.id);
+              const lifted = drag?.from === i;
+              const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
               return (
-                <li key={`${r.key}/${r.bot.id}`}>
+                <li key={`${r.key}/${r.bot.id}`} data-bot-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
+                  <div {...rowProps(i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
                   <BotRow
                     bot={r.bot} latest={r.latest} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
                     expanded={threadsHere ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
                     onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
                     where={wheres[r.key]}
                   />
+                  </div>
                   <AnimatePresence initial={false}>{threadsHere && expanded.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
                 </li>
               );

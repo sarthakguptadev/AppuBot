@@ -108,6 +108,7 @@ export const en = {
   'app.error.loadThread': 'Could not load the thread',
   'app.error.cloudNoAnswer': 'Your AppuBot computer didn’t answer in time. Try again in a minute.',
   'app.error.pin': 'Could not pin {name}',
+  'app.error.move': 'Could not move {name}',
   'app.error.unpin': 'Could not unpin {name}',
   'app.error.openThread': 'Could not open the thread',
   'app.error.newThread': 'Could not start a new thread',

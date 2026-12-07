@@ -91,6 +91,7 @@ export default {
   'app.error.loadThread': '스레드를 불러올 수 없습니다',
   'app.error.cloudNoAnswer': '내 AppuBot 컴퓨터가 제때 응답하지 않았습니다. 잠시 후 다시 시도하세요.',
   'app.error.pin': '{name}을(를) 고정할 수 없습니다',
+  'app.error.move': '{name}을(를) 옮기지 못했습니다',
   'app.error.unpin': '{name}의 고정을 해제할 수 없습니다',
   'app.error.openThread': '스레드를 열 수 없습니다',
   'app.error.newThread': '새 스레드를 시작할 수 없습니다',

@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'Não foi possível carregar a conversa',
   'app.error.cloudNoAnswer': 'Seu computador AppuBot não respondeu a tempo. Tente de novo em um minuto.',
   'app.error.pin': 'Não foi possível fixar {name}',
+  'app.error.move': 'Não foi possível mover {name}',
   'app.error.unpin': 'Não foi possível desafixar {name}',
   'app.error.openThread': 'Não foi possível abrir a conversa',
   'app.error.newThread': 'Não foi possível iniciar uma nova conversa',

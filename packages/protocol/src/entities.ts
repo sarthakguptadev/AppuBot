@@ -280,6 +280,11 @@ export const BotSchema = z.object({
   /** pinned to the top of the roster, as a tile (the app's right-click menu; any device sees it) */
   pinned: z.boolean().default(false),
   /**
+   * Its place in the roster, dragged there in the app (chat-core `botOrder.ts`): the roster lists bots by this key, and
+   * one without it by when it was made. Absent until the bot is first moved, and on computers that predate it.
+   */
+  order: z.number().finite().optional().catch(undefined),
+  /**
    * A chief bot may message every bot at once (`message_bots`) and leads the groups it is in: the user's messages to a
    * group go to it, and its messages to the group reach every member. Any bot may message another bot one to one.
    */

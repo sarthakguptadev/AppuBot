@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'थ्रेड लोड नहीं हो सका',
   'app.error.cloudNoAnswer': 'आपके AppuBot कंप्यूटर ने समय पर जवाब नहीं दिया। एक मिनट में फिर कोशिश करें।',
   'app.error.pin': '{name} को पिन नहीं कर सके',
+  'app.error.move': '{name} को खिसकाया नहीं जा सका',
   'app.error.unpin': '{name} का पिन नहीं हटा सके',
   'app.error.openThread': 'थ्रेड नहीं खुल सका',
   'app.error.newThread': 'नया थ्रेड शुरू नहीं हो सका',

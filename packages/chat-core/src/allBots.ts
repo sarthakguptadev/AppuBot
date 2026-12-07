@@ -1,10 +1,11 @@
 /**
  * Every computer's bots in one list, the desktop sidebar's and the phone's Home (each app keeps its lists per computer):
- * each computer's rows as the roster builds them, then put together. With one computer the list is that computer's, in its own order, as it always was;
- * with more, pinned bots lead as tiles and the rest follow, each set in the order the bots were made, whichever
- * computer they are on, then the groups, newest activity first.
+ * each computer's rows as the roster builds them, then put together: pinned bots lead as tiles and the rest follow, each
+ * set by its place (`botOrder.ts`: where it was dragged, else when it was made), whichever computer it is on, then the
+ * groups, newest activity first.
  */
 import { buildRoster, type RosterRow } from './roster';
+import { byPlace } from './botOrder';
 import type { Bot, Group, Thread } from '@appubot/protocol';
 
 /** one computer's lists: `here` it is on screen (the store's), `live` they follow it as it changes */
@@ -29,7 +30,6 @@ export interface AllBots {
   count: number;
 }
 
-const byMade = (a: { bot: Bot }, b: { bot: Bot }): number => (a.bot.createdAt ?? 0) - (b.bot.createdAt ?? 0);
 
 /**
  * Every computer's bots and groups as the sidebar lists them. `waiting` (threads with an approval asked) is the
@@ -40,8 +40,7 @@ export function allBots(parts: readonly ComputerLists[], opts: { unread: Readonl
   const none = new Set<string>();
   const rows: BotListing[] = parts.flatMap((p) => buildRoster(p.bots, p.threads, { unread: opts.unread, waiting: p.here ? opts.waiting : none })
     .map((r) => ({ ...r, ...(p.live ? {} : { presence: null }), key: p.key, here: p.here })));
-  const many = parts.length > 1;
-  const order = (list: BotListing[]) => (many ? [...list].sort(byMade) : list);
+  const order = (list: BotListing[]) => [...list].sort((a, b) => byPlace(a.bot, b.bot));
   const groupRows: GroupListing[] = parts.flatMap((p) => p.groups.map((g) => ({
     key: p.key, group: g, here: p.here,
     members: g.botIds.map((id) => p.bots.find((b) => b.id === id)).filter((b): b is Bot => !!b),

@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'Thread konnte nicht geladen werden',
   'app.error.cloudNoAnswer': 'Dein AppuBot-Computer hat nicht rechtzeitig geantwortet. Versuch es in einer Minute noch mal.',
   'app.error.pin': '{name} konnte nicht angeheftet werden',
+  'app.error.move': '{name} konnte nicht verschoben werden',
   'app.error.unpin': '{name} konnte nicht losgelöst werden',
   'app.error.openThread': 'Thread konnte nicht geöffnet werden',
   'app.error.newThread': 'Neuer Thread konnte nicht gestartet werden',

@@ -91,6 +91,7 @@ export default {
   'app.error.loadThread': '无法加载对话',
   'app.error.cloudNoAnswer': '你的 AppuBot 电脑未及时响应。请一分钟后再试。',
   'app.error.pin': '无法置顶 {name}',
+  'app.error.move': '无法移动 {name}',
   'app.error.unpin': '无法取消置顶 {name}',
   'app.error.openThread': '无法打开对话',
   'app.error.newThread': '无法发起新对话',

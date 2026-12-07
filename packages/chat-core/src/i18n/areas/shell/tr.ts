@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'Konuşma yüklenemedi',
   'app.error.cloudNoAnswer': 'AppuBot bilgisayarın zamanında yanıt vermedi. Bir dakika sonra tekrar dene.',
   'app.error.pin': '{name} sabitlenemedi',
+  'app.error.move': '{name} taşınamadı',
   'app.error.unpin': '{name} sabitlemesi kaldırılamadı',
   'app.error.openThread': 'Konuşma açılamadı',
   'app.error.newThread': 'Yeni konuşma başlatılamadı',

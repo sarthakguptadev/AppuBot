@@ -94,6 +94,7 @@ export default {
   'app.error.loadThread': 'Nie udało się wczytać wątku',
   'app.error.cloudNoAnswer': 'Twój komputer AppuBot nie odpowiedział na czas. Spróbuj ponownie za minutę.',
   'app.error.pin': 'Nie udało się przypiąć: {name}',
+  'app.error.move': 'Nie udało się przenieść: {name}',
   'app.error.unpin': 'Nie udało się odpiąć: {name}',
   'app.error.openThread': 'Nie udało się otworzyć wątku',
   'app.error.newThread': 'Nie udało się rozpocząć nowego wątku',

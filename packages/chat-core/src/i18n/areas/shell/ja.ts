@@ -91,6 +91,7 @@ export default {
   'app.error.loadThread': 'スレッドを読み込めませんでした',
   'app.error.cloudNoAnswer': 'AppuBotコンピューターから時間内に応答がありませんでした。1分後にもう一度お試しください。',
   'app.error.pin': '{name}をピン留めできませんでした',
+  'app.error.move': '{name}を移動できませんでした',
   'app.error.unpin': '{name}のピン留めを解除できませんでした',
   'app.error.openThread': 'スレッドを開けませんでした',
   'app.error.newThread': '新しいスレッドを開始できませんでした',

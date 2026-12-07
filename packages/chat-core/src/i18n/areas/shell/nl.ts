@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'Gesprek kon niet worden geladen',
   'app.error.cloudNoAnswer': 'Je AppuBot-computer antwoordde niet op tijd. Probeer het over een minuut opnieuw.',
   'app.error.pin': '{name} kon niet worden vastgezet',
+  'app.error.move': '{name} kon niet worden verplaatst',
   'app.error.unpin': '{name} kon niet worden losgemaakt',
   'app.error.openThread': 'Gesprek kon niet worden geopend',
   'app.error.newThread': 'Kon geen nieuw gesprek starten',

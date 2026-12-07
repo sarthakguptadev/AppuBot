@@ -94,6 +94,7 @@ export default {
   'app.error.loadThread': 'Не удалось загрузить тред',
   'app.error.cloudNoAnswer': 'Ваш компьютер AppuBot не ответил вовремя. Попробуйте ещё раз через минуту.',
   'app.error.pin': 'Не удалось закрепить {name}',
+  'app.error.move': 'Не удалось переместить {name}',
   'app.error.unpin': 'Не удалось открепить {name}',
   'app.error.openThread': 'Не удалось открыть тред',
   'app.error.newThread': 'Не удалось начать новый тред',

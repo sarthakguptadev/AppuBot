@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'Impossibile caricare il thread',
   'app.error.cloudNoAnswer': 'Il tuo computer AppuBot non ha risposto in tempo. Riprova tra un minuto.',
   'app.error.pin': 'Impossibile fissare {name}',
+  'app.error.move': 'Impossibile spostare {name}',
   'app.error.unpin': 'Impossibile sbloccare {name}',
   'app.error.openThread': 'Impossibile aprire il thread',
   'app.error.newThread': 'Impossibile avviare un nuovo thread',

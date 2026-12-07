@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'No se pudo cargar el hilo',
   'app.error.cloudNoAnswer': 'Tu ordenador AppuBot no respondió a tiempo. Vuelve a intentarlo en un minuto.',
   'app.error.pin': 'No se pudo fijar {name}',
+  'app.error.move': 'No se pudo mover {name}',
   'app.error.unpin': 'No se pudo desfijar {name}',
   'app.error.openThread': 'No se pudo abrir el hilo',
   'app.error.newThread': 'No se pudo empezar un hilo nuevo',

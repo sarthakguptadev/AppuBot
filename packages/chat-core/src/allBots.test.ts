@@ -9,10 +9,19 @@ const part = (key: string, bots: Bot[], extra: Partial<ComputerLists> = {}): Com
 const opts = { unread: {}, waiting: new Set<string>() };
 
 describe('every computer\'s bots in one list', () => {
-  it('keeps one computer\'s order as it is', () => {
-    const out = allBots([part('local', [bot('b', 2), bot('a', 1)], { here: true, live: true })], opts);
-    expect(out.listed.map((r) => r.bot.id)).toEqual(['b', 'a']);
-    expect(out.count).toBe(2);
+  it('lists one computer\'s bots by their places: where they were dragged, else when they were made', () => {
+    const out = allBots([part('local', [bot('b', 2), bot('a', 1), bot('c', 3, { order: 0 })], { here: true, live: true })], opts);
+    expect(out.listed.map((r) => r.bot.id)).toEqual(['c', 'a', 'b']);
+    expect(out.count).toBe(3);
+  });
+
+  it('lists every computer\'s bots by their places, a moved one among the others\', pinned tiles too', () => {
+    const out = allBots([
+      part('local', [bot('mac1', 10), bot('mac2', 30, { order: 15 }), bot('pin1', 1, { pinned: true }), bot('pin2', 2, { pinned: true, order: 0 })], { here: true, live: true }),
+      part('cloud', [bot('cloud1', 20), bot('cloud2', 5, { order: 40 })]),
+    ], opts);
+    expect(out.pinned.map((r) => r.bot.id)).toEqual(['pin2', 'pin1']);
+    expect(out.listed.map((r) => `${r.key}/${r.bot.id}`)).toEqual(['local/mac1', 'local/mac2', 'cloud/cloud1', 'cloud/cloud2']);
   });
 
   it('puts several computers\' bots in the order they were made, pinned ones first, each with its computer', () => {

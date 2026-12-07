@@ -91,6 +91,7 @@ export default {
   'app.error.loadThread': 'Percakapan tidak bisa dimuat',
   'app.error.cloudNoAnswer': 'Komputer AppuBot Anda tidak menjawab tepat waktu. Coba lagi sebentar lagi.',
   'app.error.pin': 'Tidak bisa menyematkan {name}',
+  'app.error.move': 'Tidak dapat memindahkan {name}',
   'app.error.unpin': 'Tidak bisa melepas sematan {name}',
   'app.error.openThread': 'Percakapan tidak bisa dibuka',
   'app.error.newThread': 'Tidak bisa memulai percakapan baru',

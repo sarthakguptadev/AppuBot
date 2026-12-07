@@ -91,6 +91,7 @@ export default {
   'app.error.loadThread': 'โหลดบทสนทนาไม่ได้',
   'app.error.cloudNoAnswer': 'คอมพิวเตอร์ AppuBot ของคุณไม่ตอบกลับทันเวลา ลองอีกครั้งในอีกสักครู่',
   'app.error.pin': 'ปักหมุด {name} ไม่ได้',
+  'app.error.move': 'ย้าย {name} ไม่ได้',
   'app.error.unpin': 'เลิกปักหมุด {name} ไม่ได้',
   'app.error.openThread': 'เปิดบทสนทนาไม่ได้',
   'app.error.newThread': 'เริ่มบทสนทนาใหม่ไม่ได้',

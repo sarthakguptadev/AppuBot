@@ -91,6 +91,7 @@ export default {
   'app.error.loadThread': 'Không tải được cuộc trò chuyện',
   'app.error.cloudNoAnswer': 'Máy tính AppuBot của bạn không phản hồi kịp. Hãy thử lại sau một phút.',
   'app.error.pin': 'Không ghim được {name}',
+  'app.error.move': 'Không thể di chuyển {name}',
   'app.error.unpin': 'Không bỏ ghim được {name}',
   'app.error.openThread': 'Không mở được cuộc trò chuyện',
   'app.error.newThread': 'Không bắt đầu được cuộc trò chuyện mới',

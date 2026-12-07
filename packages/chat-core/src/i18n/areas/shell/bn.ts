@@ -92,6 +92,7 @@ export default {
   'app.error.loadThread': 'থ্রেড লোড করা যায়নি',
   'app.error.cloudNoAnswer': 'আপনার AppuBot কম্পিউটার সময়মতো উত্তর দেয়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
   'app.error.pin': '{name} পিন করা যায়নি',
+  'app.error.move': '{name} সরানো যায়নি',
   'app.error.unpin': '{name} আনপিন করা যায়নি',
   'app.error.openThread': 'থ্রেড খোলা যায়নি',
   'app.error.newThread': 'নতুন থ্রেড শুরু করা যায়নি',

@@ -96,6 +96,7 @@ export default {
   'app.error.loadThread': 'تعذّر تحميل المحادثة',
   'app.error.cloudNoAnswer': 'لم يستجب حاسوب AppuBot في الوقت المحدد. حاول مرة أخرى بعد دقيقة.',
   'app.error.pin': 'تعذّر تثبيت {name}',
+  'app.error.move': 'تعذّر نقل {name}',
   'app.error.unpin': 'تعذّر إلغاء تثبيت {name}',
   'app.error.openThread': 'تعذّر فتح المحادثة',
   'app.error.newThread': 'تعذّر بدء محادثة جديدة',
