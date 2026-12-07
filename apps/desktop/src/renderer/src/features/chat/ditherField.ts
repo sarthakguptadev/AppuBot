@@ -7,6 +7,10 @@
 // Tools Inc. and Emanuele Di Pietro), their numbers unchanged; there the ink was each letter's alpha, here it is how
 // many of a spot's dots are on.
 
+import { BAYER8, hash3 } from '@appubot/chat-core';
+
+export { BAYER8, hash3 };
+
 /** ink only shows inside drifting noise blotches; the rest of the field stays empty */
 const PATCH_THRESHOLD_LOW = 0.4;
 const PATCH_THRESHOLD_HIGH = 0.78;
@@ -34,12 +38,6 @@ export const FIELD_PATTERNS: readonly FieldPattern[] = [
   // rings: patches with waves pulsing out from the centre
   { scaleX: 150, scaleY: 150, driftX: -0.06, driftY: 0.09, waveX: 0, waveY: 0, waveLength: 55, waveSpeed: 1.5, radial: true },
 ];
-
-export function hash3(x: number, y: number, z: number): number {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 export function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
@@ -87,25 +85,6 @@ export function inkLevel(patch: number, wave: number, x: number, y: number, widt
 }
 
 /* ---------- the dither (AppuBot's) ---------- */
-
-/** The 8×8 Bayer matrix, row by row: every value 0..63 once, each next one as far from the ones before as it can be. */
-export const BAYER8: Uint8Array = (() => {
-  let m = [[0]];
-  for (let size = 1; size < 8; size *= 2) {
-    const next: number[][] = Array.from({ length: size * 2 }, () => new Array<number>(size * 2).fill(0));
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const v = 4 * m[y]![x]!;
-        next[y]![x] = v;
-        next[y]![x + size] = v + 2;
-        next[y + size]![x] = v + 3;
-        next[y + size]![x + size] = v + 1;
-      }
-    }
-    m = next;
-  }
-  return Uint8Array.from(m.flat());
-})();
 
 /** The level a dot at grid cell (col, row) needs to come on, in (0, 1): the matrix tiled over the grid. */
 export function bayerThreshold(col: number, row: number): number {

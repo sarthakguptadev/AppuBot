@@ -1,4 +1,4 @@
-// Written by scripts/make-chat-wallpapers.mjs: the colours each wallpaper is dithered into, darkest first.
+// Written by apps/desktop/scripts/make-chat-wallpapers.mjs: the colours each wallpaper is dithered into, darkest first.
 export const WALLPAPER_INKS = {
   mountains: {
     dark: ['#10101f', '#201f37', '#292b52', '#473950', '#674e60', '#8a6677', '#a77a88'],

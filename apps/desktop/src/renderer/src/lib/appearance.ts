@@ -1,8 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { setClockStyle, type ClockStyle } from '@appubot/chat-core';
+import { CHAT_BACKGROUNDS, DIM_DEFAULT, DIM_MAX, DIM_MIN, setClockStyle, type ChatBackground, type ClockStyle } from '@appubot/chat-core';
 import { paletteCss, paletteOf, type Palette } from '@appubot/theme';
 import { IS_MAC } from './platform';
-import { CHAT_BACKGROUNDS, DIM_DEFAULT, DIM_MAX, DIM_MIN, type ChatBackground } from '../features/chat/wallpapers';
 
 /*
  * Device-local appearance preferences (not synced to the gateway):

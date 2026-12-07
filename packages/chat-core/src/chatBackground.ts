@@ -1,9 +1,9 @@
-// The chat's background (Settings › Appearance › Chat background): landscapes painted in code
-// (scripts/make-chat-wallpapers.mjs) and bundled smooth, in a dark and a light version, or the person's own picture.
-// They are dithered here, on the chat pane's own grid of dots, by error diffusion (Atkinson) into a few colours each,
-// so every dot stays one crisp square at any scale (one pixel per dot, scaled up with no smoothing). The picture is
-// one image covering the whole window, and the chat pane shows its part of it (ChatBackground.tsx, `placement`).
-import { WALLPAPER_INKS } from './wallpapers/wallpaperInks';
+// The chat's background (Settings › Appearance › Chat background), shared by the desktop and the phone: landscapes
+// painted in code (apps/desktop/scripts/make-chat-wallpapers.mjs) and bundled smooth, in a dark and a light version, or
+// the person's own picture. Each app dithers them on its own grid of dots, by error diffusion (Atkinson) into a few
+// colours each, so every dot stays one crisp square at any scale (one pixel per dot, scaled up with no smoothing). The
+// picture is one image covering the whole window, and the chat shows its part of it (`placement`).
+import { WALLPAPER_INKS } from './chatBackgroundInks';
 
 export const WALLPAPERS = ['mountains', 'peaks', 'forest', 'ocean', 'dunes', 'city', 'aurora', 'hills'] as const;
 export type Wallpaper = (typeof WALLPAPERS)[number];
@@ -155,7 +155,7 @@ function seeded(seed: number): () => number {
 }
 
 /** k colours that stand for a picture's pixels (k-means, seeded so a picture always gets the same), darkest first */
-export function paletteOf(rgba: Uint8ClampedArray, k: number): Rgb[] {
+export function pictureInks(rgba: Uint8ClampedArray, k: number): Rgb[] {
   const step = Math.max(1, Math.floor(rgba.length / 4 / 6000));
   const px: Rgb[] = [];
   for (let i = 0; i < rgba.length; i += 4 * step) px.push([rgba[i]!, rgba[i + 1]!, rgba[i + 2]!]);

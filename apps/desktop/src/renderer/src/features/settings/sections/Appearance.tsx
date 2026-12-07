@@ -17,7 +17,7 @@ import { animatedBackgroundTitle, chatBackgroundTitle, chatShowsTitle, clockTitl
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { SectionLoading, SettingRow, SettingsCard, SettingsGroup, SettingsSegmented } from './shared';
-import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } from '../../chat/wallpapers';
+import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } from '@appubot/chat-core';
 import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
 import { pushToast } from '../../../lib/store';
