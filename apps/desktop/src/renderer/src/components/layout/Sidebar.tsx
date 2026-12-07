@@ -1,7 +1,7 @@
 import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, groupTileLayout, rosterPreview } from '@appubot/chat-core';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -24,7 +24,6 @@ import { loadRosters, useCloudLink } from '../../features/cloud/cloudClient';
 import { newBotOn, outOfReach, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { openOnComputer } from '../../features/cloud/openOn';
 import { useCloud } from '../../features/cloud/cloudAccount';
-import { allBots, type ComputerLists } from './allBots';
 import { useRailTab } from './railTabs';
 import { BotThreads, StatusMark, sidebarRows } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';

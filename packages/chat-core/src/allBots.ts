@@ -1,10 +1,10 @@
 /**
- * The sidebar's one list of every computer's bots (features/cloud/rosters.ts): each computer's rows as the roster
- * builds them, then put together. With one computer the list is that computer's, in its own order, as it always was;
+ * Every computer's bots in one list, the desktop sidebar's and the phone's Home (each app keeps its lists per computer):
+ * each computer's rows as the roster builds them, then put together. With one computer the list is that computer's, in its own order, as it always was;
  * with more, pinned bots lead as tiles and the rest follow, each set in the order the bots were made, whichever
  * computer they are on, then the groups, newest activity first.
  */
-import { buildRoster, type RosterRow } from '@appubot/chat-core';
+import { buildRoster, type RosterRow } from './roster';
 import type { Bot, Group, Thread } from '@appubot/protocol';
 
 /** one computer's lists: `here` it is on screen (the store's), `live` they follow it as it changes */

@@ -74,3 +74,4 @@ export * from './model';
 export * from './dither';
 export * from './chatBackground';
 export * from './whatsNewHeader';
+export * from './allBots';
