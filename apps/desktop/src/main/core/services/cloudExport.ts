@@ -3,7 +3,8 @@
  * (threads, bots, routines, settings, the chats' files), made here and handed to the owner over the end-to-end channel
  * as an ordinary file (`/files/:id?download=1`), so neither AppuBot's backend nor Agent37's files API ever carries it.
  * Secrets stay out: the agents' keys, the Vault, the bots' key files, Composio's tokens, this computer's identity,
- * paired devices, and Telegram tokens (channels.json goes in with its tokens blanked). The zip is written as a stream
+ * paired devices, Slack, Discord and WhatsApp sign-ins, the bots' browsers, the MCP keys, and Telegram tokens
+ * (channels.json goes in with its tokens blanked). The zip is written as a stream
  * (deflate per file, data descriptors), so a 10 GB folder never sits in memory; the previous export is replaced.
  */
 import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, type Stats } from 'node:fs';
@@ -22,10 +23,17 @@ export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
   'agent-keys.json', 'vault.json', 'connect.json', 'apps.json', 'connectors.json', 'devices.json', 'grants-seen.json', 'sent-ids.json', 'model-endpoints.json',
   'cloud-state.json', 'cloud-wake.json', 'cloud.json', 'login-item.json', 'analytics-id', 'analytics-version', 'update-attempt.json',
   'version-policy.json', 'provider-choices.json', 'model-catalog.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
+  // Slack and Discord tokens, the MCP keys, password managers' links, the backups' password, this computer's account
+  // and its links to other computers
+  'messengers.json', 'api.json', 'mcp-access.json', 'password-managers.json', 'backup.json', 'cloud-account.json', 'cloud-device.json',
+  'mac-link.json', 'desktop-control.json',
 ]);
 /** folders of the data folder left out: what AppuBot can download or make again, and what is secret */
 export const EXCLUDED_DATA_DIRS: ReadonlySet<string> = new Set([
   'vault-keys', 'logs', 'agents', 'agent-tmp', 'agent-homes', 'agent-probe', 'character-studio', 'profiles', 'voice-models', 'npm', 'uv', 'electron',
+  // WhatsApp's linked-device sign-in, the bots' browsers (their cookies and saved logins, and the downloaded Chromium),
+  // a team's members' own homes with their agents' logins, agents' login links, the live call's scratch and the backups
+  'whatsapp', 'browsers', 'members', 'login-links', 'live-call', 'backups', 'before-restore', 'restore-staging',
 ]);
 /** folders inside the bots' folder that are made again by tools, never the user's work: left out (they can run to thousands of files) */
 export const EXCLUDED_BOT_DIRS: ReadonlySet<string> = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', '.cache', '.pnpm-store']);
@@ -104,7 +112,7 @@ export class CloudExportService {
         'AppuBot/        your bots: their folders, files, memory (MEMORY.md), skills and inboxes',
         'appubot-data/   AppuBot’s own records: bots, threads (chats), routines, settings, the chats’ files',
         '',
-        'Left out on purpose: your agents’ keys and logins, the Vault, your apps sign-in, Telegram tokens, paired devices and this computer’s own keys.',
+        'Left out on purpose: your agents’ keys and logins, the Vault, your apps sign-in, Telegram, Slack and Discord tokens, WhatsApp’s sign-in, your bots’ browsers with their logins, your MCP keys, paired devices and this computer’s own keys.',
         ...(skipped.length ? ['', 'Too large for this zip:', ...skipped.map((s) => `  ${s}`)] : []),
         '',
       ].join('\n');

@@ -80,6 +80,8 @@ describe('what a backup carries', () => {
   it('leaves Chromium, secrets and its own files out of the data folder', () => {
     for (const name of ['GPUCache', 'Local Storage', 'Cookies', 'blob_storage', 'agent-keys.json', 'apps.json', 'devices.json', 'backup.json', 'x.tmp']) expect(carriedTop(name, false), name).toBe(false);
     for (const name of ['backups', 'before-restore', 'restore-staging', 'logs', 'agents']) expect(carriedTop(name, true), name).toBe(false);
+    for (const name of ['messengers.json', 'api.json', 'mcp-access.json', 'password-managers.json', 'cloud-account.json', 'cloud-device.json', 'mac-link.json', 'desktop-control.json']) expect(carriedTop(name, false), name).toBe(false);
+    for (const name of ['whatsapp', 'browsers', 'members', 'login-links', 'live-call']) expect(carriedTop(name, true), name).toBe(false);
     for (const name of ['bots.json', 'settings.json', 'vault.json', 'routines.json', 'channels.json']) expect(carriedTop(name, false), name).toBe(true);
     for (const name of ['threads', 'files']) expect(carriedTop(name, true), name).toBe(true);
   });
@@ -213,6 +215,27 @@ describe('backups on a computer', () => {
     expect(readFileSync(join(root, 'data', 'before-restore', 'bots', bot.slug, 'MEMORY.md'), 'utf8')).toBe('after backup');
     expect(again.services.backup.list()).toHaveLength(1);
     expect(existsSync(join(root, 'data', 'restore-staging'))).toBe(false);
+  }, 30_000);
+
+  it('carries no sign-ins: a restore leaves this computer\'s WhatsApp, browsers and members\' logins as they are', async () => {
+    const root = newRoot();
+    const core = await started(root, vi.fn());
+    const s = core.services.backup;
+    const signIns = ['whatsapp/wa_1/creds.json', 'browsers/profiles/bot_1/Default/Cookies', 'members/user_1/home/.claude.json', 'login-links/link.txt'];
+    for (const f of signIns) {
+      mkdirSync(join(root, 'data', f, '..'), { recursive: true });
+      writeFileSync(join(root, 'data', f), 'at backup');
+    }
+    s.configure({ password: 'a long password' });
+    const { backups: [b] } = await s.run();
+    for (const f of signIns) writeFileSync(join(root, 'data', f), 'this computer\'s own');
+    expect(await s.restore({ id: b!.id, password: 'a long password' })).toEqual({ restarting: true });
+    await new Promise((r) => setTimeout(r, 400));
+    await core.stop();
+    cores.splice(cores.indexOf(core), 1);
+    await started(root);
+    for (const f of signIns) expect(readFileSync(join(root, 'data', f), 'utf8'), f).toBe('this computer\'s own');
+    for (const f of signIns) expect(existsSync(join(root, 'data', 'before-restore', f)), f).toBe(false);
   }, 30_000);
 
   it('moves to another computer with other folders, the Vault sealed again there', async () => {

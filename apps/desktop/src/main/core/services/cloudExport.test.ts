@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -14,6 +14,20 @@ import { crc32, redactChannels, redactEnv } from './cloudExport';
 
 let core: Core;
 let root: string;
+/** files holding sign-ins that never go in an export or a backup, each with a secret of its own */
+const SIGN_IN_FILES: ReadonlyArray<readonly [string, string]> = [
+  ['messengers.json', '[{"id":"sl_1","kind":"slack","tokens":{"bot":"xoxb-secret-slack"}}]'],
+  ['whatsapp/wa_1/creds.json', '{"noiseKey":"secret-whatsapp-session"}'],
+  ['browsers/profiles/bot_1/Default/Cookies', 'secret-browser-cookie'],
+  ['browsers/chromium/chrome', 'secret-chromium-download'],
+  ['api.json', '{"keys":[{"key":"secret-mcp-api-key"}]}'],
+  ['mcp-access.json', '{"key":"secret-mcp-access"}'],
+  ['password-managers.json', '{"onepassword":"secret-password-manager"}'],
+  ['backup.json', '{"password":"secret-backup-password"}'],
+  ['cloud-account.json', '{"token":"secret-cloud-account"}'],
+  ['members/user_1/home/.claude.json', '{"oauth":"secret-member-login"}'],
+  ['login-links/link.txt', 'https://example.test/secret-login-link'],
+];
 const hasUnzip = (() => { try { execFileSync('unzip', ['-v'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 
 beforeAll(async () => {
@@ -47,6 +61,10 @@ beforeAll(async () => {
   writeFileSync(join(dataDir, 'providers.json'), JSON.stringify({ custom: [{ id: 'x', env: { API_KEY: 'k' } }] }));
   mkdirSync(join(dataDir, 'logs'), { recursive: true });
   writeFileSync(join(dataDir, 'logs', 'appubot-2026-11-03.log'), 'log');
+  for (const [file, content] of SIGN_IN_FILES) {
+    mkdirSync(dirname(join(dataDir, file)), { recursive: true });
+    writeFileSync(join(dataDir, file), content);
+  }
   core.services.files.upload(new TextEncoder().encode('an upload'), 'note.txt', 'text/plain');
   core.ctx.store.flush();
 });
@@ -83,6 +101,8 @@ describe('the cloud export', () => {
       for (const secret of ['agent-keys.json', 'vault.json', 'vault-keys/bot.env', 'apps.json', 'connectors.json', 'devices.json', 'connect.json', 'logs/appubot-2026-11-03.log', 'cloud-state.json']) {
         expect(names).not.toContain(`appubot-data/${secret}`);
       }
+      for (const [file] of SIGN_IN_FILES) expect(names, file).not.toContain(`appubot-data/${file}`);
+      for (const n of names) for (const [, content] of SIGN_IN_FILES) expect(execFileSync('unzip', ['-p', rec.storedPath, n]).includes(content), n).toBe(false);
       expect(names.some((n) => n.includes('appubot-export-'))).toBe(false);
       const channels = execFileSync('unzip', ['-p', rec.storedPath, 'appubot-data/channels.json'], { encoding: 'utf8' });
       expect(channels).not.toContain('123:abc');

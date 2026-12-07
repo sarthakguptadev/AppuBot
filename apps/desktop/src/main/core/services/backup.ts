@@ -4,8 +4,9 @@
  * (`backupFile.ts`), made on Back up now and on a schedule, kept in a folder (the newest `keep`), and put back.
  *
  * What stays out is what belongs to the computer and not to the person's work: the agents' keys and logins, the apps'
- * sign-in, this computer's identity and pairings, its caches and downloads (the same list as an AppuBot computer's
- * export, `cloudExport.ts`). The Vault goes in with its secrets opened from the keychain, inside the sealed file only,
+ * sign-in, the Slack, Discord and WhatsApp sign-ins, the bots' browsers, the MCP keys, this computer's identity and
+ * pairings, its caches and downloads (the same list as an AppuBot computer's export, `cloudExport.ts`); a restore leaves
+ * this computer's own in place. The Vault goes in with its secrets opened from the keychain, inside the sealed file only,
  * and is sealed with the keychain of whichever computer takes it back (`VaultService` seals secrets kept as typed on
  * its first read). The password lives in `backup.json` sealed the same way, so the schedule can run alone.
  *
