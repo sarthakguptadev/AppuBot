@@ -1,8 +1,8 @@
 /**
- * What the menu under the computer's name (the sidebar's top strip, ComputerName.tsx) offers for the computer on
- * screen, each row only where it applies and has somewhere to go today: Rename for a team's computer the person
+ * What the menu on a computer in the sidebar's filter (a right-click, ComputerFilter.tsx) offers for that
+ * computer, each row only where it applies and has somewhere to go today: Rename for a team's computer the person
  * manages (the team's own rename), Plan for a cloud computer with its plan's name beside it (its card in Billing).
- * Devices and Settings are every computer's: Settings shows the pages of the computer on screen. Where the account
+ * Devices and Settings are every computer's: Settings shows the pages of the computer on screen (the filter puts it there first). Where the account
  * lists more computers of the person's own, their cloud computers get Rename too (the computer's own name) and, while
  * one more may be added, Add a computer. One of the person's own servers: Rename, Devices and Settings (Settings ›
  * Account, where its version and Remove are), with no plan of its own.

@@ -206,6 +206,7 @@ export default {
   'sidebar.newBot': 'নতুন বট',
   'sidebar.clearSearch': 'খোঁজা মুছুন',
   'sidebar.bots': 'বট',
+  'sidebar.allComputers': 'সব',
   'sidebar.pinned': 'পিন করা বট',
   'sidebar.noMatch': 'কোনো বট মেলেনি',
   'sidebar.noBots': 'এখনো কোনো বট নেই',

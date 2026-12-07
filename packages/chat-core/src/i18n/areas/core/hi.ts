@@ -206,6 +206,7 @@ export default {
   'sidebar.newBot': 'नया बॉट',
   'sidebar.clearSearch': 'खोज साफ़ करें',
   'sidebar.bots': 'बॉट',
+  'sidebar.allComputers': 'सभी',
   'sidebar.pinned': 'पिन किए बॉट',
   'sidebar.noMatch': 'कोई बॉट मेल नहीं खाता',
   'sidebar.noBots': 'अभी कोई बॉट नहीं',

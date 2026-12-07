@@ -23,6 +23,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         description: 'Every bot now has one main chat that stays: click the bot anywhere and you are in it. Ask for something quick and it answers there. Ask for something big, like comparing three laptops, and it starts a thread for each part, follows them, answers their questions and brings you the result in the main chat. The sidebar and the Threads tab list only those threads: the ones still going on top, finished ones under Show more. Open any thread to talk to it directly. Your earlier chats are kept as threads under Show more, and the bot still remembers everything it knew.',
       },
       {
+        id: 'all-bots',
+        icon: 'computer',
+        title: 'Every bot in one list',
+        summary: 'Bots from all your computers show together, each with its computer\'s icon. Filter by computer at the top.',
+        description: 'The sidebar lists the bots from all your computers together: this Mac, your cloud computers, your servers and your teams\'. A small icon on each bot shows which computer it is on, and clicking it opens it there. Bots on a computer that is asleep or offline are dimmed. The icons at the top of the sidebar filter the list to one computer, and the + next to them adds a computer. The column on the left now holds tabs, starting with Bots.',
+      },
+      {
         id: 'side-threads',
         icon: 'chat',
         title: 'Threads work at the same time',
@@ -45,9 +52,9 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'computer-rail',
         icon: 'computer',
-        title: 'Your computers on the left',
-        summary: 'A column on the left shows every computer you can use. Click one to switch to it.',
-        description: 'A narrow column at the window\'s left edge shows AppuBot\'s icon and every computer you can use: this Mac, your cloud computer and your teams\'. Click one to switch to it, also with Settings open, which then shows that computer\'s settings. Your account moved there too, and Connect apps is a full-width button under your bots.',
+        title: 'Your account on the left',
+        summary: 'A column on the left holds AppuBot\'s icon and your account. Connect apps sits under your bots.',
+        description: 'A narrow column at the window\'s left edge holds AppuBot\'s icon and your account, with Settings in its menu. Connect apps is a full-width button under your bots.',
       },
       {
         id: 'settings-global',

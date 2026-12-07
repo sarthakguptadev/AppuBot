@@ -206,6 +206,7 @@ export default {
   'sidebar.newBot': 'Nieuwe bot',
   'sidebar.clearSearch': 'Zoekopdracht wissen',
   'sidebar.bots': 'Bots',
+  'sidebar.allComputers': 'Alle',
   'sidebar.pinned': 'Vastgezette bots',
   'sidebar.noMatch': 'Geen bots gevonden',
   'sidebar.noBots': 'Nog geen bots',

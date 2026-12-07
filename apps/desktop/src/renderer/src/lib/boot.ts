@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { applyEvent } from './events';
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
+import { macAway } from '../features/cloud/rosters';
 import type { EventPayload } from '@appubot/protocol';
 import { getState, isSideView, pushToast, setState } from './store';
 import { LOCAL_SEND_WAIT_MS, MAC_KEY, failWaiting, pumpOutbox, setMacOutboxLink } from './outbox';
@@ -29,6 +30,8 @@ export function useGatewayBoot(): { error?: string } {
           client.onAny((event, payload) => {
             if (activeComputer() !== 'local') {
               if ((event as string) === 'notification') awayNotice(payload as EventPayload<'notification'>);
+              // its bots stay in the sidebar's one list, kept up to date (features/cloud/rosters.ts)
+              macAway(event, payload);
               return;
             }
             applyEvent(event, payload);

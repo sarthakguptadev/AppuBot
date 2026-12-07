@@ -206,6 +206,7 @@ export default {
   'sidebar.newBot': 'Neuer Bot',
   'sidebar.clearSearch': 'Suche löschen',
   'sidebar.bots': 'Bots',
+  'sidebar.allComputers': 'Alle',
   'sidebar.pinned': 'Angeheftete Bots',
   'sidebar.noMatch': 'Kein Bot passt',
   'sidebar.noBots': 'Noch keine Bots',

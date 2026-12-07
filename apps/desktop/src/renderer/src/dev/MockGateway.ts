@@ -39,7 +39,7 @@ import { mockPageUrl } from './mockDocuments';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
-import { mockCloudState, mockCredit, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
+import { mockCloudState, mockCredit, mockHostOf, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer, useCloudLink } from '../features/cloud/cloudClient';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -113,11 +113,21 @@ export class MockGateway implements GatewayLike {
     const claude = this.db.providers.find((p) => p.id === 'claude-code');
     if (claude) this.db.providers = [{ ...claude, id: APPUBOT_AI_PROVIDER_ID, name: APPUBOT_AI_NAME, description: 'Claude on your plan’s launch bonus, for a limited time.', auth: { state: 'logged_in', account: 'Claude launch bonus', checkedAt: Date.now() }, canLogOut: false, latestVersion: undefined, updateAvailable: undefined, update: undefined, profile: { of: 'claude-code', name: APPUBOT_AI_NAME, home: '/home/node/.appubot/profiles/claude-code/appubot-ai', source: 'credit' } }, ...this.db.providers];
     this.db.settings = { ...this.db.settings, defaultProviderId: APPUBOT_AI_PROVIDER_ID, defaultModelId: credit.defaultModel };
+    // each cloud computer its own two bots: the person's first Scout and Atlas, the others by their host name
+    const sets: [string, string, string][][] = [
+      [['Scout', '#3B82F6', 'Always on: watches the inbox and answers on Telegram'], ['Atlas', '#10B981', 'Runs the nightly reports']],
+      [['Penny', '#F59E0B', 'Keeps the books and chases invoices'], ['Pixel', '#EC4899', 'Designs the launch graphics']],
+      [['Forge', '#8B5CF6', 'Builds and deploys the site'], ['Echo', '#06B6D4', 'Answers support email']],
+      [['Nova', '#EF4444', 'Researches leads every morning'], ['Sage', '#84CC16', 'Writes the weekly newsletter']],
+    ];
+    const q = new URLSearchParams(location.search);
+    const at = !q.has('copies') || hostName === mockHostOf({}) || hostName === 'AppuBot computer' ? 0 : hostName === mockHostOf({ team: 'team' }) ? 1 : /^[a-z0-9-]+$/.test(hostName) ? 2 : 3;
+    const set = sets[at]!;
     const names: Record<string, { name: string; color: string; job: string }> = {
-      [IDS.appu]: { name: 'Scout', color: '#3B82F6', job: 'Always on: watches the inbox and answers on Telegram' },
-      [IDS.ledger]: { name: 'Atlas', color: '#10B981', job: 'Runs the nightly reports' },
+      [IDS.appu]: { name: set[0]![0], color: set[0]![1], job: set[0]![2] },
+      [IDS.ledger]: { name: set[1]![0], color: set[1]![1], job: set[1]![2] },
     };
-    this.db.bots = this.db.bots.filter((b) => names[b.id]).map((b) => ({ ...b, ...names[b.id]!, computerUse: true, pinned: false, workspace: `/home/node/AppuBot/${names[b.id]!.name.toLowerCase()}`, providerId: APPUBOT_AI_PROVIDER_ID, modelId: credit.defaultModel }));
+    this.db.bots = this.db.bots.filter((b) => names[b.id]).map((b) => ({ ...b, ...names[b.id]!, createdAt: b.createdAt + at * 2_700_000, computerUse: true, pinned: false, workspace: `/home/node/AppuBot/${names[b.id]!.name.toLowerCase()}`, providerId: APPUBOT_AI_PROVIDER_ID, modelId: credit.defaultModel }));
     for (const t of this.db.threads) if (names[t.botId]) { t.providerId = APPUBOT_AI_PROVIDER_ID; t.modelId = credit.defaultModel; }
     this.db.devices = [];
     this.db.pendingPermissions = [];

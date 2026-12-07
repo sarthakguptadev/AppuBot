@@ -22,7 +22,7 @@ import { createVoiceHandlers } from './mockVoice';
 import { createBrowserHandlers } from './mockBrowser';
 import { createLiveCallHandlers } from './mockLiveCall';
 import { createCharacterHandlers } from './mockCharacters';
-import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
+import { createCloudHandlers, createDeviceLoginHandlers, mockHostOf } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { mockCatalogs } from './mockCatalog';
@@ -174,9 +174,19 @@ export function createHandlers(g: MockGateway): Handlers {
 
   return {
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
-    'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
+    // `&copies=1`: every cloud computer starts with a copy, as one opened here before has (the sidebar lists its bots)
+    'cloudAccount.cacheGet': async (p) => {
+      const key = p.computer ?? p.team ?? '';
+      const had = mockCloudCopies.get(key);
+      if (had || !new URLSearchParams(location.search).has('copies')) return had ?? null;
+      const { MockGateway } = await import('./MockGateway');
+      const db = new MockGateway({ cloud: true, hostName: mockHostOf(p) }).db;
+      const savedAt = Date.now() - 3_600_000;
+      return { data: JSON.stringify({ v: 1, savedAt, lists: { bots: db.bots, threads: db.threads, groups: [] }, place: {}, outbox: [] }), savedAt };
+    },
     'cloudAccount.cacheSet': (p) => {
-      if (p.data) mockCloudCopies.set(p.team ?? '', { data: p.data, savedAt: Date.now() }); else mockCloudCopies.delete(p.team ?? '');
+      const key = p.computer ?? p.team ?? '';
+      if (p.data) mockCloudCopies.set(key, { data: p.data, savedAt: Date.now() }); else mockCloudCopies.delete(key);
       return OK;
     },
     // the mock has no gateway to frame a kept page from: its cloud pages show their "can't be shown" line

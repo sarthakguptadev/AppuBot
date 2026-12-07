@@ -1,9 +1,9 @@
-import { useT } from '../../lib/i18n';
-import { useEffect, useMemo, useState } from 'react';
-import { type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
+import { t, useT } from '../../lib/i18n';
+import { useEffect, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { type Bot, type CloudAccountView, type Group, type Thread } from '@appubot/protocol';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, groupTileLayout, rosterPreview } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence } from '../ui';
+import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
@@ -15,10 +15,18 @@ import gmailLogo from '../../assets/app-logos/gmail.svg';
 import slackLogo from '../../assets/app-logos/slack.svg';
 import notionLogo from '../../assets/app-logos/notion.svg';
 import githubLogo from '../../assets/app-logos/github.svg';
-import { useCloudLink } from '../../features/cloud/cloudClient';
 import { ResizeHandle } from './ResizeHandle';
-import { ComputerName } from './ComputerName';
-import { useComputers } from '../../features/cloud/ComputerMenu';
+import { ComputerFilter } from './ComputerFilter';
+import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
+import type { ComputerEntry } from '../../features/cloud/computers';
+import { useRosters } from '../../features/cloud/rosters';
+import { loadRosters, useCloudLink } from '../../features/cloud/cloudClient';
+import { newBotOn, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
+import { openOnComputer } from '../../features/cloud/openOn';
+import { useCloud } from '../../features/cloud/cloudAccount';
+import { cloudPhase, phaseWords, viewOfSlot } from '../../features/cloud/cloudView';
+import { allBots, type ComputerLists } from './allBots';
+import { useRailTab } from './railTabs';
 import { BotThreads, StatusMark, sidebarRows } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
@@ -62,6 +70,53 @@ function RowWash() {
 }
 
 /**
+ * Where a row's bot or group lives, once the person has two computers or more: `c` its computer (its icon on the
+ * picture's corner); `away` it isn't the computer on screen, so a click puts that one on screen first and opens it
+ * there, and the row has no threads to show and no menu; `out` why that computer can't answer now (asleep, offline,
+ * on hold): the row is dimmed and says so in its tooltip.
+ */
+interface Where { c: ComputerEntry; away: boolean; out: string | null }
+
+/** a dimmed row: the computer it is on can't answer now */
+const OUT = 'opacity-55';
+
+/**
+ * The computer a bot is on, on its picture's bottom-left corner (the chief's star and the presence dot hold the right):
+ * the computer's own icon (this Mac's laptop, a cloud, a server) on a small round chip, ringed in the sidebar's colour
+ * like the presence dot. Its name is in the tooltip.
+ */
+function DeviceBadge({ where, size }: { where: Where; size: number }) {
+  const chip = size >= PINNED_AVATAR ? 20 : 16;
+  const badge = (
+    <span
+      data-device={where.c.key}
+      className="absolute -start-[3px] -bottom-[3px] grid place-items-center rounded-full bg-surface-2 text-fg-2 ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]"
+      style={{ width: chip, height: chip }}
+    >
+      <ComputerIcon c={{ ...where.c, pending: false }} size={chip - 6} />
+    </span>
+  );
+  return where.out ? badge : <Tooltip label={where.c.name} always>{badge}</Tooltip>;
+}
+
+/** A row's picture with the computer it is on, where that is shown. */
+function WithBadge({ where, size, children }: { where?: Where; size: number; children: ReactNode }) {
+  if (!where) return <>{children}</>;
+  return <span className="relative flex shrink-0">{children}<DeviceBadge where={where} size={size} /></span>;
+}
+
+/** A dimmed row's tooltip: its computer, and why it can't answer. */
+function OutTip({ where, children }: { where?: Where; children: ReactElement<{ onMouseEnter?: (e: MouseEvent) => void }> }) {
+  if (!where?.out) return children;
+  return <Tooltip label={`${where.c.name} · ${where.out}`} side="right" always>{children}</Tooltip>;
+}
+
+/** Opens a bot on another computer: that one goes on screen first (a sleeping cloud computer wakes), then its chat. */
+function openAway(where: Where, bot: Bot, main: Thread | undefined): void {
+  void openOnComputer(where.c.key, { botId: bot.id, ...(main ?? bot.mainThreadId ? { threadId: main?.id ?? bot.mainThreadId } : {}) });
+}
+
+/**
  * A group's picture. In the sidebar its members sit on the corners of a shape that slowly turns, each bot upright
  * (Reduce motion holds it still); an empty group shows the people icon. The room's header (`bare`, a breadcrumb's
  * size, too small for a shape) lays every member in a row, each next one over the one before.
@@ -99,20 +154,25 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
 }
 
 /** A group of bots in the roster: its members on a turning shape, its name, the room's last line, who is working. */
-function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
+function GroupRow({ group, selected, members: theirs, where }: { group: Group; selected: boolean; members?: Bot[]; where?: Where }) {
   const t = useT();
-  const bots = useStore((s) => s.bots);
+  const here = useStore((s) => s.bots);
+  const bots = theirs ?? here;
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
-  const working = group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
+  // another computer's group (a saved copy): who was working then may long be done
+  const working = where?.away ? [] : group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
+  const open = () => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id));
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
       className={cn('group/row squircle relative flex w-full items-center rounded-row', !selected && ROW_HOVER)}
     >
       {selected ? <RowWash /> : null}
-      <button type="button" aria-current={selected || undefined} onClick={() => ui.selectGroup(group.id)} className={ROW_BUTTON}>
+      <OutTip where={where}>
+      <button type="button" aria-current={selected || undefined} onClick={open} className={cn(ROW_BUTTON, where?.out && OUT)}>
         <span className="relative grid size-9 shrink-0 place-items-center">
           <GroupTile members={members} />
+          {where ? <DeviceBadge where={where} size={AVATAR} /> : null}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
@@ -123,7 +183,8 @@ function GroupRow({ group, selected }: { group: Group; selected: boolean }) {
           </span>
         </span>
       </button>
-      <GroupRowMenu group={group} />
+      </OutTip>
+      {where?.away ? null : <GroupRowMenu group={group} />}
     </div>
   );
 }
@@ -152,24 +213,30 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
  * A pinned group at the top of the roster, beside the pinned bots: its members' tile large, its name under it; the
  * open one filled like a selected row. Right-click for its actions (Unpin…).
  */
-function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) {
-  const bots = useStore((s) => s.bots);
+function GroupPinTile({ group, selected, members: theirs, where }: { group: Group; selected: boolean; members?: Bot[]; where?: Where }) {
+  const here = useStore((s) => s.bots);
+  const bots = theirs ?? here;
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
   return (
     <div
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
       className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
+      <OutTip where={where}>
       <button
         type="button"
         aria-current={selected || undefined}
-        onClick={() => ui.selectGroup(group.id)}
-        className={TILE_BUTTON}
+        onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id))}
+        className={cn(TILE_BUTTON, where?.out && OUT)}
       >
-        <span className="grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}><GroupTile members={members} size={PINNED_AVATAR} /></span>
+        <span className="relative grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}>
+          <GroupTile members={members} size={PINNED_AVATAR} />
+          {where ? <DeviceBadge where={where} size={PINNED_AVATAR} /> : null}
+        </span>
         <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
       </button>
-      <GroupRowMenu group={group} className="top-1.5 end-1.5" />
+      </OutTip>
+      {where?.away ? null : <GroupRowMenu group={group} className="top-1.5 end-1.5" />}
     </div>
   );
 }
@@ -180,8 +247,9 @@ function GroupPinTile({ group, selected }: { group: Group; selected: boolean }) 
  * hides its threads under it. While they show, the open thread's row carries the wash instead of the bot's and each
  * thread its own status; closed, the end of its name line shows the strongest of them (waiting on you, working, unread).
  */
-function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle, onOpen }: {
+function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle, onOpen, where }: {
   bot: Bot; latest: Thread | undefined; main: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
+  where?: Where;
   /** its threads are listed under it (undefined: it has none to list, so no chevron) */
   expanded: boolean | undefined; onToggle: () => void;
   /** the row is about to open `threadId` (its list stays as it is) */
@@ -200,17 +268,21 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
       )}
     >
       {selected && (!expanded || mainOnScreen) ? <RowWash /> : null}
+      <OutTip where={where}>
       <button
         type="button"
         aria-current={selected || undefined}
         onClick={() => {
+          if (where?.away) { openAway(where, bot, main); return; }
           onOpen(main?.id ?? threadFor(getState(), bot.id));
           if (main) void openThread(main.id);
           else openBot(bot.id);
         }}
-        className={ROW_BUTTON}
+        className={cn(ROW_BUTTON, where?.out && OUT)}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+        <WithBadge where={where} size={AVATAR}>
+          <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+        </WithBadge>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 items-center gap-px">
@@ -225,12 +297,13 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
           </span>
         </span>
       </button>
+      </OutTip>
       {expanded === undefined ? null : (
         <button type="button" aria-label={t('nav.botThreads', { name: bot.name })} aria-expanded={expanded} onClick={onToggle} className={CHEVRON}>
           <Icon icon={ChevronDown} size={14} className={cn('transition-transform duration-200 motion-reduce:transition-none', !expanded && '-rotate-90 rtl:rotate-90')} />
         </button>
       )}
-      <BotRowMenu bot={bot} />
+      {where?.away ? null : <BotRowMenu bot={bot} />}
     </div>
   );
 }
@@ -268,7 +341,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
  * like a selected row. A reply you haven't seen puts a blue dot where the presence dot sits, at the avatar's
  * bottom-right, while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
-function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
+function BotTile({ bot, main, selected, unread, presence, where }: { bot: Bot; main?: Thread; selected: boolean; unread: boolean; presence: BotPresence; where?: Where }) {
   const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
@@ -276,23 +349,26 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
       className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
+      <OutTip where={where}>
       <button
         type="button"
         aria-current={selected || undefined}
-        onClick={() => openBot(bot.id)}
-        className={TILE_BUTTON}
+        onClick={() => (where?.away ? openAway(where, bot, main) : openBot(bot.id))}
+        className={cn(TILE_BUTTON, where?.out && OUT)}
       >
         <span className="relative">
           <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
+          {where ? <DeviceBadge where={where} size={PINNED_AVATAR} /> : null}
         </span>
         <span className="flex max-w-full min-w-0 items-center">
           <span className={TILE_NAME}>{bot.name}</span>
         </span>
       </button>
-      <BotRowMenu bot={bot} className="top-1.5 end-1.5" />
+      </OutTip>
+      {where?.away ? null : <BotRowMenu bot={bot} className="top-1.5 end-1.5" />}
     </div>
   );
 }
@@ -304,6 +380,52 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
  */
 export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+
+/**
+ * Why a computer off screen can't answer now, for its rows' tooltip (they're dimmed): a cloud computer asleep, stopped
+ * or held (its phase's word, as Settings says it), a server offline or paused. Null: it can (a click opens the bot).
+ */
+function outOfReach(c: ComputerEntry, view: CloudAccountView | null | undefined): string | null {
+  if (c.kind === 'local') return null;
+  if (c.server) return c.server === 'offline' ? t('shared.server.offline') : c.server === 'paused' ? t('shared.server.paused') : null;
+  const phase = cloudPhase(c.team ? viewOfSlot(view ?? null, c.team) : view);
+  if (phase === 'running' || phase === 'waking' || phase === 'past-due' || phase === 'ending' || phase === 'unknown') return null;
+  return phaseWords(phase, c.team ? viewOfSlot(view ?? null, c.team) : view).label;
+}
+
+/**
+ * + : a new bot on the computer the filter picks (put on screen first, as picking it did); with every computer shown
+ * and two or more of them, a menu of the computers asks which; with one, that one.
+ */
+function NewBotButton() {
+  const t = useT();
+  const { computers } = useComputers();
+  const filter = shownFilter(useComputerFilter((s) => s.key), computers);
+  const open = computers.filter((c) => !c.pending);
+  const one = filter ? computers.find((c) => c.key === filter) : open.length > 1 ? null : open[0];
+  const button = (p?: { onClick: () => void; 'aria-expanded'?: boolean; 'aria-haspopup'?: 'menu' }) => (
+    <Tooltip label={t('sidebar.newBot')}>
+      <button
+        {...p}
+        type="button"
+        aria-label={t('sidebar.newBot')}
+        onClick={p?.onClick ?? (() => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })))}
+        className={cn(STRIP_BUTTON, RAISED, p?.['aria-expanded'] && RAISED_ON)}
+      >
+        <Icon icon={Plus} size={16} />
+      </button>
+    </Tooltip>
+  );
+  if (one || !open.length) return button();
+  return (
+    <Menu
+      anchorClassName="flex shrink-0"
+      className="min-w-[200px]"
+      items={open.map((c): MenuItem => ({ label: c.name, leading: <span className="grid size-4 place-items-center text-fg-2"><ComputerIcon c={c} size={15} /></span>, onSelect: () => void newBotOn(c) }))}
+      trigger={(p) => button(p)}
+    />
+  );
+}
 
 /**
  * Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it.
@@ -360,6 +482,7 @@ export function Sidebar() {
   const unread = useStore((s) => s.unread);
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
+  const tab = useRailTab((s) => s.tab);
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   /** bots whose threads are listed under them: none when the app opens */
@@ -374,80 +497,97 @@ export function Sidebar() {
   /** bots with threads to list: the others get no chevron */
   const withThreads = useMemo(() => new Set(bots.filter((b) => sidebarRows(threads, b).length).map((b) => b.id)), [threads, bots]);
 
-  const rows = useMemo(
-    () => buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),
-    [bots, threads, unread, pending],
-  );
-  // pinned bots sit on top as tiles, in the order they were made
-  const pinned = bots.flatMap((b) => (b.pinned ? rows.filter((r) => r.bot.id === b.id) : []));
-  const listed = rows.filter((r) => !r.bot.pinned);
-  // groups of bots, newest activity first
+  // every computer's bots in one list (features/cloud/rosters.ts), or the one the filter picks
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
   const selectedGroupId = useStore((s) => (s.mainPage ? '' : s.selectedGroupId));
-  const sortedGroups = useMemo(() => (groupsSupported ? [...allGroups] : []).sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [allGroups, groupsSupported]);
-  // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
-  const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
-  const groups = useMemo(() => sortedGroups.filter((g) => !g.pinned), [sortedGroups]);
-  // the computer on screen is named at the strip's left once there are two or more to tell apart
-  const named = useComputers().computers.length > 1;
+  const { computers } = useComputers();
+  const view = useCloud((s) => s.view);
+  const lists = useRosters((s) => s.lists);
+  const filter = shownFilter(useComputerFilter((s) => s.key), computers);
+  const many = computers.length > 1;
+  const shape = computers.map((c) => `${c.key}${c.current ? '*' : ''}${c.pending ? '~' : ''}`).join(' ');
+  useEffect(() => { if (many) loadRosters(computers); }, [shape]);
+  const groupsHere = useMemo(() => (groupsSupported ? allGroups : []), [allGroups, groupsSupported]);
+  const parts = useMemo((): ComputerLists[] => {
+    const here: ComputerLists = { key: computers.find((c) => c.current)?.key ?? 'local', bots, threads, groups: groupsHere, here: true, live: true };
+    if (!many) return [here];
+    return computers.flatMap((c): ComputerLists[] => {
+      if (filter && c.key !== filter) return [];
+      if (c.current) return [here];
+      const r = lists[c.key];
+      return r ? [{ key: c.key, ...r, here: false }] : [];
+    });
+  }, [shape, many, filter, lists, bots, threads, groupsHere]);
+  const { pinned, listed, pinnedGroups, groups, count } = useMemo(
+    () => allBots(parts, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),
+    [parts, unread, pending],
+  );
+  // where each row's bot lives, once there are two computers or more
+  const wheres = useMemo(() => {
+    const out: Record<string, Where> = {};
+    if (!many) return out;
+    for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : outOfReach(c, view) };
+    return out;
+  }, [shape, many, view, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
 
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right two round buttons, 11px
-            apart: search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster has no field)
-            and +, which makes a bot (a group starts from a bot's menu). With two computers or more, the name of the one
-            on screen leads the strip (ComputerName): its words start on the roster's left edge, and on macOS further
-            in, its button 12px clear of the traffic lights (they end 8px into this strip). The computers and the
-            account are in the rail; Connect apps is at the foot. The room between drags the window. */}
-        <div className={cn('drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5', named ? (IS_MAC ? 'ps-5' : 'ps-1.5') : 'pl-6')}>
-          <ComputerName />
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; then the computers' filter (All, each
+            computer's icon, Add a computer; ComputerFilter), 12px clear of the traffic lights on macOS (they end 8px
+            into this strip); at its right two round buttons, 11px apart: search (it opens the ⌘K palette: bots,
+            groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group starts from a
+            bot's menu). Connect apps is at the foot. The room between drags the window. */}
+        <div className={cn('drag flex h-16 shrink-0 items-center gap-[11px] pe-2.5', IS_MAC ? 'ps-5' : 'ps-2')}>
+          <ComputerFilter />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
               <Icon icon={Search} size={15} />
             </button>
           </Tooltip>
           {/* + makes a bot, nothing else (the owner's call, 2026-11-18): a group starts from a bot's menu, Make a group */}
-          <Tooltip label={t('sidebar.newBot')}>
-            <button type="button" aria-label={t('sidebar.newBot')} onClick={() => ui.openModal({ kind: 'new-bot' })} className={cn(STRIP_BUTTON, RAISED)}>
-              <Icon icon={Plus} size={16} />
-            </button>
-          </Tooltip>
+          <NewBotButton />
         </div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
+        {tab === 'bots' ? (
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (
-                <li key={r.bot.id} className="min-w-0">
-                  <BotTile bot={r.bot} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} />
+                <li key={`${r.key}/${r.bot.id}`} className="min-w-0">
+                  <BotTile bot={r.bot} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} where={wheres[r.key]} />
                 </li>
               ))}
               {pinnedGroups.map((g) => (
-                <li key={g.id} className="min-w-0"><GroupPinTile group={g} selected={g.id === selectedGroupId} /></li>
+                <li key={`${g.key}/${g.group.id}`} className="min-w-0"><GroupPinTile group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>
               ))}
             </ul>
           ) : null}
           <ul className="flex flex-col gap-px">
-            {listed.map((r) => (
-              <li key={r.bot.id}>
-                <BotRow
-                  bot={r.bot} latest={r.latest} main={r.chat} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
-                  expanded={withThreads.has(r.bot.id) ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
-                  onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
-                />
-                <AnimatePresence initial={false}>{expanded.has(r.bot.id) && withThreads.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
-              </li>
-            ))}
-            {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
+            {listed.map((r) => {
+              const threadsHere = r.here && withThreads.has(r.bot.id);
+              return (
+                <li key={`${r.key}/${r.bot.id}`}>
+                  <BotRow
+                    bot={r.bot} latest={r.latest} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
+                    expanded={threadsHere ? expanded.has(r.bot.id) : undefined} onToggle={() => setOpen(r.bot.id, !expanded.has(r.bot.id))}
+                    onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
+                    where={wheres[r.key]}
+                  />
+                  <AnimatePresence initial={false}>{threadsHere && expanded.has(r.bot.id) ? <BotThreads key="threads" bot={r.bot} /> : null}</AnimatePresence>
+                </li>
+              );
+            })}
+            {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>)}
           </ul>
-          {!rows.length && !groups.length && !pinnedGroups.length ? (
+          {!count && !groups.length && !pinnedGroups.length ? (
             cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
               : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>
           ) : null}
         </nav>
+        ) : null}
 
         <WhatsNewCard />
         <CloudPromoCard />

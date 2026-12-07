@@ -232,6 +232,7 @@ export const en = {
   'sidebar.newBot': 'New bot',
   'sidebar.clearSearch': 'Clear search',
   'sidebar.bots': 'Bots',
+  'sidebar.allComputers': 'All',
   'sidebar.pinned': 'Pinned bots',
   'sidebar.noMatch': 'No bots match',
   'sidebar.noBots': 'No bots yet',

@@ -7,13 +7,13 @@
 import { CLOUD_READY_TIMEOUT_MS } from '@appubot/client';
 import { savedCloudComputer } from '@appubot/chat-core';
 import { gateway } from '../../lib/gateway';
-import { openThread } from '../../lib/actions';
+import { openBot, openThread } from '../../lib/actions';
 import { getState, ui } from '../../lib/store';
 import { openGroupChat } from '../groups/groups';
 import { screenComputerKey, switchComputer, useCloudLink } from './cloudClient';
 
-/** a bot's chat (`threadId`), or a group's room and the chat in it */
-export interface ChatTarget { threadId?: string; groupId?: string; groupChatId?: string }
+/** a bot's chat (`threadId`), a bot with no chat yet (`botId`), or a group's room and the chat in it */
+export interface ChatTarget { threadId?: string; botId?: string; groupId?: string; groupChatId?: string }
 
 /** how long a chat waits for its computer to answer after the switch (a cloud computer may be waking) */
 const HELLO_WAIT_MS = CLOUD_READY_TIMEOUT_MS + 10_000;
@@ -41,8 +41,9 @@ export async function openOnComputer(key: string, to: ChatTarget, opts: { helloW
     if (screenComputerKey() !== wanted) return;
     switched = true;
   }
-  if (!to.threadId && !to.groupId) return;
-  const listed = (): boolean => (to.groupId ? getState().groups.some((g) => g.id === to.groupId) : getState().threads.some((t) => t.id === to.threadId));
+  if (!to.threadId && !to.groupId && !to.botId) return;
+  const listed = (): boolean => (to.groupId ? getState().groups.some((g) => g.id === to.groupId)
+    : to.threadId ? getState().threads.some((t) => t.id === to.threadId) : getState().bots.some((b) => b.id === to.botId));
   // just switched and its copy doesn't list the chat: the computer's own list first (this Mac reconnects for one on
   // every switch back; a cloud computer's has landed once it is `ready`)
   if (switched && !listed() && !(cloud && useCloudLink.getState().ready)) {
@@ -52,4 +53,5 @@ export async function openOnComputer(key: string, to: ChatTarget, opts: { helloW
     ui.selectGroup(to.groupId);
     if (to.groupChatId) await openGroupChat(to.groupId, to.groupChatId);
   } else if (to.threadId) await openThread(to.threadId);
+  else if (to.botId) openBot(to.botId);
 }

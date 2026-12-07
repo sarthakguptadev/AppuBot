@@ -32,7 +32,8 @@ import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount'
 import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
-import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
+import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
+import { MAC, dropRosters, keepRoster, useRosters } from './rosters';
 import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
@@ -334,6 +335,7 @@ export function forgetCloud(): void {
   // signed out (or the computer deleted): nothing of the cloud computers stays in this window
   copies.clear();
   dropSendsFor(null);
+  dropRosters((k) => k !== MAC);
   if (!made) return;
   dropClient();
   useCloudLink.setState({ conn: 'idle', ready: false, error: undefined, team: undefined });
@@ -344,6 +346,7 @@ export function forgetTeamCloud(team: string): void {
   const key = cloudCacheKey(team);
   copies.delete(key);
   dropSendsFor(key);
+  dropRosters((k) => k === placeKey('cloud', team));
   if (made?.info.team !== team) return;
   forgetCloud();
   // only in the cloud: on to another cloud computer that can work, rather than this Mac
@@ -359,6 +362,8 @@ export function forgetTeamCloud(team: string): void {
 function swapPlace(from: string, to: string, copy?: RestoredComputer | null): void {
   const s = getState();
   places[from] = { selectedBotId: s.selectedBotId, threadPick: s.threadPick };
+  // the sidebar goes on listing its bots (rosters.ts)
+  keepRoster(from, s);
   if (from === 'local') localCopy = keepInMemory(s);
   else saveCopyNow();
   const back = places[to];
@@ -447,12 +452,30 @@ function pruneCopies(view: ReturnType<typeof useCloud.getState>['view']): void {
     servers: view.servers && view.computers ? ownServers(view).map((c) => c.id) : null,
   }, keys);
   for (const key of gone) { copies.delete(key); dropSendsFor(key); }
+  if (gone.length) dropRosters((k) => gone.some((g) => placeKey('cloud', teamOfCacheKey(g) ?? undefined) === k));
   // one more computer of the person's own that the account no longer lists (its plan ended and it was deleted): off the screen
   const extra = computerOfSlot(made?.info.team);
   if (extra && view.signedIn && view.readAt && !view.error && view.computers && !view.computers.some((c) => c.id === extra)) forgetTeamCloud(made!.info.team!);
   // a server the account no longer lists while servers are on (it was removed): off the screen
   const server = serverOfSlot(made?.info.team);
   if (server && view.signedIn && view.readAt && !view.error && view.servers && !ownServers(view).some((c) => c.id === server)) forgetTeamCloud(made!.info.team!);
+}
+
+/** the computers whose saved copy was read for the sidebar this run (rosters.ts) */
+const rostersRead = new Set<string>();
+
+/**
+ * The sidebar's list of each cloud computer or server that isn't on screen and has none yet: its saved copy, read on
+ * this Mac (never the backend or the computer, so nothing wakes). One with no copy lists nothing until it is opened.
+ */
+export function loadRosters(computers: readonly { key: string; kind: 'local' | 'cloud'; team?: string; current: boolean; pending: boolean }[]): void {
+  for (const c of computers) {
+    if (c.kind !== 'cloud' || c.current || c.pending || rostersRead.has(c.key) || useRosters.getState().lists[c.key]) continue;
+    rostersRead.add(c.key);
+    void readCopy(c.team).then((copy) => {
+      if (copy && !useRosters.getState().lists[c.key] && screenComputerKey() !== c.key) keepRoster(c.key, copy.state, false);
+    });
+  }
 }
 
 /** Keeps the on-screen cloud computer's copy saved as it changes, and drops lost computers' copies. Mount once. */

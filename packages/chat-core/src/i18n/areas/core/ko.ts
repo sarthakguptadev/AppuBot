@@ -206,6 +206,7 @@ export default {
   'sidebar.newBot': '새 봇',
   'sidebar.clearSearch': '검색 지우기',
   'sidebar.bots': '봇',
+  'sidebar.allComputers': '전체',
   'sidebar.pinned': '고정된 봇',
   'sidebar.noMatch': '일치하는 봇이 없습니다',
   'sidebar.noBots': '아직 봇이 없습니다',

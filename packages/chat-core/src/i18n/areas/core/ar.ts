@@ -206,6 +206,7 @@ export default {
   'sidebar.newBot': 'روبوت جديد',
   'sidebar.clearSearch': 'مسح البحث',
   'sidebar.bots': 'الروبوتات',
+  'sidebar.allComputers': 'الكل',
   'sidebar.pinned': 'الروبوتات المثبّتة',
   'sidebar.noMatch': 'لا توجد روبوتات مطابقة',
   'sidebar.noBots': 'لا توجد روبوتات بعد',

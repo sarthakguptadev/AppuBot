@@ -18,6 +18,9 @@ import { startVoice } from '../../features/voice/useVoiceConversation';
 import { currentVoiceRoute } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
+import { useComputers } from '../../features/cloud/ComputerMenu';
+import { useRosters } from '../../features/cloud/rosters';
+import { openOnComputer } from '../../features/cloud/openOn';
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
@@ -221,6 +224,11 @@ function Palette({ onClose }: { onClose: () => void }) {
   const groups = useStore((s) => (s.groupsSupported ? s.groups : null));
   const convo = useStore((s) => s.convo);
   const theme = useStore((s) => macSettingsOf(s)?.theme);
+  // the other computers' bots, as the sidebar lists them (features/cloud/rosters.ts): found here too, opened on their computer
+  const { computers } = useComputers();
+  const rosters = useRosters((s) => s.lists);
+  const away = computers.length > 1 ? computers.filter((c) => !c.current && rosters[c.key]).map((c) => ({ c, r: rosters[c.key]! })) : [];
+  const awayKey = away.map(({ c }) => c.key).join(' ');
   const [q, setQ] = useState('');
   // the sub-pages gone into, each with the query it left behind (back restores it)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
@@ -268,7 +276,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     }
 
     // ⌘1…⌘9 open the n-th bot (MainLayout): its row says so
-    const botRows: Row[] = buildRoster(bots, threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest }) => {
+    const botRows: Row[] = buildRoster(bots, threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest }): Row => {
       const last = preview(latest);
       const at = bots.findIndex((y) => y.id === x.id);
       return {
@@ -276,7 +284,14 @@ function Palette({ onClose }: { onClose: () => void }) {
         find: [keywords(x.job), keywords(last, 0.4)], run: () => openBot(x.id), verb: 'Open',
         ...(at >= 0 && at < 9 ? { hint: shortcut(String(at + 1)) } : {}),
       };
-    });
+    }).concat(away.flatMap(({ c, r }) => buildRoster(r.bots, r.threads, { unread: {}, waiting: new Set() }).map(({ bot: x, latest, chat }): Row => {
+      const last = preview(latest);
+      return {
+        key: `bot:${c.key}/${x.id}`, bot: x, label: x.name, sub: `${c.short} · ${last || x.job}`, time: last ? latest?.updatedAt : undefined,
+        find: [keywords(x.job), keywords(last, 0.4), keywords(c.name, 0.3)], verb: 'Open',
+        run: () => void openOnComputer(c.key, { botId: x.id, ...(chat ? { threadId: chat.id } : {}) }),
+      };
+    })));
     // rooms by name or a member's, newest activity first
     const groupRows: Row[] = [...(groups ?? [])]
       .sort((x, y) => (y.lastActiveAt ?? y.createdAt) - (x.lastActiveAt ?? x.createdAt))
@@ -374,7 +389,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
     return messageRows.length ? [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote, rosters, awayKey]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range

@@ -307,6 +307,12 @@ function ownHostName(): string {
   return computersDb() ? (ownRenamed ?? computerDisplayName({ person: mockPerson() })) : 'AppuBot computer';
 }
 
+/** The host name a cloud computer's mock gateway goes by, from what the window asks its saved copy by (`slotTarget`). */
+export function mockHostOf(p: { team?: string; computer?: string }): string {
+  if (p.computer) return computersDb()?.find((x) => x.id === p.computer)?.name ?? serversDb()?.find((x) => x.id === p.computer)?.hostName ?? p.computer;
+  return p.team ? (q().get('teamname') ?? 'Acme') : ownHostName();
+}
+
 /** One more computer of the person's own as the account lists it (`CloudAccountView.computers`). */
 export function mockComputerView(c: MockComputer): CloudWorkspaceView {
   const now = Date.now();
