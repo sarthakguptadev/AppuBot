@@ -46,6 +46,15 @@ describe('every computer\'s bots in one list', () => {
     expect(out.listed.map((r) => r.presence)).toEqual(['needs-you', null]);
   });
 
+  it('takes the approvals a list following another computer knows of, never a saved copy\'s', () => {
+    const out = allBots([
+      part('local', [bot('a', 1)], { threads: [thread('t1', 'a')], here: true, live: true }),
+      part('cloud', [bot('b', 2)], { threads: [thread('t9', 'b')], live: true, asks: [{ threadId: 't9' }] }),
+      part('cloud:c:x', [bot('c', 3)], { threads: [thread('t5', 'c')], asks: [{ threadId: 't5' }] }),
+    ], opts);
+    expect(out.listed.map((r) => r.presence)).toEqual([null, 'needs-you', null]);
+  });
+
   it('lists every computer\'s groups with their own members, newest activity first', () => {
     const out = allBots([
       part('local', [bot('a', 1)], { groups: [group('g1', ['a'], 5)], here: true, live: true }),

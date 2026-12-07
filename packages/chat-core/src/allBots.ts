@@ -15,6 +15,8 @@ export interface ComputerLists {
   groups: readonly Group[];
   here: boolean;
   live: boolean;
+  /** the approvals a list that follows its computer knows it waits on (the one on screen's come in `waiting`) */
+  asks?: readonly { threadId: string }[];
 }
 
 export interface BotListing extends RosterRow { key: string; here: boolean }
@@ -33,12 +35,13 @@ const byMade = (a: { bot: Bot }, b: { bot: Bot }): number => (a.bot.createdAt ??
 
 /**
  * Every computer's bots and groups as the sidebar lists them. `waiting` (threads with an approval asked) is the
- * computer on screen's; a list that doesn't follow its computer (a saved copy) shows no one working or waiting,
- * since that may long be over.
+ * computer on screen's, a list following another computer brings its own (`asks`); a list that doesn't follow its
+ * computer (a saved copy) shows no one working or waiting, since that may long be over.
  */
 export function allBots(parts: readonly ComputerLists[], opts: { unread: Readonly<Record<string, unknown>>; waiting: ReadonlySet<string> }): AllBots {
   const none = new Set<string>();
-  const rows: BotListing[] = parts.flatMap((p) => buildRoster(p.bots, p.threads, { unread: opts.unread, waiting: p.here ? opts.waiting : none })
+  const waitingOf = (p: ComputerLists): ReadonlySet<string> => (p.here ? opts.waiting : p.live && p.asks?.length ? new Set(p.asks.map((a) => a.threadId)) : none);
+  const rows: BotListing[] = parts.flatMap((p) => buildRoster(p.bots, p.threads, { unread: opts.unread, waiting: waitingOf(p) })
     .map((r) => ({ ...r, ...(p.live ? {} : { presence: null }), key: p.key, here: p.here })));
   const many = parts.length > 1;
   const order = (list: BotListing[]) => (many ? [...list].sort(byMade) : list);

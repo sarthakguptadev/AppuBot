@@ -20,7 +20,7 @@
  */
 import { create } from 'zustand';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl, relayFetch, relaySession, uploadStream, type BodySource, type ConnectionState, type RelaySession } from '@appubot/client';
-import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
+import { PRESENCE_EVERY_MS, WATCH_FEATURE, fromBase64Url, safeGatewayPath, setChannelCipher, webCryptoChannelCipher, type FileAttachment, type Snapshot } from '@appubot/protocol';
 import { CLIENT_FEATURES, GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
@@ -33,7 +33,7 @@ import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
 import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
-import { MAC, dropRosters, keepRoster, useRosters } from './rosters';
+import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
 import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
@@ -137,6 +137,8 @@ function dropBlobs(): void {
 export type ClientInfo = (CloudConnection | CloudServerConnection) & { team?: string };
 let made: { info: ClientInfo; client: GatewayLike; offs: (() => void)[]; fetch: typeof fetch | null } | null = null;
 let cipherSet = false;
+/** how long a watch connection waits for its hello (an awake computer answers in seconds) */
+const WATCH_CONNECT_TIMEOUT_MS = 20_000;
 /** the dev mock's stand-in for the cloud computer (VITE_APPUBOT_MOCK) */
 let factory: ((info: ClientInfo) => GatewayLike) | null = null;
 export function setCloudClientFactory(fn: ((info: ClientInfo) => GatewayLike) | null): void { factory = fn; }
@@ -162,9 +164,10 @@ export function blobPieces(blob: Blob): BodySource {
  * The cloud's GatewayLike: GatewayClient over the channel, with files and uploads through it too. A cloud computer's
  * channel runs straight to its public port (a sleeping one is woken by it, so its first answer may take minutes); a
  * server's runs through AppuBot Connect's relay to its room (`connect://<room>`), never asleep, so the ordinary
- * timeouts apply.
+ * timeouts apply. `watch`: a connection that only follows the computer's list (watchList.ts), which never waits for a
+ * computer to wake: the computer was awake when it was opened.
  */
-export function makeClient(info: ClientInfo): GatewayLike {
+export function makeClient(info: ClientInfo, o: { watch?: boolean } = {}): GatewayLike {
   if (!cipherSet) {
     // AES-GCM through WebCrypto (native speed); the renderer has no node:crypto
     const c = webCryptoChannelCipher();
@@ -177,10 +180,11 @@ export function makeClient(info: ClientInfo): GatewayLike {
   const log = (...args: unknown[]) => console.warn('[cloud]', ...args);
   let session: () => RelaySession;
   let client: GatewayClient;
+  const features = o.watch ? [...CLIENT_FEATURES, WATCH_FEATURE] : CLIENT_FEATURES;
   if ('room' in info) {
     const room = info.room;
     session = () => relaySession({ connectId: room, macKey });
-    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features: CLIENT_FEATURES, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
+    client = new GatewayClient({ baseUrl: `connect://${room}`, token: info.token, device, features, openSocket: (u) => session().openSocket(pathOfUrl(u)), log });
   } else {
     const url = cloudDirectUrl(info.publicUrl);
     session = () => directSession({ url, macKey, cloud: true });
@@ -188,9 +192,9 @@ export function makeClient(info: ClientInfo): GatewayLike {
       baseUrl: info.publicUrl,
       token: info.token,
       device,
-      features: CLIENT_FEATURES,
+      features,
       // a sleeping computer is woken by the connection itself: its first answer may take minutes
-      connectTimeoutMs: CLOUD_READY_TIMEOUT_MS + 10_000,
+      connectTimeoutMs: o.watch ? WATCH_CONNECT_TIMEOUT_MS : CLOUD_READY_TIMEOUT_MS + 10_000,
       callTimeoutMs: 60_000,
       openSocket: (u) => session().openSocket(pathOfUrl(u)),
       log,
@@ -245,9 +249,11 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
   }
   if (!info) throw new Error(t('cloud.view.notReady'));
   const client = factory ? factory(info) : makeClient(info);
+  const key = placeKey('cloud', team);
   const offs = [
     client.onAny((event, payload) => {
-      if (activeComputer() !== 'cloud') return;
+      // off screen and still open (the hold's last minutes): its list in the sidebar follows it (rosters.ts)
+      if (activeComputer() !== 'cloud') { followRoster(key, event, payload); return; }
       const hello = (event as string) === 'hello';
       if (hello) {
         useCloudLink.setState({ ready: true, error: undefined });
@@ -261,6 +267,7 @@ async function ensureClient(team?: string): Promise<GatewayLike> {
     client.onState((state, err) => {
       const was = useCloudLink.getState().conn;
       useCloudLink.setState({ conn: state, error: err });
+      if (state !== 'connected' && activeComputer() !== 'cloud') stopFollowing(key);
       if (activeComputer() === 'cloud') setState({ conn: state, connError: err });
       // a computer that refuses this Mac (or speaks another version) takes nothing: what waits shows "Not sent"
       if (state === 'unauthorized' || state === 'incompatible') failWaiting(err ?? t('cloud.view.refusedMessage'));
@@ -682,6 +689,16 @@ async function connected(client: GatewayLike, timeoutMs = CLOUD_READY_TIMEOUT_MS
       else if (st === 'unauthorized' || st === 'incompatible') { clearTimeout(timer); off(); reject(new Error(err ?? t('cloud.view.refusedThis', machineParams()))); }
     });
   });
+}
+
+/** A watch connection's client (watchList.ts): only follows the computer's list; the dev mock's stand-in under VITE_APPUBOT_MOCK. */
+export function watchClient(info: ClientInfo): GatewayLike {
+  return factory ? factory(info) : makeClient(info, { watch: true });
+}
+
+/** The computer whose own connection is open, on screen or not (its key): a watch connection to it would be a second one. */
+export function heldComputer(): string | null {
+  return made && made.client.state !== 'idle' && made.client.state !== 'closed' ? placeKey('cloud', made.info.team) : null;
 }
 
 /** The cloud client if made (for the agents' sign-in, which listens to its events). */

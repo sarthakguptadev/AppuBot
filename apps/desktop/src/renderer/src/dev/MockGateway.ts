@@ -23,7 +23,7 @@
 import { APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 import { isLiveTask, threadStatusOf, treeOf } from '@appubot/chat-core';
 import {
-  TASK_STATES, THREADS_FEATURE, applyDelta, leanThread, newId, setPart,
+  TASK_STATES, THREADS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
   type ComputerAction, type ComputerFrame, type EventName, type EventPayload, type FileAttachment, type MethodName,
   type MethodParams, type MethodResult, type Message, type Part, type Snapshot, type TaskState, type Thread,
 } from '@appubot/protocol';
@@ -39,7 +39,7 @@ import { mockPageUrl } from './mockDocuments';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
-import { mockCloudState, mockCredit, mockHostOf, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
+import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer, useCloudLink } from '../features/cloud/cloudClient';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -73,7 +73,7 @@ export class MockGateway implements GatewayLike {
   readonly cloud: boolean;
 
   /** what this computer names in its hello: side threads with `?tasks=1` */
-  get serverFeatures(): readonly string[] { return this.opts.tasks || this.opts.mainThread ? [THREADS_FEATURE] : []; }
+  get serverFeatures(): readonly string[] { return [...(this.opts.tasks || this.opts.mainThread ? [THREADS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE] : [])]; }
 
   constructor(opts: { cloud?: boolean; hostName?: string } = {}) {
     this.cloud = !!opts.cloud;
@@ -144,6 +144,7 @@ export class MockGateway implements GatewayLike {
       this.setState('connected');
       this.deliver('hello', this.db);
       this.later(() => this.afterHello(), 0);
+      if (this.cloud && mockLive()) this.later(() => this.atWork(), 1500);
     }, wait);
   }
 
@@ -248,6 +249,22 @@ export class MockGateway implements GatewayLike {
   }
 
   private firstHello = true;
+
+  /** `&live=1`: this cloud computer's first bot works through a job, its chat's last line changing as it goes, then again */
+  private atWork(step = 0): void {
+    const bot = this.db.bots[0];
+    const chat = bot && this.db.threads.find((t) => t.botId === bot.id && !t.task && t.source !== 'group' && t.source !== 'channel');
+    if (!chat) return;
+    const lines = ['Reading the Q4 brief', 'Pulling last month’s numbers', 'Comparing Q3 and Q4', 'Writing the summary'];
+    if (step < lines.length) {
+      this.patchThread(chat.id, { status: 'running', lastMessagePreview: lines[step]!, lastActiveAt: Date.now() });
+      this.later(() => this.atWork(step + 1), 2500);
+      return;
+    }
+    this.patchThread(chat.id, { status: 'idle', lastMessagePreview: 'Done. The Q4 summary is in Documents.', lastActiveAt: Date.now() });
+    this.emit('message.completed', { threadId: chat.id, messageId: `m_live_${Date.now()}`, status: 'complete' });
+    this.later(() => this.atWork(0), 6000);
+  }
 
   private afterFirstHello(): void {
     // computer timeline thumbnails for the main thread, then a live frame

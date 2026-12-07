@@ -68,6 +68,18 @@ export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE];
  * chat it can't tell apart from the person's own.
  */
 export const THREADS_FEATURE = 'threads';
+/**
+ * `watch`: a connection that only follows the computer's list of bots, for an app listing every computer's bots at
+ * once. Not in `GATEWAY_FEATURES`: only such a connection names it, and a computer that has it names it back. Such a
+ * connection gets its hello and `WATCH_EVENTS` alone, takes no requests, and never counts as a device using the
+ * computer: it isn't online in the device list, and a cloud computer sleeps as if it weren't there.
+ */
+export const WATCH_FEATURE = 'watch';
+/** what a watch connection hears after its hello: the bots, their chats and groups, who is working or waiting, the replies that leave a chat unread */
+export const WATCH_EVENTS: readonly string[] = [
+  'bot.updated', 'bot.deleted', 'thread.updated', 'thread.deleted', 'group.updated', 'group.removed',
+  'permission.requested', 'permission.resolved', 'message.completed',
+];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);

@@ -90,6 +90,9 @@ export function mockCloudState(): MockCloudState {
  * backend counted; this Mac's as one of its chats turning to waiting (MockGateway).
  */
 export const mockNeeds = (): string | null => q().get('needs');
+/** `&live=1`: the cloud computers run an image with watch connections (revision 31), and a bot on each is at work */
+export const mockLive = (): boolean => q().get('live') === '1';
+const liveVersion = (): { version?: number } => (mockLive() ? { version: 31 } : {});
 // (`&teamname=<name>`: the team by another name than Acme, a long one to see it cut in a narrow label)
 export const mockNeedsAt = (): number => Number(q().get('needsat')) || 1500;
 let noticed = false;
@@ -185,7 +188,7 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
   const now = Date.now();
   const machine = {
     id: 'cmp_mock', region: 'us' as const, publicUrl: 'https://k3v9x2mq8p0w4rt7zb1c.agent37.app', hostName: ownHostName(),
-    shape: catalogPlan(currentPlan).shape,
+    shape: catalogPlan(currentPlan).shape, ...liveVersion(),
     nextWakeAt: now + 3 * H * 1000,
     recentWakes: [
       { at: now - 40 * 60_000, reason: 'telegram' as const },
@@ -329,7 +332,7 @@ export function mockComputerView(c: MockComputer): CloudWorkspaceView {
     state: c.phase === 'on-hold' ? 'on-hold' : c.phase === 'asleep' ? 'asleep' : 'running', plan,
     noticeSeq: c.id === 'ws_mock_1' ? noticesOf(1, 'computer') : 1, credit: mockCredit(c.plan), awake: awake(8.5), fix: fixLine(), ...(repair ? { repair } : {}),
     ...(c.phase === 'on-hold' ? { exportUntil: now + DAY } : {}),
-    computer: { id: `cmp_${c.id}`, region: 'us', publicUrl: `https://${c.id.replace(/[^a-z0-9]/g, '')}q8p0w4rt7zb1c.agent37.app`, hostName: c.name, shape: p.shape, recentWakes: [] },
+    computer: { id: `cmp_${c.id}`, region: 'us', publicUrl: `https://${c.id.replace(/[^a-z0-9]/g, '')}q8p0w4rt7zb1c.agent37.app`, hostName: c.name, shape: p.shape, recentWakes: [], ...liveVersion() },
   };
   return {
     id: c.id, name: c.name, kind: 'cloud', status: c.phase === 'on-hold' ? 'on_hold' : c.phase === 'past-due' ? 'past_due' : c.phase === 'ending' ? 'cancelling' : 'active',

@@ -20,6 +20,9 @@
  * BATCH_WINDOW_MS whose client reads batches gets its events packed (`Outbox`): at most one frame per window (what comes
  * after a quiet spell goes at the end of the tick), a message's deltas merged within it, answers and URGENT_EVENTS sent
  * with what waits at the end of the tick; live pictures and video never wait. Order and seqs are as they were.
+ * Watching (`WATCH_FEATURE`): a connection that named `watch` follows the list of bots alone (an app listing every
+ * computer's bots): its hello and WATCH_EVENTS, no requests, no pictures, and it is never one of `onlineDevices` (nor
+ * online in the device list), so on a cloud computer it holds nothing awake.
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
@@ -34,7 +37,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
@@ -87,6 +90,8 @@ interface Conn {
   outbox?: Outbox;
   /** the features it named in its connect frame (side threads go only to one that named `threads`: sideThreadsGate.ts) */
   features?: readonly string[];
+  /** it named `watch`: it follows the list alone (WATCH_EVENTS), takes no requests, and is no device using this computer (`onlineDevices`) */
+  watch?: boolean;
 }
 
 type Delta = EventPayload<'message.delta'>;
@@ -398,7 +403,7 @@ export class Gateway {
     for (const c of this.conns) {
       if (c.route === 'local' || c.route === 'cloud' || (c.route === 'connect' ? connectOn : peerPolicy(c.ip, g, false, server).ok)) continue;
       this.conns.delete(c);
-      if (c.isPairedDevice) this.ctx.s.devices.setOnline(c.deviceId, false);
+      if (c.isPairedDevice && !c.watch) this.ctx.s.devices.setOnline(c.deviceId, false);
       try { c.ws.close(1008, 'not allowed from this network'); } catch { /* ignore */ }
     }
     if (this.publicDoor) return;
@@ -807,7 +812,7 @@ export class Gateway {
       this.ctx.s.browsers.dropWatcher(watcher.id);
       // its live view closed: control (if it had it) goes back to the bots
       this.ctx.s.computer.releaseControl(controlKey(watcher.id));
-      if (this.conns.delete(conn) && conn.isPairedDevice) this.ctx.s.devices.setOnline(conn.deviceId, false);
+      if (this.conns.delete(conn) && conn.isPairedDevice && !conn.watch) this.ctx.s.devices.setOnline(conn.deviceId, false);
     });
     ws.on('error', (e) => this.ctx.log.debug('ws error', errMsg(e)));
   }
@@ -847,6 +852,7 @@ export class Gateway {
     if (a.kind === 'device' && a.device.memberId && this.publicDoor) conn.member = a.device.memberId;
     // side threads only while this computer runs them: it names `threads` back then
     conn.features = (f.features ?? []).filter((x) => x !== THREADS_FEATURE || this.ctx.s.tasks.on);
+    conn.watch = a.kind !== 'agent' && conn.features.includes(WATCH_FEATURE);
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
     // signed in through a channel stream: that stream is a paired phone's, it keeps its place
@@ -883,7 +889,7 @@ export class Gateway {
     const missed = resuming && (!f.bootId || f.bootId === bus.bootId) ? bus.since(f.lastSeq!) : null;
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
-      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: this.ctx.s.tasks.on ? [...GATEWAY_FEATURES, THREADS_FEATURE] : GATEWAY_FEATURES, snapshot,
+      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: [...GATEWAY_FEATURES, WATCH_FEATURE, ...(this.ctx.s.tasks.on ? [THREADS_FEATURE] : [])], snapshot,
     });
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier
@@ -899,7 +905,7 @@ export class Gateway {
     // a first round trip right away, so a phone's live view adapts before the next heartbeat
     conn.pingAt = Date.now();
     try { conn.ws.ping(); } catch { /* ignore */ }
-    if (conn.isPairedDevice) this.ctx.s.devices.setOnline(conn.deviceId, true, conn.ip, conn.tailscaleUser, conn.route, f.device.appVersion);
+    if (conn.isPairedDevice && !conn.watch) this.ctx.s.devices.setOnline(conn.deviceId, true, conn.ip, conn.tailscaleUser, conn.route, f.device.appVersion);
   }
 
   private async onReq(conn: Conn, frame: unknown): Promise<void> {
@@ -911,6 +917,7 @@ export class Gateway {
     const { id, method } = p.data;
     const fail = (code: string, message: string, data?: unknown) => this.send(conn, { type: 'res', id, ok: false, error: { code, message, ...(data !== undefined ? { data } : {}) } });
     if (!Object.prototype.hasOwnProperty.call(Methods, method)) return fail('unknown_method', `Unknown method ${method}`);
+    if (conn.watch) return fail('forbidden', 'This connection only follows the list');
     const m = method as MethodName;
     const cx: CallCtx = {
       role: conn.role, deviceId: conn.deviceId, agent: conn.agent, host: conn.host, conn: conn.watcher,
@@ -1054,6 +1061,7 @@ export class Gateway {
 
   /** Whether `conn` gets an event: anything about a side thread only when it named `threads` (sideThreadsGate.ts). */
   private shows(conn: Conn, e: Pick<BusEvent, 'event' | 'payload'>): boolean {
+    if (conn.watch && !WATCH_EVENTS.includes(e.event)) return false;
     return gateEvent(e.event, e.payload, conn.features, (id) => this.ctx.s.tasks.isSideThread(id)) !== undefined;
   }
 
@@ -1080,7 +1088,7 @@ export class Gateway {
       return raw;
     };
     for (const c of only ? [only] : this.conns) {
-      if (!c.authed || c.role === 'agent' || c.ws.readyState !== WebSocket.OPEN) continue;
+      if (!c.authed || c.role === 'agent' || c.watch || c.ws.readyState !== WebSocket.OPEN) continue;
       const tier = nextTier(c.link, c.ws.bufferedAmount, liveModeFor(c.route));
       if (tier !== null) this.deliver(c, rawFor(tier === 0 && c.link.local ? -1 : tier), e);
     }
@@ -1147,7 +1155,7 @@ export class Gateway {
   }
 
   onlineDevices(): Set<string> {
-    return new Set([...this.conns].filter((c) => c.isPairedDevice).map((c) => c.deviceId));
+    return new Set([...this.conns].filter((c) => c.isPairedDevice && !c.watch).map((c) => c.deviceId));
   }
 
   async close(): Promise<void> {
