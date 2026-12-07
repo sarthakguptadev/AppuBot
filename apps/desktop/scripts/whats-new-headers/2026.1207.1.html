@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- 2026.1207.1: one main chat per bot, every computer's bots in one list. The sidebar (search, the round computers
+     button, bots from every computer, each with its computer's chip, one open) beside the bot's main chat: your ask,
+     its answer and the live card of the threads it started, over a lit horizon.
+     Black = ground, #555 = dim ink, #aaa = orange, white = bright ink (scripts/whats-new-header.mjs). -->
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 496px; height: 232px; overflow: hidden; background: #000; }
+  .a { position: absolute; box-sizing: border-box; }
+  .o { border-radius: 50%; }
+  .p { border-radius: 99px; }
+  .D { background: #555; } .O { background: #aaa; } .B { background: #fff; } .G { background: #000; }
+</style></head><body>
+  <!-- the horizon: a planet's lit edge, and the haze over it -->
+  <div class="a o" style="left:-60px;top:150px;width:616px;height:150px;background:radial-gradient(closest-side, #6e6e6e, #000)"></div>
+  <div class="a o" style="left:-352px;top:204px;width:1200px;height:1200px;background:radial-gradient(closest-side, #000 97.6%, #4a4a4a 98.4%, #e0e0e0 99.4%, #aaa 100%)"></div>
+  <!-- stars -->
+  <div class="a" style="left:28px;top:30px;width:4px;height:4px;background:#fff"></div>
+  <div class="a" style="left:66px;top:84px;width:2px;height:2px;background:#aaa"></div>
+  <div class="a" style="left:470px;top:24px;width:4px;height:4px;background:#aaa"></div>
+  <div class="a" style="left:478px;top:94px;width:2px;height:2px;background:#fff"></div>
+  <div class="a" style="left:20px;top:128px;width:2px;height:2px;background:#888"></div>
+  <div class="a" style="left:474px;top:150px;width:2px;height:2px;background:#888"></div>
+
+  <!-- the sidebar -->
+  <div class="a D" style="left:44px;top:22px;width:132px;height:178px;border-radius:18px"></div>
+  <!-- search and the round computers button -->
+  <div class="a p G" style="left:52px;top:30px;width:86px;height:20px"></div>
+  <div class="a o" style="left:58px;top:34px;width:10px;height:10px;box-shadow:inset 0 0 0 2px #555"></div>
+  <div class="a o G" style="left:144px;top:30px;width:24px;height:20px;border-radius:50%"></div>
+  <div class="a B" style="left:150px;top:34px;width:12px;height:8px;border-radius:2px"></div>
+  <div class="a B" style="left:148px;top:44px;width:16px;height:2px"></div>
+  <!-- bots from every computer: the open one -->
+  <div class="a G" style="left:50px;top:58px;width:120px;height:30px;border-radius:12px"></div>
+  <div class="a o O" style="left:56px;top:62px;width:22px;height:22px"></div>
+  <div class="a G" style="left:60px;top:70px;width:14px;height:8px;border-radius:4px"></div>
+  <div class="a B" style="left:62px;top:72px;width:4px;height:4px"></div>
+  <div class="a B" style="left:68px;top:72px;width:4px;height:4px"></div>
+  <div class="a B" style="left:84px;top:66px;width:44px;height:6px"></div>
+  <div class="a D" style="left:84px;top:76px;width:30px;height:4px"></div>
+  <div class="a p D" style="left:150px;top:66px;width:14px;height:14px;border-radius:4px"></div>
+  <div class="a B" style="left:152px;top:70px;width:8px;height:6px;border-radius:1px"></div>
+  <!-- a cloud computer's bot -->
+  <div class="a o B" style="left:56px;top:96px;width:22px;height:22px"></div>
+  <div class="a G" style="left:60px;top:104px;width:14px;height:8px;border-radius:4px"></div>
+  <div class="a B" style="left:62px;top:106px;width:4px;height:4px"></div>
+  <div class="a B" style="left:68px;top:106px;width:4px;height:4px"></div>
+  <div class="a B" style="left:84px;top:100px;width:36px;height:6px"></div>
+  <div class="a G" style="left:84px;top:110px;width:46px;height:4px"></div>
+  <div class="a G" style="left:150px;top:100px;width:14px;height:14px;border-radius:4px"></div>
+  <div class="a o B" style="left:152px;top:104px;width:6px;height:6px"></div>
+  <div class="a o B" style="left:156px;top:102px;width:6px;height:6px"></div>
+  <div class="a B" style="left:152px;top:106px;width:10px;height:4px"></div>
+  <!-- a server's bot -->
+  <div class="a o B" style="left:56px;top:126px;width:22px;height:22px;border-radius:7px"></div>
+  <div class="a G" style="left:60px;top:134px;width:14px;height:8px;border-radius:4px"></div>
+  <div class="a B" style="left:62px;top:136px;width:4px;height:4px"></div>
+  <div class="a B" style="left:68px;top:136px;width:4px;height:4px"></div>
+  <div class="a B" style="left:84px;top:130px;width:40px;height:6px"></div>
+  <div class="a G" style="left:84px;top:140px;width:34px;height:4px"></div>
+  <div class="a G" style="left:150px;top:130px;width:14px;height:14px;border-radius:4px"></div>
+  <div class="a B" style="left:152px;top:132px;width:8px;height:4px"></div>
+  <div class="a B" style="left:152px;top:138px;width:8px;height:4px"></div>
+  <!-- this Mac's other bot -->
+  <div class="a o G" style="left:56px;top:156px;width:22px;height:22px"></div>
+  <div class="a B" style="left:60px;top:164px;width:14px;height:8px;border-radius:4px"></div>
+  <div class="a G" style="left:62px;top:166px;width:4px;height:4px"></div>
+  <div class="a G" style="left:68px;top:166px;width:4px;height:4px"></div>
+  <div class="a B" style="left:84px;top:160px;width:32px;height:6px"></div>
+  <div class="a G" style="left:84px;top:170px;width:40px;height:4px"></div>
+  <div class="a G" style="left:150px;top:160px;width:14px;height:14px;border-radius:4px"></div>
+  <div class="a B" style="left:152px;top:164px;width:8px;height:6px;border-radius:1px"></div>
+
+  <!-- the main chat -->
+  <div class="a D" style="left:186px;top:22px;width:266px;height:178px;border-radius:18px"></div>
+  <!-- its header: the bot's capsule -->
+  <div class="a p G" style="left:280px;top:30px;width:78px;height:20px"></div>
+  <div class="a o O" style="left:284px;top:32px;width:14px;height:14px"></div>
+  <div class="a B" style="left:304px;top:36px;width:44px;height:6px"></div>
+  <!-- your ask -->
+  <div class="a p B" style="left:330px;top:60px;width:112px;height:18px"></div>
+  <!-- its answer -->
+  <div class="a B" style="left:196px;top:86px;width:120px;height:6px"></div>
+  <div class="a B" style="left:196px;top:96px;width:88px;height:6px"></div>
+  <!-- the live card of the threads it started -->
+  <div class="a G" style="left:196px;top:110px;width:220px;height:80px;border-radius:12px"></div>
+  <div class="a O" style="left:206px;top:118px;width:40px;height:6px"></div>
+  <!-- a thread still working -->
+  <div class="a o" style="left:206px;top:132px;width:12px;height:12px;box-shadow:inset 0 0 0 2px #aaa"></div>
+  <div class="a O" style="left:212px;top:132px;width:6px;height:6px;border-radius:0 6px 0 0"></div>
+  <div class="a B" style="left:226px;top:134px;width:92px;height:6px"></div>
+  <div class="a p D" style="left:362px;top:132px;width:44px;height:12px"></div>
+  <!-- another -->
+  <div class="a o" style="left:206px;top:152px;width:12px;height:12px;box-shadow:inset 0 0 0 2px #aaa"></div>
+  <div class="a O" style="left:206px;top:158px;width:6px;height:6px;border-radius:0 0 0 6px"></div>
+  <div class="a B" style="left:226px;top:154px;width:74px;height:6px"></div>
+  <div class="a p D" style="left:362px;top:152px;width:44px;height:12px"></div>
+  <!-- one done -->
+  <div class="a o B" style="left:206px;top:172px;width:12px;height:12px"></div>
+  <div class="a G" style="left:208px;top:178px;width:4px;height:2px"></div>
+  <div class="a G" style="left:210px;top:176px;width:4px;height:2px"></div>
+  <div class="a D" style="left:226px;top:174px;width:84px;height:6px"></div>
+  <div class="a p D" style="left:362px;top:172px;width:44px;height:12px"></div>
+</body></html>
