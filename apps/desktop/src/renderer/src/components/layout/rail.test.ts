@@ -1,7 +1,7 @@
 /**
  * The rail at the window's left edge: AppuBot's icon, every computer to switch to (the one on screen filled, with its
- * connection's dot), Add a cloud computer without a plan of their own, then who is signed in (Settings and the account
- * in its menu). The sidebar's top strip keeps only search and +, and Connect apps is a full-width pill at its foot
+ * connection's dot), Add a cloud computer without a plan of their own, then Chat with us and who is signed in
+ * (Settings and the account in its menu). The sidebar's top strip keeps only search and +, and Connect apps is a full-width pill at its foot
  * with four apps' logos after its name. With two computers or more the strip starts with the name of the one on screen
  * (its menu holds that computer's own things), and a computer off screen with a bot waiting carries the attention dot.
  */
@@ -160,6 +160,18 @@ describe('rail', async () => {
     expect(html).toContain(`aria-label="${who}, Settings"`);
     expect(html).not.toContain('Connect apps');
     expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/Settings|Computer/);
+  });
+
+  it('has Chat with us right above the account, signed in or not', async () => {
+    for (const state of ['running', 'signed-out'] as const) {
+      show(await mockCloudView(state), { computer: 'local' });
+      const foot = rail().split('</ul>').at(-1)!;
+      const labels = [...foot.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+      expect(labels).toHaveLength(2);
+      expect(labels[0]).toBe('Chat with us');
+      expect(labels[1]).toMatch(/Settings$/);
+      expect(foot).not.toContain('data-dot');
+    }
   });
 
   it('says Settings where nobody is signed in', async () => {

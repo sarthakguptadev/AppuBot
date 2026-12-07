@@ -29,6 +29,13 @@ export const RELEASES: readonly ReleaseNotes[] = [
         summary: 'Each thread runs on the agent and model that suit it, and reports back when it is done.',
         description: 'Threads a bot starts work at the same time, each on the agent and model that suit its part, and report back to the main chat when they are done. Stop in the chat stops them all. Pick the agents they may use, their model and how many run at once in Settings › Global.',
       },
+      {
+        id: 'support-button',
+        icon: 'chat',
+        title: 'Chat with us from the left',
+        summary: 'A chat button above your account opens a chat with us, with a dot when we reply.',
+        description: 'A chat button sits above your account at the bottom of the left column. Click it to chat with us, and a blue dot shows on it when we reply while the chat is closed. Support in the account menu still opens the same chat.',
+      },
     ],
   },
   {

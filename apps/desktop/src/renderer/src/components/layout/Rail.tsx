@@ -1,6 +1,6 @@
 import { useT } from '../../lib/i18n';
 import { cloudText } from '@appubot/chat-core';
-import { CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Plus, Settings, Smartphone, User, UserPlus } from '../ui/icons';
+import { CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Plus, Settings, Smartphone, SupportBubble, User, UserPlus } from '../ui/icons';
 import { FlatLogo, Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useHeldFor } from '../../lib/connectionQuiet';
@@ -46,6 +46,25 @@ function ComputerButton({ c, switching, down }: { c: ComputerEntry; switching: b
       >
         <ComputerIcon c={{ ...c, warn: false }} size={16} busy={switching && c.current && c.kind === 'cloud'} />
         {dot && !c.pending ? <span aria-hidden data-dot={dot.slice(3)} className={cn(RAIL_DOT, dot)} /> : null}
+      </button>
+    </Tooltip>
+  );
+}
+
+/**
+ * The support chat, over who is signed in, dressed as the account button below it (Connect apps' fill and edge): opens
+ * the chat panel; a blue dot while a reply waits in it.
+ */
+function SupportButton() {
+  const t = useT();
+  const open = useStore((s) => s.supportOpen);
+  const unread = useStore((s) => s.supportUnread) > 0;
+  const label = unread ? `${t('nav.account.chat')} · ${t('sidebar.unread')}` : t('nav.account.chat');
+  return (
+    <Tooltip label={label} side="right" always>
+      <button type="button" aria-label={label} onClick={openSupport} className={cn('ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, open && RAISED_ON)}>
+        <Icon icon={SupportBubble} size={16} />
+        {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
       </button>
     </Tooltip>
   );
@@ -117,7 +136,7 @@ function AccountButton() {
  * The window's left edge, a quiet column of circles beside the bots: AppuBot's icon at the top, drawn flat (under macOS's traffic
  * lights, which share the column's top), then every computer the app can switch to with the one on screen filled,
  * and Add a cloud computer where the person has no plan of their own (Add a computer, its dialog, for someone with a
- * plan where the account sells more of them); at the foot, who is signed in (Settings and the account in its menu). No words: each name is in its tooltip. The room between drags the window.
+ * plan where the account sells more of them); at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each name is in its tooltip. The room between drags the window.
  */
 export function Rail() {
   const t = useT();
@@ -142,7 +161,10 @@ export function Rail() {
         ) : null}
       </ul>
       <div className="min-h-2 flex-1" />
-      <AccountButton />
+      <div className="flex flex-col items-center gap-2">
+        <SupportButton />
+        <AccountButton />
+      </div>
     </div>
   );
 }

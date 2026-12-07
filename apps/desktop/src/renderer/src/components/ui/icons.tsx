@@ -161,6 +161,13 @@ export const Plug = createIcon(Plug01Icon, 'Plug');
 export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
 export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
 export const Headset = createIcon(CustomerSupportIcon, 'Headset');
+/**
+ * The support chat's own mark, as on the site's chat button: a round bubble with its bottom-right corner squared off,
+ * drawn in outline at the set's line.
+ */
+export const SupportBubble = createIcon([
+  ['path', { d: 'M12 20H18.5A1.5 1.5 0 0 0 20 18.5V12A8 8 0 1 0 12 20Z', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '0' }],
+] as unknown as IconSvgElement, 'SupportBubble');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
 export const Wrench = createIcon(Wrench01Icon, 'Wrench');
 export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
