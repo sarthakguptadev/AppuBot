@@ -742,6 +742,8 @@ export default {
   'agents.custom.localAt': 'Mô hình cục bộ tại {address}.',
   'agents.custom.openai': 'Điểm cuối tương thích OpenAI',
   'agents.custom.openaiDesc': 'Bất kỳ máy chủ nào có API trò chuyện của OpenAI.',
+  'agents.custom.freepiDesc': 'API miễn phí có quảng cáo: dùng mô hình bằng khóa Freepi của bạn.',
+  'agents.custom.freepiStepDesc': 'Dán khóa từ freepi.ai › API (ak_…). Các mô hình sẽ hiện trong bộ chọn mô hình của OpenCode cho bot của bạn.',
   'agents.custom.models': 'Mô hình',
   'agents.custom.agents': 'Tác nhân',
   'agents.custom.acp': 'Tác nhân ACP tùy chỉnh',

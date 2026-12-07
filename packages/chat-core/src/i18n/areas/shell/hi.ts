@@ -759,6 +759,8 @@ export default {
   'agents.custom.localAt': '{address} पर लोकल मॉडल।',
   'agents.custom.openai': 'OpenAI-संगत एंडपॉइंट',
   'agents.custom.openaiDesc': 'कोई भी सर्वर जिसमें OpenAI चैट API हो।',
+  'agents.custom.freepiDesc': 'विज्ञापन से चलने वाला मुफ़्त API: आपकी Freepi कुंजी से मॉडल।',
+  'agents.custom.freepiStepDesc': 'freepi.ai › API से कुंजी (ak_…) पेस्ट करें। इसके मॉडल आपके बॉट्स के लिए OpenCode के मॉडल चयन में दिखेंगे।',
   'agents.custom.models': 'मॉडल',
   'agents.custom.agents': 'एजेंट',
   'agents.custom.acp': 'कस्टम ACP एजेंट',

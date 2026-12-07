@@ -742,6 +742,8 @@ export default {
   'agents.custom.localAt': 'Model lokal di {address}.',
   'agents.custom.openai': 'Endpoint yang kompatibel dengan OpenAI',
   'agents.custom.openaiDesc': 'Server apa pun yang punya API chat OpenAI.',
+  'agents.custom.freepiDesc': 'API gratis berbasis iklan: model dengan kunci Freepi Anda.',
+  'agents.custom.freepiStepDesc': 'Tempel kunci dari freepi.ai › API (ak_…). Modelnya muncul di pemilih model OpenCode untuk bot Anda.',
   'agents.custom.models': 'Model',
   'agents.custom.agents': 'Agen',
   'agents.custom.acp': 'Agen ACP kustom',

@@ -759,6 +759,8 @@ export default {
   'agents.custom.localAt': 'Modelos locais em {address}.',
   'agents.custom.openai': 'Endpoint compatível com OpenAI',
   'agents.custom.openaiDesc': 'Qualquer servidor com a API de chat da OpenAI.',
+  'agents.custom.freepiDesc': 'API gratuita com anúncios: modelos com sua chave Freepi.',
+  'agents.custom.freepiStepDesc': 'Cole a chave de freepi.ai › API (ak_…). Os modelos aparecem no seletor do OpenCode para seus bots.',
   'agents.custom.models': 'Modelos',
   'agents.custom.agents': 'Agentes',
   'agents.custom.acp': 'Agente ACP personalizado',

@@ -229,7 +229,7 @@ function EndpointItem({ endpoint: e, onEdit }: { endpoint: ModelEndpoint; onEdit
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
       <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-surface-2 text-fg-2">
-        <Icon icon={e.kind === 'openai' ? Globe : HardDrive} size={17} />
+        <Icon icon={e.kind === 'openai' || e.kind === 'freepi' ? Globe : HardDrive} size={17} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">

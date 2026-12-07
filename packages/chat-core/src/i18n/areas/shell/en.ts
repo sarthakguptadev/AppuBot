@@ -808,6 +808,8 @@ export const en = {
   'agents.custom.localAt': 'Local models at {address}.',
   'agents.custom.openai': 'OpenAI-compatible endpoint',
   'agents.custom.openaiDesc': 'Any server that has the OpenAI chat API.',
+  'agents.custom.freepiDesc': 'Free, ad-supported API: models with your Freepi key.',
+  'agents.custom.freepiStepDesc': 'Paste the key from freepi.ai › API (ak_…). Its models show in OpenCode\'s model picker for your bots.',
   'agents.custom.models': 'Models',
   'agents.custom.agents': 'Agents',
   'agents.custom.acp': 'Custom ACP agent',

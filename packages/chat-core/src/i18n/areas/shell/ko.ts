@@ -742,6 +742,8 @@ export default {
   'agents.custom.localAt': '{address}의 로컬 모델.',
   'agents.custom.openai': 'OpenAI 호환 엔드포인트',
   'agents.custom.openaiDesc': 'OpenAI 채팅 API를 제공하는 모든 서버.',
+  'agents.custom.freepiDesc': '광고 기반 무료 API: Freepi 키로 모델 사용.',
+  'agents.custom.freepiStepDesc': 'freepi.ai › API의 키(ak_…)를 붙여넣으세요. 봇용 OpenCode 모델 선택에 모델이 표시됩니다.',
   'agents.custom.models': '모델',
   'agents.custom.agents': '에이전트',
   'agents.custom.acp': '사용자 지정 ACP 에이전트',

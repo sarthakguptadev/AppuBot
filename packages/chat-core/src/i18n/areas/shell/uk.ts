@@ -793,6 +793,8 @@ export default {
   'agents.custom.localAt': 'Локальні моделі за адресою {address}.',
   'agents.custom.openai': 'Ендпоінт, сумісний з OpenAI',
   'agents.custom.openaiDesc': 'Будь-який сервер із чат-API OpenAI.',
+  'agents.custom.freepiDesc': 'Безкоштовний API з рекламою: моделі з вашим ключем Freepi.',
+  'agents.custom.freepiStepDesc': 'Вставте ключ із freepi.ai › API (ak_…). Його моделі з\'являться у виборі моделей OpenCode для ваших ботів.',
   'agents.custom.models': 'Моделі',
   'agents.custom.agents': 'Агенти',
   'agents.custom.acp': 'Власний ACP-агент',

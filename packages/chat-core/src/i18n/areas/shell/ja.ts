@@ -742,6 +742,8 @@ export default {
   'agents.custom.localAt': '{address}のローカルモデル。',
   'agents.custom.openai': 'OpenAI互換エンドポイント',
   'agents.custom.openaiDesc': 'OpenAIのチャットAPIを持つ任意のサーバー。',
+  'agents.custom.freepiDesc': '広告で無料のAPI：Freepiのキーでモデルを使えます。',
+  'agents.custom.freepiStepDesc': 'freepi.ai › API のキー（ak_…）を貼り付けてください。モデルがボット用のOpenCodeのモデル選択に表示されます。',
   'agents.custom.models': 'モデル',
   'agents.custom.agents': 'エージェント',
   'agents.custom.acp': 'カスタムACPエージェント',

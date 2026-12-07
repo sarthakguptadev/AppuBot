@@ -742,6 +742,8 @@ export default {
   'agents.custom.localAt': '位于 {address} 的本地模型。',
   'agents.custom.openai': 'OpenAI 兼容端点',
   'agents.custom.openaiDesc': '任何提供 OpenAI 聊天 API 的服务器。',
+  'agents.custom.freepiDesc': '由广告支持的免费 API：用你的 Freepi 密钥使用模型。',
+  'agents.custom.freepiStepDesc': '粘贴 freepi.ai › API 中的密钥（ak_…）。其模型会出现在 OpenCode 的模型选择中，供你的机器人使用。',
   'agents.custom.models': '模型',
   'agents.custom.agents': '智能体',
   'agents.custom.acp': '自定义 ACP 智能体',

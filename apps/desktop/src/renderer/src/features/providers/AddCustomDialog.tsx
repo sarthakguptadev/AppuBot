@@ -31,6 +31,7 @@ function FooterActions({ actions, children }: { actions: Actions; children: Reac
 const endpointRows = (): { type: EndpointKind; title: string; description: string; icon: IconComponent }[] => [
   { type: 'ollama', title: 'Ollama', description: t('agents.custom.localAt', { address: '127.0.0.1:11434' }), icon: HardDrive },
   { type: 'lmstudio', title: 'LM Studio', description: t('agents.custom.localAt', { address: '127.0.0.1:1234' }), icon: HardDrive },
+  { type: 'freepi', title: 'Freepi', description: t('agents.custom.freepiDesc'), icon: Globe },
   { type: 'openai', title: t('agents.custom.openai'), description: t('agents.custom.openaiDesc'), icon: Globe },
 ];
 
@@ -87,7 +88,8 @@ function EndpointForm({ type, edit, onDone, actions }: { type: EndpointKind; edi
   const [error, setError] = useState<string>();
   const [probing, setProbing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const local = type !== 'openai';
+  // a server on this computer (Ollama, LM Studio): no key needed; a hosted one asks for its key
+  const local = type === 'ollama' || type === 'lmstudio';
   const computer = useThisComputer();
 
   const probe = async () => {
@@ -294,7 +296,7 @@ export function AddCustomDialog({ start, onClose }: { start?: Step; onClose: () 
   const text = step.kind === 'endpoint'
     ? {
       title: step.edit ? step.edit.name : endpointRows().find((r) => r.type === step.type)!.title,
-      description: step.type === 'openai' ? tr('agents.custom.openaiStepDesc') : tr('agents.custom.localStepDesc', { computer: computer.name }),
+      description: step.type === 'freepi' ? tr('agents.custom.freepiStepDesc') : step.type === 'openai' ? tr('agents.custom.openaiStepDesc') : tr('agents.custom.localStepDesc', { computer: computer.name }),
     }
     : step.kind === 'menu'
       ? { title: tr('agents.custom.title'), description: tr('agents.custom.desc') }

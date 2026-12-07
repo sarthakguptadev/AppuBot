@@ -827,6 +827,8 @@ export default {
   'agents.custom.localAt': 'نماذج محلية على {address}.',
   'agents.custom.openai': 'نقطة نهاية متوافقة مع OpenAI',
   'agents.custom.openaiDesc': 'أي خادم يوفّر واجهة OpenAI للدردشة.',
+  'agents.custom.freepiDesc': 'واجهة برمجية مجانية مدعومة بالإعلانات: نماذج بمفتاح Freepi الخاص بك.',
+  'agents.custom.freepiStepDesc': 'الصق المفتاح من freepi.ai › API (ak_…). تظهر نماذجه في منتقي نماذج OpenCode لبوتاتك.',
   'agents.custom.models': 'النماذج',
   'agents.custom.agents': 'الوكلاء',
   'agents.custom.acp': 'وكيل ACP مخصّص',

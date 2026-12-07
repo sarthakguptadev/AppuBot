@@ -742,6 +742,8 @@ export default {
   'agents.custom.localAt': 'โมเดลในเครื่องที่ {address}',
   'agents.custom.openai': 'เอนด์พอยต์ที่เข้ากันได้กับ OpenAI',
   'agents.custom.openaiDesc': 'เซิร์ฟเวอร์ใดก็ได้ที่มี API แชทของ OpenAI',
+  'agents.custom.freepiDesc': 'API ฟรีที่มีโฆษณา: ใช้โมเดลด้วยคีย์ Freepi ของคุณ',
+  'agents.custom.freepiStepDesc': 'วางคีย์จาก freepi.ai › API (ak_…) โมเดลจะแสดงในตัวเลือกโมเดลของ OpenCode สำหรับบอทของคุณ',
   'agents.custom.models': 'โมเดล',
   'agents.custom.agents': 'เอเจนต์',
   'agents.custom.acp': 'เอเจนต์ ACP แบบกำหนดเอง',

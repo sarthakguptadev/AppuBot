@@ -759,6 +759,8 @@ export default {
   'agents.custom.localAt': '{address} adresindeki yerel modeller.',
   'agents.custom.openai': 'OpenAI uyumlu uç nokta',
   'agents.custom.openaiDesc': 'OpenAI sohbet API\'sine sahip herhangi bir sunucu.',
+  'agents.custom.freepiDesc': 'Reklamla desteklenen ücretsiz API: Freepi anahtarınla modeller.',
+  'agents.custom.freepiStepDesc': 'freepi.ai › API\'deki anahtarı (ak_…) yapıştır. Modelleri botların için OpenCode model seçicide görünür.',
   'agents.custom.models': 'Modeller',
   'agents.custom.agents': 'Ajanlar',
   'agents.custom.acp': 'Özel ACP ajanı',

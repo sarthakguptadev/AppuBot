@@ -759,6 +759,8 @@ export default {
   'agents.custom.localAt': '{address}-এ লোকাল মডেল।',
   'agents.custom.openai': 'OpenAI-সামঞ্জস্যপূর্ণ এন্ডপয়েন্ট',
   'agents.custom.openaiDesc': 'OpenAI চ্যাট API আছে এমন যেকোনো সার্ভার।',
+  'agents.custom.freepiDesc': 'বিজ্ঞাপন-সমর্থিত বিনামূল্যের API: আপনার Freepi কী দিয়ে মডেল।',
+  'agents.custom.freepiStepDesc': 'freepi.ai › API থেকে কী (ak_…) পেস্ট করুন। এর মডেলগুলো আপনার বটের জন্য OpenCode-এর মডেল তালিকায় দেখা যাবে।',
   'agents.custom.models': 'মডেল',
   'agents.custom.agents': 'এজেন্ট',
   'agents.custom.acp': 'কাস্টম ACP এজেন্ট',
