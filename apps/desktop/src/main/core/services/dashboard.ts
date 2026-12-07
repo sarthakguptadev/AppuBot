@@ -8,8 +8,8 @@ import { exec } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  DASHBOARD_CARDS_MAX, DASHBOARD_COLS, DashboardChartSchema, DashboardListSchema, DashboardNumberSchema, DashboardSchema, DashboardTableSchema,
-  freeSpot, newId, settle, type Dashboard, type DashboardCard, type DashboardCardInput,
+  DASHBOARD_CARDS_MAX, DASHBOARD_COLS, DashboardChartSchema, DashboardListSchema, DashboardNumberSchema, DashboardProgressSchema, DashboardSchema, DashboardTableSchema,
+  arrange, freeSpot, newId, settle, type Dashboard, type DashboardCard, type DashboardCardInput,
 } from '@appubot/protocol';
 import { getPathString, withPath } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -27,6 +27,7 @@ const TICK_MS = 30_000;
 /** A new card's size by kind, in grid cells. */
 const SIZE: Record<DashboardCard['kind'], { w: number; h: number }> = {
   number: { w: 3, h: 2 }, chart: { w: 6, h: 4 }, note: { w: 4, h: 3 }, table: { w: 6, h: 4 }, list: { w: 4, h: 4 },
+  progress: { w: 4, h: 3 }, html: { w: 6, h: 4 }, image: { w: 4, h: 4 },
 };
 
 const at = (v: unknown, path?: string): unknown => {
@@ -50,6 +51,17 @@ export function readRefresh(kind: DashboardCard['kind'], raw: string, path?: str
     case 'table': return { table: DashboardTableSchema.parse(data) };
     case 'list': return { list: DashboardListSchema.parse(Array.isArray(data) ? { items: data.map((x) => (typeof x === 'string' ? { text: x } : x)) } : data) };
     case 'note': return { note: { markdown: (typeof data === 'string' ? data : (data as { markdown?: string })?.markdown ?? JSON.stringify(data, null, 2)).slice(0, 8000) } };
+    case 'progress': {
+      // a plain number is one goal's progress, in percent
+      if (typeof data === 'number') return { progress: { items: [{ label: '', value: data, max: 100 }] } };
+      return { progress: DashboardProgressSchema.parse(Array.isArray(data) ? { items: data } : data) };
+    }
+    case 'html': return { html: { html: (typeof data === 'string' ? data : (data as { html?: string })?.html ?? '').slice(0, 60_000) } };
+    case 'image': {
+      const url = typeof data === 'string' ? data : (data as { url?: string })?.url;
+      if (!url) throw new Error('No image url in the output');
+      return { image: { ...(typeof data === 'object' && data ? data as object : {}), url: url.slice(0, 400_000) } };
+    }
   }
 }
 
@@ -103,6 +115,12 @@ export class DashboardService {
     return this.save();
   }
 
+  /** Tidies the board: holes filled, rows closed (protocol `arrange`). */
+  arrange(): Dashboard {
+    this.board = { cards: arrange(this.board.cards) };
+    return this.save();
+  }
+
   remove(id: string): Dashboard {
     this.board = { cards: this.board.cards.filter((c) => c.id !== id) };
     return this.save();
@@ -144,16 +162,20 @@ export class DashboardService {
 
   /** The board as text, for a bot. */
   describe(): string {
-    if (!this.board.cards.length) return 'The dashboard is empty.';
+    if (!this.board.cards.length) return 'The dashboard is empty (a grid of 12 columns, rows of about 76 px).';
     const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
     return this.board.cards.map((c) => {
       const data = c.number ? `${c.number.value}${c.number.unit ? ` ${c.number.unit}` : ''}${c.number.delta ? ` (${c.number.delta})` : ''}`
         : c.chart ? `${c.chart.type} chart, ${c.chart.series.length} series × ${c.chart.labels.length} points`
           : c.table ? `table ${c.table.columns.join(' | ')}, ${c.table.rows.length} rows`
             : c.list ? `${c.list.items.length} items`
-              : c.note ? c.note.markdown.replace(/\s+/g, ' ').slice(0, 120) : '';
+              : c.note ? c.note.markdown.replace(/\s+/g, ' ').slice(0, 120)
+                : c.progress ? c.progress.items.map((i) => `${i.label} ${i.value}/${i.max ?? 100}`).join(', ')
+                  : c.html ? `custom HTML, ${c.html.html.length} characters`
+                    : c.image ? `image${c.image.caption ? ` "${c.image.caption}"` : ''}` : '';
+      const look = [c.look && c.look !== 'plain' ? `look ${c.look}` : '', c.icon ? `icon ${c.icon}` : '', c.color ? `color ${c.color}` : '', c.hideTitle ? 'title on hover' : ''].filter(Boolean).join(', ');
       const refresh = c.refresh ? `; refreshes every ${c.refresh.everyMin} min from ${c.refresh.command ? `\`${c.refresh.command.slice(0, 80)}\`` : c.refresh.url}${c.refresh.lastError ? ` (last refresh failed: ${c.refresh.lastError})` : ''}` : '';
-      return `- ${c.title} [id ${c.id}] ${c.kind} at ${c.x},${c.y} size ${c.w}×${c.h}${c.botId ? `, by ${bots.get(c.botId) ?? 'a bot'}` : ''}: ${data}${refresh}`;
+      return `- ${c.title} [id ${c.id}] ${c.kind} at ${c.x},${c.y} size ${c.w}×${c.h}${look ? ` (${look})` : ''}${c.botId ? `, by ${bots.get(c.botId) ?? 'a bot'}` : ''}: ${data}${refresh}`;
     }).join('\n');
   }
 

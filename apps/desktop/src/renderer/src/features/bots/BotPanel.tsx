@@ -8,12 +8,12 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, ecoActive, findVoiceModel, offersFastMode, withModelOption, type Bot, type CloudReader, type ReadWith } from '@appubot/protocol';
 import { botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
-import { useAutoSave } from '../../lib/hooks';
+import { useAutoSave, useNow } from '../../lib/hooks';
 import { COMPUTER_USE } from '../../lib/platform';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ModePicker, ThreadModelPicker } from '../chat/ComposerBar';
@@ -216,6 +216,62 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
   );
 }
 
+/** Eco mode's lengths, as the picker offers them (`today`: until the next midnight) */
+const ECO_CHOICES = ['off', '30m', '1h', '3h', 'today', 'week', 'always'] as const;
+type EcoChoice = typeof ECO_CHOICES[number];
+
+function ecoUntil(choice: EcoChoice, now = Date.now()): number | undefined {
+  switch (choice) {
+    case '30m': return now + 30 * 60_000;
+    case '1h': return now + 3_600_000;
+    case '3h': return now + 3 * 3_600_000;
+    case 'week': return now + 7 * 24 * 3_600_000;
+    case 'today': { const d = new Date(now); d.setHours(24, 0, 0, 0); return d.getTime(); }
+    default: return undefined;
+  }
+}
+
+/**
+ * Eco mode (2026-12-07): the bot works with fewer tokens for as long as picked (short replies, a low effort, no
+ * background turns); it can also turn on by itself while the agent's plan is nearly used up. The bot can turn it on
+ * too (`eco_mode`).
+ */
+function EcoCard({ bot, onSave }: { bot: Bot; onSave: (patch: Parameters<typeof updateBot>[1]) => void }) {
+  const t = useT();
+  const now = useNow(30_000);
+  const used = useStore((s) => {
+    const l = s.limits.find((x) => x.providerId === bot.providerId);
+    return l?.windows.length ? Math.max(...l.windows.map((w) => w.usedPercent)) : undefined;
+  });
+  const state = ecoActive(bot, now, used);
+  const auto = !!bot.eco?.auto;
+  const pick = (choice: EcoChoice) => {
+    const until = ecoUntil(choice);
+    onSave({ eco: { on: choice !== 'off', ...(until ? { until } : {}), ...(auto ? { auto } : {}) } });
+  };
+  const status = state.why === 'limits' ? t('bots.panel.eco.byLimits')
+    : state.until ? t('bots.panel.eco.until', { time: new Date(state.until).toLocaleString([], new Date(state.until).toDateString() === new Date(now).toDateString() ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }) })
+      : state.on ? t('bots.panel.eco.on') : null;
+  return (
+    <SettingsCard className="shrink-0">
+      <div className={cn(ROW, 'items-start pt-3')}>
+        <span aria-hidden className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[13px] transition-colors', state.on ? 'bg-[color-mix(in_srgb,var(--ab-success)_22%,transparent)]' : 'bg-fg/[.06] grayscale')}>🌿</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-copy text-fg">{t('bots.panel.eco')}</span>
+          <span className={cn('block text-note', state.on ? 'text-[var(--ab-success)]' : 'text-muted')}>{status ?? t('bots.panel.eco.body')}</span>
+        </span>
+        <Select fit value={state.on && state.why === 'set' ? (bot.eco?.until ? 'custom' : 'always') : 'off'} onChange={(e) => pick(e.target.value as EcoChoice)} aria-label={t('bots.panel.eco')}>
+          {state.on && state.why === 'set' && bot.eco?.until ? <option value="custom" disabled>{status}</option> : null}
+          {ECO_CHOICES.map((c) => <option key={c} value={c}>{t(`bots.panel.eco.${c}`)}</option>)}
+        </Select>
+      </div>
+      <Row label={t('bots.panel.eco.auto')}>
+        <Switch checked={auto} onChange={(v) => onSave({ eco: { on: !!bot.eco?.on, ...(bot.eco?.until ? { until: bot.eco.until } : {}), auto: v } })} label={t('bots.panel.eco.auto')} />
+      </Row>
+    </SettingsCard>
+  );
+}
+
 export function BotPanel() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
@@ -323,6 +379,7 @@ export function BotPanel() {
           </Row>
         ) : null}
       </SettingsCard>
+      <EcoCard bot={bot} onSave={save} />
     </div>
   );
 }

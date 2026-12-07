@@ -8,7 +8,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';
-import { Icon } from '../../components/ui';
+import { BotAvatar, Icon } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
@@ -104,7 +104,44 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
+/**
+ * A message another bot sent this one (`message_bot`): not yours, so not in your bubble on the right; it comes in from
+ * the left under its sender's avatar and name, in the sender's colour, like a colleague's message.
+ */
+const FromBot = memo(function FromBot({ msg }: { msg: Message }) {
+  useT();
+  const sender = useStore((s) => s.bots.find((b) => b.id === msg.from?.botId));
+  const text = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+  const color = sender?.color ?? 'var(--ab-accent)';
+  return (
+    <div className="flex w-full justify-start">
+      <div className="group/msg flex max-w-[85%] min-w-0 items-start gap-2">
+        {sender ? <BotAvatar bot={sender} size={26} still className="mt-0.5 shrink-0" /> : <span className="mt-0.5 grid size-[26px] shrink-0 place-items-center rounded-full bg-surface-2"><Icon icon={BotIcon} size={14} /></span>}
+        <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex items-center gap-1.5 text-[11px] text-muted">
+            <span className="font-semibold" style={{ color: sender?.color }}>{msg.from?.name}</span>
+            <span>·</span>
+            <span>{t('chat.message.fromBot', { name: msg.from?.name ?? '' })}</span>
+          </div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <div className="ab-edge squircle min-w-0 rounded-[18px] rounded-ss-md px-3.5 py-2 text-lead leading-6"
+              style={{ background: `color-mix(in srgb, ${color} 12%, var(--ab-content))`, boxShadow: `inset 2px 0 0 color-mix(in srgb, ${color} 70%, transparent)` }}>
+              <ChatMarkdown text={text} />
+            </div>
+            <MessageActions text={text} sent={msg} at={msg.createdAt} side="right" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean }) {
+  if (msg.via === 'bot' && msg.from) return <FromBot msg={msg} />;
+  return <YourMessage msg={msg} botName={botName} waiting={waiting} />;
+});
+
+const YourMessage = memo(function YourMessage({ msg, botName, waiting }: { msg: Message; botName?: string; waiting?: boolean }) {
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
   useT();

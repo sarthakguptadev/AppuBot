@@ -741,6 +741,18 @@ export const ui = {
       return { unread, unreadCount };
     });
   },
+  /** the computer counts more unread replies here than this screen saw (`Thread.unread`): its count wins */
+  setUnread(threadId: string, messageId: string | undefined, count: number): void {
+    setState((s) => {
+      if (s.unread[threadId] && (s.unreadCount[threadId] ?? 1) >= count) return {};
+      const unreadCount = { ...s.unreadCount, [threadId]: Math.max(count, s.unreadCount[threadId] ?? 0) };
+      saveUnreadCount(unreadCount);
+      if (s.unread[threadId]) return { unreadCount };
+      const unread: Record<string, Unread> = { ...s.unread, [threadId]: messageId ?? true };
+      saveUnread(unread);
+      return { unread, unreadCount };
+    });
+  },
   markRead(threadId: string): void {
     setState((s) => {
       if (!s.unread[threadId]) return {};

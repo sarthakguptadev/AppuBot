@@ -41,11 +41,17 @@ export function DashboardChart({ chart, accent }: { chart: Chart; accent?: strin
   const gid = useId();
   const [box, { w: W, h: H }] = useBoxSize();
   const colors = seriesColors(chart, accent);
+  const stacked = !!chart.stacked && chart.type !== 'line' && chart.type !== 'pie';
+  // stacked: each series sits on the ones before it
+  const base = useMemo(() => {
+    const acc: number[] = [];
+    return chart.series.map((s) => s.values.map((v, i) => { const b = stacked ? acc[i] ?? 0 : 0; if (stacked) acc[i] = b + Math.max(0, v); return b; }));
+  }, [chart, stacked]);
   const { min, max } = useMemo(() => {
-    const all = chart.series.flatMap((s) => s.values);
+    const all = stacked ? chart.series[0]?.values.map((_, i) => chart.series.reduce((a, s) => a + Math.max(0, s.values[i] ?? 0), 0)) ?? [] : chart.series.flatMap((s) => s.values);
     const lo = Math.min(0, ...all);
     return { min: lo < 0 ? -niceMax(-lo) : 0, max: niceMax(Math.max(0, ...all)) };
-  }, [chart]);
+  }, [chart, stacked]);
 
   if (chart.type === 'pie') {
     const s = chart.series[0];
@@ -86,7 +92,9 @@ export function DashboardChart({ chart, accent }: { chart: Chart; accent?: strin
   const ticks = [min, min + (max - min) / 2, max];
   const every = Math.max(1, Math.ceil(n / 8));
   const band = iw / n;
-  const barW = Math.max(2, (band * 0.72) / Math.max(1, chart.series.length));
+  const barW = stacked ? Math.max(2, band * 0.62) : Math.max(2, (band * 0.72) / Math.max(1, chart.series.length));
+  // values written on the chart, when there is room for them
+  const labels = !!chart.showValues && n <= 24 && band > 18;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-1.5">
@@ -112,17 +120,27 @@ export function DashboardChart({ chart, accent }: { chart: Chart; accent?: strin
         {chart.series.map((s, si) => {
           if (chart.type === 'bar') {
             return s.values.map((v, i) => {
-              const x = PAD.l + band * i + (band - barW * chart.series.length) / 2 + barW * si;
-              const top = y(Math.max(0, v)); const bottom = y(Math.min(0, v));
-              return <rect key={`${si}-${i}`} x={x} y={top} width={barW} height={Math.max(1, bottom - top)} rx={Math.min(4, barW / 3)} fill={colors[si]} />;
+              const b0 = base[si]?.[i] ?? 0;
+              const x = stacked ? PAD.l + band * i + (band - barW) / 2 : PAD.l + band * i + (band - barW * chart.series.length) / 2 + barW * si;
+              const top = y(Math.max(0, v) + b0); const bottom = y(Math.min(0, v) + b0);
+              return (
+                <g key={`${si}-${i}`}>
+                  <rect x={x} y={top} width={barW} height={Math.max(1, bottom - top)} rx={Math.min(4, barW / 3)} fill={colors[si]} />
+                  {labels && (!stacked || si === chart.series.length - 1) ? <text x={x + barW / 2} y={top - 4} textAnchor="middle" fontSize={10} fill="var(--ab-fg-2)">{short(stacked ? v + b0 : v)}</text> : null}
+                </g>
+              );
             });
           }
-          const pts = s.values.map((v, i) => `${xAt(i)},${y(v)}`);
+          const b = base[si] ?? [];
+          const pts = s.values.map((v, i) => `${xAt(i)},${y(v + (b[i] ?? 0))}`);
           const line = `M${pts.join(' L')}`;
+          // a stacked area closes on the one under it
+          const floor = stacked && si > 0 ? s.values.map((_, i) => `${xAt(i)},${y(b[i] ?? 0)}`).reverse().join(' L') : `${xAt(s.values.length - 1)},${y(Math.max(min, 0))} L${xAt(0)},${y(Math.max(min, 0))}`;
           return (
             <g key={si}>
-              {chart.type === 'area' ? <path d={`${line} L${xAt(s.values.length - 1)},${y(Math.max(min, 0))} L${xAt(0)},${y(Math.max(min, 0))} Z`} fill={`url(#${gid}-${si})`} /> : null}
+              {chart.type === 'area' ? <path d={`${line} L${floor} Z`} fill={stacked ? colors[si] : `url(#${gid}-${si})`} fillOpacity={stacked ? 0.35 : undefined} /> : null}
               <path d={line} fill="none" stroke={colors[si]} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+              {labels ? s.values.map((v, i) => <text key={i} x={xAt(i)} y={y(v + (b[i] ?? 0)) - 7} textAnchor="middle" fontSize={10} fill="var(--ab-fg-2)">{short(v)}</text>) : null}
             </g>
           );
         })}

@@ -276,6 +276,9 @@ export class ModelCatalog {
     const version = p?.version ?? null;
     const all = this.store();
     const before = all[id];
+    // a signed-out agent can't start a session: starting one only fails ("Authentication required"), again at each
+    // picker (2026-12-07 audit: Grok and Cursor, eight times a day); it is read once it is signed in
+    if (p?.auth?.state === 'logged_out') return;
     const levels: Record<string, Levels> = !fresh && before && before.version === version ? { ...before.levels } : {};
     const cwd = join(this.ctx.paths.dataDir, 'agent-probe');
     mkdirSync(cwd, { recursive: true });

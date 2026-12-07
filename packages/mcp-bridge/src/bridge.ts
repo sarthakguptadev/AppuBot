@@ -228,6 +228,9 @@ server.registerTool('remember', { description: U.remember.description, inputSche
     return text(`${r.added ? 'Saved to your memory.' : 'Your memory already says that.'}${size}`);
   } catch (e) { return err(e); }
 });
+server.registerTool('eco_mode', { description: U.eco_mode.description, inputSchema: U.eco_mode.input.shape }, async (a) => {
+  try { await waitConnected(); return text((await client.call('agent.eco.set', a)).text); } catch (e) { return err(e); }
+});
 server.registerTool('remember_about_user', { description: U.remember_about_user.description, inputSchema: U.remember_about_user.input.shape, _meta: always }, async (a) => {
   try {
     await waitConnected();
@@ -492,16 +495,19 @@ server.registerTool('marketplace', { description: B.marketplace.description, inp
 server.registerTool('dashboard_view', { description: B.dashboard_view.description, inputSchema: B.dashboard_view.input.shape }, async () => {
   try { await waitConnected(); return text((await client.call('agent.dashboard.get', {})).text); } catch (e) { return err(e); }
 });
-server.registerTool('dashboard_set_card', { description: B.dashboard_set_card.description, inputSchema: B.dashboard_set_card.input.shape }, async ({ refresh, ...rest }) => {
+server.registerTool('dashboard_set_card', { description: B.dashboard_set_card.description, inputSchema: B.dashboard_set_card.input.shape }, async ({ refresh, hide_title, ...rest }) => {
   try {
     await waitConnected();
-    const card = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+    const card = Object.fromEntries(Object.entries({ ...rest, hideTitle: hide_title }).filter(([, v]) => v !== undefined));
     const r = await client.call('agent.dashboard.set', {
       ...card,
       ...(refresh === null ? { refresh: null } : refresh ? { refresh: { everyMin: refresh.every_min, ...(refresh.command ? { command: refresh.command } : {}), ...(refresh.url ? { url: refresh.url } : {}), ...(refresh.path ? { path: refresh.path } : {}) } } : {}),
     });
     return text(r.text);
   } catch (e) { return err(e); }
+});
+server.registerTool('dashboard_arrange', { description: B.dashboard_arrange.description, inputSchema: B.dashboard_arrange.input.shape }, async () => {
+  try { await waitConnected(); return text((await client.call('agent.dashboard.arrange', {})).text); } catch (e) { return err(e); }
 });
 server.registerTool('dashboard_remove_card', { description: B.dashboard_remove_card.description, inputSchema: B.dashboard_remove_card.input.shape }, async ({ id }) => {
   try { await waitConnected(); return text((await client.call('agent.dashboard.remove', { id })).text); } catch (e) { return err(e); }

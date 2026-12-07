@@ -526,6 +526,12 @@ function handoffThread(id: string): Message[] {
     ]),
     msg('m_ho_7', id, 'agent', ago(4 * MIN), [text('Will do: it goes into October’s GSTR-1 when it arrives, and I’ll remind you before the 11 Nov deadline.')], ledger),
     msg('m_ho_8', id, 'agent', ago(4 * MIN) + 15_000, [text('All set: Ledger will file it with October’s return. Say the word and I’ll send the note from Mail.')]),
+    msg('m_ho_9', id, 'user', ago(3 * MIN), [text('Ask Ledger what we owe in GST this quarter.')]),
+    msg('m_ho_10', id, 'agent', ago(3 * MIN) + 10_000, [
+      { type: 'tool_call', toolCallId: 'tc_mb', title: 'mcp__appubot__message_bot', kind: 'other', status: 'completed', content: [{ type: 'text', text: 'Ledger replied:\nFor Q3 you owe **₹38,420** net (₹61,200 collected − ₹22,780 input credit). Due **20 Oct**.' }], locations: [], rawInput: { bot: 'Ledger', text: 'What does the user owe in GST for Q3? Net of input credit, with the due date.' } },
+      text('Ledger says **₹38,420** for Q3, due 20 Oct.'),
+    ]),
+    msg('m_ho_11', id, 'user', ago(2 * MIN), [text('Can you check the Acme PO number before you file it?')], ledger),
   ];
 }
 

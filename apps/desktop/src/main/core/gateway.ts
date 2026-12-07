@@ -1125,6 +1125,12 @@ export class Gateway {
    * Whether a paired phone has its app in front on a live connection now: it said so (`devices.presence`) within
    * PRESENCE_TTL_MS, so a phone suspended without a word counts as away soon after. Pushes skip such a phone.
    */
+  /** Whether a bot's tools bridge is connected for the thread (it connects as soon as its agent starts it). */
+  bridgeLinked(threadId: string): boolean {
+    for (const c of this.conns) if (c.authed && c.agent?.threadId === threadId && c.ws.readyState === WebSocket.OPEN) return true;
+    return false;
+  }
+
   inFront(deviceId: string, now = Date.now()): boolean {
     for (const c of this.conns) {
       if (c.deviceId === deviceId && c.foreground && c.presenceAt && now - c.presenceAt < PRESENCE_TTL_MS && c.ws.readyState === WebSocket.OPEN) return true;

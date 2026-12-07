@@ -337,7 +337,13 @@ export class LimitsService {
         return;
       }
     } catch (e) {
-      fail(errMsg(e));
+      const m = errMsg(e);
+      // a Claude Code variant whose CLI is another program (Command Code's) can't be asked: no numbers, not a failure
+      if (/argument 'stream-json' is invalid|unknown option '--input-format'/i.test(m)) {
+        this.put(key, { limits: { providerId, status: 'unavailable', message: t('main.limits.noPlan'), windows: [], updatedAt: Date.now(), source: 'none' }, fetchedAt: startedAt });
+        return;
+      }
+      fail(m);
     }
   }
 

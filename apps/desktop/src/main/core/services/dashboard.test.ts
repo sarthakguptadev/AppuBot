@@ -50,3 +50,13 @@ describe('the Dashboard', () => {
     expect(svc.get().cards[0]).toMatchObject({ number: { value: '7' }, refresh: { everyMin: 5 } });
   });
 });
+
+describe('readRefresh: the newer kinds', () => {
+  it('reads progress, html and images', async () => {
+    const { readRefresh } = await import('./dashboard');
+    expect(readRefresh('progress', '62')).toEqual({ progress: { items: [{ label: '', value: 62, max: 100 }] } });
+    expect(readRefresh('progress', '[{"label":"Run","value":3,"max":5}]').progress?.items[0]).toMatchObject({ label: 'Run', value: 3, max: 5 });
+    expect(readRefresh('html', '<b>hi</b>')).toEqual({ html: { html: '<b>hi</b>' } });
+    expect(readRefresh('image', 'https://x.test/a.png')).toEqual({ image: { url: 'https://x.test/a.png' } });
+  });
+});

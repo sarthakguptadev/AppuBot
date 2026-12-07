@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { startServerUnread } from '../../lib/serverUnread';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
@@ -110,6 +111,7 @@ export function MainLayout() {
   const settingsOpen = useStore((s) => s.settingsSection !== null);
   useShortcuts();
   useReadTracking();
+  useEffect(() => startServerUnread(), []);
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
   useEffect(() => markOnce('appubot:main-painted', true), []);

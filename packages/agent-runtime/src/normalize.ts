@@ -54,6 +54,8 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
   dashboard_view: 'Look at the dashboard',
   dashboard_set_card: 'Update the dashboard',
   dashboard_remove_card: 'Remove a dashboard card',
+  dashboard_arrange: 'Tidy the dashboard',
+  eco_mode: 'Eco mode',
   task_output: 'Task output',
   stop_task: 'Stop task',
   list_tasks: 'List tasks',

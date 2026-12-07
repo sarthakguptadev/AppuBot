@@ -335,6 +335,13 @@ export class AppUpdateService {
       case 'error':
         // a finished download still installs on quit, whatever a later check says
         if (prev.state === 'ready') return;
+        // a build from a fork or a repository with no release yet: nothing to update to, not a failure (2026-12-07
+        // audit: three warnings every check on a fork's build)
+        if (/No published versions/i.test(e.message)) {
+          if (prev.state !== 'up-to-date') this.ctx.log.info('app update: no release published yet');
+          this.state = { state: 'up-to-date', checkedAt: Date.now() };
+          break;
+        }
         this.ctx.log.warn('app update failed', e.message);
         this.state = { state: 'error', error: shortError(e.message), ...(prev.version ? { version: prev.version } : {}), checkedAt: Date.now() };
         break;

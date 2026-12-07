@@ -690,7 +690,7 @@ export class ComposioService {
     const gone = this.unavailable(slug);
     if (gone && !this.connectedSlugs().includes(slug)) throw new RpcError('unsupported', `${cantConnectText(name, gone)} Tell the user so, and do the task another way if you can.`);
     const live = () => ({ signedIn: !!this.auth() || this.direct.has(slug), connected: this.usableSlugs().includes(slug), on: appOn(this.ctx.s.bots.get(bot.id) ?? bot, slug) });
-    const hadApps = this.botApps(bot).length > 0;
+    const hadApps = this.offersApps(bot);
     // `on` only means something once connected (a bot has every connected app on unless it turned it off)
     const done = (connected: boolean, on: boolean): MethodResult<'agent.apps.request'> => ({
       slug, name, connected, on: connected && on,
@@ -752,6 +752,16 @@ export class ComposioService {
   /** The apps this bot may use: the connected ones and the ones that need no sign-in, less what is turned off for it. */
   botApps(bot: Pick<Bot, 'appsOff'>): string[] {
     return appsOn(bot, this.usableSlugs());
+  }
+
+  /**
+   * Whether a bot's agent gets the apps tools: whenever Composio is signed in or an app of its own is there, not only
+   * while the connected list names one. That list can be short for a moment (a listing that came back empty, the
+   * computer just restarted), and a session opened then had no apps tools until it restarted (2026-12-07: a Gmail
+   * routine found no `apps_` tools one morning). Each call is still checked against the bot's apps.
+   */
+  offersApps(bot: Pick<Bot, 'appsOff'>): boolean {
+    return !!this.auth() || this.direct.connectedSlugs().length > 0 || this.botApps(bot).length > 0;
   }
 
   private allowedFor(botId: string): string[] {

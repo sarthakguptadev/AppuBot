@@ -2,7 +2,7 @@
 // tabs, + for a new chat; at the right the agent's background work, the model, pin and the side panel. The group
 // room's header keeps the older strip and capsule (CRUMB, HEADER_STRIP below; GroupView).
 import { useEffect, useMemo } from 'react';
-import type { Bot, Thread } from '@appubot/protocol';
+import { ecoActive, type Bot, type Thread } from '@appubot/protocol';
 import { BotAvatar, Button, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { GlobeSimple, PanelRight, Pin, Plus, SquarePen, X } from '../../components/ui/icons';
 import { shortcut } from '../../lib/platform';
@@ -49,6 +49,11 @@ function BotTab({ bot, on, here, solo, onOpen, onClose }: { bot: Bot; on: boolea
   const work = useWorkMood(bot.id);
   const presence = useStore((s) => s.threads.some((x) => x.botId === bot.id && x.status === 'waiting') ? 'needs-you' : s.threads.some((x) => x.botId === bot.id && x.status === 'running') ? 'working' : null);
   const unread = useStore((s) => !here && s.threads.some((x) => x.botId === bot.id && !!s.unread[x.id]));
+  const now = useMinuteNow();
+  const eco = useStore((s) => {
+    const l = s.limits.find((x) => x.providerId === bot.providerId);
+    return ecoActive(bot, now, l?.windows.length ? Math.max(...l.windows.map((w) => w.usedPercent)) : undefined).on;
+  });
   return (
     <div
       role="tab"
@@ -60,6 +65,7 @@ function BotTab({ bot, on, here, solo, onOpen, onClose }: { bot: Bot; on: boolea
         <BotAvatar bot={bot} size={20} compact mood={presence === 'needs-you' ? 'needs-you' : presence === 'working' ? work ?? 'working' : 'rest'} className="ab-bot-calm" />
         <span className="min-w-0 truncate font-medium">{bot.name}</span>
         {here && bot.title ? <span className="hidden min-w-0 truncate text-muted @[720px]:inline">· {bot.title}</span> : null}
+        {eco ? <span title={t('bots.panel.eco')} className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ab-success)_16%,transparent)] px-1.5 text-[10.5px] leading-4 font-semibold text-[var(--ab-success)]">🌿{here ? ` ${t('chat.header.eco')}` : ''}</span> : null}
         {unread ? <span role="img" aria-label={t('sidebar.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}
         {presence === 'needs-you' && !here ? <span role="img" aria-label={t('chat.header.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
       </button>

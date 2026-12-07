@@ -16,7 +16,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, type ApprovalLevel } from '@appubot/protocol';
-import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
+import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, ecoActive, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
 import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
@@ -88,6 +88,20 @@ interface Job {
  * an agent that takes it into the running turn: answer it, then carry on, so a question never costs the job. The answer
  * goes out with `send_message`, the one thing the chat shows before the turn's reply.
  */
+/**
+ * Opens the message that comes right after one of AppuBot's hidden asides (what to remember, a reaction): the aside
+ * may have been cut short by it, and its "no tools, answer in a line" must not carry over (2026-12-07: a routine's
+ * prompt that came during a memory turn was answered "NONE" and its job never done).
+ */
+export const AFTER_ASIDE_HINT = '[AppuBot: the note before this, about your memory or a reaction, is over (it may have been cut short): drop it and its "no tools" rule. Handle the message below fully, with every tool you need. Do not mention this note.]';
+
+const afterAside = (job: Job): Job => ({ ...job, preface: job.preface ? `${AFTER_ASIDE_HINT}\n${job.preface}` : AFTER_ASIDE_HINT });
+
+/**
+ * Opens every prompt while the bot is in eco mode (`Bot.eco`): the same job, done with fewer tokens.
+ */
+export const ECO_HINT = '[AppuBot: eco mode is on, to save tokens. Do what is asked and only that: reply in a few short lines, no preamble or recap; read only the parts of files you need, search before you read; no subagents, no extra checks or side work, no follow-up suggestions. Quality of the result first, words second. Do not mention this note unless asked.]';
+
 export const MID_JOB_HINT = '[AppuBot: the user sent the message below while you were working. Answer it now with your send_message tool, in a line or two, then carry on with what you were doing; stop or change course only if the message asks you to. This note is from AppuBot, not the user: do not mention it.]';
 export const VOICE_TURN_HINT = '[AppuBot: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. This note is from AppuBot, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
@@ -107,6 +121,10 @@ interface ThreadRun {
   agentToken?: string;
   /** whether the bridge offered the apps tools when the session started ('apps'; '' without them) */
   appsKey?: string;
+  /** the effort the session had before eco mode lowered it, put back once eco mode ends */
+  effortBeforeEco?: string;
+  /** when its agent session was opened (its tools bridge has had time to connect a while after) */
+  openedAt?: number;
   /** what the bot looked like to the agent when the session started (its instructions file, computer use) */
   profileKey?: string;
   /** the settings its model's switches gave the agent when the session started (`pickStart`) */
@@ -202,6 +220,10 @@ export function levelAllows(level: ApprovalLevel, kind: string, bridgeTool: stri
 const HIDDEN_TURN_MS = 120_000;
 /** A thread quiet this long has its idle agent asked what to remember (`CoreDeps.memoryIdleSaveMs` in tests)... */
 const IDLE_SAVE_MS = 20 * 60_000;
+/** A session's tools bridge connects within this long of its start; missing after it, the bridge is gone. */
+const BRIDGE_GRACE_MS = 60_000;
+/** what an agent answers a call to a tool of AppuBot's it no longer has */
+const MISSING_BRIDGE = /no (?:such )?tool (?:named |called )?["'`]?(?:mcp__)?appubot[_.:/]|appubot[_.:/][a-z_]+["'`]? (?:is )?(?:not|no longer) (?:currently )?available/i;
 /** ...once it has answered at least this many of the user's messages since it was last asked. */
 const IDLE_SAVE_MIN_TURNS = 2;
 /** How long a job runs past its first step before the line the bot wrote ahead of it shows as a note (`armOpeningNote`). */
@@ -408,6 +430,8 @@ export class ChatService {
     const userMsg: Message = { id: newId('msg'), threadId: thread.id, role: 'user', parts, status: 'complete', via, ...(opts.from ? { from: opts.from } : {}), ...(opts.routine && via === 'routine' ? { routine: opts.routine } : {}), ...(p.clientId ? { clientId: p.clientId } : {}), createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(userMsg);
     if (isDefaultTitle(thread.title) && text.trim()) this.ctx.s.threads.rename(thread.id, autoTitle(text));
+    // the user writes here, so what the bot said before is read
+    if (via === 'desktop' || via === 'mobile') this.ctx.s.threads.read(thread.id);
 
     // an AppuBot Cloud computer the backend paused (payment on hold, plan ended): the message is kept, and answered
     // with the reason instead of a turn (the agent never starts)
@@ -657,6 +681,9 @@ export class ChatService {
     const sid = this.liveSession(run.threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!thread || !bot || !sid || run.inflight || run.queue.length || this.ctx.s.appUpdate?.stopped) return;
+    // its last turn failed (a usage limit, signed out): asking now would only fail again and spend what is left;
+    // in eco mode AppuBot's own turns wait too
+    if (thread.status === 'error' || this.ecoOf(bot).on) return;
     if (run.userTurns < (why === 'idle' ? IDLE_SAVE_MIN_TURNS : 1)) return;
     run.userTurns = 0;
     this.markMemoryTurns(thread);
@@ -687,7 +714,7 @@ export class ChatService {
   private async tidyMemoryFrom(run: ThreadRun): Promise<void> {
     const thread = this.ctx.s.threads.get(run.threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
-    if (!thread || !bot || !this.ctx.s.bots.cleanupDue(bot.id)) return;
+    if (!thread || !bot || !this.ctx.s.bots.cleanupDue(bot.id) || this.ecoOf(bot).on) return;
     const groups = await this.ctx.s.bots.memoryGroups(bot.id);
     // memory search can't run yet: another time
     if (!groups) return;
@@ -724,7 +751,7 @@ export class ChatService {
     run.hidden = undefined;
     run.inflight = false;
     const next = this.closing ? undefined : run.queue.shift();
-    if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+    if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, afterAside(next));
   }
 
   /** Once the thread has been quiet `IDLE_SAVE_MS`, its agent is asked what to remember (a new turn calls it off). */
@@ -900,6 +927,10 @@ export class ChatService {
       blocks.unshift({ type: 'text', text: renderInstructionsPreface(bot, run.needsInstructions.changed, this.ctx.s.bots.instructionsOptions(bot)) });
       run.needsInstructions = undefined;
     }
+    // eco mode: a note before the prompt and the agent's lowest useful effort; out of it, the effort it had again
+    const eco = this.ecoOf(bot).on;
+    if (eco) blocks.unshift({ type: 'text', text: ECO_HINT });
+    await this.applyEcoEffort(run, sid, eco);
     for (let moved = false; ; moved = true) {
       try {
         const result = await this.ctx.runtime.prompt(sid, blocks);
@@ -1166,6 +1197,9 @@ export class ChatService {
     threads.flush(run.threadId);
     const preview = (!nothingNew && messagePreview(msg)) || (error ? t('main.chat.errorPreview', { error }) : thread.lastMessagePreview);
     threads.update(run.threadId, { status: error ? 'error' : 'idle', lastMessagePreview: preview.slice(0, 200) });
+    // a reply worth reading: unread on every screen until one reads it, even those not connected right now
+    // (not an answer to another bot's message: it goes back to that bot, whose chat shows it)
+    if (status !== 'cancelled' && !nothingNew && !run.job?.opener && run.job?.via !== 'bot' && (msg.parts.length || error)) threads.noteUnread(run.threadId, msg.id);
     if (error) void this.ctx.s.providers.refreshQuiet(thread.providerId);
 
     const via = run.job?.via ?? 'desktop';
@@ -1246,7 +1280,7 @@ export class ChatService {
     // its apps then, so turning one off or on needs no restart)
     // whose logins the agent runs with (§6.11): a team member's own home, keys and apps on a team's computer set so
     const scope = this.ctx.s.logins.scopeOfBot(bot);
-    const apps = this.ctx.s.composioFor(scope).botApps(bot).length > 0;
+    const apps = this.ctx.s.composioFor(scope).offersApps(bot);
     // the custom connectors' tools it may use (the bridge offers them as its own): a change restarts the agent, like apps
     const connectorsKey = this.ctx.s.connectors.signature(bot.id);
     const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}`;
@@ -1262,7 +1296,13 @@ export class ChatService {
       const sid = run.sessionId;
       const info = rt.getSession(sid);
       const alive = !!info && info.state !== 'closed' && info.state !== 'error';
-      if (alive && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
+      // its tools bridge went away (the MCP server crashed or the agent dropped it): the agent goes on without AppuBot's
+      // tools, apps included ("No tool named appubot_send_file"), until it starts again (2026-12-07 audit)
+      // (Claude Code starts its MCP servers with the session and keeps them; other agents may start theirs later, so
+      // for them a call that finds no AppuBot tool tells it instead: `noteMissingBridge`)
+      const bridgeLost = alive && thread.providerId.startsWith('claude-code') && !!this.ctx.gateway.bridgeLinked && Date.now() - (run.openedAt ?? Date.now()) > BRIDGE_GRACE_MS && !this.ctx.gateway.bridgeLinked(thread.id);
+      if (bridgeLost) this.ctx.log.warn(`thread ${thread.id}: ${bot.name}'s tools bridge is gone; restarting its agent`);
+      if (alive && !bridgeLost && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1350,6 +1390,7 @@ export class ChatService {
     run.sessionId = info.id;
     run.agentToken = token;
     run.appsKey = appsKey;
+    run.openedAt = Date.now();
     run.profileKey = profileKey;
     run.startKey = startKey;
     run.needsPreface = fresh;
@@ -1660,10 +1701,55 @@ export class ChatService {
       threads.touchMessage(threadId);
       this.backstopFloor(threadId, part);
       if (part.type === 'tool_call' && msg === run.agentMsg) this.armOpeningNote(run, msg, idx);
+      if (part.type === 'tool_call' && part.status === 'failed') this.noteMissingBridge(run, part);
     } else if (op.op === 'terminal_output') {
       const owner = [run.agentMsg, ...(run.earlier ?? []).map((e) => e.msg)].find((m) => hasTerminal(m, op.terminalId)) ?? run.agentMsg;
       this.appendTerminal(run, owner, op.terminalId, op.chunk);
     }
+  }
+
+  /** Whether a bot is in eco mode now (turned on, or on by itself while its agent's plan is nearly used up). */
+  ecoOf(bot: Bot): ReturnType<typeof ecoActive> {
+    let used: number | undefined;
+    if (bot.eco?.auto) {
+      const limits = this.ctx.s.limits?.list(this.ctx.s.logins.scopeOfBot(bot)).find((l) => l.providerId === bot.providerId);
+      if (limits?.windows.length) used = Math.max(...limits.windows.map((w) => w.usedPercent));
+    }
+    return ecoActive(bot, Date.now(), used);
+  }
+
+  /** In eco mode the session runs at its lowest useful effort ('low' when it has one); after it, at the one it had. */
+  private async applyEcoEffort(run: ThreadRun, sid: string, eco: boolean): Promise<void> {
+    const rt = this.ctx.runtime;
+    const info = rt.getSession(sid);
+    if (!info?.efforts.length) return;
+    try {
+      if (eco) {
+        const levels = info.efforts.filter((e) => e.id !== AGENT_DEFAULT_EFFORT);
+        const low = levels.find((e) => e.id === 'low') ?? levels[0];
+        if (!low || low.id === info.currentEffortId) return;
+        run.effortBeforeEco ??= info.currentEffortId ?? AGENT_DEFAULT_EFFORT;
+        await rt.setEffort(sid, low.id);
+      } else if (run.effortBeforeEco) {
+        const back = run.effortBeforeEco;
+        run.effortBeforeEco = undefined;
+        if (back !== info.currentEffortId && info.efforts.some((e) => e.id === back)) await rt.setEffort(sid, back);
+      }
+    } catch (e) {
+      this.ctx.log.warn(`eco mode: setting the effort of thread ${run.threadId} failed`, errMsg(e));
+    }
+  }
+
+  /**
+   * A call that found none of AppuBot's tools ("No tool named appubot_send_file is currently available"): the agent
+   * lost its tools bridge, so its next turn starts it again (resuming the conversation) and has them back.
+   */
+  private noteMissingBridge(run: ThreadRun, part: Extract<Part, { type: 'tool_call' }>): void {
+    if (run.restart) return;
+    const said = [part.title, ...part.content.map((c) => (c.type === 'text' ? c.text : '')), typeof part.rawOutput === 'string' ? part.rawOutput : JSON.stringify(part.rawOutput ?? '')].join(' ');
+    if (!MISSING_BRIDGE.test(said)) return;
+    run.restart = true;
+    this.ctx.log.warn(`thread ${run.threadId}: the agent has lost AppuBot's tools; its next turn restarts it`);
   }
 
   /**
@@ -1922,7 +2008,7 @@ export class ChatService {
       // cancelled (the user wrote meanwhile): the reaction rides along with that message instead
       if (keep) this.reactionNotes.set(threadId, [...notes, ...(this.reactionNotes.get(threadId) ?? [])].slice(-5));
       const next = this.closing ? undefined : run.queue.shift();
-      if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
+      if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, afterAside(next));
     }
   }
 

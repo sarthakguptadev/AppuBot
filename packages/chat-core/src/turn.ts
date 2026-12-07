@@ -6,7 +6,7 @@
 import type { Message, Part } from '@appubot/protocol';
 import { formatDuration } from './format';
 import { t, t as tr, tn } from './i18n';
-import { commandReadTargets, diffStat, isMemoryTool, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
+import { bridgeTool, commandReadTargets, diffStat, isMemoryTool, isSendFileTitle, rawCommand, thoughtLine, toolPaths, type ToolCallPart } from './toolText';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 export interface Indexed<T extends Part = Part> { part: T; index: number }
@@ -26,15 +26,24 @@ export interface TurnLayout {
 }
 
 /** Claude Code's internal tool lookups say nothing to the person reading the chat; empty thoughts neither, and the bot's memory works quietly. */
+/**
+ * A message to another bot (`message_bot`, `message_bots`): not a step of the work but part of the reply, shown as a
+ * card of its own (who it went to, what it said, the answer), so the user follows the bots' exchange.
+ */
+export const isBotExchange = (p: Part): p is ToolCallPart => {
+  if (p.type !== 'tool_call') return false;
+  const b = bridgeTool(p.title);
+  return b === 'message_bot' || b === 'message_bots';
+};
 const hidden = (p: Part) => (p.type === 'tool_call' && (p.title === 'ToolSearch' || isMemoryTool(p))) || (p.type === 'thought' && thoughtLine(p.text) === null);
 /** The bot's working: tool calls, thoughts and its narration, but not a message it sent you on purpose (`said`). */
-const isWork = (p: Part): p is ToolCallPart | P<'thought'> | P<'text'> => p.type === 'tool_call' || p.type === 'thought' || (p.type === 'text' && !p.said);
+const isWork = (p: Part): p is ToolCallPart | P<'thought'> | P<'text'> => (p.type === 'tool_call' && !isBotExchange(p)) || p.type === 'thought' || (p.type === 'text' && !p.said);
 const hasText = (x: Indexed) => x.part.type === 'text' && x.part.text.trim().length > 0;
 
 export function layoutTurn(parts: Part[]): TurnLayout {
   // every work entry folds, reasoning included: the fold runs to the last tool call or thought
   let lastTool = -1;
-  parts.forEach((p, i) => { if ((p.type === 'tool_call' || p.type === 'thought') && !hidden(p)) lastTool = i; });
+  parts.forEach((p, i) => { if (((p.type === 'tool_call' && !isBotExchange(p)) || p.type === 'thought') && !hidden(p)) lastTool = i; });
   if (lastTool === -1) return { work: [], pinned: [], answer: parts.flatMap((part, index) => (hidden(part) ? [] : [{ part, index }])), hasWork: false };
 
   const work: WorkItem[] = [];
@@ -84,7 +93,7 @@ export function chunkWork(all: Indexed[]): Chunk[] {
     run = [];
   };
   for (const item of items) {
-    if (item.part.type === 'tool_call') { run.push(item as Indexed<ToolCallPart>); continue; }
+    if (item.part.type === 'tool_call' && !isBotExchange(item.part)) { run.push(item as Indexed<ToolCallPart>); continue; }
     flush();
     out.push({ kind: 'item', item });
   }
@@ -93,7 +102,7 @@ export function chunkWork(all: Indexed[]): Chunk[] {
 }
 
 /** Tool calls, tool runs and thoughts: rows of the work log rather than the reply. */
-export const isWorkChunk = (c: Chunk): boolean => c.kind === 'group' || c.item.part.type === 'tool_call' || c.item.part.type === 'thought';
+export const isWorkChunk = (c: Chunk): boolean => c.kind === 'group' || (c.item.part.type === 'tool_call' && !isBotExchange(c.item.part)) || c.item.part.type === 'thought';
 
 /**
  * One assistant row: the work that came before its words (`lead`), its text and cards (`content`), and, on the

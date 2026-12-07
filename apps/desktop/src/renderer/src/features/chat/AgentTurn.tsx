@@ -14,6 +14,7 @@ import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
 import { PagePart } from './PagePart';
+import { BotExchangeCard } from './BotExchangeCard';
 import { RoutineCards } from './RoutineCards';
 import { DISCLOSURE_CLEANUP_MS, DISCLOSURE_MS, DisclosureChevron, DisclosureRegion } from './Disclosure';
 import { LiveElapsed } from './LiveTimer';
@@ -29,7 +30,7 @@ import { MessageActions } from './MessageActions';
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  botWorkMood, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood,
+  botWorkMood, isBotExchange, isMemoryNoticePart, linkMentions, liveStepLabel, reactionBy, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
@@ -123,7 +124,9 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
         : <ChatMarkdown text={text} streaming={isLast} />;
     }
     case 'thought': return <ThoughtRow text={part.text} />;
-    case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
+    case 'tool_call': return isBotExchange(part)
+      ? <BotExchangeCard part={part} senderId={ctx.botId} settled={ctx.settled} />
+      : <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
     case 'file': return <FileTile file={part.file} />;
     case 'page': return <PagePart part={part} />;
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)

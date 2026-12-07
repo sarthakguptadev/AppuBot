@@ -265,6 +265,12 @@ export const BotSchema = z.object({
    */
   chief: z.boolean().default(false),
   /**
+   * Eco mode (2026-12-07): the bot spends fewer tokens for a while: short answers, no extra work, a low reasoning
+   * effort, and none of AppuBot's own background turns. `on` until `until` (absent: until turned off); `auto` turns it
+   * on by itself while the agent's plan is nearly used up (`ECO_AUTO_PERCENT`). `ecoActive` says whether it is on now.
+   */
+  eco: z.object({ on: z.boolean(), until: z.number().optional(), auto: z.boolean().optional() }).optional(),
+  /**
    * A custom character from the computer's library (`characters.*`) the bot wears instead of `shape`; absent, or one
    * that is gone, draws `shape`. `''` in `bots.update` takes it off.
    */
@@ -383,6 +389,12 @@ export const ThreadSchema = z.object({
    * everything said in it, those prompts too, so its titles for this thread are no longer taken.
    */
   memoryTurns: z.boolean().optional(),
+  /**
+   * The bot's replies here nobody has read yet, as the computer counts them (a routine's result, an answer that came
+   * while no screen was connected): every screen shows them as the thread's unread badge until one reads it
+   * (`threads.read`). `from`: the first of them, where the chat's "NEW" line goes.
+   */
+  unread: z.object({ count: z.number().int().nonnegative(), from: Id.optional() }).optional(),
   lastMessagePreview: z.string().default(''),
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -1683,3 +1695,17 @@ export const SystemInfoSchema = z.object({
   messageSearch: z.boolean().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;
+
+/** Eco mode turns on by itself (`Bot.eco.auto`) once a window of the agent's plan is this used (percent). */
+export const ECO_AUTO_PERCENT = 80;
+
+/**
+ * Whether a bot is in eco mode now: turned on and not past its end, or on by itself because its agent's plan is nearly
+ * used up (`usedPercent`: the fullest window of its limits, when known). `why` says which.
+ */
+export function ecoActive(bot: Pick<Bot, 'eco'>, now: number, usedPercent?: number): { on: boolean; why?: 'set' | 'limits'; until?: number } {
+  const e = bot.eco;
+  if (e?.on && (!e.until || e.until > now)) return { on: true, why: 'set', ...(e.until ? { until: e.until } : {}) };
+  if (e?.auto && usedPercent !== undefined && usedPercent >= ECO_AUTO_PERCENT) return { on: true, why: 'limits' };
+  return { on: false };
+}

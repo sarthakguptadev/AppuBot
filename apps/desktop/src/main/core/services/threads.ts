@@ -168,6 +168,20 @@ export class ThreadsService {
     return next;
   }
 
+  /** A reply of the bot's nobody has read yet (`Thread.unread`): counted on the thread, so every screen shows it. */
+  noteUnread(id: string, messageId: string): void {
+    const t = this.get(id);
+    if (!t || t.source === 'channel' || t.source === 'group') return;
+    this.update(id, { unread: { count: (t.unread?.count ?? 0) + 1, from: t.unread?.from ?? messageId } }, false);
+  }
+
+  /** Read on some screen: its unread replies are cleared everywhere. */
+  read(id: string): { ok: true } {
+    const t = this.get(id);
+    if (t?.unread) this.update(id, { unread: undefined }, false);
+    return { ok: true };
+  }
+
   /** A rename isn't activity: the thread keeps its place in the lists. */
   rename(id: string, title: string): Thread { return this.update(id, { title: title.replace(/\s+/g, ' ').trim().slice(0, 120) || DEFAULT_TITLE }, false); }
 

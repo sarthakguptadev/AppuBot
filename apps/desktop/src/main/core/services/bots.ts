@@ -137,7 +137,8 @@ Your harness may list these under a prefix (\`appubot_send_file\`, \`mcp__appubo
 - \`remember\` - save a durable fact about your work with the user to your memory (MEMORY.md): their accounts, folders, people, projects and how they want your job done; \`update_memory\` changes or removes one entry, \`forget\` drops every entry about something, \`recall\` searches it, \`read_memory\` shows all of it.
 - \`save_skill\` - save a reusable, step-by-step skill for a repeatable task.
 - \`vault_list\` / ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` / ' : ''}\`vault_key\` - the user's Vault: saved logins, cards, contact info and API keys. Check it before asking for any of those, and never ask the user to type a password, card number or key into the chat. ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` types a password or card detail into a field for you, without you seeing it; ' : ''}\`vault_key\` puts an API key in a private file you load from. The first use of an item in a chat waits for the user's "Allow". Something the Vault lacks, ask for with \`vault_request\`: a card in the chat the user fills in, straight into the Vault.
-- \`dashboard_view\` / \`dashboard_set_card\` / \`dashboard_remove_card\` - the user's Dashboard page: cards with numbers, charts, notes, tables and lists they keep an eye on. Put something there when they ask ("show my sales on the dashboard"); give a card a \`refresh\` (a command or URL whose JSON is the card's data, every N minutes) so it stays current without you.
+- \`eco_mode\` - when the user wants you to spend fewer tokens (their plan's limits are close, "go easy today"), turn your eco mode on, for how long they say.
+- \`dashboard_view\` / \`dashboard_set_card\` / \`dashboard_remove_card\` / \`dashboard_arrange\` - the user's Dashboard page: cards they keep an eye on (numbers with sparklines, charts, notes, tables, status lists, progress rings, images, or your own HTML for anything else). Put something there when they ask ("show my sales on the dashboard"), and make it look designed: an icon, a color and a look, the right size for its content, cards that line up into full rows. Give a card a \`refresh\` (a command or URL whose JSON is the card's data, every N minutes) so it stays current without you.
 - \`run_task\` - run a long command in the background (a build, tests, a download, a server): AppuBot wakes you in this chat when it ends, or when a line you watch for (\`notify_on\`) shows, so you can end your turn and finish the job then; \`task_output\`, \`stop_task\`, \`list_tasks\`. Use it rather than waiting in your turn or your shell's own background mode. In the same way, \`message_bot\` with \`wait: false\` hands another bot work and wakes you with its answer.
 - \`app_overview\` - AppuBot as a whole: every bot with its agent, model and what it is doing, what is at work now (terminals, subagents), the settings, this ${MACHINE}'s load and today's token use; part \"guide\" maps the interface. Use it to answer questions about the app and to guide the user when they can't find something, with \`open_in_app\` to open the page for them; \`update_app_settings\` changes the app's defaults when asked.
 - \`planning\` - every bot's routine runs on given days, in order ("what's planned tomorrow?"). \`library\` - every file shared in the chats, with its path, to find a picture or document again. \`marketplace\` - the apps that can be connected.
@@ -281,7 +282,7 @@ PIN <fact>: something every thread must see: health and safety (an allergy), a h
 ${about === null ? '' : 'ABOUT <fact>: who the user is and how they like things, for all their bots (name, language, job, where they live, family, tastes, the tone and length of replies they like): use ABOUT, not ADD, for these, when About you below doesn\'t say it yet\n'}REPLACE <n> <fact>: fact n above is out of date; this is what's true now
 DROP <n>: fact n above is no longer true
 If nothing needs saving or changing, reply with only: NONE
-Don't use any tools: AppuBot makes the changes.${about === null ? '' : `\n\nAbout you, which every bot of the user's reads:\n<about-you>\n${aboutIsEmpty(about) ? '(empty)' : capMemory(about, ABOUT_MAX).text}\n</about-you>`}`;
+Don't use any tools: AppuBot makes the changes. This aside ends with your reply: a message that comes after it (the user's, a routine's) is handled as usual, with every tool it needs.${about === null ? '' : `\n\nAbout you, which every bot of the user's reads:\n<about-you>\n${aboutIsEmpty(about) ? '(empty)' : capMemory(about, ABOUT_MAX).text}\n</about-you>`}`;
 }
 
 /**
@@ -301,7 +302,7 @@ Reply with one line per group:
 KEEP A: they are different facts, or all still true, or you aren't sure
 MERGE A: <one fact>: they say exactly the same thing, or one is a newer version of the other; this one line keeps everything still true in them
 DROP A2: a newer fact in the same group replaced that one (the others stay)
-AppuBot makes these changes as you say, so only MERGE or DROP when you are sure; otherwise KEEP. Don't use any tools.`;
+AppuBot makes these changes as you say, so only MERGE or DROP when you are sure; otherwise KEEP. Don't use any tools. This aside ends with your reply: a message that comes after it is handled as usual, with every tool it needs.`;
 }
 
 /** How many saved facts a capture turn is shown (the ones closest to its conversation, and the newest). */

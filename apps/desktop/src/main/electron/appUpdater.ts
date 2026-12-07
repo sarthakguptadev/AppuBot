@@ -33,7 +33,8 @@ export function createAppUpdaterHost(log: Logger): AppUpdaterHost | undefined {
   autoUpdater.logger = {
     info: (m: unknown) => log.info(`updater: ${String(m)}`),
     warn: (m: unknown) => log.warn(`updater: ${String(m)}`),
-    error: (m: unknown) => log.warn(`updater: ${String(m)}`),
+    // its errors come back as an 'error' event too, which AppUpdateService logs (or not: no release yet is no failure)
+    error: (m: unknown) => log.debug(`updater: ${String(m)}`),
     debug: (m: unknown) => log.debug(`updater: ${String(m)}`),
   };
   if (!autoUpdater.isUpdaterActive()) return undefined;

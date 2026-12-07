@@ -394,6 +394,8 @@ export const Methods = {
    */
   'threads.commands': { params: z.object({ id: Id }), result: z.object({ commands: z.array(SlashCommandSchema) }) },
   'threads.messages': { params: z.object({ id: Id, before: Timestamp.optional(), limit: z.number().default(200) }), result: z.array(MessageSchema) },
+  /** The thread was read on some screen: its unread replies (`Thread.unread`) are cleared everywhere. */
+  'threads.read': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'threads.rename': { params: z.object({ id: Id, title: z.string() }), result: ThreadSchema },
   'threads.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'threads.setMode': { params: z.object({ id: Id, modeId: z.string() }), result: ThreadSchema },
@@ -947,6 +949,8 @@ export const Methods = {
    * `memory.forget` removes every line containing `text`. `chars` is the memory's size afterwards.
    */
   /** a fact about the user themselves, for every one of their bots (ABOUT-YOU.md, Settings › About you) */
+  /** the bot turns its own eco mode on (for `hours`, else until turned off) or off (`eco_mode`) */
+  'agent.eco.set': { params: z.object({ on: z.boolean(), hours: z.number().positive().max(24 * 30).optional(), auto: z.boolean().optional() }), result: z.object({ text: z.string() }) },
   'agent.about.add': { params: z.object({ text: z.string().min(1).max(400) }), result: z.object({ added: z.boolean() }) },
   'agent.remember': { params: z.object({ text: z.string() }), result: z.object({ ok: z.literal(true), path: z.string(), added: z.boolean(), chars: z.number().int() }) },
   'agent.memory.read': { params: Empty, result: z.object({ memory: z.string(), path: z.string(), chars: z.number().int() }) },

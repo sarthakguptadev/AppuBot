@@ -63,10 +63,10 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.about.add', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.setTheme', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.about.add', 'agent.eco.set', 'agent.memory.read', 'agent.memory.update', 'agent.memory.forget', 'agent.memory.recall',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
-  'agent.planning', 'agent.library', 'agent.market', 'agent.overview', 'agent.navigate', 'agent.settings.update', 'agent.tasks.start', 'agent.tasks.output', 'agent.tasks.stop', 'agent.tasks.list', 'agent.dashboard.get', 'agent.dashboard.set', 'agent.dashboard.remove',
+  'agent.planning', 'agent.library', 'agent.market', 'agent.overview', 'agent.navigate', 'agent.settings.update', 'agent.tasks.start', 'agent.tasks.output', 'agent.tasks.stop', 'agent.tasks.list', 'agent.dashboard.get', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.dashboard.arrange',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
@@ -232,6 +232,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
     'threads.messages': (p) => s.threads.messages(p.id, { before: p.before, limit: p.limit }),
     'threads.history': (p) => s.threads.threadHistory(p.id, p),
+    'threads.read': (p) => s.threads.read(p.id),
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
     'threads.delete': (p) => s.threads.delete(p.id),
     'search.messages': (p) => s.search.search(p.query, { botId: p.botId, limit: p.limit }),
@@ -539,6 +540,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.speak': (p, cx) => s.agentBridge.speak(agentCtx(cx), p),
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),
     'agent.about.add': (p, cx) => s.bots.addAbout(agentCtx(cx).botId, p.text),
+    'agent.eco.set': (p, cx) => {
+      const bot = s.bots.require(agentCtx(cx).botId);
+      const until = p.on && p.hours ? Date.now() + p.hours * 3_600_000 : undefined;
+      s.bots.update(bot.id, { eco: { on: p.on, ...(until ? { until } : {}), ...(p.auto !== undefined ? { auto: p.auto } : bot.eco?.auto !== undefined ? { auto: bot.eco.auto } : {}) } });
+      const when = until ? ` until ${new Date(until).toLocaleString()}` : p.on ? ' until it is turned off' : '';
+      return { text: p.on ? `Eco mode is on${when}: from your next turn you work with fewer tokens (short replies, low effort, no side work). The user sees it in your panel.` : `Eco mode is off${p.auto ? ', but it turns on by itself when the plan is nearly used up' : ''}.` };
+    },
     'agent.memory.read': (_p, cx) => s.agentBridge.readMemory(agentCtx(cx)),
     'agent.memory.update': (p, cx) => s.agentBridge.updateMemory(agentCtx(cx), p.find, p.text),
     'agent.memory.forget': (p, cx) => s.agentBridge.forgetMemory(agentCtx(cx), p.text),
@@ -561,6 +569,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.layout': (p) => s.dashboard.layout(p.cards, p.moved),
     'dashboard.remove': (p) => s.dashboard.remove(p.id),
     'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
+    'dashboard.arrange': () => s.dashboard.arrange(),
+    'agent.dashboard.arrange': () => { s.dashboard.arrange(); return { text: `Arranged the dashboard:\n${s.dashboard.describe()}` }; },
     'agent.tasks.start': async (p, cx) => ({ id: await s.tasks.start(agentCtx(cx), p) }),
     'agent.tasks.output': (p, cx) => ({ text: s.tasks.output(agentCtx(cx), p.id, p.lines) }),
     'agent.tasks.stop': (p, cx) => ({ text: s.tasks.stop(agentCtx(cx), p.id) }),
