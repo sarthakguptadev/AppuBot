@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- 2026.1207.2: drag a bot to reorder it, and every awake computer's bots update live under All. The sidebar of bots
+     from every computer, one bot lifted mid-drag above a gap where it will land, and a
+     cloud computer's bot at work (its working dot and spinner, its last line growing), over a lit horizon.
+     Black = ground, #555 = dim ink, #aaa = orange, white = bright ink (scripts/whats-new-header.mjs). -->
+<html><head><meta charset="utf-8"><style>
+  html, body { margin: 0; width: 496px; height: 232px; overflow: hidden; background: #000; }
+  .a { position: absolute; box-sizing: border-box; }
+  .o { border-radius: 50%; }
+  .p { border-radius: 99px; }
+  .D { background: #555; } .O { background: #aaa; } .B { background: #fff; } .G { background: #000; }
+</style></head><body>
+  <!-- the horizon: a planet's lit edge, and the haze over it -->
+  <div class="a o" style="left:-60px;top:150px;width:616px;height:150px;background:radial-gradient(closest-side, #6e6e6e, #000)"></div>
+  <div class="a o" style="left:-352px;top:204px;width:1200px;height:1200px;background:radial-gradient(closest-side, #000 97.6%, #4a4a4a 98.4%, #e0e0e0 99.4%, #aaa 100%)"></div>
+  <!-- stars -->
+  <div class="a" style="left:28px;top:30px;width:4px;height:4px;background:#fff"></div>
+  <div class="a" style="left:66px;top:84px;width:2px;height:2px;background:#aaa"></div>
+  <div class="a" style="left:470px;top:24px;width:4px;height:4px;background:#aaa"></div>
+  <div class="a" style="left:478px;top:94px;width:2px;height:2px;background:#fff"></div>
+  <div class="a" style="left:20px;top:128px;width:2px;height:2px;background:#888"></div>
+  <div class="a" style="left:474px;top:150px;width:2px;height:2px;background:#888"></div>
+  <div class="a" style="left:96px;top:40px;width:2px;height:2px;background:#888"></div>
+  <div class="a" style="left:404px;top:58px;width:2px;height:2px;background:#fff"></div>
+
+  <!-- the sidebar -->
+  <div class="a D" style="left:132px;top:18px;width:232px;height:186px;border-radius:18px"></div>
+  <!-- the round computers button, search and + -->
+  <div class="a o G" style="left:290px;top:26px;width:20px;height:20px"></div>
+  <div class="a B" style="left:294px;top:30px;width:12px;height:8px;border-radius:2px"></div>
+  <div class="a B" style="left:296px;top:40px;width:8px;height:2px"></div>
+  <div class="a o G" style="left:314px;top:26px;width:20px;height:20px"></div>
+  <div class="a o B" style="left:320px;top:32px;width:8px;height:8px"></div>
+  <div class="a o G" style="left:338px;top:26px;width:20px;height:20px"></div>
+  <div class="a B" style="left:342px;top:34px;width:12px;height:4px"></div>
+  <div class="a B" style="left:346px;top:30px;width:4px;height:12px"></div>
+
+  <!-- a cloud computer's bot at work: working dot, spinner, its line -->
+  <div class="a o B" style="left:144px;top:56px;width:24px;height:24px"></div>
+  <div class="a G" style="left:148px;top:64px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a B" style="left:150px;top:66px;width:4px;height:4px"></div>
+  <div class="a B" style="left:158px;top:66px;width:4px;height:4px"></div>
+  <div class="a o O" style="left:162px;top:52px;width:8px;height:8px"></div>
+  <div class="a B" style="left:176px;top:58px;width:40px;height:6px"></div>
+  <div class="a B" style="left:176px;top:70px;width:96px;height:4px"></div>
+  <div class="a O" style="left:274px;top:70px;width:12px;height:4px"></div>
+  <div class="a o" style="left:336px;top:58px;width:16px;height:16px;border:2px solid #000;border-top-color:#fff;border-right-color:#fff"></div>
+
+  <!-- this Mac's bot -->
+  <div class="a o G" style="left:144px;top:92px;width:24px;height:24px"></div>
+  <div class="a B" style="left:148px;top:100px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a G" style="left:150px;top:102px;width:4px;height:4px"></div>
+  <div class="a G" style="left:158px;top:102px;width:4px;height:4px"></div>
+  <div class="a B" style="left:176px;top:94px;width:34px;height:6px"></div>
+  <div class="a G" style="left:176px;top:106px;width:84px;height:4px"></div>
+
+  <!-- the gap where the dragged bot lands, and its line -->
+  <div class="a p O" style="left:144px;top:126px;width:208px;height:2px"></div>
+
+  <!-- the bot being dragged: lifted, a little to the side, on a card -->
+  <div class="a G" style="left:150px;top:134px;width:212px;height:34px;border-radius:12px;box-shadow:0 0 0 2px #aaa"></div>
+  <div class="a o O" style="left:158px;top:140px;width:24px;height:24px"></div>
+  <div class="a G" style="left:162px;top:148px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a B" style="left:164px;top:150px;width:4px;height:4px"></div>
+  <div class="a B" style="left:172px;top:150px;width:4px;height:4px"></div>
+  <div class="a B" style="left:190px;top:142px;width:44px;height:6px"></div>
+  <div class="a D" style="left:190px;top:154px;width:92px;height:4px"></div>
+
+  <!-- a server's bot below -->
+  <div class="a o B" style="left:144px;top:176px;width:24px;height:24px;border-radius:8px"></div>
+  <div class="a G" style="left:148px;top:184px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a B" style="left:150px;top:186px;width:4px;height:4px"></div>
+  <div class="a B" style="left:158px;top:186px;width:4px;height:4px"></div>
+  <div class="a B" style="left:176px;top:178px;width:30px;height:6px"></div>
+  <div class="a G" style="left:176px;top:190px;width:70px;height:4px"></div>
+</body></html>

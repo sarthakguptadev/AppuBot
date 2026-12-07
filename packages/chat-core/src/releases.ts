@@ -12,6 +12,33 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1207.2',
+    headline: 'Drag bots into your order, and see every computer\'s bots work live',
+    features: [
+      {
+        id: 'drag-reorder',
+        icon: 'bot',
+        title: 'Drag bots into your order',
+        summary: 'Drag a bot up or down in the sidebar to move it. The order stays on its computer, so your phone sees it too.',
+        description: 'Drag a bot up or down in the sidebar to change its place, with all your computers listed or just one. The order is kept on the bot\'s own computer, so your phone and your other Macs show it the same way. With the keyboard, Alt and the up or down arrow moves the bot you are on, and Escape cancels a drag.',
+      },
+      {
+        id: 'all-live',
+        icon: 'computer',
+        title: 'Every computer\'s bots, live',
+        summary: 'With all computers listed, bots on your other cloud computers and servers show what they are doing live.',
+        description: 'With all your computers listed, bots on your other cloud computers and servers now show their latest line, when they are working or waiting on you, and new replies, as it happens, not only on the computer you have open. A cloud computer that is asleep stays asleep: its bots show as they were until it wakes.',
+      },
+      {
+        id: 'backups-signins',
+        icon: 'shield',
+        title: 'Backups leave out your sign-ins',
+        summary: 'Downloads and backups of a cloud computer no longer carry your chat app sign-ins, browser logins or MCP keys.',
+        description: 'Downloading your bots from an AppuBot Cloud computer, and its backups, no longer include your Slack, Discord and WhatsApp sign-ins, your bots\' browser logins or your MCP keys. Restoring one keeps this computer\'s own sign-ins instead of replacing them.',
+      },
+    ],
+  },
+  {
     version: '2026.1207.1',
     headline: 'One main chat per bot, and every computer\'s bots in one list',
     features: [
