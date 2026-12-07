@@ -110,10 +110,57 @@ export function openCodeConfig(endpoints: StoredEndpoint[], version?: string, pl
   });
 }
 
+/** How often a server that follows its own model list (`follows`) is asked for it again. */
+const FOLLOW_EVERY_MS = 6 * 3_600_000;
+
+/**
+ * A server whose whole model list is taken, kept current: Freepi (2026-12-07: "it must find every model there is";
+ * its API opens one model at a time, so new ones turn up on their own).
+ */
+const follows = (e: Pick<StoredEndpoint, 'kind'>) => e.kind === 'freepi';
+
 export class ModelEndpointsService {
   private items: StoredEndpoint[] | null = null;
+  private timer: NodeJS.Timeout | null = null;
 
   constructor(private ctx: CoreCtx) {}
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => void this.follow(), FOLLOW_EVERY_MS);
+    this.timer.unref?.();
+    setTimeout(() => void this.follow(), 30_000).unref?.();
+  }
+
+  shutdown(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  /**
+   * The servers that follow their own list (`follows`) take every model it names now: new ones are added, ones it no
+   * longer serves are dropped. OpenCode starts again only when something changed. A server that can't be reached keeps
+   * what it had.
+   */
+  async follow(): Promise<number> {
+    let changedCount = 0;
+    const all = this.read();
+    const next = await Promise.all(all.map(async (e) => {
+      if (!follows(e)) return e;
+      const r = await this.fetchModels(e.baseUrl, e.apiKey);
+      if (!r.ok || !r.models.length) return e;
+      const same = r.models.length === e.models.length && r.models.every((m) => e.models.includes(m));
+      if (same) return e;
+      changedCount++;
+      this.ctx.log.info(`custom models: ${e.name} now offers ${r.models.length} model(s)`);
+      return { ...e, models: r.models };
+    }));
+    if (changedCount) {
+      this.write(next);
+      await this.changed();
+    }
+    return changedCount;
+  }
 
   list(): ModelEndpoint[] {
     return this.read().map(({ apiKey, ...e }) => ({ ...e, keySaved: !!apiKey }));
@@ -160,8 +207,13 @@ export class ModelEndpointsService {
     const prev = p.id ? all.find((e) => e.id === p.id) : undefined;
     if (p.id && !prev) throw notFound('Endpoint', p.id);
     const baseUrl = cleanBaseUrl(p.baseUrl);
-    const models = [...new Set(p.models.map((m) => m.trim()).filter(Boolean))];
+    let models = [...new Set(p.models.map((m) => m.trim()).filter(Boolean))];
     const apiKey = p.apiKey === undefined ? prev?.apiKey : p.apiKey.trim() || undefined;
+    // a server that follows its own list: every model it names, whatever was picked
+    if (follows({ kind: p.kind })) {
+      const r = await this.fetchModels(baseUrl, apiKey);
+      if (r.ok && r.models.length) models = [...new Set([...r.models, ...models])];
+    }
     const others = all.filter((e) => e.id !== prev?.id);
     // the key OpenCode knows it by stays as it was (chats on its models keep them), unless the kind changed
     const providerKey = prev && prev.kind === p.kind ? prev.providerKey : providerKeyFor({ kind: p.kind, name: p.name }, new Set(others.map((e) => e.providerKey)));

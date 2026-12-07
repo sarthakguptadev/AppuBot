@@ -1,6 +1,6 @@
 {
   "name": "@appubot/desktop",
-  "version": "2026.1207.2",
+  "version": "2026.1207.3",
   "private": true,
   "description": "AppuBot desktop — your laptop's AI agent (ACP agents + computer use), controlled from your phone over Tailscale.",
   "main": "./out/main/index.js",
@@ -19,7 +19,8 @@
     "dist:linux": "electron-vite build && electron-builder --linux",
     "apps-directory": "tsx scripts/composio-directory.mts",
     "apps-unavailable": "tsx scripts/composio-unavailable.mts",
-    "bench": "node bench/run.mjs"
+    "bench": "node bench/run.mjs",
+    "gallery": "vite build --config vite.gallery.config.ts"
   },
   "dependencies": {
     "@agentclientprotocol/claude-agent-acp": "^0.89.1",

@@ -14,6 +14,8 @@ import { cleanBaseUrl, modelIds, openCodeConfig, providerKeyFor } from './modelE
 let root: string;
 const cores: Core[] = [];
 const asked: { url: string; auth?: string }[] = [];
+/** what Freepi's API lists now (it opens models one at a time) */
+let freepiModels = ['deepseek-v4.1-flash'];
 
 /** Ollama on :11434 (OpenAI API under /v1 only), a hosted server that wants a key */
 const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -23,6 +25,7 @@ const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => 
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   if (url === 'http://127.0.0.1:11434/v1/models') return json({ data: [{ id: 'qwen3-coder:30b' }, { id: 'nomic-embed-text' }, { id: 'gemma3:12b' }] });
   if (url.startsWith('http://127.0.0.1:11434')) return json({ error: 'not found' }, 404);
+  if (url === 'https://inference.freepi.ai/api/v1/models') return auth === 'Bearer ak_test' ? json({ data: freepiModels.map((id) => ({ id })) }) : json({ error: 'no' }, 401);
   if (url === 'https://api.example.com/v1/models') return auth === 'Bearer sk-good' ? json({ data: [{ id: 'big-model' }] }) : json({ error: 'no' }, 401);
   throw new TypeError('fetch failed');
 }) as typeof fetch;
@@ -143,5 +146,19 @@ describe('model endpoints', () => {
     expect(JSON.parse(runtime.hooks.secretEnv?.('opencode')!.OPENCODE_CONFIG_CONTENT!).provider).toBeUndefined();
     expect(s.providers.list().find((p) => p.id === 'opencode')!.auth?.account).toBe('Free models');
     await expect(s.endpoints.delete('nope')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('Freepi', () => {
+  it('takes every model its API lists, and the new ones as they come', async () => {
+    const { core } = await start();
+    const s = core.services;
+    const saved = await s.endpoints.save({ kind: 'freepi', name: 'Freepi', baseUrl: 'https://inference.freepi.ai/api/v1', models: [], apiKey: 'ak_test' });
+    expect(saved.models).toEqual(['deepseek-v4.1-flash']);
+    freepiModels = ['deepseek-v4.1-flash', 'glm-5.3-flash'];
+    expect(await s.endpoints.follow()).toBe(1);
+    expect(s.endpoints.list().find((e) => e.id === saved.id)?.models).toEqual(['deepseek-v4.1-flash', 'glm-5.3-flash']);
+    // nothing new: nothing changes
+    expect(await s.endpoints.follow()).toBe(0);
   });
 });

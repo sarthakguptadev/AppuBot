@@ -65,6 +65,27 @@ const octagon: Pt[] = Array.from({ length: 8 }, (_, i) => {
   return [50 + 46 * Math.cos(t), 50 + 46 * Math.sin(t)] as const;
 });
 
+/** A five-pointed star, `ro` to its points and `ri` to its inner corners, every corner rounded by `r`. */
+function star(cx: number, cy: number, ro: number, ri: number, r: number): string {
+  const pts: Pt[] = Array.from({ length: 10 }, (_, i) => {
+    const t = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? ri : ro;
+    return [cx + rr * Math.cos(t), cy + rr * Math.sin(t)] as const;
+  });
+  return roundedPolygon(pts, r);
+}
+
+/** An ellipse as a path. */
+const ellipse = (cx: number, cy: number, rx: number, ry: number) => `M${f(cx - rx)} ${f(cy)}A${rx} ${ry} 0 1 1 ${f(cx + rx)} ${f(cy)}A${rx} ${ry} 0 1 1 ${f(cx - rx)} ${f(cy)}Z`;
+
+/* 2026-12-07: the parts some bodies move on their own (BOT_PARTS), drawn apart from the body they stick out of */
+const BEAR_EARS = [ellipse(24.4, 28.7, 14, 14), ellipse(75.6, 28.7, 14, 14)] as const;
+const CAT_EARS = [roundedPolygon([[12, 46], [17, 6], [46, 26]], 6), roundedPolygon([[88, 46], [83, 6], [54, 26]], 6)] as const;
+const ROBOT_CORE = 'M26 22H74A16 16 0 0 1 90 38V76A16 16 0 0 1 74 92H26A16 16 0 0 1 10 76V38A16 16 0 0 1 26 22Z';
+const ROBOT_ANTENNA = 'M47 9H53V24H47ZM43.5 7.5A6.5 6.5 0 1 1 56.5 7.5A6.5 6.5 0 1 1 43.5 7.5Z';
+const CAT_CORE = ellipse(50, 60, 42, 35);
+const FLOWER_CORE = ellipse(50, 50, 37, 37);
+
 export const BOT_BODY: Readonly<Record<BotShape, string>> = {
   circle: 'M6 50A44 44 0 1 1 94 50A44 44 0 1 1 6 50Z',
   // stored as `squircle` (older bots); drawn as a blob so it reads apart from `square`
@@ -87,6 +108,22 @@ export const BOT_BODY: Readonly<Record<BotShape, string>> = {
   mushroom: 'M8 54A42 38 0 0 1 92 54Q92 62 84 62H67V84A9 9 0 0 1 58 93H42A9 9 0 0 1 33 84V62H16Q8 62 8 54Z',
   // a round face with two round ears, traced as one outline: left ear, the top of the head, right ear, then round the face
   bear: 'M15 39A14 14 0 1 1 37 22.5Q50 19 63 22.5A14 14 0 1 1 85 39A42 38 0 1 1 15 39Z',
+  // 2026-12-07: three more, each with a part of its own that moves (BOT_PARTS)
+  cat: CAT_CORE + CAT_EARS.join(''),
+  star: star(50, 54, 47, 23, 7),
+  robot: ROBOT_CORE + ROBOT_ANTENNA,
+};
+
+/**
+ * Bodies with parts that move on their own (2026-12-07): drawn as `core` with each part behind it, turning round its
+ * own pivot (`ox`, `oy`), so an ear twitches, an antenna wiggles, petals turn. The whole outline (BOT_BODY) stays the
+ * still drawing everywhere else. The parts' motion: botMotion BOT_SHAPE_MOTION.
+ */
+export const BOT_PARTS: Readonly<Partial<Record<BotShape, { core: string; parts: readonly { d: string; ox: number; oy: number }[] }>>> = {
+  bear: { core: 'M8 60A42 38 0 1 1 92 60A42 38 0 1 1 8 60Z', parts: [{ d: BEAR_EARS[0], ox: 31, oy: 36 }, { d: BEAR_EARS[1], ox: 69, oy: 36 }] },
+  cat: { core: CAT_CORE, parts: [{ d: CAT_EARS[0], ox: 28, oy: 38 }, { d: CAT_EARS[1], ox: 72, oy: 38 }] },
+  robot: { core: ROBOT_CORE, parts: [{ d: ROBOT_ANTENNA, ox: 50, oy: 24 }] },
+  flower: { core: FLOWER_CORE, parts: [{ d: scallop(50, 50, 40, 8, 5), ox: 50, oy: 50 }] },
 };
 
 /** Where the visor sits on each body (its centre) and how big it is there. */
@@ -109,6 +146,9 @@ const FACE: Readonly<Record<BotShape, { x?: number; y: number; s: number }>> = {
   bell: { y: 50, s: 0.84 },
   mushroom: { y: 44, s: 0.94 },
   bear: { y: 61, s: 0.94 },
+  cat: { y: 62, s: 0.92 },
+  star: { y: 57, s: 0.6 },
+  robot: { y: 56, s: 0.98 },
 };
 
 function rgb(hex: string): [number, number, number] | null {
@@ -182,6 +222,9 @@ export interface RoundRect { x: number; y: number; w: number; h: number; r: numb
 
 export interface BotAvatarLook {
   body: string;
+  /** a body with moving parts (BOT_PARTS): the body without them, and each part with its pivot */
+  core?: string;
+  parts?: readonly { d: string; ox: number; oy: number }[];
   /** where the body's bottom is (viewBox y): the ground it squashes onto */
   base: number;
   /** body gradient, top → middle → bottom */
@@ -239,8 +282,10 @@ export function botAvatarLook(figure: BotFigure, color: string): BotAvatarLook {
     ? { cx: box.x0 + 0.34 * (box.x1 - box.x0), cy: box.y0 + 0.2 * (box.y1 - box.y0), rx: 20 * Math.max(0.5, gw), ry: 10 * Math.max(0.5, gh), rotate: -18, opacity: 0.26 }
     : { cx: 36, cy: face.y - 26 * s, rx: 20 * s, ry: 10 * s, rotate: -18, opacity: 0.26 };
   if (BOT_FLAT) gloss.opacity = 0;
+  const moving = typeof figure === 'string' ? BOT_PARTS[figure] : undefined;
   return {
     body,
+    ...(moving ? { core: moving.core, parts: moving.parts } : {}),
     base,
     fill: BOT_FLAT ? [color, color, color] : [mixHex(color, '#ffffff', 0.24), color, mixHex(color, '#000000', 0.2)],
     ...(luminance(color) > LIGHT ? { outline: 'rgba(0,0,0,0.14)' } : {}),

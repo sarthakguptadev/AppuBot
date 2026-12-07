@@ -248,6 +248,7 @@ export function createCore(deps: CoreDeps): Core {
         s.digest.start();
         // the Dashboard's cards that refresh themselves
         s.dashboard.start();
+        s.endpoints.start();
         // the person's other computers: their notices and their bots in the tray
         s.remotes.start();
       }
@@ -283,6 +284,7 @@ export function createCore(deps: CoreDeps): Core {
       s.groups.shutdown();
       s.tasks.shutdown();
       s.dashboard.shutdown();
+      s.endpoints.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();
       await step('channels', () => s.channels.stop(false));

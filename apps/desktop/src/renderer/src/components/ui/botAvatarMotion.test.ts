@@ -19,7 +19,8 @@ describe('bot avatar motion CSS', () => {
   it('leaves the face to the springs: no CSS turns, looks, blinks or 3D', () => {
     expect(BOT_MOTION_CSS).not.toMatch(/ab-bot-(look|eye|visor|ball|flat|gaze)|--ab-yaw|rotateY|data-moment|data-look/);
     expect(avatarCss).not.toMatch(/preserve-3d|perspective|@property/);
-    expect(BOT_MOTION_CSS.split('}').filter((r) => r.includes("[data-mood='rest']") && r.includes('animation:'))).toEqual([]);
+    // at rest only the body breathes (2026-12-07): its loop, on the body layer
+    expect(BOT_MOTION_CSS.split('}').filter((r) => r.includes("[data-mood='rest']") && r.includes('animation:')).every((r) => r.includes('.ab-bot-body{'))).toBe(true);
   });
 
   it('runs every loop on transforms and opacity alone, so the compositor plays it off the main thread', () => {

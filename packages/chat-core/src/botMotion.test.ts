@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BotShape, type Part } from '@appubot/protocol';
 import {
-  BOT_BASE, BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_GAZE, BOT_LOOPS, BOT_MIDDLE, BOT_MORPH, BOT_MOTION, BOT_POSES, BOT_WORK_MOODS, botGaze,
+  BOT_BASE, BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_GAZE, BOT_LOOPS, BOT_MIDDLE, BOT_MORPH, BOT_MOTION, BOT_POSES, BOT_WORK_MOODS, BOT_WORK_LOOPS, BOT_WORKS, BOT_ACTS, BOT_ACT_NAMES, botGaze, botWorkKind,
   botHandoff, botShown, botWorkMood, cheersAt, motionEase, poseEase, sampleTrack, squash, type BotMood, type BotTrack,
 } from './botMotion';
 
@@ -88,8 +88,13 @@ describe('bot motion: measured', () => {
     for (let i = 0; i <= 100; i++) expect(Math.abs(bezier(BOT_EASE_CSS, i / 100) - poseEase((i / 100) * 500, 125))).toBeLessThan(0.01);
   });
 
-  it('rests still, upright and facing you with its eyes in the middle: no loop at all and no blinks', () => {
-    expect(BOT_LOOPS.rest).toBeUndefined();
+  it('rests upright and facing you with its eyes in the middle, breathing softly (2026-12-07: a livelier body)', () => {
+    const rest = BOT_LOOPS.rest!;
+    expect(rest.every((t) => t.layer === 'body')).toBe(true);
+    const scale = rest.find((t) => t.prop === 'scale')!;
+    expect(Math.max(...Array.from({ length: scale.ms }, (_, t) => Math.abs(sampleTrack(scale, t, true, 1) - 1)))).toBeLessThan(0.03);
+    const sway = rest.find((t) => t.prop === 'rotate')!;
+    expect(Math.max(...Array.from({ length: sway.ms }, (_, t) => Math.abs(sampleTrack(sway, t, true))))).toBeLessThanOrEqual(1.5);
     expect(BOT_POSES.rest).toEqual({ turn: 0, pitch: 0, gaze: [0, 0], eye: [1, 1], face: 'open', form: 'bot' });
   });
 
@@ -106,9 +111,11 @@ describe('bot motion: measured', () => {
     for (const m of moods) if (m !== 'thinking' && m !== 'working') expect(BOT_POSES[m].form, m).toBe('bot');
   });
 
-  it('stays calm: the body never rolls, the head turns at most 20° and nods at most 8° toward the pointer, the eyes stay in the visor', () => {
-    const loops = [...Object.values(BOT_LOOPS), BOT_CHEER].flat() as BotTrack[];
-    for (const t of loops) expect(t.prop, t.layer + '.' + t.prop).not.toBe('rotate');
+  it('stays calm: its loops only lean a few degrees, the head turns at most 20° and nods at most 8° toward the pointer, the eyes stay in the visor', () => {
+    const loops = [...Object.values(BOT_LOOPS), ...Object.values(BOT_WORK_LOOPS), BOT_CHEER].flat() as BotTrack[];
+    for (const t of loops.filter((x) => x.prop === 'rotate')) {
+      for (const [, v] of t.keys) expect(Math.abs(v as number), t.layer + '.' + t.prop).toBeLessThanOrEqual(6);
+    }
     for (const m of moods) expect(Math.abs(BOT_POSES[m].turn), m).toBeLessThanOrEqual(20);
     for (const g of [botGaze(80, 0, 100)!, botGaze(-30, -70, 100)!, botGaze(10, 90, 100)!]) {
       expect(Math.abs(g.turn)).toBeLessThanOrEqual(20);
@@ -209,5 +216,31 @@ describe('bot motion: the state machine', () => {
     for (const s of BotShape.options) expect(Math.abs(BOT_MIDDLE[s] - 50), s).toBeLessThan(12);
     expect(BOT_MIDDLE.circle).toBe(50);
     expect(BOT_MIDDLE.drop).toBeGreaterThan(55);
+  });
+});
+
+describe('bot motion: work kinds and acts (2026-12-07)', () => {
+  it('reads what a tool step is about', () => {
+    const call = (o: Record<string, unknown>) => ({ type: 'tool_call', toolCallId: 'c', title: 'x', kind: 'other', status: 'in_progress', content: [], locations: [], ...o }) as Part;
+    expect(botWorkKind([call({ kind: 'edit', title: 'Edit a.ts' })])).toBe('code');
+    expect(botWorkKind([call({ kind: 'execute', title: 'npm test' })])).toBe('run');
+    expect(botWorkKind([call({ kind: 'read', title: 'Read a.ts' })])).toBe('read');
+    expect(botWorkKind([call({ title: 'mcp__appubot__message_bot' })])).toBe('team');
+    expect(botWorkKind([call({ title: 'mcp__appubot__apps_execute' })])).toBe('apps');
+    expect(botWorkKind([call({ kind: 'fetch', title: 'Fetch https://x' })])).toBe('web');
+    expect(botWorkKind([{ type: 'text', text: 'hi' } as Part])).toBeUndefined();
+  });
+  it('gives every kind a loop and every act tracks that end where they began', () => {
+    for (const w of BOT_WORKS) expect(BOT_WORK_LOOPS[w].length, w).toBeGreaterThan(0);
+    for (const a of BOT_ACT_NAMES) {
+      const def = BOT_ACTS[a];
+      for (const t of def.tracks) {
+        expect(t.layer, a).toBe('tilt');
+        const end = t.keys[t.keys.length - 1]![1];
+        const rest = t.prop === 'scale' ? [1, 1] : t.prop === 'translate' ? [0, 0] : t.prop === 'opacity' ? 1 : null;
+        if (rest !== null) expect(end, a + '.' + t.prop).toEqual(rest);
+        else expect(((end as number) % 360 + 360) % 360, a + '.rotate').toBe(0);
+      }
+    }
   });
 });

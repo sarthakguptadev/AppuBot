@@ -8,8 +8,8 @@
  * so both bots move alike. Pure TS on purpose: tsconfig.node.json includes it.
  */
 import {
-  BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_LOOPS, BOT_MORPH, BOT_MOTION as M, BOT_POSES,
-  type BotMood, type BotTrack, type MotionEase, type MotionValue,
+  BOT_ACTS, BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_LOOPS, BOT_MIDDLE, BOT_MORPH, BOT_MOTION as M, BOT_POSES, BOT_SHAPE_MOTION, BOT_WORK_LOOPS,
+  type BotAct, type BotMood, type BotTrack, type BotWork, type MotionEase, type MotionValue,
 } from '@appubot/chat-core';
 
 /** The custom properties botAvatar.css and the overlay page use (the overlay puts them on :root). */
@@ -114,6 +114,32 @@ function build(): string {
     rules.push(...layers(".ab-bot[data-mood='" + mood + "']", 'ab-bot-k-' + mood, all, true, frames));
   }
   rules.push(...layers('.ab-bot[data-cheer]', 'ab-bot-k-cheer', BOT_CHEER, false, frames));
+  // a tool step's own loop by what it is about (data-work)
+  for (const [work, all] of Object.entries(BOT_WORK_LOOPS) as [BotWork, readonly BotTrack[]][]) {
+    rules.push(...layers(".ab-bot[data-mood='tool'][data-work='" + work + "']", 'ab-bot-k-work-' + work, all, true, frames));
+  }
+  // one-shot acts (data-act), on the tilt layer: over the mood's loop and the cheer
+  for (const [act, def] of Object.entries(BOT_ACTS) as [BotAct, (typeof BOT_ACTS)[BotAct]][]) {
+    rules.push(...layers(".ab-bot[data-act='" + act + "']", 'ab-bot-k-act-' + act, def.tracks, false, frames));
+  }
+  // each body's own motion (data-shape): the whole body round its pivot, and its parts round theirs
+  for (const [shape, m] of Object.entries(BOT_SHAPE_MOTION)) {
+    if (!m) continue;
+    const at = ".ab-bot[data-shape='" + shape + "']:not([data-still])";
+    const [ox, oy] = m.origin ?? [50, BOT_MIDDLE[shape as keyof typeof BOT_MIDDLE] ?? 50];
+    if (m.turn) {
+      rules.push(at + ' .ab-bot-turn{transform-origin:' + n(ox) + 'px ' + n(oy) + 'px}');
+      rules.push(...layers(at, 'ab-bot-k-shape-' + shape, m.turn, true, frames));
+    }
+    m.parts?.forEach((tracks, i) => {
+      const list = tracks.map((t) => {
+        const name = 'ab-bot-k-part-' + shape + '-' + i + '-' + t.prop;
+        frames.push(keyframes(name, t));
+        return run(name, t, true);
+      });
+      rules.push(at + ' .ab-bot-part-' + i + '{animation:' + list.join(',') + '}');
+    });
+  }
   return [...frames, ...rules].join('\n');
 }
 

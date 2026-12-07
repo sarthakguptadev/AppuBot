@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { startServerUnread } from '../../lib/serverUnread';
+import { playBotAct } from '../../lib/botActs';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
@@ -48,6 +49,34 @@ function useShortcuts(): void {
     const bot = getState().bots[Number(e.key) - 1];
     if (bot && !isDialogOpen()) ui.selectBot(bot.id);
   });
+}
+
+/** How long away before the bots are glad to see you back (ms). */
+const AWAY_MS = 10 * 60_000;
+
+/**
+ * The bots greet you (chat-core BOT_ACTS, 2026-12-07): the one whose chat you open waves, and every bot hops when you
+ * come back to the window after a while away.
+ */
+function useBotGreetings(): void {
+  const botId = useStore((s) => s.selectedBotId);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (botId) playBotAct(botId, 'wave');
+  }, [botId]);
+  useEffect(() => {
+    let awayAt = 0;
+    const onChange = () => {
+      if (document.visibilityState === 'hidden' || !document.hasFocus()) { awayAt ||= Date.now(); return; }
+      if (awayAt && Date.now() - awayAt > AWAY_MS) playBotAct('*', 'hop');
+      awayAt = 0;
+    };
+    document.addEventListener('visibilitychange', onChange);
+    window.addEventListener('blur', onChange);
+    window.addEventListener('focus', onChange);
+    return () => { document.removeEventListener('visibilitychange', onChange); window.removeEventListener('blur', onChange); window.removeEventListener('focus', onChange); };
+  }, []);
 }
 
 /** Mark the thread on screen read while the window has focus (a visit only counts when you can see it). */
@@ -112,6 +141,7 @@ export function MainLayout() {
   useShortcuts();
   useReadTracking();
   useEffect(() => startServerUnread(), []);
+  useBotGreetings();
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
   useEffect(() => markOnce('appubot:main-painted', true), []);

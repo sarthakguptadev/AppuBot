@@ -41,7 +41,7 @@
 .ab-bot-stage :is(.ab-bot-fill, .ab-bot-joy, .ab-bot-body, .ab-bot-tilt, .ab-bot-morph, .ab-bot-turn, .ab-bot-shape, .ab-bot-photo, .ab-bot-dots) { position: absolute; inset: 0; display: block; width: 100px; height: 100px; }
 .ab-bot-svg { display: block; }
 /* a body too light for a light surface: a hairline round its outline */
-.ab-bot-hull.ab-bot-light { filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.4)); }
+:is(.ab-bot-hull, .ab-bot-part).ab-bot-light { filter: drop-shadow(0 0 0.7px rgba(0, 0, 0, 0.4)); }
 .ab-bot-stage :is(.ab-bot-core, .ab-bot-side, .ab-bot-mid, .ab-bot-dot) { position: absolute; display: block; border-radius: 50%; }
 /* a picture: round, filling the round bot's place */
 .ab-bot-photo img { position: absolute; left: 6px; top: 6px; width: 88px; height: 88px; border-radius: 50%; object-fit: cover; display: block; }

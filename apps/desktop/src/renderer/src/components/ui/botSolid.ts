@@ -45,7 +45,9 @@ export function botSolidHtml(o: { look: BotAvatarLook; middle: number; id: strin
     const view = botFace(botFaceGeo(look), o.pose ?? BOT_FACE_REST);
     shape = '<span class="ab-bot-shape"><svg class="ab-bot-svg" viewBox="0 0 100 100" width="100" height="100" overflow="visible" aria-hidden="true">'
       + '<defs><clipPath id="' + attr(o.id) + '"><path d="' + attr(look.body) + '"/></clipPath></defs>'
-      + '<path class="ab-bot-hull' + (look.outline ? ' ab-bot-light' : '') + '" d="' + attr(look.body) + '" fill="' + attr(fill) + '"/>'
+      // a body with parts that move (chat-core BOT_PARTS): each part behind the body, turning round its own pivot
+      + (look.parts ?? []).map((p, i) => '<path class="ab-bot-part ab-bot-part-' + i + (look.outline ? ' ab-bot-light' : '') + '" d="' + attr(p.d) + '" fill="' + attr(fill) + '" style="transform-box:view-box;transform-origin:' + n(p.ox) + 'px ' + n(p.oy) + 'px"/>').join('')
+      + '<path class="ab-bot-hull' + (look.outline ? ' ab-bot-light' : '') + '" d="' + attr(look.core ?? look.body) + '" fill="' + attr(fill) + '"/>'
       + '<g clip-path="url(#' + attr(o.id) + ')">' + faceSvg(look, view) + '</g></svg></span>';
   }
   const dots = [-1, 0, 1].map((k) => {

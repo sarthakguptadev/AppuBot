@@ -7,6 +7,10 @@ import { useDashboard } from '../features/dashboard/dashboardData';
 import { settingsFromServer } from './choices';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
+import { playBotAct } from './botActs';
+
+/** A job this long earns the bot's proud act when it is done (ms). */
+const LONG_JOB_MS = 90_000;
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -60,7 +64,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* ---------- bots ---------- */
     case 'bot.updated': {
       const bot = payload as P<'bot.updated'>;
+      // a bot not here before: it appears with a pop (its first avatar plays it as it mounts)
+      const isNew = getState().hydrated && !getState().bots.some((b) => b.id === bot.id);
       setState((s) => ({ bots: upsertBy(s.bots, bot, byId), selectedBotId: s.selectedBotId ?? bot.id }));
+      if (isNew) playBotAct(bot.id, 'appear');
       return;
     }
     case 'character.updated': {
@@ -137,7 +144,16 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'message.reactions': {
       const d = payload as P<'message.reactions'>;
+      const before = getState().convo[d.threadId]?.byId[d.messageId]?.reactions ?? [];
       updateMessage(d.threadId, d.messageId, (m) => { m.reactions = d.reactions; });
+      // the user just reacted to a reply: the bot answers with its body (love, a nod, a giggle, a sad face)
+      const added = d.reactions.find((r) => r.by === 'user' && !before.some((b) => b.by === 'user' && b.emoji === r.emoji));
+      const botId = getState().threads.find((x) => x.id === d.threadId)?.botId;
+      if (added && botId) {
+        const e = added.emoji;
+        const act = /❤|😍|🥰|💖|💕|🔥|🎉|🙏/u.test(e) ? 'love' : /👍|👌|✅|💯/u.test(e) ? 'nod' : /😂|🤣|😄|😆|😁/u.test(e) ? 'giggle' : /👎|😕|😢|😞|😡|😠/u.test(e) ? 'sad' : 'hop';
+        playBotAct(botId, act);
+      }
       return;
     }
     case 'message.completed': {
@@ -160,6 +176,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const seen = threadOnScreen(s, d.threadId) && document.hasFocus();
       const known = s.threads.some((t) => t.id === d.threadId);
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
+      // the bot's body says how it went: sad when the turn failed, proud after a long job done
+      const doneBy = s.threads.find((x) => x.id === d.threadId)?.botId;
+      const began = conv?.byId[d.messageId]?.createdAt;
+      if (doneBy && d.status === 'error') playBotAct(doneBy, 'sad');
+      else if (doneBy && d.status === 'complete' && !nothingNew && began && Date.now() - began > LONG_JOB_MS) playBotAct(doneBy, 'proud');
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
         pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', threadId: d.threadId });
       }

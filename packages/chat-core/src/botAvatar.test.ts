@@ -5,7 +5,7 @@ import { botMood, motionSeed } from './botMotion';
 
 describe('bot avatar', () => {
   it('has a plain path body for every shape', () => {
-    for (const s of BotShape.options) expect(BOT_BODY[s]).toMatch(/^M[\d\s.LQCAHVZ-]+Z$/);
+    for (const s of BotShape.options) expect(BOT_BODY[s]).toMatch(/^M[\d\s.MLQCAHVZ-]+Z$/);
   });
 
   it('keeps the visor and its eyes inside the 100 box, eyes inside the visor', () => {

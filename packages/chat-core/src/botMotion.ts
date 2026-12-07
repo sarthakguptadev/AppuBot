@@ -42,7 +42,11 @@ export type BotMood = 'rest' | 'happy' | 'listening' | 'thinking' | 'tool' | 'ty
 export const BOT_WORK_MOODS: readonly BotMood[] = ['listening', 'thinking', 'tool', 'typing', 'working'];
 
 export type MotionEase = 'inOut' | 'in' | 'out' | 'linear';
-export type BotLayer = 'joy' | 'body' | 'tilt' | 'dot';
+/**
+ * `turn`: the body's own shape motion (a ghost floating, a bell swinging); `part`: a body's moving detail (an ear, an
+ * antenna, a flower's petals: botAvatar BOT_PARTS). `tilt` carries the one-shot acts (BOT_ACTS).
+ */
+export type BotLayer = 'joy' | 'body' | 'tilt' | 'dot' | 'turn' | 'part';
 export type MotionValue = number | readonly [number, number];
 /** [ms into the track, value, easing of the segment that starts here (default: the track's, else inOut)] */
 export type MotionKey = readonly [number, MotionValue, MotionEase?];
@@ -150,12 +154,161 @@ export const BOT_DOT_LOOP = { tracks: DOT, offsets: [LIT * 2, LIT, 0] as const }
 /** Every mood's body loops. Two tracks never share a layer and property within one mood (CSS runs one animation per
  *  property). They start at a per-avatar point (`motionSeed` × ms). */
 export const BOT_LOOPS: Readonly<Partial<Record<BotMood, readonly BotTrack[]>>> = {
+  // 2026-12-07 ("more animations, a livelier body"): it breathes at rest, a slow rise and a slight sway
+  rest: [
+    { layer: 'body', prop: 'scale', ms: 4200, keys: [[0, ONE], [1900, sq(-0.018)], [4200, ONE]] },
+    { layer: 'body', prop: 'rotate', ms: 9000, keys: [[0, 0], [2250, 1.2], [6750, -1.2], [9000, 0]] },
+  ],
+  // leaning in to listen: a little stretch toward you, held, breathing faster
+  listening: [
+    { layer: 'body', prop: 'scale', ms: 1600, keys: [[0, sq(-0.02)], [800, sq(-0.035)], [1600, sq(-0.02)]] },
+  ],
+  // writing: a light bob in time with the words
+  typing: [
+    { layer: 'body', prop: 'translate', ms: 520, keys: [[0, O], [260, up(0.9)], [520, O]] },
+  ],
   'needs-you': [
     // a small hop for attention: a soft crouch, up 3.5 units, a soft landing, then a pause
     { layer: 'body', prop: 'translate', ms: 2600, keys: [[0, O], [160, O, 'out'], [400, up(3.5), 'in'], [620, O], [2600, O]] },
     { layer: 'body', prop: 'scale', ms: 2600, keys: [[0, ONE], [160, sq(0.05), 'out'], [300, sq(-0.04)], [620, sq(0.04), 'out'], [800, ONE], [2600, ONE]] },
   ],
 };
+
+/**
+ * What a tool step is about (botWorkKind), for its own motion: `read` files and searches, `code` edits, `run` commands,
+ * `web` the web, `computer` the screen, `apps` connected apps, `team` another agent or bot (a subagent, message_bot).
+ */
+export type BotWork = 'read' | 'code' | 'run' | 'web' | 'computer' | 'apps' | 'team';
+export const BOT_WORKS: readonly BotWork[] = ['read', 'code', 'run', 'web', 'computer', 'apps', 'team'];
+
+/** Each kind of step's body loop while the tool runs (the face's looks: botRig BOT_WORK_BEATS). */
+export const BOT_WORK_LOOPS: Readonly<Record<BotWork, readonly BotTrack[]>> = {
+  // reading: still, a slow lean as the eyes go along the lines
+  read: [{ layer: 'body', prop: 'rotate', ms: 4800, keys: [[0, 0], [1400, -2], [3400, 2], [4800, 0]] }],
+  // coding: a quick, small bob, like typing
+  code: [
+    { layer: 'body', prop: 'translate', ms: 360, keys: [[0, O], [120, up(0.8), 'out'], [360, O]] },
+    { layer: 'body', prop: 'scale', ms: 360, keys: [[0, sq(0.015)], [120, sq(-0.012)], [360, sq(0.015)]] },
+  ],
+  // a command running: waiting on it, bouncing on its toes now and then
+  run: [
+    { layer: 'body', prop: 'translate', ms: 1800, keys: [[0, O], [900, O], [1050, up(1.6), 'out'], [1250, O, 'in'], [1400, up(0.8), 'out'], [1550, O, 'in'], [1800, O]] },
+  ],
+  // the web: leaning one way, then the other, as it scans the page
+  web: [
+    { layer: 'body', prop: 'rotate', ms: 2600, keys: [[0, 0], [650, -3.5], [1950, 3.5], [2600, 0]] },
+    { layer: 'body', prop: 'translate', ms: 2600, keys: [[0, O], [650, [-0.8, 0]], [1950, [0.8, 0]], [2600, O]] },
+  ],
+  // the screen: careful, small sways
+  computer: [{ layer: 'body', prop: 'rotate', ms: 3400, keys: [[0, 0], [850, 2.5], [2550, -2.5], [3400, 0]] }],
+  // apps: a little hop as each call goes out
+  apps: [
+    { layer: 'body', prop: 'translate', ms: 2200, keys: [[0, O], [180, O, 'out'], [380, up(2.2), 'in'], [560, O], [2200, O]] },
+    { layer: 'body', prop: 'scale', ms: 2200, keys: [[0, ONE], [180, sq(0.04), 'out'], [320, sq(-0.03)], [560, sq(0.03), 'out'], [720, ONE], [2200, ONE]] },
+  ],
+  // talking to another bot: nodding along, with a lean toward it
+  team: [
+    { layer: 'body', prop: 'rotate', ms: 1400, keys: [[0, 3], [700, 5], [1400, 3]] },
+    { layer: 'body', prop: 'translate', ms: 700, keys: [[0, O], [350, up(1)], [700, O]] },
+  ],
+};
+
+/**
+ * A one-shot act, played over whatever it is doing (2026-12-07): resting moments (yawn, stretch, doze), reactions
+ * (sad when a turn fails, proud when a long job is done, love and nod for your reactions, giggle), and greetings (wave
+ * when you open its chat, hop when you come back, appear when it is made, startle and spin when clicked).
+ */
+export type BotAct = 'yawn' | 'stretch' | 'doze' | 'startle' | 'spin' | 'giggle' | 'sad' | 'proud' | 'love' | 'nod' | 'wave' | 'hop' | 'appear';
+export const BOT_ACT_NAMES: readonly BotAct[] = ['yawn', 'stretch', 'doze', 'startle', 'spin', 'giggle', 'sad', 'proud', 'love', 'nod', 'wave', 'hop', 'appear'];
+
+/**
+ * The face over an act: [ms, head turn, nod, eyes x, eyes y, eye scale, lids (0 open .. 1 shut)]; each beat holds
+ * until the next (the springs ease between; the lids move straight from one to the next).
+ */
+export type BotActBeat = readonly [number, number, number, number, number, number, number];
+export interface BotActDef {
+  ms: number;
+  /** the body's motion, on the tilt layer (so it composes with the cheer and the mood's loop) */
+  tracks: readonly BotTrack[];
+  face?: readonly BotActBeat[];
+  /** happy eyes for its length */
+  happy?: boolean;
+}
+
+const tilt = (prop: BotTrack['prop'], ms: number, keys: readonly MotionKey[], ease?: MotionEase): BotTrack => ({ layer: 'tilt', prop, ms, keys, ...(ease ? { ease } : {}) });
+
+export const BOT_ACTS: Readonly<Record<BotAct, BotActDef>> = {
+  yawn: {
+    ms: 2600,
+    tracks: [tilt('scale', 2600, [[0, ONE], [500, sq(-0.04)], [1500, sq(-0.07)], [2000, sq(0.03)], [2300, ONE], [2600, ONE]]), tilt('rotate', 2600, [[0, 0], [600, -3], [1700, -4], [2300, 0], [2600, 0]])],
+    face: [[0, 0, 0, 0, 0, 1, 0], [400, -6, 10, 0, -1, 1, 0.55], [1700, -6, 10, 0, -1, 1, 0.85], [2100, 0, 0, 0, 0, 1, 0.2], [2400, 0, 0, 0, 0, 1, 0]],
+  },
+  stretch: {
+    ms: 1900,
+    tracks: [tilt('scale', 1900, [[0, ONE], [220, sq(0.05), 'out'], [700, sq(-0.09)], [1200, sq(-0.09)], [1450, sq(0.05), 'out'], [1700, ONE]]), tilt('translate', 1900, [[0, O], [700, up(2.5)], [1200, up(2.5)], [1450, O], [1900, O]])],
+    face: [[0, 0, 0, 0, 0, 1, 0], [500, 0, 6, 0, -1.4, 1, 0.9], [1300, 0, 0, 0, 0, 1, 0], [1900, 0, 0, 0, 0, 1, 0]],
+  },
+  doze: {
+    ms: 6400,
+    tracks: [tilt('rotate', 6400, [[0, 0], [1200, 4], [2600, 2], [3600, 5], [5200, 3], [6400, 0]]), tilt('scale', 6400, [[0, ONE], [1600, sq(0.025)], [3200, ONE], [4800, sq(0.025)], [6400, ONE]])],
+    face: [[0, 0, 0, 0, 0, 1, 0], [600, 0, -6, 0, 1, 1, 0.6], [1600, 0, -9, 0, 1.4, 1, 0.92], [3400, 0, -4, 0, 1, 1, 0.75], [4000, 0, -10, 0, 1.4, 1, 0.95], [5600, 0, 4, 0, -0.6, 1.08, 0], [6400, 0, 0, 0, 0, 1, 0]],
+  },
+  startle: {
+    ms: 900,
+    tracks: [tilt('translate', 900, [[0, O], [90, O, 'out'], [260, up(5), 'in'], [440, O], [560, up(1)], [700, O], [900, O]]), tilt('scale', 900, [[0, ONE], [90, sq(0.08), 'out'], [220, sq(-0.08)], [440, sq(0.06), 'out'], [620, ONE], [900, ONE]])],
+    face: [[0, 0, 0, 0, -0.6, 1.28, 0], [500, 0, 0, 0, 0, 1.12, 0], [900, 0, 0, 0, 0, 1, 0]],
+  },
+  spin: {
+    ms: 900,
+    tracks: [tilt('rotate', 900, [[0, 0], [120, -8, 'out'], [760, 360, 'inOut'], [900, 360]]), tilt('translate', 900, [[0, O], [300, up(3)], [700, O], [900, O]])],
+    face: [[0, 0, 0, 0, 0, 1, 0.3], [700, 0, 0, 0, 0, 1, 0], [900, 0, 0, 0, 0, 1, 0]],
+  },
+  giggle: {
+    ms: 1100,
+    tracks: [tilt('rotate', 1100, [[0, 0], [110, 6], [220, -6], [330, 5], [440, -5], [550, 3], [660, -3], [800, 0], [1100, 0]], 'linear'), tilt('translate', 1100, [[0, O], [140, up(1.2)], [280, O], [420, up(1)], [560, O], [1100, O]])],
+    happy: true,
+  },
+  sad: {
+    ms: 3000,
+    tracks: [tilt('translate', 3000, [[0, O], [500, [0, 2.2]], [2400, [0, 2.2]], [3000, O]]), tilt('scale', 3000, [[0, ONE], [500, sq(0.05)], [2400, sq(0.05)], [3000, ONE]]), tilt('rotate', 3000, [[0, 0], [600, -3], [2400, -3], [3000, 0]])],
+    face: [[0, 0, -10, 0, 2, 0.88, 0.35], [1400, -6, -12, -1.2, 2.2, 0.86, 0.4], [2400, 0, -8, 0, 1.6, 0.9, 0.3], [2900, 0, 0, 0, 0, 1, 0]],
+  },
+  proud: {
+    ms: 2400,
+    tracks: [tilt('scale', 2400, [[0, ONE], [300, sq(0.05), 'out'], [600, sq(-0.06)], [1900, sq(-0.06)], [2400, ONE]]), tilt('translate', 2400, [[0, O], [300, O, 'out'], [500, up(5), 'in'], [700, up(2)], [1900, up(2)], [2400, O]])],
+    face: [[0, 0, 10, 0, -0.8, 1, 0], [2000, 0, 8, 0, -0.6, 1, 0], [2400, 0, 0, 0, 0, 1, 0]],
+    happy: true,
+  },
+  love: {
+    ms: 1500,
+    tracks: [tilt('translate', 1500, [[0, O], [100, O, 'out'], [280, up(4), 'in'], [440, O], [560, O, 'out'], [740, up(3), 'in'], [900, O], [1500, O]]), tilt('scale', 1500, [[0, ONE], [100, sq(0.06), 'out'], [440, sq(0.05)], [560, sq(0.05), 'out'], [900, sq(0.04)], [1100, ONE], [1500, ONE]])],
+    happy: true,
+  },
+  nod: {
+    ms: 1100,
+    tracks: [tilt('translate', 1100, [[0, O], [180, [0, 1.2]], [360, O], [540, [0, 1.2]], [720, O], [1100, O]])],
+    face: [[0, 0, -12, 0, 1.4, 1, 0], [180, 0, 6, 0, -0.6, 1, 0], [360, 0, -12, 0, 1.4, 1, 0], [540, 0, 4, 0, -0.4, 1, 0], [800, 0, 0, 0, 0, 1, 0]],
+  },
+  wave: {
+    ms: 1400,
+    tracks: [tilt('rotate', 1400, [[0, 0], [180, -9], [420, 8], [660, -7], [900, 5], [1150, 0], [1400, 0]]), tilt('translate', 1400, [[0, O], [180, up(2)], [420, O], [660, up(1.5)], [900, O], [1400, O]])],
+    face: [[0, 0, 4, 0, -1.2, 1.08, 0], [1200, 0, 0, 0, 0, 1, 0]],
+    happy: true,
+  },
+  hop: {
+    ms: 1000,
+    tracks: [tilt('translate', 1000, [[0, O], [140, O, 'out'], [360, up(6), 'in'], [560, O], [1000, O]]), tilt('scale', 1000, [[0, ONE], [140, sq(0.07), 'out'], [300, sq(-0.06)], [560, sq(0.05), 'out'], [760, ONE], [1000, ONE]])],
+    face: [[0, 0, 4, 0, -1, 1.12, 0], [800, 0, 0, 0, 0, 1, 0]],
+  },
+  appear: {
+    ms: 1000,
+    tracks: [tilt('scale', 1000, [[0, [0.15, 0.15]], [380, [1.14, 1.14], 'out'], [600, [0.95, 0.95]], [800, [1.03, 1.03]], [1000, ONE]]), tilt('rotate', 1000, [[0, -25], [450, 6], [750, -2], [1000, 0]]), tilt('opacity', 1000, [[0, 0], [160, 1], [1000, 1]])],
+    face: [[0, 0, 0, 0, 0, 1, 1], [450, 0, 0, 0, 0, 1, 1], [700, 0, 0, 0, 0, 1.1, 0], [1000, 0, 0, 0, 0, 1, 0]],
+  },
+};
+
+/** The resting moments' mix, beyond a blink and a glance: now and then a yawn or a stretch; after a long quiet, a doze. */
+export const BOT_REST_ACTS = { yawn: 0.05, stretch: 0.05, dozeAfter: 10 * 60_000 } as const;
 
 /* the happy hop: HOP ms after the reply is done (once it has grown back out of the dots) */
 const HOP = 260;
@@ -205,10 +358,33 @@ export const BOT_MOTION = {
   boing: 680,
 } as const;
 
+/**
+ * Each body's own motion at rest and at work (2026-12-07): `turn` moves the whole body round `origin` (a ghost floats,
+ * a bell swings, a star twinkles); `parts` move its parts (botAvatar BOT_PARTS), one list of tracks per part, each
+ * round its own pivot (an ear twitches now and then, an antenna wiggles, petals turn). Loops, at each bot's own tempo.
+ */
+export interface BotShapeMotion { origin?: readonly [number, number]; turn?: readonly BotTrack[]; parts?: readonly (readonly BotTrack[])[] }
+const part = (prop: BotTrack['prop'], ms: number, keys: readonly MotionKey[], ease?: MotionEase): BotTrack => ({ layer: 'part', prop, ms, keys, ...(ease ? { ease } : {}) });
+const turnT = (prop: BotTrack['prop'], ms: number, keys: readonly MotionKey[]): BotTrack => ({ layer: 'turn', prop, ms, keys });
+/** an ear's twitch, `dir` 1 the right ear: quick, twice, then a long still */
+const twitch = (dir: number, ms: number): readonly BotTrack[] => [part('rotate', ms, [[0, 0], [ms - 900, 0], [ms - 780, 14 * dir, 'out'], [ms - 640, 0], [ms - 520, 9 * dir, 'out'], [ms - 380, 0], [ms, 0]])];
+
+export const BOT_SHAPE_MOTION: Readonly<Partial<Record<BotShape, BotShapeMotion>>> = {
+  ghost: { turn: [turnT('translate', 3600, [[0, O], [1800, up(2.4)], [3600, O]]), turnT('rotate', 5400, [[0, -2], [2700, 2], [5400, -2]])] },
+  bell: { origin: [50, 8], turn: [turnT('rotate', 4000, [[0, 0], [600, 6], [1200, -5], [1800, 3], [2400, -1.5], [2900, 0], [4000, 0]])] },
+  star: { turn: [turnT('scale', 2600, [[0, ONE], [1300, [1.04, 1.04]], [2600, ONE]]), turnT('rotate', 7800, [[0, -3], [3900, 3], [7800, -3]])] },
+  mushroom: { turn: [turnT('scale', 3000, [[0, ONE], [1500, sq(0.03)], [3000, ONE]])] },
+  bear: { parts: [twitch(-1, 6200), twitch(1, 8400)] },
+  cat: { parts: [twitch(-1, 5200), twitch(1, 7000)] },
+  robot: { parts: [[part('rotate', 2400, [[0, -7], [1200, 7], [2400, -7]])]] },
+  flower: { parts: [[part('rotate', 24000, [[0, 0], [24000, 360]], 'linear')]] },
+};
+
 /** Where each body's bottom is (viewBox y): the ground it squashes onto. */
 export const BOT_BASE: Readonly<Record<BotShape, number>> = {
   circle: 94, squircle: 86, square: 93, pill: 82, triangle: 88, hex: 92, cloud: 86, drop: 96,
   egg: 94, ghost: 90, flower: 95, shield: 91, octagon: 93, heart: 90, diamond: 92, bell: 86, mushroom: 93, bear: 96,
+  cat: 95, star: 90, robot: 92,
 };
 
 /**
@@ -219,6 +395,7 @@ export const BOT_BASE: Readonly<Record<BotShape, number>> = {
 export const BOT_MIDDLE: Readonly<Record<BotShape, number>> = {
   circle: 50, squircle: 51.2, square: 50, pill: 50, triangle: 61.3, hex: 50, cloud: 57.6, drop: 57.6,
   egg: 51.5, ghost: 51.1, flower: 50, shield: 43.4, octagon: 50, heart: 45.3, diamond: 50, bell: 51.5, mushroom: 50.6, bear: 55.4,
+  cat: 53.8, star: 54, robot: 55.5,
 };
 
 /** The mood a presence badge implies (no badge: resting). */
@@ -242,6 +419,37 @@ export function botWorkMood(parts: readonly Part[] | undefined): BotMood {
     if (p.type === 'tool_call') return 'tool';
   }
   return 'listening';
+}
+
+/**
+ * What the newest tool call of a live turn is about (BotWork), for its motion; undefined when it has none or it is
+ * none of these. A message to another bot is `team`, as is handing work to a subagent.
+ */
+export function botWorkKind(parts: readonly Part[] | undefined): BotWork | undefined {
+  for (let i = (parts?.length ?? 0) - 1; i >= 0; i--) {
+    const p = parts![i]!;
+    if (p.type !== 'tool_call') continue;
+    const title = p.title.trim();
+    const bridge = /^(?:mcp__appubot__|appubot__|appubot[./:_-])([a-z_]+)/.exec(title)?.[1];
+    if (bridge) {
+      if (bridge === 'message_bot' || bridge === 'message_bots' || bridge === 'post_to_group') return 'team';
+      if (bridge.startsWith('apps_')) return 'apps';
+      if (bridge.startsWith('computer_')) return 'computer';
+      if (bridge.startsWith('browser_') || bridge === 'web_search') return 'web';
+      return undefined;
+    }
+    const r = p.rawInput && typeof p.rawInput === 'object' ? p.rawInput as Record<string, unknown> : {};
+    if (/^(?:task|agent|subagent)\b/i.test(title) || typeof r.subagent_type === 'string') return 'team';
+    switch (p.kind) {
+      case 'edit': case 'delete': case 'move': return 'code';
+      case 'execute': return 'run';
+      case 'fetch': return 'web';
+      case 'computer': return 'computer';
+      case 'read': case 'search': return 'read';
+      default: return /web ?search|fetch|browse/i.test(title) ? 'web' : undefined;
+    }
+  }
+  return undefined;
 }
 
 /** Whether a change of mood earns the cheer and the happy face: work done, back to rest. */

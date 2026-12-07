@@ -18,7 +18,7 @@
  */
 import type { BotAvatarLook, RoundRect } from './botAvatar';
 import { bodyReach } from './characters';
-import { BOT_GAZE, BOT_POSES, botGaze, type BotMood } from './botMotion';
+import { BOT_ACTS, BOT_GAZE, BOT_POSES, botGaze, type BotAct, type BotActBeat, type BotMood, type BotWork } from './botMotion';
 
 /**
  * The face's sphere: as round as the body is wide where the visor sits, less BOT_SPHERE.margin, so the visor's far end
@@ -215,6 +215,21 @@ export const BOT_BEATS: Readonly<Record<'tool' | 'ponder', BotBeats>> = {
     beats: [[0, 0, 0, 0, 0], [700, -16, 7, -2.4, -1.6], [2700, 16, 7, 2.4, -1.6], [4600, 0, 0, 0, 0]],
   },
 };
+/**
+ * The looks over a tool step by what it is about (botWorkKind), in place of BOT_BEATS.tool: reading goes along the
+ * lines; coding looks down at its work with small shifts; a command it watches, waiting; the web it scans side to
+ * side, quickly; the screen it looks all over; apps it glances down at and back; another bot it turns to, nodding.
+ */
+export const BOT_WORK_BEATS: Readonly<Record<BotWork, BotBeats>> = {
+  read: BOT_BEATS.tool,
+  code: { ms: 3000, beats: [[0, -4, -9, -1, 2], [500, -2, -9, 0.6, 2], [1000, -5, -10, -1.4, 2.2], [1600, -1, -8, 1, 1.8], [2300, -4, -9, -0.4, 2]] },
+  run: { ms: 4200, beats: [[0, 0, 2, 0, -0.4], [1600, 6, 0, 1.6, 0], [2400, 0, 2, 0, -0.4], [3400, -6, -3, -1.6, 1]] },
+  web: { ms: 2600, beats: [[0, -14, 2, -3.2, 0], [650, -4, 2, -1, 0], [1300, 14, 2, 3.2, 0], [1950, 4, 2, 1, 0]] },
+  computer: { ms: 5200, beats: [[0, -16, 5, -3, -1.2], [1300, 16, 5, 3, -1.2], [2600, 10, -6, 2, 1.6], [3900, -10, -6, -2, 1.6]] },
+  apps: { ms: 2200, beats: [[0, 8, -8, 2, 1.6], [900, 0, 3, 0, -0.8], [1600, -6, -4, -1.4, 1]] },
+  team: { ms: 1600, beats: [[0, 18, 4, 3.4, -0.6], [400, 18, -3, 3.4, 0.4], [800, 18, 4, 3.4, -0.6], [1200, 16, -2, 3, 0.2]] },
+};
+
 /** A resting glance to the right (mirrored for the left): the eyes go, the head follows, holds, looks back. */
 export const BOT_GLANCE_BEATS: BotBeats = { ms: 2200, beats: [[0, 14, 3, 2.8, -0.6], [1500, 0, 0, 0, 0]] };
 
@@ -255,6 +270,11 @@ export interface BotRigState {
   blinkAt: number;
   nextBlink: number;
   rnd: number;
+  /** what the tool step is about, for its looks (BOT_WORK_BEATS) */
+  work?: BotWork;
+  /** a one-shot act playing (BOT_ACTS) and when it began */
+  act?: BotAct;
+  actAt?: number;
 }
 const YAW = 0, PITCH = 2, EX = 4, EY = 6, SX = 8, SY = 10, JOY = 12;
 
@@ -290,6 +310,33 @@ export function botRigMoment(s: BotRigState, kind: 'blink' | 'glance-l' | 'glanc
   else { s.glanceDir = kind === 'glance-l' ? -1 : 1; s.glanceAt = now; }
 }
 
+/** An act starts now (its face, if it has one: BOT_ACTS). */
+export function botRigAct(s: BotRigState, act: BotAct, now: number): void {
+  s.act = act;
+  s.actAt = now;
+  s.glanceDir = 0;
+}
+
+/** The act playing at `now` and how far in (ms), clearing it once it is over. */
+function liveAct(s: BotRigState, now: number): { beats?: readonly BotActBeat[]; t: number; happy: boolean } | null {
+  if (!s.act) return null;
+  const def = BOT_ACTS[s.act];
+  const t = now - (s.actAt ?? now);
+  if (t > def.ms) { s.act = undefined; return null; }
+  return { beats: def.face, t, happy: !!def.happy };
+}
+
+/** An act's face at `t` ms: the beat it holds (the springs ease to it), and its lids eased straight between beats. */
+function actBeat(beats: readonly BotActBeat[], t: number, lead: number): { at: BotActBeat; lid: number } {
+  const x = t - lead;
+  let i = 0;
+  while (i < beats.length - 1 && beats[i + 1]![0] <= x) i++;
+  const a = beats[i]!;
+  const b = beats[i + 1];
+  const p = b && b[0] > a[0] ? Math.max(0, Math.min(1, (x - a[0]) / (b[0] - a[0]))) : 0;
+  return { at: a, lid: b ? a[6] + (b[6] - a[6]) * p : a[6] };
+}
+
 /** Where the face aims at `now`: [eyes x, eyes y, head yaw, head pitch, size x, size y, happy]; the head BOT_LEAD behind the eyes. */
 export function botRigTargets(s: BotRigState, now: number): number[] {
   const pose = BOT_POSES[s.mood];
@@ -305,7 +352,7 @@ export function botRigTargets(s: BotRigState, now: number): number[] {
     yaw += dir * h[1];
     pitch += h[2];
   };
-  if (s.mood === 'tool') add(BOT_BEATS.tool, now - s.since, true, 1);
+  if (s.mood === 'tool') add(s.work ? BOT_WORK_BEATS[s.work] : BOT_BEATS.tool, now - s.since, true, 1);
   else if (s.compact && pose.form === 'dots') add(BOT_BEATS.ponder, now - s.since + s.offset * BOT_BEATS.ponder.ms, true, 1);
   if (s.mood === 'rest' && s.pointer) {
     ex += s.pointer[2];
@@ -316,7 +363,24 @@ export function botRigTargets(s: BotRigState, now: number): number[] {
     if (now - s.glanceAt > BOT_GLANCE_BEATS.ms) s.glanceDir = 0;
     else add(BOT_GLANCE_BEATS, now - s.glanceAt, false, s.glanceDir);
   }
-  return [ex, ey, yaw, pitch, pose.eye[0], pose.eye[1], s.happy || pose.face === 'happy' ? 1 : 0];
+  let sx = pose.eye[0];
+  let sy = pose.eye[1];
+  let happy = s.happy || pose.face === 'happy';
+  const act = rigDots(s) ? null : liveAct(s, now);
+  if (act) {
+    if (act.beats) {
+      const e = actBeat(act.beats, act.t, 0).at;
+      const h = actBeat(act.beats, act.t, BOT_LEAD).at;
+      ex += e[3];
+      ey += e[4];
+      yaw += h[1];
+      pitch += h[2];
+      sx *= e[5];
+      sy *= e[5];
+    }
+    if (act.happy) happy = true;
+  }
+  return [ex, ey, yaw, pitch, sx, sy, happy ? 1 : 0];
 }
 
 /** Step to `now` (ms) and the pose to draw then. */
@@ -338,8 +402,17 @@ export function botRigStep(s: BotRigState, now: number): BotFacePose {
   const sp = s.sp;
   return {
     yaw: r3(sp[YAW]!), pitch: r3(sp[PITCH]!), gx: r3(sp[EX]!), gy: r3(sp[EY]!), sx: r3(sp[SX]!), sy: r3(sp[SY]!),
-    blink: r3(botBlink(now - s.blinkAt)), happy: r3(clamp(sp[JOY]!, 0, 1)),
+    blink: r3(Math.max(botBlink(now - s.blinkAt), actLid(s, now))), happy: r3(clamp(sp[JOY]!, 0, 1)),
   };
+}
+
+/** How shut an act holds the eyes at `now` (0: open, as without one). */
+function actLid(s: BotRigState, now: number): number {
+  if (!s.act) return 0;
+  const def = BOT_ACTS[s.act];
+  const t = now - (s.actAt ?? now);
+  if (!def.face || t > def.ms || t < 0) return 0;
+  return clamp(actBeat(def.face, t, 0).lid, 0, 1);
 }
 
 /** Show the mood at once, already settled in its pose (an avatar appearing mid-mood). */
@@ -354,6 +427,7 @@ export function botRigSettle(s: BotRigState, mood: BotMood, compact: boolean, no
 export function botRigStill(s: BotRigState): boolean {
   if (s.mood !== 'rest' && s.mood !== 'happy' && !rigDots(s)) return false;
   if (s.glanceDir || s.now - s.blinkAt < BOT_BLINK_MS) return false;
+  if (s.act && s.now - (s.actAt ?? 0) <= BOT_ACTS[s.act].ms) return false;
   const t = botRigTargets(s, s.now);
   const eps = [0.01, 0.01, 0.05, 0.05, 0.002, 0.002, 0.002];
   return [EX, EY, YAW, PITCH, SX, SY, JOY].every((slot, i) => Math.abs(s.sp[slot]! - t[i]!) < eps[i]! && Math.abs(s.sp[slot + 1]!) < eps[i]! * 4);
@@ -376,6 +450,10 @@ export class BotRig {
     this.s.pointer = g && this.s.mood === 'rest' ? [g.turn, g.pitch, g.x, g.y] : null;
   }
   moment(kind: 'blink' | 'glance-l' | 'glance-r', now: number): void { botRigMoment(this.s, kind, now); }
+  /** Play a one-shot act's face (BOT_ACTS); the body's part is CSS. */
+  act(act: BotAct, now: number): void { botRigAct(this.s, act, now); }
+  /** What its tool step is about (its looks while it works: BOT_WORK_BEATS). */
+  setWork(work: BotWork | undefined): void { this.s.work = work; }
   step(now: number): BotFacePose { return botRigStep(this.s, now); }
   /** Pick up the clock at `now` after holding still (so the first step doesn't count the time it slept). */
   wake(now: number): void { this.s.now = now; }

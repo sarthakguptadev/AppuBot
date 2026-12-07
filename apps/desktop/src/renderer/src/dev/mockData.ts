@@ -3,7 +3,7 @@
  */
 import { mockRosterMany, rosterExtras } from './mockRoster';
 import {
-  SettingsSchema,
+  BotShape, SettingsSchema,
   messagePreview,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
   type Provider, type Routine, type Skill, type Snapshot, type SystemInfo, type Thread,
@@ -423,6 +423,7 @@ export const computerStatus: ComputerStatus = {
 
 const system: SystemInfo = {
   backupModels: true,
+  botShapes: [...BotShape.options],
   groupPins: true,
   messageSearch: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
