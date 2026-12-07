@@ -56,7 +56,11 @@ export function ComputerPromo() {
         <div className="flex flex-col px-5 pt-1 pb-5">
           <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{cloudPromo().title}</h2>
           <p className="mt-1 text-ui leading-snug text-muted">{withMachine(cloudOnboarding().body, machine)}</p>
-          <ul className="mt-4 flex flex-col gap-3.5">
+          <Button variant="primary" size="lg" className="mt-4 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openBilling()}>
+            {cloudPromoCta(trialDays, trialPriceOf(view?.catalog))}
+          </Button>
+          {cheapest ? <p className="mt-2 text-center text-note text-muted">{setupFrom(trialDays, cheapest)}</p> : null}
+          <ul className="mt-5 flex flex-col gap-3.5">
             {cloudOnboarding().points.map((p) => {
               const icon = GIVE_ICONS[p.id];
               return (
@@ -72,10 +76,6 @@ export function ComputerPromo() {
               );
             })}
           </ul>
-          <Button variant="primary" size="lg" className="mt-5 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openBilling()}>
-            {cloudPromoCta(trialDays, trialPriceOf(view?.catalog))}
-          </Button>
-          {cheapest ? <p className="mt-2 text-center text-note text-muted">{setupFrom(trialDays, cheapest)}</p> : null}
         </div>
       </div>
     </div>
