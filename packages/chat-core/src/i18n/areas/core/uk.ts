@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': 'Новий бот',
   'sidebar.clearSearch': 'Очистити пошук',
   'sidebar.bots': 'Боти',
-  'sidebar.allComputers': 'Усі',
+  'sidebar.allComputers': 'Усі комп’ютери',
   'sidebar.pinned': 'Закріплені боти',
   'sidebar.noMatch': 'Жоден бот не підходить',
   'sidebar.noBots': 'Ботів ще немає',

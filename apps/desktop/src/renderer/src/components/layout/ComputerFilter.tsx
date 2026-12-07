@@ -1,168 +1,120 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useState } from 'react';
 import { useT } from '../../lib/i18n';
 import { cloudText } from '@appubot/chat-core';
-import { CreditCard, Pencil, Plus, Settings, Smartphone } from '../ui/icons';
-import { Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
-import { SegmentChip } from '../ui/Tabs';
+import { CreditCard, MonitorSmartphone, Pencil, Plus, Settings, Smartphone } from '../ui/icons';
+import { Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../ui';
 import { ui, useStore } from '../../lib/store';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useCloud } from '../../features/cloud/cloudAccount';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
 import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTeams';
 import { addCloudComputer, addComputer, type ComputerEntry } from '../../features/cloud/computers';
-import { filterTo, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
+import { filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { computerMenuRows } from './computerMenu';
+import { RAISED, RAISED_ON, STRIP_BUTTON } from './Sidebar';
 
-/**
- * The filter's track: the strip's round buttons' fill and hairline (Sidebar `RAISED`) as one pill as tall as they are,
- * its segments circles 3px inside it (concentric), the picked one on the segmented controls' raised chip.
- */
-const TRACK = 'ab-edge ab-pill squircle no-drag flex h-[35px] max-w-full min-w-0 items-center rounded-control bg-surface-2 p-[3px]';
-const SEGMENT = 'ab-press ab-pill squircle relative grid h-[29px] min-w-[29px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]';
-const SEGMENT_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-/** a computer's mark on its icon's corner: a bot waiting there, on hold, or (on screen) its connection down a while */
-const DOT = 'pointer-events-none absolute end-[3px] bottom-[3px] size-2 rounded-full bg-attention ring-[1.5px] ring-surface-2';
-/** how far the ends fade while there is more to scroll to */
-const FADE = 14;
+/** a mark on the button's bottom-right edge, ringed in the window's colour like an avatar's presence dot: a computer needs the person */
+const DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
-/** Whether the row has more to scroll to on either side (its ends fade there). */
-function useOverflow(ref: RefObject<HTMLDivElement | null>, deps: unknown): { start: boolean; end: boolean } {
-  const [edges, setEdges] = useState({ start: false, end: false });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => {
-      const max = el.scrollWidth - el.clientWidth;
-      const at = Math.abs(el.scrollLeft);
-      setEdges((e) => {
-        const next = { start: max > 1 && at > 1, end: max > 1 && at < max - 1 };
-        return next.start === e.start && next.end === e.end ? e : next;
-      });
-    };
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(el);
-    el.addEventListener('scroll', read, { passive: true });
-    return () => { ro.disconnect(); el.removeEventListener('scroll', read); };
-  }, [ref, deps]);
-  return edges;
-}
-
-/**
- * One computer in the filter: its icon (this Mac's laptop, a cloud, a server; pickers' own `ComputerIcon`), its name in
- * the tooltip. A click shows only its bots and puts it on screen; again shows All. Right-click opens what belongs to
- * that computer (Rename, Plan, Devices, Settings: the menu its name had in the strip), on screen first for the last two.
- */
-function ComputerSegment({ c, on, down, switching }: { c: ComputerEntry; on: boolean; down: boolean; switching: boolean }) {
-  const t = useT();
-  const view = useCloud((s) => s.view);
-  const addRefusedAt = useCloud((s) => s.addRefusedAt);
-  const [renaming, setRenaming] = useState(false);
-  const rows = computerMenuRows(c, view, addRefusedAt);
-  const screen = (then: () => void) => () => { if (!c.current) filterTo(c); then(); };
-  const items: (MenuItem | 'separator')[] = [
-    ...(rows.rename || rows.renameComputer ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => setRenaming(true) }] : []),
-    ...(rows.plan ? [{ label: t('cloud.teams.fact.plan'), icon: CreditCard, hint: rows.plan.name ? <span className="text-note text-muted">{rows.plan.name}</span> : undefined, onSelect: () => ui.openBilling(rows.plan!.target) }] : []),
-    { label: t('settings.page.devices'), icon: Smartphone, onSelect: screen(() => ui.openSettings('devices')) },
-    { label: t('common.settings'), icon: Settings, onSelect: screen(() => ui.openSettings(rows.settings ?? 'general')) },
-  ];
-  const label = c.current && down ? `${c.name} · ${t('common.reconnecting')}` : c.needs ? `${c.name} · ${t('sidebar.needsYou')}` : c.name;
-  const dot = (c.current && down) || ((c.warn || c.needs) && !c.pending);
+/** the Add row's icon: a plus in a tile's outline (the computer switcher's, before the rail) */
+function AddComputerIcon() {
   return (
-    <span className="relative flex shrink-0">
-      <Tooltip label={label}>
-        <button
-          type="button"
-          aria-label={label}
-          aria-pressed={on}
-          disabled={c.pending}
-          data-computer={c.key}
-          onClick={() => filterTo(c)}
-          onContextMenu={(e) => { e.preventDefault(); e.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[data-computer-menu]')?.click(); }}
-          className={cn(SEGMENT, !on && SEGMENT_HOVER, on && 'text-fg', c.pending && 'pointer-events-none')}
-        >
-          {on ? <SegmentChip /> : null}
-          <span className="relative grid place-items-center"><ComputerIcon c={{ ...c, warn: false }} size={15} busy={switching && c.current && c.kind === 'cloud'} /></span>
-          {dot ? <span aria-hidden data-dot="attention" className={DOT} /> : null}
-        </button>
-      </Tooltip>
-      <Menu
-        align="start"
-        anchorClassName="pointer-events-none absolute inset-0 opacity-0"
-        items={items}
-        trigger={(p) => <button {...p} type="button" tabIndex={-1} aria-hidden data-computer-menu className="size-full" />}
-      />
-      {rows.rename ? <RenameDialog t={rows.rename} open={renaming} onClose={() => setRenaming(false)} /> : null}
-      {rows.renameComputer ? <RenameComputerDialog computer={rows.renameComputer} open={renaming} onClose={() => setRenaming(false)} /> : null}
+    <span className="flex size-4 shrink-0 items-center justify-center rounded-[4px] text-muted shadow-[inset_0_0_0_1.25px_currentColor]">
+      <Icon icon={Plus} size={10} strokeWidth={2.5} />
     </span>
   );
 }
 
 /**
- * The computers, at the left of the sidebar's top strip: All (every computer's bots in one list, the default), each
- * computer's icon, then Add a computer (Billing's plan cards without a plan of their own; its dialog where more are
- * sold). The picked one sits on the raised chip. With one computer, its icon (no filter) and Add. More than fit
- * scroll sideways, the ends fading, never under search and +.
+ * The computers button's menu: All computers (with two or more), each computer with its icon, its state where it can't
+ * answer now (Asleep, Offline, On hold) and a check on the one the list shows, its own things behind the ⋯ at its end
+ * (Rename, Plan, Devices, Settings: on screen first for the last two), then Add a computer (its dialog, where more are
+ * sold) or Add a cloud computer (Billing's plan cards, without a plan of their own).
+ */
+export function computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename, t }: {
+  computers: readonly ComputerEntry[];
+  filter: string | null;
+  view: Parameters<typeof computerMenuRows>[1];
+  addRefusedAt?: number | null;
+  canAdd: boolean;
+  canAddMore: boolean;
+  onRename: (c: ComputerEntry) => void;
+  t: ReturnType<typeof useT>;
+}): (MenuItem | 'separator')[] {
+  const many = computers.length > 1;
+  const row = (c: ComputerEntry): MenuItem => {
+    const rows = computerMenuRows(c, view, addRefusedAt);
+    const screen = (then: () => void) => () => { if (!c.current) filterTo(c); then(); };
+    const state = outOfReach(c, view);
+    const on = many ? filter === c.key : true;
+    return {
+      label: c.name,
+      leading: <span className="grid size-4 shrink-0 place-items-center text-fg-2"><ComputerIcon c={c} size={16} /></span>,
+      ...(state ? { hint: <span className="shrink-0 text-note text-muted">{state}</span> } : {}),
+      checked: on,
+      current: on,
+      disabled: c.pending,
+      onSelect: () => (many ? pickFilter(c) : undefined),
+      moreLabel: t('sidebar.actions', { name: c.name }),
+      more: [
+        ...(rows.rename || rows.renameComputer ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => onRename(c) }] : []),
+        ...(rows.plan ? [{ label: t('cloud.teams.fact.plan'), icon: CreditCard, hint: rows.plan.name ? <span className="text-note text-muted">{rows.plan.name}</span> : undefined, onSelect: () => ui.openBilling(rows.plan!.target) }] : []),
+        { label: t('settings.page.devices'), icon: Smartphone, onSelect: screen(() => ui.openSettings('devices')) },
+        { label: t('common.settings'), icon: Settings, onSelect: screen(() => ui.openSettings(rows.settings ?? 'general')) },
+      ],
+    };
+  };
+  const add: MenuItem[] = canAdd || canAddMore ? [{ label: cloudText(canAddMore ? 'addAComputer' : 'addComputer'), leading: <AddComputerIcon />, onSelect: canAddMore ? addComputer : addCloudComputer }] : [];
+  return [
+    ...(many ? [{ label: t('sidebar.allComputers'), icon: MonitorSmartphone, checked: !filter, current: !filter, onSelect: () => pickFilter(null) }, 'separator' as const] : []),
+    ...computers.map(row),
+    ...(add.length ? ['separator' as const, ...add] : []),
+  ];
+}
+
+/**
+ * Which computers' bots the list shows, at the left of the sidebar's top strip's round buttons, dressed as they are
+ * (search and +): the all-computers glyph while every computer's bots show (the default, kept while the app runs), else
+ * the picked computer's icon (with one computer, its icon), a spinner while switching, the attention dot while a
+ * computer off screen needs the person, one is on hold, or the one on screen has been out of reach a while. Its menu:
+ * `computerFilterItems`. Picking a computer shows only its bots and puts it on screen; All shows every computer's.
  */
 export function ComputerFilter() {
   const t = useT();
   const { computers, canAdd, canAddMore, switching } = useComputers();
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
+  const view = useCloud((s) => s.view);
+  const addRefusedAt = useCloud((s) => s.addRefusedAt);
   const conn = useStore((s) => s.conn);
   const down = useHeldFor(conn !== 'connected') || conn === 'unauthorized' || conn === 'incompatible';
-  const scroller = useRef<HTMLDivElement>(null);
+  const [renaming, setRenaming] = useState<ComputerEntry | null>(null);
+  if (!computers.length) return null;
   const many = computers.length > 1;
-  const edges = useOverflow(scroller, `${computers.length}${canAdd || canAddMore}`);
-  // the picked one stays in view
-  useLayoutEffect(() => {
-    scroller.current?.querySelector<HTMLElement>(filter ? `[data-computer="${CSS.escape(filter)}"]` : '[data-computer-all]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [filter]);
-  if (!computers.length) return <div className="min-w-0 flex-1" />;
-  const fade = edges.start || edges.end
-    ? `linear-gradient(to right, ${edges.start ? 'transparent' : 'black'} 0, black ${FADE}px, black calc(100% - ${FADE}px), ${edges.end ? 'transparent' : 'black'} 100%)`
-    : undefined;
-  const add = canAdd || canAddMore ? (
-    <Tooltip label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')}>
-      <button type="button" aria-label={cloudText(canAddMore ? 'addAComputer' : 'addComputer')} onClick={canAddMore ? addComputer : addCloudComputer} className={cn(SEGMENT, SEGMENT_HOVER, 'text-muted')}>
-        <Icon icon={Plus} size={15} />
-      </button>
-    </Tooltip>
-  ) : null;
-  let row: ReactNode;
-  if (many) {
-    row = (
-      <>
-        <button type="button" aria-pressed={!filter} data-computer-all onClick={() => filterTo(null)} className={cn(SEGMENT, !filter ? 'text-fg' : SEGMENT_HOVER, 'px-2.5 text-ui font-semibold tracking-ui')}>
-          {!filter ? <SegmentChip /> : null}
-          <span className="relative">{t('sidebar.allComputers')}</span>
-        </button>
-        {computers.map((c) => <ComputerSegment key={c.key} c={c} on={filter === c.key} down={down} switching={switching} />)}
-        {add}
-      </>
-    );
-  } else {
-    const c = computers[0]!;
-    row = (
-      <>
-        <Tooltip label={c.name}>
-          <span aria-label={c.name} role="img" className={cn(SEGMENT, 'cursor-default hover:text-fg-2')}><ComputerIcon c={c} size={15} /></span>
-        </Tooltip>
-        {add}
-      </>
-    );
-  }
+  const picked = many ? computers.find((c) => c.key === filter) : computers[0];
+  const dot = computers.some((c) => !c.pending && (c.needs || c.warn)) || down;
+  const label = picked ? t('cloud.menu.computer', { name: picked.name }) : t('sidebar.allComputers');
+  const items = computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename: setRenaming, t });
+  const rows = renaming ? computerMenuRows(renaming, view, addRefusedAt) : null;
   return (
-    <div className="flex min-w-0 flex-1">
-      <div role="toolbar" aria-label={t('nav.computers')} className={TRACK}>
-        <div
-          ref={scroller}
-          onWheel={(e) => { if (!e.deltaX && e.deltaY && scroller.current) scroller.current.scrollLeft += e.deltaY; }}
-          className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          style={fade ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
-        >
-          {row}
-        </div>
-      </div>
-    </div>
+    <>
+      <Menu
+        align="end"
+        className="min-w-[260px] whitespace-nowrap"
+        anchorClassName="flex shrink-0"
+        items={items}
+        trigger={(p) => (
+          <Tooltip label={label}>
+            <button {...p} type="button" aria-label={label} data-computer-filter={picked?.key ?? 'all'} className={cn(STRIP_BUTTON, RAISED, p['aria-expanded'] && RAISED_ON)}>
+              {switching ? <Spinner size={14} className="shrink-0 text-muted" />
+                : picked ? <ComputerIcon c={{ ...picked, warn: false }} size={16} />
+                  : <Icon icon={MonitorSmartphone} size={16} />}
+              {dot ? <span aria-hidden data-dot="attention" className={DOT} /> : null}
+            </button>
+          </Tooltip>
+        )}
+      />
+      {rows?.rename ? <RenameDialog t={rows.rename} open onClose={() => setRenaming(null)} /> : null}
+      {rows?.renameComputer ? <RenameComputerDialog computer={rows.renameComputer} open onClose={() => setRenaming(null)} /> : null}
+    </>
   );
 }

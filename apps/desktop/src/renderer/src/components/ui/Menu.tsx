@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronRight, type LucideIcon } from './icons';
+import { Check, ChevronRight, MoreHorizontal, type LucideIcon } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { menuTarget } from './menuKeys';
@@ -19,7 +19,14 @@ export interface MenuItem {
   /** a check at the row's end (a select's chosen option) */
   checked?: boolean;
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
-  items?: Omit<MenuItem, 'items'>[];
+  items?: Omit<MenuItem, 'items' | 'more'>[];
+  /**
+   * The item's own actions behind a ⋯ at its end (shown under the pointer, with keyboard focus and while open), opened
+   * beside it like a submenu by a click on the ⋯ or →; a click anywhere else on the row picks the item.
+   */
+  more?: Omit<MenuItem, 'items' | 'more'>[];
+  /** the ⋯'s name for screen readers */
+  moreLabel?: string;
 }
 
 /**
@@ -104,6 +111,8 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   const subAt = useRef<number | null>(null);
   subAt.current = sub?.index ?? null;
   const count = items.filter((it) => it !== 'separator').length;
+  /** a row with a ⋯: every row keeps room for it, so their checks and hints line up */
+  const withMore = items.some((it) => it !== 'separator' && !!it.more);
   const maxHeight = count > scrollAfter ? `min(${(scrollAfter + 0.5) * ITEM_H + MENU_PAD}px, calc(100vh - 16px))` : undefined;
 
   useLayoutEffect(() => {
@@ -162,7 +171,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
     const focused = document.activeElement as HTMLElement;
     const index = Number(focused?.dataset.index);
     const it = items[index];
-    if (e.key === 'ArrowRight' && it && it !== 'separator' && it.items) { e.preventDefault(); openSub(index, focused, true); return; }
+    if (e.key === 'ArrowRight' && it && it !== 'separator' && (it.items || it.more)) { e.preventDefault(); openSub(index, it.more ? (focused.parentElement ?? focused) : focused, true); return; }
     const to = menuTarget(e.key, list.indexOf(focused), list.length);
     if (to === null) return;
     e.preventDefault();
@@ -213,6 +222,32 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
               {items.map((it, i) =>
                 it === 'separator' ? (
                   <div key={`s${i}`} role="separator" className={MENU_SEPARATOR} />
+                ) : it.more ? (
+                  <div key={it.label} role="none" className="group/more relative">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={it.disabled}
+                      data-current={it.current || undefined}
+                      data-index={i}
+                      onMouseEnter={() => { if (sub && sub.index !== i) setSub(null); }}
+                      onClick={() => { close(true); it.onSelect(); }}
+                      className={cn(MENU_ITEM, MENU_ITEM_IDLE, 'pe-9', sub?.index === i && ROW_ON)}
+                    >
+                      {itemBody(it)}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-label={it.moreLabel}
+                      aria-haspopup="menu"
+                      aria-expanded={sub?.index === i}
+                      onClick={(e) => openSub(i, e.currentTarget.parentElement ?? e.currentTarget, e.detail === 0)}
+                      className="squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
+                    >
+                      <Icon icon={MoreHorizontal} size={16} />
+                    </button>
+                  </div>
                 ) : (
                   <button
                     key={it.label}
@@ -229,7 +264,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                       close(true);
                       it.onSelect();
                     }}
-                    className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, sub?.index === i && ROW_ON)}
+                    className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, withMore && 'pe-9', sub?.index === i && ROW_ON)}
                   >
                     {itemBody(it)}
                   </button>
@@ -244,12 +279,12 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
             <div
               ref={subMenu}
               role="menu"
-              aria-label={(items[sub.index] as MenuItem).label}
+              aria-label={(items[sub.index] as MenuItem).moreLabel ?? (items[sub.index] as MenuItem).label}
               onKeyDown={onSubKey}
               style={{ top: subPos?.top ?? -9999, left: subPos?.left ?? -9999 }}
               className={cn(MENU_PANEL, 'no-drag fixed z-[61] min-w-[180px]')}
             >
-              {((items[sub.index] as MenuItem).items ?? []).map((s) => (
+              {((items[sub.index] as MenuItem).items ?? (items[sub.index] as MenuItem).more ?? []).map((s) => (
                 <button
                   key={s.label}
                   type="button"

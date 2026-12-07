@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': 'Yeni bot',
   'sidebar.clearSearch': 'Aramayı temizle',
   'sidebar.bots': 'Botlar',
-  'sidebar.allComputers': 'Tümü',
+  'sidebar.allComputers': 'Tüm bilgisayarlar',
   'sidebar.pinned': 'Sabitlenmiş botlar',
   'sidebar.noMatch': 'Eşleşen bot yok',
   'sidebar.noBots': 'Henüz bot yok',

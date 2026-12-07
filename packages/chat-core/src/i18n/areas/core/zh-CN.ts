@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': '新建机器人',
   'sidebar.clearSearch': '清除搜索',
   'sidebar.bots': '机器人',
-  'sidebar.allComputers': '全部',
+  'sidebar.allComputers': '所有电脑',
   'sidebar.pinned': '置顶的机器人',
   'sidebar.noMatch': '没有匹配的机器人',
   'sidebar.noBots': '还没有机器人',

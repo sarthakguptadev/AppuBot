@@ -7,7 +7,10 @@
  * way while one is picked (a notification, a deep link, a bot moved) shows All again, so what opened is in the list.
  */
 import { create } from 'zustand';
+import type { CloudAccountView } from '@appubot/protocol';
+import { t } from '../../lib/i18n';
 import { ui } from '../../lib/store';
+import { cloudPhase, phaseWords, viewOfSlot } from './cloudView';
 import { screenComputerKey, useCloudLink } from './cloudClient';
 import { pickComputer, type ComputerEntry } from './computers';
 import { openOnComputer } from './openOn';
@@ -21,6 +24,25 @@ export function filterTo(c: ComputerEntry | null): void {
   if (c.pending) return;
   useComputerFilter.setState({ key: c.key });
   if (!c.current) pickComputer(c);
+}
+
+/** Shows only \`c\`'s bots and puts it on screen (picked again, it stays); null shows All. */
+export function pickFilter(c: ComputerEntry | null): void {
+  if (!c) { useComputerFilter.setState({ key: null }); return; }
+  if (c.key !== useComputerFilter.getState().key) filterTo(c);
+}
+
+/**
+ * Why a computer can't answer now (its rows are dimmed, its tooltip and the filter's menu say this): a cloud computer
+ * asleep, stopped or held (its phase's word, as Settings says it), a server offline or paused. Null: it can.
+ */
+export function outOfReach(c: ComputerEntry, view: CloudAccountView | null | undefined): string | null {
+  if (c.kind === 'local' || c.pending) return null;
+  if (c.server) return c.server === 'offline' ? t('shared.server.offline') : c.server === 'paused' ? t('shared.server.paused') : null;
+  const v = c.team ? viewOfSlot(view ?? null, c.team) : view;
+  const phase = cloudPhase(v);
+  if (phase === 'running' || phase === 'waking' || phase === 'past-due' || phase === 'ending' || phase === 'unknown') return null;
+  return phaseWords(phase, v).label;
 }
 
 /** The filter as the sidebar draws it: a computer it still lists, among two or more; else All (null). */

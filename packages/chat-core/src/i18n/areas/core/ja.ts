@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': '新しいボット',
   'sidebar.clearSearch': '検索をクリア',
   'sidebar.bots': 'ボット',
-  'sidebar.allComputers': 'すべて',
+  'sidebar.allComputers': 'すべてのコンピュータ',
   'sidebar.pinned': 'ピン留めしたボット',
   'sidebar.noMatch': '一致するボットはありません',
   'sidebar.noBots': 'ボットはまだありません',

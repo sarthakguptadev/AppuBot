@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': 'Bot mới',
   'sidebar.clearSearch': 'Xóa tìm kiếm',
   'sidebar.bots': 'Bot',
-  'sidebar.allComputers': 'Tất cả',
+  'sidebar.allComputers': 'Tất cả máy tính',
   'sidebar.pinned': 'Bot đã ghim',
   'sidebar.noMatch': 'Không có bot nào khớp',
   'sidebar.noBots': 'Chưa có bot nào',

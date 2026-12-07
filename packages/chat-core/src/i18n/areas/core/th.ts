@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': 'บอทใหม่',
   'sidebar.clearSearch': 'ล้างการค้นหา',
   'sidebar.bots': 'บอท',
-  'sidebar.allComputers': 'ทั้งหมด',
+  'sidebar.allComputers': 'คอมพิวเตอร์ทั้งหมด',
   'sidebar.pinned': 'บอทที่ปักหมุด',
   'sidebar.noMatch': 'ไม่มีบอทที่ตรงกัน',
   'sidebar.noBots': 'ยังไม่มีบอท',

@@ -26,8 +26,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
         id: 'all-bots',
         icon: 'computer',
         title: 'Every bot in one list',
-        summary: 'Bots from all your computers show together, each with its computer\'s icon. Filter by computer at the top.',
-        description: 'The sidebar lists the bots from all your computers together: this Mac, your cloud computers, your servers and your teams\'. A small icon on each bot shows which computer it is on, and clicking it opens it there. Bots on a computer that is asleep or offline are dimmed. The icons at the top of the sidebar filter the list to one computer, and the + next to them adds a computer. The column on the left now holds tabs, starting with Bots.',
+        summary: 'Bots from all your computers show together, each with its computer\'s icon. The button by search picks one.',
+        description: 'The sidebar lists the bots from all your computers together: this Mac, your cloud computers, your servers and your teams\'. A small icon on each bot shows which computer it is on, and clicking it opens it there. Bots on a computer that is asleep or offline are dimmed. The computers button next to search shows one computer\'s bots or all of them, and its menu adds a computer. The column on the left now holds tabs, starting with Bots.',
       },
       {
         id: 'side-threads',

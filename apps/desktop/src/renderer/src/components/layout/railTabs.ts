@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import type { MessageKey } from '@appubot/chat-core';
-import { Bot, type LucideIcon } from '../ui/icons';
+import { BotTab, type LucideIcon } from '../ui/icons';
 
 export type RailTab = 'bots';
 
@@ -16,7 +16,7 @@ export interface RailTabItem {
 }
 
 export const RAIL_TABS: readonly RailTabItem[] = [
-  { id: 'bots', icon: Bot, label: 'sidebar.bots' },
+  { id: 'bots', icon: BotTab, label: 'sidebar.bots' },
 ];
 
 export const useRailTab = create<{ tab: RailTab }>()(() => ({ tab: 'bots' }));

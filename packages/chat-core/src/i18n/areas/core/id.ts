@@ -206,7 +206,7 @@ export default {
   'sidebar.newBot': 'Bot baru',
   'sidebar.clearSearch': 'Hapus pencarian',
   'sidebar.bots': 'Bot',
-  'sidebar.allComputers': 'Semua',
+  'sidebar.allComputers': 'Semua komputer',
   'sidebar.pinned': 'Bot tersemat',
   'sidebar.noMatch': 'Tidak ada bot yang cocok',
   'sidebar.noBots': 'Belum ada bot',

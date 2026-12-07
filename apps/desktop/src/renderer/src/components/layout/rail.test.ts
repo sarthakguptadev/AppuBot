@@ -49,15 +49,29 @@ describe('rail', async () => {
   const { Sidebar } = await import('./Sidebar');
   const rail = () => renderToStaticMarkup(createElement(Rail));
   const sidebar = () => renderToStaticMarkup(createElement(Sidebar));
-  /** the sidebar's computer filter, in order: [aria-label, pressed, dot] (All first, where there are two or more) */
-  const computers = (html: string) => {
-    const bar = /<div role="toolbar"[^>]*>(.*?)<\/div><\/div><\/div>/.exec(html)?.[1] ?? '';
-    return [...bar.matchAll(/<(button|span)([^>]*(?:aria-label|aria-pressed)="[^"]*"[^>]*)>(.*?)<\/\1>/g)].map(([, , attrs, body]) => [
-      /aria-label="([^"]*)"/.exec(attrs!)?.[1] ?? body!.replace(/<[^>]*>/g, ''), attrs!.includes('aria-pressed="true"'), /data-dot="([^"]*)"/.exec(body!)?.[1] ?? null,
-    ]);
+  const { computerFilterItems } = await import('./ComputerFilter');
+  const { useComputers } = await import('../../features/cloud/ComputerMenu');
+  const { useCloud } = await import('../../features/cloud/cloudAccount');
+  const { useT } = await import('../../lib/i18n');
+  /** the computers button's menu as it would open, in order: [label, checked, state, disabled] (separators as '—') */
+  const menu = (): (string | [string, boolean, string | null, boolean])[] => {
+    let out: ReturnType<typeof computerFilterItems> = [];
+    function Dump() {
+      const t = useT();
+      const { computers, canAdd, canAddMore } = useComputers();
+      out = computerFilterItems({ computers, filter: null, view: useCloud((s) => s.view), canAdd, canAddMore, onRename: () => {}, t });
+      return null;
+    }
+    renderToStaticMarkup(createElement(Dump));
+    return out.map((it) => (it === 'separator' ? '—' : [it.label, !!it.checked, it.hint ? renderToStaticMarkup(it.hint as never).replace(/<[^>]*>/g, '') : null, !!it.disabled]));
   };
-  /** the filter without its All */
-  const machines = (html: string) => computers(html).filter(([label]) => label !== 'All');
+  /** the menu's computers: [label, state, disabled] */
+  const machines = () => menu().filter((r): r is [string, boolean, string | null, boolean] => typeof r !== 'string' && r[0] !== 'All computers' && !r[0].startsWith('Add a')).map(([label, , state, disabled]) => [label, state, disabled]);
+  /** the strip's computers button: [aria-label, which it shows, its dot] */
+  const button = (html: string) => {
+    const m = /<button([^>]*data-computer-filter="([^"]*)"[^>]*)>(.*?)<\/button>/.exec(html);
+    return m ? [/aria-label="([^"]*)"/.exec(m[1]!)?.[1], m[2], /data-dot="([^"]*)"/.exec(m[3]!)?.[1] ?? null] : null;
+  };
   const show = (view: CloudAccountView, on: { computer: 'local' | 'cloud'; team?: string }) => {
     Object.assign(cloudState, { view, supported: true });
     Object.assign(link, { computer: on.computer, team: on.team });
@@ -65,51 +79,59 @@ describe('rail', async () => {
   };
   const strip = (html: string) => html.split('<nav')[0]!;
 
-  it('has one tab, Bots, picked, where the computers were', async () => {
+  it('has one tab, Bots, picked, in a circle, where the computers were', async () => {
     show(await mockCloudView('personal-team'), { computer: 'cloud' });
     const html = rail();
     const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
     expect(tabs).toHaveLength(1);
     expect(tabs[0]).toContain('aria-label="Bots"');
     expect(tabs[0]).toContain('aria-selected="true"');
+    expect(tabs[0]).toContain('rounded-control');
     expect(html).not.toContain('Cloud Computer');
     expect(html).not.toContain('aria-label="Add a');
   });
 
-  it('lists every computer in the strip\'s filter, All picked, whichever is on screen', async () => {
+  it('puts one round computers button before search and +, dressed as they are, All by default', async () => {
+    show(await mockCloudView('personal-team'), { computer: 'local' });
+    const top = strip(sidebar());
+    expect(button(top)).toEqual(['All computers', 'all', null]);
+    const tag = /<button[^>]*data-computer-filter[^>]*>/.exec(top)![0];
+    const search = /<button[^>]*aria-label="Search"[^>]*>/.exec(top)![0];
+    expect(/class="([^"]*)"/.exec(tag)![1]).toBe(/class="([^"]*)"/.exec(search)![1]);
+    expect(tag).toContain('aria-haspopup="menu"');
+    expect(top.indexOf('data-computer-filter')).toBeLessThan(top.indexOf('aria-label="Search"'));
+    expect(top.indexOf('aria-label="Search"')).toBeLessThan(top.indexOf('aria-label="New bot"'));
+    expect(top).not.toContain('role="toolbar"');
+  });
+
+  it('lists All computers, checked, then every computer, whichever is on screen', async () => {
     const view = await mockCloudView('personal-team');
     for (const on of [{ computer: 'cloud' as const }, { computer: 'local' as const }, { computer: 'cloud' as const, team: 'team_acme' }]) {
       show(view, on);
-      const list = computers(sidebar());
-      expect(list.map(([label]) => label)).toEqual(['All', expect.any(String), 'My Cloud Computer', 'Acme Cloud Computer']);
-      expect(list.map(([, pressed]) => pressed)).toEqual([true, false, false, false]);
-      expect(list.map(([, , dot]) => dot)).toEqual([null, null, null, null]);
+      const list = menu();
+      expect(list.map((r) => (typeof r === 'string' ? r : r[0]))).toEqual(['All computers', '—', expect.any(String), 'My Cloud Computer', 'Acme Cloud Computer']);
+      expect(list.map((r) => (typeof r === 'string' ? r : r[1]))).toEqual([true, '—', false, false, false]);
     }
   });
 
-  it('puts the filter before search and +, clear of macOS\'s traffic lights', async () => {
+  it('says why a computer can\'t answer, beside its name', async () => {
     show(await mockCloudView('personal-team'), { computer: 'local' });
-    const top = strip(sidebar());
-    expect(top.indexOf('role="toolbar"')).toBeLessThan(top.indexOf('aria-label="Search"'));
-    expect(top.indexOf('aria-label="Search"')).toBeLessThan(top.indexOf('aria-label="New bot"'));
-    expect(top).toMatch(/class="[^"]*\bps-5\b/);
-    // more than fit scroll sideways, never under search and +
-    expect(/<div role="toolbar"[^>]*class="([^"]*)"/.exec(top)![1]).toContain('min-w-0');
-    expect(top).toContain('overflow-x-auto');
+    // the team's computer sleeps in the mock
+    expect(machines().find(([label]) => label === 'Acme Cloud Computer')![1]).toBe('Asleep');
+    expect(machines()[0]![1]).toBeNull();
   });
 
-  it('marks a suspended computer with the attention dot', async () => {
+  it('marks the button while a computer is suspended', async () => {
     const view = await mockCloudView('personal-team');
     show({ ...view, teams: view.teams!.map((t) => ({ ...t, computer: t.computer && { ...t.computer, state: 'suspended' } })) } as CloudAccountView, { computer: 'cloud' });
-    expect(machines(sidebar())[2]![2]).toBe('attention');
+    expect(button(sidebar())![2]).toBe('attention');
   });
 
-  it('ends the computers with Add a cloud computer where the person has no plan of their own: this Mac\'s icon and Add, no filter', async () => {
+  it('ends with Add a cloud computer where the person has no plan of their own; with one computer, its icon and no All', async () => {
     show(await mockCloudView('no-plan'), { computer: 'local' });
-    const list = computers(sidebar());
-    expect(list.map(([label]) => label)).toEqual([expect.any(String), 'Add a cloud computer']);
-    expect(list.map(([, pressed]) => pressed)).toEqual([false, false]);
-    expect(sidebar()).not.toContain('aria-pressed');
+    expect(menu().map((r) => (typeof r === 'string' ? r : r[0]))).toEqual([expect.any(String), '—', 'Add a cloud computer']);
+    expect((menu()[0] as [string, boolean, string | null, boolean])[1]).toBe(true);
+    expect(button(sidebar())).toEqual([expect.stringMatching(/^Computer: /), 'local', null]);
   });
 
   describe('where the account lists more computers of the person\'s own', () => {
@@ -119,55 +141,52 @@ describe('rail', async () => {
       const m = await import('../../dev/mockCloud');
       return { ...m.mockCloudView(state), computers: list.map((c, i) => m.mockComputerView({ id: `ws_${i + 1}`, name: `Box ${i + 1}`, plan: 'starter', interval: 'monthly', phase: 'asleep', paired: true, ...c })) };
     };
+    const labels = () => menu().map((r) => (typeof r === 'string' ? r : r[0]));
 
     it('lists each after the first cloud computer and before a team\'s, and ends with Add a computer', async () => {
       show(await withComputers('personal-team', [{ name: 'Research' }, { name: 'Client work' }]), { computer: 'cloud', team: 'c:ws_1' });
-      expect(machines(sidebar()).map(([label]) => label)).toEqual([expect.any(String), expect.any(String), 'Research', 'Client work', 'Acme Cloud Computer', 'Add a computer']);
+      expect(labels()).toEqual(['All computers', '—', expect.any(String), expect.any(String), 'Research', 'Client work', 'Acme Cloud Computer', '—', 'Add a computer']);
     });
 
-    it('greys the one being set up, marks one on hold and one with a bot waiting', async () => {
+    it('greys the one being set up, says one is held for payment, and marks the button for a bot waiting', async () => {
       show(await withComputers('running', [{ phase: 'on-hold' }, {}, { phase: 'provisioning', paired: false }]), { computer: 'cloud' });
       attention.needs = { 'cloud:c:ws_2': true };
-      const html = sidebar();
-      expect(machines(html).map(([label, , dot]) => [label, dot])).toEqual([[expect.any(String), null], [expect.any(String), null], ['Box 1', 'attention'], ['Box 2 · Needs you', 'attention'], ['Box 3', null], ['Add a computer', null]]);
-      expect(/<button[^>]*aria-label="Box 3"[^>]*>/.exec(html)![0]).toContain('disabled');
+      expect(machines().slice(2)).toEqual([['Box 1', 'Payment on hold', false], ['Box 2', 'Asleep', false], ['Box 3', null, true]]);
+      expect(button(sidebar())![2]).toBe('attention');
       attention.needs = {};
     });
 
     it('has no Add at the most a person may hold, nor while their own plan is on hold or paused', async () => {
       show(await withComputers('running', [{}, {}, {}, {}, {}]), { computer: 'cloud' });
-      expect(machines(sidebar())).toHaveLength(7);
-      expect(sidebar()).not.toContain('Add a computer');
+      expect(machines()).toHaveLength(7);
+      expect(labels()).not.toContain('Add a computer');
       for (const state of ['on-hold', 'suspended'] as const) {
         show(await withComputers(state, [{}]), { computer: 'local' });
-        expect(strip(sidebar())).not.toContain('aria-label="Add a');
+        expect(labels().some((l) => l.startsWith('Add a'))).toBe(false);
       }
     });
 
     it('keeps Add a cloud computer, to Billing\'s plan cards, for someone with no plan of their own', async () => {
       show(await withComputers('no-plan', []), { computer: 'local' });
-      expect(machines(sidebar()).map(([label]) => label)).toEqual([expect.any(String), 'Add a cloud computer']);
+      expect(labels()).toEqual([expect.any(String), '—', 'Add a cloud computer']);
     });
   });
 
-  it('is the filter as the rail was while the account lists none: a plan of their own has no Add', async () => {
+  it('is the menu as the rail was while the account lists none: a plan of their own has no Add', async () => {
     for (const state of ['running', 'personal-team', 'ending', 'on-hold'] as const) {
       show(await mockCloudView(state), { computer: 'local' });
-      expect(strip(sidebar())).not.toContain('aria-label="Add a');
+      expect(menu().some((r) => typeof r !== 'string' && r[0].startsWith('Add a'))).toBe(false);
     }
     show(await mockCloudView('personal-team'), { computer: 'cloud' });
-    expect(machines(sidebar()).map(([label]) => label)).toEqual([expect.any(String), 'My Cloud Computer', 'Acme Cloud Computer']);
+    expect(machines().map(([label]) => label)).toEqual([expect.any(String), 'My Cloud Computer', 'Acme Cloud Computer']);
   });
 
-  it('marks a computer off screen that has a bot waiting, and never the one on screen', async () => {
+  it('marks the button while a computer off screen has a bot waiting, and not for the one on screen', async () => {
     show(await mockCloudView('personal-team'), { computer: 'cloud' });
-    attention.needs = { local: true, cloud: true, 'cloud:team_acme': true };
-    const list = machines(sidebar());
-    expect(list.map(([, , dot]) => dot)).toEqual(['attention', null, 'attention']);
-    expect(list[0]![0]).toMatch(/ · Needs you$/);
-    expect(list[1]![0]).not.toMatch(/Needs you/);
+    attention.needs = { 'cloud:team_acme': true };
+    expect(button(sidebar())![2]).toBe('attention');
     attention.needs = {};
-    expect(machines(sidebar()).map(([, , dot]) => dot)).toEqual([null, null, null]);
+    expect(button(sidebar())![2]).toBeNull();
   });
 
   it('opens + as a menu of the computers while all of them show, and as New bot with one', async () => {
@@ -206,33 +225,17 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('starts the strip clear of macOS\'s traffic lights, and near the roster\'s edge elsewhere, with this computer\'s own word', async () => {
-    show(await mockCloudView('personal-team'), { computer: 'local' });
-    expect(strip(sidebar())).toMatch(/class="[^"]*\bps-5\b/);
-    const w = (globalThis as unknown as { window: { location: { search: string } } }).window;
-    w.location.search = '?platform=win32';
-    vi.resetModules();
-    try {
-      const win = renderToStaticMarkup(createElement((await import('./Sidebar')).Sidebar));
-      expect(strip(win)).toMatch(/class="[^"]*\bps-2\b/);
-      expect(machines(win)[0]![0]).toMatch(/PC|Mac/);
-    } finally {
-      w.location.search = '';
-      vi.resetModules();
-    }
-  });
-
-  it('keeps this Mac\'s icon, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
+  it('keeps this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     // a build without the account service lists this Mac alone: its icon, no All, no Add
     cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(2);
-    expect(computers(html)).toEqual([[expect.any(String), false, null]]);
+    expect(strip.match(/<button/g)?.length).toBe(3);
+    expect(button(strip)).toEqual([expect.stringMatching(/^Computer: /), 'local', null]);
+    expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
     expect(strip).toContain('aria-label="Search"');
     expect(strip).not.toContain('aria-label="Home"');
-    expect(html).not.toContain('Computer:');
     const foot = html.split('</nav>').at(-1)!;
     expect(foot.match(/<button/g)?.length).toBe(1);
     expect(foot).toMatch(/<button[^>]*>.*Connect apps<\/span>.*<\/button>/);

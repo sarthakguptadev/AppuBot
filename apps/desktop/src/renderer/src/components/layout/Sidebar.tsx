@@ -1,11 +1,11 @@
-import { t, useT } from '../../lib/i18n';
+import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
-import { type Bot, type CloudAccountView, type Group, type Thread } from '@appubot/protocol';
+import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, groupTileLayout, rosterPreview } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
-import { IS_MAC, shortcut } from '../../lib/platform';
+import { shortcut } from '../../lib/platform';
 import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
@@ -21,10 +21,9 @@ import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
 import type { ComputerEntry } from '../../features/cloud/computers';
 import { useRosters } from '../../features/cloud/rosters';
 import { loadRosters, useCloudLink } from '../../features/cloud/cloudClient';
-import { newBotOn, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
+import { newBotOn, outOfReach, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { openOnComputer } from '../../features/cloud/openOn';
 import { useCloud } from '../../features/cloud/cloudAccount';
-import { cloudPhase, phaseWords, viewOfSlot } from '../../features/cloud/cloudView';
 import { allBots, type ComputerLists } from './allBots';
 import { useRailTab } from './railTabs';
 import { BotThreads, StatusMark, sidebarRows } from './ThreadList';
@@ -62,7 +61,7 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
  * focus draws a ring.
  */
 const CHEVRON = 'ab-press ab-pill squircle no-drag absolute opacity-0 [transition:opacity_200ms_var(--ease-t3),transform_150ms_var(--ease-t3)] group-hover/row:opacity-100 group-has-[:focus-visible]/row:opacity-100 [position-anchor:--bot-chevron] [top:calc(anchor(top)-5px)] [left:anchor(left)] grid size-7 place-items-center rounded-control text-muted outline-none hover:text-fg focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
-const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** The chosen row's wash, in place (nothing slides between rows). */
 function RowWash() {
@@ -70,7 +69,7 @@ function RowWash() {
 }
 
 /**
- * Where a row's bot or group lives, once the person has two computers or more: `c` its computer (its icon on the
+ * Where a row's bot or group lives: `c` its computer (its icon on the
  * picture's corner); `away` it isn't the computer on screen, so a click puts that one on screen first and opens it
  * there, and the row has no threads to show and no menu; `out` why that computer can't answer now (asleep, offline,
  * on hold): the row is dimmed and says so in its tooltip.
@@ -86,11 +85,11 @@ const OUT = 'opacity-55';
  * like the presence dot. Its name is in the tooltip.
  */
 function DeviceBadge({ where, size }: { where: Where; size: number }) {
-  const chip = size >= PINNED_AVATAR ? 20 : 16;
+  const chip = size >= PINNED_AVATAR ? 22 : 18;
   const badge = (
     <span
       data-device={where.c.key}
-      className="absolute -start-[3px] -bottom-[3px] grid place-items-center rounded-full bg-surface-2 text-fg-2 ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]"
+      className="absolute -start-1 -bottom-1 grid place-items-center rounded-full bg-[var(--ab-popover)] text-fg shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_16%,transparent)] ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]"
       style={{ width: chip, height: chip }}
     >
       <ComputerIcon c={{ ...where.c, pending: false }} size={chip - 6} />
@@ -382,18 +381,6 @@ export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab
 export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
 /**
- * Why a computer off screen can't answer now, for its rows' tooltip (they're dimmed): a cloud computer asleep, stopped
- * or held (its phase's word, as Settings says it), a server offline or paused. Null: it can (a click opens the bot).
- */
-function outOfReach(c: ComputerEntry, view: CloudAccountView | null | undefined): string | null {
-  if (c.kind === 'local') return null;
-  if (c.server) return c.server === 'offline' ? t('shared.server.offline') : c.server === 'paused' ? t('shared.server.paused') : null;
-  const phase = cloudPhase(c.team ? viewOfSlot(view ?? null, c.team) : view);
-  if (phase === 'running' || phase === 'waking' || phase === 'past-due' || phase === 'ending' || phase === 'unknown') return null;
-  return phaseWords(phase, c.team ? viewOfSlot(view ?? null, c.team) : view).label;
-}
-
-/**
  * + : a new bot on the computer the filter picks (put on screen first, as picking it did); with every computer shown
  * and two or more of them, a menu of the computers asks which; with one, that one.
  */
@@ -523,23 +510,22 @@ export function Sidebar() {
     () => allBots(parts, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),
     [parts, unread, pending],
   );
-  // where each row's bot lives, once there are two computers or more
+  // where each row's bot lives, on every row (one computer too: the owner's call, 2026-12-07)
   const wheres = useMemo(() => {
     const out: Record<string, Where> = {};
-    if (!many) return out;
     for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : outOfReach(c, view) };
     return out;
-  }, [shape, many, view, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
+  }, [shape, view, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
 
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; then the computers' filter (All, each
-            computer's icon, Add a computer; ComputerFilter), 12px clear of the traffic lights on macOS (they end 8px
-            into this strip); at its right two round buttons, 11px apart: search (it opens the ⌘K palette: bots,
-            groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group starts from a
-            bot's menu). Connect apps is at the foot. The room between drags the window. */}
-        <div className={cn('drag flex h-16 shrink-0 items-center gap-[11px] pe-2.5', IS_MAC ? 'ps-5' : 'ps-2')}>
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
+            apart: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
+            computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
+            has no field) and +, which makes a bot (a group starts from a bot's menu). Connect apps is at the foot. The
+            room between drags the window. */}
+        <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <ComputerFilter />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
