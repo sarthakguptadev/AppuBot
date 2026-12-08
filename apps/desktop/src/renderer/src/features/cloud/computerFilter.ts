@@ -45,6 +45,17 @@ export function outOfReach(c: ComputerEntry, view: CloudAccountView | null | und
   return phaseWords(phase, v).label;
 }
 
+/** A cloud computer asleep now (its rows look as they did last; only its chip says so): opening or sending wakes it. */
+export function asleepNow(c: ComputerEntry, view: CloudAccountView | null | undefined): boolean {
+  if (c.kind === 'local' || c.pending || c.server) return false;
+  return cloudPhase(c.team ? viewOfSlot(view ?? null, c.team) : view) === 'asleep';
+}
+
+/** `outOfReach` as a row shows it: an asleep cloud computer's bots aren't dimmed (a click wakes it, as picking it does). */
+export function rowOutOfReach(c: ComputerEntry, view: CloudAccountView | null | undefined): string | null {
+  return asleepNow(c, view) ? null : outOfReach(c, view);
+}
+
 /** The filter as the sidebar draws it: a computer it still lists, among two or more; else All (null). */
 export function shownFilter(key: string | null, computers: readonly Pick<ComputerEntry, 'key'>[]): string | null {
   return key && computers.length > 1 && computers.some((c) => c.key === key) ? key : null;

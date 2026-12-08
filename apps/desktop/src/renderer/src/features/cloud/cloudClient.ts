@@ -31,7 +31,7 @@ import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
-import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
+import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHold';
 import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
 import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
 import { cloudOnlyNow } from './cloudOnly';
@@ -291,7 +291,7 @@ let presenceTimer: ReturnType<typeof setInterval> | null = null;
 let presenceClient: GatewayLike | null = null;
 
 /** at this Mac: main's word (window in front, or the keyboard or mouse used lately, unlocked); an older main, the window's focus */
-async function atThisMac(): Promise<boolean> {
+export async function atThisMac(): Promise<boolean> {
   const ask = native().atComputer;
   if (ask) return ask().catch(() => false);
   return document.visibilityState !== 'hidden' && (typeof document.hasFocus !== 'function' || document.hasFocus());
@@ -480,7 +480,7 @@ export function loadRosters(computers: readonly { key: string; kind: 'local' | '
     if (c.kind !== 'cloud' || c.current || c.pending || rostersRead.has(c.key) || useRosters.getState().lists[c.key]) continue;
     rostersRead.add(c.key);
     void readCopy(c.team).then((copy) => {
-      if (copy && !useRosters.getState().lists[c.key] && screenComputerKey() !== c.key) keepRoster(c.key, copy.state, false);
+      if (copy && !useRosters.getState().lists[c.key] && screenComputerKey() !== c.key) keepRoster(c.key, copy.state, false, { copy: true });
     });
   }
 }
@@ -606,8 +606,8 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let lastLookAt = 0;
 
 /** the window as the hold rules see it (tests and the mock have no focus: a document without `hasFocus` counts as in front) */
-function holdState(): { visible: boolean; focused: boolean; sinceLookMs: number } {
-  return { visible: document.visibilityState !== 'hidden', focused: typeof document.hasFocus === 'function' ? document.hasFocus() : true, sinceLookMs: Date.now() - lastLookAt };
+function holdState(): HoldState {
+  return { visible: document.visibilityState !== 'hidden', focused: typeof document.hasFocus === 'function' ? document.hasFocus() : true, sinceLookMs: Date.now() - lastLookAt, ...(activeComputer() === 'cloud' ? {} : { onScreen: false }) };
 }
 
 /** Looks again when the hold would run out as things stand: closes the socket then, or waits on. */

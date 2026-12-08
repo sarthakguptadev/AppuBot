@@ -2,16 +2,15 @@ import { useEffect, useState } from 'react';
 import { applyEvent } from './events';
 import { activeComputer, errorMessage, initGateway } from './gateway';
 import { watchCloud } from '../features/cloud/cloudAccount';
-import { macAway } from '../features/cloud/rosters';
+import { macAway, noticeAway } from '../features/cloud/rosters';
 import type { EventPayload } from '@appubot/protocol';
-import { getState, isSideView, pushToast, setState } from './store';
+import { getState, isSideView, setState } from './store';
 import { LOCAL_SEND_WAIT_MS, MAC_KEY, failWaiting, pumpOutbox, setMacOutboxLink } from './outbox';
 import { t } from './i18n';
 
 /** One of this Mac's notices while another computer is on screen: shown when it is about a chat, which a click opens here. */
 export function awayNotice(n: EventPayload<'notification'>): void {
-  if (isSideView() || (!n.threadId && !n.groupId)) return;
-  pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, computer: 'local', ...(n.groupId ? { groupId: n.groupId } : { threadId: n.threadId }) });
+  noticeAway('local', n);
 }
 
 /** Create the gateway client, wire every event into the store, and connect. */
@@ -29,8 +28,7 @@ export function useGatewayBoot(): { error?: string } {
           // notification couldn't go out): a click on one puts this Mac back on screen, then opens the chat
           client.onAny((event, payload) => {
             if (activeComputer() !== 'local') {
-              if ((event as string) === 'notification') awayNotice(payload as EventPayload<'notification'>);
-              // its bots stay in the sidebar's one list, kept up to date (features/cloud/rosters.ts)
+              // its bots stay in the sidebar's one list, kept up to date, and its notices show (features/cloud/rosters.ts)
               macAway(event, payload);
               return;
             }

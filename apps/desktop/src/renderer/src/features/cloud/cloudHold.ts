@@ -9,6 +9,12 @@
 export const IDLE_CLOSE_MS = 5 * 60_000;
 /** the window in front but untouched this long (a Mac left on): the socket closes, the computer may sleep */
 export const AWAY_MS = 30 * 60_000;
+/**
+ * the cloud no longer on screen (another computer was picked, or All shows with another one on screen): its socket
+ * stays this long after it left, for a quick switch back, then closes whatever the window does. Its bots stay live
+ * in the list through a watch connection (watchList.ts), which holds nothing awake.
+ */
+export const OFF_SCREEN_MS = 60_000;
 
 export interface HoldState {
   /** the window is visible (not hidden, not minimised) */
@@ -17,16 +23,20 @@ export interface HoldState {
   focused: boolean;
   /** since the person last looked: the cloud came on screen, a click, a key, the window coming to the front or leaving it */
   sinceLookMs: number;
+  /** false: the cloud isn't on screen (it left: `sinceLookMs` counts from then); absent: it is */
+  onScreen?: boolean;
 }
+
+const limitOf = (s: HoldState): number => (s.onScreen === false ? OFF_SCREEN_MS : s.focused ? AWAY_MS : IDLE_CLOSE_MS);
 
 /** Whether the socket stays open now. */
 export function holdsCloud(s: HoldState): boolean {
   if (!s.visible) return false;
-  return s.sinceLookMs < (s.focused ? AWAY_MS : IDLE_CLOSE_MS);
+  return s.sinceLookMs < limitOf(s);
 }
 
 /** How long until the hold runs out as things stand (0 when it has); the caller looks again then. */
 export function holdLeftMs(s: HoldState): number {
   if (!s.visible) return 0;
-  return Math.max(0, (s.focused ? AWAY_MS : IDLE_CLOSE_MS) - s.sinceLookMs);
+  return Math.max(0, limitOf(s) - s.sinceLookMs);
 }

@@ -21,8 +21,8 @@
  * after a quiet spell goes at the end of the tick), a message's deltas merged within it, answers and URGENT_EVENTS sent
  * with what waits at the end of the tick; live pictures and video never wait. Order and seqs are as they were.
  * Watching (`WATCH_FEATURE`): a connection that named `watch` follows the list of bots alone (an app listing every
- * computer's bots): its hello and WATCH_EVENTS, no requests, no pictures, and it is never one of `onlineDevices` (nor
- * online in the device list), so on a cloud computer it holds nothing awake.
+ * computer's bots): its hello and WATCH_EVENTS, no requests but WATCH_METHODS (`watchMayCall`), no pictures, and it is
+ * never one of `onlineDevices` (nor online in the device list), so on a cloud computer it holds nothing awake.
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
@@ -37,7 +37,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, THREADS_FEATURE, WATCH_BOT_FIELDS, WATCH_CALLS_FEATURE, WATCH_EVENTS, WATCH_FEATURE, WATCH_METHODS, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import { headless, publicDoor, relayReached } from './mode';
 import type { AgentContext, Role } from './auth';
@@ -187,6 +187,16 @@ export function connectionRole(a: { kind: 'owner' | 'agent' | 'device'; role: Ro
 
 
 /** The paths a plain cloud peer may reach besides /api/health. */
+/** What a watch connection may ask (`WATCH_METHODS`): its person's presence, and a bot's pin or place alone. */
+export function watchMayCall(method: string, params: unknown): boolean {
+  if (!WATCH_METHODS.includes(method)) return false;
+  if (method !== 'bots.update') return true;
+  const patch = params && typeof params === 'object' ? (params as { patch?: unknown }).patch : undefined;
+  if (!patch || typeof patch !== 'object') return false;
+  const keys = Object.keys(patch);
+  return keys.length > 0 && keys.every((k) => WATCH_BOT_FIELDS.includes(k));
+}
+
 function cloudOpenPath(path: string): boolean {
   return path === '/api/health' || path.startsWith(TELEGRAM_PATH);
 }
@@ -889,7 +899,7 @@ export class Gateway {
     const missed = resuming && (!f.bootId || f.bootId === bus.bootId) ? bus.since(f.lastSeq!) : null;
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
-      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: [...GATEWAY_FEATURES, WATCH_FEATURE, ...(this.ctx.s.tasks.on ? [THREADS_FEATURE] : [])], snapshot,
+      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: [...GATEWAY_FEATURES, WATCH_FEATURE, WATCH_CALLS_FEATURE, ...(this.ctx.s.tasks.on ? [THREADS_FEATURE] : [])], snapshot,
     });
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier
@@ -917,7 +927,7 @@ export class Gateway {
     const { id, method } = p.data;
     const fail = (code: string, message: string, data?: unknown) => this.send(conn, { type: 'res', id, ok: false, error: { code, message, ...(data !== undefined ? { data } : {}) } });
     if (!Object.prototype.hasOwnProperty.call(Methods, method)) return fail('unknown_method', `Unknown method ${method}`);
-    if (conn.watch) return fail('forbidden', 'This connection only follows the list');
+    if (conn.watch && !watchMayCall(method, p.data.params)) return fail('forbidden', 'This connection only follows the list');
     const m = method as MethodName;
     const cx: CallCtx = {
       role: conn.role, deviceId: conn.deviceId, agent: conn.agent, host: conn.host, conn: conn.watcher,

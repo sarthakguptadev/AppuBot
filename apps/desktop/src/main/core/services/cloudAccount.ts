@@ -43,6 +43,7 @@ import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
+import { CloudPush } from './cloudPush';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
@@ -129,6 +130,8 @@ export class CloudAccountService {
   readonly cache: CloudCache;
   /** pages bots showed on those computers, kept beside their file copies (`pageGet`/`pageSet`) */
   readonly pages: CloudPages;
+  /** the account's push (`cloudPush.ts`): a computer of theirs woke or slept, read now */
+  readonly push: CloudPush;
 
   constructor(private ctx: CoreCtx) {
     this.account = this.read();
@@ -161,6 +164,9 @@ export class CloudAccountService {
     ctx.s.settings?.onChange((next, prev) => { if (next.cloudOnly !== prev.cloudOnly) this.noteCloudOnly(); });
     const owner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
     this.cache = new CloudCache(ctx, owner);
+    this.push = new CloudPush({
+      baseUrl: this.backendUrl, token: () => this.token(), onNudge: () => { void this.refresh().catch(() => undefined); }, log: ctx.log,
+    });
     this.pages = new CloudPages({
       dataDir: ctx.paths.dataDir, owner, secretBox: deps.secretBox,
       viewKey: (id) => ctx.s.files.pageViewKey(id),
@@ -425,7 +431,20 @@ export class CloudAccountService {
     if ('readAt' in next || !this.view.signedIn) this.cache.prune(this.view);
     if (next.readAt) { this.restored = false; this.saveLastView(); }
     this.noteCloudOnly();
+    this.pushFits();
     return this.view;
+  }
+
+  /**
+   * The push is open while the timer runs and the person has a cloud computer that sleeps (their own, one more, or a
+   * team's): a free user or one with servers alone (they never sleep) holds no socket.
+   */
+  private pushFits(): void {
+    if (!this.push) return;
+    const v = this.view;
+    const sleeps = !!v.computer?.computer || !!v.teams?.some((x) => !!x.computer?.computer) || extraComputers(v).some((c) => !!c.computer?.computer);
+    if (this.polling && !this.fake && this.account && sleeps) this.push.start();
+    else if (this.push.running) this.push.stop();
   }
 
   /* ------------------------------------------------------- only in the cloud */
@@ -1061,10 +1080,12 @@ export class CloudAccountService {
     this.polling = true;
     void this.readIfOlder(QUICK_FRESH_MS).catch(() => undefined);
     this.schedule();
+    this.pushFits();
   }
 
   stopPolling(): void {
     this.polling = false;
+    this.push.stop();
     if (this.pollTimer) clearTimeout(this.pollTimer);
     this.pollTimer = null;
   }

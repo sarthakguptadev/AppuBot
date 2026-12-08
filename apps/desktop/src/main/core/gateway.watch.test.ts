@@ -1,7 +1,9 @@
 /**
  * A watch connection (`WATCH_FEATURE`): an app listing every computer's bots follows this one's list without being a
- * device using it. It gets the hello and the list's events alone, no pictures, no requests, and it is never one of
- * `onlineDevices` (what a cloud computer's presence counts as someone connected) nor online in the device list.
+ * device using it. It gets the hello and the list's events alone (a reply's parts too, for what a working bot's picture
+ * shows), no pictures, no requests but its person's presence and a bot's pin or place, and it is never one of
+ * `onlineDevices` (what a cloud computer's presence counts as someone connected) nor online in the device list, saying
+ * its person is at the desk or not.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -9,7 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
-import { THREADS_FEATURE, WATCH_FEATURE, type EventName } from '@appubot/protocol';
+import { THREADS_FEATURE, WATCH_CALLS_FEATURE, WATCH_FEATURE, type EventName } from '@appubot/protocol';
+import { watchMayCall } from './gateway';
 import { createCore, type Core } from './app';
 import { FakeRuntime } from './testing/fakeRuntime';
 import { silentLogger } from './util';
@@ -67,6 +70,7 @@ describe('a watch connection', () => {
     const { token, deviceId } = await pairDevice('watching-mac');
     const watch = await open(token, 'watching-mac', [THREADS_FEATURE, WATCH_FEATURE]);
     expect(watch.serverFeatures).toContain(WATCH_FEATURE);
+    expect(watch.serverFeatures).toContain(WATCH_CALLS_FEATURE);
     expect(watch.snapshot?.bots).toBeDefined();
     const heard: EventName[] = [];
     watch.onAny((e) => { heard.push(e); });
@@ -75,18 +79,25 @@ describe('a watch connection', () => {
     expect(core.gateway.onlineDevices().size).toBe(0);
     expect(core.services.devices.get(deviceId)?.online).toBeFalsy();
 
-    // the list's events come; a reply's words, settings and pictures don't
+    // the list's events come, and a reply's parts; settings and pictures don't
     const bot = core.services.bots.create({ name: 'Ada', providerId: 'claude-code' });
     core.ctx.bus.emit('message.delta', { threadId: 't', messageId: 'm', partIndex: 0, partType: 'text', delta: 'hi' } as never);
     core.ctx.bus.emit('settings.updated', core.services.settings.get() as never);
     core.ctx.bus.emit('computer.frame', { id: 'f1', data: '', mimeType: 'image/png', width: 1, height: 1, ts: Date.now() });
     core.services.bots.update(bot.id, { name: 'Ada Lovelace' });
-    await until(() => heard.filter((e) => e === 'bot.updated').length >= 2);
+    await until(() => heard.filter((e) => e === 'bot.updated').length >= 2 && heard.includes('message.delta'));
     await new Promise((r) => setTimeout(r, 100));
-    expect(heard.every((e) => e === 'bot.updated' || e === 'thread.updated')).toBe(true);
+    expect(heard.every((e) => e === 'bot.updated' || e === 'thread.updated' || e === 'message.delta')).toBe(true);
 
-    // it asks nothing of the computer
+    // it asks nothing else of the computer: only its person's presence, and a bot's pin or place
     await expect(watch.call('bots.list')).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(watch.call('bots.update', { id: bot.id, patch: { name: 'Eve' } })).rejects.toMatchObject({ code: 'forbidden' });
+    await watch.call('bots.update', { id: bot.id, patch: { pinned: true, order: 2 } });
+    expect(core.services.bots.get(bot.id)).toMatchObject({ pinned: true, order: 2, name: 'Ada Lovelace' });
+    await watch.call('devices.presence', { foreground: true, desk: true });
+    expect(core.gateway.atDesk(undefined)).toBe(true);
+    expect(core.gateway.onlineDevices().size).toBe(0);
+    expect(core.services.devices.get(deviceId)?.online).toBeFalsy();
     expect(watch.state).toBe('connected');
 
     // the same device opening the computer for real is online; its watch closing doesn't take that away
@@ -99,5 +110,16 @@ describe('a watch connection', () => {
     expect(core.services.devices.get(deviceId)?.online).toBe(true);
     real.close();
     await until(() => core.gateway.onlineDevices().size === 0);
+  });
+
+  it('takes presence and a bot\'s pin or place alone', () => {
+    expect(watchMayCall('devices.presence', { foreground: true })).toBe(true);
+    expect(watchMayCall('bots.update', { id: 'b', patch: { pinned: false } })).toBe(true);
+    expect(watchMayCall('bots.update', { id: 'b', patch: { order: 1 } })).toBe(true);
+    expect(watchMayCall('bots.update', { id: 'b', patch: { order: 1, providerId: 'x' } })).toBe(false);
+    expect(watchMayCall('bots.update', { id: 'b', patch: {} })).toBe(false);
+    expect(watchMayCall('bots.update', { id: 'b' })).toBe(false);
+    expect(watchMayCall('bots.delete', { id: 'b' })).toBe(false);
+    expect(watchMayCall('chat.send', { threadId: 't', text: 'hi' })).toBe(false);
   });
 });

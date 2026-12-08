@@ -11,12 +11,16 @@
  * - an awake one while every computer is listed: its watch connection's events (`watchList.ts`), which keep nothing awake;
  *   the cloud computer that just left the screen, while its own connection is still open, the same way.
  *
- * `live`: the list follows the computer as it changes, so a bot working or waiting shows; a copy only names the bots
- * and their last words. A reply that comes while the list follows leaves its chat unread, as on screen.
+ * `live`: the list follows the computer as it changes, so a bot working or waiting shows, and what its picture shows
+ * it doing (`useAwayMoods`); a copy only names the bots and their last words. A reply that comes while the list follows
+ * leaves its chat unread, as on screen, and one that came while it didn't (its connection was opening) does once it
+ * says hello again. Its notices and failed replies show as on screen, carrying the computer a click opens them on.
  */
 import { create } from 'zustand';
-import type { Bot, EventName, EventPayload, Group, Snapshot, Thread } from '@appubot/protocol';
-import { ui } from '../../lib/store';
+import { shownPreview, type Bot, type EventName, type EventPayload, type Group, type Part, type Snapshot, type Thread } from '@appubot/protocol';
+import { botWorkMood, type BotMood } from '@appubot/chat-core';
+import { isSideView, pushToast, toastHere, ui, getState } from '../../lib/store';
+import { t } from '../../lib/i18n';
 
 export interface Roster {
   bots: Bot[];
@@ -33,9 +37,16 @@ export const useRosters = create<{ lists: Record<string, Roster> }>()(() => ({ l
 /** this Mac's key */
 export const MAC = 'local';
 
-/** Keeps what the store held of a computer as it leaves the screen (or what its saved copy holds). */
-export function keepRoster(key: string, s: { bots?: Bot[]; threads?: Thread[]; groups?: Group[] }, live = key === MAC): void {
-  const roster: Roster = { bots: s.bots ?? [], threads: s.threads ?? [], groups: s.groups ?? [], live };
+/** the lists that hold what their computer said this run (not a copy read from disk): a hello after a gap catches up on them */
+const heardThisRun = new Set<string>();
+
+/**
+ * Keeps what the store held of a computer as it leaves the screen (its approvals too), or what its saved copy holds
+ * (`copy`: read from disk, older than anything said this run).
+ */
+export function keepRoster(key: string, s: { bots?: Bot[]; threads?: Thread[]; groups?: Group[]; pendingPermissions?: readonly { id: string; threadId: string }[] }, live = key === MAC, o: { copy?: boolean } = {}): void {
+  const roster: Roster = { bots: s.bots ?? [], threads: s.threads ?? [], groups: s.groups ?? [], live, ...(s.pendingPermissions?.length ? { asks: s.pendingPermissions.map((p) => ({ id: p.id, threadId: p.threadId })) } : {}) };
+  if (o.copy) heardThisRun.delete(key); else heardThisRun.add(key);
   useRosters.setState((st) => ({ lists: { ...st.lists, [key]: roster } }));
 }
 
@@ -97,23 +108,120 @@ export function macRoster(r: Roster | undefined, event: EventName | 'hello', pay
   }
 }
 
-/** A finished reply in a followed list's chat: unread, as `lib/events.ts` marks one on screen (not a Telegram chat's, a group's, a stopped one or a routine's with nothing new). */
-function replyUnread(r: Roster | undefined, d: EventPayload<'message.completed'>): void {
-  const t = r?.threads.find((x) => x.id === d.threadId);
-  if (!t || t.source === 'channel' || t.source === 'group' || d.status === 'cancelled' || d.nothingNew) return;
-  ui.markUnread(d.threadId, d.messageId);
+/**
+ * A finished reply in a followed list's chat: unread, as `lib/events.ts` marks one on screen (not a Telegram chat's, a
+ * group's, a stopped one or a routine's with nothing new); a failed one says so as on screen, opening on its computer.
+ */
+function replyUnread(key: string, r: Roster | undefined, d: EventPayload<'message.completed'>): void {
+  const th = r?.threads.find((x) => x.id === d.threadId);
+  if (!th) return;
+  if (th.source !== 'channel' && th.source !== 'group' && d.status !== 'cancelled' && !d.nothingNew) ui.markUnread(d.threadId, d.messageId);
+  if (d.status === 'error' && !isSideView() && toastHere(getState())) pushToast({ title: t('app.toast.runFailed'), body: d.error ?? t('app.toast.runFailed.body'), level: 'error', threadId: d.threadId, computer: key });
+}
+
+/**
+ * The replies a list missed while it wasn't following (its connection was opening, or had dropped): a chat whose last
+ * words changed since and that is done now is unread, as the reply's own event would have left it. Only against what
+ * this run heard: a copy from disk is older than what the person may have read elsewhere since.
+ */
+function missedReplies(before: Roster, after: Roster): void {
+  for (const th of after.threads) {
+    if (th.status !== 'idle' || th.source === 'channel' || th.source === 'group') continue;
+    const was = before.threads.find((x) => x.id === th.id);
+    if (!was || th.updatedAt <= was.updatedAt || !shownPreview(th.lastMessagePreview) || th.lastMessagePreview === was.lastMessagePreview) continue;
+    ui.markUnread(th.id);
+  }
+}
+
+/** One of a computer's notices while it isn't on screen: shown when it is about a chat, which a click opens on that computer. */
+export function noticeAway(key: string, n: EventPayload<'notification'>): void {
+  if (isSideView() || (!n.threadId && !n.groupId)) return;
+  pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, computer: key, ...(n.groupId ? { groupId: n.groupId } : { threadId: n.threadId }) });
+}
+
+/* ---------- what a working bot's picture shows on a list followed from here ---------- */
+
+/** by list key, then thread id: the mood of the reply going on there (`lib/workMood.ts` reads the same from the store) */
+export const useAwayMoods = create<{ moods: Record<string, Record<string, BotMood>> }>()(() => ({ moods: {} }));
+/** each followed chat's reply as it comes: only what its mood needs of each part */
+const replies = new Map<string, { messageId: string; parts: Part[] }>();
+const replyKey = (key: string, threadId: string): string => `${key}\u0000${threadId}`;
+
+/** what `botWorkMood` reads of a part: its kind, whether a text was said on the way, and whether it has words yet */
+function moodPart(p: Part | undefined, delta?: { type: 'text' | 'thought'; text: string }): Part {
+  if (delta) return { type: delta.type, text: (p && 'text' in p && p.text) || (delta.text.trim() ? '·' : '') } as Part;
+  if (!p) return { type: 'text', text: '' } as Part;
+  if (p.type === 'text') return { type: 'text', text: p.text.trim() ? '·' : '', ...(p.said ? { said: true } : {}) } as Part;
+  return { type: p.type } as Part;
+}
+
+/** What a working bot's picture shows on a list followed from here (`key`): its running chat's reply, as `useWorkMood` reads it on screen. */
+export function useAwayMood(key: string | undefined, botId: string | undefined): BotMood | undefined {
+  const threadId = useRosters((s) => (key && botId ? s.lists[key]?.threads.find((x) => x.botId === botId && x.status === 'running')?.id : undefined));
+  const mood = useAwayMoods((s) => (key && threadId ? s.moods[key]?.[threadId] : undefined));
+  return threadId ? mood ?? 'listening' : undefined;
+}
+
+function setMood(key: string, threadId: string, mood: BotMood | undefined): void {
+  const st = useAwayMoods.getState().moods;
+  if (st[key]?.[threadId] === mood) return;
+  const mine = { ...st[key] };
+  if (mood === undefined) delete mine[threadId]; else mine[threadId] = mood;
+  useAwayMoods.setState({ moods: { ...st, [key]: mine } });
+}
+
+/** A reply's events on a followed list: its mood follows its parts, as the store's does on screen. */
+function followReply(key: string, event: EventName | 'hello', payload: unknown): void {
+  if (event === 'hello') {
+    for (const k of [...replies.keys()]) if (k.startsWith(`${key}\u0000`)) replies.delete(k);
+    if (useAwayMoods.getState().moods[key]) useAwayMoods.setState((s) => { const moods = { ...s.moods }; delete moods[key]; return { moods }; });
+    return;
+  }
+  let threadId: string;
+  if (event === 'message.created') {
+    const m = payload as EventPayload<'message.created'>;
+    threadId = m.threadId;
+    if (m.role === 'agent' && m.status === 'streaming') replies.set(replyKey(key, threadId), { messageId: m.id, parts: m.parts.map((p) => moodPart(p)) });
+    else replies.delete(replyKey(key, threadId));
+  } else if (event === 'message.delta' || event === 'message.part') {
+    const d = payload as EventPayload<'message.delta'> | EventPayload<'message.part'>;
+    threadId = d.threadId;
+    const k = replyKey(key, threadId);
+    let r = replies.get(k);
+    if (!r || r.messageId !== d.messageId) { r = { messageId: d.messageId, parts: [] }; replies.set(k, r); }
+    while (r.parts.length < d.partIndex) r.parts.push(moodPart(undefined));
+    r.parts[d.partIndex] = 'part' in d ? moodPart(d.part) : moodPart(r.parts[d.partIndex], { type: d.partType, text: d.delta });
+  } else if (event === 'message.completed') {
+    threadId = (payload as EventPayload<'message.completed'>).threadId;
+    replies.delete(replyKey(key, threadId));
+    setMood(key, threadId, undefined);
+    return;
+  } else if (event === 'thread.updated') {
+    const th = payload as EventPayload<'thread.updated'>;
+    if (th.status === 'running') return;
+    replies.delete(replyKey(key, th.id));
+    setMood(key, th.id, undefined);
+    return;
+  } else return;
+  const r = replies.get(replyKey(key, threadId));
+  setMood(key, threadId, r ? botWorkMood(r.parts) : 'listening');
 }
 
 /** One event of a computer not on screen whose list follows it (`key`: this Mac, or a cloud computer or server). */
 export function followRoster(key: string, event: EventName | 'hello', payload: unknown): void {
+  followReply(key, event, payload);
   const lists = useRosters.getState().lists;
-  if (event === 'message.completed') { replyUnread(lists[key], payload as EventPayload<'message.completed'>); return; }
+  if (event === 'message.completed') { replyUnread(key, lists[key], payload as EventPayload<'message.completed'>); return; }
+  if (event === 'notification') { noticeAway(key, payload as EventPayload<'notification'>); return; }
   const next = macRoster(lists[key], event, payload);
+  if (event === 'hello' && next && lists[key] && heardThisRun.has(key)) missedReplies(lists[key]!, next);
+  if (event === 'hello') heardThisRun.add(key);
   if (next && next !== lists[key]) useRosters.setState({ lists: { ...lists, [key]: next.live ? next : { ...next, live: true } } });
 }
 
 /** A followed list stops following (its connection closed): it stays as it was last, as a copy. */
 export function stopFollowing(key: string): void {
+  followReply(key, 'hello', null);
   const r = useRosters.getState().lists[key];
   if (r?.live && key !== MAC) useRosters.setState((st) => ({ lists: { ...st.lists, [key]: { ...r, live: false } } }));
 }
