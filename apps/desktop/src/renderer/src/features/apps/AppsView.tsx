@@ -316,6 +316,7 @@ function Trouble() {
 /** The directory: search and categories stay put above the list. */
 function Browse() {
   const tr = useT();
+  const focus = useStore((s) => s.appsFocus);
   const [query, setQuery] = useState('');
   const [q, setQ] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -327,17 +328,31 @@ function Browse() {
     const t = setTimeout(() => setQ(query.trim()), 250);
     return () => clearTimeout(t);
   }, [query]);
+  // a link to one app shows it alone, whatever the dialog showed before
+  useEffect(() => { if (focus) { setQuery(''); setQ(''); setCategory(null); } }, [focus]);
   // a new search or category starts at the top
-  useEffect(() => { scroller?.scrollTo({ top: 0 }); }, [q, category, scroller]);
+  useEffect(() => { scroller?.scrollTo({ top: 0 }); }, [q, category, focus, scroller]);
 
   // one call brings the popular picks and the category list (and warms the whole directory)
   const meta = useCatalog({ slugs: RECOMMENDED });
   const results = useCatalog(q ? { search: q, limit: PAGE } : null);
   const categoryList = useCatalog(category && !q ? { category, limit: PAGE } : null);
+  const focused = useCatalog(focus ? { slugs: [focus] } : null);
+  const focusedApp = focused.toolkits.filter((t) => t.slug === focus);
   const picked = meta.categories.find((c) => c.id === category);
 
   let body: ReactNode;
-  if (q) {
+  // an app the directory doesn't have leaves the directory as it is
+  if (focus && (focused.loading || focusedApp.length)) {
+    body = (
+      <section>
+        <button type="button" onClick={() => ui.openApps('browse')} className={cn(BACK, 'mb-1.5')}>
+          <Icon icon={ChevronLeft} size={15} />{tr('apps.view.allApps')}
+        </button>
+        <Grid toolkits={focusedApp} skeletons={focusedApp.length ? 0 : 1} />
+      </section>
+    );
+  } else if (q) {
     body = (
       <Section title={results.total !== undefined && !results.loading ? tn('apps.view.results', results.total) : tr('settings.results')}>
         <FullList list={results} empty={tr('apps.view.noMatch', { query: q })} />
@@ -355,8 +370,8 @@ function Browse() {
     <div ref={setScroller} className={SCROLLER}>
       <div className={cn(TOP, 'flex flex-col gap-3 pt-2 pb-4')}>
         {/* a search looks through every app, so it leaves the category */}
-        <SearchField inputRef={field} value={query} onChange={(v) => { setQuery(v); if (v.trim()) setCategory(null); }} />
-        <Categories categories={meta.categories} value={category} onPick={(id) => { setCategory(id); setQuery(''); setQ(''); }} />
+        <SearchField inputRef={field} value={query} onChange={(v) => { setQuery(v); if (v.trim()) { setCategory(null); if (focus) ui.openApps('browse'); } }} />
+        <Categories categories={meta.categories} value={category} onPick={(id) => { setCategory(id); setQuery(''); setQ(''); if (focus) ui.openApps('browse'); }} />
       </div>
       <div className={LIST}>
         <Trouble />

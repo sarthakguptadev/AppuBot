@@ -58,6 +58,41 @@ describe('parseAppsLink', async () => {
   });
 });
 
+describe('parseAppOpenLink', async () => {
+  const { parseAppOpenLink, parseAppsLink } = await import('./deeplinks');
+  it('reads the app’s slug', () => {
+    expect(parseAppOpenLink('appubot://apps/open?app=gmail')).toBe('gmail');
+    expect(parseAppOpenLink('appubot://apps/open/?app=microsoft_teams')).toBe('microsoft_teams');
+    expect(parseAppOpenLink('appubot://APPS/Open?app=googlecalendar')).toBe('googlecalendar');
+    // some platforms fold the host into the path
+    expect(parseAppOpenLink('appubot:apps/open?app=gmail')).toBe('gmail');
+    expect(parseAppOpenLink('appubot:///apps/open?app=gmail')).toBe('gmail');
+  });
+  it('drops anything that isn’t one', () => {
+    for (const bad of [
+      'appubot://apps/open',
+      'appubot://apps/open?app=',
+      'appubot://apps/open?app=Gmail',
+      'appubot://apps/open?app=gmail%2F..',
+      'appubot://apps/open?app=g-mail',
+      'appubot://apps/open?app=%3Cscript%3E',
+      `appubot://apps/open?app=${'a'.repeat(65)}`,
+      'appubot://apps/opens?app=gmail',
+      'appubot://apps/open/gmail',
+      'appubot://cloud/open?app=gmail',
+      'appubot://apps/signed-in?app=gmail',
+      'https://apps/open?app=gmail',
+      'not a url',
+    ]) expect(parseAppOpenLink(bad), bad).toBeNull();
+  });
+  it('leaves a Composio sign-in to parseAppsLink, and is none of its own', () => {
+    const state = '0123456789abcdef0123456789abcdef';
+    expect(parseAppsLink(`appubot://apps/signed-in?code=abc&state=${state}`)).toEqual({ code: 'abc', state });
+    expect(parseAppOpenLink(`appubot://apps/signed-in?code=abc&state=${state}`)).toBeNull();
+    expect(parseAppsLink('appubot://apps/open?app=gmail')).toBeNull();
+  });
+});
+
 describe('handling a link', async () => {
   const { handle } = await import('./deeplinks');
   const state = '0123456789abcdef0123456789abcdef';
@@ -68,6 +103,19 @@ describe('handling a link', async () => {
     expect(h.shown).toBe(1);
     expect(h.sent).toEqual([{ channel: 'appubot:appsSignedIn', payload: { code: 'abc', state } }]);
     // never the core's cloud links
+    expect(h.cloudLinks).toEqual([]);
+  });
+
+  it('opens Connect apps on the app an app’s page asked for', () => {
+    handle('appubot://apps/open?app=microsoft_teams', () => undefined);
+    expect(h.shown).toBe(1);
+    expect(h.sent).toEqual([{ channel: 'appubot:navigate', payload: { to: 'apps', id: 'microsoft_teams' } }]);
+    expect(h.cloudLinks).toEqual([]);
+  });
+
+  it('opens nothing for an app link with a bad slug', () => {
+    handle('appubot://apps/open?app=../x', () => undefined);
+    expect(h.sent).toEqual([]);
     expect(h.cloudLinks).toEqual([]);
   });
 

@@ -124,9 +124,10 @@ export interface AppuBotDesktopApi {
   /**
    * The menu bar menu opens a place in the window: Settings, the support chat or a bot. A clicked notification opens
    * its chat (`chat`: `id` the thread, or `groupId` a group's room) on the computer it is on (`computer`: `local`,
-   * `cloud`, `cloud:<team>`), which the window switches to first.
+   * `cloud`, `cloud:<team>`), which the window switches to first. An `appubot://apps/open` link opens Connect apps
+   * on one app (`apps`: `id` its slug).
    */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat'; id?: string; computer?: string; groupId?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps'; id?: string; computer?: string; groupId?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

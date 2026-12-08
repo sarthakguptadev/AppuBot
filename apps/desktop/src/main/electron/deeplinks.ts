@@ -12,7 +12,10 @@
  * - `appubot://apps/signed-in?code=…&state=…` (or `?error=…`, protocol `APPS_SIGNED_IN_LINK`): the Composio sign-in the
  *   window ran for the cloud computer came back. The cloud holds the sign-in, so the window (whose second gateway client
  *   reaches it) hands it over with `apps.finishSignIn` (`appubot:appsSignedIn`); this Mac's own sign-in never comes
- *   here (it returns to the gateway's loopback page).
+ *   here (it returns to the gateway's loopback page);
+ * - `appubot://apps/open?app=<slug>`: Open in AppuBot on an app's page at appu.bot. The slug is the app's in the apps
+ *   directory (`gmail`, `microsoft_teams`); the window comes forward with Connect apps on that app alone, where nothing
+ *   is connected until the person presses Add. Any other path or slug is dropped.
  *
  * The core finishes them (`cloudLinks.ts`, which keeps a link until the core is up) and the app comes forward on
  * Settings › Cloud. Only a link `parseCloudLink` reads goes on. macOS hands links to `open-url`; Windows and Linux
@@ -49,6 +52,17 @@ export function parseAppsLink(url: string): AppsSignInReturn | null {
   const error = q.get('error');
   if (error) return { error: error.replace(/[^\w .,:;'()-]/g, '').slice(0, 200) || 'refused', ...(okState ? { state: okState } : {}) };
   return null;
+}
+
+/** An `appubot://apps/open?app=<slug>` link as the app's slug; null for anything else (`apps/signed-in` too). */
+export function parseAppOpenLink(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'appubot:') return null;
+  const path = `${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (path !== 'apps/open') return null;
+  const slug = u.searchParams.get('app');
+  return slug && /^[a-z0-9_]{1,64}$/.test(slug) ? slug : null;
 }
 
 /** An `appubot://cloud/…` link as what it asks for; null for anything else (a pairing link, a typo, a forged path). */
@@ -97,6 +111,13 @@ function showCloudSettings(log: (msg: string) => void): void {
 export function handle(url: string, log: (msg: string) => void): void {
   log(`deep link: ${url.split('?')[0]}`);
   if (app.isReady()) showMainWindow();
+  const slug = parseAppOpenLink(url);
+  if (slug) {
+    const open = () => sendToWindow('appubot:navigate', { to: 'apps', id: slug }, log);
+    if (app.isReady()) open();
+    else void app.whenReady().then(open);
+    return;
+  }
   const apps = parseAppsLink(url);
   if (apps) {
     if (app.isReady()) sendToWindow('appubot:appsSignedIn', apps, log);
