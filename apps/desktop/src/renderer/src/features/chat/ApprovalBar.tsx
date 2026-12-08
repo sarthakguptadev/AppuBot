@@ -4,8 +4,8 @@
 import { motion } from 'motion/react';
 import type { PermissionRequest } from '@appubot/protocol';
 import { argumentRows, rawCommand, rawPath, wantsTo } from '@appubot/chat-core';
-import { CreditCard, ShieldQuestion } from '../../components/ui/icons';
-import { Button, Icon, Kbd, cn, isDialogOpen } from '../../components/ui';
+import { Check, CreditCard, ShieldCheck, ShieldQuestion, X } from '../../components/ui/icons';
+import { Button, Icon, Kbd, cn, contextMenu, isDialogOpen } from '../../components/ui';
 import { optimisticCall } from '../../lib/optimistic';
 import { useHotkey } from '../../lib/hooks';
 import { IS_MAC, shortcut } from '../../lib/platform';
@@ -59,6 +59,12 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
       key={req.id}
       role="alertdialog"
       aria-label={t('chat.approval.label')}
+      // the bar's own answers, with their keys
+      onContextMenu={contextMenu([
+        ...(allowOnce ? [{ label: req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce'), icon: Check, shortcut: shortcut(IS_MAC ? '↵' : 'Enter'), onSelect: () => respond(allowOnce.optionId) }] : []),
+        ...(allowAlways && !req.purchase ? [{ label: t('chat.approval.alwaysAllow'), icon: ShieldCheck, onSelect: () => respond(allowAlways.optionId) }] : []),
+        ...(reject ? ['separator' as const, { label: t('chat.approval.reject'), icon: X, danger: true, shortcut: 'Esc', onSelect: () => respond(reject.optionId) }] : []),
+      ])}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
       className="chat-approval squircle mb-1 w-full rounded-t-card rounded-b-md border border-b-transparent border-[color:var(--ab-surface-border)] bg-[var(--ab-composer)] px-4 pt-3 pb-2.5"

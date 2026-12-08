@@ -4,11 +4,13 @@
 // ChatHeader's ParentLink.)
 import { useMemo } from 'react';
 import type { Part, TaskState, Thread } from '@appubot/protocol';
-import { hiddenThreadLine, threadTitle } from '@appubot/chat-core';
+import { hiddenThreadLine, isLiveState, taskState, threadTitle } from '@appubot/chat-core';
+import { contextMenu } from '../../components/ui';
+import { threadMenuItems } from '../../components/layout/rowMenus';
 import { StatusMark, shownState, type ThreadMark } from '../../components/layout/ThreadList';
-import { openThread } from '../../lib/actions';
-import { tn, useT } from '../../lib/i18n';
-import { useStore } from '../../lib/store';
+import { call, deleteThread, openThread } from '../../lib/actions';
+import { t, tn, useT } from '../../lib/i18n';
+import { ui, useStore } from '../../lib/store';
 import { ModelGlyph } from '../providers/ModelPicker';
 
 type SystemPart = Extract<Part, { type: 'system' }>;
@@ -44,6 +46,19 @@ export function StartedCard({ part }: { part: SystemPart }) {
               type="button"
               data-thread-id={k.id}
               onClick={() => void openThread(k.id)}
+              // the thread's own actions, as its row in the sidebar has them
+              onContextMenu={contextMenu(() => threadMenuItems({
+                side: { live: isLiveState(taskState(k)), failed: taskState(k) === 'failed' },
+                unread: !!useStore.getState().unread[k.id],
+                onScreen: false,
+                on: {
+                  open: () => void openThread(k.id), rename: () => {},
+                  markRead: () => ui.markRead(k.id), markUnread: () => ui.markUnread(k.id),
+                  stop: () => void call('threads.task', { id: k.id, action: 'stop' }, { errorTitle: t('composer.stopFailed') }),
+                  retry: () => void call('threads.task', { id: k.id, action: 'retry' }),
+                  archive: () => {}, remove: () => deleteThread(k.id),
+                },
+              }))}
               className="ab-press flex h-9 w-full items-center gap-2.5 rounded-[calc(var(--radius-card)-6px)] px-2.5 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]"
             >
               <StatusMark mark={markFor(st)} />

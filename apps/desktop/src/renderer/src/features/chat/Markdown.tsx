@@ -3,12 +3,14 @@
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from 'react';
+import { createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldAlert, WrapText, type IconComponent } from '../../components/ui/icons';
-import { CachedImg, Icon, cn } from '../../components/ui';
+import { CachedImg, Icon, addContextMenu, cn, contextMenu } from '../../components/ui';
+import { codeMenuItems, linkMenuItems, pictureMenuItems } from './chatMenus';
+import { copyImageOrSay } from './copyImage';
 import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
@@ -19,7 +21,7 @@ import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/str
 import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
 import { MermaidSvg, useMermaid } from './MermaidDiagram';
-import { galleryProps, openGalleryAt } from './imageGallery';
+import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 import { useT } from '../../lib/i18n';
 
@@ -92,6 +94,7 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const [source, setSource] = useState(false);
   const drawn = diagram?.ok && !source ? diagram.svg : null;
   return (
+    <div className="contents" onContextMenu={contextMenu(codeMenuItems({ copy: () => void navigator.clipboard.writeText(code) }))}>
     <CodeFrame
       code={code}
       label={fence || 'text'}
@@ -117,6 +120,7 @@ function CodeBlock({ node }: { node?: HastNode }) {
     >
       {drawn ? <MermaidSvg svg={drawn} /> : <ShikiCode code={code} lang={resolveLang(fence)} />}
     </CodeFrame>
+    </div>
   );
 }
 
@@ -149,6 +153,7 @@ const components: Components = {
       href={href}
       title={href}
       onClick={(e) => { e.preventDefault(); if (href && /^(https?:|mailto:)/.test(href)) void native().openExternal(href); }}
+      onContextMenu={href ? contextMenu(linkMenuItems(href, { open: () => void native().openExternal(href), copy: () => void navigator.clipboard.writeText(href.replace(/^mailto:/, '')) })) : undefined}
     >
       {children}
     </a>
@@ -168,7 +173,14 @@ const components: Components = {
   input: ({ type, checked }) => (type === 'checkbox' ? <input type="checkbox" checked={!!checked} readOnly disabled className="chat-markdown-task-checkbox" /> : null),
   // opens the message's image gallery (one inside a link opens the link instead)
   img: ({ src, alt, title }) => (typeof src === 'string' && /^(https?:|data:image\/)/.test(src)
-    ? <CachedImg src={src} alt={alt ?? ''} title={title} {...galleryProps(src, alt || title)} onClick={openGalleryAt} />
+    ? <CachedImg
+        src={src} alt={alt ?? ''} title={title} {...galleryProps(src, alt || title)} onClick={openGalleryAt}
+        onContextMenu={(e: MouseEvent<HTMLImageElement>) => {
+          const el = e.currentTarget;
+          addContextMenu(e, pictureMenuItems({ view: true, open: false, save: null, on: { view: () => openGalleryOn(el), open: () => {}, copy: () => copyImageOrSay(src), reveal: () => {}, download: () => {} } }));
+          if (/^https?:/.test(src)) addContextMenu(e, linkMenuItems(src, { open: () => void native().openExternal(src), copy: () => void navigator.clipboard.writeText(src) }));
+        }}
+      />
     : null),
 };
 

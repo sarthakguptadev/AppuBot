@@ -8,7 +8,8 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';
-import { Icon } from '../../components/ui';
+import { Icon, contextMenu } from '../../components/ui';
+import { sentMenuItems } from './chatMenus';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, sentBubble, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
@@ -138,7 +139,20 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
 
   return (
     // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
-    <div data-image-gallery className="flex w-full justify-end">
+    <div
+      data-image-gallery
+      className="flex w-full justify-end"
+      onContextMenu={contextMenu(() => sentMenuItems({
+        text: !!raw.trim(),
+        failed: look === 'failed' && !!pending,
+        on: {
+          copy: () => void navigator.clipboard.writeText(raw),
+          retry: () => { if (pending) retrySend(pending.localId); },
+          edit: () => { if (pending) editUnsent(pending.localId); },
+          discard: () => { if (pending) discardSend(pending.localId); },
+        },
+      }))}
+    >
       <div className="group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px">
         {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
         {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}

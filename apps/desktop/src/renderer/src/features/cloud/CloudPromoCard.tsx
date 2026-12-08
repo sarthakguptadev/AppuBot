@@ -16,7 +16,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { Bot } from '@appubot/protocol';
 import { CLOUD_PROMO_SNOOZE_MS, cloudPromo, cloudPromoCta, cloudPromoFrom, cloudPromoShows, trialDaysOf, trialPriceOf } from '@appubot/chat-core';
 import { ArrowRight, X } from '../../components/ui/icons';
-import { BotAvatar, Icon } from '../../components/ui';
+import { BotAvatar, Icon, contextMenu } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
@@ -115,7 +115,13 @@ export function CloudPromoCard() {
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className="shrink-0 px-2 pt-1.5"
         >
-          <div className="group relative">
+          <div
+            className="group relative"
+            onContextMenu={contextMenu([
+              { label: cta, icon: ArrowRight, onSelect: () => ui.openBilling() },
+              { label: t('cloud.card.hide'), icon: X, onSelect: snooze },
+            ])}
+          >
             <button
               type="button"
               onClick={() => ui.openBilling()}
