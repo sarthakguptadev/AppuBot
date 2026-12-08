@@ -26,6 +26,7 @@ import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
+import { IS_WEB } from '../../lib/platform';
 import { getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
@@ -69,6 +70,8 @@ const LAUNCHED_ON_CLOUD_KEY = 'appubot:launchedOnCloud';
 /** Whether this launch will most likely end on a cloud computer: the splash then stays up until it has (`placing`). */
 function expectsCloudAtLaunch(): boolean {
   if (isSideView()) return false;
+  // the web build has no computer of its own: it always opens on a cloud computer when there is one
+  if (IS_WEB) return true;
   try { return !!savedCloudComputer(localStorage.getItem(LAST_COMPUTER_KEY)) || localStorage.getItem(LAUNCHED_ON_CLOUD_KEY) === '1'; } catch { return false; }
 }
 
@@ -564,7 +567,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     setState({ conn: client.state === 'idle' || client.state === 'closed' ? 'connecting' : client.state });
     // the first time this computer is on screen here: what it is, so a fresh one doesn't read as the app reset
     const welcomeKey = cloudCacheKey(team);
-    if (!server && !cloudWelcomedKeys().includes(welcomeKey)) {
+    if (!server && !IS_WEB && !cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
       ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}), ...(extra ? { name: extra.name } : {}) });
     }

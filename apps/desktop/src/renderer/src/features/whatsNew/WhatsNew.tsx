@@ -66,7 +66,8 @@ interface WhatsNewState {
 }
 
 const useWhatsNew = create<WhatsNewState>()(() => {
-  const card = whatsNewToShow(ALL, installed(), readSeen());
+  // the web build has no install to announce: a new version there is a page load, not an update
+  const card = import.meta.env.VITE_APPUBOT_WEB === '1' && !PREVIEW ? undefined : whatsNewToShow(ALL, installed(), readSeen());
   return { card, view: PREVIEW_MODE === 'open' ? card?.version ?? null : null };
 });
 

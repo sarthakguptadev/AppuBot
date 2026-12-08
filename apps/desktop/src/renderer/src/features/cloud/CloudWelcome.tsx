@@ -28,7 +28,7 @@ import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, 
 import { localGateway } from '../../lib/gateway';
 import { getLocale } from '@appubot/chat-core';
 import { machineParams, tn, useT } from '../../lib/i18n';
-import { IS_MAC } from '../../lib/platform';
+import { MAC_WINDOW } from '../../lib/platform';
 import { ui, useStore, type Modal } from '../../lib/store';
 import { WelcomeShell } from './WelcomeShell';
 import { PhoneAppCodes } from '../settings/PhoneApps';
@@ -132,7 +132,7 @@ function Flow({ teamName, named, onClose }: { teamName?: string; /** one more co
     <>
       {/* beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right) */}
       <div className="drag relative flex h-16 shrink-0 items-center justify-center">
-        <div className={cn('absolute top-5', IS_MAC ? 'left-[97px]' : 'left-5')}><Logo size={24} /></div>
+        <div className={cn('absolute top-5', MAC_WINDOW ? 'left-[97px]' : 'left-5')}><Logo size={24} /></div>
         <Progress at={at + 1} of={steps.length} />
         <div className="absolute top-3.5 right-[calc(14px+var(--wco-right))]">
           <Button variant="ghost" size="icon" className="no-drag" aria-label={t('common.close')} disabled={busy} onClick={onClose}><X size={16} /></Button>

@@ -78,6 +78,10 @@ export function initGateway(): Promise<GatewayLike> {
     if (import.meta.env.VITE_APPUBOT_MOCK === '1') {
       const { createMockGateway } = await import('../dev/MockGateway');
       client = createMockGateway();
+    } else if (import.meta.env.VITE_APPUBOT_WEB === '1') {
+      // the web build: no Mac of its own, the account and the window's settings in the tab (web/webCore.ts)
+      const { createWebCore } = await import('../web/webCore');
+      client = createWebCore();
     } else {
       const api = native();
       const g = await api.getGateway();

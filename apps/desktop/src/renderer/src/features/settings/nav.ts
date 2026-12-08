@@ -5,7 +5,7 @@ import {
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
-import { COMPUTER_USE, IS_MAC } from '../../lib/platform';
+import { COMPUTER_USE, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { en, onLocaleChange } from '@appubot/chat-core';
 import { machineParams, t } from '../../lib/i18n';
 
@@ -118,8 +118,8 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('connections', 'devices'),
   // scripts and MCP clients on the computer reaching the bots (the computer's own window only: SettingsView)
   row('connections', 'api'),
-  // only while an AppuBot computer is on screen (SettingsView): one way, from this Mac to it
-  row('connections', 'transfer'),
+  // only while an AppuBot computer is on screen (SettingsView): one way, from this Mac to it (none in a browser)
+  ...(IS_WEB ? [] : [row('connections', 'transfer')]),
   // bots from another assistant (Grok Bot, dots, Muse…): a prompt to send it, then the file it answers with
   row('connections', 'import'),
   // how the computer behaves; Computer use only where it exists, Permissions on every system
@@ -336,7 +336,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', colorSchemeTitle, 'prefs.kw.colorScheme'),
   entry('appearance', themeTitle, 'prefs.kw.background'),
   entry('appearance', chatBackgroundTitle, 'prefs.kw.chatBackground'),
-  ...(IS_MAC ? [
+  ...(MAC_WINDOW ? [
     entry('appearance', key('appearance.translucency'), 'prefs.kw.translucency'),
     entry('appearance', key('appearance.reduceTransparency'), 'prefs.kw.reduceTransparency'),
   ] : []),
@@ -433,4 +433,5 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('backups', () => BACKUPS_TITLE, 'prefs.kw.backups'),
   entry('backups', () => BACKUPS_SAVED_TITLE, 'prefs.kw.backupsSaved'),
   entry('voice', () => VOICE_STORAGE_TITLE, 'prefs.kw.voiceStorage'),
-];
+  // a browser has no Mac to carry bots from (Transfer isn't in its settings)
+].filter((e) => !IS_WEB || e.section !== 'transfer');

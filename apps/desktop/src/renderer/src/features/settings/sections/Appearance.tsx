@@ -9,7 +9,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Button, Icon, Switch, cn } from '../../../components/ui';
 import { ImageIcon, X } from '../../../components/ui/icons';
 import { GLASS_DEFAULT, GLASS_MAX, GLASS_MIN, SOLID_DEFAULT, appearance, useAppearancePrefs } from '../../../lib/appearance';
-import { IS_MAC, shortcut } from '../../../lib/platform';
+import { MAC_WINDOW, shortcut } from '../../../lib/platform';
 import { useStore } from '../../../lib/store';
 import { useIsDark } from '../../../lib/theme';
 import { machineParams, useT } from '../../../lib/i18n';
@@ -264,8 +264,8 @@ export function AppearanceSection() {
       </SettingsGroup>
 
       <SettingsGroup title={t('appearance.interface')}>
-        {/* the desktop only shows through on macOS (vibrancy): elsewhere the window is solid */}
-        {IS_MAC ? (
+        {/* the desktop only shows through on macOS (vibrancy): elsewhere the window is solid, as is a browser tab */}
+        {MAC_WINDOW ? (
           <>
             <SettingRow title={t('appearance.translucency')} description={t('appearance.translucency.desc')}>
               <Slider

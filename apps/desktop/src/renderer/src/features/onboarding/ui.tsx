@@ -7,15 +7,15 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { ArrowLeft, type IconComponent } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
-import { IS_MAC } from '../../lib/platform';
+import { IS_MAC, IS_WEB, MAC_WINDOW } from '../../lib/platform';
 import { PHASES, phaseOf, type OnboardingStep } from './setupFlow';
 
 /** the step on screen, for its stage dots */
 export const StepContext = createContext<OnboardingStep>('welcome');
 
 /** clear of macOS's traffic lights on the left; Windows and Linux have their window buttons on the right */
-const LEFT = IS_MAC ? 'left-[92px]' : 'left-5';
-const RIGHT = IS_MAC ? 'right-5' : 'right-[150px]';
+const LEFT = MAC_WINDOW ? 'left-[92px]' : 'left-5';
+const RIGHT = IS_MAC || IS_WEB ? 'right-5' : 'right-[150px]';
 
 /** The stage dots: the current one a short capsule, the rest small dots. */
 export function PageDots({ index, count }: { index: number; count: number }) {

@@ -1,7 +1,7 @@
 import { useT } from '../../lib/i18n';
 import { Mail, MessageCircle, Plus, Search, SupportBubble, User } from '../ui/icons';
 import { FlatLogo, Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
-import { IS_MAC, shortcut } from '../../lib/platform';
+import { MAC_WINDOW, shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
 import { forgetCloud } from '../../features/cloud/cloudClient';
@@ -151,7 +151,7 @@ function AccountButton() {
 export function Rail() {
   const picked = useRailTab((s) => s.tab);
   return (
-    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', IS_MAC ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
+    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
       <FlatLogo size={28} className="pointer-events-none select-none" />
       <div role="tablist" aria-orientation="vertical" className="mt-[18px] flex flex-col items-center gap-2">
         {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked} />)}
