@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { MenuItem, MenuItems } from '../ui/Menu';
+import { MOVE_KEYS, botMenuItems, groupMenuItems, threadMenuItems, type BotMenu, type ThreadMenu } from './rowMenus';
+
+const labels = (items: MenuItems) => items.map((i) => (i === 'separator' ? '—' : i.label));
+const find = (items: MenuItems, label: string) => items.find((i): i is MenuItem => i !== 'separator' && i.label === label);
+const acts = <K extends string>(...keys: K[]) => Object.fromEntries(keys.map((k) => [k, vi.fn()])) as Record<K, ReturnType<typeof vi.fn>>;
+
+const botOn = () => acts('open', 'rename', 'edit', 'pin', 'markRead', 'markUnread', 'moveUp', 'moveDown', 'makeGroup', 'openWorkspace', 'copyId', 'remove');
+const bot = (over: Partial<BotMenu> = {}): BotMenu => ({
+  name: 'Ledger', pinned: false, unread: false, canMarkUnread: true, move: { up: true, down: true }, groups: true, workspace: true, on: botOn(), ...over,
+});
+
+describe('a bot row’s right-click', () => {
+  it('opens, names and edits it, pins it, marks it, moves it, then the rest, Delete last', () => {
+    expect(labels(botMenuItems(bot()))).toEqual([
+      'Open', '—', 'Rename', 'Bot settings', '—', 'Pin to top', 'Mark as unread', 'Move up', 'Move down', '—',
+      'Make a group', 'Open workspace folder', 'Copy bot ID', '—', 'Delete bot',
+    ]);
+    expect(find(botMenuItems(bot()), 'Delete bot')?.danger).toBe(true);
+  });
+
+  it('offers Mark as read while a reply waits unseen, Unpin once pinned', () => {
+    const rows = labels(botMenuItems(bot({ unread: true, pinned: true })));
+    expect(rows).toContain('Mark as read');
+    expect(rows).not.toContain('Mark as unread');
+    expect(rows).toContain('Unpin');
+  });
+
+  it('has no Mark as unread for the chat on screen (it reads itself at once)', () => {
+    expect(labels(botMenuItems(bot({ canMarkUnread: false })))).not.toContain('Mark as unread');
+  });
+
+  it('greys out the move it can’t make at either end of the list, and shows its keys', () => {
+    const rows = botMenuItems(bot({ move: { up: false, down: true } }));
+    expect(find(rows, 'Move up')).toMatchObject({ disabled: true, shortcut: MOVE_KEYS.up });
+    expect(find(rows, 'Move down')).toMatchObject({ disabled: false, shortcut: MOVE_KEYS.down });
+  });
+
+  it('on a pinned tile, has no moves (tiles keep the list’s order)', () => {
+    expect(labels(botMenuItems(bot({ move: undefined })))).not.toContain('Move up');
+  });
+
+  it('leaves out what its computer can’t do: groups, a folder on another computer', () => {
+    const rows = labels(botMenuItems(bot({ groups: false, workspace: false })));
+    expect(rows).not.toContain('Make a group');
+    expect(rows).not.toContain('Open workspace folder');
+    expect(rows).toContain('Copy bot ID');
+  });
+
+  it('runs each row’s own action', () => {
+    const b = bot();
+    for (const [label, key] of [['Open', 'open'], ['Rename', 'rename'], ['Move down', 'moveDown'], ['Copy bot ID', 'copyId'], ['Delete bot', 'remove']] as const) {
+      find(botMenuItems(b), label)!.onSelect();
+      expect(b.on[key]).toHaveBeenCalledOnce();
+    }
+  });
+});
+
+describe('a group row’s right-click', () => {
+  it('opens and edits it, pins it where its computer keeps pins, Delete last', () => {
+    expect(labels(groupMenuItems({ pinned: false, pins: true, on: acts('open', 'pin', 'edit', 'remove') }))).toEqual(['Open', '—', 'Edit group', 'Pin to top', '—', 'Delete group']);
+    expect(labels(groupMenuItems({ pinned: true, pins: false, on: acts('open', 'pin', 'edit', 'remove') }))).toEqual(['Open', '—', 'Edit group', '—', 'Delete group']);
+  });
+});
+
+const thread = (over: Partial<ThreadMenu> = {}): ThreadMenu => ({
+  unread: false, onScreen: false, on: acts('open', 'rename', 'markRead', 'markUnread', 'stop', 'retry', 'archive', 'remove'), ...over,
+});
+
+describe('a thread row’s right-click', () => {
+  it('opens, renames, marks, archives where it may, Delete last', () => {
+    expect(labels(threadMenuItems(thread({ archive: 'archive' })))).toEqual(['Open', '—', 'Rename', 'Mark as unread', 'Archive', '—', 'Delete thread']);
+  });
+
+  it('on screen: no Open, and no Mark as unread', () => {
+    expect(labels(threadMenuItems(thread({ onScreen: true })))).toEqual(['Rename', '—', 'Delete thread']);
+  });
+
+  it('unread: Mark as read; archived: Unarchive', () => {
+    const rows = labels(threadMenuItems(thread({ unread: true, archive: 'unarchive' })));
+    expect(rows).toContain('Mark as read');
+    expect(rows).toContain('Unarchive');
+  });
+
+  it('a side thread stops while it goes or tries again once it failed, and takes no name', () => {
+    expect(labels(threadMenuItems(thread({ side: { live: true, failed: false } })))).toEqual(['Open', '—', 'Stop', 'Mark as unread', '—', 'Delete thread']);
+    expect(labels(threadMenuItems(thread({ side: { live: false, failed: true } })))).toContain('Try again');
+    expect(labels(threadMenuItems(thread({ side: { live: false, failed: false } })))).not.toContain('Rename');
+  });
+});

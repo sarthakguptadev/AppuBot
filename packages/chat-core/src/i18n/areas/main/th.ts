@@ -960,4 +960,13 @@ export default {
   'main.desktopControl.dontAllow': 'ไม่อนุญาต',
   'main.desktopControl.allowChat': 'อนุญาตสำหรับแชทนี้',
   'main.desktopControl.allowOnce': 'อนุญาตครั้งเดียว',
+  'menu.undo': 'เลิกทำ',
+  'menu.redo': 'ทำซ้ำ',
+  'menu.cut': 'ตัด',
+  'menu.copy': 'คัดลอก',
+  'menu.paste': 'วาง',
+  'menu.selectAll': 'เลือกทั้งหมด',
+  'menu.addToDictionary': 'เพิ่มลงในพจนานุกรม',
+  'menu.openLink': 'เปิดลิงก์',
+  'menu.copyLink': 'คัดลอกลิงก์',
 } satisfies Translation<typeof en>;

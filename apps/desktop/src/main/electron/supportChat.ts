@@ -22,6 +22,7 @@ import {
   isChatwootReply, readChatwootMessage, type SupportUser,
 } from '@appubot/protocol';
 import type { Logger } from '../core/util';
+import { attachEditMenu } from './editMenu';
 import { browserMayOpen, mainWindow, showMainWindow } from './window';
 
 const PARTITION = 'persist:support-chat';
@@ -129,6 +130,7 @@ function makeView(win: BrowserWindow): WebContentsView {
   v.setBackgroundColor(nativeTheme.shouldUseDarkColors ? '#1a1a1a' : '#ffffff');
   v.setVisible(false);
   const wc = v.webContents;
+  attachEditMenu(wc);
   wc.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
   wc.on('will-navigate', (e, url) => {
     if (isChatwootPage(url)) return;

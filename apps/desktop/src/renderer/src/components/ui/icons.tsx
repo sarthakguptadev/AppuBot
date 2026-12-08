@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon, Link01Icon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -125,6 +125,8 @@ export const Plus = createIcon(PlusSignIcon, 'Plus');
 export const X = createIcon(Cancel01Icon, 'X');
 export const Check = createIcon(Tick02Icon, 'Check');
 export const Copy = createIcon(Copy01Icon, 'Copy');
+export const Link = createIcon(Link01Icon, 'Link');
+export const Quote = createIcon(QuoteDownIcon, 'Quote');
 export const Code = createIcon(SourceCodeIcon, 'Code');
 export const WrapText = createIcon(TextWrapIcon, 'WrapText');
 export const Trash2 = createIcon(Delete02Icon, 'Trash2');

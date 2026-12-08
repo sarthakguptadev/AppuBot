@@ -1,9 +1,11 @@
 import { useT } from '../../lib/i18n';
+import { openFind } from '../../features/chat/ThreadSearch';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, FolderOpen, Pencil, Pin, Plus, Search, Settings, Trash2, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
+import { ChevronDown, ChevronRight, Plus, Search, Users } from '../ui/icons';
+import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type BotPresence, type MenuItem, type MenuItems } from '../ui';
+import { botMenuItems, groupMenuItems } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
@@ -173,9 +175,10 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
   // another computer's group, followed or from its saved copy: who was working last, as its own view shows
   const working = group.working.map((id) => bots.find((b) => b.id === id)?.name).filter(Boolean) as string[];
   const open = () => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id));
+  const items = useGroupMenu(group, where);
   return (
     <div
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
+      onContextMenu={contextMenu(items)}
       className={cn('group/row squircle relative flex w-full items-center rounded-row', !selected && ROW_HOVER)}
     >
       {selected ? <RowWash /> : null}
@@ -195,29 +198,39 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
         </span>
       </button>
       </OutTip>
-      <GroupRowMenu group={group} where={where} />
+      <RowMenuButton label={t('nav.group.actions', { name: group.name })} items={items} />
     </div>
   );
 }
 
-/** A group's actions, from a right-click on its row or tile (the button only shows for keyboard focus); on a computer not on screen, that one goes on screen with the room open first. */
-function GroupRowMenu({ group, className, where }: { group: Group; className?: string; where?: Where }) {
-  const t = useT();
+/**
+ * A group's actions (rowMenus.ts), at the pointer on a right-click on its row or tile and behind the keyboard's menu
+ * button; on a computer not on screen, that one goes on screen with the room open first.
+ */
+function useGroupMenu(group: Group, where?: Where): MenuItems {
   // a computer from before groups could be pinned: no Pin there (it would never stick)
   const pinsHere = useStore((s) => !!s.system?.groupPins);
   const away = where?.away ? where.c.key : null;
-  const pins = away ? true : pinsHere;
   const there = (fn: () => unknown) => (away ? void actOn(away, { groupId: group.id }, fn) : void fn());
+  return groupMenuItems({
+    pinned: !!group.pinned,
+    pins: away ? true : pinsHere,
+    on: {
+      open: () => (away ? void openOnComputer(away, { groupId: group.id }) : ui.selectGroup(group.id)),
+      pin: () => there(() => updateGroup(group.id, { pinned: !group.pinned })),
+      edit: () => there(() => ui.openModal({ kind: 'group', groupId: group.id })),
+      remove: () => there(() => deleteGroup(group)),
+    },
+  });
+}
+
+/** A row's menu behind a button that only shows for keyboard focus (the pointer right-clicks the row instead). */
+function RowMenuButton({ label, items, className }: { label: string; items: MenuItems; className?: string }) {
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
-        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('nav.group.actions', { name: group.name })} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
-        items={[
-          ...(pins ? [{ label: group.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => there(() => updateGroup(group.id, { pinned: !group.pinned })) }, 'separator' as const] : []),
-          { label: t('nav.group.edit'), icon: Pencil, onSelect: () => there(() => ui.openModal({ kind: 'group', groupId: group.id })) },
-          'separator',
-          { label: t('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => there(() => deleteGroup(group)) },
-        ]}
+        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={label} className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
+        items={items}
       />
     </span>
   );
@@ -231,9 +244,11 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
   const here = useStore((s) => s.bots);
   const bots = theirs ?? here;
   const members = group.botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is Bot => !!b);
+  const t = useT();
+  const items = useGroupMenu(group, where);
   return (
     <div
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-group-actions]')?.click(); }}
+      onContextMenu={contextMenu(items)}
       className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
       <OutTip where={where}>
@@ -250,7 +265,7 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
         <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
       </button>
       </OutTip>
-      <GroupRowMenu group={group} where={where} className="top-1.5 end-1.5" />
+      <RowMenuButton label={t('nav.group.actions', { name: group.name })} items={items} className="top-1.5 end-1.5" />
     </div>
   );
 }
@@ -261,9 +276,11 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
  * hides its threads under it. While they show, the open thread's row carries the wash instead of the bot's and each
  * thread its own status; closed, the end of its name line shows the strongest of them (waiting on you, working, unread).
  */
-function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle, onOpen, where }: {
+function BotRow({ bot, latest, main, selected, unread, presence, expanded, onToggle, onOpen, where, threadsOf, move }: {
   bot: Bot; latest: Thread | undefined; main: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
   where?: Where;
+  /** its chats on its computer, and its moves in the list (useBotMenu) */
+  threadsOf: () => readonly Thread[]; move: { up: (() => void) | null; down: (() => void) | null };
   /** its threads are listed under it (undefined: it has none to list, so no chevron) */
   expanded: boolean | undefined; onToggle: () => void;
   /** the row is about to open `threadId` (its list stays as it is) */
@@ -272,10 +289,10 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
   const t = useT();
   const work = useRowMood(where, presence === 'working' ? bot.id : undefined);
   const mainOnScreen = useStore((s) => !where?.away && !!bot.mainThreadId && s.selectedThreadId === bot.mainThreadId);
+  const menu = useBotMenu({ bot, where, chat: main ?? latest, unread, threadsOf, move });
   return (
     <div
-      // right-click opens the bot's actions (the menu button only shows for keyboard focus)
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
+      onContextMenu={contextMenu(menu)}
       className={cn(
         'group/row squircle relative flex w-full items-center rounded-row [anchor-scope:--bot-chevron]',
         !(selected && (!expanded || mainOnScreen)) && ROW_HOVER,
@@ -317,7 +334,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
           <Icon icon={ChevronDown} size={14} className={cn('transition-transform duration-200 motion-reduce:transition-none', !expanded && '-rotate-90 rtl:rotate-90')} />
         </button>
       )}
-      <BotRowMenu bot={bot} where={where} />
+      <RowMenuButton label={t('sidebar.actions', { name: bot.name })} items={menu} />
     </div>
   );
 }
@@ -330,38 +347,55 @@ function useRowMood(where: Where | undefined, botId: string | undefined) {
 }
 
 /**
- * A bot's actions, from a right-click on its row or tile (the button only shows for keyboard focus). On a computer
- * not on screen they act there (features/cloud/awayActions.ts): a pin goes at once where its link takes it; the rest
- * put that computer on screen with the bot open first, as opening the row does.
+ * A bot's actions (rowMenus.ts), at the pointer on a right-click on its row or tile and behind the keyboard's menu
+ * button. On a computer not on screen they act there (features/cloud/awayActions.ts): a pin goes at once where its
+ * link takes it; the rest put that computer on screen with the bot open first, as opening the row does.
  */
-function BotRowMenu({ bot, className, where }: { bot: Bot; className?: string; where?: Where }) {
+function useBotMenu({ bot, where, chat, unread, threadsOf, move }: {
+  bot: Bot; where?: Where;
+  /** the chat it opens on, the one Mark as unread marks */
+  chat: Thread | undefined;
+  unread: boolean;
+  /** its chats on its computer, the ones Mark as read clears */
+  threadsOf: () => readonly Thread[];
+  /** its place in the list and the moves (absent on a pinned tile) */
+  move?: { up: (() => void) | null; down: (() => void) | null };
+}): MenuItems {
   // a remote computer's workspace folder can't open in this Mac's Finder
   const remote = useCloudLink((s) => (where?.away ? where.c.key !== 'local' : s.computer === 'cloud'));
   const groupsHere = useStore((s) => s.groupsSupported);
-  const groups = where?.away ? true : groupsHere;
+  // the chat on screen reads itself at once: marking it unread wouldn't stick
+  const onScreen = useStore((s) => !where?.away && !!s.selectedThreadId && s.threads.some((x) => x.id === s.selectedThreadId && x.botId === bot.id));
   const t = useT();
   const away = where?.away ? where.c.key : null;
   const there = (fn: () => unknown) => (away ? void actOn(away, { botId: bot.id }, fn) : void fn());
-  return (
-    <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
-      <Menu
-        trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('sidebar.actions', { name: bot.name })} data-bot-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
-        items={[
-          { label: bot.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => (away ? pinAway(away, bot, !bot.pinned) : void setPinned(bot, !bot.pinned)) },
-          'separator',
-          { label: t('sidebar.botSettings'), icon: Settings, onSelect: () => there(() => openBotDetails(bot.id)) },
-          // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
-          ...(groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: () => there(() => { if (getState().groupsSupported) ui.openModal({ kind: 'group', withBotId: bot.id }); }) }] : []),
-          ...(remote ? [] : [{ label: t('sidebar.openWorkspace'), icon: FolderOpen, onSelect: () => (away ? void localGateway().call('system.openPath', { path: bot.workspace }).catch(() => undefined) : void call('system.openPath', { path: bot.workspace })) }]),
-          'separator',
-          {
-            label: t('sidebar.deleteBot'), icon: Trash2, danger: true,
-            onSelect: () => there(() => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') })),
-          },
-        ]}
-      />
-    </span>
-  );
+  return botMenuItems({
+    name: bot.name,
+    pinned: !!bot.pinned,
+    unread,
+    canMarkUnread: !!chat && !onScreen,
+    move: move ? { up: !!move.up, down: !!move.down } : undefined,
+    groups: away ? true : groupsHere,
+    workspace: !remote,
+    on: {
+      open: () => {
+        if (where?.away) { openAway(where, bot, chat); return; }
+        if (chat) void openThread(chat.id);
+        else openBot(bot.id);
+      },
+      rename: () => there(() => ui.openModal({ kind: 'rename-bot', botId: bot.id })),
+      edit: () => there(() => openBotDetails(bot.id)),
+      pin: () => (away ? pinAway(away, bot, !bot.pinned) : void setPinned(bot, !bot.pinned)),
+      markRead: () => { for (const x of threadsOf()) ui.markRead(x.id); },
+      markUnread: () => { if (chat) ui.markUnread(chat.id); },
+      moveUp: () => move?.up?.(),
+      moveDown: () => move?.down?.(),
+      makeGroup: () => there(() => { if (getState().groupsSupported) ui.openModal({ kind: 'group', withBotId: bot.id }); }),
+      openWorkspace: () => (away ? void localGateway().call('system.openPath', { path: bot.workspace }).catch(() => undefined) : void call('system.openPath', { path: bot.workspace })),
+      copyId: () => void navigator.clipboard.writeText(bot.id),
+      remove: () => there(() => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') })),
+    },
+  });
 }
 
 /**
@@ -369,12 +403,13 @@ function BotRowMenu({ bot, className, where }: { bot: Bot; className?: string; w
  * like a selected row. A reply you haven't seen puts a blue dot where the presence dot sits, at the avatar's
  * bottom-right, while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
-function BotTile({ bot, main, selected, unread, presence, where }: { bot: Bot; main?: Thread; selected: boolean; unread: boolean; presence: BotPresence; where?: Where }) {
+function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { bot: Bot; main?: Thread; selected: boolean; unread: boolean; presence: BotPresence; where?: Where; threadsOf: () => readonly Thread[] }) {
   const t = useT();
   const work = useRowMood(where, presence === 'working' ? bot.id : undefined);
+  const menu = useBotMenu({ bot, where, chat: main, unread, threadsOf });
   return (
     <div
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
+      onContextMenu={contextMenu(menu)}
       className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
     >
       <OutTip where={where}>
@@ -396,7 +431,7 @@ function BotTile({ bot, main, selected, unread, presence, where }: { bot: Bot; m
         </span>
       </button>
       </OutTip>
-      <BotRowMenu bot={bot} where={where} className="top-1.5 end-1.5" />
+      <RowMenuButton label={t('sidebar.actions', { name: bot.name })} items={menu} className="top-1.5 end-1.5" />
     </div>
   );
 }
@@ -426,6 +461,7 @@ function NewBotButton() {
         type="button"
         aria-label={t('sidebar.newBot')}
         onClick={p?.onClick ?? (() => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })))}
+        onContextMenu={p ? undefined : contextMenu([{ label: t('sidebar.newBot'), icon: Plus, onSelect: () => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })) }])}
         className={cn(STRIP_BUTTON, RAISED, p?.['aria-expanded'] && RAISED_ON)}
       >
         <Icon icon={Plus} size={16} />
@@ -553,6 +589,8 @@ export function Sidebar() {
     () => allBots(parts, { unread, waiting: new Set(pending.map((p) => p.threadId)), lastState: true }),
     [parts, unread, pending],
   );
+  /** a bot's chats on its computer (Mark as read clears them) */
+  const threadsOf = (key: string, botId: string): readonly Thread[] => (parts.find((p) => p.key === key)?.threads ?? []).filter((x) => x.botId === botId);
   // a bot row dragged up or down (or ⌥↑ ⌥↓) takes its new place on its own computer
   const listRef = useRef<HTMLUListElement>(null);
   const { drag, rowProps } = useRowDrag({
@@ -577,7 +615,13 @@ export function Sidebar() {
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <ComputerFilter />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
-            <button type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}>
+            <button
+              type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}
+              onContextMenu={contextMenu(() => [
+                { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
+                ...(getState().selectedThreadId ? [{ label: t('nav.palette.action.find'), icon: Search, shortcut: shortcut('F'), onSelect: openFind }] : []),
+              ])}
+            >
               <Icon icon={Search} size={15} />
             </button>
           </Tooltip>
@@ -592,7 +636,7 @@ export function Sidebar() {
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (
                 <li key={`${r.key}/${r.bot.id}`} className="min-w-0">
-                  <BotTile bot={r.bot} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} where={wheres[r.key]} />
+                  <BotTile bot={r.bot} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence} where={wheres[r.key]} threadsOf={() => threadsOf(r.key, r.bot.id)} />
                 </li>
               ))}
               {pinnedGroups.map((g) => (
@@ -618,6 +662,8 @@ export function Sidebar() {
                     expanded={threadsHere ? expanded.has(openId) : undefined} onToggle={() => setOpen(openId, !expanded.has(openId))}
                     onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
                     where={wheres[r.key]}
+                    threadsOf={() => threadsOf(r.key, r.bot.id)}
+                    move={{ up: i > 0 ? () => moveBot(listed, i, i - 1, hereKey) : null, down: i < listed.length - 1 ? () => moveBot(listed, i, i + 2, hereKey) : null }}
                   />
                   </div>
                   <AnimatePresence initial={false}>{threadsHere && expanded.has(openId) ? <BotThreads key="threads" bot={r.bot} away={away} /> : null}</AnimatePresence>

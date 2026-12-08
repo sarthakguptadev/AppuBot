@@ -960,4 +960,13 @@ export default {
   'main.desktopControl.dontAllow': '不允许',
   'main.desktopControl.allowChat': '允许此聊天',
   'main.desktopControl.allowOnce': '允许一次',
+  'menu.undo': '撤销',
+  'menu.redo': '重做',
+  'menu.cut': '剪切',
+  'menu.copy': '拷贝',
+  'menu.paste': '粘贴',
+  'menu.selectAll': '全选',
+  'menu.addToDictionary': '添加到词典',
+  'menu.openLink': '打开链接',
+  'menu.copyLink': '拷贝链接',
 } satisfies Translation<typeof en>;

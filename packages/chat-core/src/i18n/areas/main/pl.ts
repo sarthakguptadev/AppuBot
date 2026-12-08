@@ -981,4 +981,13 @@ export default {
   'main.desktopControl.dontAllow': 'Nie zezwalaj',
   'main.desktopControl.allowChat': 'Zezwól w tym czacie',
   'main.desktopControl.allowOnce': 'Zezwól raz',
+  'menu.undo': 'Cofnij',
+  'menu.redo': 'Ponów',
+  'menu.cut': 'Wytnij',
+  'menu.copy': 'Kopiuj',
+  'menu.paste': 'Wklej',
+  'menu.selectAll': 'Zaznacz wszystko',
+  'menu.addToDictionary': 'Dodaj do słownika',
+  'menu.openLink': 'Otwórz link',
+  'menu.copyLink': 'Kopiuj link',
 } satisfies Translation<typeof en>;

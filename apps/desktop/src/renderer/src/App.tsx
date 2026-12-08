@@ -6,6 +6,7 @@ import { MainLayout } from './components/layout/MainLayout';
 import { ModalHost } from './components/layout/ModalHost';
 import { Toaster } from './features/notifications/Toaster';
 import { TooltipHost } from './components/ui/Tooltip';
+import { ContextMenuHost } from './components/ui/ContextMenu';
 import { useGatewayBoot } from './lib/boot';
 import { useThemeSync } from './lib/theme';
 import { watchThisMac } from './lib/thisMac';
@@ -90,6 +91,7 @@ export default function App() {
       {hydrated ? <UpdateRequired /> : null}
       <Toaster />
       <TooltipHost />
+      <ContextMenuHost />
       <ConnectionOverlay />
     </MotionConfig>
   );

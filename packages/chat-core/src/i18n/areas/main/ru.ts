@@ -981,4 +981,13 @@ export default {
   'main.desktopControl.dontAllow': 'Не разрешать',
   'main.desktopControl.allowChat': 'Разрешить для этого чата',
   'main.desktopControl.allowOnce': 'Разрешить один раз',
+  'menu.undo': 'Отменить',
+  'menu.redo': 'Повторить',
+  'menu.cut': 'Вырезать',
+  'menu.copy': 'Копировать',
+  'menu.paste': 'Вставить',
+  'menu.selectAll': 'Выбрать все',
+  'menu.addToDictionary': 'Добавить в словарь',
+  'menu.openLink': 'Открыть ссылку',
+  'menu.copyLink': 'Копировать ссылку',
 } satisfies Translation<typeof en>;

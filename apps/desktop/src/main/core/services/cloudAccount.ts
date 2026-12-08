@@ -628,9 +628,11 @@ export class CloudAccountService {
    * `appubot://cloud/signed-in?code&state`, which main hands to `finishSignIn` (electron/cloudLinks.ts); PKCE binds the
    * code to this computer.
    */
-  async startSignIn(): Promise<{ url: string; state: string }> {
+  /** `signup`: the page opens on Create account (`mode=signup`) rather than Sign in. */
+  async startSignIn(p: { signup?: boolean } = {}): Promise<{ url: string; state: string }> {
     this.notCloud();
     const pk = await startPkce(this.backendUrl, CLOUD_SIGNED_IN_LINK);
+    if (p.signup) pk.url += '&mode=signup';
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
     this.publish({});
     if (this.fake) {

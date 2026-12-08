@@ -1,3 +1,4 @@
+import { RenameBotDialog } from '../../features/bots/RenameBotDialog';
 import { useRef, useState, type ReactNode } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { Button, Dialog } from '../ui';
@@ -115,6 +116,7 @@ export function ModalHost() {
       <OnceOpened open={appsOpen}><AppsDialog open={appsOpen} onClose={ui.closeApps} /></OnceOpened>
       <OnceOpened open={billingOpen}><BillingDialog open={billingOpen} onClose={ui.closeBilling} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'add-computer'}><AddComputerDialog open={modal?.kind === 'add-computer'} onClose={close} /></OnceOpened>
+      <RenameBotDialog botId={modal?.kind === 'rename-bot' ? modal.botId : null} onClose={close} />
       <QuickSwitcher open={modal?.kind === 'quick'} onClose={close} />
       <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>

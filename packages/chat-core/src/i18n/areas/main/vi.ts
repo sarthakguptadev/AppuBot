@@ -960,4 +960,13 @@ export default {
   'main.desktopControl.dontAllow': 'Không cho phép',
   'main.desktopControl.allowChat': 'Cho phép cuộc trò chuyện này',
   'main.desktopControl.allowOnce': 'Cho phép một lần',
+  'menu.undo': 'Hoàn tác',
+  'menu.redo': 'Làm lại',
+  'menu.cut': 'Cắt',
+  'menu.copy': 'Sao chép',
+  'menu.paste': 'Dán',
+  'menu.selectAll': 'Chọn tất cả',
+  'menu.addToDictionary': 'Thêm vào từ điển',
+  'menu.openLink': 'Mở liên kết',
+  'menu.copyLink': 'Sao chép liên kết',
 } satisfies Translation<typeof en>;

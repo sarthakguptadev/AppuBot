@@ -2,12 +2,13 @@ import { t as tr, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
 import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
-import { isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
-import { MoreHorizontal, Pencil, RefreshCw, Square, Trash2 } from '../ui/icons';
-import { Button, Menu, Spinner, cn, type MenuItem } from '../ui';
+import { isGoing, isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
+import { MoreHorizontal, RefreshCw, Square, Trash2 } from '../ui/icons';
+import { Button, Menu, Spinner, cn, contextMenu, type MenuItem } from '../ui';
+import { threadMenuItems } from './rowMenus';
 import { call, deleteThread, openThread, renameThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
-import { upsertThreads, useStore } from '../../lib/store';
+import { ui, upsertThreads, useStore } from '../../lib/store';
 import { actOn } from '../../features/cloud/awayActions';
 import { openOnComputer } from '../../features/cloud/openOn';
 
@@ -189,6 +190,7 @@ export function BotThreads({ bot, away }: { bot: Bot; away?: AwayThreads }) {
                   side={t.task ? { mark: sideMark(t, all, state), under: liveUnder(all, t.id), fresh: arrived.has(t.id) } : undefined}
                   nested={nested}
                   awayKey={away?.key}
+                  archivable={!!bot.mainThreadId && t.id !== bot.mainThreadId}
                   renaming={renaming === t.id} onRename={() => setRenaming(t.id)} onRenamed={() => setRenaming(null)}
                 />
               </motion.li>
@@ -206,8 +208,10 @@ export function BotThreads({ bot, away }: { bot: Bot; away?: AwayThreads }) {
  * a count of the side threads still going under it; its actions stop it while it goes, try a failed one again, or
  * delete it (and everything under it).
  */
-function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, awayKey }: {
+function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, awayKey, archivable }: {
   t: Thread; state: RowState;
+  /** it may be archived, as the Threads tab offers it: the bot keeps a main chat (its list groups) and this isn't it */
+  archivable: boolean;
   side?: { mark: ThreadMark; under: number; fresh: boolean };
   nested?: boolean;
   renaming: boolean; onRename: () => void; onRenamed: () => void;
@@ -252,15 +256,30 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, away
   }
 
   const title = threadTitle(t);
+  const task = taskState(t);
+  const open = () => (awayKey ? void openOnComputer(awayKey, { threadId: t.id }) : void openThread(t.id));
+  const items = threadMenuItems({
+    side: side ? { live: isLiveState(task), failed: task === 'failed' } : undefined,
+    unread: state.unread,
+    onScreen: state.onScreen,
+    archive: !archivable || isGoing(t) ? undefined : t.archivedAt ? 'unarchive' : 'archive',
+    on: {
+      open,
+      rename: onRename,
+      markRead: () => ui.markRead(t.id),
+      markUnread: () => ui.markUnread(t.id),
+      stop: () => there(() => call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })),
+      retry: () => there(() => call('threads.task', { id: t.id, action: 'retry' })),
+      archive: () => there(() => call('threads.archive', { id: t.id, archived: !t.archivedAt })),
+      remove: () => there(() => deleteThread(t.id)),
+    },
+  });
   return (
-    <div
-      className="group/thread relative"
-      onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-thread-actions]')?.click(); }}
-    >
+    <div className="group/thread relative" onContextMenu={contextMenu(items)}>
       <button
         type="button"
         aria-current={state.onScreen || undefined}
-        onClick={() => (awayKey ? void openOnComputer(awayKey, { threadId: t.id }) : void openThread(t.id))}
+        onClick={open}
         title={title}
         className={cn(ROW, nested && ROW_NESTED, state.onScreen ? ROW_ON : 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none group-hover/thread:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]')}
       >
@@ -286,11 +305,7 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, away
       <span className="pointer-events-none absolute top-1/2 end-1 flex -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
         <Menu
           trigger={(p) => <Button {...p} size="icon-xs" variant="plain" icon={MoreHorizontal} aria-label={tr('sidebar.actions', { name: title })} data-thread-actions className="size-[22px]" />}
-          items={side ? sideActions(t, there) : [
-            { label: tr('common.rename'), icon: Pencil, onSelect: onRename },
-            'separator',
-            { label: tr('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: () => there(() => deleteThread(t.id)) },
-          ]}
+          items={items}
         />
       </span>
     </div>

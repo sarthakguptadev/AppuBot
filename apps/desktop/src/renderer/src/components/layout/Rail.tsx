@@ -1,14 +1,14 @@
 import { useT } from '../../lib/i18n';
-import { CircleArrowUp, Headset, LogOut, Mail, MessageCircle, Settings, Smartphone, SupportBubble, User, UserPlus } from '../ui/icons';
-import { FlatLogo, Icon, Menu, Tooltip, cn, type MenuItem } from '../ui';
+import { Mail, MessageCircle, Plus, Search, SupportBubble, User } from '../ui/icons';
+import { FlatLogo, Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
 import { forgetCloud } from '../../features/cloud/cloudClient';
-import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
+import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { emailSupport, openSupport } from '../../features/support/support';
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
-import { accountPlan } from './accountMenu';
+import { accountMenuItems, accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
 
@@ -36,6 +36,10 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
         aria-label={label}
         aria-selected={on}
         onClick={() => pickRailTab(tab.id)}
+        onContextMenu={contextMenu([
+          { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
+          { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
+        ])}
         className={cn(RAIL_BUTTON, on && RAIL_ON)}
       >
         <Icon icon={tab.icon} size={17} />
@@ -55,7 +59,13 @@ function SupportButton() {
   const label = unread ? `${t('nav.account.chat')} · ${t('sidebar.unread')}` : t('nav.account.chat');
   return (
     <Tooltip label={label} side="right" always>
-      <button type="button" aria-label={label} onClick={openSupport} className={cn('ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, open && RAISED_ON)}>
+      <button
+        type="button" aria-label={label} onClick={openSupport}
+        onContextMenu={contextMenu([
+          { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
+          { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
+        ])}
+        className={cn('ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, open && RAISED_ON)}>
         <Icon icon={SupportBubble} size={16} />
         {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
       </button>
@@ -65,9 +75,9 @@ function SupportButton() {
 
 /**
  * Who is using AppuBot, at the rail's foot: their picture (or initials), signed in; else a person on a round fill. Its
- * name is in the tooltip. It opens the account menu, in three groups: the plan (Upgrade plan, not on the top plan;
- * Invite teammates, on a Work plan you run; how much is used lives in Settings › Usage), then AppuBot on your phone,
- * Support (a chat with us or an email) and Settings, then Log out.
+ * name is in the tooltip. A click or a right-click opens the account menu (accountMenu.ts `accountMenuItems`): Sign in
+ * and Create account while signed out; signed in, the plan's Upgrade and Invite where they apply, the account and
+ * Billing, and Log out last. How much is used lives in Settings › Usage.
  */
 function AccountButton() {
   const t = useT();
@@ -76,25 +86,31 @@ function AccountButton() {
   const email = view?.signedIn ? view.account?.email : undefined;
   const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
   const plan = accountPlan(view);
+  const signingIn = useCloud((s) => !!s.view?.signingIn);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
     ui.openBilling(plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
   };
-  const planRows: MenuItem[] = !supported ? [] : [
-    ...(plan.upgrade ? [{ label: t('nav.account.upgrade'), icon: CircleArrowUp, onSelect: upgrade }] : []),
-    ...(plan.inviteTeam ? [{ label: t('nav.account.invite'), icon: UserPlus, onSelect: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)) }] : []),
-  ];
-  const items: (MenuItem | 'separator')[] = [
-    ...planRows,
-    ...(planRows.length ? ['separator' as const] : []),
-    { label: t('nav.account.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: t('nav.account.support'), icon: Headset, onSelect: () => {}, items: [
-      { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
-      { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
-    ] },
-    { label: t('common.settings'), icon: Settings, hint: <span className="text-note text-muted">{shortcut(',')}</span>, onSelect: () => ui.openSettings() },
-    ...(view?.signedIn ? ['separator' as const, { label: t('nav.account.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
-  ];
+  const items = accountMenuItems({
+    signedIn: !!view?.signedIn,
+    supported,
+    signingIn,
+    plan,
+    ...(email && name ? { who: { label: name, leading: <PersonAvatar email={email} name={view?.account?.name} size={16} photoUrl={view?.account?.photoUrl} /> } } : {}),
+    on: {
+      signIn: () => void signInToCloud(),
+      createAccount: () => void signInToCloud({ signup: true }),
+      account: () => ui.openSettings('account'),
+      billing: () => ui.openBilling(),
+      upgrade,
+      invite: () => ui.openSettings('team', teamInviteTarget(plan.inviteTeam!)),
+      phone: () => ui.openModal({ kind: 'phone-app' }),
+      chat: openSupport,
+      email: emailSupport,
+      settings: () => ui.openSettings(),
+      logOut: () => { forgetCloud(); void signOutOfCloud(); },
+    },
+  });
   const label = name ? `${name}, ${t('common.settings')}` : t('common.settings');
   return (
     <Menu

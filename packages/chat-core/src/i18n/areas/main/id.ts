@@ -960,4 +960,13 @@ export default {
   'main.desktopControl.dontAllow': 'Jangan izinkan',
   'main.desktopControl.allowChat': 'Izinkan untuk obrolan ini',
   'main.desktopControl.allowOnce': 'Izinkan sekali',
+  'menu.undo': 'Urungkan',
+  'menu.redo': 'Ulangi',
+  'menu.cut': 'Potong',
+  'menu.copy': 'Salin',
+  'menu.paste': 'Tempel',
+  'menu.selectAll': 'Pilih Semua',
+  'menu.addToDictionary': 'Tambahkan ke Kamus',
+  'menu.openLink': 'Buka Tautan',
+  'menu.copyLink': 'Salin Tautan',
 } satisfies Translation<typeof en>;

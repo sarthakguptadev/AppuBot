@@ -5,7 +5,12 @@
  */
 import { CloudPersonalPlanId, type CloudAccountView, type CloudWorkPlanId } from '@appubot/protocol';
 import { hasPersonalPlan, planName } from '../../features/cloud/cloudView';
+import type { ReactNode } from 'react';
+import { CircleArrowUp, CreditCard, Headset, LogIn, LogOut, Mail, MessageCircle, Settings, Smartphone, User, UserPlus } from '../ui/icons';
+import type { MenuItem, MenuItems } from '../ui/Menu';
+import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
+import { shortcut } from '../../lib/platform';
 
 /** the top plan of each kind: there is nothing to upgrade to from it */
 const TOP_PERSONAL = CloudPersonalPlanId.options[CloudPersonalPlanId.options.length - 1];
@@ -33,4 +38,56 @@ export function accountPlan(v: CloudAccountView | null | undefined): AccountPlan
     upgrade,
     inviteTeam: admin?.team.id ?? null,
   };
+}
+
+export interface AccountMenu {
+  /** signed in to AppuBot (its account, its plan) */
+  signedIn: boolean;
+  /** this window's computer signs in to AppuBot at all (false: no account rows) */
+  supported: boolean;
+  /** a sign-in is waiting for the browser */
+  signingIn: boolean;
+  plan: AccountPlan;
+  /** the person, for the Account row: their name or email, and their picture */
+  who?: { label: string; leading?: ReactNode };
+  on: {
+    signIn: () => void; createAccount: () => void; account: () => void; billing: () => void; upgrade: () => void; invite: () => void;
+    phone: () => void; chat: () => void; email: () => void; settings: () => void; logOut: () => void;
+  };
+}
+
+/**
+ * The account button's menu, by sign-in. Signed out: Sign in (Open the sign-in again while the browser has it) and
+ * Create account first. Signed in: Upgrade plan and Invite teammates where they apply, then the person (Settings ›
+ * Account) and Billing. Then, either way, AppuBot on your phone, Support (a chat with us or an email) and Settings;
+ * Log out last, set apart.
+ */
+export function accountMenuItems(a: AccountMenu): MenuItems {
+  const sep = 'separator' as const;
+  const top: MenuItem[] = !a.supported ? []
+    : !a.signedIn ? [
+      { label: a.signingIn ? t('promo.signInAgain') : t('cloud.signIn.button'), icon: LogIn, onSelect: a.on.signIn },
+      { label: t('ctx.createAccount'), icon: UserPlus, onSelect: a.on.createAccount },
+    ]
+    : [
+      ...(a.plan.upgrade ? [{ label: t('nav.account.upgrade'), icon: CircleArrowUp, onSelect: a.on.upgrade }] : []),
+      ...(a.plan.inviteTeam ? [{ label: t('nav.account.invite'), icon: UserPlus, onSelect: a.on.invite }] : []),
+    ];
+  const account: MenuItem[] = a.supported && a.signedIn ? [
+    { label: a.who?.label ?? t('settings.page.account'), ...(a.who?.leading ? { leading: a.who.leading } : { icon: User }), onSelect: a.on.account },
+    { label: t('cloud.paywall.billing'), icon: CreditCard, onSelect: a.on.billing },
+  ] : [];
+  return tidy([
+    ...top,
+    ...(top.length ? [sep] : []),
+    ...account,
+    ...(account.length ? [sep] : []),
+    { label: t('nav.account.mobile'), icon: Smartphone, onSelect: a.on.phone },
+    { label: t('nav.account.support'), icon: Headset, onSelect: () => {}, items: [
+      { label: t('nav.account.chat'), icon: MessageCircle, onSelect: a.on.chat },
+      { label: t('nav.account.email'), icon: Mail, onSelect: a.on.email },
+    ] },
+    { label: t('common.settings'), icon: Settings, shortcut: shortcut(','), onSelect: a.on.settings },
+    ...(a.supported && a.signedIn ? [sep, { label: t('nav.account.logOut'), icon: LogOut, onSelect: a.on.logOut }] : []),
+  ]);
 }

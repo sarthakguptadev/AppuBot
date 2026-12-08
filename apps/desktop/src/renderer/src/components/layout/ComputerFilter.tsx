@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useT } from '../../lib/i18n';
 import { cloudText } from '@appubot/chat-core';
-import { CreditCard, MonitorSmartphone, Pencil, Plus, Settings, Smartphone } from '../ui/icons';
+import { CreditCard, MonitorSmartphone, Pencil, Plus, Settings, Smartphone, Sun } from '../ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../ui';
 import { ui, useStore } from '../../lib/store';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { useCloud } from '../../features/cloud/cloudAccount';
+import { startCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { ComputerIcon, useComputers } from '../../features/cloud/ComputerMenu';
 import { RenameComputerDialog, RenameDialog } from '../../features/cloud/CloudTeams';
 import { addCloudComputer, addComputer, type ComputerEntry } from '../../features/cloud/computers';
-import { filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
+import { asleepNow, filterTo, outOfReach, pickFilter, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { computerMenuRows } from './computerMenu';
 import { RAISED, RAISED_ON, STRIP_BUTTON } from './Sidebar';
 
@@ -28,7 +28,7 @@ function AddComputerIcon() {
 /**
  * The computers button's menu: All computers (with two or more), each computer with its icon, its state where it can't
  * answer now (Asleep, Offline, On hold) and a check on the one the list shows, its own things behind the ⋯ at its end
- * (Rename, Plan, Devices, Settings: on screen first for the last two), then Add a computer (its dialog, where more are
+ * (Wake while asleep, Rename, Plan, Devices, Settings: on screen first for the last two), then Add a computer (its dialog, where more are
  * sold) or Add a cloud computer (Billing's plan cards, without a plan of their own).
  */
 export function computerFilterItems({ computers, filter, view, addRefusedAt, canAdd, canAddMore, onRename, t }: {
@@ -57,6 +57,8 @@ export function computerFilterItems({ computers, filter, view, addRefusedAt, can
       onSelect: () => (many ? pickFilter(c) : undefined),
       moreLabel: t('sidebar.actions', { name: c.name }),
       more: [
+        // an asleep cloud computer wakes from here, without going on screen (Rename, Plan and Settings don't need it awake)
+        ...(asleepNow(c, view) ? [{ label: t('cloud.panel.wake'), icon: Sun, onSelect: () => void startCloud(c.team) }] : []),
         ...(rows.rename || rows.renameComputer ? [{ label: t('common.rename'), icon: Pencil, onSelect: () => onRename(c) }] : []),
         ...(rows.plan ? [{ label: t('cloud.teams.fact.plan'), icon: CreditCard, hint: rows.plan.name ? <span className="text-note text-muted">{rows.plan.name}</span> : undefined, onSelect: () => ui.openBilling(rows.plan!.target) }] : []),
         { label: t('settings.page.devices'), icon: Smartphone, onSelect: screen(() => ui.openSettings('devices')) },
