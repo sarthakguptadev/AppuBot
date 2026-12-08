@@ -12,6 +12,26 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1208.1',
+    headline: 'Every computer\'s bots look and act the same with all listed',
+    features: [
+      {
+        id: 'all-same-as-picked',
+        icon: 'computer',
+        title: 'All shows bots as their computer does',
+        summary: 'With all computers listed, cloud bots look and act as they do with their computer open, even after it sleeps.',
+        description: 'With all your computers listed, a cloud computer\'s bots now look and act as they do with that computer picked: their picture shows what they are doing, their threads open under them, right-click, pin and drag work, and new replies are marked. A cloud computer that is asleep isn\'t greyed out any more: its bots show as they were last. When it wakes for a message from Telegram, a routine or your phone, the list follows it within seconds.',
+      },
+      {
+        id: 'sleep-sooner',
+        icon: 'cloud',
+        title: 'Cloud computers sleep sooner',
+        summary: 'A cloud computer you switched away from no longer stays awake for up to half an hour while you use AppuBot.',
+        description: 'A cloud computer you switched away from no longer stays awake for up to half an hour while AppuBot is in front. It goes back to sleeping as usual a minute after you leave it.',
+      },
+    ],
+  },
+  {
     version: '2026.1207.2',
     headline: 'Drag bots into your order, and see every computer\'s bots work live',
     features: [
