@@ -15,11 +15,13 @@ export interface Embedder {
 }
 
 const IDLE_MS = 3 * 60_000;
+/** one request's bound: a wedged worker is terminated and the next request starts a fresh one, not a wedged index */
+const REQUEST_TIMEOUT_MS = 120_000;
 
 export class WorkerEmbedder implements Embedder {
   private worker: Worker | null = null;
   private seq = 0;
-  private pending = new Map<number, { resolve: (v: Float32Array[]) => void; reject: (e: Error) => void }>();
+  private pending = new Map<number, { resolve: (v: Float32Array[]) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
   private idle: NodeJS.Timeout | undefined;
   private log: Logger;
 
@@ -35,7 +37,15 @@ export class WorkerEmbedder implements Embedder {
     clearTimeout(this.idle);
     const id = ++this.seq;
     return new Promise<Float32Array[]>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!this.pending.delete(id)) return;
+        this.log.warn('memory: search worker timed out; restarting it');
+        reject(new Error('the memory search timed out'));
+        void w.terminate();
+        this.drop(w, new Error('the memory search worker timed out'));
+      }, REQUEST_TIMEOUT_MS);
+      timer.unref?.();
+      this.pending.set(id, { resolve, reject, timer });
       w.postMessage({ id, texts, kind } satisfies EmbedRequest);
     });
   }
@@ -56,6 +66,7 @@ export class WorkerEmbedder implements Embedder {
       const p = this.pending.get(m.id);
       if (!p) return;
       this.pending.delete(m.id);
+      clearTimeout(p.timer);
       if ('error' in m) p.reject(new Error(m.error)); else p.resolve(m.vectors);
       if (!this.pending.size) this.armIdle();
     });
@@ -73,7 +84,7 @@ export class WorkerEmbedder implements Embedder {
   }
 
   private failAll(e: Error): void {
-    for (const p of this.pending.values()) p.reject(e);
+    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(e); }
     this.pending.clear();
   }
 

@@ -205,3 +205,23 @@ describe('choiceLane', () => {
     await expect(pb).rejects.toThrow('no');
   });
 });
+
+describe('ChoiceSync.reset', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('drops every standing pick, and a queued send still settles into nothing', async () => {
+    const w = world();
+    const done = w.set('effortId', 'low');
+    expect(w.shown().effortId).toBe('low');
+    w.sync.reset();
+    expect(w.shown().effortId).toBe('high');
+    expect(w.sync.standing('thread:t1')).toEqual({});
+    await flush();
+    w.answer(0);
+    expect(await done).toEqual({ ok: true, result: expect.objectContaining({ effortId: 'low' }) });
+    // settled into nothing: no pick stands again over the store the answer landed in
+    expect(w.sync.standing('thread:t1')).toEqual({});
+    expect(w.shown().effortId).toBe('low');
+  });
+});

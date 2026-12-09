@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { withModelOption, type Bot, type ProviderOptionSelection, type Settings, type Thread } from '@appubot/protocol';
 import { ChoiceSync, type ChoiceChange } from '@appubot/chat-core';
 import { toastCallError } from './actions';
-import { rpc } from './gateway';
+import { activeComputer, onActiveComputer, rpcTarget } from './gateway';
 import { byId, getState, setState, upsertBy } from './store';
 import { t } from './i18n';
 
@@ -44,11 +44,13 @@ const threadAnswer = (t: Thread) => ({ [threadKey(t.id)]: t });
  */
 export function setThreadModel(thread: Thread, modelId: string, modelOptions?: readonly ProviderOptionSelection[]): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
+  const { gw } = rpcTarget();
   return pick({
     lane: key, slot: 'model', show: { [key]: { modelId, ...(modelOptions ? { modelOptions: [...modelOptions] } : {}) } },
     send: async () => {
-      let answer = await rpc('threads.setModel', { id: thread.id, modelId });
-      for (const option of modelOptions ?? []) answer = await rpc('threads.setOption', { id: thread.id, optionId: option.id, value: option.value }).catch(() => answer);
+      let answer = await gw.call('threads.setModel', { id: thread.id, modelId });
+      // an option the computer refuses fails the pick (the picker falls back with an error): never shown as applied
+      for (const option of modelOptions ?? []) answer = await gw.call('threads.setOption', { id: thread.id, optionId: option.id, value: option.value });
       return answer;
     },
     answered: threadAnswer,
@@ -58,34 +60,38 @@ export function setThreadModel(thread: Thread, modelId: string, modelOptions?: r
 /** The effort also becomes the bot's own (core's `threads.setEffort` does both). */
 export function setThreadEffort(thread: Thread, effortId: string): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
+  const { gw } = rpcTarget();
   return pick({
     lane: key, slot: 'effort', show: { [key]: { effortId }, [botKey(thread.botId)]: { effort: effortId } },
-    send: () => rpc('threads.setEffort', { id: thread.id, effortId }), answered: threadAnswer,
+    send: () => gw.call('threads.setEffort', { id: thread.id, effortId }), answered: threadAnswer,
   }, t('app.error.effort'));
 }
 
 /** Fast mode also becomes the bot's own (core's `threads.setFast`). */
 export function setThreadFast(thread: Thread, fast: boolean): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
+  const { gw } = rpcTarget();
   return pick({
     lane: key, slot: 'fast', show: { [key]: { fast }, [botKey(thread.botId)]: { fast } },
-    send: () => rpc('threads.setFast', { id: thread.id, fast }), answered: threadAnswer,
+    send: () => gw.call('threads.setFast', { id: thread.id, fast }), answered: threadAnswer,
   }, t('app.error.fastMode'));
 }
 
 /** One of the model's other options (Thinking, …); it also becomes the bot's own (core's `threads.setOption`). */
 export function setThreadOption(thread: Thread, optionId: string, value: string | boolean): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
+  const { gw } = rpcTarget();
   const modelOptions = withModelOption(thread.modelOptions, optionId, value);
   return pick({
     lane: key, slot: `option:${optionId}`, show: { [key]: { modelOptions }, [botKey(thread.botId)]: { modelOptions } },
-    send: () => rpc('threads.setOption', { id: thread.id, optionId, value }), answered: threadAnswer,
+    send: () => gw.call('threads.setOption', { id: thread.id, optionId, value }), answered: threadAnswer,
   }, t('app.error.saveSettings'));
 }
 
 export function setThreadMode(thread: Thread, modeId: string): Promise<Thread | undefined> {
   const key = threadKey(thread.id);
-  return pick({ lane: key, slot: 'mode', show: { [key]: { modeId } }, send: () => rpc('threads.setMode', { id: thread.id, modeId }), answered: threadAnswer }, t('app.error.mode'));
+  const { gw } = rpcTarget();
+  return pick({ lane: key, slot: 'mode', show: { [key]: { modeId } }, send: () => gw.call('threads.setMode', { id: thread.id, modeId }), answered: threadAnswer }, t('app.error.mode'));
 }
 
 /**
@@ -101,16 +107,18 @@ export async function switchThreadAgent(thread: Thread, bot: Bot, providerId: st
     ...(kept.modelOptions === undefined ? {} : { modelOptions: [...kept.modelOptions] }),
   };
   const { effort: effortId, ...rest } = own;
+  const { gw, computer } = rpcTarget();
   const updated = await pick({
     lane: key, slot: 'agent',
     show: {
       [key]: { providerId, modelId, models: [], efforts: [], ...(effortId === undefined ? {} : { effortId }), ...rest },
       [botKey(bot.id)]: { providerId, ...(modelId ? { modelId } : {}), ...own },
     },
-    send: () => rpc('bots.update', { id: bot.id, patch: { providerId, ...(modelId ? { modelId } : {}), ...own } }),
+    send: () => gw.call('bots.update', { id: bot.id, patch: { providerId, ...(modelId ? { modelId } : {}), ...own } }),
     answered: (b) => ({ [botKey(b.id)]: b }),
   }, t('app.error.switchAgent', { name: agentName }));
-  if (updated) setState((st) => ({ bots: upsertBy(st.bots, updated, byId) }));
+  // settled on the computer it was picked on only: after a switch the answer belongs to the other computer's roster
+  if (updated && activeComputer() === computer) setState((st) => ({ bots: upsertBy(st.bots, updated, byId) }));
 }
 
 /* ---------- settings ---------- */
@@ -137,6 +145,17 @@ choices.subscribe(() => {
   if (shownFields.size || Object.keys(choices.standing(SETTINGS)).length) showSettings(getState().settings);
 });
 
+/**
+ * Switching computers: the other computer's picks and remembered settings stop standing here (its own settings
+ * arrive with its snapshot). Sends already queued still land on the computer they were picked on — their target
+ * was captured when they were made — but settle into nothing on this screen.
+ */
+onActiveComputer(() => {
+  serverSettings = null;
+  shownFields = new Set();
+  choices.reset();
+});
+
 /** The computer's settings arrived: they become the store's, under any picks still standing. */
 export function settingsFromServer(s: Settings): void {
   serverSettings = s;
@@ -149,11 +168,14 @@ export function settingsFromServer(s: Settings): void {
  * gateway) must be sent whole.
  */
 export async function updateSettings(patch: Partial<Settings>): Promise<Settings | undefined> {
+  const { gw, computer } = rpcTarget();
   const out = await choices.change({
     lane: SETTINGS, slot: Object.keys(patch).sort().join(','), show: { [SETTINGS]: patch as Record<string, unknown> },
-    send: () => rpc('settings.update', patch), answered: (s) => ({ [SETTINGS]: s }),
+    send: () => gw.call('settings.update', patch), answered: (s) => ({ [SETTINGS]: s }),
   });
   if (out.ok && 'result' in out) {
+    // settled after a switch: the answer is the other computer's settings, never shown as this one's
+    if (activeComputer() !== computer) return getState().settings ?? undefined;
     settingsFromServer(out.result);
     return out.result;
   }

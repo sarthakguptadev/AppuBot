@@ -39,6 +39,12 @@ const PAGE = 100;
  * fits a frame (100 at a time dropped 4-6 frames on the way up a 600-message chat; bench/scroll.mjs).
  */
 const GROW = 30;
+/**
+ * The most rows ever mounted at once: scrolling back down past this drops the top rows (they are far above the
+ * viewport then; the scroll anchor keeps the reading place), so a long scroll up a huge chat doesn't leave
+ * thousands of rows — markdown trees and all — mounted for the rest of the sitting.
+ */
+const MAX_DRAWN = 300;
 /** start loading older messages this far before the top comes into view */
 const PRELOAD_PX = 800;
 const EMPTY: string[] = [];
@@ -142,6 +148,9 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const loading = waiting && !loaded && !ids.length;
   const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
   const [limit, setLimit] = useState(WINDOW);
+  /** rows dropped from the top of an oversized window (see `MAX_DRAWN`); find/jump bring them back */
+  const [dropTop, setDropTop] = useState(0);
+  const dropGuard = useRef(0);
   const [paging, setPaging] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [edges, setEdges] = useState({ top: false, bottom: false });
@@ -177,13 +186,33 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const known = useRef<Set<string> | null>(null);
   if (!known.current && loaded) known.current = new Set(ids);
 
-  const start = Math.max(0, ids.length - limit);
+  const start = Math.min(ids.length, Math.max(0, ids.length - limit) + dropTop);
+  useEffect(() => { setDropTop(0); }, [threadId]);
   // a memory line an older computer still adds (memory works quietly now) never shows
   const visible = useMemo(() => {
     const byId = getState().convo[threadId]?.byId ?? {};
     return ids.slice(start).filter((id) => { const m = byId[id]; return !m || !isMemoryNotice(m); });
   }, [threadId, ids, start]);
   const mayHaveOlder = start > 0 || hasMore;
+  /**
+   * Drops the top rows of an oversized window once they've scrolled well above the viewport: the first kept row
+   * becomes the scroll anchor (the layout effect below puts the scroll back by however far the drop moved it), so
+   * reading down a long-grown window sheds rows behind without the place jumping.
+   */
+  const maybeDropTop = useCallback(() => {
+    const el = scroller.current;
+    if (!el || ids.length - start <= MAX_DRAWN) return;
+    if (el.scrollTop < el.clientHeight * 2) return;
+    const now = performance.now();
+    if (now - dropGuard.current < 300) return;
+    const firstKept = ids[Math.min(start + GROW, ids.length - 1)];
+    if (!firstKept) return;
+    const pos = rowPos(firstKept);
+    if (pos === null) return;
+    anchor.current = { firstId: firstKept, pos };
+    dropGuard.current = now;
+    setDropTop((d) => d + GROW);
+  }, [ids, start]);
   // a message's time never changes, so the labels only follow the rows on screen
   const separators = useMemo(() => {
     const byId = getState().convo[threadId]?.byId ?? {};
@@ -352,6 +381,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       if (pos !== null) el.scrollTop += pos - anchor.current.pos;
       anchor.current = null;
     }
+    maybeDropTop();
   });
 
   // growth (deltas, new rows, images) keeps the end in view while following
@@ -380,6 +410,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     // a detached reader who scrolls back down to the very end follows again; layout never detaches
     if (!follow.current && !gesture.current && nearEnd(el)) resume(false);
     if (el.scrollTop <= PRELOAD_PX) nearTop();
+    maybeDropTop();
   };
 
   const onJump = () => {
@@ -485,7 +516,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     const onFind = (e: Event) => {
       const d = (e as CustomEvent<FindRequest>).detail;
       if (d.threadId !== threadId) return;
-      if (d.all) setLimit((l) => Math.max(l, getState().convo[threadId]?.ids.length ?? l));
+      if (d.all) { setDropTop(0); setLimit((l) => Math.max(l, getState().convo[threadId]?.ids.length ?? l)); }
       if (d.detach) detach();
     };
     window.addEventListener(FIND_EVENT, onFind);
@@ -504,6 +535,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       if (at < 0) return;
       detach();
       jumpTo.current = d.messageId;
+      setDropTop(0);
       setLimit((l) => Math.max(l, all.length - at + 2));
       setJumpAsked((n) => n + 1);
     };

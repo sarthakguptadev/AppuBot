@@ -8,7 +8,7 @@
  * immutable chunk (threads/<id>.archive/<n>.json, listed in `archive` with its time range), read back lazily and
  * only for the pages that need it (`page`). Files from older versions simply have no archive yet.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
@@ -51,15 +51,34 @@ function guardOf(path: string): { dir: string; check: () => boolean } | undefine
   return writeGuards.find((g) => path.startsWith(`${g.dir}/`));
 }
 
-/** `mode` applies to the new file (0o600 keeps secrets readable by the user only). */
+/**
+ * `mode` applies to the new file (0o600 keeps secrets readable by the user only). The temp file is fsynced before
+ * the rename and the directory after it (POSIX, best effort): tmp+rename alone survives a process crash, this also
+ * survives the machine losing power without a torn, empty file.
+ */
 export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number): void {
   const guard = guardOf(path);
   if (guard) {
     if (!guard.check()) throw new Error(`${guard.dir} is not available for writing`);
   } else mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.${++tmpCounter}.tmp`;
-  writeFileSync(tmp, data, mode === undefined ? undefined : { mode });
+  const fd = openSync(tmp, 'w', mode);
+  try {
+    writeFileSync(fd, data);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
   renameRetrying(tmp, path);
+  if (process.platform !== 'win32') {
+    let dfd: number | undefined;
+    try {
+      dfd = openSync(dirname(path), 'r');
+      fsyncSync(dfd);
+    } catch { /* a filesystem that won't fsync a directory: the rename already landed */ } finally {
+      if (dfd !== undefined) closeSync(dfd);
+    }
+  }
 }
 
 export function readJson<T>(path: string): T | undefined {
@@ -245,6 +264,9 @@ export class ThreadStore {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   /** when each pending save is due (a sooner save request moves a streaming one forward) */
   private dueAt = new Map<string, number>();
+  /** threads whose last write failed (logged once per run; retried until it lands, like `JsonFile`) */
+  private writeFailing = new Set<string>();
+  private retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private dir: string;
   private debounceMs: number;
   private streamingDebounceMs: number;
@@ -264,6 +286,32 @@ export class ThreadStore {
       if (p.success) this.byId.set(p.data.id, withOfferedModes(p.data));
     }
     if (!hadIndex) this.rebuildIndex();
+    this.sweepOrphans();
+  }
+
+  /**
+   * Thread files (and archives) the index doesn't know — a deletion interrupted between removing them and
+   * persisting the index — are removed, so a deleted chat's messages don't linger on disk forever.
+   */
+  private sweepOrphans(): void {
+    let names: string[];
+    try { names = readdirSync(this.dir); } catch { return; }
+    for (const n of names) {
+      const id = n.endsWith('.json') ? n.slice(0, -5) : n.endsWith('.archive') ? n.slice(0, -8) : undefined;
+      if (!id || this.byId.has(id)) continue;
+      try {
+        rmSync(join(this.dir, n), { recursive: true, force: true });
+        this.log.info(`store: removed orphaned thread file ${n} (not in the index)`);
+      } catch { /* in use */ }
+    }
+  }
+
+  /** a file that couldn't be read is set aside (never overwritten by the next save), its place logged */
+  private quarantine(path: string): void {
+    try {
+      renameSync(path, `${path}.corrupt-${Date.now()}`);
+      this.log.error(`store: ${path} could not be read; set aside as ${path}.corrupt-* (kept for recovery)`);
+    } catch { /* gone or locked: nothing to preserve */ }
   }
 
   private rebuildIndex(): void {
@@ -336,6 +384,7 @@ export class ThreadStore {
       return kept;
     } catch (e) {
       this.log.warn(`store: could not read thread ${id}`, String(e));
+      this.quarantine(join(this.dir, `${id}.json`));
       return [];
     }
   }
@@ -360,7 +409,11 @@ export class ThreadStore {
 
   private readChunk(id: string, n: number): Message[] {
     try { return withoutMemoryLines(parseMessages(readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`))?.messages)); }
-    catch (e) { this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e)); return []; }
+    catch (e) {
+      this.log.warn(`store: could not read archive ${n} of thread ${id}`, String(e));
+      this.quarantine(join(this.archiveDir(id), `${n}.json`));
+      return [];
+    }
   }
 
   /**
@@ -440,7 +493,16 @@ export class ThreadStore {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
       writeFileAtomic(join(this.dir, `${id}.json`), json);
-    } catch (e) { this.log.error(`store: write thread ${id} failed`, String(e)); }
+      if (this.writeFailing.delete(id)) this.log.info(`store: thread ${id} written again`);
+    } catch (e) {
+      if (!this.writeFailing.has(id)) this.log.error(`store: write thread ${id} failed; trying again every ${WRITE_RETRY_MS / 1000} s`, String(e));
+      this.writeFailing.add(id);
+      if (!this.retryTimers.has(id)) {
+        const timer = setTimeout(() => { this.retryTimers.delete(id); this.writeThread(id); }, WRITE_RETRY_MS);
+        timer.unref?.();
+        this.retryTimers.set(id, timer);
+      }
+    }
   }
 
   /**
@@ -471,13 +533,19 @@ export class ThreadStore {
     if (t) clearTimeout(t);
     this.timers.delete(id);
     this.dueAt.delete(id);
+    const retry = this.retryTimers.get(id);
+    if (retry) clearTimeout(retry);
+    this.retryTimers.delete(id);
+    this.writeFailing.delete(id);
+    // the files go first (a crash before the index lands leaves at most a phantom index entry, swept at
+    // startup if it ever strands files — never the deleted messages themselves left behind)
+    rmSync(join(this.dir, `${id}.json`), { force: true });
+    rmSync(this.archiveDir(id), { recursive: true, force: true });
     this.byId.delete(id);
     this.messages.delete(id);
     this.refs.delete(id);
     for (const key of [...this.chunks.keys()]) if (key.startsWith(`${id}#`)) this.chunks.delete(key);
     this.persistIndex();
-    rmSync(join(this.dir, `${id}.json`), { force: true });
-    rmSync(this.archiveDir(id), { recursive: true, force: true });
   }
 
   /** How much room a thread's messages take on disk (its file and archive), for Settings › Transfer's sizes. */
@@ -543,7 +611,8 @@ export class Store {
 
   /** `systemDir`: where the computer's own state goes (AppuBot Cloud: `CorePaths.systemDir`); default `dataDir` */
   constructor(public readonly dataDir: string, log: Logger = silentLogger, systemDir = dataDir) {
-    mkdirSync(dataDir, { recursive: true });
+    // the data folder holds tokens and sealed secrets: this user only (best effort — Windows ACLs own theirs)
+    try { mkdirSync(dataDir, { recursive: true, mode: 0o700 }); chmodSync(dataDir, 0o700); } catch { /* created by another owner */ }
     const f = (n: string) => join(dataDir, n);
     this.settings = new JsonFile<Settings>(f('settings.json'), () => SettingsSchema.parse({}), 150, log, (raw) => {
       // a speech model or voice this version doesn't know (saved by a newer one) is the default, not a reset of everything
@@ -573,8 +642,9 @@ export class Store {
       const p = GroupSchema.safeParse(g);
       return p.success ? [{ ...p.data, working: [] }] : [];
     }));
-    this.providers = new JsonFile<ProviderSpec[]>(f('providers.json'), () => [], 150, log);
-    this.channels = new JsonFile<StoredChannel[]>(f('channels.json'), () => [], 150, log);
+    // owner-only: a custom agent's env may hold keys, a channel holds its bot's token
+    this.providers = new JsonFile<ProviderSpec[]>(f('providers.json'), () => [], 150, log, undefined, 0o600);
+    this.channels = new JsonFile<StoredChannel[]>(f('channels.json'), () => [], 150, log, undefined, 0o600);
     this.messengers = new JsonFile<StoredMessenger[]>(f('messengers.json'), () => [], 150, log, undefined, 0o600);
     this.apps = new JsonFile<StoredApps>(f('apps.json'), () => ({}), 150, log, undefined, 0o600);
     this.files = new JsonFile<FileRecord[]>(f('files.json'), () => [], 150, log);
@@ -582,7 +652,7 @@ export class Store {
   }
 
   flush(): void {
-    for (const j of [this.settings, this.bots, this.devices, this.routines, this.groups, this.providers, this.channels, this.apps, this.files]) (j as JsonFile<unknown>).flush();
+    for (const j of [this.settings, this.bots, this.devices, this.routines, this.groups, this.providers, this.channels, this.messengers, this.apps, this.files]) (j as JsonFile<unknown>).flush();
     this.threads.flush();
   }
 }

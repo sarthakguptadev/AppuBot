@@ -148,9 +148,10 @@ export function slugify(s: string): string {
 }
 
 let counter = 0;
+/** Ids double as unguessable handles (file/thread/vault urls), so the random part is the platform's, never `Math.random`. */
 export function newId(prefix = ''): string {
   const t = Date.now().toString(36);
-  const r = Math.random().toString(36).slice(2, 8);
+  const r = globalThis.crypto.getRandomValues(new Uint32Array(1))[0]!.toString(36).padStart(6, '0').slice(0, 6);
   counter = (counter + 1) % 1296;
   return `${prefix}${prefix ? '_' : ''}${t}${r}${counter.toString(36).padStart(2, '0')}`;
 }

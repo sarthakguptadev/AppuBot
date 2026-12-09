@@ -6,7 +6,7 @@
  * `<dataDir>/vault-keys/<botId>.env`, `KEY=value` lines). The first use of an item in a chat waits for the user's
  * "Allow". Items live in `<dataDir>/vault.json` (0600), secrets sealed with the OS keychain (`deps.secretBox`).
  */
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   ENV_NAME, VAULT_SECRETS, VaultContactSchema, cardBrand, computerUseSupported, newId,
@@ -15,6 +15,7 @@ import {
 import { VAULT_CONTACT_FIELDS, cleanFormValues, formEyebrow, formProblems, vaultAnswerText, vaultFormFields } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
+import { writeFileAtomic } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 
@@ -142,7 +143,12 @@ export class VaultService {
       throw e;
     }
     this.holdWrites = hold;
-    this.write(scope, this.read(scope));
+    try {
+      this.write(scope, this.read(scope));
+    } catch (e) {
+      this.items.set(scope, before);
+      throw e;
+    }
     return { items: out };
   }
 
@@ -326,11 +332,20 @@ export class VaultService {
     const cached = this.items.get(scope);
     if (cached) return cached;
     let items: StoredItem[];
+    const file = this.fileOf(scope);
     try {
-      const raw = JSON.parse(readFileSync(this.fileOf(scope), 'utf8')) as { items?: unknown };
+      const raw = JSON.parse(readFileSync(file, 'utf8')) as { items?: unknown };
       items = Array.isArray(raw.items) ? (raw.items as StoredItem[]) : [];
     } catch {
       items = [];
+      // a file that exists but can't be read is set aside, never silently overwritten by the next save:
+      // the secrets in it stay recoverable by hand instead of vanishing with the next write
+      if (existsSync(file)) {
+        try {
+          renameSync(file, `${file}.corrupt-${Date.now()}`);
+          this.ctx.log.error(`vault: ${file} could not be read; set aside as a .corrupt-* file (kept for recovery)`);
+        } catch { /* gone or locked */ }
+      }
     }
     this.items.set(scope, items);
     this.sealPlain(scope, items);
@@ -366,14 +381,18 @@ export class VaultService {
   }
 
   private write(scope: string, items: StoredItem[]): void {
-    this.items.set(scope, items);
-    // `saveMany` writes once, after its last item
-    if (this.holdWrites) return;
+    // `saveMany` writes once, after its last item (and restores the cache itself if that write fails)
+    if (this.holdWrites) {
+      this.items.set(scope, items);
+      return;
+    }
     try {
       this.writePrivate(this.fileOf(scope), JSON.stringify({ v: 1, items }, null, 2));
     } catch (e) {
       throw new RpcError('internal', t('main.vault.saveFailed', { error: errMsg(e) }));
     }
+    // the cache follows the disk, never the other way: a failed save must not show an item that isn't saved
+    this.items.set(scope, items);
   }
 
   private keysFile(botId: string): string { return join(this.ctx.paths.dataDir, 'vault-keys', `${botId}.env`); }
@@ -394,11 +413,9 @@ export class VaultService {
     }
   }
 
-  /** Written for this user only (0600), its folder too (0700). */
+  /** Written atomically for this user only (0600, fsynced), its folder too (0700): a crash mid-write can't tear it. */
   private writePrivate(file: string, text: string): void {
-    const dir = join(file, '..');
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    writeFileSync(file, text, { mode: 0o600 });
-    chmodSync(file, 0o600);
+    mkdirSync(join(file, '..'), { recursive: true, mode: 0o700 });
+    writeFileAtomic(file, text, 0o600);
   }
 }

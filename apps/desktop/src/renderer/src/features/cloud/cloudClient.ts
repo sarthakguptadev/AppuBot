@@ -99,19 +99,40 @@ const EMPTY_COMPUTER: Partial<AppState> = {
 
 /** blob: URLs of cloud files fetched so far (by path), and a counter components re-render on */
 const blobs = new Map<string, string | 'loading' | 'error'>();
+/** the newest this many stay (an evicted one's URL is revoked; showing it again fetches it afresh) */
+const BLOBS_MAX = 80;
+
+/** marks a blob as just used (it is the newest now) */
+function touchBlob(safe: string): void {
+  const v = blobs.get(safe);
+  if (v !== undefined) { blobs.delete(safe); blobs.set(safe, v); }
+}
+
+/** revokes the least-recently-used blob URLs past the cap, so a long cloud session doesn't hold every file it showed */
+function trimBlobs(): void {
+  while (blobs.size > BLOBS_MAX) {
+    const k = blobs.keys().next().value;
+    if (k === undefined) break;
+    const v = blobs.get(k);
+    blobs.delete(k);
+    if (v?.startsWith('blob:')) URL.revokeObjectURL(v);
+  }
+}
 export const useCloudFiles = create<{ rev: number }>()(() => ({ rev: 0 }));
 
 function cloudFileUrl(path: string, fetchImpl: typeof fetch, token: string): string {
   const safe = safeGatewayPath(path);
   if (!safe) return '';
   const have = blobs.get(safe);
-  if (have && have !== 'loading' && have !== 'error') return have;
+  if (have && have !== 'loading' && have !== 'error') return (touchBlob(safe), have);
   if (!have) {
     blobs.set(safe, 'loading');
+    trimBlobs();
     void fetchImpl(safe, { headers: { authorization: `Bearer ${token}` } })
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         blobs.set(safe, URL.createObjectURL(await r.blob()));
+        trimBlobs();
       })
       .catch((e: unknown) => { blobs.set(safe, 'error'); console.warn('[cloud] file', safe, errorMessage(e)); })
       .finally(() => useCloudFiles.setState((s) => ({ rev: s.rev + 1 })));

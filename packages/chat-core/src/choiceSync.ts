@@ -263,6 +263,16 @@ export class ChoiceSync {
     return this.queue.busy(lane);
   }
 
+  /**
+   * Drops every standing pick (the screen switched to another computer: its picks stop standing over this one's
+   * values). Requests already queued still run — their sends captured their own target — but settle into nothing.
+   */
+  reset(): void {
+    for (const m of this.pending.values()) for (const p of m.values()) if (p.timer !== undefined) this.timers.clear(p.timer);
+    this.pending.clear();
+    this.emit();
+  }
+
   /** Forget every standing pick (another computer): requests already sent still settle, changing nothing shown. */
   clear(): void {
     for (const m of this.pending.values()) for (const p of m.values()) if (p.timer !== undefined) this.timers.clear(p.timer);

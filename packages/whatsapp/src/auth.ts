@@ -32,7 +32,14 @@ export function readCreds(dir: string): AuthenticationCreds | undefined {
 async function readJson<T>(file: string): Promise<T | undefined> {
   try {
     return JSON.parse(await readFile(file, 'utf8'), BufferJSON.reviver) as T;
-  } catch {
+  } catch (e) {
+    // a torn file is set aside (kept for recovery), never silently replaced by a fresh sign-in over it
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      try {
+        await rename(file, `${file}.corrupt-${Date.now()}`);
+        console.warn(`whatsapp auth: ${file} could not be read; set aside as .corrupt-* (kept for recovery)`);
+      } catch { /* gone or locked */ }
+    }
     return undefined;
   }
 }

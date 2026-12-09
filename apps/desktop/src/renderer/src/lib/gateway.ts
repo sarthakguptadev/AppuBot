@@ -80,7 +80,18 @@ export function initGateway(): Promise<GatewayLike> {
     }
     return client;
   })();
+  // a failed start must not poison every later attempt: the next caller tries afresh
+  pending.catch(() => { pending = null; });
   return pending;
+}
+
+/**
+ * The gateway a call made now belongs to, captured with its computer: queued sends held by `ChoiceSync` execute on
+ * their lane's turn, which may be after the person switched computers — they must still land on the computer the
+ * pick was made on, never on whichever is on screen when their turn comes.
+ */
+export function rpcTarget(): { gw: GatewayLike; computer: ComputerId } {
+  return { gw: gateway(), computer: activeComputer() };
 }
 
 /** The gateway of the computer on screen (this Mac, or the cloud while the switcher is on Cloud). */

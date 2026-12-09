@@ -113,6 +113,9 @@ sign in on the other PC first. The headless server needs no account.
   which the app pins: someone between you and the server sees only sealed bytes, and can't stand in for the server.
 - The pairing code is good for 10 minutes and one device, and wrong codes are counted per address.
 - The device token is kept on your PC sealed with the OS keychain, and only the app's own window reads it.
+- On the server itself there is no keychain: its Vault secrets and device/connector tokens are sealed with a key
+  file in its data folder (`secretbox.key`, readable only by the server's user, beside the folder it seals) — back
+  that folder up whole, key included, and keep the key file private.
 - The first device paired from a link the server prints is its **owner**: it can set the agents' keys, the Vault's
   secrets and the server's settings, since the server has no window of its own. Keep that link to yourself.
 - Prefer [Tailscale](https://tailscale.com) when you can: put the VPS and your PCs on one tailnet and leave

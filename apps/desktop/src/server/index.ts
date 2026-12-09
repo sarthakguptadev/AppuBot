@@ -25,6 +25,7 @@
  * agents' keys, Vault secrets and settings from that device. Keep the link to yourself, it is good for 10 minutes and
  * for one device.
  */
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -91,6 +92,39 @@ async function printPairing(core: Core): Promise<void> {
   }
 }
 
+/**
+ * The headless server's `secretBox`: a key file beside the data (0600, in the 0700 data folder), AES-256-GCM with a
+ * fresh IV per secret — so the Vault, connector/cloud/self-hosted tokens are sealed at rest here too, not kept as
+ * typed just because a server has no OS keychain. The `fb1:` prefix marks the format (a desktop's keychain-sealed
+ * values never wear it); secrets saved unsealed before this existed are sealed on first read by their services.
+ */
+export function fileSecretBox(dir: string): { encrypt(plain: string): string; decrypt(sealed: string): string } {
+  const keyFile = join(dir, 'secretbox.key');
+  let key: Buffer;
+  if (existsSync(keyFile)) {
+    key = Buffer.from(readFileSync(keyFile, 'utf8').trim(), 'hex');
+    if (key.length !== 32) throw new Error(`the secret box key in ${keyFile} is not 32 bytes: refusing to start rather than lose what's sealed with it`);
+  } else {
+    key = randomBytes(32);
+    writeFileSync(keyFile, key.toString('hex') + '\n', { mode: 0o600 });
+  }
+  return {
+    encrypt: (plain) => {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv('aes-256-gcm', key, iv);
+      const ct = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
+      return `fb1:${iv.toString('base64url')}:${ct.toString('base64url')}:${cipher.getAuthTag().toString('base64url')}`;
+    },
+    decrypt: (sealed) => {
+      const parts = sealed.split(':');
+      if (parts.length !== 4 || parts[0] !== 'fb1') throw new Error('not a value this server sealed');
+      const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(parts[1]!, 'base64url'));
+      decipher.setAuthTag(Buffer.from(parts[3]!, 'base64url'));
+      return Buffer.concat([decipher.update(Buffer.from(parts[2]!, 'base64url')), decipher.final()]).toString('utf8');
+    },
+  };
+}
+
 async function main(): Promise<void> {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const p = paths();
@@ -114,6 +148,7 @@ async function main(): Promise<void> {
     hostName: process.env.APPUBOT_NAME?.trim() || hostname(),
     log,
     selfHosted: true,
+    secretBox: fileSecretBox(dataDir),
     ...(publicHosts.length ? { publicHosts } : {}),
     // pairing doesn't need an AppuBot account here: the link printed below is the only way in
     accountRequired: false,

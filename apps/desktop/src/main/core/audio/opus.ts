@@ -41,10 +41,14 @@ export function encodeOggOpus(pcm16: Int16Array, sampleRate: number, o: { bitrat
   }
 }
 
+/** the longest voice note anything decodes here (mirrors the voice service's own `VOICE_MAX_SECONDS`): past it, decoding stops instead of growing without bound */
+const DECODE_MAX_SECONDS = 180;
+
 /** An OGG/Opus file (a Telegram voice note) as mono 16-bit PCM at 48 kHz, pre-skip dropped and trimmed to its real end. */
 export function decodeOggOpus(bytes: Uint8Array): { pcm16: Int16Array; sampleRate: 48000 } {
   const s = demuxOggOpus(bytes);
   if (s.channels < 1 || s.channels > 2) throw new Error(`Unsupported Opus stream (${s.channels} channels)`);
+  const maxSamples = DECODE_MAX_SECONDS * RATE * s.channels;
   const dec = new OpusScript(RATE, s.channels, OpusScript.Application.AUDIO, { wasm: true });
   const chunks: Int16Array[] = [];
   let total = 0;
@@ -53,6 +57,7 @@ export function decodeOggOpus(bytes: Uint8Array): { pcm16: Int16Array; sampleRat
       // an empty packet means a lost one: nothing to decode
       if (!p.length) continue;
       const out = dec.decode(Buffer.from(p.buffer, p.byteOffset, p.byteLength));
+      if (total + (out.length >> 1) > maxSamples) throw new Error(`Opus stream longer than ${DECODE_MAX_SECONDS} seconds`);
       const samples = new Int16Array(out.length >> 1);
       for (let i = 0; i < samples.length; i++) samples[i] = out.readInt16LE(i * 2);
       chunks.push(samples);

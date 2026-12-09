@@ -34,6 +34,8 @@ const INSTRUCTION_FILES = new Set(['CLAUDE.md', 'AGENTS.md']);
 /** a bundle entry (its uncompressed bytes) or a bundle past this is refused: a bot, not a disk image */
 const ENTRY_MAX = 2 * 1024 * 1024 * 1024;
 const BUNDLE_MAX = 8 * 1024 * 1024 * 1024;
+/** the most entries one bundle may carry (a workspace's files, not a filesystem) */
+const BUNDLE_ENTRIES_MAX = 200_000;
 /** a shared skill's folder past this (a skill, not a project) is left out of a transfer */
 const SHARED_SKILL_MAX = 50 * 1024 * 1024;
 /** where the person's own skills for every agent live, under their home, first of a name wins */
@@ -277,9 +279,15 @@ export class BotBundleService {
   async import(o: { fileId: string; name?: string; routines?: boolean; member?: string }): Promise<BotImportResult> {
     const rec = this.ctx.s.files.getRecord(o.fileId);
     if (!rec) throw new RpcError('not_found', t('main.botBundle.notHere'));
-    if (rec.size > BUNDLE_MAX) throw new RpcError('invalid_params', t('main.botBundle.tooLarge'));
+    // the record's claimed size is not trusted: the file on disk is measured, and the unpacked total (which a
+    // zip can inflate far past the compressed size) is capped before anything is written
+    let actual = 0;
+    try { actual = statSync(rec.storedPath).size; } catch { throw new RpcError('not_found', t('main.botBundle.notHere')); }
+    if (rec.size > BUNDLE_MAX || actual > BUNDLE_MAX) throw new RpcError('invalid_params', t('main.botBundle.tooLarge'));
     let zip: ZipReader;
     try { zip = new ZipReader(readFileSync(rec.storedPath)); } catch (e) { throw new RpcError('invalid_params', t('main.botBundle.notBundleWhy', { error: errMsg(e) })); }
+    const declared = zip.entries().reduce((sum, e) => sum + e.size, 0);
+    if (zip.entries().length > BUNDLE_ENTRIES_MAX || declared > BUNDLE_MAX) throw new RpcError('invalid_params', t('main.botBundle.tooLarge'));
     const json = <T>(entry: string): T | undefined => { const b = zip.read(entry); return b ? (JSON.parse(b.toString('utf8')) as T) : undefined; };
     const manifest = BotBundleManifestSchema.safeParse(json('manifest.json'));
     const fields = json<BundleBot>('bot.json');
@@ -304,6 +312,7 @@ export class BotBundleService {
     const counts = { threads: 0, messages: 0, routines: 0, skills: 0, files: 0 };
     try {
       // its folder, under its new home only (a bundle names nothing outside it)
+      let written = 0;
       for (const e of zip.entries()) {
         if (!e.name.startsWith('workspace/') || e.name.endsWith('/')) continue;
         const rel = safeRelative(e.name.slice('workspace/'.length));
@@ -311,6 +320,8 @@ export class BotBundleService {
         if (rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel)) continue;
         const data = zip.read(e.name);
         if (!data) continue;
+        written += data.length;
+        if (written > BUNDLE_MAX) throw new RpcError('invalid_params', t('main.botBundle.tooLarge'));
         const dest = join(bot.workspace, ...rel.split('/'));
         mkdirSync(dirname(dest), { recursive: true });
         writeFileSync(dest, data);
@@ -472,7 +483,11 @@ export class ZipReader {
     const nameLen = this.buf.readUInt16LE(h + 26), extraLen = this.buf.readUInt16LE(h + 28);
     const start = h + 30 + nameLen + extraLen;
     const raw = this.buf.subarray(start, start + e.csize);
-    if (e.method === 0) return Buffer.from(raw);
+    // a stored entry's bytes are its bytes: a declared size that disagrees is a damaged (or crafted) bundle
+    if (e.method === 0) {
+      if (raw.length !== e.size) throw new Error(`a damaged zip entry: ${name}`);
+      return Buffer.from(raw);
+    }
     if (e.method === 8) {
       const out = inflateRawSync(raw, { maxOutputLength: ENTRY_MAX });
       if (out.length !== e.size) throw new Error(`a damaged zip entry: ${name}`);

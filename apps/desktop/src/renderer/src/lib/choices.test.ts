@@ -6,10 +6,19 @@ vi.mock('./platform', () => ({ MACHINE: 'Mac' }));
 
 /** Requests the test answers by hand, in its own time. */
 const sent: { method: string; params: Record<string, unknown>; resolve: (v: unknown) => void; reject: (e: unknown) => void }[] = [];
-vi.mock('./gateway', async (orig) => ({
-  ...(await orig<typeof import('./gateway')>()),
-  rpc: (method: string, params: Record<string, unknown>) => new Promise((resolve, reject) => sent.push({ method, params, resolve, reject })),
-}));
+vi.mock('./gateway', async (orig) => {
+  const gw = {
+    call: (method: string, params: Record<string, unknown>) => new Promise((resolve, reject) => sent.push({ method, params, resolve, reject })),
+  };
+  return {
+    ...(await orig<typeof import('./gateway')>()),
+    rpc: gw.call,
+    // the pick's captured target: this one fake computer, always on screen
+    rpcTarget: () => ({ gw, computer: 'local' as const }),
+    activeComputer: () => 'local' as const,
+    onActiveComputer: () => () => {},
+  };
+});
 const flush = () => new Promise<void>((r) => setImmediate(r));
 
 const base = { theme: 'system', defaultEffort: 'high', defaultModelId: '', launchAtLogin: true } as unknown as Settings;

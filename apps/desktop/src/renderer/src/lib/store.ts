@@ -463,7 +463,7 @@ export function mergeConversation(threadId: string, messages: Message[], page?: 
       // copy's place and row
       if (m.clientId && m.clientId !== m.id && isLocalCopy(m.clientId) && nextById[m.clientId]) {
         delete nextById[m.clientId];
-        rowAliases.set(m.id, rowKeyOf(m.clientId));
+        setRowAlias(m.id, rowKeyOf(m.clientId));
       }
       const live = nextById[m.id];
       if (!live || live.updatedAt <= m.updatedAt) nextById[m.id] = m;
@@ -490,11 +490,18 @@ const isLocalCopy = (id: string): boolean => id.startsWith('local:');
  * so the row neither remounts nor animates in a second time.
  */
 const rowAliases = new Map<string, string>();
+/** the oldest aliases go once there are this many: a settled send's alias is only needed while its row is on screen */
+const ROW_ALIASES_MAX = 1000;
+const setRowAlias = (real: string, target: string): void => {
+  rowAliases.delete(real);
+  rowAliases.set(real, target);
+  while (rowAliases.size > ROW_ALIASES_MAX) rowAliases.delete(rowAliases.keys().next().value!);
+};
 export const rowKeyOf = (id: string): string => rowAliases.get(id) ?? id;
 
 /** Swap a local copy for the computer's message (`real`; none: just take the copy out). */
 export function replaceLocal(threadId: string, localId: string, real?: Message): void {
-  if (real && real.id !== localId) rowAliases.set(real.id, rowKeyOf(localId));
+  if (real && real.id !== localId) setRowAlias(real.id, rowKeyOf(localId));
   setState((s) => {
     const cur = s.convo[threadId];
     if (!cur || (!cur.byId[localId] && !real)) return {};
@@ -515,7 +522,7 @@ const withList = (c: Conversation, list: Message[]): Conversation => {
   return { ...c, ids: sortIds(byIdMap), byId: byIdMap };
 };
 const noteAliases = (aliases: [string, string][]): void => {
-  for (const [real, copy] of aliases) if (real !== copy) rowAliases.set(real, rowKeyOf(copy));
+  for (const [real, copy] of aliases) if (real !== copy) setRowAlias(real, rowKeyOf(copy));
 };
 
 /**
@@ -551,7 +558,7 @@ export function arriveMessage(threadId: string, m: Message): void {
 
 /** `chat.send` answered: its message replaces the local copy, the working row becomes the reply's (`agentMessageId`). */
 export function settleSent(threadId: string, localId: string, real: Message, agentMessageId?: string): void {
-  if (real.id !== localId) rowAliases.set(real.id, rowKeyOf(localId));
+  if (real.id !== localId) setRowAlias(real.id, rowKeyOf(localId));
   setState((s) => {
     const cur = s.convo[threadId];
     if (!cur) return {};

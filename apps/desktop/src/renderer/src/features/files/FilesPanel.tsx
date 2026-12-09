@@ -70,6 +70,9 @@ function PageTile({ f }: { f: FileAttachment }) {
   const { src } = usePageSrc(f, dark);
   const box = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
+  // the frame mounts only once the tile is near the viewport (an open section's every tile at once was a wall of
+  // live documents); once mounted it stays, so scrolling back doesn't reload it
+  const [near, setNear] = useState(false);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -77,13 +80,15 @@ function PageTile({ f }: { f: FileAttachment }) {
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) setNear(true); }, { rootMargin: '300px' });
+    io.observe(el);
+    return () => { ro.disconnect(); io.disconnect(); };
   }, []);
   const title = fileTitle(f);
   return (
     <button type="button" onClick={() => openInApp(f)} className={TILE} aria-label={t('files.open', { name: title })}>
       <span ref={box} className={WIDE_BOX}>
-        {typeof src === 'string' && src !== 'error' && width > 0 ? (
+        {typeof src === 'string' && src !== 'error' && width > 0 && near ? (
           <iframe
             // a picture of the page, not the page: it takes no pointer or keyboard, and its document stops itself
             src={`${src}&still=1`}
