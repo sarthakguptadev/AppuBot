@@ -32,14 +32,15 @@ extraResources:
   # `electron-vite build`: scripts/notices.mjs)
   - from: node_modules/.cache/appubot-notices/THIRD_PARTY_NOTICES.txt
     to: THIRD_PARTY_NOTICES.txt
-# Updates: the source repo stays private, so builds go to the GitHub Releases of a public repo of their own
-# (that repo's own .github/workflows/release.yml checks this repo out, builds each OS and architecture with
-# `--publish never`, merges the update files and publishes the release). Every build gets this as app-update.yml,
-# which electron-updater reads (electron/appUpdater.ts; no token needed, the repo is public).
+# Updates: builds from this fork track this fork's GitHub Releases (wave3k/AppuBot), never the official
+# sarthakguptadev/AppuBot ones: a fork build updating itself from upstream's releases would silently replace
+# the fork's own code with upstream's. Every build gets this as app-update.yml, which electron-updater reads
+# (electron/appUpdater.ts; no token needed, the repo is public). Fork releases are cut by this repo's own
+# .github/workflows/release.yml.
 publish:
   provider: github
-  owner: sarthakguptadev
-  repo: appubot
+  owner: wave3k
+  repo: AppuBot
 asarUnpack:
   - "**/node_modules/@trycua/**"
   - "**/node_modules/@ubjs/**"

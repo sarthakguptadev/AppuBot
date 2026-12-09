@@ -23,7 +23,11 @@ export interface VersionPolicy extends VersionRules {
   phone?: VersionRules;
 }
 
-export const VERSION_POLICY_URL = 'https://raw.githubusercontent.com/sarthakguptadev/appubot/main/version-policy.json';
+/**
+ * This fork's policy file: fork builds are stopped by this fork's rules only, never by upstream's releases
+ * raising their minimum past a fork build (which would end in the updater replacing it with upstream's build).
+ */
+export const VERSION_POLICY_URL = 'https://raw.githubusercontent.com/wave3k/AppuBot/main/version-policy.json';
 
 export const STOPPED_MESSAGE = 'This version of AppuBot has stopped working. Update to keep using it.';
 /** `STOPPED_MESSAGE` in the interface's language */
