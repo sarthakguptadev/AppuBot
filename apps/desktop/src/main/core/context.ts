@@ -25,6 +25,7 @@ import type { GoalsService } from './services/goals';
 import type { TasksService } from './services/tasks';
 import type { ChannelsService } from './services/channels';
 import type { MessengersService } from './services/messengers';
+import type { PhotonOrigins } from './services/photon';
 import type { ComposioService } from './services/composio';
 import type { ComposioConnect } from './services/composioConnect';
 import type { RemoteMcp } from './services/mcpRemote';
@@ -232,6 +233,8 @@ export interface CoreDeps {
   keychainItem?: (service: string) => boolean;
   /** override Composio's MCP and sign-in (tests) */
   composioConnect?: () => ComposioConnect;
+  /** where Photon (a bot's iMessage) answers; tests point it at a stand-in */
+  photon?: PhotonOrigins;
   /** override the client for apps on their own servers (tests) */
   remoteMcp?: () => RemoteMcp;
   /** Show a path in Finder: folders open, files are revealed (never launched). Falls back to openExternal(file://). */
@@ -419,7 +422,7 @@ export interface Services {
   /** side threads: chats a bot starts for parts of a task, and their reports (`services/tasks.ts`) */
   tasks: TasksService;
   channels: ChannelsService;
-  /** the bots' Slack and Discord accounts (`services/messengers.ts`); started and stopped with `channels` */
+  /** the bots' Slack, Discord, WhatsApp and iMessage accounts (`services/messengers.ts`); started and stopped with `channels` */
   messengers: MessengersService;
   composio: ComposioService;
   /** the connected apps of a login scope (a team member's own on a team's computer; `''` is `composio`) */

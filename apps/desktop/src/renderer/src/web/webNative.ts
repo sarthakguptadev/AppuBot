@@ -175,6 +175,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     onEndVoice: off,
     onNavigate: off,
     onAppsSignedIn: off,
+    onImessageSignedIn: off,
     endVoiceBar: noop,
   };
 }

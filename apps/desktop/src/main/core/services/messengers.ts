@@ -1,8 +1,8 @@
 /**
- * The bots' Slack, Discord and WhatsApp accounts (Telegram has its own, \`channels.ts\`). Each is one service's sign-in for
+ * The bots' Slack, Discord, WhatsApp and iMessage accounts (Telegram has its own, \`channels.ts\`). Each is one service's sign-in for
  * one bot, kept in messengers.json (owner-only: it holds tokens; WhatsApp's sign-in is its own owner-only folder), and
  * connects out to the service over a websocket (Slack's Socket Mode, Discord's gateway, WhatsApp's linked-device
- * connection), so it works on a computer with no public address, a laptop or a cloud computer.
+ * connection, Photon's event stream for iMessage), so it works on a computer with no public address, a laptop or a cloud computer.
  *
  * A service is a \`MessengerTransport\` (\`slackClient.ts\`, \`discordClient.ts\`, \`whatsappClient.ts\`): it signs in, keeps its socket up,
  * hands over what people write and the buttons they press, and sends what the bot says. Everything else is here and
@@ -22,6 +22,8 @@ import type { TurnCompleted } from './chat';
 import { DiscordClient } from './discordClient';
 import { SlackClient } from './slackClient';
 import { WhatsappClient, whatsappSignedIn } from './whatsappClient';
+import { ImessageClient, type ImessageOptions } from './imessageClient';
+import { ImessageSetup, isImessageReturn } from './imessageSetup';
 
 /** Where a turn answers: a conversation, a Slack thread in it, and the message it answers. */
 export interface Place { conv: string; thread?: string; replyTo?: string }
@@ -79,15 +81,15 @@ export interface MessengerTransport {
 }
 
 /** What a transport is made with besides tokens: where its own sign-in lives, how it's used, a sign-in to start. */
-export interface TransportOptions { dir: string; mode?: WhatsappMode; signIn?: { phone?: string } }
+export interface TransportOptions { dir: string; mode?: WhatsappMode; signIn?: { phone?: string }; imessage?: ImessageOptions }
 
 export type TransportFactory = (tokens: Record<string, string>, deps: TransportDeps, opts: TransportOptions) => MessengerTransport;
 
 /** each service's name, as the app shows it */
-export const MESSENGER_NAMES: Record<MessengerKind, string> = { slack: 'Slack', discord: 'Discord', whatsapp: 'WhatsApp' };
-/** the tokens each service needs before it can connect (WhatsApp has none: it is signed in when its folder says so) */
-const NEEDS: Record<MessengerKind, string[]> = { slack: ['bot', 'app'], discord: ['bot'], whatsapp: [] };
-const ID_PREFIX: Record<MessengerKind, string> = { slack: 'sl', discord: 'dc', whatsapp: 'wa' };
+export const MESSENGER_NAMES: Record<MessengerKind, string> = { slack: 'Slack', discord: 'Discord', whatsapp: 'WhatsApp', imessage: 'iMessage' };
+/** the tokens each service needs before it can connect (WhatsApp and iMessage have none to paste: they sign in) */
+const NEEDS: Record<MessengerKind, string[]> = { slack: ['bot', 'app'], discord: ['bot'], whatsapp: [], imessage: [] };
+const ID_PREFIX: Record<MessengerKind, string> = { slack: 'sl', discord: 'dc', whatsapp: 'wa', imessage: 'im' };
 /** at most this many people wait to be let in; the oldest go first */
 const PENDING_MAX = 20;
 /** the waits between a connection lost for a passing reason and the next try (then every last one) */
@@ -102,7 +104,10 @@ export class MessengersService {
     slack: (tokens, deps) => new SlackClient({ bot: tokens.bot ?? '', app: tokens.app ?? '' }, deps),
     discord: (tokens, deps) => new DiscordClient(tokens.bot ?? '', deps),
     whatsapp: (_tokens, deps, o) => new WhatsappClient({ dir: o.dir, mode: o.mode ?? 'dedicated', ...(o.signIn ? { signIn: o.signIn } : {}) }, deps),
+    imessage: (_tokens, deps, o) => new ImessageClient(o.imessage!, deps),
   };
+  /** iMessage's sign-in to Photon, its project and its line */
+  readonly imessage: ImessageSetup;
   retryDelays = MESSENGER_RETRY_MS;
   private live = new Map<string, { tr: MessengerTransport; gen: number }>();
   private gen = 0;
@@ -113,6 +118,7 @@ export class MessengersService {
   private permissions = new Map<string, { id: string; title: string; allow?: string; deny?: string; ref?: string; place: Place }>();
 
   constructor(private ctx: CoreCtx) {
+    this.imessage = new ImessageSetup(ctx, { get: (id) => this.stored(id), save: (id, patch) => { if (this.stored(id)) this.save(id, patch); } });
     ctx.s.chat.onTurnCompleted((e) => {
       const turn = this.turns.get(e.message.id);
       if (!turn) return;
@@ -143,7 +149,8 @@ export class MessengersService {
     const { tokens, qr, pairingCode, ...rest } = m;
     // a sign-in's code is good only while its connection is up
     const live = this.live.has(m.id);
-    return MessengerSchema.parse({ ...rest, signedIn: this.signedIn(m), ...(live && qr ? { qr } : {}), ...(live && pairingCode ? { pairingCode } : {}) });
+    const awaiting = m.kind === 'imessage' && this.imessage.awaitingHandle(m) ? { awaiting: 'handle' as const } : {};
+    return MessengerSchema.parse({ ...rest, signedIn: this.signedIn(m), ...(live && qr ? { qr } : {}), ...(live && pairingCode ? { pairingCode } : {}), ...awaiting });
   }
 
   /** where an account keeps a sign-in of its own (WhatsApp's) */
@@ -151,6 +158,7 @@ export class MessengersService {
 
   private signedIn(m: StoredMessenger): boolean {
     if (m.kind === 'whatsapp') return whatsappSignedIn(this.authDir(m.id));
+    if (m.kind === 'imessage') return this.imessage.signedIn(m);
     const need = NEEDS[m.kind as MessengerKind] ?? [];
     return need.length > 0 && need.every((k) => !!m.tokens?.[k]);
   }
@@ -185,7 +193,8 @@ export class MessengersService {
   async configure(p: MethodParams<'messengers.configure'>): Promise<Messenger> {
     const prev = this.require(p.id);
     const patch: Partial<StoredMessenger> = {};
-    if (p.tokens) {
+    // iMessage's tokens come from its sign-in, never from a window
+    if (p.tokens && prev.kind !== 'imessage') {
       const tokens = { ...prev.tokens };
       for (const [k, v] of Object.entries(p.tokens)) {
         const token = v.trim();
@@ -200,6 +209,12 @@ export class MessengersService {
     }
     if (p.enabled !== undefined) patch.enabled = p.enabled;
     if (p.mode !== undefined && prev.kind === 'whatsapp') patch.mode = p.mode;
+    // the user's own number or Apple ID: the line is assigned to it, and that is what connecting is for
+    const assigned = p.handle !== undefined && prev.kind === 'imessage';
+    if (assigned) {
+      try { await this.imessage.assign(p.id, p.handle!); } catch (e) { this.save(p.id, { error: errMsg(e) }); throw e; }
+      Object.assign(patch, { enabled: true, error: undefined });
+    }
     const signIn = prev.kind === 'whatsapp' ? p.signIn : undefined;
     // signing in is for connecting, like saving tokens
     if (signIn) Object.assign(patch, { enabled: true, qr: undefined, pairingCode: undefined, error: undefined });
@@ -210,7 +225,7 @@ export class MessengersService {
     }
     this.save(p.id, patch);
     if (signIn) await this.restart(p.id, false, signIn);
-    else if (p.tokens || p.enabled !== undefined || patch.mode !== undefined) await this.restart(p.id);
+    else if (assigned || (p.tokens && prev.kind !== 'imessage') || p.enabled !== undefined || patch.mode !== undefined) await this.restart(p.id);
     return this.wire(this.require(p.id));
   }
 
@@ -218,6 +233,7 @@ export class MessengersService {
     const m = this.require(id);
     await this.disconnect(id);
     if (m.kind === 'whatsapp') await rm(this.authDir(id), { recursive: true, force: true });
+    if (m.kind === 'imessage') await this.imessage.remove(id);
     this.ctx.store.messengers.update((l) => l.filter((m) => m.id !== id));
     this.ctx.bus.emit('messenger.removed', { id });
     return { ok: true };
@@ -241,6 +257,43 @@ export class MessengersService {
       })().catch((e) => this.ctx.log.warn('messenger: telling someone they were let in failed', errMsg(e)));
     }
     return this.wire(next);
+  }
+
+  /* ------------------------------------------------- iMessage's sign-in */
+
+  /** where the browser comes back to on this computer: the gateway's page */
+  private imessageReturn(): string { return `http://127.0.0.1:${this.ctx.gateway.port}/imessage/signed-in`; }
+
+  /**
+   * Starts Photon's sign-in for an iMessage channel. Here it opens in this computer's browser and the gateway's page
+   * finishes it; a device signing in for a computer that isn't its own names its return address and opens \`url\`.
+   */
+  async signIn(p: MethodParams<'messengers.signIn'>): Promise<{ url?: string }> {
+    const m = this.require(p.id);
+    if (m.kind !== 'imessage') throw new RpcError('invalid_params', t('main.messengers.notFound'));
+    if (p.redirectUri !== undefined && !isImessageReturn(p.redirectUri)) throw new RpcError('invalid_params', t('messengers.imessage.badReturn'));
+    // a cloud computer has no browser of the user's: the device signing in names its own return address
+    if (p.redirectUri === undefined && this.ctx.deps.cloud) throw new RpcError('unsupported', t('messengers.imessage.signInElsewhere'));
+    this.save(p.id, { error: undefined });
+    const url = await this.imessage.begin(p.id, p.redirectUri ?? this.imessageReturn());
+    if (p.redirectUri !== undefined) return { url };
+    await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('imessage: could not open the sign-in page', errMsg(e)));
+    return {};
+  }
+
+  /** The browser came back from Photon: the bot's project is made, and once it has a line it connects. */
+  async finishSignIn(q: MethodParams<'messengers.finishSignIn'>): Promise<{ ok: boolean; messenger?: Messenger }> {
+    const r = await this.imessage.finish(q, (id) => {
+      const bot = this.ctx.s.bots.get(this.stored(id)?.botId ?? '');
+      return `AppuBot · ${bot?.name ?? t('telegram.pair.yourBot')}`;
+    });
+    if (!r.id || !this.stored(r.id)) return { ok: r.ok };
+    if (r.ok) {
+      const m = this.require(r.id);
+      if (this.signedIn(m)) { this.save(r.id, { enabled: true }); await this.restart(r.id); }
+      else this.save(r.id, { status: 'needs-sign-in' });
+    }
+    return { ok: r.ok, messenger: this.wire(this.require(r.id)) };
   }
 
   /* --------------------------------------------------------- connecting */
@@ -284,6 +337,7 @@ export class MessengersService {
     if (!m) return;
     if (!this.signedIn(m) && !signIn) { this.save(id, { status: 'needs-sign-in', error: undefined }); return; }
     if (!m.enabled) { this.save(id, { status: 'stopped', error: undefined }); return; }
+    if (m.kind === 'imessage' && !this.imessage.transportOptions(id)) { this.save(id, { status: 'needs-sign-in' }); return; }
     if (!retry) this.retries.delete(id);
     const factory = this.transports[m.kind as MessengerKind];
     if (!factory) return;
@@ -304,7 +358,7 @@ export class MessengersService {
         button: (b) => { if (mine()) void this.onButton(id, b).catch((e) => this.ctx.log.warn(`${m.kind}: a button failed`, errMsg(e))); },
         log: (msg) => this.ctx.log.info(`${m.kind} ${id}: ${msg}`),
       },
-    }, { dir: this.authDir(id), ...(m.mode ? { mode: m.mode } : {}), ...(signIn ? { signIn } : {}) });
+    }, { dir: this.authDir(id), ...(m.mode ? { mode: m.mode } : {}), ...(signIn ? { signIn } : {}), ...(m.kind === 'imessage' ? { imessage: this.imessage.transportOptions(id) } : {}) });
     this.live.set(id, { tr, gen });
     this.save(id, { status: 'connecting', error: undefined });
     try {

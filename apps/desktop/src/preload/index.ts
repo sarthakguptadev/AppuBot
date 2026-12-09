@@ -106,5 +106,10 @@ const api: AppuBotDesktopApi = {
     ipcRenderer.on('appubot:appsSignedIn', h);
     return () => ipcRenderer.off('appubot:appsSignedIn', h);
   },
+  onImessageSignedIn: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, back: { code?: string; state?: string; error?: string }) => cb(back);
+    ipcRenderer.on('appubot:imessageSignedIn', h);
+    return () => ipcRenderer.off('appubot:imessageSignedIn', h);
+  },
 };
 contextBridge.exposeInMainWorld('appubot', api);

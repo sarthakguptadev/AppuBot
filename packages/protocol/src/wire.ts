@@ -94,6 +94,11 @@ export const WATCH_CALLS_FEATURE = 'watch-calls';
 export const WATCH_METHODS: readonly string[] = ['devices.presence', 'bots.update'];
 /** the fields of a bot a watch connection may change (`bots.update`) */
 export const WATCH_BOT_FIELDS: readonly string[] = ['pinned', 'order'];
+/**
+ * `imessage`: a computer that names it in its hello has iMessage channels (a messenger of kind `imessage`, signed in
+ * with `messengers.signIn`); an app offers iMessage only on such a computer.
+ */
+export const IMESSAGE_FEATURE = 'imessage';
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -841,7 +846,7 @@ export const Methods = {
   /** someone who wrote without being allowed: let in (added to the allowed users and told) or turned away */
   'channels.answer': { params: z.object({ id: z.string().min(1), userId: z.string().min(1), allow: z.boolean() }), result: ChannelSchema },
 
-  /* the bots' Slack, Discord and WhatsApp accounts (one of each kind per bot) */
+  /* the bots' Slack, Discord, WhatsApp and iMessage accounts (one of each kind per bot) */
   'messengers.list': { params: Empty, result: z.array(MessengerSchema) },
   'messengers.add': { params: z.object({ kind: z.enum(MESSENGER_KINDS), botId: Id }), result: MessengerSchema },
   /**
@@ -853,8 +858,21 @@ export const Methods = {
     params: z.object({
       id: z.string().min(1), enabled: z.boolean().optional(), tokens: z.record(z.string(), z.string()).optional(), allowed: z.array(ChannelPersonSchema).optional(),
       mode: z.enum(WHATSAPP_MODES).optional(), signIn: z.object({ phone: z.string().optional() }).optional(),
+      /** iMessage: the user's own number (E.164) or Apple ID email, which the bot's line is assigned to */
+      handle: z.string().min(3).max(254).optional(),
     }),
     result: MessengerSchema,
+  },
+  /**
+   * iMessage signs in to the user's own Photon account in a browser. Without `redirectUri` the computer opens its own
+   * browser and its gateway page finishes it; a device signing in for a computer that isn't its own names its return
+   * address (`IMESSAGE_SIGNED_IN_LINK`, or the web app's page), opens `url` and hands back what came back with
+   * `messengers.finishSignIn`.
+   */
+  'messengers.signIn': { params: z.object({ id: z.string().min(1), redirectUri: z.string().min(1).max(500).optional() }), result: z.object({ url: z.string().optional() }) },
+  'messengers.finishSignIn': {
+    params: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }),
+    result: z.object({ ok: z.boolean(), messenger: MessengerSchema.optional() }),
   },
   /** disconnects it and forgets its tokens; its chats stay in the bot's threads */
   'messengers.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },

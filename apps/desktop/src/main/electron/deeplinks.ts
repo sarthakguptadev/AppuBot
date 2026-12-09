@@ -13,6 +13,8 @@
  *   window ran for the cloud computer came back. The cloud holds the sign-in, so the window (whose second gateway client
  *   reaches it) hands it over with `apps.finishSignIn` (`appubot:appsSignedIn`); this Mac's own sign-in never comes
  *   here (it returns to the gateway's loopback page);
+ * - `appubot://imessage/signed-in?code=…&state=…` (protocol `IMESSAGE_SIGNED_IN_LINK`): Photon's sign-in for a bot's
+ *   iMessage, started for the cloud computer; the window hands it to that computer with `messengers.finishSignIn`;
  * - `appubot://apps/open?app=<slug>`: Open in AppuBot on an app's page at appu.bot. The slug is the app's in the apps
  *   directory (`gmail`, `microsoft_teams`); the window comes forward with Connect apps on that app alone, where nothing
  *   is connected until the person presses Add. Any other path or slug is dropped.
@@ -39,11 +41,20 @@ export type AppsSignInReturn = { code: string; state: string } | { error: string
  * Composio's (URL-safe, base64 at most); anything that doesn't look like them is dropped, never passed on.
  */
 export function parseAppsLink(url: string): AppsSignInReturn | null {
+  return parseSignInLink(url, 'apps/signed-in');
+}
+
+/** An `appubot://imessage/signed-in` link (Photon's sign-in for a bot's iMessage) as what it carries; null for anything else. */
+export function parseImessageLink(url: string): AppsSignInReturn | null {
+  return parseSignInLink(url, 'imessage/signed-in');
+}
+
+function parseSignInLink(url: string, at: string): AppsSignInReturn | null {
   let u: URL;
   try { u = new URL(url); } catch { return null; }
   if (u.protocol !== 'appubot:') return null;
   const path = `${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase();
-  if (path !== 'apps/signed-in') return null;
+  if (path !== at) return null;
   const q = u.searchParams;
   const state = q.get('state');
   const okState = state && /^[\w-]{8,200}$/.test(state) ? state : null;
@@ -116,6 +127,12 @@ export function handle(url: string, log: (msg: string) => void): void {
     const open = () => sendToWindow('appubot:navigate', { to: 'apps', id: slug }, log);
     if (app.isReady()) open();
     else void app.whenReady().then(open);
+    return;
+  }
+  const imessage = parseImessageLink(url);
+  if (imessage) {
+    if (app.isReady()) sendToWindow('appubot:imessageSignedIn', imessage, log);
+    else void app.whenReady().then(() => sendToWindow('appubot:imessageSignedIn', imessage, log));
     return;
   }
   const apps = parseAppsLink(url);

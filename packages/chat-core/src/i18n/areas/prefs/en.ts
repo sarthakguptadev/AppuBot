@@ -373,6 +373,14 @@ export const en = {
   // {botFather}: @BotFather
   'prefs.channels.telegram.step1': 'Make a bot with {botFather}',
   'prefs.channels.discord.intent': 'Turn on Message Content Intent',
+  'prefs.channels.imessage.connect': 'Connect iMessage',
+  'prefs.channels.imessage.signInAgain': 'Sign in again',
+  'prefs.channels.imessage.handle': 'Your number or Apple ID',
+  'prefs.channels.imessage.text': 'Text your bot',
+  'prefs.channels.imessage.openMessages': 'Open in Messages',
+  'prefs.channels.imessage.qrAlt': 'QR code to text the bot',
+  'prefs.channels.imessage.disconnectBody': 'AppuBot stops answering there and gives the line back. Its chats stay in your threads.',
+  'prefs.channels.imessage.failed': 'Could not connect iMessage',
 
   // Settings › Voice
   'prefs.voice.stored.speech': 'Speech · {name}',

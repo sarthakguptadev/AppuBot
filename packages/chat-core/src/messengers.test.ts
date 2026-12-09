@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discordChunks, discordInviteUrl, slackChunks, slackCreateAppUrl, slackInline, slackManifest, whatsappChunks, whatsappInline } from './messengers';
+import { discordChunks, discordInviteUrl, imessageChunks, plainInline, slackChunks, slackCreateAppUrl, slackInline, slackManifest, whatsappChunks, whatsappInline } from './messengers';
 
 const F = '```';
 
@@ -81,5 +81,25 @@ describe('setup links', () => {
     expect(url.searchParams.get('client_id')).toBe('123');
     expect(url.searchParams.get('scope')).toBe('bot');
     expect(BigInt(url.searchParams.get('permissions')!) & (1n << 11n)).toBe(1n << 11n);
+  });
+});
+
+describe('imessage plain text', () => {
+  it('drops the marks and keeps links readable', () => {
+    expect(plainInline('**bold**, *it*, _it_, ~~gone~~ and `code`')).toBe('bold, it, it, gone and code');
+    expect(plainInline('see [the docs](https://a.b/c) or <https://x.y>')).toBe('see the docs (https://a.b/c) or https://x.y');
+    expect(plainInline('[bad](javascript:alert)')).toBe('bad');
+    expect(plainInline('snake_case_name stays')).toBe('snake_case_name stays');
+  });
+
+  it('turns headings, lists and quotes into plain lines, and shows code without fences', () => {
+    const md = `# Plan\n\n- **one**\n- [x] two\n\n> said\n\n${F}ts\nconst a = 1;\n${F}`;
+    expect(imessageChunks(md)).toEqual(['Plan\n\n• one\n☑ two\n\n“said”\n\nconst a = 1;']);
+  });
+
+  it('cuts a long reply into bubbles', () => {
+    const parts = imessageChunks(Array.from({ length: 400 }, (_, i) => `line ${i} with some words`).join('\n'), 1000);
+    expect(parts.length).toBeGreaterThan(5);
+    expect(parts.every((p) => p.length <= 1000)).toBe(true);
   });
 });

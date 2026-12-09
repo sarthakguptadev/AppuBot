@@ -32,6 +32,18 @@ describe('parseCloudLink', async () => {
   });
 });
 
+describe('parseImessageLink', async () => {
+  const { parseAppsLink, parseImessageLink } = await import('./deeplinks');
+  const state = '0123456789abcdef0123456789abcdef';
+  it('reads Photon’s sign-in for a bot’s iMessage, and nothing else', () => {
+    expect(parseImessageLink(`appubot://imessage/signed-in?code=ory_ac_Zx9.k~-1&state=${state}`)).toEqual({ code: 'ory_ac_Zx9.k~-1', state });
+    expect(parseImessageLink(`appubot://imessage/signed-in?error=access_denied&state=${state}`)).toEqual({ error: 'access_denied', state });
+    expect(parseImessageLink(`appubot://apps/signed-in?code=abc&state=${state}`)).toBeNull();
+    expect(parseAppsLink(`appubot://imessage/signed-in?code=abc&state=${state}`)).toBeNull();
+    expect(parseImessageLink('appubot://imessage/signed-in?code=abc')).toBeNull();
+  });
+});
+
 describe('parseAppsLink', async () => {
   const { parseAppsLink } = await import('./deeplinks');
   const state = '0123456789abcdef0123456789abcdef';

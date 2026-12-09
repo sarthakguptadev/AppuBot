@@ -1221,7 +1221,7 @@ export type Channel = z.infer<typeof ChannelSchema>;
  * The chat services a bot can have accounts on besides Telegram (Telegram keeps `ChannelSchema`, which apps from before
  * read). An app shows only the kinds it knows.
  */
-export const MESSENGER_KINDS = ['slack', 'discord', 'whatsapp'] as const;
+export const MESSENGER_KINDS = ['slack', 'discord', 'whatsapp', 'imessage'] as const;
 export type MessengerKind = (typeof MESSENGER_KINDS)[number];
 /**
  * How a bot uses a WhatsApp number: `dedicated`, a number of its own that people message (an allowed list, like Slack);
@@ -1256,6 +1256,8 @@ export const MessengerSchema = z.object({
   /** WhatsApp sign-in in progress: the QR code's text for the phone to scan, or the code to type on the phone */
   qr: z.string().optional(),
   pairingCode: z.string().optional(),
+  /** iMessage: signed in to Photon, waiting for the user's own number or Apple ID (the line is assigned to it) */
+  awaiting: z.enum(['handle']).optional().catch(undefined),
   allowed: z.array(ChannelPersonSchema).default([]),
   pending: z.array(ChannelRequestSchema).default([]),
 });
@@ -1290,6 +1292,10 @@ export type AppsStatus = z.infer<typeof AppsStatusSchema>;
  * and the window hands them to the cloud with `apps.finishSignIn`. This computer's own sign-in keeps its loopback page.
  */
 export const APPS_SIGNED_IN_LINK = 'appubot://apps/signed-in';
+/** where Photon's sign-in for a bot's iMessage comes back to in the desktop app (a computer that isn't this one) */
+export const IMESSAGE_SIGNED_IN_LINK = 'appubot://imessage/signed-in';
+/** the path Photon's sign-in comes back to: the gateway's page here, the web app's at appu.bot/app */
+export const IMESSAGE_SIGNED_IN_PATH = '/imessage/signed-in';
 
 /** How a toolkit signs in: OAuth in a browser window, an API key, nothing at all, or only through Composio's page. */
 export const AppAuthKind = z.enum(['oauth', 'api_key', 'none', 'other']);

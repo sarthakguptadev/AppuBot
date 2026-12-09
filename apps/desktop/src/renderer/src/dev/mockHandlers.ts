@@ -804,6 +804,13 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'messengers.configure': (p) => {
       const prev = (g.db.messengers ?? []).find((m) => m.id === p.id)!;
+      if (p.handle !== undefined && prev.kind === 'imessage') {
+        // the line Photon assigns: its number, and Messages opened on it
+        const lined: Messenger = { ...prev, awaiting: undefined, signedIn: true, enabled: true, status: 'connected', error: undefined, handle: '+1 415 555 0188', link: 'sms:+14155550188' };
+        g.db.messengers = (g.db.messengers ?? []).map((m) => (m.id === p.id ? lined : m));
+        g.emit('messenger.updated', lined);
+        return lined;
+      }
       if (p.signIn && prev.kind === 'whatsapp') {
         // a WhatsApp sign-in waits on the phone: a QR code to scan, or a code to type there
         const signing: Messenger = {
@@ -825,6 +832,18 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('messenger.updated', next);
       return next;
     },
+    // Photon's sign-in: the browser is skipped; a moment later the channel asks for the user's own number
+    'messengers.signIn': (p) => {
+      setTimeout(() => {
+        const prev = (g.db.messengers ?? []).find((m) => m.id === p.id);
+        if (!prev) return;
+        const next: Messenger = { ...prev, awaiting: 'handle', error: undefined };
+        g.db.messengers = (g.db.messengers ?? []).map((m) => (m.id === p.id ? next : m));
+        g.emit('messenger.updated', next);
+      }, 900);
+      return {};
+    },
+    'messengers.finishSignIn': () => ({ ok: true }),
     'messengers.remove': (p) => {
       g.db.messengers = (g.db.messengers ?? []).filter((m) => m.id !== p.id);
       g.emit('messenger.removed', { id: p.id });

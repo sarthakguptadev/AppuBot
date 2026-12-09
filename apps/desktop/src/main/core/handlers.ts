@@ -516,6 +516,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'messengers.configure': (p) => s.messengers.configure(p),
     'messengers.remove': (p) => s.messengers.remove(p.id),
     'messengers.answer': (p) => s.messengers.answer(p),
+    'messengers.signIn': (p) => s.messengers.signIn(p),
+    'messengers.finishSignIn': (p) => s.messengers.finishSignIn(p),
 
     'apps.status': (_p, cx) => appsOf(cx).status(),
     'apps.signIn': (p, cx) => appsOf(cx).signIn(p.redirectUri),

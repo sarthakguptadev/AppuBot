@@ -133,6 +133,11 @@ export interface AppuBotDesktopApi {
    * the link): hand it to the cloud with `apps.finishSignIn`.
    */
   onAppsSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
+  /**
+   * Photon's sign-in for a bot's iMessage, started for the cloud computer, came back to `appubot://imessage/signed-in`
+   * (main checked the link): hand it to the cloud with `messengers.finishSignIn`.
+   */
+  onImessageSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
   /** The main window's voice mode started: an open menu bar call hangs up through its own end path. */
   endVoiceBar(): void;
 }
