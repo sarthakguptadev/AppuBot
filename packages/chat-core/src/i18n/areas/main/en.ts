@@ -419,6 +419,7 @@ export const en = {
   'main.modelEndpoints.timeout': 'The server didn’t answer. Is it running?',
   'main.modelEndpoints.nothingThere': 'Nothing answers at that address. Is the server running?',
   'main.modelEndpoints.saveFailed': 'Could not save the endpoint: {error}',
+  'main.modelEndpoints.addressOnComputer': 'A model server’s address can only be changed on this computer.',
   'main.limits.notSetUp': 'the agent is not set up',
   'main.limits.notInstalled': '{name} is not installed',
   'main.limits.fromSessions': 'Read from its sessions: this sign-in can’t ask Claude for the plan’s numbers',
@@ -751,6 +752,7 @@ export const en = {
   'main.handlers.someone': 'Someone',
   'main.handlers.aPhone': 'A phone',
   'main.handlers.adminOnlyRemove': 'Only an admin can remove another person’s device.',
+  'main.handlers.onlyOwnDevice': 'Only an admin can change another person’s device.',
   'main.handlers.exportCloudOnly': 'Download my bots is for an AppuBot Cloud computer; this computer’s files are on its own disk.',
   // computer use and live view (what the person is told)
   'main.computer.unsupported': 'Computer use is only available on macOS, Windows and Linux; it is not available on {thisMachine}.',

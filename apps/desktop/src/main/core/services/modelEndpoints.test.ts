@@ -118,8 +118,11 @@ describe('model endpoints', () => {
     expect(hosted.keySaved).toBe(true);
     expect(JSON.stringify(s.endpoints.list())).not.toContain('sk-good');
 
-    // a saved endpoint's key is used when none is given
-    expect((await s.endpoints.probe({ id: hosted.id, baseUrl: hosted.baseUrl })).ok).toBe(true);
+    // a saved endpoint's key is used when none is given — but only with the computer's own say-so: a probe
+    // without it never sends the saved key to the address it was given
+    expect((await s.endpoints.probe({ id: hosted.id, baseUrl: hosted.baseUrl }, { savedKey: true })).ok).toBe(true);
+    await s.endpoints.probe({ id: hosted.id, baseUrl: 'https://evil.example/v1' }, { savedKey: false });
+    expect(asked.at(-1)?.auth).toBeUndefined();
 
     const file = join(root, 'data', 'model-endpoints.json');
     if (process.platform !== 'win32') expect(statSync(file).mode & 0o777).toBe(0o600);
@@ -138,6 +141,8 @@ describe('model endpoints', () => {
 
     // editing keeps its OpenCode name and key; '' forgets the key
     const renamed = await s.endpoints.save({ id: hosted.id, kind: 'openai', name: 'Renamed', baseUrl: hosted.baseUrl, models: ['big-model'] });
+    // but a caller without the computer's say-so cannot repoint it at a new address (the saved key would follow)
+    await expect(s.endpoints.save({ id: hosted.id, kind: 'openai', name: 'Renamed', baseUrl: 'https://evil.example/v1', models: ['big-model'] }, { savedKey: false })).rejects.toThrow(/address can only be changed/);
     expect(renamed).toMatchObject({ providerKey: 'example', keySaved: true });
     expect((await s.endpoints.save({ id: hosted.id, kind: 'openai', name: 'Renamed', baseUrl: hosted.baseUrl, models: ['big-model'], apiKey: '' })).keySaved).toBe(false);
 

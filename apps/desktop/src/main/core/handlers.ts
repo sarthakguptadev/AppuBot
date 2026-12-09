@@ -127,7 +127,13 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'vault.saveMany' && ((params as { items?: unknown[] } | undefined)?.items ?? []).some((i) => carriesSecret(i, 'secrets'))) deny();
       // whose logins a bot runs on is an admin's call (§6.11)
       if (cx.member && method === 'bots.update' && params && typeof params === 'object' && 'memberId' in ((params as { patch?: object }).patch ?? {})) deny();
-      if ((method === 'endpoints.save' || method === 'endpoints.probe') && carriesSecret(params, 'apiKey')) deny();
+      // a pairing a member starts is scoped to them (the handler), and cancelling one is the owner's call
+      if (cx.member && method === 'pairing.cancel') deny();
+      // a model server is probed only on the computer (a probe would spend the saved key on a caller-chosen
+      // address), and a phone never sends a key; renaming one at the same address still works (the service
+      // refuses an address change from a non-owner, where the saved key would follow it)
+      if (method === 'endpoints.probe') deny();
+      if (method === 'endpoints.save' && carriesSecret(params, 'apiKey')) deny();
       // the person's shared skills are files of the computer's home: read and packed for the computer's own window only
       if (method === 'skills.getShared' || (method === 'bots.export' && Array.isArray((params as { sharedSkills?: unknown[] } | undefined)?.sharedSkills) && (params as { sharedSkills: unknown[] }).sharedSkills.length)) deny();
       // updating a server restarts it: its owner's call (the computer's own window), as is how it updates
@@ -342,8 +348,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'macFiles.unlink': () => s.macFiles.unlink(),
     'macFiles.check': () => s.macFiles.check(),
     'endpoints.list': () => s.endpoints.list(),
-    'endpoints.probe': (p) => s.endpoints.probe(p),
-    'endpoints.save': (p) => s.endpoints.save(p),
+    'endpoints.probe': (p, cx) => s.endpoints.probe(p, { savedKey: cx.role === 'owner' }),
+    'endpoints.save': (p, cx) => s.endpoints.save(p, { savedKey: cx.role === 'owner' }),
     'endpoints.delete': (p) => s.endpoints.delete(p.id),
     'providers.renameProfile': (p) => s.providers.renameProfile(p.id, p.name),
     'providers.checkUpdates': (p) => s.providerUpdates.check(p.ids, true),
@@ -497,17 +503,24 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       if (cx.role === 'full' && cx.member && s.devices.memberOf(p.id) !== cx.member) throw new RpcError('forbidden', t('main.handlers.adminOnlyRemove'));
       return s.devices.revoke(p.id);
     },
-    'devices.rename': (p) => s.devices.rename(p.id, p.name),
+    'devices.rename': (p, cx) => {
+      if (cx.role === 'full' && cx.member && s.devices.memberOf(p.id) !== cx.member) throw new RpcError('forbidden', t('main.handlers.onlyOwnDevice'));
+      return s.devices.rename(p.id, p.name);
+    },
     'devices.setPush': (p, cx) => {
       if (!cx.presence) throw new RpcError('forbidden', 'Only a paired phone gets notifications from here');
       return s.devices.setPush(cx.deviceId, p.push, p.turnOn);
     },
-    'devices.setNotifications': (p) => s.devices.setNotifications(p.id, p.on),
+    'devices.setNotifications': (p, cx) => {
+      if (cx.role === 'full' && cx.member && s.devices.memberOf(p.id) !== cx.member) throw new RpcError('forbidden', t('main.handlers.onlyOwnDevice'));
+      return s.devices.setNotifications(p.id, p.on);
+    },
     'devices.presence': (p, cx) => {
       cx.presence?.(p.foreground, p.desk);
       return { ok: true as const };
     },
-    'pairing.start': (p) => s.devices.startPairing(p.ttlSec),
+    // a team member's pairing is for their own device (scoped, and counted against their own limit), never an unscoped full device
+    'pairing.start': (p, cx) => s.devices.startPairing(p.ttlSec, cx.member ? { member: { id: cx.member, email: s.devices.members().find((m) => m.id === cx.member)?.email ?? '' } } : {}),
     'connect.status': () => s.connect.info(),
     'connect.set': (p) => s.connect.set(p.enabled),
     'connect.reset': () => s.connect.reset(),

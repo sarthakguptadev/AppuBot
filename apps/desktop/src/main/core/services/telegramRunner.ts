@@ -14,7 +14,7 @@ import { machineParams, t } from '../i18n';
 import type { TurnCompleted } from './chat';
 import { agentMenu, agentName, chatsMenu, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
 import type { ChannelsService } from './channels';
-import { GETME_RETRY_MS, PHOTO_PX, TIMEOUT_TEXT, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
+import { GETME_RETRY_MS, PAIR_CODE_MAX_ATTEMPTS, PAIR_CODE_TTL_MS, PHOTO_PX, TIMEOUT_TEXT, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
 
 /** One Telegram bot: its polling, its chats and the face it wears. */
 export class TelegramRunner {
@@ -36,6 +36,8 @@ export class TelegramRunner {
   private syncedFor: string | undefined;
   /** chats told this run that voice messages need the speech model (once each) */
   private sttHinted = new Set<string>();
+  /** wrong pairing codes presented since the current one was minted (it rotates at the cap, and on expiry) */
+  private pairAttempts = 0;
   /** the cloud's webhook: its secret (new on every start) and the handler Telegram's deliveries go to */
   private webhook: { secret: string; url: string; handler: (c: HonoContext) => Promise<Response>; paused: boolean } | null = null;
   /** starts run one after another (a retry behind the user's own start finds the bot up and does nothing) */
@@ -56,6 +58,12 @@ export class TelegramRunner {
   }
 
   private save(patch: Partial<StoredChannel>): StoredChannel { return this.svc.save(this.id, patch); }
+
+  /** A fresh pairing code (and the guesses against the old one forgotten): on start, on a pairing, on too many tries. */
+  private mintPairCode(): { pairingCode: string; pairingCodeAt: number } {
+    this.pairAttempts = 0;
+    return { pairingCode: newCode(), pairingCodeAt: Date.now() };
+  }
 
   /** a bot changed (or went): the face follows on Telegram */
   botChanged(id: string | undefined): void {
@@ -104,7 +112,7 @@ export class TelegramRunner {
         this.save({ status: 'error', error: t('telegram.error.tokenElsewhere'), botUsername: me.username });
         return;
       }
-      this.save({ status: 'running', error: undefined, botUsername: me.username, pairingCode: newCode() });
+      this.save({ status: 'running', error: undefined, botUsername: me.username, ...this.mintPairCode() });
       this.scheduleSync(0);
       if (cloud) {
         // the cloud: Telegram delivers to the public port, which wakes the computer; the secret proves each delivery
@@ -474,20 +482,30 @@ export class TelegramRunner {
     const text = (m.text ?? m.caption ?? '').trim();
     const c = this.stored();
     if (!c.allowedUsers.includes(userId)) {
-      const pm = /^\/pair\s+(\d{6})$/.exec(text);
-      if (pm && c.pairingCode && pm[1] === c.pairingCode) {
-        this.save({ allowedUsers: [...c.allowedUsers, userId], pairingCode: newCode(), pending: c.pending?.filter((r) => r.id !== userId) });
+      const pm = /^\/pair\s+(\d{8})$/.exec(text);
+      // a code counts only fresh (minted within its TTL) and within its guesses; an expired or exhausted one rotates
+      // away, and a wrong guess is answered exactly like any other stranger — nothing tells the guesser which part failed
+      const fresh = !!c.pairingCode && !!c.pairingCodeAt && Date.now() - c.pairingCodeAt <= PAIR_CODE_TTL_MS;
+      if (pm && fresh && this.pairAttempts < PAIR_CODE_MAX_ATTEMPTS && pm[1] === c.pairingCode) {
+        this.save({ allowedUsers: [...c.allowedUsers, userId], ...this.mintPairCode(), pending: c.pending?.filter((r) => r.id !== userId) });
         await cx.reply(t('telegram.pair.done'));
         const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
         const who = cx.from.first_name ?? t('telegram.pair.someone');
         this.ctx.s.notifications.notify({ title: t('notify.telegram.pairedTitle'), body: c.botUsername ? t('notify.telegram.pairedHandle', { who, name, handle: `@${c.botUsername}` }) : t('notify.telegram.paired', { who, name }), level: 'success' });
-      } else if (!c.pending?.some((r) => r.id === userId)) {
-        // they wait for the owner (Settings → Channels), who hears of it once; the pairing code still works
-        const who = [cx.from.first_name, cx.from.last_name].filter(Boolean).join(' ') || (cx.from.username ? `@${cx.from.username}` : userId);
-        this.save({ pending: [...(c.pending ?? []), { id: userId, name: who, ...(text ? { text: text.slice(0, 300) } : {}), at: Date.now(), chatId }].slice(-20) });
-        await cx.reply(t('telegram.pair.private', machineParams()));
-        const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
-        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info' });
+      } else {
+        // every presented code counts, pending or not — otherwise one stranger could guess forever in silence
+        if (pm) {
+          this.pairAttempts += 1;
+          if (!fresh || this.pairAttempts >= PAIR_CODE_MAX_ATTEMPTS) this.save(this.mintPairCode());
+        }
+        if (!c.pending?.some((r) => r.id === userId)) {
+          // they wait for the owner (Settings → Channels), who hears of it once; the pairing code still works
+          const who = [cx.from.first_name, cx.from.last_name].filter(Boolean).join(' ') || (cx.from.username ? `@${cx.from.username}` : userId);
+          this.save({ pending: [...(c.pending ?? []), { id: userId, name: who, ...(text ? { text: text.slice(0, 300) } : {}), at: Date.now(), chatId }].slice(-20) });
+          await cx.reply(t('telegram.pair.private', machineParams()));
+          const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
+          this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info' });
+        }
       }
       return;
     }

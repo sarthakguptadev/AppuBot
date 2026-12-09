@@ -47,6 +47,13 @@ beforeAll(async () => {
   writeFileSync(join(dataDir, 'providers.json'), JSON.stringify({ custom: [{ id: 'x', env: { API_KEY: 'k' } }] }));
   mkdirSync(join(dataDir, 'logs'), { recursive: true });
   writeFileSync(join(dataDir, 'logs', 'appubot-2026-11-03.log'), 'log');
+  mkdirSync(join(dataDir, 'whatsapp', 'wa1'), { recursive: true });
+  writeFileSync(join(dataDir, 'whatsapp', 'wa1', 'creds.json'), '{"noiseKey":{"private":"signal-secret"}}');
+  writeFileSync(join(dataDir, 'whatsapp', 'wa1', 'keys.json'), '{"identityKey":{"private":"signal-secret"}}');
+  writeFileSync(join(dataDir, 'cloud-account.json'), '{"sessionToken":"cloud-secret"}');
+  writeFileSync(join(dataDir, 'self-hosted.json'), '{"devices":[{"token":"paired-secret"}]}');
+  mkdirSync(join(dataDir, 'cloud-cache'), { recursive: true });
+  writeFileSync(join(dataDir, 'cloud-cache', 'note.txt'), 'scratch');
   core.services.files.upload(new TextEncoder().encode('an upload'), 'note.txt', 'text/plain');
   core.ctx.store.flush();
 });
@@ -80,7 +87,7 @@ describe('the cloud export', () => {
       expect(names).toContain('appubot-data/providers.json');
       expect(names).toContain('appubot-data/bots.json');
       expect(names.some((n) => /^appubot-data\/files\/[^/]+\/note\.txt$/.test(n))).toBe(true);
-      for (const secret of ['agent-keys.json', 'vault.json', 'vault-keys/bot.env', 'apps.json', 'connectors.json', 'devices.json', 'connect.json', 'logs/appubot-2026-11-03.log', 'cloud-state.json']) {
+      for (const secret of ['agent-keys.json', 'vault.json', 'vault-keys/bot.env', 'apps.json', 'connectors.json', 'devices.json', 'connect.json', 'logs/appubot-2026-11-03.log', 'cloud-state.json', 'whatsapp/wa1/creds.json', 'whatsapp/wa1/keys.json', 'cloud-account.json', 'self-hosted.json', 'cloud-cache/note.txt']) {
         expect(names).not.toContain(`appubot-data/${secret}`);
       }
       expect(names.some((n) => n.includes('appubot-export-'))).toBe(false);
@@ -111,7 +118,10 @@ describe('the cloud export', () => {
     const a = new TextEncoder().encode('the quick brown fox');
     expect(crc32(a.subarray(5), crc32(a.subarray(0, 5)))).toBe(crc32(a));
     expect(JSON.parse(redactChannels('[{"id":"telegram","token":"t"}]'))).toEqual([{ id: 'telegram' }]);
-    expect(redactChannels('not json')).toBe('not json');
+    // fail-closed: what can't be read as the channel list / provider env never exports with its secrets in
+    expect(redactChannels('not json')).toBe('[]');
+    expect(redactChannels('{"token":"123:abc"}')).toBe('[]');
+    expect(redactEnv('not json')).toBe('{}');
     expect(JSON.parse(redactEnv('{"custom":[{"id":"x","env":{"A":"1","B":"2"}}],"profile":{"env":{"C":"3"}}}'))).toEqual({ custom: [{ id: 'x', env: { A: '', B: '' } }], profile: { env: { C: '' } } });
   });
 });

@@ -22,10 +22,12 @@ export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
   'agent-keys.json', 'vault.json', 'connect.json', 'apps.json', 'connectors.json', 'devices.json', 'sent-ids.json', 'model-endpoints.json',
   'cloud-state.json', 'cloud-wake.json', 'cloud.json', 'login-item.json', 'analytics-id', 'analytics-version', 'update-attempt.json',
   'version-policy.json', 'provider-choices.json', 'model-catalog.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
+  'cloud-account.json', 'cloud-view.json', 'cloud-device.json', 'self-hosted.json',
 ]);
 /** folders of the data folder left out: what AppuBot can download or make again, and what is secret */
 export const EXCLUDED_DATA_DIRS: ReadonlySet<string> = new Set([
   'vault-keys', 'logs', 'agents', 'agent-tmp', 'agent-homes', 'agent-probe', 'character-studio', 'profiles', 'voice-models', 'npm', 'uv', 'electron',
+  'whatsapp', 'cloud-cache', 'cloud-files',
 ]);
 /** folders inside the bots' folder that are made again by tools, never the user's work: left out (they can run to thousands of files) */
 export const EXCLUDED_BOT_DIRS: ReadonlySet<string> = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', '.cache', '.pnpm-store']);
@@ -150,18 +152,21 @@ export function* walk(root: string, keep: (abs: string, rel: string, isDir: bool
   }
 }
 
-/** channels.json with its Telegram tokens blanked (the rest, the bot each one answers as and its allowed users, kept). */
+/**
+ * channels.json with its Telegram tokens blanked (the rest, the bot each one answers as and its allowed users, kept).
+ * Fail-closed: a file that doesn't parse as the channel list exports as an empty list, never with its tokens in.
+ */
 export function redactChannels(json: string): string {
   try {
     const list = JSON.parse(json) as unknown;
-    if (!Array.isArray(list)) return json;
+    if (!Array.isArray(list)) return '[]';
     return JSON.stringify(list.map((c) => (c && typeof c === 'object' && 'token' in c ? { ...(c as Record<string, unknown>), token: undefined } : c)), null, 2);
   } catch {
-    return json;
+    return '[]';
   }
 }
 
-/** providers.json with every `env` value blanked (a custom agent's variables may hold keys). */
+/** providers.json with every `env` value blanked (a custom agent's variables may hold keys). Fail-closed like `redactChannels`. */
 export function redactEnv(json: string): string {
   const scrub = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(scrub);
@@ -174,7 +179,7 @@ export function redactEnv(json: string): string {
     }
     return v;
   };
-  try { return JSON.stringify(scrub(JSON.parse(json)), null, 2); } catch { return json; }
+  try { return JSON.stringify(scrub(JSON.parse(json)), null, 2); } catch { return '{}'; }
 }
 
 /* ----------------------------------------------------------- zip writing */

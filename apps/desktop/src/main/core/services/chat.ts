@@ -214,7 +214,8 @@ export function levelAllows(level: ApprovalLevel, kind: string, bridgeTool: stri
   if (APPROVED_KINDS.has(kind)) return true;
   if (levelAtLeast(level, 'edits') && EDIT_KINDS.has(kind)) return true;
   if (level !== 'auto') return false;
-  return kind === 'delete' || (!!bridgeTool && !actsInAccounts(bridgeTool));
+  // never a deletion: Auto lets AppuBot's own tools through, but destroying files always waits for the person
+  return kind !== 'delete' && (!!bridgeTool && !actsInAccounts(bridgeTool));
 }
 /** A hidden "what to remember?" turn is given up after this long. */
 const HIDDEN_TURN_MS = 120_000;
@@ -1420,7 +1421,7 @@ export class ChatService {
       ...(info.fastAvailable ? { fast: info.fastEnabled } : {}),
     }, false);
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
-    this.bypassIfNoAuto(thread.id, info.id, info.currentModeId, thread.modeId);
+    this.fallbackIfNoAuto(thread.id, info.id, info.currentModeId, thread.modeId);
     return info.id;
   }
 
@@ -1484,16 +1485,16 @@ export class ChatService {
 
   /**
    * Claude Code's adapter puts a session whose model can't do Auto on Accept edits instead (seen after asking for Auto,
-   * that is the fallback, not the Edits level): the chat goes to Bypass, and Auto
-   * leaves its picker (the bot keeps Auto, for chats on a model that has it).
+   * that is the fallback, not the Edits level): the chat visibly falls back to Accept edits — the level the session
+   * is already on — and Auto leaves its picker (the bot keeps Auto, for chats on a model that has it). Never a silent
+   * escalation to Bypass: choosing "asks only when unsure" must not become "never asks".
    */
-  private bypassIfNoAuto(threadId: string, sessionId: string, currentModeId: string | undefined, wanted: string | undefined): void {
+  private fallbackIfNoAuto(threadId: string, _sessionId: string, currentModeId: string | undefined, wanted: string | undefined): void {
     const t = this.ctx.s.threads.get(threadId);
     // Edits is a level of its own: only Auto landing on it means the fallback
     if (!t || wanted !== 'auto' || currentModeId !== 'acceptEdits' || providerBase(t.providerId) !== 'claude-code') return;
-    this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; running it in Bypass permissions`);
-    this.ctx.s.threads.update(threadId, { modeId: 'bypassPermissions', modes: t.modes.filter((m) => m.id !== 'auto') });
-    void this.ctx.runtime.setMode(sessionId, 'bypassPermissions').catch((e) => this.ctx.log.warn(`switching ${threadId} to Bypass permissions failed`, errMsg(e)));
+    this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; falling back to Accept edits`);
+    this.ctx.s.threads.update(threadId, { modeId: 'acceptEdits', modes: t.modes.filter((m) => m.id !== 'auto') });
   }
 
   /**
@@ -1649,7 +1650,7 @@ export class ChatService {
         return;
       case 'mode_changed':
         threads.update(threadId, { modeId: op.modeId }, false);
-        this.bypassIfNoAuto(threadId, sessionId, op.modeId, thread.modeId);
+        this.fallbackIfNoAuto(threadId, sessionId, op.modeId, thread.modeId);
         return;
       case 'title':
         if (op.title.trim() && !thread.memoryTurns) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
@@ -2400,7 +2401,8 @@ export class ChatService {
     }
     // An agent with no permission levels of its own (Cursor, the ACP registry's) is on AppuBot's approvals: its level
     // answers (`levelAllows`), and what it doesn't let through waits for you
-    if (!hasPermissionModes(thread.providerId) && levelAllows(approvalLevel(thread.modeId) ?? 'full', ask.kind, ask.bridgeTool, true)) {
+    // an unset or unrecognised mode asks (never silently Full): what waits here is answered only once a level lets it through
+    if (!hasPermissionModes(thread.providerId) && levelAllows(approvalLevel(thread.modeId) ?? 'ask', ask.kind, ask.bridgeTool, true)) {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }

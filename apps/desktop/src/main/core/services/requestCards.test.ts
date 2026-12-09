@@ -81,7 +81,7 @@ describe('the Telegram card', () => {
     await core.services.agentBridge.answerForm({ questionId: q.questionId, values: { token: TOKEN } }, 'owner');
     const r = await done;
     expect(r.channel).toMatchObject({ botId: bot.id, enabled: true, status: 'running', botUsername: 'ledger_bot' });
-    expect(r.channel?.pairingCode).toMatch(/^\d{6}$/);
+    expect(r.channel?.pairingCode).toMatch(/^\d{8}$/);
     expect(tg).toContain('getMe');
     // the token never shows in the chat: the answered card carries no values of it
     const msgs = core.services.threads.messages(ctx().threadId, { limit: 20 });

@@ -1126,7 +1126,7 @@ export type ChannelRequest = z.infer<typeof ChannelRequestSchema>;
 export const ChannelSchema = z.object({
   id: z.string().min(1), enabled: z.boolean().default(false), botId: Id.optional(),
   status: z.enum(['stopped', 'running', 'error']).default('stopped'), error: z.string().optional(),
-  allowedUsers: z.array(z.string()).default([]), pairingCode: z.string().optional(), botUsername: z.string().optional(),
+  allowedUsers: z.array(z.string()).default([]), pairingCode: z.string().optional(), pairingCodeAt: Timestamp.optional(), botUsername: z.string().optional(),
   /** people who wrote without being allowed (absent from computers that predate it) */
   pending: z.array(ChannelRequestSchema).optional(),
 });

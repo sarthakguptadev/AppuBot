@@ -18,7 +18,10 @@ export const TOKEN_ELSEWHERE = 'This Telegram bot is connected to another AppuBo
 /** the updates a webhook is asked for: what the runner handles */
 export const WEBHOOK_UPDATES = ['message', 'callback_query'] as const;
 
-export const newCode = (): string => String(randomInt(0, 1_000_000)).padStart(6, '0');
+/** A pairing code's life: eight digits, ten minutes, a handful of guesses — then a fresh code takes its place. */
+export const PAIR_CODE_TTL_MS = 10 * 60_000;
+export const PAIR_CODE_MAX_ATTEMPTS = 5;
+export const newCode = (): string => String(randomInt(0, 100_000_000)).padStart(8, '0');
 
 /**
  * One keep-alive connection pool to Telegram for every bot here. grammY keeps one of its own per process that nothing

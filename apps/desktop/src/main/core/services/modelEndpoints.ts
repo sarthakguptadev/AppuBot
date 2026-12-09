@@ -173,10 +173,14 @@ export class ModelEndpointsService {
     return { OPENCODE_CONFIG_CONTENT: openCodeConfig(this.read(), version, plugin) };
   }
 
-  /** Ask the server for its models; an address without `/v1` that fails is tried again with it. */
-  async probe(p: MethodParams<'endpoints.probe'>): Promise<MethodResult<'endpoints.probe'>> {
+  /**
+   * Ask the server for its models; an address without `/v1` that fails is tried again with it. `savedKey` (only the
+   * computer's owner, as passed by the gateway handler) lets a probe spend the endpoint's saved key: without it the
+   * saved key is never sent to the caller-chosen address.
+   */
+  async probe(p: MethodParams<'endpoints.probe'>, opts: { savedKey?: boolean } = {}): Promise<MethodResult<'endpoints.probe'>> {
     const baseUrl = cleanBaseUrl(p.baseUrl);
-    const apiKey = p.apiKey?.trim() || (p.id ? this.read().find((e) => e.id === p.id)?.apiKey : undefined);
+    const apiKey = p.apiKey?.trim() || (opts.savedKey && p.id ? this.read().find((e) => e.id === p.id)?.apiKey : undefined);
     const first = await this.fetchModels(baseUrl, apiKey);
     if (!first.ok && !/\/v1$/.test(baseUrl)) {
       const again = await this.fetchModels(`${baseUrl}/v1`, apiKey);
@@ -202,11 +206,14 @@ export class ModelEndpointsService {
     }
   }
 
-  async save(p: MethodParams<'endpoints.save'>): Promise<ModelEndpoint> {
+  async save(p: MethodParams<'endpoints.save'>, opts: { savedKey?: boolean } = {}): Promise<ModelEndpoint> {
     const all = this.read();
     const prev = p.id ? all.find((e) => e.id === p.id) : undefined;
     if (p.id && !prev) throw notFound('Endpoint', p.id);
     const baseUrl = cleanBaseUrl(p.baseUrl);
+    // without the computer's own say-so, an existing server keeps its address: the saved key follows the address,
+    // so repointing it would hand the key to a new server (renaming it at the same address still works)
+    if (!opts.savedKey && prev && baseUrl !== prev.baseUrl) throw new RpcError('forbidden', t('main.modelEndpoints.addressOnComputer'));
     let models = [...new Set(p.models.map((m) => m.trim()).filter(Boolean))];
     const apiKey = p.apiKey === undefined ? prev?.apiKey : p.apiKey.trim() || undefined;
     // a server that follows its own list: every model it names, whatever was picked

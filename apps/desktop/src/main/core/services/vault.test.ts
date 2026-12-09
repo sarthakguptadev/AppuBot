@@ -152,6 +152,9 @@ describe('vault', () => {
     expect(() => checkRole('vault.list', {}, { role: 'limited', deviceId: 'p2' })).toThrow(/not allowed/);
     expect(() => checkRole('endpoints.save', { kind: 'openai', name: 'X', baseUrl: 'https://x', apiKey: 'sk-1', models: ['m'] }, phone)).toThrow(/not allowed/);
     expect(() => checkRole('endpoints.probe', { baseUrl: 'https://x', apiKey: 'sk-1' }, phone)).toThrow(/not allowed/);
+    // probing at all is the computer's: with an endpoint id it would spend the saved key on a chosen address
+    expect(() => checkRole('endpoints.probe', { id: 'e1', baseUrl: 'https://evil.example/v1' }, phone)).toThrow(/not allowed/);
+    expect(() => checkRole('endpoints.probe', { id: 'e1', baseUrl: 'https://x/v1' }, { role: 'owner', deviceId: 'mac' })).not.toThrow();
     expect(() => checkRole('endpoints.save', { id: 'e1', kind: 'openai', name: 'X', baseUrl: 'https://x', models: ['m'] }, phone)).not.toThrow();
     expect(() => checkRole('vault.reveal', { id: 'v1', field: 'password' }, { role: 'owner', deviceId: 'mac' })).not.toThrow();
     // many at once: a secret in any of them keeps the whole call to the computer
