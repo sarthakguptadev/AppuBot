@@ -17,7 +17,7 @@ import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSectio
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
-import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
+import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/cloudClient';
 import { openOnComputer } from './features/cloud/openOn';
 import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
@@ -41,10 +41,11 @@ export default function App() {
     if (to === 'chat') { void openOnComputer(computer ?? 'local', { threadId: id, groupId }); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
-    const ready = getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
-    if (to === 'settings') { if (ready) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
-    // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it
-    else if (to === 'apps') { if (ready) ui.openApps('browse', id, true); }
+    const ready = () => getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
+    if (to === 'settings') { if (ready()) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
+    // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it (a link that launched the app
+    // waits until the window is on its computer: getting there closes the dialog)
+    else if (to === 'apps') whenPlaced(() => { if (ready()) ui.openApps('browse', id, true); });
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     else if (id) openBot(id);
   }), []);

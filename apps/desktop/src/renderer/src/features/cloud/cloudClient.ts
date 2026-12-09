@@ -723,6 +723,26 @@ let reopened = false;
 const LAUNCH_WAIT_MS = 4000;
 
 /**
+ * Runs `fn` once the window has settled on its computer: hydrated, not being put on a cloud computer at launch nor
+ * switching, and a cloud computer's bots (or their saved copy) on screen. Moving onto a computer closes what was open
+ * (Connect apps, Settings), so a link that arrives with a cold launch waits for it. At once when settled already.
+ */
+export function whenPlaced(fn: () => void): void {
+  const placed = (): boolean => {
+    const l = useCloudLink.getState();
+    return getState().hydrated && !l.placing && !l.switching && (l.computer === 'local' || l.ready || l.cached);
+  };
+  if (placed()) { fn(); return; }
+  const check = (): void => {
+    if (!placed()) return;
+    offLink();
+    offStore();
+    setTimeout(fn, 0);
+  };
+  const offLink = useCloudLink.subscribe(check);
+  const offStore = useStore.subscribe(check);
+}
+/**
  * Once per launch: onto a cloud computer whenever the person has one that can work, whichever computer was on screen
  * when AppuBot was last used (chat-core `launchComputer`: the cloud computer used last, else their own before a
  * team's). A plan that ended, a sign-out or a team left: this computer stays on screen. The account is this Mac's
