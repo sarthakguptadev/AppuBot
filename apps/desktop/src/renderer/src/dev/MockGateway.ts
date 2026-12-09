@@ -23,7 +23,7 @@
 import { APPUBOT_AI_NAME, APPUBOT_AI_PROVIDER_ID } from '@appubot/protocol';
 import { isLiveTask, threadStatusOf, treeOf } from '@appubot/chat-core';
 import {
-  TASK_STATES, THREADS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
+  TASK_STATES, THREADS_FEATURE, WATCH_CALLS_FEATURE, WATCH_FEATURE, applyDelta, leanThread, newId, setPart,
   type ComputerAction, type ComputerFrame, type EventName, type EventPayload, type FileAttachment, type MethodName,
   type MethodParams, type MethodResult, type Message, type Part, type Snapshot, type TaskState, type Thread,
 } from '@appubot/protocol';
@@ -73,7 +73,7 @@ export class MockGateway implements GatewayLike {
   readonly cloud: boolean;
 
   /** what this computer names in its hello: side threads with `?tasks=1` */
-  get serverFeatures(): readonly string[] { return [...(this.opts.tasks || this.opts.mainThread ? [THREADS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE] : [])]; }
+  get serverFeatures(): readonly string[] { return [...(this.opts.tasks || this.opts.mainThread ? [THREADS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
 
   constructor(opts: { cloud?: boolean; hostName?: string } = {}) {
     this.cloud = !!opts.cloud;
@@ -251,6 +251,8 @@ export class MockGateway implements GatewayLike {
   private firstHello = true;
 
   /** `&live=1`: this cloud computer's first bot works through a job, its chat's last line changing as it goes, then again */
+  /** `&live=1`'s turn: its reply streams as a real one does (a thought, two tools, then words), so the bot's picture shows each */
+  private liveReply = '';
   private atWork(step = 0): void {
     const bot = this.db.bots[0];
     const chat = bot && this.db.threads.find((t) => t.botId === bot.id && !t.task && t.source !== 'group' && t.source !== 'channel');
@@ -258,11 +260,21 @@ export class MockGateway implements GatewayLike {
     const lines = ['Reading the Q4 brief', 'Pulling last month’s numbers', 'Comparing Q3 and Q4', 'Writing the summary'];
     if (step < lines.length) {
       this.patchThread(chat.id, { status: 'running', lastMessagePreview: lines[step]!, lastActiveAt: Date.now() });
+      const now = Date.now();
+      if (step === 0) {
+        this.liveReply = `m_live_${now}`;
+        this.emit('message.created', { id: this.liveReply, threadId: chat.id, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: now, updatedAt: now });
+        this.emit('message.delta', { threadId: chat.id, messageId: this.liveReply, partIndex: 0, partType: 'thought', delta: 'Start with the brief.', rev: 1 });
+      } else if (step < 3) {
+        this.emit('message.part', { threadId: chat.id, messageId: this.liveReply, partIndex: step, part: { type: 'tool_call', toolCallId: `tc_${step}`, title: lines[step]!, kind: 'read', status: 'in_progress', content: [], locations: [], startedAt: now }, rev: step + 1 } as never);
+      } else {
+        this.emit('message.delta', { threadId: chat.id, messageId: this.liveReply, partIndex: 3, partType: 'text', delta: 'Q4 came in 12% over Q3.', rev: 4 });
+      }
       this.later(() => this.atWork(step + 1), 2500);
       return;
     }
-    this.patchThread(chat.id, { status: 'idle', lastMessagePreview: 'Done. The Q4 summary is in Documents.', lastActiveAt: Date.now() });
-    this.emit('message.completed', { threadId: chat.id, messageId: `m_live_${Date.now()}`, status: 'complete' });
+    this.patchThread(chat.id, { status: 'idle', lastMessagePreview: 'Q4 came in 12% over Q3.', lastActiveAt: Date.now() });
+    this.emit('message.completed', { threadId: chat.id, messageId: this.liveReply || `m_live_${Date.now()}`, status: 'complete' });
     this.later(() => this.atWork(0), 6000);
   }
 

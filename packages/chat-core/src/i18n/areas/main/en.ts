@@ -969,4 +969,14 @@ export const en = {
   'main.desktopControl.dontAllow': 'Don’t allow',
   'main.desktopControl.allowChat': 'Allow for this chat',
   'main.desktopControl.allowOnce': 'Allow once',
+  // the platform's right-click menu in fields (electron/editMenu.ts)
+  'menu.undo': 'Undo',
+  'menu.redo': 'Redo',
+  'menu.cut': 'Cut',
+  'menu.copy': 'Copy',
+  'menu.paste': 'Paste',
+  'menu.selectAll': 'Select All',
+  'menu.addToDictionary': 'Add to Dictionary',
+  'menu.openLink': 'Open Link',
+  'menu.copyLink': 'Copy Link',
 } as const;

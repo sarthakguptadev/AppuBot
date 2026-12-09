@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronRight, MoreHorizontal, type LucideIcon } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { menuTarget } from './menuKeys';
+import { claimContextMenu, tidy } from './contextMenuEvents';
 
 export interface MenuItem {
   label: string;
@@ -14,6 +15,8 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   hint?: ReactNode;
+  /** its keyboard shortcut, drawn muted at the row's end ("⌘K", "⌥↑") */
+  shortcut?: string;
   /** the picker's current choice: a long list opens scrolled to it */
   current?: boolean;
   /** a check at the row's end (a select's chosen option) */
@@ -65,6 +68,7 @@ function itemBody(it: MenuItem) {
       {it.leading ?? (it.icon ? <Icon icon={it.icon} size={MENU_ICON_SIZE} strokeWidth={MENU_ICON_STROKE} className={it.danger ? '' : 'text-muted'} /> : null)}
       <span className="min-w-0 flex-1 truncate">{it.label}</span>
       {it.hint}
+      {it.shortcut ? <span className="ms-4 shrink-0 text-note text-muted">{it.shortcut}</span> : null}
       {it.items ? <Icon icon={ChevronRight} size={18} strokeWidth={1.667} className="-me-1 text-muted" /> : null}
       {it.checked ? <Icon icon={Check} size={14} className="-me-0.5 text-fg" /> : null}
     </>
@@ -80,26 +84,27 @@ function menuItems(root: HTMLElement | null): HTMLElement[] {
 const ITEM_H = 34;
 const MENU_PAD = 10;
 
+/** A menu's rows: its items, with separators between groups. */
+export type MenuItems = (MenuItem | 'separator')[];
+
+/** Where an open panel goes, given its size: its top-left corner (and a least width). */
+export type MenuPlace = (width: number, height: number) => { top: number; left: number; minWidth?: number };
+
 /**
- * Dropdown menu anchored to its trigger (rendered in a portal, closes on outside click / Esc). Past `scrollAfter`
- * items it stops growing and scrolls, showing half of the next item so the list reads as longer. Opening it moves
- * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
- * Esc or a pick hands focus back to where it was.
+ * An open menu's panel and its submenu (both in portals): the rows, their keys and the outside click that closes it.
+ * `place` puts it (under a trigger, at the pointer); `onClose(refocus)` ends it, `refocus` when a key or a pick closed
+ * it, so the focus goes back to where it was when it opened. A mousedown in `keep` (its trigger) leaves it to the trigger.
  */
-export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, matchWidth = false }: {
-  trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
-  items: (MenuItem | 'separator')[];
-  align?: 'start' | 'end';
+export function MenuPanel({ items: rows, place, onClose, keep, className, scrollAfter = 8, label }: {
+  items: MenuItems;
+  place: MenuPlace;
+  onClose: (refocus: boolean) => void;
+  keep?: RefObject<HTMLElement | null>;
   className?: string;
-  /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
-  anchorClassName?: string;
-  /** how many items show before the list scrolls */
   scrollAfter?: number;
-  /** at least as wide as its trigger (a select's list under its field) */
-  matchWidth?: boolean;
+  label?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLSpanElement>(null);
+  const items = tidy(rows);
   const menu = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; minWidth?: number } | null>(null);
   /** what had focus when the menu opened (its trigger, usually), given it back when the menu closes from the keyboard */
@@ -116,29 +121,21 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   const maxHeight = count > scrollAfter ? `min(${(scrollAfter + 0.5) * ITEM_H + MENU_PAD}px, calc(100vh - 16px))` : undefined;
 
   useLayoutEffect(() => {
-    if (!open || !anchor.current) return;
-    const r = anchor.current.getBoundingClientRect();
-    const w = Math.max(menu.current?.offsetWidth ?? 220, matchWidth ? r.width : 0);
-    const h = menu.current?.offsetHeight ?? 0;
-    let top = r.bottom + 6;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-    const left = align === 'end' ? Math.max(8, r.right - w) : Math.min(r.left, window.innerWidth - w - 8);
-    setPos({ top, left, minWidth: matchWidth ? Math.max(r.width, 220) : undefined });
-  }, [open, align, matchWidth]);
+    setPos(place(menu.current?.offsetWidth ?? 220, menu.current?.offsetHeight ?? 0));
+  }, [place]);
 
   // a long list opens on the item that is checked (a picker's current choice), if there is one
   useLayoutEffect(() => {
-    if (!open || !maxHeight) return;
+    if (!maxHeight) return;
     menu.current?.querySelector<HTMLElement>('[data-current]')?.scrollIntoView({ block: 'nearest' });
-  }, [open, maxHeight]);
+  }, [maxHeight]);
 
   // focus goes into the menu as it opens (a mouse open draws no ring: focus-visible follows the last input)
   useLayoutEffect(() => {
-    if (!open) return;
     returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const el = menu.current?.querySelector<HTMLElement>('[role="menuitem"][data-current]:not(:disabled)') ?? menuItems(menu.current)[0];
     el?.focus({ preventScroll: true });
-  }, [open]);
+  }, []);
 
   // a submenu sits beside its item (to the right, else the left), its first row level with the item
   useLayoutEffect(() => {
@@ -159,10 +156,12 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   };
 
   const close = (refocus: boolean) => {
-    setOpen(false);
     setSub(null);
-    if (refocus && returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true });
+    const to = returnTo.current;
+    onClose(refocus);
+    if (refocus && to?.isConnected) to.focus({ preventScroll: true });
   };
+  const pick = (it: Omit<MenuItem, 'items' | 'more'>) => { close(true); it.onSelect(); };
 
   const onMenuKey = (e: ReactKeyboardEvent) => {
     const list = menuItems(menu.current);
@@ -190,10 +189,9 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   };
 
   useEffect(() => {
-    if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!menu.current?.contains(t) && !subMenu.current?.contains(t) && !anchor.current?.contains(t)) close(false);
+      if (!menu.current?.contains(t) && !subMenu.current?.contains(t) && !keep?.current?.contains(t)) close(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -205,82 +203,89 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey, true);
     return () => { window.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey, true); };
-  }, [open]);
+  }, []);
 
   return (
     <>
-      <span ref={anchor} className={cn('inline-flex', anchorClassName)}>{trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}</span>
-      {open
-        ? createPortal(
-            <div
-              ref={menu}
-              role="menu"
-              onKeyDown={onMenuKey}
-              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, minWidth: pos?.minWidth, maxHeight }}
-              className={cn(MENU_PANEL, 'no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] max-w-[calc(100vw-16px)] min-w-[220px] overflow-y-auto overscroll-contain', className)}
-            >
-              {items.map((it, i) =>
-                it === 'separator' ? (
-                  <div key={`s${i}`} role="separator" className={MENU_SEPARATOR} />
-                ) : it.more ? (
-                  <div key={it.label} role="none" className="group/more relative">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={it.disabled}
-                      data-current={it.current || undefined}
-                      data-index={i}
-                      onMouseEnter={() => { if (sub && sub.index !== i) setSub(null); }}
-                      onClick={() => { close(true); it.onSelect(); }}
-                      className={cn(MENU_ITEM, MENU_ITEM_IDLE, 'pe-9', sub?.index === i && ROW_ON)}
-                    >
-                      {itemBody(it)}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-label={it.moreLabel}
-                      aria-haspopup="menu"
-                      aria-expanded={sub?.index === i}
-                      onClick={(e) => openSub(i, e.currentTarget.parentElement ?? e.currentTarget, e.detail === 0)}
-                      className="squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
-                    >
-                      <Icon icon={MoreHorizontal} size={16} />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    key={it.label}
-                    type="button"
-                    role="menuitem"
-                    disabled={it.disabled}
-                    data-current={it.current || undefined}
-                    data-index={i}
-                    aria-haspopup={it.items ? 'menu' : undefined}
-                    aria-expanded={it.items ? sub?.index === i : undefined}
-                    onMouseEnter={(e) => { if (it.items) openSub(i, e.currentTarget, false); else if (sub) setSub(null); }}
-                    onClick={(e) => {
-                      if (it.items) { openSub(i, e.currentTarget, e.detail === 0); return; }
-                      close(true);
-                      it.onSelect();
-                    }}
-                    className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, withMore && 'pe-9', sub?.index === i && ROW_ON)}
-                  >
-                    {itemBody(it)}
-                  </button>
-                ),
-              )}
-            </div>,
-            document.body,
-          )
-        : null}
-      {open && sub
+      {createPortal(
+        <div
+          ref={menu}
+          role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKey}
+          // a right-click on the menu itself is the menu's: no other menu opens over it
+          onContextMenu={(e) => e.preventDefault()}
+          style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, minWidth: pos?.minWidth, maxHeight }}
+          className={cn(MENU_PANEL, 'no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] max-w-[calc(100vw-16px)] min-w-[220px] overflow-y-auto overscroll-contain', className)}
+        >
+          {items.map((it, i) =>
+            it === 'separator' ? (
+              <div key={`s${i}`} role="separator" className={MENU_SEPARATOR} />
+            ) : it.more ? (
+              <div
+                key={it.label}
+                role="none"
+                className="group/more relative"
+                // a right-click on the row opens its own actions, as the ⋯ does
+                onContextMenu={(e) => { e.preventDefault(); openSub(i, e.currentTarget, false); }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={it.disabled}
+                  data-current={it.current || undefined}
+                  data-index={i}
+                  onMouseEnter={() => { if (sub && sub.index !== i) setSub(null); }}
+                  onClick={() => pick(it)}
+                  className={cn(MENU_ITEM, MENU_ITEM_IDLE, 'pe-9', sub?.index === i && ROW_ON)}
+                >
+                  {itemBody(it)}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-label={it.moreLabel}
+                  aria-haspopup="menu"
+                  aria-expanded={sub?.index === i}
+                  onClick={(e) => openSub(i, e.currentTarget.parentElement ?? e.currentTarget, e.detail === 0)}
+                  className="squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted opacity-0 outline-none group-hover/more:opacity-100 hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:opacity-100 aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg"
+                >
+                  <Icon icon={MoreHorizontal} size={16} />
+                </button>
+              </div>
+            ) : (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                disabled={it.disabled}
+                data-current={it.current || undefined}
+                data-index={i}
+                aria-haspopup={it.items ? 'menu' : undefined}
+                aria-expanded={it.items ? sub?.index === i : undefined}
+                aria-keyshortcuts={it.shortcut}
+                onMouseEnter={(e) => { if (it.items) openSub(i, e.currentTarget, false); else if (sub) setSub(null); }}
+                onClick={(e) => {
+                  if (it.items) { openSub(i, e.currentTarget, e.detail === 0); return; }
+                  pick(it);
+                }}
+                className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, withMore && 'pe-9', sub?.index === i && ROW_ON)}
+              >
+                {itemBody(it)}
+              </button>
+            ),
+          )}
+        </div>,
+        document.body,
+      )}
+      {sub
         ? createPortal(
             <div
               ref={subMenu}
               role="menu"
               aria-label={(items[sub.index] as MenuItem).moreLabel ?? (items[sub.index] as MenuItem).label}
               onKeyDown={onSubKey}
+              onContextMenu={(e) => e.preventDefault()}
               style={{ top: subPos?.top ?? -9999, left: subPos?.left ?? -9999 }}
               className={cn(MENU_PANEL, 'no-drag fixed z-[61] min-w-[180px]')}
             >
@@ -290,7 +295,8 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                   type="button"
                   role="menuitem"
                   disabled={s.disabled}
-                  onClick={() => { close(true); s.onSelect(); }}
+                  aria-keyshortcuts={s.shortcut}
+                  onClick={() => pick(s)}
                   className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
                 >
                   {itemBody(s)}
@@ -300,6 +306,49 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
             document.body,
           )
         : null}
+    </>
+  );
+}
+
+/**
+ * Dropdown menu anchored to its trigger (rendered in a portal, closes on outside click / Esc). Past `scrollAfter`
+ * items it stops growing and scrolls, showing half of the next item so the list reads as longer. Opening it moves
+ * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
+ * Esc or a pick hands focus back to where it was. A right-click on its trigger opens it too, under the trigger.
+ */
+export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, matchWidth = false }: {
+  trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
+  items: MenuItems;
+  align?: 'start' | 'end';
+  className?: string;
+  /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
+  anchorClassName?: string;
+  /** how many items show before the list scrolls */
+  scrollAfter?: number;
+  /** at least as wide as its trigger (a select's list under its field) */
+  matchWidth?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const place = useCallback<MenuPlace>((width, h) => {
+    const r = anchor.current!.getBoundingClientRect();
+    const w = Math.max(width, matchWidth ? r.width : 0);
+    let top = r.bottom + 6;
+    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    const left = align === 'end' ? Math.max(8, r.right - w) : Math.min(r.left, window.innerWidth - w - 8);
+    return { top, left, minWidth: matchWidth ? Math.max(r.width, 220) : undefined };
+  }, [align, matchWidth]);
+
+  return (
+    <>
+      <span
+        ref={anchor}
+        className={cn('inline-flex', anchorClassName)}
+        onContextMenu={(e) => { claimContextMenu(e); setOpen(true); }}
+      >
+        {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}
+      </span>
+      {open ? <MenuPanel items={items} place={place} onClose={() => setOpen(false)} keep={anchor} className={className} scrollAfter={scrollAfter} /> : null}
     </>
   );
 }

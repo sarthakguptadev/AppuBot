@@ -10,6 +10,7 @@ import { switchComputer, useCloudLink } from './cloudClient';
 import { cloudPhase, phaseWords, viewOfSlot } from './cloudView';
 import { RepairDialog, RepairProgress } from './FixComputer';
 import { useHeldFor } from '../../lib/connectionQuiet';
+import { IS_WEB } from '../../lib/platform';
 
 /**
  * The chat's place while the cloud is on screen with no saved copy to show yet (the first visit): quiet while it
@@ -54,7 +55,7 @@ export function CloudPane() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>
+          {IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
           {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button> : null}
           {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('cloud.pane.accountSettings')}</Button> : null}
         </div>

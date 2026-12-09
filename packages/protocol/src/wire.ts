@@ -75,11 +75,25 @@ export const THREADS_FEATURE = 'threads';
  * computer: it isn't online in the device list, and a cloud computer sleeps as if it weren't there.
  */
 export const WATCH_FEATURE = 'watch';
-/** what a watch connection hears after its hello: the bots, their chats and groups, who is working or waiting, the replies that leave a chat unread */
+/**
+ * what a watch connection hears after its hello: the bots, their chats and groups, who is working or waiting, the
+ * replies that leave a chat unread, a reply's parts as they come (what a working bot's picture shows it doing), the
+ * questions it asks and its notices
+ */
 export const WATCH_EVENTS: readonly string[] = [
   'bot.updated', 'bot.deleted', 'thread.updated', 'thread.deleted', 'group.updated', 'group.removed',
   'permission.requested', 'permission.resolved', 'message.completed',
+  'message.created', 'message.delta', 'message.part', 'question.asked', 'notification',
 ];
+/**
+ * `watch-calls`: a computer that names it back takes `WATCH_METHODS` from a watch connection (one from before takes
+ * nothing): its person at that desk, and a bot's pin or place in the list (`bots.update` with `pinned` or `order`
+ * alone). None of them makes the connection a device using the computer.
+ */
+export const WATCH_CALLS_FEATURE = 'watch-calls';
+export const WATCH_METHODS: readonly string[] = ['devices.presence', 'bots.update'];
+/** the fields of a bot a watch connection may change (`bots.update`) */
+export const WATCH_BOT_FIELDS: readonly string[] = ['pinned', 'order'];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);

@@ -8,8 +8,11 @@
 // reads as a trail above it (WorkTrail.tsx), and the reply under the trail stays exactly the same.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Bot, Message, Part } from '@appubot/protocol';
-import { BotAvatar, cn } from '../../components/ui';
+import { stripCitations, stripMarkdown, type Bot, type Message, type Part } from '@appubot/protocol';
+import { BotAvatar, cn, contextMenu } from '../../components/ui';
+import { replyMenuItems } from './chatMenus';
+import { selectedQuote, sendQuote } from './QuoteSelection';
+import { reactTo } from './Reactions';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
@@ -418,6 +421,23 @@ function useSettlePhase(streaming: boolean): Phase {
   return phase;
 }
 
+/** A reply's right-click (chatMenus.ts): its words copied as text or as Markdown, Quote for a selection, React ›. */
+function replyMenu(msg: Message) {
+  const markdown = stripCitations(layoutTurn(msg.parts).answer.map((x) => (x.part.type === 'text' ? x.part.text : '')).filter((s) => s.trim()).join('\n\n'));
+  const quote = selectedQuote(msg.threadId);
+  return replyMenuItems({
+    text: !!markdown.trim(),
+    quote: !!quote,
+    reacted: reactionBy(msg, 'user') ?? null,
+    on: {
+      copy: () => void navigator.clipboard.writeText(stripMarkdown(markdown)),
+      copyMarkdown: () => void navigator.clipboard.writeText(markdown),
+      quote: () => sendQuote(msg.threadId, quote),
+      react: (emoji) => void reactTo(msg, emoji),
+    },
+  });
+}
+
 export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: Message; botName: string; cwd?: string }) {
   const streaming = msg.status === 'streaming';
   // the answers view, always: `settings.chatView`'s "everything" layout is no longer the desktop's (its switch was
@@ -451,7 +471,7 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   // `data-quotable`: text selected in a reply can be quoted into the next message (QuoteSelection);
   // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
   return (
-    <div data-quotable data-image-gallery className="contents">
+    <div data-quotable data-image-gallery className="contents" onContextMenu={contextMenu(() => replyMenu(msg))}>
       {/* one trail across the turn's live and settled layouts, so it folds its work away as the turn ends */}
       {trail && !msg.from ? <WorkTrail msg={msg} endAt={endAt} /> : null}
       {live

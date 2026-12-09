@@ -10,7 +10,7 @@ import { useT } from '../../lib/i18n';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
-import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { basename, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
@@ -147,7 +147,11 @@ function BlobPreview({ file }: { file: globalThis.File }) {
 function Tile({ onRemove, label, children }: { onRemove: () => void; label: string; children: React.ReactNode }) {
   const t = useT();
   return (
-    <div className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2" title={label}>
+    <div
+      className="group/tile relative size-16 shrink-0 overflow-hidden rounded-card border border-border-subtle bg-surface-2"
+      title={label}
+      onContextMenu={contextMenu([{ label: t('ctx.remove'), icon: X, onSelect: onRemove }])}
+    >
       {children}
       <button type="button" aria-label={t('chat.composer.remove', { name: label })} onClick={onRemove} className="ab-pill absolute top-1 end-1 flex size-5 items-center justify-center rounded-md bg-[color:var(--ab-popover)] text-muted shadow-sm hover:text-fg">
         <Icon icon={X} size={11} />

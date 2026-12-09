@@ -13,7 +13,7 @@ const doc = { visibilityState: 'visible' as 'visible' | 'hidden', hasFocus: () =
 vi.mock('../../lib/native', () => ({ native: () => ({ version: 'test' }) }));
 vi.mock('../../lib/macName', () => ({ macName: () => 'Test Mac' }));
 
-import { RETRY_MS, WATCH_MAX, WATCHLESS_THROUGH, resetWatches, setWatchDeps, watchAll, watchTargets, watchedKeys } from './watchList';
+import { REOPEN_MS, RETRY_MS, SETTLE_MS, STEADY_MS, WATCH_MAX, WATCHLESS_THROUGH, reopenAfter, resetWatches, setWatchDeps, watchAll, watchCall, watchTargets, watchedKeys } from './watchList';
 import { useCloud } from './cloudAccount';
 import { useRosters } from './rosters';
 import { getState } from '../../lib/store';
@@ -79,10 +79,19 @@ describe('which computers are followed', () => {
     expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }), { visible: false })).toEqual([]);
   });
 
-  it('after a drop, only on a newer read; after a failed try, not for a while', () => {
+  it('after a drop, once its wait is over, never on a read from just after it; after a failed try, not for a while', () => {
     const memory = { ...none, droppedAt: new Map([['cloud', NOW]]) };
-    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW), { memory })).toEqual([]);
-    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW + 1), { memory })).toEqual(['cloud']);
+    const at = NOW + REOPEN_MS[0]!;
+    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW), { memory, now: at - 1 })).toEqual([]);
+    // a read from before the drop: the try reads afresh (watchList's own fresh read)
+    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW - 1), { memory, now: at })).toEqual(['cloud']);
+    // one taken within SETTLE_MS of the drop may not know it went to sleep
+    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW + SETTLE_MS - 1), { memory, now: at })).toEqual([]);
+    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW + SETTLE_MS), { memory, now: at })).toEqual(['cloud']);
+    // drops in a row wait longer each time
+    const third = { ...memory, drops: new Map([['cloud', 3]]) };
+    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW + REOPEN_MS[2]!), { memory: third, now: NOW + REOPEN_MS[2]! - 1 })).toEqual([]);
+    expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }, {}, NOW + REOPEN_MS[2]!), { memory: third, now: NOW + REOPEN_MS[2]! })).toEqual(['cloud']);
     const tried = { ...none, triedAt: new Map([['cloud', NOW]]) };
     expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }), { memory: tried, now: NOW + RETRY_MS - 1 })).toEqual([]);
     expect(targets([cloud('cloud')], account({ state: 'running', version: 31 }), { memory: tried, now: NOW + RETRY_MS })).toEqual(['cloud']);
@@ -133,6 +142,7 @@ beforeEach(() => {
     freshView: async () => { if (fresh) useCloud.setState({ view: fresh }); return fresh; },
     held: () => null,
     now: () => now,
+    atMac: async () => true,
   });
 });
 afterEach(() => { resetWatches(); setWatchDeps(null); useCloud.setState({ view: null }); });
@@ -243,25 +253,106 @@ describe('a watch connection', () => {
     await flush();
     expect(made).toHaveLength(0);
 
-    // connected, then it drops (it went to sleep): closed, never reconnected by the client or by the rules
+    // connected, then it drops: closed, never reconnected by the client itself
     now += RETRY_MS;
     awake(31, now);
     await flush();
     expect(made).toHaveLength(1);
     const c = made[0]!;
     c.hello([WATCH_FEATURE], {});
+    const droppedAt = now;
     c.set('reconnecting');
     await flush();
     expect(c.closes).toBe(1);
     expect(c.connects).toBe(1);
-    now += RETRY_MS * 2;
-    // the view as it was (no read since the drop): still nothing
-    useCloud.setState({ view: { ...useCloud.getState().view! } });
+    // the backend went on saying running a moment longer (the sleep wasn't written yet): nothing within the wait
+    now += 1_000;
+    useCloud.setState({ view: account({ state: 'running', version: 31 }, {}, now) });
     await flush();
     expect(made).toHaveLength(1);
-    // a newer read saying it is running again
+    // the wait over, a fresh read says it is asleep: nothing, and the drop is forgotten
+    now = droppedAt + REOPEN_MS[0]!;
+    fresh = account({ state: 'asleep', version: 31 }, {}, now);
+    useCloud.setState({ view: fresh });
+    await flush();
+    expect(made).toHaveLength(1);
+    // it wakes (the account's push): followed at once, with no wait left from the drop
+    now += 2_000;
     awake(31, now);
     await flush();
     expect(made).toHaveLength(2);
+  });
+
+  it('reopens after a drop while the computer stays awake: on a fresh read, REOPEN_MS apart and longer each time', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      awake();
+      watchAll([local, cloud('cloud')]);
+      await vi.advanceTimersByTimeAsync(0);
+      made[0]!.hello([WATCH_FEATURE], { bots: [bot('ada')] });
+      // the network drops it; the account goes on saying running
+      made[0]!.set('reconnecting');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(watchedKeys()).toEqual([]);
+      fresh = null;
+      now += REOPEN_MS[0]! - 1;
+      await vi.advanceTimersByTimeAsync(REOPEN_MS[0]! - 1);
+      expect(made).toHaveLength(1);
+      // the wait is over: the rules look again by themselves, read the account afresh, and reopen
+      now += 1;
+      awake(31, now);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(made).toHaveLength(2);
+      made[1]!.hello([WATCH_FEATURE], { bots: [bot('ada')] });
+      expect(useRosters.getState().lists.cloud!.live).toBe(true);
+      // dropped again at once: a second drop in a row waits longer
+      made[1]!.set('closed');
+      await vi.advanceTimersByTimeAsync(0);
+      now += REOPEN_MS[0]!;
+      awake(31, now);
+      await vi.advanceTimersByTimeAsync(REOPEN_MS[0]!);
+      expect(made).toHaveLength(2);
+      now += REOPEN_MS[1]! - REOPEN_MS[0]!;
+      awake(31, now);
+      await vi.advanceTimersByTimeAsync(REOPEN_MS[1]! - REOPEN_MS[0]!);
+      expect(made).toHaveLength(3);
+      // a steady connection's drop counts as a first again
+      made[2]!.hello([WATCH_FEATURE], {});
+      now += STEADY_MS;
+      made[2]!.set('closed');
+      await vi.advanceTimersByTimeAsync(0);
+      now += reopenAfter(1);
+      awake(31, now);
+      await vi.advanceTimersByTimeAsync(reopenAfter(1));
+      expect(made).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the person is at this Mac, and takes a bot\'s pin or place, only on a computer that takes calls from a watch', async () => {
+    awake();
+    watchAll([local, cloud('cloud')]);
+    await flush();
+    const c = made[0]!;
+    const calls: [string, unknown][] = [];
+    c.call = ((m: string, p: unknown) => { calls.push([m, p]); return Promise.resolve({}); }) as never;
+    // an older computer (watch alone): nothing asked of it, and no call goes
+    c.hello([WATCH_FEATURE], {});
+    await flush();
+    expect(calls).toEqual([]);
+    expect(watchCall('cloud', 'bots.update', { id: 'ada', patch: { pinned: true } })).toBeNull();
+    resetWatches();
+    awake(31, now);
+    watchAll([local, cloud('cloud')]);
+    await flush();
+    const d = made[1]!;
+    d.call = ((m: string, p: unknown) => { calls.push([m, p]); return Promise.resolve({}); }) as never;
+    d.hello([WATCH_FEATURE, 'watch-calls'], {});
+    await flush();
+    expect(calls).toEqual([['devices.presence', { foreground: true, desk: true }]]);
+    expect(watchCall('cloud', 'bots.update', { id: 'ada', patch: { order: 3 } })).not.toBeNull();
+    expect(calls[1]).toEqual(['bots.update', { id: 'ada', patch: { order: 3 } }]);
+    expect(watchCall('cloud:team_x', 'bots.update', { id: 'ada', patch: { order: 3 } })).toBeNull();
   });
 });

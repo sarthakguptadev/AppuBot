@@ -5,6 +5,7 @@ import { machineParams, useT } from '../../lib/i18n';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
 import { useHeldFor } from '../../lib/connectionQuiet';
+import { IS_WEB } from '../../lib/platform';
 
 /**
  * A slim line at the top of the chat card when a cloud computer's saved copy is on screen and the computer hasn't
@@ -28,7 +29,7 @@ export function CloudSyncStrip() {
           <Icon icon={Cloud} size={13} className="text-muted" />
           <span className="truncate">{view.text}</span>
           <Button size="sm" variant="ghost" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('cloud.tryAgain')}</Button>
-          <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>
+          {IS_WEB ? null : <Button size="sm" variant="ghost" onClick={() => void switchComputer('local')}>{t('cloud.pane.back', machineParams())}</Button>}
         </motion.div>
       ) : null}
     </AnimatePresence>

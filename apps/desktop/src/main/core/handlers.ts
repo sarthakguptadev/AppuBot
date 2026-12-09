@@ -652,7 +652,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     // AppuBot Cloud: the Mac's account (owner only, see checkRole) and the cloud computer's export
     'cloudAccount.status': (p) => s.cloudAccount.status(p.refresh),
-    'cloudAccount.signIn': () => s.cloudAccount.startSignIn(),
+    'cloudAccount.signIn': (p) => s.cloudAccount.startSignIn(p),
     'cloudAccount.finishSignIn': (p) => s.cloudAccount.finishSignIn(p),
     'cloudAccount.signOut': () => s.cloudAccount.signOut(),
     'cloudAccount.checkout': (p) => s.cloudAccount.checkout(p),

@@ -64,6 +64,15 @@ describe('every computer\'s bots in one list', () => {
     expect(out.listed.map((r) => r.presence)).toEqual([null, 'needs-you', null]);
   });
 
+  it('shows a saved copy\'s last state with `lastState`, as its own computer\'s view shows that copy', () => {
+    const out = allBots([
+      part('local', [bot('a', 1)], { threads: [thread('t1', 'a')], here: true, live: true }),
+      part('cloud', [bot('b', 2)], { threads: [thread('t2', 'b', { status: 'running' })] }),
+      part('cloud:c:x', [bot('c', 3)], { threads: [thread('t5', 'c')], asks: [{ threadId: 't5' }] }),
+    ], { ...opts, lastState: true });
+    expect(out.listed.map((r) => [r.bot.id, r.presence])).toEqual([['a', null], ['b', 'working'], ['c', 'needs-you']]);
+  });
+
   it('lists every computer\'s groups with their own members, newest activity first', () => {
     const out = allBots([
       part('local', [bot('a', 1)], { groups: [group('g1', ['a'], 5)], here: true, live: true }),

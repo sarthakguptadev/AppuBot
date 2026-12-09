@@ -960,4 +960,13 @@ export default {
   'main.desktopControl.dontAllow': '허용 안 함',
   'main.desktopControl.allowChat': '이 채팅에 허용',
   'main.desktopControl.allowOnce': '한 번 허용',
+  'menu.undo': '실행 취소',
+  'menu.redo': '실행 복귀',
+  'menu.cut': '오려두기',
+  'menu.copy': '복사하기',
+  'menu.paste': '붙여넣기',
+  'menu.selectAll': '전체 선택',
+  'menu.addToDictionary': '사전에 추가',
+  'menu.openLink': '링크 열기',
+  'menu.copyLink': '링크 복사',
 } satisfies Translation<typeof en>;

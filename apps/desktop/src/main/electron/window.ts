@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, app, nativeTheme, screen, shell, type TitleBarOverlayOptions } from 'electron';
 import { dark, light } from '@appubot/theme';
+import { attachEditMenu } from './editMenu';
 import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } from './windowBounds';
 
 let win: BrowserWindow | null = null;
@@ -156,6 +157,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
   win.on('closed', () => { win = null; });
   // Chromium keeps a zoom across launches (per origin): one left on the old ~110% default goes to 100%, once
   win.webContents.once('did-finish-load', () => { if (win) settleZoom(win); });
+  // Cut, Copy, Paste and spelling in fields; the app's own menus everywhere else (renderer ContextMenu.tsx)
+  attachEditMenu(win.webContents);
   // external links open in the browser, never in-app
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:|^mailto:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);

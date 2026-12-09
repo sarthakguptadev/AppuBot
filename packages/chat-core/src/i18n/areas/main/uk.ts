@@ -981,4 +981,13 @@ export default {
   'main.desktopControl.dontAllow': 'Не дозволяти',
   'main.desktopControl.allowChat': 'Дозволити для цього чату',
   'main.desktopControl.allowOnce': 'Дозволити раз',
+  'menu.undo': 'Скасувати',
+  'menu.redo': 'Повторити',
+  'menu.cut': 'Вирізати',
+  'menu.copy': 'Копіювати',
+  'menu.paste': 'Вставити',
+  'menu.selectAll': 'Вибрати все',
+  'menu.addToDictionary': 'Додати до словника',
+  'menu.openLink': 'Відкрити посилання',
+  'menu.copyLink': 'Копіювати посилання',
 } satisfies Translation<typeof en>;

@@ -950,4 +950,13 @@ export default {
   'main.desktopControl.dontAllow': 'Non consentire',
   'main.desktopControl.allowChat': 'Consenti per questa chat',
   'main.desktopControl.allowOnce': 'Consenti una volta',
+  'menu.undo': 'Annulla',
+  'menu.redo': 'Ripeti',
+  'menu.cut': 'Taglia',
+  'menu.copy': 'Copia',
+  'menu.paste': 'Incolla',
+  'menu.selectAll': 'Seleziona tutto',
+  'menu.addToDictionary': 'Aggiungi al dizionario',
+  'menu.openLink': 'Apri link',
+  'menu.copyLink': 'Copia link',
 } satisfies Translation<typeof en>;

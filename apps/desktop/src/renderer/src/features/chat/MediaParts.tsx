@@ -13,10 +13,13 @@
 // Adapted from Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import type { FileAttachment, Part } from '@appubot/protocol';
 import { Download, ExternalLink, File, FileText, FolderOpen, Music, Video } from '../../components/ui/icons';
-import { Button, Icon, RevealImg, Spinner, cn } from '../../components/ui';
+import { Button, Icon, RevealImg, Spinner, addContextMenu, cn, contextMenu } from '../../components/ui';
+import { fileMenuItems, pictureMenuItems } from './chatMenus';
+import { copyImageOrSay } from './copyImage';
 import { mediaShapes } from '../../lib/imageCache';
 import { basename, bytes } from '@appubot/chat-core';
 import { native } from '../../lib/native';
+import { call } from '../../lib/actions';
 import { openInApp } from '../files/FileViewer';
 import { ClipPlayer } from '../files/ClipPlayer';
 import { useEffect, useState } from 'react';
@@ -24,7 +27,7 @@ import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
 import { useCloudFiles } from '../cloud/cloudClient';
 import { downloadRemoteFile, progressLabel, useFileProgress, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
-import { galleryProps, openGalleryAt } from './imageGallery';
+import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { machineParams, t, useT } from '../../lib/i18n';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
 import { DocumentCard } from './PagePart';
@@ -85,7 +88,25 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
     : { style: undefined, className: wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square' };
   const action = 'flex size-7 items-center justify-center rounded-[8px] bg-black/55 text-white backdrop-blur-sm hover:bg-black/70';
   return (
-    <div className={cn('group/pic relative overflow-hidden bg-surface-2', box.className)} style={box.style}>
+    <div
+      className={cn('group/pic relative overflow-hidden bg-surface-2', box.className)}
+      style={box.style}
+      onContextMenu={(e) => {
+        const el = e.currentTarget.querySelector('[data-gallery-src]');
+        addContextMenu(e, pictureMenuItems({
+          view: !!src && !busy,
+          open: !!file && sending === undefined,
+          save: !file || sending !== undefined ? null : remote ? 'download' : file.path ? 'reveal' : null,
+          on: {
+            view: () => openGalleryOn(el),
+            open: () => { if (file) openInApp(file); },
+            copy: () => { if (src) copyImageOrSay(src); },
+            reveal: () => { if (file?.path) void native().showInFolder(file.path); },
+            download: () => { if (file) void downloadRemoteFile(file); },
+          },
+        }));
+      }}
+    >
       {src ? (
         <button type="button" aria-label={t('chat.media.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
           <RevealImg src={src} alt={file?.name ?? ''} />
@@ -128,7 +149,30 @@ export function FileTile({ file, sending }: { file: FileAttachment; sending?: st
   return isPictureFile(file) ? <ImageBox pictures={[{ file, sending }]} /> : <FileCard file={file} sending={sending} />;
 }
 
+/** A file's card, with its right-click (chatMenus.ts `fileMenuItems`): Open, Show in Finder or Download, Copy path. */
 function FileCard({ file, sending }: { file: FileAttachment; sending?: string }) {
+  const remote = useRemoteComputer();
+  const ready = sending === undefined;
+  return (
+    <div
+      className="contents"
+      onContextMenu={ready ? contextMenu(fileMenuItems({
+        save: remote ? 'download' : file.path ? 'reveal' : null,
+        ...(!remote && file.path ? { path: file.path } : {}),
+        on: {
+          open: () => openInApp(file),
+          reveal: () => { if (file.path) void native().showInFolder(file.path); },
+          download: () => void downloadRemoteFile(file),
+          copyPath: () => void navigator.clipboard.writeText(file.path ?? ''),
+        },
+      })) : undefined}
+    >
+      <FileCardBody file={file} sending={sending} />
+    </div>
+  );
+}
+
+function FileCardBody({ file, sending }: { file: FileAttachment; sending?: string }) {
   // a cloud computer's files come through its channel: re-render once their bytes are here
   useT();
   useCloudFiles((s) => s.rev);
@@ -221,6 +265,10 @@ export function PathChip({ path }: { path: string }) {
       type="button"
       title={path}
       onClick={() => void native().showInFolder(path)}
+      onContextMenu={contextMenu(fileMenuItems({
+        save: 'reveal', path,
+        on: { open: () => void call('system.openPath', { path }), reveal: () => void native().showInFolder(path), download: () => {}, copyPath: () => void navigator.clipboard.writeText(path) },
+      }))}
       className="inline-flex h-7 max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2 hover:text-fg"
     >
       <Icon icon={File} size={14} className="text-muted" />

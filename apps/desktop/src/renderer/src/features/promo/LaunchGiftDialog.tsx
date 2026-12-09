@@ -21,7 +21,7 @@ import { useAppearancePrefs } from '../../lib/appearance';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { useT } from '../../lib/i18n';
-import { IS_MAC } from '../../lib/platform';
+import { MAC_WINDOW } from '../../lib/platform';
 import { macSystemOf, ui, useStore } from '../../lib/store';
 import { DitherBackground } from '../chat/DitherBackground';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -176,7 +176,7 @@ function TopBar({ promo, onClose }: { promo: PromoStatus; onClose?: () => void }
   const ends = useEnds(promo);
   return (
     // beside macOS's traffic lights; Windows and Linux have their window buttons on the right (--wco-right)
-    <div className={cn('relative flex h-16 shrink-0 items-center gap-2.5 pr-[calc(14px+var(--wco-right))]', IS_MAC ? 'pl-[97px]' : 'pl-5')}>
+    <div className={cn('relative flex h-16 shrink-0 items-center gap-2.5 pr-[calc(14px+var(--wco-right))]', MAC_WINDOW ? 'pl-[97px]' : 'pl-5')}>
       <Logo size={22} className="rounded-[6px]" />
       <span className="text-copy font-medium text-fg">{launchGift().eyebrow}</span>
       {ends ? <span className="ab-pill squircle rounded-[6px] bg-accent-soft px-2 py-0.5 text-note font-medium text-accent">{ends}</span> : null}

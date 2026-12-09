@@ -36,13 +36,15 @@ export interface AllBots {
 /**
  * Every computer's bots and groups as the sidebar lists them. `waiting` (threads with an approval asked) is the
  * computer on screen's, a list following another computer brings its own (`asks`); a list that doesn't follow its
- * computer (a saved copy) shows no one working or waiting, since that may long be over.
+ * computer (a saved copy) shows no one working or waiting, since that may long be over, unless `lastState`: then it
+ * shows what it last held, as that computer's own view does from the same copy.
  */
-export function allBots(parts: readonly ComputerLists[], opts: { unread: Readonly<Record<string, unknown>>; waiting: ReadonlySet<string> }): AllBots {
+export function allBots(parts: readonly ComputerLists[], opts: { unread: Readonly<Record<string, unknown>>; waiting: ReadonlySet<string>; lastState?: boolean }): AllBots {
   const none = new Set<string>();
-  const waitingOf = (p: ComputerLists): ReadonlySet<string> => (p.here ? opts.waiting : p.live && p.asks?.length ? new Set(p.asks.map((a) => a.threadId)) : none);
+  const shows = (p: ComputerLists) => p.live || !!opts.lastState;
+  const waitingOf = (p: ComputerLists): ReadonlySet<string> => (p.here ? opts.waiting : shows(p) && p.asks?.length ? new Set(p.asks.map((a) => a.threadId)) : none);
   const rows: BotListing[] = parts.flatMap((p) => buildRoster(p.bots, p.threads, { unread: opts.unread, waiting: waitingOf(p) })
-    .map((r) => ({ ...r, ...(p.live ? {} : { presence: null }), key: p.key, here: p.here })));
+    .map((r) => ({ ...r, ...(shows(p) ? {} : { presence: null }), key: p.key, here: p.here })));
   const order = (list: BotListing[]) => [...list].sort((a, b) => byPlace(a.bot, b.bot));
   const groupRows: GroupListing[] = parts.flatMap((p) => p.groups.map((g) => ({
     key: p.key, group: g, here: p.here,

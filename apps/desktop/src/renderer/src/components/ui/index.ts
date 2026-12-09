@@ -12,8 +12,10 @@ export { FlatLogo, Logo, LogoMark } from './Logo';
 export { Dialog, isDialogOpen, useDialogOpen, useModalPresence, MODAL_BACKDROP, MODAL_SURFACE, type DialogProps } from './Dialog';
 export {
   Menu, MENU_PANEL, MENU_ITEM, MENU_ITEM_TALL, MENU_ITEM_IDLE, MENU_ITEM_DANGER, MENU_SEPARATOR, MENU_ICON_SIZE, MENU_ICON_STROKE, ROW_HOVER, ROW_ON, ROW_PRESS,
-  type MenuItem,
+  MenuPanel, type MenuItem, type MenuItems,
 } from './Menu';
+export { ContextMenuHost, openContextMenu, closeContextMenu } from './ContextMenu';
+export { addContextMenu, claimContextMenu, contextMenu, type MenuSource } from './contextMenuEvents';
 export { Popover } from './Popover';
 export type { TabItem } from './Tabs';
 export { Tooltip, TooltipHost } from './Tooltip';

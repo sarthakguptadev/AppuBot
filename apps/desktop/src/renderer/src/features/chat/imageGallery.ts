@@ -59,3 +59,9 @@ export function openGalleryAt(e: MouseEvent<Element>): void {
   e.preventDefault();
   useGallery.setState({ gallery: collectGallery(el) });
 }
+
+/** Opens the gallery on a picture (`el`: one with galleryProps, or inside one), as a click on it does. */
+export function openGalleryOn(el: Element | null): void {
+  const at = el?.closest('[data-gallery-src]');
+  if (at) useGallery.setState({ gallery: collectGallery(at) });
+}

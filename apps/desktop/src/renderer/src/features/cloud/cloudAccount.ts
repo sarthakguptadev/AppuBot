@@ -109,9 +109,9 @@ async function act<T>(key: string, errorTitle: string, fn: () => Promise<T>): Pr
   }
 }
 
-/** The browser sign-in (PKCE): the Mac opens the page; main finishes it when the browser comes back (`appubot://cloud/signed-in`, electron/cloudLinks.ts). */
-export function signInToCloud(): Promise<unknown> {
-  return act('signIn', t('cloud.account.err.signIn'), () => cloudCall('cloudAccount.signIn', {}));
+/** The browser sign-in (PKCE), on its Create account side with `signup`: the Mac opens the page; main finishes it when the browser comes back (`appubot://cloud/signed-in`, electron/cloudLinks.ts). */
+export function signInToCloud(opts: { signup?: boolean } = {}): Promise<unknown> {
+  return act('signIn', t('cloud.account.err.signIn'), () => cloudCall('cloudAccount.signIn', opts.signup ? { signup: true } : {}));
 }
 
 export async function signOutOfCloud(): Promise<void> {

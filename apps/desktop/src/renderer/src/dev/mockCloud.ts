@@ -558,7 +558,8 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   /** team actions answer at once and the view follows a moment later, as the core's `cloudAccount.updated` does */
   const teamAnswer = (team: CloudTeam): CloudTeam => { g.later(refresh, 200); return team; };
   return {
-    'cloudAccount.status': () => view,
+    // a refresh reads afresh (a few seconds old at most), as main's service does
+    'cloudAccount.status': (p) => (p?.refresh ? (view = { ...view, readAt: Date.now() }) : view),
     'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://appu.bot/app/sign-in?mock=1', state: 'mock-state' }; },
     'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },

@@ -12,6 +12,22 @@ export interface QuoteRequest { threadId: string; text: string }
 /** Longest quote kept (a whole long reply can still be selected; its start is what matters). */
 const QUOTE_MAX = 2000;
 
+/** The text selected in one of this chat's replies, to quote ('' where there is none). */
+export function selectedQuote(threadId: string): string {
+  const sel = window.getSelection();
+  const range = sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null;
+  const node = range?.commonAncestorContainer;
+  const el = node instanceof Element ? node : node?.parentElement;
+  const inReply = el?.closest('[data-quotable]') && el.closest('[data-transcript]')?.getAttribute('data-transcript') === threadId;
+  return inReply ? sel!.toString().trim().slice(0, QUOTE_MAX) : '';
+}
+
+/** Hands `text` to the composer as a quote above the next message. */
+export function sendQuote(threadId: string, text: string): void {
+  window.dispatchEvent(new CustomEvent<QuoteRequest>(QUOTE_EVENT, { detail: { threadId, text } }));
+  window.getSelection()?.removeAllRanges();
+}
+
 export function QuoteSelection({ threadId }: { threadId: string }) {
   const t = useT();
   const [at, setAt] = useState<{ x: number; y: number; text: string } | null>(null);

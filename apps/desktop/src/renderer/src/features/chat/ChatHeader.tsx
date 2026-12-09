@@ -6,9 +6,11 @@
 import { useState, type FocusEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
-import { BotAvatar, Button, Icon, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, Icon, Tooltip, cn, contextMenu } from '../../components/ui';
+import { headerMenuItems } from './chatMenus';
+import { openFind } from './ThreadSearch';
 import { ChevronLeft, ChevronRight, GlobeSimple } from '../../components/ui/icons';
-import { openThread } from '../../lib/actions';
+import { openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { setState, ui, useStore } from '../../lib/store';
 import { useWorkMood } from '../../lib/workMood';
 import { useT } from '../../lib/i18n';
@@ -71,6 +73,17 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
         <button
           type="button"
           onClick={() => (panelOpen ? setState({ rightOpen: false }) : ui.openRight('threads'))}
+          onContextMenu={contextMenu(headerMenuItems({
+            pinned: !!bot.pinned,
+            on: {
+              threads: () => ui.openRight('threads'),
+              settings: () => openBotDetails(bot.id),
+              rename: () => ui.openModal({ kind: 'rename-bot', botId: bot.id }),
+              pin: () => void setPinned(bot, !bot.pinned),
+              find: openFind,
+              copyId: () => void navigator.clipboard.writeText(bot.id),
+            },
+          }))}
           aria-label={t('chat.header.detailsOf', { name: bot.name })}
           aria-expanded={panelOpen}
           onPointerEnter={() => setHovered(true)}

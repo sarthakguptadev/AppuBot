@@ -8,7 +8,8 @@ import { useState } from 'react';
 import type { Message } from '@appubot/protocol';
 import { agentDisplayName, turnFailure, type FailureFix } from '@appubot/chat-core';
 import { AlertTriangle, LogIn, RefreshCw } from '../../components/ui/icons';
-import { Button, Icon } from '../../components/ui';
+import { Button, Icon, contextMenu } from '../../components/ui';
+import { failureMenuItems } from './chatMenus';
 import { sendMessage } from '../../lib/actions';
 import { ui, useStore } from '../../lib/store';
 import { ThreadModelPicker } from './ComposerBar';
@@ -45,7 +46,14 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   };
   const buttons = fixes.filter((x) => x !== 'model');
   return (
-    <section aria-label={f.title} className="chat-generative glass-raised squircle w-full max-w-[34rem] rounded-card">
+    <section
+      aria-label={f.title}
+      onContextMenu={contextMenu(failureMenuItems({
+        retry: fixes.includes('retry'),
+        detail: !!f.detail,
+        on: { retry: () => void retry(), copy: () => void navigator.clipboard.writeText(f.detail ?? '') },
+      }))}
+      className="chat-generative glass-raised squircle w-full max-w-[34rem] rounded-card">
       <div className="flex flex-col gap-3 px-4 pt-3.5 pb-3.5">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-warning)_16%,transparent)] text-warning">

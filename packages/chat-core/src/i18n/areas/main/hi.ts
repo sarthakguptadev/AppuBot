@@ -967,4 +967,13 @@ export default {
   'main.desktopControl.dontAllow': 'अनुमति न दें',
   'main.desktopControl.allowChat': 'इस चैट के लिए अनुमति दें',
   'main.desktopControl.allowOnce': 'एक बार अनुमति दें',
+  'menu.undo': 'पूर्ववत करें',
+  'menu.redo': 'फिर से करें',
+  'menu.cut': 'काटें',
+  'menu.copy': 'कॉपी करें',
+  'menu.paste': 'पेस्ट करें',
+  'menu.selectAll': 'सभी चुनें',
+  'menu.addToDictionary': 'शब्दकोश में जोड़ें',
+  'menu.openLink': 'लिंक खोलें',
+  'menu.copyLink': 'लिंक कॉपी करें',
 } satisfies Translation<typeof en>;

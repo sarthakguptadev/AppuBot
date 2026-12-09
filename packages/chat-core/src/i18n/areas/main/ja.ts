@@ -960,4 +960,13 @@ export default {
   'main.desktopControl.dontAllow': '許可しない',
   'main.desktopControl.allowChat': 'このチャットで許可',
   'main.desktopControl.allowOnce': '今回のみ許可',
+  'menu.undo': '取り消す',
+  'menu.redo': 'やり直す',
+  'menu.cut': 'カット',
+  'menu.copy': 'コピー',
+  'menu.paste': 'ペースト',
+  'menu.selectAll': 'すべてを選択',
+  'menu.addToDictionary': '辞書に追加',
+  'menu.openLink': 'リンクを開く',
+  'menu.copyLink': 'リンクをコピー',
 } satisfies Translation<typeof en>;

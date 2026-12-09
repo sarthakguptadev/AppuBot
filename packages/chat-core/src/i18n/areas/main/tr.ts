@@ -967,4 +967,13 @@ export default {
   'main.desktopControl.dontAllow': 'İzin verme',
   'main.desktopControl.allowChat': 'Bu sohbet için izin ver',
   'main.desktopControl.allowOnce': 'Bir kez izin ver',
+  'menu.undo': 'Geri Al',
+  'menu.redo': 'Yinele',
+  'menu.cut': 'Kes',
+  'menu.copy': 'Kopyala',
+  'menu.paste': 'Yapıştır',
+  'menu.selectAll': 'Tümünü Seç',
+  'menu.addToDictionary': 'Sözlüğe Ekle',
+  'menu.openLink': 'Bağlantıyı Aç',
+  'menu.copyLink': 'Bağlantıyı Kopyala',
 } satisfies Translation<typeof en>;

@@ -4,10 +4,10 @@
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useState, type ReactNode } from 'react';
 import {
-  Brain, ComputerUse, File, Globe, Hammer, MessageSquare, PenLine, Search, Send, SquareTerminal, ToggleLeft,
+  Brain, ComputerUse, Copy, Eye, EyeOff, File, Globe, Hammer, MessageSquare, PenLine, Search, Send, SquareTerminal, ToggleLeft,
   type IconComponent,
 } from '../../components/ui/icons';
-import { Icon, cn } from '../../components/ui';
+import { Icon, cn, contextMenu } from '../../components/ui';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { useStore } from '../../lib/store';
 import { DisclosureChevron, DisclosureRegion } from './Disclosure';
@@ -17,7 +17,7 @@ import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import { t, tn, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 import {
-  basename, editedFiles, failureInfo, isRunning, summarizeGroup, thoughtLine, toolIconKey, toolMeta, toolSentence,
+  basename, editedFiles, rawCommand, failureInfo, isRunning, summarizeGroup, thoughtLine, toolIconKey, toolMeta, toolSentence,
   type Category, type ToolCallPart, type ToolIconKey, type ToolMeta,
 } from '@appubot/chat-core';
 
@@ -67,12 +67,20 @@ function MetaTail({ meta }: { meta: ToolMeta | null }) {
 }
 
 /** A row that opens its details inline: chevron after the text, details indented under it. */
-function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ms-5 min-w-0 pt-2', title }: {
+function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detailsClassName = 'ms-5 min-w-0 pt-2', title, copy }: {
   summary: ReactNode; after?: ReactNode; children: ReactNode; rowClassName?: string; detailsClassName?: string; title?: string;
+  /** what its right-click copies: the command it ran, the file it edited */
+  copy?: { label: string; text: string };
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="group/tool-details min-w-0">
+    <div
+      className="group/tool-details min-w-0"
+      onContextMenu={contextMenu(() => [
+        { label: open ? t('chat.header.hideDetails') : t('ctx.showDetails'), icon: open ? EyeOff : Eye, onSelect: () => setOpen((o) => !o) },
+        ...(copy?.text ? [{ label: copy.label, icon: Copy, onSelect: () => void navigator.clipboard.writeText(copy.text) }] : []),
+      ])}
+    >
       <button type="button" aria-expanded={open} title={title} onClick={() => setOpen((o) => !o)} className={rowClassName}>
         {summary}
         <DisclosureChevron open={open} className={CHEVRON} />
@@ -102,7 +110,7 @@ function EditRows({ part, files, meta }: { part: ToolCallPart; files: ReturnType
           </>
         );
         return hasToolDetails(own) ? (
-          <DetailsDisclosure key={f.path} rowClassName={FILE_ROW} summary={content} title={f.path}><ToolDetails part={own} /></DetailsDisclosure>
+          <DetailsDisclosure key={f.path} rowClassName={FILE_ROW} summary={content} title={f.path} copy={{ label: t('ctx.copyPath'), text: f.path }}><ToolDetails part={own} /></DetailsDisclosure>
         ) : (
           <div key={f.path} className={FILE_ROW} title={f.path}>{content}</div>
         );
@@ -139,7 +147,7 @@ export const ToolRow = memo(function ToolRow({ part, settled, interrupted, ended
   return (
     <div className="py-0.5">
       {hasToolDetails(part) ? (
-        <DetailsDisclosure summary={content} after={excerpt}><ToolDetails part={part} /></DetailsDisclosure>
+        <DetailsDisclosure summary={content} after={excerpt} copy={part.kind === 'execute' ? { label: t('ctx.copyCommand'), text: rawCommand(part.rawInput) ?? '' } : undefined}><ToolDetails part={part} /></DetailsDisclosure>
       ) : (
         <><div className={ROW}>{content}</div>{excerpt}</>
       )}

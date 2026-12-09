@@ -995,4 +995,13 @@ export default {
   'main.desktopControl.dontAllow': 'عدم السماح',
   'main.desktopControl.allowChat': 'السماح لهذه المحادثة',
   'main.desktopControl.allowOnce': 'السماح مرة واحدة',
+  'menu.undo': 'تراجع',
+  'menu.redo': 'إعادة',
+  'menu.cut': 'قص',
+  'menu.copy': 'نسخ',
+  'menu.paste': 'لصق',
+  'menu.selectAll': 'تحديد الكل',
+  'menu.addToDictionary': 'إضافة إلى القاموس',
+  'menu.openLink': 'فتح الرابط',
+  'menu.copyLink': 'نسخ الرابط',
 } satisfies Translation<typeof en>;

@@ -967,4 +967,13 @@ export default {
   'main.desktopControl.dontAllow': 'Niet toestaan',
   'main.desktopControl.allowChat': 'Toestaan voor deze chat',
   'main.desktopControl.allowOnce': 'Eén keer toestaan',
+  'menu.undo': 'Herstel',
+  'menu.redo': 'Opnieuw',
+  'menu.cut': 'Knip',
+  'menu.copy': 'Kopieer',
+  'menu.paste': 'Plak',
+  'menu.selectAll': 'Selecteer alles',
+  'menu.addToDictionary': 'Voeg toe aan woordenboek',
+  'menu.openLink': 'Open link',
+  'menu.copyLink': 'Kopieer link',
 } satisfies Translation<typeof en>;

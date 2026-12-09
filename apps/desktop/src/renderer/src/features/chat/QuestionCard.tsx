@@ -6,8 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Part } from '@appubot/protocol';
-import { PenLine } from '../../components/ui/icons';
-import { Icon, Kbd, cn } from '../../components/ui';
+import { Copy, PenLine } from '../../components/ui/icons';
+import { Icon, Kbd, cn, contextMenu } from '../../components/ui';
 import { answerQuestion, usePendingAnswers } from '../../lib/actions';
 import { useT } from '../../lib/i18n';
 
@@ -85,7 +85,17 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
   const chosen = answer ? part.options.indexOf(answer) : -1;
   const exit = reduce ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0, marginTop: 0, transition: FOLD };
   return (
-    <section aria-label={part.question} className="gen-q chat-generative squircle w-full max-w-[34rem]" data-answered={answer ? true : undefined}>
+    <section
+      aria-label={part.question}
+      className="gen-q chat-generative squircle w-full max-w-[34rem]"
+      data-answered={answer ? true : undefined}
+      // its answers while it waits for one, each with its letter; its question to copy
+      onContextMenu={contextMenu([
+        ...(open ? part.options.map((o, i) => ({ label: o, ...(i < KEYS ? { shortcut: String.fromCharCode(65 + i) } : {}), onSelect: () => submit(o) })) : []),
+        'separator',
+        { label: t('ctx.copyQuestion'), icon: Copy, onSelect: () => void navigator.clipboard.writeText(part.question) },
+      ])}
+    >
       <div className="flex flex-col gap-0.5 px-2 pb-2">
         <span className="text-note text-muted">{expired && !answer ? t('chat.question.asked', { name: botName }) : t('chat.question.asks', { name: botName })}</span>
         {/* questions can be several lines (a bot asking to change another bot shows the whole new text): keep them */}

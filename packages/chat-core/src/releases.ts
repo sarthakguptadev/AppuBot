@@ -12,6 +12,53 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1208.2',
+    headline: 'Right-click shows the right actions, and Sign in when signed out',
+    features: [
+      {
+        id: 'right-click-everywhere',
+        icon: 'sparkles',
+        title: 'Right-click shows the right actions',
+        summary: 'Right-click a bot, thread, button or field for what you can do there, with shortcuts beside them.',
+        description: 'Right-click anything in the window for the actions that fit it. Bots can be opened, renamed, pinned, marked as read or unread, moved up or down, or have their ID copied. Threads can be opened, renamed, marked, archived or deleted. Buttons that open a menu open it on right-click too. Text fields get spelling fixes, Cut, Copy and Paste, and rows show their keyboard shortcuts.',
+      },
+      {
+        id: 'sign-in-menu',
+        icon: 'key',
+        title: 'Sign in from the account button',
+        summary: 'When you\'re signed out, the account button offers Sign in and Create account.',
+        description: 'When you\'re signed out, the account button now offers Sign in and Create account instead of Upgrade plan. Create account opens the sign-up page directly. When you\'re signed in, it shows your account, Billing, Settings and Log out.',
+      },
+      {
+        id: 'right-click-chat',
+        icon: 'chat',
+        title: 'Right-click in a chat',
+        summary: 'Copy a reply as text or Markdown, quote it, open or copy a link, copy code, or copy a picture.',
+        description: 'Right-click a reply to copy it as text or Markdown, quote what you selected or react. Links open or copy, code blocks copy, and pictures and files open, show in Finder or copy. A message that didn\'t send can be tried again, edited or deleted, and a failed turn can be tried again.',
+      },
+    ],
+  },
+  {
+    version: '2026.1208.1',
+    headline: 'Every computer\'s bots look and act the same with all listed',
+    features: [
+      {
+        id: 'all-same-as-picked',
+        icon: 'computer',
+        title: 'All shows bots as their computer does',
+        summary: 'With all computers listed, cloud bots look and act as they do with their computer open, even after it sleeps.',
+        description: 'With all your computers listed, a cloud computer\'s bots now look and act as they do with that computer picked: their picture shows what they are doing, their threads open under them, right-click, pin and drag work, and new replies are marked. A cloud computer that is asleep isn\'t greyed out any more: its bots show as they were last. When it wakes for a message from Telegram, a routine or your phone, the list follows it within seconds.',
+      },
+      {
+        id: 'sleep-sooner',
+        icon: 'cloud',
+        title: 'Cloud computers sleep sooner',
+        summary: 'A cloud computer you switched away from no longer stays awake for up to half an hour while you use AppuBot.',
+        description: 'A cloud computer you switched away from no longer stays awake for up to half an hour while AppuBot is in front. It goes back to sleeping as usual a minute after you leave it.',
+      },
+    ],
+  },
+  {
     version: '2026.1207.2',
     headline: 'Drag bots into your order, and see every computer\'s bots work live',
     features: [

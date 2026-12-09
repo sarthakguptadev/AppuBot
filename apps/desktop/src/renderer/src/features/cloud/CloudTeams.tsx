@@ -258,8 +258,8 @@ export function RenameComputerDialog({ computer, open, onClose }: { computer: { 
   );
 }
 
-/** One field for a name (a team's, a computer's): Save once it is a new name of 60 characters at most. */
-function NameDialog({ open, onClose, current, busy, title, description, label, onSave }: {
+/** One field for a name (a team's, a computer's, a bot's): Save once it is a new name of 60 characters at most. */
+export function NameDialog({ open, onClose, current, busy, title, description, label, onSave }: {
   open: boolean; onClose: () => void; current: string; busy: boolean; title: string; description?: string; label: string; onSave: (name: string) => Promise<boolean>;
 }) {
   const t = useT();

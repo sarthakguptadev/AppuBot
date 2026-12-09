@@ -4,8 +4,9 @@
  *
  * - the computer on screen takes it at once (shown at once, put back if it refuses);
  * - this Mac, while another computer is on screen, takes it through its own gateway, which is always connected;
- * - a cloud computer or server not on screen is never woken for it: its new places wait here (kept on disk, and shown
- *   in the list meanwhile) and go to it the next time it is on screen.
+ * - a cloud computer or server not on screen is never woken for it: an awake one followed under All takes it through
+ *   its watch (`watchCall`); otherwise its new places wait here (kept on disk, and shown in the list meanwhile) and go
+ *   to it the next time it is on screen.
  */
 import { create } from 'zustand';
 import { moveTo, placeOf, type BotListing } from '@appubot/chat-core';
@@ -14,6 +15,7 @@ import { optimistic } from '../../lib/optimistic';
 import { localGateway, rpc } from '../../lib/gateway';
 import { t } from '../../lib/i18n';
 import { MAC } from './rosters';
+import { watchCall } from './watchList';
 
 const STORE_KEY = 'appubot.botOrder.waiting';
 
@@ -68,6 +70,12 @@ function placeOnMac(bot: Bot, order: number): void {
     .catch(() => { /* waits for this Mac to be on screen */ });
 }
 
+/** Sends a waiting place through the watch of an awake computer that takes it (`watchCall`); else it waits as before. */
+function placeWatched(key: string, bot: Bot, order: number): void {
+  const sent = watchCall(key, 'bots.update', { id: bot.id, patch: { order } });
+  void sent?.then(() => setWaiting((w) => (w[key]?.[bot.id] === order ? waitingWith(w, key, bot.id, undefined) : w))).catch(() => { /* waits for it to be on screen */ });
+}
+
 /**
  * Drops the row at `from` of `listed` (the sidebar's rows, in order) at slot `to`, writing each new place to the
  * moved bot's own computer. `here`: the key of the computer on screen.
@@ -80,6 +88,7 @@ export function moveBot(listed: readonly BotListing[], from: number, to: number,
     if (row.key === here) { void placeHere(row.bot, c.order); continue; }
     setWaiting((w) => waitingWith(w, row.key, row.bot.id, c.order));
     if (row.key === MAC) placeOnMac(row.bot, c.order);
+    else placeWatched(row.key, row.bot, c.order);
   }
 }
 

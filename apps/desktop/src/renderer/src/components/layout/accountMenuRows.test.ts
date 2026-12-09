@@ -61,9 +61,11 @@ describe('the account menu', async () => {
     expect(rows).toContain('Get AppuBot for mobile');
   });
 
-  it('opens on the phone app where there is nothing to upgrade, with no line above it', () => {
+  it('opens on the account where there is nothing to upgrade, with no line above it', () => {
     const rows = labels(account('team-member'));
-    expect(rows[0]).toBe('Get AppuBot for mobile');
+    expect(rows[0]).not.toBe('—');
+    expect(rows.slice(1, 3)).toEqual(['Billing', '—']);
+    expect(rows[3]).toBe('Get AppuBot for mobile');
   });
 
   it('opens a code to scan and both stores from Get AppuBot for mobile', () => {
