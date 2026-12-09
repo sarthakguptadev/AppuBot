@@ -18,7 +18,7 @@ import type { BadgeTone } from '../../components/ui';
 import { t, tn } from '../../lib/i18n';
 import { exportOnlyText, onHoldText, soldOutText } from './names';
 
-/** The account's phase, read the same way by the Mac's core (chat-core `cloudOnly.ts`). */
+/** The account's phase, read the same way by the Mac's core (chat-core `cloudPhase.ts`). */
 export { cloudPhase, hasComputer, canWork, teamAsView, computerAsView, extraComputers, viewOfSlot, mayAddComputer, type CloudPhase } from '@appubot/chat-core';
 
 export interface PhaseWords { label: string; tone: BadgeTone; line: string }

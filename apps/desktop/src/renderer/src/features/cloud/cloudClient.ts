@@ -35,7 +35,6 @@ import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHold';
 import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
 import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
-import { cloudOnlyNow } from './cloudOnly';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
@@ -359,9 +358,9 @@ export function forgetTeamCloud(team: string): void {
   dropRosters((k) => k === placeKey('cloud', team));
   if (made?.info.team !== team) return;
   forgetCloud();
-  // only in the cloud: on to another cloud computer that can work, rather than this Mac
-  const next = cloudOnlyNow();
-  const other = next.inEffect ? next.usable.find((u) => u.team !== team) : undefined;
+  // the web build has no bots of its own: on to another cloud computer that can work
+  const c = useCloud.getState();
+  const other = IS_WEB && c.supported !== false ? workingClouds(c.view).find((u) => u.team !== team) : undefined;
   if (other) void switchComputer('cloud', other.team);
 }
 
@@ -750,7 +749,7 @@ async function openLaunchComputer(): Promise<void> {
   if (activeComputer() !== 'local') return;
   const view = useCloud.getState().view ?? await loadCloud();
   if (!view?.signedIn) return;
-  const target = launchComputer(saved, { chosen: cloudOnlyNow().chosen, usable: workingClouds(view) });
+  const target = launchComputer(saved, workingClouds(view));
   if (!target) return;
   // nothing in the way: the person hasn't gone anywhere yet in the moments this took
   if (activeComputer() !== 'local' || getState().settingsSection || getState().modal) return;

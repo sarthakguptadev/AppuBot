@@ -245,9 +245,8 @@ export class MessengersService {
 
   /* --------------------------------------------------------- connecting */
 
-  /** every account that is on and signed in (none while "Only in the cloud" holds) */
+  /** every account that is on and signed in */
   async start(): Promise<void> {
-    if (this.paused()) return;
     await Promise.all(this.all().filter((m) => m.enabled && this.signedIn(m)).map((m) => this.restart(m.id)));
   }
 
@@ -255,12 +254,8 @@ export class MessengersService {
     await Promise.all([...this.live.keys()].map((id) => this.disconnect(id, markStopped)));
   }
 
-  /** "Only in the cloud" holds on this computer: its channels don't listen here */
-  private paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
-
   /** after a wake or a restore from sleep the sockets are dead: every account connects again */
   async afterWake(): Promise<void> {
-    if (this.paused()) return;
     await Promise.all(this.all().filter((m) => m.enabled && this.signedIn(m)).map((m) => this.restart(m.id)));
   }
 
@@ -288,7 +283,7 @@ export class MessengersService {
     const m = this.stored(id);
     if (!m) return;
     if (!this.signedIn(m) && !signIn) { this.save(id, { status: 'needs-sign-in', error: undefined }); return; }
-    if (!m.enabled || this.paused()) { this.save(id, { status: 'stopped', error: undefined }); return; }
+    if (!m.enabled) { this.save(id, { status: 'stopped', error: undefined }); return; }
     if (!retry) this.retries.delete(id);
     const factory = this.transports[m.kind as MessengerKind];
     if (!factory) return;

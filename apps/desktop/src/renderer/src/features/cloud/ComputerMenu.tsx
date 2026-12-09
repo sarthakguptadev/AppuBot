@@ -3,9 +3,9 @@ import { Icon, Spinner, cn } from '../../components/ui';
 import { useMacName, useThisMacLabel } from '../../lib/macName';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { listsThisComputer, teamTint } from '@appubot/chat-core';
+import { teamTint, workingClouds } from '@appubot/chat-core';
 import { useHeldFor } from '../../lib/connectionQuiet';
-import { useCloudOnly } from './cloudOnly';
+import { IS_WEB } from '../../lib/platform';
 import { computerList, type ComputerEntry, type ComputerList } from './computers';
 import { useAttention } from './attention';
 
@@ -45,9 +45,9 @@ export interface Computers extends ComputerList {
 }
 
 /**
- * The computers to switch between (`computerList`) from the app's state: this Mac by its own name (`useMacName`; left
- * out while "Only in the cloud" holds: chat-core `listsThisComputer`, unless the cloud computer on screen has been out
- * of reach for a while or refuses this one, so it is never a dead end), the cloud computers the account has.
+ * The computers to switch between (`computerList`) from the app's state: this Mac by its own name (`useMacName`; the
+ * web build, which has no bots of its own, leaves itself out while a cloud computer can work, unless the one on screen
+ * has been out of reach for a while or refuses this one, so it is never a dead end), the cloud computers the account has.
  */
 export function useComputers(): Computers {
   const view = useCloud((s) => s.view);
@@ -61,9 +61,9 @@ export function useComputers(): Computers {
   const macShort = useThisMacLabel();
   const needs = useAttention((s) => s.needs);
   const addRefusedAt = useCloud((s) => s.addRefusedAt);
-  const cloudOnly = useCloudOnly();
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
-  const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
+  const webOnCloud = IS_WEB && supported !== false && workingClouds(view).length > 0;
+  const listsMac = !webOnCloud || !onCloud || late;
   const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt });
   return { ...list, switching };
 }

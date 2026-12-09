@@ -1,16 +1,7 @@
 /**
- * "Only in the cloud" (2026-11-15, the owner's ask: "User should be able to disable laptop use and use only cloud"):
- * someone with an AppuBot computer they can work on, and this Mac or PC, may stop using this one for bots. The truth is
- * this computer's `settings.cloudOnly`; these pure rules say when it shows, when it holds and what follows from it, for
- * the Mac's core (its routines and Telegram bots stop) and its window (the switchers, where a launch lands) alike.
- *
- * The one rule against locking anyone out: the choice is in effect only while a cloud computer can work. Signed out, a
- * plan ended, on hold, kept-until, suspended, a team left or sold out, and this computer is a place bots work again by
- * itself, with nothing to undo; the choice stays saved and holds again once a cloud computer can work. Settings ›
- * Account always shows it while it is on, so it can be turned off from either computer.
- *
- * The account's phase (`cloudPhase`, `hasComputer`, `canWork`, `teamAsView`) lives here too, so the core reads a
- * computer as the window does; the desktop's `features/cloud/cloudView.ts` re-exports it.
+ * The account's phase (`cloudPhase`, `hasComputer`, `canWork`, `teamAsView`) and the AppuBot computers the person can
+ * work on, read the same way by the Mac's core and its window; the desktop's `features/cloud/cloudView.ts` re-exports
+ * it.
  */
 import type { CloudAccountView, CloudServerSpecs, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import { computerOfSlot, computerSlot, serverOfSlot, serverSlot } from './cloudCache';
@@ -195,7 +186,7 @@ export function viewOfSlot<V extends CloudAccountView | null | undefined>(v: V, 
   return t ? teamAsView(v, t) : v;
 }
 
-/* ------------------------------------------------------------------ the choice */
+/* ------------------------------------------------------------------ the computers that can work */
 
 /**
  * An AppuBot computer: the person's own first one (no team), a team's, or one more of the person's own (its slot,
@@ -219,34 +210,6 @@ export function workingClouds(v: CloudAccountView | null | undefined): CloudSpot
   return out;
 }
 
-export interface CloudOnlyState {
-  /** this computer's `settings.cloudOnly` */
-  chosen: boolean;
-  /** this computer is an AppuBot computer itself: the choice is a Mac's or PC's, never the cloud's */
-  cloud?: boolean;
-  /** the cloud computers the person can work on now (`workingClouds`) */
-  usable: readonly CloudSpot[];
-}
-
-/** Settings shows the choice: there is a cloud computer to work on, or the choice is on (so it can always be turned off). */
-export function cloudOnlyOffered(s: CloudOnlyState): boolean {
-  return !s.cloud && (s.usable.length > 0 || s.chosen);
-}
-
-/** The choice holds: chosen here, and a cloud computer can work. Otherwise this computer works as before. */
-export function cloudOnlyInEffect(s: CloudOnlyState): boolean {
-  return !s.cloud && s.chosen && s.usable.length > 0;
-}
-
-/**
- * Whether the computer switchers list this computer. Always while it is on screen or the choice doesn't hold; hidden
- * while it holds, unless the cloud computer on screen has been out of reach for a while (`late`: the same 30 s the app
- * keeps quiet about a connection), so this computer is never a dead end.
- */
-export function listsThisComputer(o: { inEffect: boolean; onThis: boolean; late: boolean }): boolean {
-  return !o.inEffect || o.onThis || o.late;
-}
-
 /** The computer kept as the one used last (`local`, `cloud`, `cloud:<team>`, `server:<id>`, desktop `appubot:lastComputer`): a cloud one or a server (its slot), else null. */
 export function savedCloudComputer(saved: string | null | undefined): CloudSpot | null {
   if (saved === 'cloud') return {};
@@ -261,10 +224,10 @@ const sameSpot = (a: CloudSpot, b: CloudSpot) => (a.team ?? '') === (b.team ?? '
  * Where the window opens at launch: on a cloud computer whenever the person has one that can work, whichever computer
  * was on screen last (the owner's call, 2026-11-17: "ensure cloud opens always first if user has"). The cloud computer
  * used last if it still can; else the first that can (the person's own before a team's). Null, with none: this
- * computer. "Only in the cloud" no longer changes this; it still takes this computer out of the switcher.
+ * computer. `usable`: the cloud computers the person can work on now (`workingClouds`).
  */
-export function launchComputer(saved: string | null | undefined, s: CloudOnlyState): CloudSpot | null {
+export function launchComputer(saved: string | null | undefined, usable: readonly CloudSpot[]): CloudSpot | null {
   const last = savedCloudComputer(saved);
-  if (last && s.usable.some((u) => sameSpot(u, last))) return last;
-  return s.usable[0] ?? null;
+  if (last && usable.some((u) => sameSpot(u, last))) return last;
+  return usable[0] ?? null;
 }

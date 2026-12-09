@@ -130,9 +130,7 @@ describe('account, billing and team', () => {
     expect(rankSettingsSearch('invite', 1)[0]?.section).toBe('team');
     expect(rankSettingsSearch('cloud', 12).map((e) => e.section).filter((x) => x !== 'devices').every((x) => x === 'account' || x === 'billing')).toBe(true);
     expect(rankSettingsSearch('reset', 10).map((e) => [e.section, e.title])).toContainEqual(['account', 'Fix your computer']);
-    // "Only in the cloud" / "Cloud and this Mac"
-    expect(rankSettingsSearch('where your bots', 1)[0]).toMatchObject({ section: 'account', title: 'Where your bots work' });
-    expect(rankSettingsSearch('only in the cloud', 1)[0]?.title).toBe('Where your bots work');
-    expect(rankSettingsSearch('laptop', 3).map((e) => e.title)).toContain('Where your bots work');
+    // the "Only in the cloud" choice is gone
+    expect(rankSettingsSearch('where your bots', 12).map((e) => e.title)).not.toContain('Where your bots work');
   });
 });

@@ -54,7 +54,7 @@ export * from './appMark';
 export * from './cloud';
 export * from './cloudRepair';
 export * from './cloudCache';
-export * from './cloudOnly';
+export * from './cloudPhase';
 export * from './usageActivity';
 export * from './screenControl';
 export * from './paywall';

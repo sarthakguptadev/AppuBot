@@ -3,15 +3,12 @@
  * (2026-11-14, the owner's calls; before, a small dialog said it and the empty roster behind it read as the app having
  * reset itself). Few words, three screens:
  *
- * 1. Where should your bots work? "Only in the cloud" (the first choice: many people stop using their laptop for
- *    bots once they have a cloud computer) or "Cloud and this Mac". Asked only when this Mac has bots worth bringing;
- *    otherwise, and for a team's computer, the screen just says the computer is ready. Continue saves it as this
- *    Mac's `settings.cloudOnly` (Settings › Account › Where your bots work, `cloudOnly.ts`).
- * 2. Move (or copy) your bots: every bot ticked, with all of it (memory, skills, files, routines, chats), the
- *    Mac's shared skills and its groups (made there with the bots that come, their chat history too where the computer
- *    takes it); one button runs Settings › Transfer's own run (`useTransfer`) and the rows show it. A move
- *    brings the routines over as they were, on, and then switches this Mac's off, so the cloud runs them alone; a
- *    copy brings them switched off, so nothing runs twice. Nothing is ever deleted from the Mac.
+ * 1. The computer is ready.
+ * 2. Copy your bots (only when this Mac has bots worth bringing, and never to a team's computer or one more of the
+ *    person's own): every bot ticked, with all of it (memory, skills, files, routines, chats), the Mac's shared skills
+ *    and its groups (made there with the bots that come, their chat history too where the computer takes it); one
+ *    button runs Settings › Transfer's own run (`useTransfer`) and the rows show it. Bots work in both places, so the
+ *    routines come switched off and nothing runs twice. Nothing is ever deleted from the Mac.
  * 3. A few things left: the phone app, agents' sign-ins, apps, Telegram.
  *
  * Once per computer on this Mac (localStorage `appubot.cloudWelcomed`); ✕ or Escape puts it away, and everything on
@@ -24,8 +21,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { bytes, computerDisplayName } from '@appubot/chat-core';
 import type { BotExportPart, ExportableBot } from '@appubot/protocol';
 import { BotAvatar, Button, Icon, Logo, Spinner, cn, useModalPresence } from '../../components/ui';
-import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, Cloud, Laptop, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
-import { localGateway } from '../../lib/gateway';
+import { AlertTriangle, AppsAdd, ArrowRight, Blocks, Check, CircleCheck, RotateCw, Send, Smartphone, X } from '../../components/ui/icons';
 import { getLocale } from '@appubot/chat-core';
 import { machineParams, tn, useT } from '../../lib/i18n';
 import { MAC_WINDOW } from '../../lib/platform';
@@ -36,7 +32,6 @@ import { STEP_WORDS, estimateBytes, findClash, listNames, summaryText, trimmedTe
 import { GroupMembers } from '../transfer/GroupMembers';
 import { useTransfer, type Transfer } from '../transfer/useTransfer';
 import { useCloud } from './cloudAccount';
-import { setCloudOnly } from './cloudOnly';
 import { ownComputerName } from './cloudView';
 import { CloudTile } from './PlanParts';
 import { CloudConnectButton } from './CloudAgentLogin';
@@ -45,7 +40,7 @@ import { TaskCheck } from '../../components/rare/TaskCheck';
 
 const SEEN_KEY = 'appubot.cloudWelcomed';
 
-/** the mocks' page opens on a screen, as a first visit every time: `?cloud=running&on=cloud&cloudstep=start|transfer|next[&cloudmode=both]` */
+/** the mocks' page opens on a screen, as a first visit every time: `?cloud=running&on=cloud&cloudstep=start|transfer|next` */
 const PREVIEW = import.meta.env.VITE_APPUBOT_MOCK === '1' && typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
 const PREVIEW_STEP = PREVIEW?.get('cloudstep') ?? null;
 
@@ -59,8 +54,6 @@ export function markCloudWelcomed(key: string): void {
 }
 
 type Step = 'start' | 'transfer' | 'next';
-/** where the bots work from now on: the cloud alone (a move) or both computers (a copy) */
-type Mode = 'cloud' | 'both';
 const SLIDE = {
   enter: (dir: number) => ({ opacity: 0, x: dir * 28 }),
   center: { opacity: 1, x: 0, transition: { duration: 0.32, ease: EASE_OUT } },
@@ -100,12 +93,11 @@ function Flow({ teamName, named, onClose }: { teamName?: string; /** one more co
   const name = named ?? (teamName ? computerDisplayName({ team: teamName }) : ownComputerName(view));
   const transfer = useTransfer({ only: worthBringing });
   // a team's computer is shared: nothing of one person's goes there by a default; nor to one more computer of the
-  // person's own, which starts empty (where this Mac's bots work was settled on their first)
+  // person's own, which starts empty
   const looking = !teamName && !named && !transfer.mac && !transfer.loadError;
   const canTransfer = !teamName && !named && !!transfer.mac?.bots.length;
   const steps: Step[] = ['start', ...(canTransfer ? ['transfer' as const] : []), 'next'];
   const [step, setStep] = useState<Step>(PREVIEW_STEP === 'next' ? 'next' : 'start');
-  const [mode, setMode] = useState<Mode>(PREVIEW?.get('cloudmode') === 'both' ? 'both' : 'cloud');
   const [dir, setDir] = useState(1);
   const at = Math.max(0, steps.indexOf(step));
   const goTo = (s: Step) => { setDir(steps.indexOf(s) >= at ? 1 : -1); setStep(s); };
@@ -140,8 +132,8 @@ function Flow({ teamName, named, onClose }: { teamName?: string; /** one more co
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
         <motion.div key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="flex min-h-0 flex-1 flex-col">
-          {step === 'start' ? <Start name={name} teamName={teamName} tint={named} looking={looking} choose={canTransfer} mode={mode} onMode={setMode} onNext={() => { if (canTransfer) void setCloudOnly(mode === 'cloud'); next(); }} /> : null}
-          {step === 'transfer' ? <TransferStep t={transfer} mode={mode} onNext={() => goTo('next')} onBack={back} /> : null}
+          {step === 'start' ? <Start name={name} teamName={teamName} tint={named} looking={looking} onNext={next} /> : null}
+          {step === 'transfer' ? <TransferStep t={transfer} onNext={() => goTo('next')} onBack={back} /> : null}
           {step === 'next' ? <NextStep onBack={busy ? undefined : back} onClose={onClose} /> : null}
         </motion.div>
       </AnimatePresence>
@@ -163,17 +155,15 @@ function Progress({ at, of }: { at: number; of: number }) {
   );
 }
 
-/* ------------------------------------------------------------------ 1: where the bots work */
+/* ------------------------------------------------------------------ 1: the computer is ready */
 
-function Start({ name, teamName, tint, looking, choose, mode, onMode, onNext }: {
+function Start({ name, teamName, tint, looking, onNext }: {
   name: string; teamName?: string;
   /** one more computer of the person's own: its name, for its cloud's colour */
   tint?: string | undefined;
   /** this Mac's bots are still being read */
   looking: boolean;
-  /** this Mac has bots to bring: ask where they work */
-  choose: boolean;
-  mode: Mode; onMode: (m: Mode) => void; onNext: () => void;
+  onNext: () => void;
 }) {
   const t = useT();
   const { machine } = machineParams();
@@ -183,58 +173,16 @@ function Start({ name, teamName, tint, looking, choose, mode, onMode, onNext }: 
       {looking ? <><Spinner size={14} />{t('cloud.welcome.moment')}</> : t('cloud.welcome.continue')}
     </Button>
   );
-  if (!choose) {
-    return (
-      <WelcomeShell
-        width="sm" title={title} actions={action}
-        hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? tint ?? null} /></div>}
-        body={looking ? undefined : teamName ? t('cloud.welcome.teamBots') : t('cloud.welcome.ownBots', { machine })}
-      />
-    );
-  }
   return (
-    <WelcomeShell width="md" title={title} body={t('cloud.welcome.where')} actions={action}>
-      <div role="radiogroup" aria-label={t('cloud.welcome.whereAria')} className="mx-auto grid w-full max-w-[640px] grid-cols-2 gap-3">
-        <Choice
-          on={mode === 'cloud'} onPick={() => onMode('cloud')} tag={t('cloud.welcome.mostPick')}
-          icons={<Icon icon={Cloud} size={22} />}
-          title={t('cloud.account.cloudOnly')} line={t('cloud.welcome.cloudLine', { machine })}
-        />
-        <Choice
-          on={mode === 'both'} onPick={() => onMode('both')}
-          icons={<><Icon icon={Cloud} size={22} /><Icon icon={Laptop} size={21} /></>}
-          title={t('cloud.account.both', { machine })} line={t('cloud.welcome.bothLine')}
-        />
-      </div>
-      <p className="mt-5 text-center text-ui text-muted">{t('cloud.welcome.nothingDeleted', { machine })}</p>
-    </WelcomeShell>
+    <WelcomeShell
+      width="sm" title={title} actions={action}
+      hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? tint ?? null} /></div>}
+      body={looking ? undefined : teamName ? t('cloud.welcome.teamBots') : t('cloud.welcome.ownBots', { machine })}
+    />
   );
 }
 
-function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: () => void; tag?: string; icons: ReactNode; title: string; line: string }) {
-  return (
-    <button
-      type="button" role="radio" aria-checked={on} onClick={onPick}
-      className={cn(
-        'no-drag relative flex flex-col gap-3 rounded-[20px] border-[1.5px] p-5 text-start focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
-        on ? 'border-accent bg-accent-soft' : 'border-[var(--ab-hairline)] bg-surface-2 hover:bg-surface-3',
-      )}
-    >
-      {tag ? <span className="ab-pill squircle absolute -top-2.5 end-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-white">{tag}</span> : null}
-      <div className="flex items-center gap-2">
-        <span className={cn('flex h-11 items-center gap-1.5 ab-pill squircle rounded-[12px] px-3', on ? 'bg-accent text-white' : 'bg-surface-3 text-fg-2')}>{icons}</span>
-        <span className="flex-1" />
-        <TaskCheck checked={on} />
-      </div>
-      <div>
-        <div className="text-title font-semibold text-fg">{title}</div>
-        <div className="mt-1 text-copy leading-snug text-fg-2">{line}</div>
-      </div>
-    </button>
-  );
-}
-
-/* ------------------------------------------------------------------ 2: move or copy the bots */
+/* ------------------------------------------------------------------ 2: copy the bots */
 
 const PARTS: BotExportPart[] = ['memory', 'skills', 'files', 'routines', 'chats'];
 
@@ -248,24 +196,9 @@ function holds(item: ExportableBot): string {
   ].filter(Boolean).join(' · ');
 }
 
-/**
- * After a move: this Mac's routines of the bots that came over are switched off, so the cloud runs them alone. Best
- * effort (one that can't be switched off stays on, and says so in Routines like any other).
- */
-async function pauseMacRoutines(items: PlanItem[], states: Record<string, ItemState>): Promise<void> {
-  const moved = new Set(items.filter((i) => i.kind === 'bot' && states[i.key]?.status === 'done').map((i) => (i.kind === 'bot' ? i.macBotId : '')));
-  if (!moved.size) return;
-  try {
-    const mac = localGateway();
-    const on = (await mac.call('routines.list', {})).filter((r) => r.enabled && moved.has(r.botId));
-    await Promise.allSettled(on.map((r) => mac.call('routines.update', { id: r.id, patch: { enabled: false } })));
-  } catch { /* this Mac's routines stay as they are */ }
-}
-
-function TransferStep({ t: tr, mode, onNext, onBack }: { t: Transfer; mode: Mode; onNext: () => void; onBack?: () => void }) {
+function TransferStep({ t: tr, onNext, onBack }: { t: Transfer; onNext: () => void; onBack?: () => void }) {
   const t = useT();
   const { machine } = machineParams();
-  const move = mode === 'cloud';
   const bots = tr.mac?.bots ?? [];
   const locked = tr.running || !!tr.ran;
   const picked = bots.filter((b) => tr.pickOf(b.bot.id).selected);
@@ -280,14 +213,11 @@ function TransferStep({ t: tr, mode, onNext, onBack }: { t: Transfer; mode: Mode
   const allBots = tr.all.map((b) => b.bot);
   const came = tr.ran?.filter((i) => i.kind === 'bot' && tr.states[i.key]?.status === 'done').length ?? 0;
   const done = tr.finished && !tr.failed.length;
-  const run = async (items: PlanItem[]) => {
-    const ended = await tr.run(items, { routinesOn: move });
-    if (move) await pauseMacRoutines(items, ended);
-  };
+  const run = async (items: PlanItem[]) => { await tr.run(items, { routinesOn: false }); };
   return (
     <WelcomeShell
       width="md" onBack={locked ? undefined : onBack}
-      title={move ? t('cloud.welcome.moveTitle') : t('cloud.welcome.copyTitle')}
+      title={t('cloud.welcome.copyTitle')}
       body={t('cloud.welcome.everything')}
       actions={tr.finished ? (
         <>
@@ -298,7 +228,7 @@ function TransferStep({ t: tr, mode, onNext, onBack }: { t: Transfer; mode: Mode
         <>
           {tr.running ? null : <Button size="xl" variant="ghost" onClick={onNext}>{t('cloud.welcome.notNow')}</Button>}
           <Button size="xl" variant="primary" disabled={tr.running || !tr.plan?.ready} onClick={() => void run(tr.plan!.items)} className="min-w-[170px]" autoFocus>
-            {tr.running ? <><Spinner size={14} />{move ? t('cloud.welcome.moving') : t('cloud.welcome.copying')}</> : count || groupCount ? t(move ? 'cloud.welcome.move' : 'cloud.welcome.copy', { items: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format([count ? tn('cloud.welcome.bots', count) : '', groupCount ? tn('cloud.welcome.groups', groupCount) : ''].filter(Boolean)) }) : t('cloud.welcome.pickBot')}
+            {tr.running ? <><Spinner size={14} />{t('cloud.welcome.copying')}</> : count || groupCount ? t('cloud.welcome.copy', { items: new Intl.ListFormat(getLocale(), { type: 'conjunction' }).format([count ? tn('cloud.welcome.bots', count) : '', groupCount ? tn('cloud.welcome.groups', groupCount) : ''].filter(Boolean)) }) : t('cloud.welcome.pickBot')}
           </Button>
         </>
       )}
@@ -372,11 +302,11 @@ function TransferStep({ t: tr, mode, onNext, onBack }: { t: Transfer; mode: Mode
         {tr.finished ? (
           <div className="flex items-center gap-2 text-copy text-fg">
             <Icon icon={done ? CircleCheck : AlertTriangle} size={16} className={done ? 'text-success' : 'text-attention'} />
-            <span>{done ? (move ? `${tn('cloud.welcome.inCloud', came)} ${t('cloud.welcome.routinesThere')}` : tn('cloud.welcome.inCloud', came)) : `${summaryText(tr.ran!, tr.states)}.`}</span>
+            <span>{done ? tn('cloud.welcome.inCloud', came) : `${summaryText(tr.ran!, tr.states)}.`}</span>
           </div>
         ) : (
           <p className="text-ui leading-normal text-muted">
-            {move ? t('cloud.welcome.routinesCloud') : t('cloud.welcome.routinesOff')} {t('cloud.welcome.passwords', { machine })}
+            {t('cloud.welcome.routinesOff')} {t('cloud.welcome.passwords', { machine })}
           </p>
         )}
       </div>

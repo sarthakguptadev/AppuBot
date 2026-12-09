@@ -105,12 +105,8 @@ export class RoutinesService {
     return r;
   }
 
-  /**
-   * A routine's time came (croner): it runs, unless "Only in the cloud" holds on this computer (`settings.cloudOnly`,
-   * `CloudAccountService.cloudOnly`), when this run is let go and the routine stays as it is for the next one.
-   */
+  /** A routine's time came (croner): it runs. */
   due(id: string): void {
-    if (this.ctx.s.cloudAccount?.cloudOnly()) { this.ctx.log.info(`routine ${id} not run: only in the cloud`); return; }
     void this.run(id).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e)));
   }
 
