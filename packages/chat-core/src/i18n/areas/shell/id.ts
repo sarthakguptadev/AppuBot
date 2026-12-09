@@ -553,6 +553,7 @@ export default {
   'apps.cloud.notFinished': 'Proses masuk tidak selesai',
   'apps.cloud.notFinished.body': 'Coba lagi di Aplikasi.',
   'apps.error.openSignIn': 'Halaman masuk {name} tidak bisa dibuka',
+  'web.popupBlocked': 'Pop-up diblokir',
   'apps.conn.connecting': 'Menghubungkan…',
   'apps.conn.signIn': 'Masuk untuk memakainya',
   'apps.conn.unreachable': 'Tidak dapat dihubungi',

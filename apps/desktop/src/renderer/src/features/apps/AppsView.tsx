@@ -4,13 +4,13 @@ import { activeSlugs } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MoreHorizontal, Plus, Search, Trash2, X } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SegmentChip } from '../../components/ui/Tabs';
-import { ui, useStore } from '../../lib/store';
+import { setState, ui, useStore } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
 import { BotAccess } from './BotAccess';
 import { chipsThatFit } from './chips';
 import { tn, useT } from '../../lib/i18n';
 import {
-  RECOMMENDED, accountName, clearCatalogCache, loadConnections, makeDefault, removeAccount, signIn, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps,
+  RECOMMENDED, accountName, addOnArrival, clearCatalogCache, loadConnections, makeDefault, removeAccount, signIn, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps,
   type CatalogList,
 } from './appsData';
 
@@ -339,6 +339,19 @@ function Browse() {
   const categoryList = useCatalog(category && !q ? { category, limit: PAGE } : null);
   const focused = useCatalog(focus ? { slugs: [focus] } : null);
   const focusedApp = focused.toolkits.filter((t) => t.slug === focus);
+  const target = focusedApp[0];
+  const adding = useStore((s) => s.appsAdd);
+  const status = useStore((s) => s.apps);
+  const conns = useAppsUi((s) => s.connections);
+  const connsFailed = useAppsUi((s) => s.connectionsError !== undefined);
+  // a link that asked to add the app: its Add, once the app and what's connected are known (connected already, it shows)
+  useEffect(() => {
+    if (!adding || focused.loading || !status) return;
+    const next = addOnArrival(target, status, conns, connsFailed);
+    if (next === 'wait') return;
+    setState({ appsAdd: false });
+    if (next === 'add' && target) void startConnect(target);
+  }, [adding, focused.loading, target, status, conns, connsFailed]);
   const picked = meta.categories.find((c) => c.id === category);
 
   let body: ReactNode;

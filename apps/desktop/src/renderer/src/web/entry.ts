@@ -3,4 +3,4 @@
 import { createWebNative } from './webNative';
 
 window.appubot = createWebNative(import.meta.env.VITE_APPUBOT_VERSION ?? '0.0.0');
-void import('../main');
+void import('../main').then(() => import('./openApp')).then((m) => m.openAppFromAddress());

@@ -43,8 +43,8 @@ export default function App() {
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     const ready = getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
     if (to === 'settings') { if (ready) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
-    // Open in AppuBot on an app's page at appu.bot: Connect apps on that app
-    else if (to === 'apps') { if (ready) ui.openApps('browse', id); }
+    // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it
+    else if (to === 'apps') { if (ready) ui.openApps('browse', id, true); }
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     else if (id) openBot(id);
   }), []);

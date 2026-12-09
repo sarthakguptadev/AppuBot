@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'Het inloggen is niet afgerond',
   'apps.cloud.notFinished.body': 'Probeer het opnieuw via Apps.',
   'apps.error.openSignIn': 'Kon het inloggen bij {name} niet openen',
+  'web.popupBlocked': 'Pop-up geblokkeerd',
   'apps.conn.connecting': 'Koppelen…',
   'apps.conn.signIn': 'Log in om te gebruiken',
   'apps.conn.unreachable': 'Niet bereikbaar',

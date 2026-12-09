@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'L’accesso non è stato completato',
   'apps.cloud.notFinished.body': 'Riprova in App.',
   'apps.error.openSignIn': 'Impossibile aprire l’accesso di {name}',
+  'web.popupBlocked': 'Pop-up bloccato',
   'apps.conn.connecting': 'Collegamento…',
   'apps.conn.signIn': 'Accedi per usarlo',
   'apps.conn.unreachable': 'Non raggiungibile',

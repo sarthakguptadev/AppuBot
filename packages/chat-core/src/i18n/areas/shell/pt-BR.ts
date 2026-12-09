@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'O login não foi concluído',
   'apps.cloud.notFinished.body': 'Tente de novo em Apps.',
   'apps.error.openSignIn': 'Não foi possível abrir o login de {name}',
+  'web.popupBlocked': 'Pop-up bloqueado',
   'apps.conn.connecting': 'Conectando…',
   'apps.conn.signIn': 'Entre para usar',
   'apps.conn.unreachable': 'Inacessível',

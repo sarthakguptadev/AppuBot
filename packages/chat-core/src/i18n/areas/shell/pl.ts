@@ -580,6 +580,7 @@ export default {
   'apps.cloud.notFinished': 'Logowanie nie zostało dokończone',
   'apps.cloud.notFinished.body': 'Spróbuj ponownie w Aplikacjach.',
   'apps.error.openSignIn': 'Nie udało się otworzyć logowania: {name}',
+  'web.popupBlocked': 'Wyskakujące okno zablokowane',
   'apps.conn.connecting': 'Łączenie…',
   'apps.conn.signIn': 'Zaloguj się, aby używać',
   'apps.conn.unreachable': 'Nieosiągalne',

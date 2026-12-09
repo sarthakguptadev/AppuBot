@@ -602,6 +602,8 @@ export const en = {
   'apps.cloud.notFinished': 'The sign-in didn’t finish',
   'apps.cloud.notFinished.body': 'Try again in Apps.',
   'apps.error.openSignIn': 'Couldn\'t open {name}\'s sign-in',
+  // the web app: a page the browser kept from opening (a tab it opens needs a click)
+  'web.popupBlocked': 'Pop-up blocked',
   // connectors (apps on their own server)
   'apps.conn.connecting': 'Connecting…',
   'apps.conn.signIn': 'Sign in to use it',

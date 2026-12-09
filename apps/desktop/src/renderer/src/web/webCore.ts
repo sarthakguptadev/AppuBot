@@ -37,8 +37,12 @@ const PAIR_TIMEOUT_MS = 240_000;
 
 interface Pairing { publicUrl: string; key: string; token: string; deviceId: string; hostName: string; role: 'owner' | 'full'; pairedAt: number; team?: string; computer?: string }
 
-/** the sign-in page, coming back to the app */
-export function signInUrl(): string { return `${WEB_BASE}/account/sign-in?next=${encodeURIComponent('/')}`; }
+/** the sign-in page, coming back to the app (on the app its address still asks for: `?app=<slug>`, web/openApp.ts) */
+export function signInUrl(): string {
+  const app = new URLSearchParams(location.search).get('app');
+  const next = app && /^[a-z0-9_]{1,64}$/.test(app) ? `/?app=${app}` : '/';
+  return `${WEB_BASE}/account/sign-in?next=${encodeURIComponent(next)}`;
+}
 
 const OS_LABEL = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' } as const;
 

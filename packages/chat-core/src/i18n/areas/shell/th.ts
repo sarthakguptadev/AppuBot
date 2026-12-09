@@ -553,6 +553,7 @@ export default {
   'apps.cloud.notFinished': 'การลงชื่อเข้าใช้ยังไม่เสร็จ',
   'apps.cloud.notFinished.body': 'ลองอีกครั้งในแอป',
   'apps.error.openSignIn': 'เปิดหน้าลงชื่อเข้าใช้ของ {name} ไม่ได้',
+  'web.popupBlocked': 'ป๊อปอัปถูกบล็อก',
   'apps.conn.connecting': 'กำลังเชื่อมต่อ…',
   'apps.conn.signIn': 'ลงชื่อเข้าใช้เพื่อใช้งาน',
   'apps.conn.unreachable': 'เข้าถึงไม่ได้',

@@ -553,6 +553,7 @@ export default {
   'apps.cloud.notFinished': '로그인이 끝나지 않았습니다',
   'apps.cloud.notFinished.body': '앱에서 다시 시도하세요.',
   'apps.error.openSignIn': '{name} 로그인 페이지를 열 수 없습니다',
+  'web.popupBlocked': '팝업이 차단됨',
   'apps.conn.connecting': '연결하는 중…',
   'apps.conn.signIn': '로그인 후 사용',
   'apps.conn.unreachable': '연결할 수 없음',

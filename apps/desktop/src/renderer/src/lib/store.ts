@@ -217,6 +217,8 @@ export interface AppState {
   appsView: AppsView;
   /** the one app the directory shows (an `appubot://apps/open` link), until a search, a category or the way back */
   appsFocus: string | null;
+  /** that app's Add starts once it shows, unless it is connected already (an `appubot://apps/open` link) */
+  appsAdd: boolean;
   /** the Billing popup (the plan cards, the plan and its payments), over whatever is on screen, Settings too */
   billingOpen: boolean;
   /** an anchor in it to scroll to once it shows (the plan cards, Your plan) */
@@ -373,7 +375,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, mainPage: null, searchQuery: '', selectedThreadId: null, threadPick: {}, unread: loadUnread(),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', appsFocus: null, billingOpen: false, billingTarget: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: false, appsView: 'browse', appsFocus: null, appsAdd: false, billingOpen: false, billingTarget: null, modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   supportOpen: false, supportUnread: 0, voiceMode: null,
 };
 
@@ -759,8 +761,8 @@ export const ui = {
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
   /** The Connect apps popup (a dialog over whatever is on screen), on the directory or on the connected apps. */
-  openApps(view: AppsView = 'browse', focus?: string): void { setState({ appsOpen: true, appsView: view, appsFocus: focus ?? null }); },
-  closeApps(): void { setState({ appsOpen: false, appsFocus: null }); },
+  openApps(view: AppsView = 'browse', focus?: string, add = false): void { setState({ appsOpen: true, appsView: view, appsFocus: focus ?? null, appsAdd: !!focus && add }); },
+  closeApps(): void { setState({ appsOpen: false, appsFocus: null, appsAdd: false }); },
   /** The Billing popup, over Settings when it is open (its nav row, its search), scrolled to `target` if given. */
   openBilling(target?: string): void { setState({ billingOpen: true, billingTarget: target ?? null, appsOpen: false }); },
   closeBilling(): void { setState({ billingOpen: false, billingTarget: null }); },

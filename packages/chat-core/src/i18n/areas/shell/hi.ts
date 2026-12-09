@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'साइन इन पूरा नहीं हुआ',
   'apps.cloud.notFinished.body': 'ऐप्स में फिर कोशिश करें।',
   'apps.error.openSignIn': '{name} का साइन इन नहीं खुल सका',
+  'web.popupBlocked': 'पॉप-अप ब्लॉक किया गया',
   'apps.conn.connecting': 'जुड़ रहा है…',
   'apps.conn.signIn': 'इस्तेमाल के लिए साइन इन करें',
   'apps.conn.unreachable': 'पहुँच नहीं हो पा रही',

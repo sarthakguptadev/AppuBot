@@ -553,6 +553,7 @@ export default {
   'apps.cloud.notFinished': '登录未完成',
   'apps.cloud.notFinished.body': '请在“应用”中重试。',
   'apps.error.openSignIn': '无法打开 {name} 的登录',
+  'web.popupBlocked': '弹出窗口已被拦截',
   'apps.conn.connecting': '正在连接…',
   'apps.conn.signIn': '登录后使用',
   'apps.conn.unreachable': '无法访问',

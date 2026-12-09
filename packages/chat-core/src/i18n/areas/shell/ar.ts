@@ -598,6 +598,7 @@ export default {
   'apps.cloud.notFinished': 'لم يكتمل تسجيل الدخول',
   'apps.cloud.notFinished.body': 'حاول مرة أخرى من التطبيقات.',
   'apps.error.openSignIn': 'تعذّر فتح تسجيل الدخول إلى {name}',
+  'web.popupBlocked': 'تم حظر النافذة المنبثقة',
   'apps.conn.connecting': 'جارٍ الربط…',
   'apps.conn.signIn': 'سجّل الدخول للاستخدام',
   'apps.conn.unreachable': 'يتعذّر الوصول',

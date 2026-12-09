@@ -97,7 +97,11 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     version,
     openExternal: async (url) => {
       if (!/^(https?:|mailto:)/i.test(url)) return;
-      window.open(url, '_blank', 'noopener,noreferrer');
+      const tab = window.open(url, '_blank');
+      if (tab) { tab.opener = null; return; }
+      // kept from opening (no click behind it any more): the next click opens it
+      const [{ pushToast }, { t }] = await Promise.all([import('../lib/store'), import('../lib/i18n')]);
+      pushToast({ id: 'web-popup', title: t('web.popupBlocked'), level: 'warning', sticky: true, actions: [{ label: t('ctx.open'), primary: true, onClick: () => { window.open(url, '_blank')?.focus(); } }] });
     },
     supportPanel: noop,
     onSupportToggle: off,

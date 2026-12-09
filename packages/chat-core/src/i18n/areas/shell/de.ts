@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'Die Anmeldung wurde nicht abgeschlossen',
   'apps.cloud.notFinished.body': 'Versuch es unter Apps noch mal.',
   'apps.error.openSignIn': 'Anmeldung für {name} konnte nicht geöffnet werden',
+  'web.popupBlocked': 'Pop-up blockiert',
   'apps.conn.connecting': 'Verbinde…',
   'apps.conn.signIn': 'Zum Nutzen anmelden',
   'apps.conn.unreachable': 'Nicht erreichbar',

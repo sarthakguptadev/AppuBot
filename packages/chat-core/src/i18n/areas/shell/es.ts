@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'El inicio de sesión no terminó',
   'apps.cloud.notFinished.body': 'Vuelve a intentarlo en Aplicaciones.',
   'apps.error.openSignIn': 'No se pudo abrir el inicio de sesión de {name}',
+  'web.popupBlocked': 'Ventana emergente bloqueada',
   'apps.conn.connecting': 'Conectando…',
   'apps.conn.signIn': 'Inicia sesión para usarlo',
   'apps.conn.unreachable': 'No se puede conectar',

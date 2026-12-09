@@ -553,6 +553,7 @@ export default {
   'apps.cloud.notFinished': 'サインインが完了しませんでした',
   'apps.cloud.notFinished.body': 'アプリからもう一度お試しください。',
   'apps.error.openSignIn': '{name}のサインインを開けませんでした',
+  'web.popupBlocked': 'ポップアップがブロックされました',
   'apps.conn.connecting': '接続中…',
   'apps.conn.signIn': '使うにはサインイン',
   'apps.conn.unreachable': '接続できません',

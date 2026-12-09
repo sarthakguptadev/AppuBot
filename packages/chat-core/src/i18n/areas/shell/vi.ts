@@ -553,6 +553,7 @@ export default {
   'apps.cloud.notFinished': 'Đăng nhập chưa hoàn tất',
   'apps.cloud.notFinished.body': 'Hãy thử lại trong Ứng dụng.',
   'apps.error.openSignIn': 'Không mở được trang đăng nhập của {name}',
+  'web.popupBlocked': 'Cửa sổ bật lên bị chặn',
   'apps.conn.connecting': 'Đang kết nối…',
   'apps.conn.signIn': 'Đăng nhập để dùng',
   'apps.conn.unreachable': 'Không kết nối được',

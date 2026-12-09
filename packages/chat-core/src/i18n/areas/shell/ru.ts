@@ -580,6 +580,7 @@ export default {
   'apps.cloud.notFinished': 'Вход не был завершён',
   'apps.cloud.notFinished.body': 'Попробуйте снова в разделе Приложения.',
   'apps.error.openSignIn': 'Не удалось открыть вход в {name}',
+  'web.popupBlocked': 'Всплывающее окно заблокировано',
   'apps.conn.connecting': 'Подключение…',
   'apps.conn.signIn': 'Войдите, чтобы пользоваться',
   'apps.conn.unreachable': 'Недоступно',

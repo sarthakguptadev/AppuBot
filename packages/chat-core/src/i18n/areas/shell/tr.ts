@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'Oturum açma tamamlanmadı',
   'apps.cloud.notFinished.body': 'Uygulamalar\'dan tekrar dene.',
   'apps.error.openSignIn': '{name} oturum açma sayfası açılamadı',
+  'web.popupBlocked': 'Açılır pencere engellendi',
   'apps.conn.connecting': 'Bağlanıyor…',
   'apps.conn.signIn': 'Kullanmak için oturum aç',
   'apps.conn.unreachable': 'Ulaşılamıyor',

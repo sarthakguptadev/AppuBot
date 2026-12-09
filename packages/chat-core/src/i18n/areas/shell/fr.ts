@@ -562,6 +562,7 @@ export default {
   'apps.cloud.notFinished': 'La connexion n’a pas abouti',
   'apps.cloud.notFinished.body': 'Réessayez dans Applications.',
   'apps.error.openSignIn': 'Impossible d’ouvrir la connexion à {name}',
+  'web.popupBlocked': 'Fenêtre pop-up bloquée',
   'apps.conn.connecting': 'Connexion…',
   'apps.conn.signIn': 'Connectez-vous pour l’utiliser',
   'apps.conn.unreachable': 'Injoignable',
