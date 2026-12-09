@@ -22,10 +22,6 @@ vi.mock('./cloudAccount', async (orig) => {
   });
   return { ...real, useCloud, ...calls };
 });
-vi.mock('./cloudOnly', async (orig) => {
-  const real = await orig<typeof import('./cloudOnly')>();
-  return { ...real, useCloudOnly: () => real.cloudOnlyOf(false, cloudState.view as never, cloudState.supported) };
-});
 
 type Mock = import('../../dev/mockCloud').MockServer;
 const SPECS = { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' };

@@ -1,10 +1,10 @@
 /**
  * The web build's own "computer" (appu.bot/app): what the desktop window gets from this Mac's gateway, done in the tab.
- * There are no bots here and `cloudOnly` is always on, so the window opens on the person's cloud computer, reached
- * as from the desktop app (features/cloud/cloudClient.ts: the end-to-end channel to its public port). What the Mac's
- * core does for the account (`cloudAccount.*`, main's services/cloudAccount.ts) is done here with the same typed
- * client against the backend on this host, signed in by the account pages' own session cookie (HttpOnly: never read
- * here). Anything that needs a Mac is refused as `unsupported`.
+ * There are no bots here, so the window opens on the person's cloud computer and the switchers leave this one out,
+ * reached as from the desktop app (features/cloud/cloudClient.ts: the end-to-end channel to its public port). What
+ * the Mac's core does for the account (`cloudAccount.*`, main's services/cloudAccount.ts) is done here with the same
+ * typed client against the backend on this host, signed in by the account pages' own session cookie (HttpOnly: never
+ * read here). Anything that needs a Mac is refused as `unsupported`.
  *
  * Each browser pairs once with each cloud computer as a device of its own ("Chrome on Mac"); the device token and the
  * pinned key are kept in this origin's IndexedDB under the account, and forgotten at sign-out.
@@ -134,11 +134,11 @@ export class WebCore implements GatewayLike {
     let saved: Partial<Settings> = {};
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>; } catch { /* none */ }
     const s = SettingsSchema.safeParse(saved);
-    return windowOnly({ ...(s.success ? s.data : SettingsSchema.parse({})), cloudOnly: true, onboarded: true });
+    return windowOnly({ ...(s.success ? s.data : SettingsSchema.parse({})), onboarded: true });
   }
 
   private updateSettings(patch: Partial<Settings>): Settings {
-    this.settings = windowOnly({ ...this.settings, ...patch, cloudOnly: true, onboarded: true });
+    this.settings = windowOnly({ ...this.settings, ...patch, onboarded: true });
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* private mode */ }
     if (this.snapshot) this.snapshot = { ...this.snapshot, settings: this.settings };
     this.deliver('settings.updated' as EventName, this.settings);

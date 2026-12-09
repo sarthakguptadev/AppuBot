@@ -217,8 +217,6 @@ export let USAGE_BY_AGENT_TITLE = '';
 /** Settings › Account's groups */
 export let ACCOUNT_YOU_TITLE = '';
 export let ACCOUNT_COMPUTERS_TITLE = '';
-/** the "Only in the cloud" / "Cloud and this Mac" choice (shown to people with a cloud computer that can work) */
-export let ACCOUNT_WHERE_TITLE = '';
 /** the Fix your computer rows under a computer's Manage (Account) */
 export let FIX_COMPUTER_TITLE = '';
 /** the Billing popup's groups (found by Settings' search, which opens the popup at them) */
@@ -282,7 +280,6 @@ function readTitles(): void {
   USAGE_BY_AGENT_TITLE = t('prefs.title.usage.byAgent');
   ACCOUNT_YOU_TITLE = t('prefs.title.account.signedIn');
   ACCOUNT_COMPUTERS_TITLE = t('prefs.title.account.computers');
-  ACCOUNT_WHERE_TITLE = t('prefs.title.account.where');
   FIX_COMPUTER_TITLE = t('prefs.title.account.fix');
   BILLING_PLAN_TITLE = t('prefs.title.billing.plan');
   BILLING_PLANS_TITLE = t('prefs.title.billing.plans');
@@ -379,7 +376,6 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   // "cloud" stays a keyword (people search for it), never a name
   entry('account', () => ACCOUNT_YOU_TITLE, 'prefs.kw.accountYou'),
   entry('account', () => ACCOUNT_COMPUTERS_TITLE, 'prefs.kw.accountComputers'),
-  entry('account', () => ACCOUNT_WHERE_TITLE, 'prefs.kw.accountWhere'),
   entry('account', () => FIX_COMPUTER_TITLE, 'prefs.kw.fixComputer'),
   entry('billing', () => BILLING_PLAN_TITLE, 'prefs.kw.billingPlan'),
   entry('billing', () => BILLING_PLANS_TITLE, 'prefs.kw.billingPlans'),

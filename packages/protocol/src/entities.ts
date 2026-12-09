@@ -1402,14 +1402,6 @@ export const SettingsSchema = z.object({
   power: z.object({ keepAwake: z.boolean().default(true), lidClosed: z.boolean().default(false) }).default({ keepAwake: true, lidClosed: false }),
   onboarded: z.boolean().default(false),
   /**
-   * "Only in the cloud" (Settings › Account › Where your bots work): this Mac or PC stops being a place bots work while
-   * the person has an AppuBot computer that can work (chat-core `cloudOnlyInEffect`): its routines don't fire, its
-   * Telegram bots stop listening, its tray lists no bots to call and the window leaves it out of the computer switchers
-   * and opens on the cloud computer. Nothing is deleted or switched off in any record: turned off (or with no cloud
-   * computer that can work) everything here runs as before. An AppuBot computer ignores it.
-   */
-  cloudOnly: z.boolean().default(false),
-  /**
    * What a chat shows of a bot's turn, on the Mac and the phone alike: `answers` (the default) only its replies and
    * what it asks or sends you, like a messaging bot; `everything` also its reasoning, tool calls and steps.
    */

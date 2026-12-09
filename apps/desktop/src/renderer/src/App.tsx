@@ -21,7 +21,6 @@ import { reopenLastComputer, useCloudLink, whenPlaced } from './features/cloud/c
 import { openOnComputer } from './features/cloud/openOn';
 import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
-import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { endVoice } from './features/voice/useVoiceConversation';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
@@ -65,8 +64,6 @@ export default function App() {
     // quietly: a device that may not change settings (a limited one) just leaves it for another
     void rpc('settings.update', { onboarded: true }).catch(() => undefined);
   }, [cloudReady, onboarded, cloudKey]);
-  // this Mac's "Only in the cloud", whichever computer is on screen (features/cloud/cloudOnly.ts)
-  useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
   // a computer off screen with a bot waiting for the person: the rail marks it (from this Mac's first hello on)
@@ -83,8 +80,7 @@ export default function App() {
     window.addEventListener('pointerdown', note, true);
     return () => { window.removeEventListener('keydown', note, true); window.removeEventListener('pointerdown', note, true); };
   }, []);
-  // the computer used last comes back on screen at launch (the cloud computer, for someone who works there; always,
-  // only in the cloud)
+  // the computer used last comes back on screen at launch (the cloud computer, for someone who works there)
   useEffect(() => { if (hydrated && !isVoiceBarView()) void reopenLastComputer(); }, [hydrated]);
 
   return (

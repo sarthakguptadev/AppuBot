@@ -80,7 +80,6 @@ export const en = {
   'cloud.notSent': 'Not sent',
   'cloud.claudeSetupFailed': 'Claude couldn’t be set up',
   'cloud.ownAccount': 'Use your own account',
-  'cloud.whereFailed': 'Couldn’t change where your bots work',
   // signing agents in on the cloud computer; {name} is an agent’s name, like “Claude Code”
   // how the terminal is named where it isn’t macOS’s Terminal app, for {terminal} below
   'cloud.agents.theTerminal': 'the terminal',
@@ -396,16 +395,7 @@ export const en = {
   // under the cloud computer’s name; {plan} is the plan’s name
   'cloud.account.ownLine.plan': '{plan} · your bots run here 24/7, in the cloud',
   'cloud.account.ownLine': 'your bots run here 24/7, in the cloud',
-  'cloud.account.macLine.cloudOnly': 'Only in the cloud · its bots are paused here',
   'cloud.account.macLine': 'Free · bots here work while it’s awake',
-  'cloud.account.cloudOnly': 'Only in the cloud',
-  // {mac} is this computer’s own name, like “Sarthak’s MacBook Pro”
-  'cloud.account.cloudOnly.line': '{mac} stops running bots: its routines and Telegram bots pause, and it leaves the computer menu.',
-  // {machine} is Mac, PC or computer
-  'cloud.account.both': 'Cloud and this {machine}',
-  'cloud.account.both.line': 'Bots work in both places, each with its own routines and Telegram bots.',
-  'cloud.account.note.waiting': 'None of your AppuBot computers can work right now, so {mac} runs its bots as before until one can.',
-  'cloud.account.note': 'Nothing is deleted. Switch back any time and everything on this {machine} runs again as it was.',
   'cloud.account.sharedWith_one': 'shared with {count} person',
   'cloud.account.sharedWith_other': 'shared with {count} people',
   'cloud.account.youAdmin': 'you’re an admin',
@@ -577,12 +567,6 @@ export const en = {
   'cloud.welcome.teamBots': 'Your team’s bots work here day and night.',
   // {machine} is Mac, PC or computer
   'cloud.welcome.ownBots': 'Your bots work here day and night, even with your {machine} shut.',
-  'cloud.welcome.where': 'Where should your bots work?',
-  'cloud.welcome.whereAria': 'Where your bots work',
-  'cloud.welcome.mostPick': 'Most people pick this',
-  'cloud.welcome.cloudLine': 'Move your bots there. Shut your {machine} and they keep working.',
-  'cloud.welcome.bothLine': 'Keep your bots in both places.',
-  'cloud.welcome.nothingDeleted': 'Nothing is deleted from your {machine}.',
   // what comes with every bot
   'cloud.welcome.part.memory': 'Memory',
   'cloud.welcome.part.skills': 'Skills',
@@ -605,14 +589,11 @@ export const en = {
   'cloud.welcome.sharedSkills_other': '{count} shared skills',
   // the trimmed-bot warning names where the bots go
   'cloud.welcome.target': 'your cloud computer',
-  'cloud.welcome.moveTitle': 'Move your bots',
   'cloud.welcome.copyTitle': 'Copy your bots',
   'cloud.welcome.everything': 'They come with everything they know.',
   'cloud.welcome.notNow': 'Not now',
-  'cloud.welcome.moving': 'Moving…',
   'cloud.welcome.copying': 'Copying…',
   // a button; {items} is like “3 bots and 1 group”
-  'cloud.welcome.move': 'Move {items}',
   'cloud.welcome.copy': 'Copy {items}',
   'cloud.welcome.pickBot': 'Pick a bot',
   // a checkbox’s label for screen readers; {name} is a bot’s or group’s name
@@ -626,8 +607,6 @@ export const en = {
   'cloud.welcome.withTheir': 'With their',
   'cloud.welcome.inCloud_one': '{count} bot is in the cloud now.',
   'cloud.welcome.inCloud_other': '{count} bots are in the cloud now.',
-  'cloud.welcome.routinesThere': 'Routines run there from now on.',
-  'cloud.welcome.routinesCloud': 'Routines run in the cloud from now on.',
   'cloud.welcome.routinesOff': 'Routines stay off in the cloud, so nothing runs twice.',
   'cloud.welcome.passwords': 'Passwords and sign-ins stay on your {machine}.',
   'cloud.welcome.waiting': 'Waiting…',

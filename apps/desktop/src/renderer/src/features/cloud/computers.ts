@@ -38,10 +38,10 @@ export interface ComputerList {
 }
 
 /**
- * Every computer to switch between, in the rail's order: this Mac by its own name (left out while "Only in the
- * cloud" holds, `listsMac`), the person's own cloud computer (greyed while it's being set up), each more of their own
- * in the account's order, each team's shared one. The one on screen is `current`. The sidebar's rail and Home both
- * draw this list.
+ * Every computer to switch between, in the rail's order: this Mac by its own name (left out where `listsMac` says
+ * so: the web build on a cloud computer), the person's own cloud computer (greyed while it's being set up), each more
+ * of their own in the account's order, each team's shared one. The one on screen is `current`. The sidebar's rail and
+ * Home both draw this list.
  */
 export function computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt }: {
   view: CloudAccountView | null | undefined;

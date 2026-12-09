@@ -222,24 +222,14 @@ export class ChannelsService {
     return { channel: made ?? null };
   }
 
-  /** every enabled channel with a token (none while "Only in the cloud" holds: `paused`) */
+  /** every enabled channel with a token */
   async start(): Promise<void> {
-    // this computer's Telegram bots stop while only the cloud is used, and start again as they were when it isn't
-    this.offCloudOnly ??= this.ctx.s.cloudAccount?.onCloudOnlyChange((on) => {
-      void (on ? this.stop() : this.start()).catch((e) => this.ctx.log.warn('telegram: following "only in the cloud" failed', errMsg(e)));
-    }) ?? null;
-    if (this.paused()) return;
     // the bots' Slack and Discord accounts start and stop with Telegram's (here and on the cloud)
     await Promise.all([
       ...this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()),
       this.ctx.s.messengers.start().catch((e) => this.ctx.log.warn('messengers start failed', errMsg(e))),
     ]);
   }
-
-  private offCloudOnly: (() => void) | null = null;
-
-  /** "Only in the cloud" holds on this computer (settings.cloudOnly): its Telegram bots don't listen; nothing about them is changed */
-  paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
     await Promise.all([...[...this.runners.values()].map((r) => r.stop(markStopped)), this.ctx.s.messengers.stop(markStopped)]);

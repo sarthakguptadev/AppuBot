@@ -25,8 +25,6 @@ export interface MockOptions {
   /** `?main=search&q=…` opens Search with that query */
   main?: 'search';
   search?: string;
-  /** `?cloudonly=1`: this Mac's "Only in the cloud" is on (Settings › Account › Where your bots work) */
-  cloudOnly?: boolean;
   theme?: 'light' | 'dark';
   panel?: RightTab;
   /** `?page=apps` opens the Connect apps popup, `?page=connected` on its connected apps */
@@ -155,7 +153,6 @@ export function readOptions(): MockOptions {
     onboarded: q.get('onboarding') !== '1',
     main: q.get('main') === 'search' ? 'search' : undefined,
     search: q.get('q') ?? undefined,
-    cloudOnly: q.get('cloudonly') === '1',
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
     page: q.get('page') === 'apps' ? 'apps' : q.get('page') === 'connected' ? 'connected' : undefined,
@@ -600,7 +597,7 @@ export function buildSeed(opts: MockOptions): Seed {
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   if (opts.custom) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { modelId: 'opus', effortId: 'high' });
   const settings = SettingsSchema.parse({
-    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: opts.computer ? { background } : {}, cloudOnly: !!opts.cloudOnly,
+    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: opts.computer ? { background } : {},
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(opts.palette ? { palette: opts.palette } : {}),
     ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),

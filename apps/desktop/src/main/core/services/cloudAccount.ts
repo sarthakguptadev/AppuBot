@@ -37,7 +37,7 @@ import {
   type CloudCreditSettings, type CloudPromo, type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudWorkspace, type CloudWorkspaceView, type PairResponse,
 } from '@appubot/protocol';
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, relaySession, startPkce, type CloudScope, type RelayTransportCtor } from '@appubot/client';
-import { cloudNoticeTitle, cloudOnlyInEffect, computerOfSlot, computerSlot, extraComputers, firstComputerName, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, workingClouds, computerDisplayName } from '@appubot/chat-core';
+import { cloudNoticeTitle, computerOfSlot, computerSlot, extraComputers, firstComputerName, ownServers, repairActive, serverOfSlot, serverSlot, teamOfSlot, computerDisplayName } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
@@ -159,9 +159,6 @@ export class CloudAccountService {
     // the last run's view, so the window's Account and Billing pages show at once while the first read runs
     const last = this.readLastView();
     if (last) { this.view = { ...last, signedIn: true, paired: !!this.account?.cloud }; this.restored = true; }
-    // "Only in the cloud" follows both the setting and the account (a plan ending brings this computer back by itself)
-    this.cloudOnlyWas = this.cloudOnly();
-    ctx.s.settings?.onChange((next, prev) => { if (next.cloudOnly !== prev.cloudOnly) this.noteCloudOnly(); });
     const owner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
     this.cache = new CloudCache(ctx, owner);
     this.push = new CloudPush({
@@ -430,7 +427,6 @@ export class CloudAccountService {
     // a fresh read (or a sign-out) may say a computer isn't the person's any more: its saved chats go with it
     if ('readAt' in next || !this.view.signedIn) this.cache.prune(this.view);
     if (next.readAt) { this.restored = false; this.saveLastView(); }
-    this.noteCloudOnly();
     this.pushFits();
     return this.view;
   }
@@ -445,38 +441,6 @@ export class CloudAccountService {
     const sleeps = !!v.computer?.computer || !!v.teams?.some((x) => !!x.computer?.computer) || extraComputers(v).some((c) => !!c.computer?.computer);
     if (this.polling && !this.fake && this.account && sleeps) this.push.start();
     else if (this.push.running) this.push.stop();
-  }
-
-  /* ------------------------------------------------------- only in the cloud */
-
-  private cloudOnlyWas = false;
-  private cloudOnlyListeners = new Set<(on: boolean) => void>();
-
-  /**
-   * "Only in the cloud" holds on this computer (`settings.cloudOnly`, chat-core `cloudOnlyInEffect`): chosen here, and
-   * the account as last read has an AppuBot computer that can work. The last run's view counts at launch, and a read
-   * that fails keeps the last one, so a backend out of reach changes nothing; signed out, a plan ended or on hold, a
-   * team left: false, and this computer's routines and Telegram bots run again. Never on an AppuBot computer.
-   */
-  cloudOnly(): boolean {
-    if (this.ctx.deps.cloud) return false;
-    return cloudOnlyInEffect({ chosen: !!this.ctx.s.settings?.get().cloudOnly, usable: workingClouds(this.view) });
-  }
-
-  /** Told when `cloudOnly()` changes (ChannelsService stops or starts this computer's Telegram bots). */
-  onCloudOnlyChange(fn: (on: boolean) => void): () => void {
-    this.cloudOnlyListeners.add(fn);
-    return () => this.cloudOnlyListeners.delete(fn);
-  }
-
-  private noteCloudOnly(): void {
-    const on = this.cloudOnly();
-    if (on === this.cloudOnlyWas) return;
-    this.cloudOnlyWas = on;
-    this.ctx.log.info(on ? 'only in the cloud: this computer\'s routines and Telegram bots are paused' : 'only in the cloud no longer holds: this computer\'s routines and Telegram bots run again');
-    for (const l of this.cloudOnlyListeners) {
-      try { l(on); } catch (e) { this.ctx.log.warn('cloud-only listener failed', errMsg(e)); }
-    }
   }
 
   private signingIn(): boolean { return !!this.signIn && Date.now() - this.signIn.at < SIGN_IN_TTL_MS; }
@@ -1134,7 +1098,7 @@ export class CloudAccountService {
       this.pollTimer = null;
       if (!this.polling || !this.account) return;
       const hidden = this.windowHidden();
-      const maxAge = this.inProgress() ? POLL_BUSY_MS - 2_000 : hidden ? (this.hearsNotices() || this.cloudOnly() ? POLL_HIDDEN_MS - 5_000 : Infinity) : this.nothingToWatch() ? Infinity : POLL_VISIBLE_MS - 5_000;
+      const maxAge = this.inProgress() ? POLL_BUSY_MS - 2_000 : hidden ? (this.hearsNotices() ? POLL_HIDDEN_MS - 5_000 : Infinity) : this.nothingToWatch() ? Infinity : POLL_VISIBLE_MS - 5_000;
       // hidden with no notices to raise, or nothing on the account to watch: nothing is read (the window asks for itself)
       if (maxAge === Infinity) { this.schedule(); return; }
       // a read reschedules when it ends; nothing to read: look again later

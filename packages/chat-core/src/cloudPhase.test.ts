@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CloudAccountView, CloudComputer, CloudSubscription, CloudTeamView, CloudWorkspaceView } from '@appubot/protocol';
 import {
-  EXTRA_COMPUTERS_MAX, cloudOnlyInEffect, cloudOnlyOffered, cloudPhase, computerAsView, extraComputers, firstComputerName, heldComputers, launchComputer, listsThisComputer, mayAddComputer,
-  savedCloudComputer, viewOfSlot, workingClouds, type CloudOnlyState,
-} from './cloudOnly';
+  EXTRA_COMPUTERS_MAX, cloudPhase, computerAsView, extraComputers, firstComputerName, heldComputers, launchComputer, mayAddComputer,
+  savedCloudComputer, viewOfSlot, workingClouds,
+} from './cloudPhase';
 
 const NOW = Date.UTC(2026, 10, 15);
 const DAY = 86_400_000;
@@ -63,41 +63,7 @@ describe('workingClouds', () => {
   });
 });
 
-describe('the choice', () => {
-  const usable = [{}];
-  it('is offered only to someone with a cloud computer that can work, or while it is on', () => {
-    expect(cloudOnlyOffered({ chosen: false, usable })).toBe(true);
-    expect(cloudOnlyOffered({ chosen: false, usable: [] })).toBe(false);
-    // on, with the plan ended since: still shown, so it can be turned off
-    expect(cloudOnlyOffered({ chosen: true, usable: [] })).toBe(true);
-    // never on an AppuBot computer itself
-    expect(cloudOnlyOffered({ chosen: true, usable, cloud: true })).toBe(false);
-  });
-
-  it('holds only while chosen and a cloud computer can work, so nobody is locked out of this computer', () => {
-    expect(cloudOnlyInEffect({ chosen: true, usable })).toBe(true);
-    expect(cloudOnlyInEffect({ chosen: false, usable })).toBe(false);
-    // signed out, the plan ended or on hold, the team left: this computer works again by itself
-    expect(cloudOnlyInEffect({ chosen: true, usable: [] })).toBe(false);
-    expect(cloudOnlyInEffect({ chosen: true, usable: workingClouds(view({ sub: { status: 'on_hold' } })) })).toBe(false);
-    expect(cloudOnlyInEffect({ chosen: true, usable: workingClouds(view({ signedIn: false })) })).toBe(false);
-    expect(cloudOnlyInEffect({ chosen: true, usable, cloud: true })).toBe(false);
-  });
-});
-
-describe('listsThisComputer', () => {
-  it('leaves this computer out of the switchers only while the choice holds and the cloud answers', () => {
-    expect(listsThisComputer({ inEffect: false, onThis: false, late: false })).toBe(true);
-    expect(listsThisComputer({ inEffect: true, onThis: false, late: false })).toBe(false);
-    // on screen (the cloud was out of reach and the person came back here): still listed, with its check
-    expect(listsThisComputer({ inEffect: true, onThis: true, late: false })).toBe(true);
-    // the cloud computer on screen can't be reached for a while: this one is the way out
-    expect(listsThisComputer({ inEffect: true, onThis: false, late: true })).toBe(true);
-  });
-});
-
 describe('launchComputer', () => {
-  const s = (chosen: boolean, usable: CloudOnlyState['usable']): CloudOnlyState => ({ chosen, usable });
   it('reads the computer kept as used last', () => {
     expect(savedCloudComputer('cloud')).toEqual({});
     expect(savedCloudComputer('cloud:team_acme')).toEqual({ team: 'team_acme' });
@@ -107,23 +73,23 @@ describe('launchComputer', () => {
   });
 
   it('opens on the cloud computer used last while it can work', () => {
-    expect(launchComputer('cloud', s(false, [{}]))).toEqual({});
-    expect(launchComputer('cloud:acme', s(false, [{}, { team: 'acme' }]))).toEqual({ team: 'acme' });
+    expect(launchComputer('cloud', [{}])).toEqual({});
+    expect(launchComputer('cloud:acme', [{}, { team: 'acme' }])).toEqual({ team: 'acme' });
   });
 
   it('opens on a cloud computer whenever one can work, whatever was on screen last: the person’s own first', () => {
-    expect(launchComputer('local', s(false, [{}]))).toEqual({});
-    expect(launchComputer(null, s(false, [{}, { team: 'acme' }]))).toEqual({});
-    expect(launchComputer('local', s(true, [{}, { team: 'acme' }]))).toEqual({});
-    expect(launchComputer(null, s(true, [{ team: 'acme' }]))).toEqual({ team: 'acme' });
+    expect(launchComputer('local', [{}])).toEqual({});
+    expect(launchComputer(null, [{}, { team: 'acme' }])).toEqual({});
+    expect(launchComputer('local', [{}, { team: 'acme' }])).toEqual({});
+    expect(launchComputer(null, [{ team: 'acme' }])).toEqual({ team: 'acme' });
     // the team left since: their own instead
-    expect(launchComputer('cloud:acme', s(false, [{}]))).toEqual({});
-    expect(launchComputer('cloud:gone', s(true, [{}]))).toEqual({});
+    expect(launchComputer('cloud:acme', [{}])).toEqual({});
+    expect(launchComputer('cloud:gone', [{}])).toEqual({});
   });
 
   it('stays on this computer when no cloud computer can work', () => {
-    expect(launchComputer('cloud', s(true, []))).toBeNull();
-    expect(launchComputer('local', s(false, []))).toBeNull();
+    expect(launchComputer('cloud', [])).toBeNull();
+    expect(launchComputer('local', [])).toBeNull();
   });
 });
 
@@ -165,7 +131,7 @@ describe('more computers of the person’s own', () => {
   it('works on them after the person’s first and before a team’s', () => {
     const v = { ...withExtras([extra('ws_1'), extra('ws_2', { state: 'on-hold', status: 'on_hold' }), extra('ws_3', { state: 'provisioning' }), extra('srv', { kind: 'server' })]), teams: [team('acme')] };
     expect(workingClouds(v)).toEqual([{}, { team: 'c:ws_1' }, { team: 'acme' }]);
-    expect(launchComputer('cloud:c:ws_1', { chosen: false, usable: workingClouds(v) })).toEqual({ team: 'c:ws_1' });
+    expect(launchComputer('cloud:c:ws_1', workingClouds(v))).toEqual({ team: 'c:ws_1' });
     expect(savedCloudComputer('cloud:c:ws_1')).toEqual({ team: 'c:ws_1' });
     expect(savedCloudComputer('server:srv_1')).toEqual({ team: 's:srv_1' });
     expect(savedCloudComputer('server:')).toBeNull();

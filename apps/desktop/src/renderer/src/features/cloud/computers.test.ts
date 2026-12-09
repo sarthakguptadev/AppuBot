@@ -50,7 +50,7 @@ describe('computerList', () => {
     expect(canAdd).toBe(true);
   });
 
-  it('leaves this Mac out while Only in the cloud holds', async () => {
+  it('leaves this computer out where it isn\'t listed (the web build on a cloud computer)', async () => {
     const { computers } = computerList({ ...base, listsMac: false, view: await mockCloudView('running'), computer: 'cloud' });
     expect(computers.map((c) => c.key)).toEqual(['cloud']);
   });

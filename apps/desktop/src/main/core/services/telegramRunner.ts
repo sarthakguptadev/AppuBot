@@ -80,8 +80,6 @@ export class TelegramRunner {
     await this.stop(false);
     const c = this.stored();
     if (!c.enabled || !c.token) return;
-    // only in the cloud: not listening here until that stops holding (ChannelsService.start runs it again then)
-    if (this.svc.paused()) { await this.stop(true); return; }
     // tests give the core a fetch of their own (`deps.fetch`): Telegram's API goes through it too
     const bot = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch } : {}) } });
     try {

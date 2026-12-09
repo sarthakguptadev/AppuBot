@@ -120,8 +120,7 @@ export function createTray(core: Core, quit: () => void): Tray {
       header(t('tray.status', { status })),
       ...notes.map((label) => ({ label, enabled: false })),
       { type: 'separator' },
-      // "Only in the cloud": this computer's bots aren't offered for a call (one already on stays, to be ended)
-      ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? t('tray.onCall') : t('tray.talkTo')), ...talk, { type: 'separator' as const }] : []),
+      ...(bots.length ? [header(inCall ? t('tray.onCall') : t('tray.talkTo')), ...talk, { type: 'separator' as const }] : []),
       { label: t('tray.open'), accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
       ...(quick.length ? [{ label: t('tray.quickSettings'), submenu: quick }] : []),
       { label: t('tray.settings'), accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },
