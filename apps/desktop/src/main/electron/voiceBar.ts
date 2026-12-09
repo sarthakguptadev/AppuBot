@@ -130,7 +130,7 @@ export function registerVoiceBarIpc(): void {
     else w.setIgnoreMouseEvents(false);
   });
   ipcMain.on('appubot:voiceBarClose', (e) => { fromBar(e)?.destroy(); });
-  ipcMain.on('appubot:showApp', () => { showMainWindow(); });
+  ipcMain.on('appubot:showApp', (e) => { if (fromBar(e) || e.sender === mainWindow()?.webContents) showMainWindow(); });
   // the main window's voice mode started: the call hangs up as from the menu bar (its session ends, the tray updates)
   ipcMain.on('appubot:voiceBarHangUp', (e) => { if (e.sender === mainWindow()?.webContents) closeVoiceBar(); });
 }

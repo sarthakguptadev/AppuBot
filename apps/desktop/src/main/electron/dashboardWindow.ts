@@ -5,7 +5,7 @@
  */
 import { join } from 'node:path';
 import { BrowserWindow, shell } from 'electron';
-import { appIconPath, themeBackground } from './window';
+import { appIconPath, browserMayOpen, themeBackground } from './window';
 
 let win: BrowserWindow | null = null;
 
@@ -20,10 +20,20 @@ export function openDashboardWindow(): void {
   });
   win.once('ready-to-show', () => win?.show());
   win.on('closed', () => { win = null; });
+  // the same lockdown as the main window: this window carries the full preload bridge, so nothing but its own
+  // page may ever load in it (a navigated remote page would inherit the bridge), and no link with AppuBot's key
+  // in it opens in the browser
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/.test(url)) void shell.openExternal(url);
+    if (/^https?:|^mailto:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url !== win?.webContents.getURL()) {
+      e.preventDefault();
+      if (/^https?:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
+    }
+  });
+  win.webContents.on('will-redirect', (e, url) => { if (url !== win?.webContents.getURL()) e.preventDefault(); });
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (devUrl) void win.loadURL(`${devUrl}?view=dashboard`);
   else void win.loadFile(join(__dirname, '../renderer/index.html'), { query: { view: 'dashboard' } });

@@ -75,7 +75,9 @@ export class TerminalManager {
   create(req: CreateTerminalRequest): CreateTerminalResponse {
     const id = `term_${randomUUID()}`;
     const limit = req.outputByteLimit && req.outputByteLimit > 0 ? req.outputByteLimit : DEFAULT_OUTPUT_BYTE_LIMIT;
-    const env = mergeEnv([this.opts.env, Object.fromEntries((req.env ?? []).map((v) => [v.name, v.value]))]);
+    // an agent-supplied loader preload would hijack every library the command loads: never honoured from here
+    const extra = Object.fromEntries((req.env ?? []).filter((v) => !/^(LD_|DYLD_)/i.test(v.name)).map((v) => [v.name, v.value]));
+    const env = mergeEnv([this.opts.env, extra]);
     const run = terminalLaunch(req.command, req.args ?? [], env);
 
     let resolveExit!: (s: ExitStatus) => void;

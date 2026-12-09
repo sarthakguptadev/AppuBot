@@ -44,7 +44,8 @@ describe('runtime against fake ACP agent', () => {
     ops = [];
     states = [];
     asks = [];
-    permissionAnswer = async () => 'allow';
+    // answer with whatever allow option the ask actually offered (a tool call's, or a client fs/terminal ask's)
+    permissionAnswer = async (ask) => ask.options.find((o) => o.kind.startsWith('allow'))?.optionId ?? null;
     const rt = createAgentRuntime({
       hooks: {
         requestPermission: (ask) => {

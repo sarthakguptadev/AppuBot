@@ -564,6 +564,9 @@ describe('gateway', () => {
     expect((await moved).bot).toMatchObject({ providerId: 'codex' });
     // turning things off doesn't ask
     expect((await agent.call('agent.bots.update', { patch: { computerUse: false } })).bot.computerUse).toBe(false);
+    // and with it off, the bot's own computer steps are refused where they land, token or not
+    await expect(agent.call('computer.batch', { steps: [{ type: 'click', x: 1, y: 1 }] })).rejects.toMatchObject({ code: 'forbidden', message: expect.stringContaining("can't use the computer") });
+    await expect(agent.call('computer.screenshot', {})).rejects.toMatchObject({ code: 'forbidden' });
     core.services.bots.update(helper.id, { computerUse: true });
 
     // a new bot, once the user allows it; it starts quiet

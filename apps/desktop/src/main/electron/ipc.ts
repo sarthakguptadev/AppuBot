@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { BrowserWindow, app, dialog, ipcMain, nativeImage, nativeTheme, shell, systemPreferences, type OpenDialogOptions } from 'electron';
+import { BrowserWindow, app, dialog, ipcMain, nativeImage, nativeTheme, shell, systemPreferences, type OpenDialogOptions, type WebContents } from 'electron';
 import type { Core } from '../core/app';
 import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
@@ -26,6 +26,26 @@ const SETTINGS_PANES = {
 } as const;
 
 const SAFE_EXTERNAL = /^(https?:|mailto:|x-apple\.systempreferences:|ms-settings:)/;
+
+/**
+ * Whether a message comes from one of this app's own pages (the packaged renderer file, or the vite dev server
+ * in development) — the only place the preload bridge may be answered. A page that navigated anywhere else, or
+ * any other sender, gets nothing sensitive: no gateway token, no terminal, no file reads.
+ */
+export function isAppSender(sender: WebContents): boolean {
+  try {
+    const url = sender.getURL();
+    if (!url) return false;
+    const devUrl = process.env.ELECTRON_RENDERER_URL;
+    if (devUrl && url.startsWith(devUrl)) return true;
+    return url.startsWith('file://') && url.includes('/renderer/index.html');
+  } catch {
+    return false;
+  }
+}
+
+/** The exact command lines the window may run in a terminal (agent logins run theirs from main, not over IPC). */
+const TERMINAL_COMMANDS: ReadonlySet<string> = new Set(['claude setup-token']);
 
 /** AppleScript string literal. */
 export const asString = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
@@ -124,11 +144,14 @@ export function registerIpc(core: Core): void {
   keepOutOfBrowser(core.ownerToken);
   registerVoiceBarIpc();
   registerSupportChatIpc();
-  ipcMain.handle('appubot:getGateway', () => ({
-    url: `http://127.0.0.1:${core.gateway.port}`,
-    token: core.ownerToken,
-    deviceId: 'desktop',
-  }));
+  ipcMain.handle('appubot:getGateway', (e) => {
+    if (!isAppSender(e.sender)) throw new Error('Refusing the gateway key to a page that is not AppuBot’s own');
+    return {
+      url: `http://127.0.0.1:${core.gateway.port}`,
+      token: core.ownerToken,
+      deviceId: 'desktop',
+    };
+  });
   // this Mac's name as Finder shows it (the switcher's row, Settings › Account), read again on every ask
   ipcMain.handle('appubot:computerName', () => refreshComputerName());
   // whether the person is at this Mac (window in front, or input lately with the screen unlocked): the window tells an
@@ -137,12 +160,18 @@ export function registerIpc(core: Core): void {
   // typing or clicking in the window counts as using AppuBot (a downloaded update waits), whichever computer is on
   // screen: this Mac's gateway hears nothing of what is sent to an AppuBot computer
   ipcMain.on('appubot:usedApp', () => core.ctx.s.appUpdate.noteActivity());
-  ipcMain.handle('appubot:openExternal', (_e, url: string) => openExternalSafe(String(url)));
-  ipcMain.handle('appubot:openDashboard', () => openDashboardWindow());
+  ipcMain.handle('appubot:openExternal', (e, url: string) => {
+    if (!isAppSender(e.sender)) throw new Error('Refusing to open a link for a page that is not AppuBot’s own');
+    return openExternalSafe(String(url));
+  });
+  ipcMain.handle('appubot:openDashboard', (e) => { if (isAppSender(e.sender)) openDashboardWindow(); });
   // an agent's sign-in on your AppuBot computer, finished in this computer's browser: its return is caught here
-  ipcMain.handle('appubot:authRelay', (_e, req: AuthRelayRequest) => catchAuthReturn({ url: String(req?.url), port: Number(req?.port), path: String(req?.path) }, openExternalSafe));
-  ipcMain.handle('appubot:authRelayCancel', (_e, port: number) => { cancelAuthRelay(Number(port)); });
-  ipcMain.handle('appubot:showInFolder', (_e, p: string) => { shell.showItemInFolder(String(p)); });
+  ipcMain.handle('appubot:authRelay', (e, req: AuthRelayRequest) => {
+    if (!isAppSender(e.sender)) throw new Error('Refusing a sign-in return for a page that is not AppuBot’s own');
+    return catchAuthReturn({ url: String(req?.url), port: Number(req?.port), path: String(req?.path) }, openExternalSafe);
+  });
+  ipcMain.handle('appubot:authRelayCancel', (e, port: number) => { if (isAppSender(e.sender)) cancelAuthRelay(Number(port)); });
+  ipcMain.handle('appubot:showInFolder', (e, p: string) => { if (isAppSender(e.sender)) shell.showItemInFolder(String(p)); });
   // every package the app carries with its licence, as the plain file each build writes (scripts/notices.mjs): opened in
   // the person's own text app from Settings › About › Credits; false where this build has none
   ipcMain.handle('appubot:openNotices', async () => {
@@ -162,10 +191,11 @@ export function registerIpc(core: Core): void {
     return res.canceled ? [] : res.filePaths;
   });
   // a dropped picture the window can't decode (HEIC, TIFF…), as a JPEG for the agent
-  ipcMain.handle('appubot:imageToJpeg', (_e, p: string) => imageToJpeg(String(p)));
+  ipcMain.handle('appubot:imageToJpeg', (e, p: string) => (isAppSender(e.sender) ? imageToJpeg(String(p)) : null));
   // a file attached by path, as the system draws it (macOS Quick Look, Windows' shell): the composer's preview tile;
   // null where there is none (Linux, a file gone)
-  ipcMain.handle('appubot:fileThumbnail', async (_e, p: string) => {
+  ipcMain.handle('appubot:fileThumbnail', async (e, p: string) => {
+    if (!isAppSender(e.sender)) return null;
     const path = String(p);
     if (!path.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(path)) return null;
     try {
@@ -191,7 +221,12 @@ export function registerIpc(core: Core): void {
     else if (action === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
     else if (action === 'close') win.close();
   });
-  ipcMain.handle('appubot:openTerminal', (_e, command: string) => openInTerminal(String(command)));
+  ipcMain.handle('appubot:openTerminal', (e, command: string) => {
+    if (!isAppSender(e.sender)) throw new Error('Refusing to run a terminal for a page that is not AppuBot’s own');
+    const cmd = String(command);
+    if (!TERMINAL_COMMANDS.has(cmd)) throw new Error(`Refusing to run “${cmd}” in a terminal from the window`);
+    return openInTerminal(cmd);
+  });
   ipcMain.handle('appubot:openSystemSettings', (_e, pane: keyof typeof SETTINGS_PANES) => {
     // macOS's privacy panes (computer use's permissions, which only macOS has)
     if (process.platform !== 'darwin') throw new Error('System Settings panes are macOS only');
@@ -218,7 +253,8 @@ export function registerIpc(core: Core): void {
       return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied';
     } catch { return 'unknown'; }
   });
-  ipcMain.on('appubot:relaunch', () => {
+  ipcMain.on('appubot:relaunch', (e) => {
+    if (!isAppSender(e.sender)) return;
     markQuitting();
     app.relaunch();
     app.quit();

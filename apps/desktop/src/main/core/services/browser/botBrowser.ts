@@ -19,7 +19,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
-import type { BotBrowserSummary, BrowserAction, BrowserActResult, BrowserTab, BrowserView, LiveInput } from '@appubot/protocol';
+import { isPurchaseLabel, type BotBrowserSummary, type BrowserAction, type BrowserActResult, type BrowserTab, type BrowserView, type LiveInput } from '@appubot/protocol';
 import type { CoreCtx } from '../../context';
 import type { Watcher } from '../liveView';
 import { errMsg, RpcError } from '../../util';
@@ -522,13 +522,13 @@ export class BotBrowser {
   /* ------------------------------------------------------------------ the bot's steps */
 
   /** One step of the bot's, after any step before it. */
-  act(a: BrowserAction): Promise<BrowserActResult> {
-    const run = this.queue.then(() => this.step(a), () => this.step(a));
+  act(a: BrowserAction, threadId?: string): Promise<BrowserActResult> {
+    const run = this.queue.then(() => this.step(a, threadId), () => this.step(a, threadId));
     this.queue = run.catch(() => undefined);
     return run;
   }
 
-  private async step(a: BrowserAction): Promise<BrowserActResult> {
+  private async step(a: BrowserAction, threadId?: string): Promise<BrowserActResult> {
     this.lastUsed = Date.now();
     if (this.control) {
       const name = this.control.name;
@@ -544,7 +544,7 @@ export class BotBrowser {
     this.changed();
     try {
       await this.activePage()?.ready;
-      return await this.run(a);
+      return await this.run(a, threadId);
     } catch (e) {
       const msg = e instanceof StepError ? e.message : /No node|Could not find node|does not belong to the document|Node is detached/i.test(errMsg(e))
         ? 'That element is no longer on the page. Take a fresh look (browser_snapshot) and use its new ref.'
@@ -574,6 +574,34 @@ export class BotBrowser {
     const id = p.refs.get(ref.replace(/^\[?ref=|\]$/g, '').trim());
     if (id === undefined) throw new StepError('There is no element ' + ref + ' on this page now. Take a fresh look (browser_snapshot) and use a ref from it.');
     return id;
+  }
+
+  /** The accessible name of a page node right now (its label on the page), for the purchase gate. */
+  private async nodeLabel(p: Page, backendNodeId: number): Promise<string | undefined> {
+    const { nodes } = await this.send<{ nodes: AXNode[] }>('Accessibility.getFullAXTree', {}, p.sessionId).catch(() => ({ nodes: [] as AXNode[] }));
+    const raw = nodes.find((n) => n.backendDOMNodeId === backendNodeId)?.name?.value;
+    const name = typeof raw === 'string' ? raw.trim() : '';
+    return name || undefined;
+  }
+
+  /** The focused element's label (what Enter/Space would press), as the page itself reports it. */
+  private async focusedLabel(p: Page): Promise<string | undefined> {
+    const r = await this.send<{ result: { value?: unknown } }>('Runtime.evaluate', {
+      expression: `(() => { const el = document.activeElement; if (!el || el === document.body) return ''; return String(el.getAttribute('aria-label') || el.innerText || el.value || el.getAttribute('placeholder') || '').trim().slice(0, 120); })()`,
+      returnByValue: true,
+    }, p.sessionId).catch(() => null);
+    const v = r?.result?.value;
+    return typeof v === 'string' && v ? v : undefined;
+  }
+
+  /**
+   * The purchase gate, as on the computer: pressing this label waits for the person's "Confirm purchase" in the
+   * bot's chat, at every approval level. Returns what the bot is told when the person says no (or no chat is known).
+   */
+  private async purchaseRefusal(label: string | undefined, threadId: string | undefined): Promise<string | undefined> {
+    if (!label || !isPurchaseLabel(label)) return undefined;
+    if (threadId && (await this.host.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
+    return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
   }
 
   private refOf(p: Page, backendId: number): string {
@@ -724,7 +752,7 @@ export class BotBrowser {
     return head.join('\n') + '\n\n' + (snap.text || '(the page is empty)');
   }
 
-  private async run(a: BrowserAction): Promise<BrowserActResult> {
+  private async run(a: BrowserAction, threadId?: string): Promise<BrowserActResult> {
     const ok = async (prefix = ''): Promise<BrowserActResult> => ({ ok: true, text: (prefix ? prefix + '\n\n' : '') + await this.look() });
     switch (a.do) {
       case 'open': {
@@ -749,7 +777,10 @@ export class BotBrowser {
       case 'snapshot': return ok();
       case 'click': {
         const p = this.page();
-        await this.click(p, this.node(p, a.ref), { double: a.double, button: a.button });
+        const id = this.node(p, a.ref);
+        const refused = await this.purchaseRefusal(await this.nodeLabel(p, id), threadId);
+        if (refused) return { ok: false, text: refused };
+        await this.click(p, id, { double: a.double, button: a.button });
         await this.settleAfter(p);
         return ok();
       }
@@ -763,7 +794,13 @@ export class BotBrowser {
       }
       case 'type': {
         const p = this.page();
-        await this.typeInto(p, this.node(p, a.ref), a.text, a.replace !== false);
+        const id = this.node(p, a.ref);
+        // typing-to-submit presses whatever the field submits: a purchase-labelled target waits for confirmation
+        if (a.submit) {
+          const refused = await this.purchaseRefusal(await this.nodeLabel(p, id), threadId);
+          if (refused) return { ok: false, text: refused };
+        }
+        await this.typeInto(p, id, a.text, a.replace !== false);
         if (a.submit) await this.pressKey(p.sessionId, keyEvent('Enter')!);
         await this.settleAfter(p);
         return ok();
@@ -791,6 +828,11 @@ export class BotBrowser {
         const p = this.page();
         const ev = keyEvent(a.key);
         if (!ev) return { ok: false, text: 'Unknown key "' + a.key + '". Use names like Enter, Tab, Escape, ArrowDown, ctrl+a.' };
+        // a bare Enter/Space presses the focused control: a purchase one waits for confirmation first
+        if ((ev.key === 'Enter' || ev.key === ' ') && ev.modifiers === 0) {
+          const refused = await this.purchaseRefusal(await this.focusedLabel(p), threadId);
+          if (refused) return { ok: false, text: refused };
+        }
         await this.pressKey(p.sessionId, ev);
         await this.settleAfter(p);
         return ok();
@@ -948,7 +990,7 @@ export class BotBrowsers {
   /** A bot's step (`browser.act`). */
   async act(botId: string, threadId: string | undefined, a: BrowserAction): Promise<BrowserActResult> {
     if (a.do === 'handoff') return this.handoff(botId, threadId, a.reason, a.url);
-    return this.get(botId).act(a);
+    return this.get(botId).act(a, threadId);
   }
 
   /** The task moves to the person's own browser (computer use), with a note in the chat saying why. */

@@ -738,12 +738,13 @@ export class ComputerService {
   async act(action: ComputerAction, threadId?: string, look?: Look): Promise<{ ok: boolean; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
-    const refused = await this.purchaseGate([action], threadId);
-    if (refused) return { ok: false, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
       try {
+        // the purchase gate sits here, under the mutex, on the snapshot as it stands at the press — not before it
+        const refused = await this.purchaseStep(action, undefined, threadId);
+        if (refused) return { ok: false, text: refused };
         const { ok, frame, text } = await this.step(action, threadId, look === 'none' ? false : look === 'auto' ? 'changes' : look ?? 'picture', { waited: 0 });
         return { ok, frame, text: ComputerService.withLine(this.withNote(text, threadId), waited) };
       } finally {
@@ -754,21 +755,21 @@ export class ComputerService {
   }
 
   /**
-   * The purchase gate (protocol `isPurchaseLabel`): a click on Pay, Place order, Book and the like waits for the
-   * person's "Confirm purchase" in the bot's chat, at every approval level, before the computer is taken. A step names
-   * its control by label or element, or by a point, which is read as the labelled control within reach of it in the
-   * window's last snapshot (the one the bot aimed with). Returns what the bot is told when the person says no.
+   * The purchase gate (protocol `isPurchaseLabel`), per step at the moment of pressing: a click on Pay, Place
+   * order, Book and the like — or Enter/Space aimed at one — waits for the person's "Confirm purchase" in the bot's
+   * chat, at every approval level, before that step runs. Every purchase step is confirmed (one confirmation never
+   * covers the next), and the label is read from the window's latest snapshot then, not the one the batch started
+   * with. Returns what the bot is told when the person says no.
    */
-  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined): Promise<string | undefined> {
-    let at: { pid: number; windowId: number } | undefined;
-    for (const s of steps) {
-      if (s.pid !== undefined && s.windowId !== undefined) at = { pid: s.pid, windowId: s.windowId };
-      const label = PRESSES.has(s.type) ? this.pressedLabel(s, at) : undefined;
-      if (!label || !isPurchaseLabel(label)) continue;
-      if (threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
-      return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
-    }
-    return undefined;
+  private async purchaseStep(s: ComputerAction, at: { pid: number; windowId: number } | undefined, threadId: string | undefined): Promise<string | undefined> {
+    if (!threadId) return undefined;
+    const activation = PRESSES.has(s.type) || ((s.type === 'key' || s.type === 'hotkey') && /(^|[^a-z])(enter|return|space)([^a-z]|$)/i.test(s.key ?? ''));
+    if (!activation) return undefined;
+    const where = s.pid !== undefined && s.windowId !== undefined ? { pid: s.pid, windowId: s.windowId } : at;
+    const label = this.pressedLabel(s, where);
+    if (!label || !isPurchaseLabel(label)) return undefined;
+    if (await this.ctx.s.chat.confirmPurchase(threadId, label)) return undefined;
+    return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
   }
 
   /** The label of the control a click lands on, as far as the window's last snapshot tells. */
@@ -847,8 +848,6 @@ export class ComputerService {
   async batch(steps: ComputerAction[], look: Look, threadId?: string): Promise<{ ok: boolean; done: number; frame?: ComputerFrame; text?: string }> {
     await this.whenReady();
     this.ensureUsable();
-    const refused = await this.purchaseGate(steps, threadId);
-    if (refused) return { ok: false, done: 0, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
@@ -870,6 +869,9 @@ export class ComputerService {
             a.pid = at.pid;
             a.windowId = at.windowId;
           }
+          // each purchase step is confirmed as it comes (its label read from the snapshot the previous steps left)
+          const refused = await this.purchaseStep(a, at, threadId);
+          if (refused) { ok = false; log.push(`${i + 1}. ${summarizeAction(a)}: FAILED: ${refused}`); break; }
           // after the batch's first input the window may still be drawing what a later step aims at
           const r = await this.step(a, threadId, false, call, { patient: last !== undefined });
           last = r.ev;

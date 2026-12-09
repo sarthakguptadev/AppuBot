@@ -194,6 +194,16 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
   const appsOf = (cx: CallCtx) => s.composioFor(scopeOf(cx));
   /** the connected apps of the calling bot's person */
   const botApps = (cx: CallCtx) => s.composioFor(s.logins.scopeOfBotId(agentCtx(cx).botId));
+  /**
+   * A bot's own computer steps, checked where they land (not only in which tools its bridge was handed): a bot
+   * whose computer use is off — or a session holding its token — screenshots and drives nothing. The person's own
+   * devices (no agent context) are not bots and keep their use of these methods.
+   */
+  const agentComputerAllowed = (cx: CallCtx): void => {
+    if (!cx.agent) return;
+    const bot = s.bots.get(cx.agent.botId);
+    if (!bot?.computerUse) throw new RpcError('forbidden', `${bot?.name ?? 'This bot'} can't use the computer. The user can turn computer use on in the bot's settings.`);
+  };
   return {
     'bots.list': () => s.bots.list(),
     'bots.create': (p, cx) => {
@@ -357,10 +367,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     // the app's own ask re-checks the grants (macOS applies a new one without a restart); a bot gets what is known
     'computer.status': (_p, cx) => (cx.agent ? s.computer.status() : s.computer.refreshPermissions()),
-    'computer.screenshot': (p) => s.computer.screenshot(p.maxWidth, p.quality),
+    'computer.screenshot': (p, cx) => { agentComputerAllowed(cx); return s.computer.screenshot(p.maxWidth, p.quality); },
     // a bot's steps go to its own screen where it has one (your AppuBot computer: `botScreens.ts`)
-    'computer.act': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t, p.look); },
-    'computer.batch': async (p, cx) => { const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
+    'computer.act': async (p, cx) => { agentComputerAllowed(cx); const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).act(p.action, t, p.look); },
+    'computer.batch': async (p, cx) => { agentComputerAllowed(cx); const t = cx.agent?.threadId ?? p.threadId; return (await s.screens.forThread(t)).batch(p.steps, p.look, t); },
     'computer.pause': () => s.computer.pause(),
     'computer.resume': () => s.computer.resume(),
     'computer.setLiveView': (p) => s.computer.setLiveView(p.enabled),

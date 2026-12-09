@@ -3,7 +3,8 @@
  * Client implementation (permissions, fs, terminals) and lifecycle.
  */
 import type { ChildProcess } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { StringDecoder } from 'node:string_decoder';
@@ -82,6 +83,8 @@ const SESSION_TIMEOUT_MS = 180_000;
 const STDERR_TAIL = 30;
 /** how long an agent's own extension method may take to answer */
 const EXT_METHOD_TIMEOUT_MS = 20_000;
+/** the most one client `readTextFile` brings into memory (an agent asking for more is refused, not served) */
+const CLIENT_READ_MAX = 10 * 1024 * 1024;
 
 export interface SpawnSpec {
   command: string;
@@ -740,7 +743,12 @@ export class AgentSession {
       createElicitation: (params) => this.onElicitation(params),
       readTextFile: (params) => this.readTextFile(params),
       writeTextFile: (params) => this.writeTextFile(params),
-      createTerminal: (params: CreateTerminalRequest): CreateTerminalResponse => this.terminals.create(params),
+      createTerminal: async (params: CreateTerminalRequest): Promise<CreateTerminalResponse> => {
+        const command = [params.command, ...(params.args ?? [])].join(' ');
+        const ok = await this.clientPermitted(`Run in a terminal: ${command}`, 'execute', { command, ...(params.cwd ? { cwd: params.cwd } : {}) });
+        if (!ok) throw new Error('Running this command was not approved');
+        return this.terminals.create(params);
+      },
       terminalOutput: (params: TerminalOutputRequest): TerminalOutputResponse => this.terminals.output(params.terminalId),
       waitForTerminalExit: (params: WaitForTerminalExitRequest): Promise<WaitForTerminalExitResponse> => this.terminals.waitForExit(params.terminalId),
       killTerminal: (params: KillTerminalRequest) => {
@@ -912,7 +920,42 @@ export class AgentSession {
     }
   }
 
+  /**
+   * The fs/terminal callbacks below ask through the same permission hook as the agent's tool calls (`onRequestPermission`):
+   * the host's approval level and floor decide them, so an agent that delegates its file or shell access to this client
+   * gets no more than one that asks properly. A synthesized ask has no tool call behind it, so it carries its own id.
+   */
+  private async clientPermitted(title: string, kind: PermissionAsk['kind'], rawInput: unknown): Promise<boolean> {
+    if (this.promptCancelled || this.closing || this.exited) return false;
+    let cancelHook!: () => void;
+    const cancelPromise = new Promise<null>((resolve) => { cancelHook = () => resolve(null); });
+    this.pendingPermissionCancels.add(cancelHook);
+    try {
+      const ask: PermissionAsk = {
+        sessionId: this.info.id || '',
+        toolCallId: `client_${randomUUID()}`,
+        title,
+        kind,
+        content: [],
+        rawInput,
+        options: [
+          { optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+          { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+        ],
+      };
+      const choice = await Promise.race([Promise.resolve().then(() => this.hooks.requestPermission(ask)), cancelPromise]);
+      return choice === 'allow-once' && !this.promptCancelled;
+    } catch (err) {
+      this.hooks.log('error', `client permission hook threw: ${errorMessage(err)}`);
+      return false;
+    } finally {
+      this.pendingPermissionCancels.delete(cancelHook);
+    }
+  }
+
   private async readTextFile(params: ReadTextFileRequest): Promise<ReadTextFileResponse> {
+    if (!(await this.clientPermitted(`Read file ${params.path}`, 'read', { path: params.path }))) throw new Error(`Reading ${params.path} was not approved`);
+    if ((await stat(params.path)).size > CLIENT_READ_MAX) throw new Error(`File too large to read (${params.path})`);
     const text = await readFile(params.path, 'utf8');
     if (params.line == null && params.limit == null) return { content: text };
     const lines = text.split('\n');
@@ -922,6 +965,7 @@ export class AgentSession {
   }
 
   private async writeTextFile(params: WriteTextFileRequest): Promise<WriteTextFileResponse> {
+    if (!(await this.clientPermitted(`Write file ${params.path}`, 'edit', { path: params.path, bytes: Buffer.byteLength(params.content, 'utf8') }))) throw new Error(`Writing ${params.path} was not approved`);
     await mkdir(dirname(params.path), { recursive: true });
     await writeFile(params.path, params.content, 'utf8');
     return {};
