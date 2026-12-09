@@ -1,6 +1,6 @@
 // New / edit folder (the sidebar's + › New folder, a folder's menu, a row's Move to folder › New folder…): its name
-// and what is in it, a checklist of the bots and the groups like the group editor's. A folder shows while something
-// is in it (folders.ts), so it needs one pick to be made.
+// and what is in it, a checklist of the bots and the groups like the group editor's. A new folder needs one pick to
+// be made; editing one may empty it — the folder then stays, empty, until its menu removes it (folders.ts).
 import { useEffect, useState, type FormEvent } from 'react';
 import { FOLDER_NAME_MAX } from '@appubot/protocol';
 import { BotAvatar, Button, CardSection, Dialog, FIELD_HINT, Switch, TitleTag, cn } from '../../components/ui';
@@ -31,7 +31,8 @@ export function FolderDialog({ modal, onClose }: { modal: { name?: string; withB
     return next;
   };
   const picked = botIds.size + groupIds.size;
-  const ready = !!name.trim() && picked > 0;
+  // a new folder needs a first member; editing one may empty it (it stays, empty, until removed from its menu)
+  const ready = !!name.trim() && (editing !== undefined || picked > 0);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;

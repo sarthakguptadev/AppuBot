@@ -26,6 +26,40 @@ export interface RosterRow<B extends Bot = Bot, T extends Thread = Thread> {
   presence: BotPresence;
 }
 
+export type RosterSort = 'manual' | 'name' | 'recent' | 'unread';
+
+/**
+ * A bot's place in the manual order: its dragged `rank` where it has one, else its creation time — the scale a
+ * first fractional rank is taken between, so bots made before ranks existed keep the order they were made in.
+ */
+export function botRankKey(bot: Pick<Bot, 'rank' | 'createdAt'>): number {
+  return bot.rank ?? bot.createdAt;
+}
+
+const byName = (a: Pick<Bot, 'name'>, b: Pick<Bot, 'name'>): number => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true });
+const byManual = (a: Pick<Bot, 'rank' | 'createdAt' | 'name'>, b: Pick<Bot, 'rank' | 'createdAt' | 'name'>): number =>
+  botRankKey(a) - botRankKey(b) || a.createdAt - b.createdAt || byName(a, b);
+
+/** The roster's rows in the chosen order (`Settings.rosterSort`); every mode falls back to the manual order within a tie. */
+export function sortRosterRows<B extends Bot, T extends Thread>(rows: readonly RosterRow<B, T>[], sort: RosterSort): RosterRow<B, T>[] {
+  const manual = (a: RosterRow<B, T>, b: RosterRow<B, T>): number => byManual(a.bot, b.bot);
+  const out = [...rows];
+  switch (sort) {
+    case 'name':
+      out.sort((a, b) => byName(a.bot, b.bot) || manual(a, b));
+      break;
+    case 'recent':
+      out.sort((a, b) => (b.latest?.updatedAt ?? 0) - (a.latest?.updatedAt ?? 0) || manual(a, b));
+      break;
+    case 'unread':
+      out.sort((a, b) => Number(b.unread) - Number(a.unread) || manual(a, b));
+      break;
+    default:
+      out.sort(manual);
+  }
+  return out;
+}
+
 /** Rows for `bots` (in order), filtered by `query` on name and job. `waiting` holds thread ids with a pending approval. */
 export function buildRoster<B extends Bot, T extends Thread>(
   bots: readonly B[],

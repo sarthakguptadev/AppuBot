@@ -1,36 +1,53 @@
 /**
- * Roster folders: bots and groups filed under a name in the sidebar. A folder is named by what is in it (`Bot.folder`,
- * `Group.folder`), so it is the same on every device and goes away with its last member; there is nothing else to keep.
- * Which ones are folded away is this window's own (localStorage).
+ * Roster folders: bots and groups filed under a name in the sidebar (`Bot.folder`, `Group.folder`), so a folder is
+ * the same on every device. Their names are also kept in `Settings.rosterFolders`: a folder emptied of its last
+ * member stays in the roster (empty, ready to fill again) and only `removeFolder` — the folder's own menu —
+ * deletes it. Which ones are folded away is this window's own (localStorage).
  */
 import type { Bot, Group } from '@appubot/protocol';
 import { updateBot } from '../../lib/actions';
+import { updateSettings } from '../../lib/choices';
 import { getState } from '../../lib/store';
 import { updateGroup } from '../groups/groups';
 
-/** every folder with something in it, in name order */
-export function folderNames(bots: readonly Bot[], groups: readonly Group[]): string[] {
-  const names = new Set<string>();
+/** every folder: the kept names plus every folder something is in, in name order */
+export function folderNames(bots: readonly Bot[], groups: readonly Group[], saved: readonly string[] = []): string[] {
+  const names = new Set(saved);
   for (const b of bots) if (b.folder) names.add(b.folder);
   for (const g of groups) if (g.folder) names.add(g.folder);
   return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
 }
 
-/** Files a bot in a folder ('' takes it out). */
+/** the kept folder names (Settings' `rosterFolders`), as they stand right now */
+export function keptFolderNames(): string[] {
+  return getState().settings?.rosterFolders ?? [];
+}
+
+/** Keeps `names` as the roster's folders (a no-op when they already are). */
+async function persistFolderNames(names: readonly string[]): Promise<void> {
+  const cur = keptFolderNames();
+  if (cur.length === names.length && cur.every((n, i) => n === names[i])) return;
+  await updateSettings({ rosterFolders: [...names] });
+}
+
+/** Files a bot in a folder ('' takes it out). A folder it lands in joins the kept names, so it outlives its members. */
 export async function setBotFolder(bot: Bot, folder: string): Promise<void> {
   if ((bot.folder ?? '') === folder) return;
   await updateBot(bot, { folder });
+  if (folder && !keptFolderNames().includes(folder)) await persistFolderNames([...keptFolderNames(), folder]);
 }
 
 /** Files a group in a folder ('' takes it out). */
 export async function setGroupFolder(group: Group, folder: string): Promise<void> {
   if ((group.folder ?? '') === folder) return;
   await updateGroup(group.id, { folder });
+  if (folder && !keptFolderNames().includes(folder)) await persistFolderNames([...keptFolderNames(), folder]);
 }
 
 /**
  * Saves a folder from its dialog: `name` holds exactly the picked bots and groups. Editing one (`prev`), what was in
- * it and isn't picked any more comes out, and a new name moves everything in it.
+ * it and isn't picked any more comes out, and a new name moves everything in it. The name joins the kept folders —
+ * unpicking everything leaves the folder empty in the roster, it does not delete it (its menu's Remove does).
  */
 export async function saveFolder(prev: string | undefined, name: string, botIds: ReadonlySet<string>, groupIds: ReadonlySet<string>): Promise<void> {
   const { bots, groups } = getState();
@@ -39,15 +56,17 @@ export async function saveFolder(prev: string | undefined, name: string, botIds:
     ...bots.map((b) => setBotFolder(b, want(b.id, b.folder ?? '', botIds))),
     ...groups.map((g) => setGroupFolder(g, want(g.id, g.folder ?? '', groupIds))),
   ]);
+  await persistFolderNames([...new Set([...keptFolderNames().filter((n) => n !== prev), name])]);
 }
 
-/** Takes everything out of a folder: its bots and groups go back to the roster, so the folder goes away. */
+/** Deletes a folder by hand: its bots and groups go back to the roster, and its kept name goes with it. */
 export async function removeFolder(name: string): Promise<void> {
   const { bots, groups } = getState();
   await Promise.all([
     ...bots.filter((b) => b.folder === name).map((b) => setBotFolder(b, '')),
     ...groups.filter((g) => g.folder === name).map((g) => setGroupFolder(g, '')),
   ]);
+  await persistFolderNames(keptFolderNames().filter((n) => n !== name));
 }
 
 const CLOSED_KEY = 'appubot.closedFolders';

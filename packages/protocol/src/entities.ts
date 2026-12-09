@@ -260,6 +260,11 @@ export const BotSchema = z.object({
   /** pinned to the top of the roster, as a tile (the app's right-click menu; any device sees it) */
   pinned: z.boolean().default(false),
   /**
+   * Manual roster position (the sidebar's drag between rows): a fractional rank between its neighbours. Absent: the
+   * bot stands in creation order (`createdAt` is its place), so older rosters need no migration.
+   */
+  rank: z.number().optional(),
+  /**
    * A chief bot may message every bot at once (`message_bots`) and leads the groups it is in: the user's messages to a
    * group go to it, and its messages to the group reach every member. Any bot may message another bot one to one.
    */
@@ -1270,6 +1275,13 @@ export const SettingsSchema = z.object({
    */
   palette: z.string().max(48).optional(),
   customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
+  /**
+   * The roster folders' names (sidebar): kept even while a folder is empty — only removing the folder itself drops
+   * the name. Folders named by their members (`Bot.folder`) join these, so older rosters need no migration.
+   */
+  rosterFolders: z.array(z.string().max(FOLDER_NAME_MAX)).max(200).optional(),
+  /** how the sidebar roster sorts its bots: by hand (`Bot.rank`), by name, by recent activity, unread first */
+  rosterSort: z.enum(['manual', 'name', 'recent', 'unread']).default('manual'),
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),
@@ -1387,6 +1399,7 @@ export const SettingsSchema = z.object({
   }).default({ talk: true, talkShortcut: '', glance: true, dock: false, dockSide: 'right', glanceScreens: 'all' }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+export type RosterSort = Settings['rosterSort'];
 
 /* ---------- storage: what AppuBot keeps on this computer (Settings › Storage) ---------- */
 export const StorageItemSchema = z.object({

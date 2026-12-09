@@ -1,8 +1,8 @@
 import { useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview } from '@appubot/chat-core';
-import { Bot as BotIcon, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, rosterPreview, sortRosterRows, type RosterSort } from '@appubot/chat-core';
+import { ArrowDownAZ, Bot as BotIcon, Check, ChevronDown, ChevronRight, CircleArrowUp, Clock, Folder, FolderInput, FolderMinus, FolderOpen, FolderPlus, PanelLeft, Headset, ListChecks, LogOut, Mail, MessageCircle, Pencil, Pin, Plus, Search, Settings, Smartphone, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { IS_MAC, shortcut } from '../../lib/platform';
@@ -24,7 +24,8 @@ import { loadOpenBots, saveOpenBots } from './openBots';
 import { AnimatePresence, motion } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { folderNames, loadClosedFolders, removeFolder, saveClosedFolders, setBotFolder, setGroupFolder } from '../../features/folders/folders';
-import { DROP_OVER, botDragProps, useBotDrag, useBotDrop } from '../../features/folders/botDrag';
+import { updateSettings } from '../../lib/choices';
+import { DROP_LINE, DROP_OVER, botDragProps, useBotDrag, useBotDrop, useBotRowDrop } from '../../features/folders/botDrag';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -101,7 +102,8 @@ function useFolderItem(current: string, move: (folder: string) => void, newFolde
   const t = useT();
   const bots = useStore((s) => s.bots);
   const groups = useStore((s) => s.groups);
-  const names = folderNames(bots, groups).filter((f) => f !== current);
+  const saved = useStore((s) => s.settings?.rosterFolders);
+  const names = folderNames(bots, groups, saved ?? []).filter((f) => f !== current);
   return {
     label: t('folders.moveTo'), icon: FolderInput, onSelect: () => {},
     items: [
@@ -204,14 +206,17 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
   const t = useT();
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   const unreadCount = useBotUnreadCount(bot.id);
+  const rowDrop = useBotRowDrop(bot.id, 'y');
   return (
     <div
       {...botDragProps(bot)}
+      {...rowDrop.props}
       // right-click opens the bot's actions (the menu button only shows for keyboard focus)
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
       className={cn(
-        'group/row squircle relative flex w-full items-center rounded-row',
+        'group/row squircle relative flex w-full items-center rounded-row transition-shadow',
         !selected && ROW_HOVER,
+        rowDrop.side && DROP_LINE[rowDrop.side],
       )}
     >
       {selected && !expanded ? <RowWash /> : null}
@@ -283,11 +288,13 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
 function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   const unreadCount = useBotUnreadCount(bot.id);
+  const rowDrop = useBotRowDrop(bot.id, 'x');
   return (
     <div
       {...botDragProps(bot)}
+      {...rowDrop.props}
       onContextMenu={(e) => { e.preventDefault(); e.currentTarget.querySelector<HTMLButtonElement>('[data-bot-actions]')?.click(); }}
-      className={cn('group/tile', TILE, selected ? ROW_ON : ROW_HOVER)}
+      className={cn('group/tile transition-shadow', TILE, selected ? ROW_ON : ROW_HOVER, rowDrop.side === 'before' && DROP_LINE.beforeX, rowDrop.side === 'after' && DROP_LINE.afterX)}
     >
       <button
         type="button"
@@ -438,6 +445,42 @@ function FolderSection({ name, open, onToggle, children }: { name: string; open:
         ) : null}
       </AnimatePresence>
     </li>
+  );
+}
+
+/**
+ * How the roster's bots are sorted (the top strip's third round button, between Search and + — the strip's own
+ * size and style, so the rail gains no line): by hand (drag between rows), by name, by recent activity, unread first.
+ * Kept in Settings (`rosterSort`), so every device showing this computer sorts it the same way.
+ */
+function SortMenu() {
+  const t = useT();
+  const sort = useStore((s) => s.settings?.rosterSort ?? 'manual');
+  const modes: { mode: RosterSort; icon: typeof ListChecks; label: string }[] = [
+    { mode: 'manual', icon: ListChecks, label: t('sidebar.sort.manual') },
+    { mode: 'name', icon: ArrowDownAZ, label: t('sidebar.sort.name') },
+    { mode: 'recent', icon: Clock, label: t('sidebar.sort.recent') },
+    { mode: 'unread', icon: Mail, label: t('sidebar.sort.unread') },
+  ];
+  return (
+    <Menu
+      align="end"
+      className="min-w-[200px]"
+      items={modes.map((m) => ({
+        label: m.label,
+        icon: m.icon,
+        current: sort === m.mode,
+        hint: sort === m.mode ? <Icon icon={Check} size={14} /> : undefined,
+        onSelect: () => { if (sort !== m.mode) void updateSettings({ rosterSort: m.mode }); },
+      }))}
+      trigger={(p) => (
+        <Tooltip label={t('sidebar.sort')}>
+          <button {...p} type="button" aria-label={t('sidebar.sort')} className={cn(STRIP_BUTTON, RAISED, 'aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]')}>
+            <Icon icon={ArrowDownAZ} size={15} />
+          </button>
+        </Tooltip>
+      )}
+    />
   );
 }
 
@@ -625,12 +668,13 @@ export function Sidebar() {
   /** bots with threads to list: the others get no chevron */
   const withThreads = useMemo(() => new Set(threads.filter((x) => x.source !== 'group').map((x) => x.botId)), [threads]);
 
+  const rosterSort = useStore((s) => s.settings?.rosterSort ?? 'manual');
   const rows = useMemo(
-    () => buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }),
-    [bots, threads, unread, pending],
+    () => sortRosterRows(buildRoster(bots, threads, { unread, waiting: new Set(pending.map((p) => p.threadId)) }), rosterSort),
+    [bots, threads, unread, pending, rosterSort],
   );
-  // pinned bots sit on top as tiles, in the order they were made
-  const pinned = bots.flatMap((b) => (b.pinned ? rows.filter((r) => r.bot.id === b.id) : []));
+  // pinned bots sit on top as tiles, in the roster's order
+  const pinned = rows.filter((r) => r.bot.pinned);
   const listed = rows.filter((r) => !r.bot.pinned);
   // groups of bots, newest activity first
   const allGroups = useStore((s) => s.groups);
@@ -641,8 +685,10 @@ export function Sidebar() {
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
   const groups = useMemo(() => sortedGroups.filter((g) => !g.pinned), [sortedGroups]);
   // folders: the listed bots and groups filed in one sit under its header, the folders first. A pinned one stays a tile
-  // and its folder stays on the list (empty, if everything in it is pinned), so unpinning puts it back there
-  const folders = useMemo(() => folderNames(bots, groupsSupported ? allGroups : []), [bots, allGroups, groupsSupported]);
+  // and its folder stays on the list (empty, if everything in it is pinned), so unpinning puts it back there. A folder
+  // emptied entirely also stays (its kept name in Settings), until its own menu removes it.
+  const rosterFolders = useStore((s) => s.settings?.rosterFolders);
+  const folders = useMemo(() => folderNames(bots, groupsSupported ? allGroups : [], rosterFolders ?? []), [bots, allGroups, groupsSupported, rosterFolders]);
   const [closedFolders, setClosedFolders] = useState<ReadonlySet<string>>(loadClosedFolders);
   const toggleFolder = (name: string) => setClosedFolders((prev) => {
     const next = new Set(prev);
@@ -683,9 +729,9 @@ export function Sidebar() {
       className="relative flex h-full shrink-0 flex-col"
     >
       <>
-        {/* top strip: traffic lights at its left, and at its right two round buttons, 11px apart: search (it opens the ⌘K
-            palette: bots, groups, chats, actions, settings; the roster has no field) and +, which makes a bot (a group
-            starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
+        {/* top strip: traffic lights at its left, and at its right three round buttons, 11px apart: search (it opens the ⌘K
+            palette: bots, groups, chats, actions, settings; the roster has no field), the bots' sort order, and +, which
+            makes a bot (a group starts from a bot's menu). The computer picker sits at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-[84px]">
           <span className={cn('me-auto', !IS_MAC && '-ms-[72px]')}><FoldButton folded={false} /></span>
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
@@ -693,6 +739,7 @@ export function Sidebar() {
               <Icon icon={Search} size={15} />
             </button>
           </Tooltip>
+          <SortMenu />
           {/* + opens a menu: a new bot, a new group, a new folder (like a bot's menu's Make a group, which still works) */}
           <NewMenu />
         </div>
