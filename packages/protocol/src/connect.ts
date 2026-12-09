@@ -22,9 +22,9 @@
  *    traffic. Every gateway frame is then sealed with AES-256-GCM before it touches the relay.
  */
 
-import { ed25519, x25519 } from '@noble/curves/ed25519';
-import { sha256 } from '@noble/hashes/sha2';
-import { expand, extract } from '@noble/hashes/hkdf';
+import { ed25519, x25519 } from '@noble/curves/ed25519.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { expand, extract } from '@noble/hashes/hkdf.js';
 import { CHANNEL_NONCE, CHANNEL_TAG, localChannelCipher, type ChannelCipher, type CipherResult, type SyncChannelCipher } from './channelCipher';
 
 /** The one relay everyone dials. Override in dev with a wss:// URL. */
@@ -106,8 +106,8 @@ export interface Identity {
 
 /** Make a fresh identity (the Mac does this once and keeps the secrets in connect.json, 0600). */
 export function createIdentity(): Identity {
-  const edSecret = ed25519.utils.randomPrivateKey();
-  const xSecret = x25519.utils.randomPrivateKey();
+  const edSecret = ed25519.utils.randomSecretKey();
+  const xSecret = x25519.utils.randomSecretKey();
   return {
     edSecret,
     edPublic: ed25519.getPublicKey(edSecret),
@@ -147,7 +147,7 @@ export function signChallenge(edSecret: Uint8Array, nonce: Uint8Array): Uint8Arr
 
 /** An X25519 keypair, fresh per connection on both sides. */
 export function createEphemeralKeypair(): { secret: Uint8Array; public: Uint8Array } {
-  const secret = x25519.utils.randomPrivateKey();
+  const secret = x25519.utils.randomSecretKey();
   return { secret, public: x25519.getPublicKey(secret) };
 }
 

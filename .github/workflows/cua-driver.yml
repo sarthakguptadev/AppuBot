@@ -14,6 +14,13 @@ on:
       - apps/desktop/scripts/cua-driver.mjs
       - apps/desktop/electron-builder.yml
       - .github/workflows/cua-driver.yml
+  # packaging changes are checked here too, so a pull request can't merge a broken package unseen
+  pull_request:
+    paths:
+      - native/cua-driver/**
+      - apps/desktop/scripts/cua-driver.mjs
+      - apps/desktop/electron-builder.yml
+      - .github/workflows/cua-driver.yml
 
 permissions:
   contents: read

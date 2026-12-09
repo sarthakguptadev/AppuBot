@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ed25519 } from '@noble/curves/ed25519';
+import { ed25519 } from '@noble/curves/ed25519.js';
 import { createIdentity, roomIdForPublicKey } from './connect';
 import { makeConnectTicket, readConnectTicket, verifyConnectTicket } from './connectTicket';
 
 describe('connect ticket', () => {
-  const secret = ed25519.utils.randomPrivateKey();
+  const secret = ed25519.utils.randomSecretKey();
   const pub = ed25519.getPublicKey(secret);
   const room = roomIdForPublicKey(createIdentity().edPublic);
   const now = 1_800_000_000_000;
@@ -19,7 +19,7 @@ describe('connect ticket', () => {
   });
   it('refuses another room, another key, and any change', () => {
     expect(verifyConnectTicket(t, pub, roomIdForPublicKey(createIdentity().edPublic), now)).toBe(false);
-    expect(verifyConnectTicket(t, ed25519.getPublicKey(ed25519.utils.randomPrivateKey()), room, now)).toBe(false);
+    expect(verifyConnectTicket(t, ed25519.getPublicKey(ed25519.utils.randomSecretKey()), room, now)).toBe(false);
     const [v, p, s] = t.split('.');
     const forged = makeConnectTicket(secret, { room, account: 'acc_2', expiresAt: now + 60_000 }).split('.')[1];
     expect(verifyConnectTicket(`${v}.${forged}.${s}`, pub, room, now)).toBe(false);

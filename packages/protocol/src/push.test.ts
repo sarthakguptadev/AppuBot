@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sha256 } from '@noble/hashes/sha2';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { createIdentity, fromBase64Url, toBase64Url } from './connect';
 import { DeviceSchema, Methods, PROTOCOL_VERSION, MIN_PROTOCOL_VERSION, PushRegistrationSchema } from './index';
 import { PUSH_CONTEXT, PUSH_HEADER, PUSH_SINCE_PROTOCOL, pushSignedBytes, pushUrl, signPush } from './push';

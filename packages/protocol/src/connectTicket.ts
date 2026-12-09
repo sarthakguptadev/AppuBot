@@ -8,7 +8,7 @@
  * Text form: `v1.<payload>.<signature>`, both base64url; the payload is the JSON `{ r, a, e }` (room id, account id,
  * expiry in Unix seconds), the signature Ed25519 over CONNECT_TICKET_CONTEXT followed by the payload's bytes.
  */
-import { ed25519 } from '@noble/curves/ed25519';
+import { ed25519 } from '@noble/curves/ed25519.js';
 import { fromBase64Url, ROOM_ID_RE, toBase64Url } from './connect';
 
 export const CONNECT_TICKET_CONTEXT = 'appubot-connect-ticket-v1\n';

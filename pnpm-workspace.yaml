@@ -16,9 +16,3 @@ allowBuilds:
   uiohook-napi: false
   # onnxruntime-web (voice mode's VAD) brings it; its install script only checks the version
   protobufjs: false
-minimumReleaseAgeExclude:
-  - sherpa-onnx-darwin-arm64@2.0.0
-  - sherpa-onnx-darwin-x64@2.0.0
-  - sherpa-onnx-linux-arm64@2.0.0
-  - sherpa-onnx-linux-x64@2.0.0
-  - sherpa-onnx-win-x64@2.0.0

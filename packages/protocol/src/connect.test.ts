@@ -1,6 +1,27 @@
 import { createDecipheriv } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { ed25519, x25519 } from '@noble/curves/ed25519';
+import { ed25519 } from '@noble/curves/ed25519.js';
+
+/**
+ * Records the DH results `connect.ts` makes (so a test can see them wiped on failure) and can fail the next ones:
+ * noble v2's curve objects are frozen, so spying on the method no longer works — the module is wrapped instead.
+ */
+const dh = vi.hoisted(() => ({ made: [] as Uint8Array[], failAfter: Number.POSITIVE_INFINITY }));
+vi.mock('@noble/curves/ed25519.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@noble/curves/ed25519.js')>();
+  return {
+    ...actual,
+    x25519: {
+      ...actual.x25519,
+      getSharedSecret: (a: Uint8Array, b: Uint8Array) => {
+        if (dh.made.length >= dh.failAfter) throw new Error('invalid private or public key received');
+        const r = actual.x25519.getSharedSecret(a, b);
+        dh.made.push(r);
+        return r;
+      },
+    },
+  };
+});
 import { jsChannelCipher, localChannelCipher, nodeChannelCipher, type ChannelCipher } from './channelCipher';
 import {
   CHANNEL_CHUNK,
@@ -148,31 +169,28 @@ describe('handshake', () => {
   });
 
   it('when the second DH fails, the first one’s result is wiped (both ends)', () => {
-    const real = x25519.getSharedSecret.bind(x25519);
-    const made: Uint8Array[] = [];
-    const spy = vi.spyOn(x25519, 'getSharedSecret');
     try {
       // the Mac: the static DH comes out, the ephemeral one throws
-      spy.mockImplementationOnce((a, b) => { const r = real(a, b); made.push(r); return r; })
-        .mockImplementationOnce(() => { throw new Error('invalid private or public key received'); });
+      dh.made.length = 0;
+      dh.failAfter = 1;
       const mac = createIdentity();
       expect(acceptHello(mac, phoneHandshake(mac.xPublic).hello)).toBeNull();
-      expect(made).toHaveLength(1);
-      expect(made[0]!.some((b) => b !== 0)).toBe(false);
+      expect(dh.made).toHaveLength(1);
+      expect(dh.made[0]!.some((b) => b !== 0)).toBe(false);
 
       // the phone: a reply whose ephemeral key is small-order (a relay swapping it in): the pinned key's DH goes too
-      made.length = 0;
-      spy.mockImplementation((a, b) => { const r = real(a, b); made.push(r); return r; });
+      dh.failAfter = Number.POSITIVE_INFINITY;
       const hs = phoneHandshake(mac.xPublic);
       const { reply } = acceptHello(mac, hs.hello)!;
-      made.length = 0;
+      dh.made.length = 0;
       const forged = reply.slice();
       forged.fill(0, 1, 33);
       expect(hs.finish(forged)).toBeNull();
-      expect(made).toHaveLength(1);
-      expect(made[0]!.some((b) => b !== 0)).toBe(false);
+      expect(dh.made).toHaveLength(1);
+      expect(dh.made[0]!.some((b) => b !== 0)).toBe(false);
     } finally {
-      spy.mockRestore();
+      dh.failAfter = Number.POSITIVE_INFINITY;
+      dh.made.length = 0;
     }
   });
 

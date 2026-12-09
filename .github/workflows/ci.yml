@@ -41,6 +41,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm -C apps/desktop exec electron-vite build --logLevel warn
+      # the built app actually launches and runs a turn with a fake agent (Linux has no display: xvfb)
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npx tsx scripts/launch-smoke.mjs
+      - if: runner.os != 'Linux'
+        run: npx tsx scripts/launch-smoke.mjs
       # our phone apps (not public) share packages/protocol: a maintainer checks them before merging
       - if: github.event_name == 'pull_request' && matrix.name == 'linux'
         run: |

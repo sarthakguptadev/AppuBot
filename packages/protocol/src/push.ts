@@ -7,8 +7,8 @@
  * without an extra round trip; a nonce lives 5 minutes and opens one request. The relay has no dependencies, so it keeps its own copy of these names; its tests sign with them.
  */
 
-import { ed25519 } from '@noble/curves/ed25519';
-import { sha256 } from '@noble/hashes/sha2';
+import { ed25519 } from '@noble/curves/ed25519.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { CONNECT_RELAY_URL, fromBase64Url, toBase64Url } from './connect';
 import type { PushKind } from './entities';
 
