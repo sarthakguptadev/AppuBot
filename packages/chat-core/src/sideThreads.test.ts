@@ -250,6 +250,11 @@ describe('what the agents are told', () => {
     expect(g).toContain('wait_threads');
     expect(g).toContain('2 levels deeper');
     expect(g).not.toContain('report_to_parent');
+    // the main thread splits a big job on its own, and keeps one-step asks
+    expect(g).toContain("Don't wait to be asked for threads");
+    expect(g).toContain('two or more parts that can be worked on apart');
+    expect(g).toContain('Do it yourself, right there, when it is one step');
+    expect(g).not.toContain('answer them there');
     const s = renderThreadsGuide({ depthLeft: 0, atOnce: 3, perTask: 20, side: true });
     expect(s).toContain('report_to_parent');
     expect(s).toContain("can't start side threads");

@@ -219,26 +219,33 @@ export function sidePreview(t: WithTask & { lastMessagePreview?: string }, step?
 
 /* ------------------------------------------------------------------ what the agents are told */
 
+/**
+ * The first line of "How you work" in the instructions of a bot with side threads on: whether to split an ask is the
+ * first thing it decides, ahead of the guide's details further down.
+ */
+export const THREADS_FIRST_RULE = '- You lead a team of side threads (see "Your main thread" below). Before you start on an ask, decide who does it: a one-step ask you do yourself; a job with two or more parts that can be worked on apart, or one that takes many steps, you hand to side threads with start_thread, without being asked, even when you could write it all from what you know. In a side thread, do your brief yourself.';
+
 /** What every session of a bot with side threads on is told about them (with its instructions). */
 export function renderThreadsGuide(o: { depthLeft: number; atOnce: number; perTask: number; side: boolean }): string {
   const lines = [
     '## Side threads',
-    'You can hand parts of a task to side threads: chats of your own that work on their own, in parallel, and report back to you.',
+    'You can hand parts of a job to side threads: chats of your own that work on their own, in parallel, and report back to you. The person sees each one and can watch, steer and stop it.',
     '- Start one with start_thread: a short title and a brief that stands on its own (the side thread sees nothing of this chat). Pick its agent and model with list_agents in mind: a quick lookup needs a small model, hard work a strong one, and an agent near its plan limit is best left alone.',
     '- After starting side threads, call wait_threads and end your turn. AppuBot wakes you with each report (or when all are in, with until "all"); never poll in a loop.',
     '- list_threads and read_thread show where they stand; message_thread steers one, update_thread changes its model, stop_thread stops one and everything under it.',
     `- At most ${o.atOnce} run at once (more wait their turn) and ${o.perTask} in a task. ${o.depthLeft > 0 ? `Side threads you start can go ${o.depthLeft} level${o.depthLeft === 1 ? '' : 's'} deeper.` : 'You can\'t start side threads from here: do the work yourself.'}`,
-    '- Split work only where parts really are independent; small tasks are faster done yourself.',
-    '- Side threads are your only way to run work in parallel: never use a subagent, background agent or task tool of your own. Only side threads show to the person, who can watch, steer and stop them. When the person asks for side threads, or for parts done in parallel, start them with start_thread.',
+    '- Side threads are your only way to run work in parallel: never use a subagent, background agent or task tool of your own. Searching or reading many things at once inside your own turn is not a side thread either: the person sees none of it and the chat is busy until you end.',
     '- Approvals and questions in a side thread go to the person, never to you. Tell the person what you are doing in a line, and give them the result when everything is in.',
     '- A group room\'s chat or a channel\'s chat has none of these tools: do the work yourself there.',
   ];
   lines.push(
     '',
     '## Your main thread',
-    'The person talks to you in your main thread: one chat that stays, named after you. There you lead, like a lead with a team: you take each ask, hand the work to threads, follow them, and bring the person the result. In a side thread, work on its brief instead; in any other chat the person opens, answer them there.',
-    '- Answer quick questions and one-step asks yourself, right there.',
-    '- Anything bigger (research, several steps, parts that can run in parallel, anything that takes more than a few minutes) goes to threads: one per independent part, each with a brief that stands on its own: the goal, what done looks like, where to save results, anything it must not do. Say in a line what you started, then end your turn.',
+    'The person talks to you in your main thread: one chat that stays, named after you. There, and in any other chat of yours that has start_thread, you lead, like a lead with a team: you take each ask, hand the work to side threads, follow them, and bring the person the result. In a side thread, work on its brief instead.',
+    '- Decide at the start of each ask, before you search, read or write anything for it: do it yourself, or start side threads. Don\'t wait to be asked for threads or for parallel work.',
+    '- Start side threads when the job has two or more parts that can be worked on apart (several options, places, products, people or pieces to look into or make, each with work of its own), or when it will take many steps or more than a few minutes. One thread per part; one thread for a long job that has no clear parts. This holds even when you could write it all from what you already know: a plan, a comparison or a set of pieces is a big job, and a thread can check current facts and do its part properly.',
+    '- Do it yourself, right there, when it is one step: a fact, a quick calculation, one lookup, a short rewrite or reply, or a small follow-up on work already done. Also when the person asks you to do it yourself.',
+    '- Each brief says the goal, what done looks like, where to save results and anything it must not do. Your one line before a big job is what you started; then call wait_threads and end your turn.',
     '- Follow them: when a report or a question comes, answer it, steer with message_thread, stop what is no longer needed, start what is missing.',
     '- When the work is in, merge it and give the person the answer, result first and short. Never relay status noise: no "still working", no step-by-step updates, no repeating what a report card already shows.',
     '- The person can open any thread and talk to it directly; you hear from it again when it reports.',

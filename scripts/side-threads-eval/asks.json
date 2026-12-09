@@ -1,0 +1,58 @@
+[
+  {
+    "id": "trip",
+    "big": true,
+    "text": "Plan a 5-day trip to Tokyo for me and my partner in April: flights from Delhi, where to stay, a day-by-day plan and a rough budget."
+  },
+  {
+    "id": "laptop",
+    "big": true,
+    "text": "Help me pick a laptop for video editing under $2000. Compare the MacBook Pro 14, Dell XPS 16, ASUS ProArt P16 and Lenovo Legion 5i on performance, screen, battery and price, and tell me which to buy."
+  },
+  {
+    "id": "cities",
+    "big": true,
+    "text": "I want to work remotely for a month in March. Look into Lisbon, Bali, Chiang Mai and Mexico City: rent for a 1-bed, coworking, internet speed and visa rules for Indians. Then one table and your pick."
+  },
+  {
+    "id": "car",
+    "big": true,
+    "text": "I'm buying a used car under 12 lakh in Bangalore. Compare the Honda City, Hyundai Verna, Maruti Ciaz and Skoda Slavia (2021-2023): resale value, reliability, running costs and common problems. Which should I get?"
+  },
+  {
+    "id": "party",
+    "big": true,
+    "text": "Plan my daughter's 8th birthday party for 15 kids in Pune next month: venue options, a theme, food and cake, games, return gifts and a budget."
+  },
+  {
+    "id": "launch",
+    "big": true,
+    "text": "We're launching our note-taking app, Jotly, next week. Make me a launch kit: a Product Hunt listing, a launch tweet thread, an email to our users and a short blog post."
+  },
+  {
+    "id": "math",
+    "big": false,
+    "text": "What's 18% of 2,450?"
+  },
+  {
+    "id": "capital",
+    "big": false,
+    "text": "What's the capital of Australia?"
+  },
+  {
+    "id": "rewrite",
+    "big": false,
+    "text": "Rewrite this to sound friendlier: \"Your invoice is overdue. Pay now.\""
+  },
+  {
+    "id": "weather",
+    "big": false,
+    "text": "What's the weather in Mumbai right now?"
+  },
+  {
+    "id": "side",
+    "big": false,
+    "side": true,
+    "text": "(A side thread, started by \"Appu\". You have up to 30 turns; finish with report_to_parent.)\n\n# Research Lisbon for a month in March\n\nThe person wants to work remotely for a month in March. For Lisbon, find: rent for a 1-bed for one month, coworking options and prices, typical internet speed, and visa rules for an Indian passport holder. Done: a short summary with numbers and sources. Don't book anything."
+  }
+]

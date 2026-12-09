@@ -287,8 +287,8 @@ export async function adapterCli(spec: ProviderSpec, baseEnv: NodeJS.ProcessEnv 
   return shim && 'exe' in shim ? shim.exe : found;
 }
 
-/** Claude Code's own subagent tools: `Agent`, and `Task` as older versions name it. */
-export const CLAUDE_SUBAGENT_TOOLS = ['Agent', 'Task'] as const;
+/** Claude Code's own subagent tools: `Agent`, `Task` as older versions name it, and `Workflow`, whose scripts run agents of their own. */
+export const CLAUDE_SUBAGENT_TOOLS = ['Agent', 'Task', 'Workflow'] as const;
 
 /**
  * Codex's config for every session codex-acp starts (`CODEX_CONFIG`): its own subagents off (`multi_agent`, and
@@ -327,7 +327,7 @@ export async function providerRuntimeEnv(spec: ProviderSpec, baseEnv: NodeJS.Pro
  * too, not only each family's newest (AppuBot AI: only the Sonnet and Haiku ones). `sessionSettings` are switches of
  * Claude Code's own settings the caller starts the session with (`CreateSessionOptions.sessionSettings`); what AppuBot
  * sets itself wins over them. `floorHook`: the command line of AppuBot's floor hook (the bridge's `--floor-hook`).
- * `noSubagents`: its own subagent tools (`Agent`, and `Task` as older versions name it) are off, so the bot hands
+ * `noSubagents`: its own subagent tools (`CLAUDE_SUBAGENT_TOOLS`) are off, so the bot hands
  * parallel work to AppuBot's side threads.
  */
 export function providerSessionMeta(spec: ProviderSpec, sessionSettings?: Record<string, boolean>, floorHook?: string, noSubagents?: boolean): Record<string, unknown> | undefined {

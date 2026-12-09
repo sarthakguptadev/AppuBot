@@ -122,7 +122,7 @@ describe("the agents' own subagents, off where AppuBot runs side threads", () =>
   const options = (m: unknown) => (m as { claudeCode: { options: Record<string, unknown> } }).claudeCode.options;
 
   it('Claude Code: its Agent and Task tools are disallowed for the session', () => {
-    expect(options(providerSessionMeta(claude, undefined, undefined, true)).disallowedTools).toEqual(['Agent', 'Task']);
+    expect(options(providerSessionMeta(claude, undefined, undefined, true)).disallowedTools).toEqual(['Agent', 'Task', 'Workflow']);
     expect(options(providerSessionMeta(claude)).disallowedTools).toBeUndefined();
     expect(providerSessionMeta(codex, undefined, undefined, true)).toBeUndefined();
   });

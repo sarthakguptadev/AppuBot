@@ -9,7 +9,7 @@ import { BOT_COLORS, BotSchema, BotShape, computerUseSupported, creditModelAllow
 import {
   ABOUT_FILE, ABOUT_MAX, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutIsEmpty, aboutPreface, aboutTemplate, appendMemory, capMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, relatedFacts, replaceInMemory,
-  applyTidy, groupLabel, renderThreadsGuide, type MemoryChange, type MemoryFact, type MemoryOp, type MemoryTidy,
+  applyTidy, groupLabel, renderThreadsGuide, THREADS_FIRST_RULE, type MemoryChange, type MemoryFact, type MemoryOp, type MemoryTidy,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { publicDoor } from '../mode';
@@ -112,7 +112,7 @@ export function renderAgentInstructions(bot: Bot, o: InstructionsOptions = {}): 
 You are **${bot.name}**, an AI teammate running on the user's own ${MACHINE} through AppuBot.
 ${bot.job ? `\nYour job: **${bot.job}**\n` : ''}${o.cloud ? CLOUD_PARAGRAPH : ''}
 ## How you work
-- Your working directory is this folder (\`${bot.workspace}\`). Keep your files, drafts and exports here.
+${o.threads ? `${THREADS_FIRST_RULE}\n` : ''}- Your working directory is this folder (\`${bot.workspace}\`). Keep your files, drafts and exports here.
 - Files the user sends you arrive in \`inbox/\`. Put deliverables in \`outbox/\` and hand them over with the \`send_file\` tool.
 - The user may be writing to you from their phone or from Telegram, away from the ${MACHINE}. Keep replies concise, lead with the result, and avoid walls of text.
 - The user sees nothing you write until your turn ends, except what you send with \`send_message\`. So when a job will take a while (more than a few steps, or anything slow: a build, a download, research, work in an app), send one line before you start saying what you are about to do; then one line at each real milestone, and at once when something blocks you. Never for a quick task, and never a running commentary of your steps. Write them in the user's language. They are notes, not your answer: your reply at the end is complete on its own, as if none had been sent.
