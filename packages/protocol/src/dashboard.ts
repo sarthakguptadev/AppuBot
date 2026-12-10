@@ -19,7 +19,10 @@ export const DASHBOARD_REFRESH_MAX_S = 24 * 60 * 60;
 /** a failing source waits longer after each failure, up to this */
 export const DASHBOARD_BACKOFF_MAX_S = 6 * 60 * 60;
 
-export const DashboardCardKind = z.enum(['number', 'chart', 'note', 'table', 'list', 'progress', 'image']);
+export const DashboardCardKind = z.enum([
+  'number', 'chart', 'note', 'table', 'list', 'progress', 'image',
+  'code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media',
+]);
 export type DashboardCardKind = z.infer<typeof DashboardCardKind>;
 
 /** a state shown as a coloured dot or bar */
@@ -71,6 +74,64 @@ export const DashboardImageSchema = z.object({
   alt: z.string().max(200).optional(),
   fit: z.enum(['cover', 'contain']).optional(),
 });
+/** code, highlighted in its language (any Shiki knows; plain text otherwise), with line numbers */
+export const DashboardCodeSchema = z.object({
+  code: z.string().max(20_000),
+  language: z.string().max(30).optional(),
+  /** shown in the header instead of the language */
+  filename: z.string().max(80).optional(),
+  /** long lines break instead of scrolling sideways */
+  wrap: z.boolean().optional(),
+});
+/** a Mermaid diagram, drawn on the computer */
+export const DashboardMermaidSchema = z.object({ source: z.string().min(1).max(8000) });
+/** several numbers side by side */
+export const DashboardKpisSchema = z.object({
+  items: z.array(z.object({
+    label: z.string().max(40),
+    value: z.union([z.number(), z.string().max(40)]),
+    unit: z.string().max(16).optional(),
+    change: z.string().max(24).optional(),
+    trend: z.enum(['up', 'down', 'flat']).optional(),
+  })).min(1).max(12),
+});
+/** a value on a dial between min (0) and max (100) */
+export const DashboardGaugeSchema = z.object({
+  value: z.number(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  unit: z.string().max(16).optional(),
+  label: z.string().max(60).optional(),
+  tone: DashboardTone.optional(),
+});
+/** a value a day on a calendar of weeks, darker for more */
+export const DashboardHeatmapSchema = z.object({
+  days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), value: z.number() })).max(371),
+  unit: z.string().max(16).optional(),
+});
+/** what happened (or will) in order, newest where the bot puts it */
+export const DashboardTimelineSchema = z.object({
+  items: z.array(z.object({
+    time: z.string().max(40),
+    title: z.string().max(120),
+    detail: z.string().max(300).optional(),
+    tone: DashboardTone.optional(),
+  })).min(1).max(40),
+});
+/** a small board of columns of cards */
+export const DashboardKanbanSchema = z.object({
+  columns: z.array(z.object({
+    name: z.string().max(40),
+    tone: DashboardTone.optional(),
+    cards: z.array(z.object({ text: z.string().max(200), meta: z.string().max(40).optional(), tone: DashboardTone.optional() })).max(30),
+  })).min(1).max(6),
+});
+/** a video or a sound: like a picture, a file the computer keeps (`/files/…`) */
+export const DashboardMediaSchema = z.object({
+  url: z.string().regex(/^\/files\/[\w-]+$/),
+  type: z.enum(['video', 'audio']),
+  name: z.string().max(120).optional(),
+});
 
 export const DASHBOARD_DATA = {
   number: DashboardNumberSchema,
@@ -80,6 +141,14 @@ export const DASHBOARD_DATA = {
   list: DashboardListSchema,
   progress: DashboardProgressSchema,
   image: DashboardImageSchema,
+  code: DashboardCodeSchema,
+  mermaid: DashboardMermaidSchema,
+  kpis: DashboardKpisSchema,
+  gauge: DashboardGaugeSchema,
+  heatmap: DashboardHeatmapSchema,
+  timeline: DashboardTimelineSchema,
+  kanban: DashboardKanbanSchema,
+  media: DashboardMediaSchema,
 } as const satisfies Record<DashboardCardKind, z.ZodType>;
 
 /** a new card's size by kind, in columns and rows */
@@ -91,7 +160,17 @@ export const DASHBOARD_SIZES: Record<DashboardCardKind, { w: number; h: number }
   list: { w: 4, h: 4 },
   progress: { w: 4, h: 3 },
   image: { w: 4, h: 4 },
+  code: { w: 6, h: 4 },
+  mermaid: { w: 6, h: 4 },
+  kpis: { w: 6, h: 2 },
+  gauge: { w: 3, h: 3 },
+  heatmap: { w: 6, h: 3 },
+  timeline: { w: 4, h: 4 },
+  kanban: { w: 8, h: 4 },
+  media: { w: 6, h: 4 },
 };
+/** a sound needs no more than its player */
+export const DASHBOARD_AUDIO_SIZE = { w: 4, h: 2 } as const;
 /** the smallest a card may be made */
 export const DASHBOARD_MIN_SIZE = { w: 2, h: 2 } as const;
 
@@ -132,6 +211,14 @@ export const DashboardCardSchema = z.discriminatedUnion('kind', [
   z.object({ ...CardBase, kind: z.literal('list'), data: DashboardListSchema }),
   z.object({ ...CardBase, kind: z.literal('progress'), data: DashboardProgressSchema }),
   z.object({ ...CardBase, kind: z.literal('image'), data: DashboardImageSchema }),
+  z.object({ ...CardBase, kind: z.literal('code'), data: DashboardCodeSchema }),
+  z.object({ ...CardBase, kind: z.literal('mermaid'), data: DashboardMermaidSchema }),
+  z.object({ ...CardBase, kind: z.literal('kpis'), data: DashboardKpisSchema }),
+  z.object({ ...CardBase, kind: z.literal('gauge'), data: DashboardGaugeSchema }),
+  z.object({ ...CardBase, kind: z.literal('heatmap'), data: DashboardHeatmapSchema }),
+  z.object({ ...CardBase, kind: z.literal('timeline'), data: DashboardTimelineSchema }),
+  z.object({ ...CardBase, kind: z.literal('kanban'), data: DashboardKanbanSchema }),
+  z.object({ ...CardBase, kind: z.literal('media'), data: DashboardMediaSchema }),
 ]);
 export type DashboardCard = z.infer<typeof DashboardCardSchema>;
 

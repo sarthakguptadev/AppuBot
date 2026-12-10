@@ -1,6 +1,7 @@
 /**
  * Dev-only: the Dashboard in the browser preview (`?main=dashboard`): a board of sample cards of every kind but a
- * picture, one of them with a refresh waiting for its Allow. `&dashboard=empty` starts with no cards.
+ * picture, one of them with a refresh waiting for its Allow. `&dashboard=empty` starts with no cards, `&dashboard=rich`
+ * with the richer kinds (code, a diagram, numbers in a row, a gauge, a heatmap, a timeline, a kanban board, a sound).
  */
 import { DASHBOARD_SIZES, clampBox, dashboardSourceKey, freeSpot, settleBoxes, type Dashboard, type DashboardCard } from '@appubot/protocol';
 import type { Handlers } from './mockHandlers';
@@ -29,9 +30,36 @@ function sample(): DashboardCard[] {
   ];
 }
 
+/** a year of commits, quieter at weekends, a few days off */
+function commitDays(): { date: string; value: number }[] {
+  const out: { date: string; value: number }[] = [];
+  const end = Date.UTC(2026, 11, 10);
+  for (let i = 181; i >= 0; i--) {
+    const t = end - i * 86_400_000;
+    const wd = new Date(t).getUTCDay();
+    const v = Math.round(((Math.sin(i * 1.7) + 1) * 3 + (i % 5)) * (wd === 0 || wd === 6 ? 0.25 : 1));
+    out.push({ date: new Date(t).toISOString().slice(0, 10), value: i % 23 === 0 ? 0 : v });
+  }
+  return out;
+}
+
+function rich(): DashboardCard[] {
+  return [
+    { ...at, id: 'kpis', title: 'This month', kind: 'kpis', x: 0, y: 0, w: 9, h: 2, data: { items: [{ label: 'MRR', value: '$12.4K', change: '+8.1%', trend: 'up' }, { label: 'Customers', value: 318, change: '+21', trend: 'up' }, { label: 'Churn', value: 1.9, unit: '%', change: '−0.3', trend: 'down' }, { label: 'NPS', value: 61, change: 'flat', trend: 'flat' }] } },
+    { ...at, id: 'disk', title: 'Disk', kind: 'gauge', x: 9, y: 0, w: 3, h: 3, data: { value: 72, unit: '%', label: 'of 1 TB used', tone: 'warn' } },
+    { ...at, id: 'query', title: 'Slow query', kind: 'code', x: 0, y: 2, w: 5, h: 5, data: { language: 'sql', filename: 'reports/monthly.sql', code: "-- the month's revenue by plan\nSELECT plan,\n       count(*)          AS customers,\n       sum(amount) / 100 AS revenue\nFROM invoices\nWHERE paid_at >= date_trunc('month', now())\nGROUP BY plan\nORDER BY revenue DESC;" } },
+    { ...at, id: 'flow', title: 'Invoice flow', kind: 'mermaid', x: 5, y: 2, w: 4, h: 5, data: { source: 'graph TD\n  A[Order] --> B{Paid?}\n  B -- yes --> C[Invoice]\n  B -- no --> D[Reminder]\n  D --> B\n  C --> E[Ledger]' } },
+    { ...at, id: 'deploys', title: 'Today', kind: 'timeline', x: 9, y: 3, w: 3, h: 4, data: { items: [{ time: '09:40', title: 'Deployed 1.4', tone: 'ok' }, { time: '11:02', title: 'Error rate up', detail: 'API p95 1.8 s', tone: 'bad' }, { time: '11:20', title: 'Rolled back', tone: 'warn' }, { time: '14:05', title: 'Deployed 1.4.1', tone: 'ok' }] } },
+    { ...at, botId: IDS.ledger, id: 'commits', title: 'Commits', kind: 'heatmap', x: 0, y: 7, w: 5, h: 3, data: { unit: 'commits', days: commitDays() } },
+    { ...at, id: 'board', title: 'Launch', kind: 'kanban', x: 5, y: 7, w: 7, h: 4, data: { columns: [{ name: 'To do', cards: [{ text: 'Write the release notes', meta: 'Thu' }, { text: 'Record the demo', tone: 'warn' }] }, { name: 'Doing', tone: 'info', cards: [{ text: 'Dashboard cards', meta: '3 of 4' }] }, { name: 'Done', tone: 'ok', cards: [{ text: 'Voice replies' }, { text: 'iMessage' }] }] } },
+    { ...at, id: 'readme', title: 'How it works', kind: 'note', x: 0, y: 10, w: 5, h: 5, data: { text: 'Invoices go out on the 1st.\n\n```ts\nconst due = addDays(issued, 14);\n```\n\n```mermaid\ngraph LR\n  A[Issued] --> B[Due] --> C[Paid]\n```' } },
+    { ...at, id: 'standup', title: 'Standup', kind: 'media', x: 5, y: 11, w: 4, h: 2, data: { url: '/files/f_6', type: 'audio', name: 'standup-2026-12-10.wav' } },
+  ];
+}
+
 export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
-  const empty = typeof location !== 'undefined' && new URLSearchParams(location.search).get('dashboard') === 'empty';
-  let cards: DashboardCard[] = empty ? [] : sample();
+  const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dashboard') : null;
+  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : sample();
   const board = (): Dashboard => ({ cards });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; g.emit('dashboard.updated', board()); return board(); };
   const find = (id: string): DashboardCard => {

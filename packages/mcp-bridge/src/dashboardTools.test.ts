@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { DashboardCardKind } from '@appubot/protocol';
 import { addDashboardTools } from './dashboardTools';
 
 async function connect(answer: (method: string, params: Record<string, unknown>) => unknown) {
@@ -23,6 +24,9 @@ describe('the Dashboard tools in the bridge', () => {
     const { tools } = await client.listTools();
     const set = tools.find((t) => t.name === 'dashboard_set_card')!;
     expect(set.description).toMatch(/Allow/);
+    // every kind is named, with its data's shape, and the richer ones with an example
+    for (const kind of DashboardCardKind.options) expect(set.description).toContain(`${kind}: {`);
+    for (const kind of ['code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media']) expect(set.description).toMatch(new RegExp(`${kind}: \\{[^;]*e\\.g\\. \\{`));
     expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'width', 'height', 'refresh']);
   });
 

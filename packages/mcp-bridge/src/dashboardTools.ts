@@ -10,11 +10,19 @@ import { DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, DashboardCardKind, type MethodNa
 const DATA_HELP = [
   'number: {value, unit?, change? ("+12%"), trend? (up|down|flat), spark? (recent values, drawn as a small line)}',
   'chart: {type: line|bar|area|pie, labels: [...], series: [{name, values: [...]}], stacked?}',
-  'note: {text} (Markdown)',
+  'note: {text} (Markdown; ```lang code blocks are highlighted and ```mermaid blocks drawn)',
   'table: {columns: [...], rows: [[...], ...]}',
   'list: {items: [{text, meta?, done?, tone? (ok|warn|bad|info)}]}',
   'progress: {items: [{label, value, max? (100 if left out), tone?}]}',
   'image: {path (absolute path of a PNG, JPEG, GIF or WebP file on this computer), alt?, fit? (cover|contain)}',
+  'code: {code, language? ("ts", "python", "sql"…), filename?, wrap?} e.g. {"code": "SELECT count(*) FROM orders;", "language": "sql"}',
+  'mermaid: {source} e.g. {"source": "graph LR\\n  A[Order] --> B[Invoice] --> C[Paid]"}',
+  'kpis: {items: [{label, value, unit?, change?, trend?}]} (up to 12 numbers side by side) e.g. {"items": [{"label": "MRR", "value": "$12.4K", "change": "+8%", "trend": "up"}, {"label": "Churn", "value": 1.9, "unit": "%"}]}',
+  'gauge: {value, min? (0), max? (100), unit?, label?, tone?} e.g. {"value": 72, "unit": "%", "label": "Disk used", "tone": "warn"}',
+  'heatmap: {days: [{date: "YYYY-MM-DD", value}], unit?} (a calendar of weeks, up to a year) e.g. {"days": [{"date": "2026-12-01", "value": 3}, {"date": "2026-12-02", "value": 7}], "unit": "commits"}',
+  'timeline: {items: [{time, title, detail?, tone?}]} e.g. {"items": [{"time": "09:40", "title": "Deployed 1.4", "tone": "ok"}, {"time": "11:02", "title": "Error rate up", "detail": "API p95 1.8 s", "tone": "bad"}]}',
+  'kanban: {columns: [{name, tone?, cards: [{text, meta?, tone?}]}]} (up to 6 columns) e.g. {"columns": [{"name": "To do", "cards": [{"text": "Renew domain", "meta": "Fri"}]}, {"name": "Done", "tone": "ok", "cards": []}]}',
+  'media: {path (absolute path of a video (MP4, M4V, WebM, MOV) or a sound (MP3, M4A, AAC, WAV, OGG, Opus, FLAC) on this computer, 100 MB at most), name?} e.g. {"path": "/Users/me/Movies/demo.mp4"}',
 ].join('; ');
 
 export const DASHBOARD_TOOLS = {
@@ -23,13 +31,13 @@ export const DASHBOARD_TOOLS = {
     input: z.object({}),
   },
   dashboard_set_card: {
-    description: `Add a card to the user's Dashboard, or change one (same id): a number, a chart, a note, a table, a list, progress bars or a picture. The user moves, resizes and removes cards themselves. For data that changes, give the card a refresh: a URL (read with GET) or a shell command (run in your folder), every few minutes, whose answer replaces the card's data with no model call: JSON shaped like the card's data (or the part at pick), or plain text for a number or a note. A refresh runs only after the user taps Allow on the card, and asks again when its URL or command changes; tell the user to allow it. Data by kind: ${DATA_HELP}.`,
+    description: `Add a card to the user's Dashboard, or change one (same id): a number, a chart, a note, a table, a list, progress bars, a picture, code, a Mermaid diagram, a row of numbers (kpis), a gauge, a calendar heatmap, a timeline, a kanban board, or a video or sound (media). The user moves, resizes and removes cards themselves. For data that changes, give the card a refresh: a URL (read with GET) or a shell command (run in your folder), every few minutes, whose answer replaces the card's data with no model call: JSON shaped like the card's data (or the part at pick), or plain text for a number, a gauge, a note, code or a Mermaid diagram (a picture or a media card doesn't refresh). A refresh runs only after the user taps Allow on the card, and asks again when its URL or command changes; tell the user to allow it. Data by kind: ${DATA_HELP}.`,
     input: z.object({
       id: z.string().max(60).optional().describe('The card to change, or a new card\'s own id (letters, digits, - and _), e.g. "sales-today"; left out, a new id'),
       title: z.string().max(80).describe('A short title, e.g. "Open issues"'),
       kind: DashboardCardKind,
       data: z.record(z.string(), z.unknown()).describe('The card\'s data, shaped by its kind (see above)'),
-      width: z.number().int().min(2).max(DASHBOARD_COLUMNS).optional().describe(`Columns of ${DASHBOARD_COLUMNS} (number 3, chart 6 if left out)`),
+      width: z.number().int().min(2).max(DASHBOARD_COLUMNS).optional().describe(`Columns of ${DASHBOARD_COLUMNS} (number 3, chart 6, kanban 8 if left out)`),
       height: z.number().int().min(2).max(DASHBOARD_ROWS_MAX).optional().describe('Rows (number 2, chart 4 if left out)'),
       refresh: z.object({
         url: z.string().optional().describe('An http(s) URL that answers JSON or text'),

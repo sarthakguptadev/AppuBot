@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_COLUMNS, DashboardCardSchema, boxesOverlap, clampBox, compactBoxes, dashboardSourceKey, freeSpot, settleBoxes } from './dashboard';
+import { DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_SIZES, DashboardCardKind, DashboardCardSchema, boxesOverlap, clampBox, compactBoxes, dashboardSourceKey, freeSpot, settleBoxes } from './dashboard';
 
 describe('the Dashboard grid', () => {
   it('finds the first free spot from the top, left to right', () => {
@@ -29,5 +29,27 @@ describe('the Dashboard grid', () => {
     const base = { id: 'i', title: 'x', x: 0, y: 0, w: 4, h: 4, updatedAt: 1, kind: 'image' as const };
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: '/files/file_abc' } }).success).toBe(true);
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://tracker.example/pixel.gif' } }).success).toBe(false);
+  });
+
+  it('takes a video or a sound only from the computer\'s own files too', () => {
+    const base = { id: 'm', title: 'x', x: 0, y: 0, w: 4, h: 2, updatedAt: 1, kind: 'media' as const };
+    expect(DashboardCardSchema.safeParse({ ...base, data: { url: '/files/file_abc', type: 'audio' } }).success).toBe(true);
+    expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://cdn.example/a.mp4', type: 'video' } }).success).toBe(false);
+  });
+
+  it('has a shape and a first size for every kind, the richer ones too', () => {
+    for (const kind of DashboardCardKind.options) {
+      expect(DASHBOARD_DATA[kind]).toBeDefined();
+      expect(DASHBOARD_SIZES[kind].w).toBeGreaterThanOrEqual(2);
+    }
+    expect(DASHBOARD_DATA.code.safeParse({ code: 'SELECT 1;', language: 'sql' }).success).toBe(true);
+    expect(DASHBOARD_DATA.mermaid.safeParse({ source: '' }).success).toBe(false);
+    expect(DASHBOARD_DATA.heatmap.safeParse({ days: [{ date: '2026-12-10', value: 3 }] }).success).toBe(true);
+    expect(DASHBOARD_DATA.heatmap.safeParse({ days: [{ date: '10/12/2026', value: 3 }] }).success).toBe(false);
+    expect(DASHBOARD_DATA.kanban.safeParse({ columns: [{ name: 'To do', cards: [{ text: 'a' }] }] }).success).toBe(true);
+    expect(DASHBOARD_DATA.kanban.safeParse({ columns: Array.from({ length: 7 }, () => ({ name: 'c', cards: [] })) }).success).toBe(false);
+    expect(DASHBOARD_DATA.kpis.safeParse({ items: [] }).success).toBe(false);
+    expect(DASHBOARD_DATA.gauge.safeParse({ value: 72, max: 100, tone: 'warn' }).success).toBe(true);
+    expect(DASHBOARD_DATA.timeline.safeParse({ items: [{ time: '09:40', title: 'Deployed' }] }).success).toBe(true);
   });
 });

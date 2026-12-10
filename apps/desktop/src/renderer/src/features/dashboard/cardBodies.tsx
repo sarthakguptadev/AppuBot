@@ -1,13 +1,12 @@
 // What each kind of Dashboard card shows inside its frame (DashboardView.tsx draws the frame).
-import type { DashboardCard, DashboardTone } from '@appubot/protocol';
+import type { DashboardCard } from '@appubot/protocol';
 import { ArrowDown, ArrowUp, Check } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { ChatMarkdown } from '../chat/Markdown';
 import { fileUrl } from '../../lib/gateway';
 import { Chart, Spark } from './charts';
 import { formatNumber } from './dashboardLayout';
-
-const TONE: Record<DashboardTone, string> = { ok: 'var(--dash-3)', warn: 'var(--dash-4)', bad: 'var(--ab-danger)', info: 'var(--dash-2)' };
+import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';
 
 export function CardBody({ card }: { card: DashboardCard }) {
   switch (card.kind) {
@@ -18,6 +17,14 @@ export function CardBody({ card }: { card: DashboardCard }) {
     case 'list': return <ListBody data={card.data} />;
     case 'progress': return <ProgressBody data={card.data} />;
     case 'image': return <ImageBody data={card.data} />;
+    case 'code': return <CodeBody data={card.data} />;
+    case 'mermaid': return <MermaidBody data={card.data} />;
+    case 'kpis': return <KpisBody data={card.data} />;
+    case 'gauge': return <GaugeBody data={card.data} />;
+    case 'heatmap': return <HeatmapBody data={card.data} />;
+    case 'timeline': return <TimelineBody data={card.data} />;
+    case 'kanban': return <KanbanBody data={card.data} />;
+    case 'media': return <MediaBody data={card.data} />;
   }
 }
 

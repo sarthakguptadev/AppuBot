@@ -90,6 +90,37 @@ describe('the board', () => {
     expect(() => svc().agentSet(agent, { title: 'x', kind: 'image', data: { path: 'https://example.com/a.png' } })).toThrow(/absolute path/);
     expect(() => svc().agentSet(agent, { title: 'x', kind: 'image', data: { path: png }, refresh: { url: 'https://example.com', everyMinutes: 5 } })).toThrow(/doesn't refresh/);
   });
+
+  it('stores a media card\'s video or sound as a file of the computer, a sound in a small card', () => {
+    const wav = join(root, 'standup.wav');
+    writeFileSync(wav, Buffer.from('RIFF0000WAVE'));
+    svc().agentSet(agent, { id: 'snd', title: 'Standup', kind: 'media', data: { path: wav } });
+    const card = svc().get().cards[0]!;
+    expect(card).toMatchObject({ kind: 'media', w: 4, h: 2, data: { type: 'audio', name: 'standup.wav' } });
+    expect((card.data as { url: string }).url).toMatch(/^\/files\/file_/);
+    const mp4 = join(root, 'demo.mp4');
+    writeFileSync(mp4, Buffer.from('00000018667479706d703432', 'hex'));
+    svc().agentSet(agent, { id: 'vid', title: 'Demo', kind: 'media', data: { path: mp4 } });
+    expect(svc().get().cards.find((c) => c.id === 'vid')).toMatchObject({ w: 6, h: 4, data: { type: 'video' } });
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { path: 'https://example.com/a.mp4' } })).toThrow(/absolute path/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { path: join(root, 'notes.txt') } })).toThrow(/absolute path/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { path: wav }, refresh: { url: 'https://example.com', everyMinutes: 5 } })).toThrow(/doesn't refresh/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { url: '/files/file_other', type: 'video' } })).toThrow(/data.path/);
+  });
+
+  it('takes code, a diagram, numbers, a gauge, a heatmap, a timeline and a kanban board as they come', () => {
+    const set = (kind: Parameters<ReturnType<typeof svc>['agentSet']>[1]['kind'], data: Record<string, unknown>) => svc().agentSet(agent, { id: kind, title: kind, kind, data });
+    set('code', { code: 'print(1)', language: 'python', wrap: true });
+    set('mermaid', { source: 'graph LR\n  A --> B' });
+    set('kpis', { items: [{ label: 'MRR', value: '$12K' }] });
+    set('gauge', { value: 72 });
+    set('heatmap', { days: [{ date: '2026-12-10', value: 3 }] });
+    set('timeline', { items: [{ time: '09:40', title: 'Deployed' }] });
+    set('kanban', { columns: [{ name: 'To do', cards: [{ text: 'a' }] }] });
+    expect(svc().get().cards.map((c) => `${c.kind} ${c.w}×${c.h}`)).toEqual(['code 6×4', 'mermaid 6×4', 'kpis 6×2', 'gauge 3×3', 'heatmap 6×3', 'timeline 4×4', 'kanban 8×4']);
+    expect(() => set('gauge', { value: 'lots' })).toThrow(/gauge/);
+    expect(() => set('heatmap', { days: [{ date: 'yesterday', value: 1 }] })).toThrow(/heatmap/);
+  });
 });
 
 describe('the refresh gate', () => {
@@ -196,6 +227,14 @@ describe('a refresh answer', () => {
     expect(answerData('table', { columns: ['x'], rows: [] }, '[{"name":"a","n":1}]')).toEqual({ columns: ['name', 'n'], rows: [['a', 1]] });
     expect(answerData('progress', { items: [{ label: 'Done', value: 1 }] }, '64')).toEqual({ items: [{ label: 'Done', value: 64 }] });
     expect(() => answerData('chart', { type: 'line', labels: [], series: [{ name: 'a', values: [] }] }, 'hello')).toThrow(/JSON object/);
+    expect(answerData('code', { code: '', language: 'sh' }, 'uptime: 3 days\n')).toEqual({ code: 'uptime: 3 days', language: 'sh' });
+    expect(answerData('mermaid', { source: 'graph LR' }, 'graph TD\n  A --> B')).toEqual({ source: 'graph TD\n  A --> B' });
+    expect(answerData('gauge', { value: 1, unit: '%' }, '81')).toEqual({ value: 81, unit: '%' });
+    expect(answerData('heatmap', { days: [] }, '[{"date":"2026-12-10","value":4}]')).toEqual({ days: [{ date: '2026-12-10', value: 4 }] });
+    expect(answerData('timeline', { items: [] }, '[{"time":"9:00","title":"Up"}]')).toEqual({ items: [{ time: '9:00', title: 'Up' }] });
+    expect(answerData('kanban', { columns: [] }, '[{"name":"Done","cards":[]}]')).toEqual({ columns: [{ name: 'Done', cards: [] }] });
+    expect(answerData('kpis', { items: [] }, '[{"label":"Users","value":3}]')).toEqual({ items: [{ label: 'Users', value: 3 }] });
+    expect(() => answerData('media', { url: '/files/f', type: 'audio' }, 'hello')).toThrow(/JSON object/);
     expect(() => answerData('number', { value: 1 }, '{"a":1}', 'b')).toThrow(/No "b"/);
   });
 });

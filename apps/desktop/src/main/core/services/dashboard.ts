@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { getPathString } from '@appubot/agent-runtime';
 import {
-  DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
+  DASHBOARD_AUDIO_SIZE, DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
   clampBox, dashboardSourceKey, freeSpot, newId, settleBoxes,
   type Dashboard, type DashboardCard, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
@@ -42,6 +42,15 @@ const SPARK_KEEP = 30;
 const ERROR_MAX = 300;
 const IMAGE_MAX = 5 * 1024 * 1024;
 const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+const MEDIA_MAX = 100 * 1024 * 1024;
+const MEDIA_TYPES: Record<string, { type: 'video' | 'audio'; mime: string }> = {
+  '.mp4': { type: 'video', mime: 'video/mp4' }, '.m4v': { type: 'video', mime: 'video/mp4' }, '.webm': { type: 'video', mime: 'video/webm' }, '.mov': { type: 'video', mime: 'video/quicktime' },
+  '.mp3': { type: 'audio', mime: 'audio/mpeg' }, '.m4a': { type: 'audio', mime: 'audio/mp4' }, '.aac': { type: 'audio', mime: 'audio/aac' }, '.wav': { type: 'audio', mime: 'audio/wav' },
+  '.ogg': { type: 'audio', mime: 'audio/ogg' }, '.oga': { type: 'audio', mime: 'audio/ogg' }, '.opus': { type: 'audio', mime: 'audio/ogg' }, '.flac': { type: 'audio', mime: 'audio/flac' },
+};
+/** where a bare answer (a text, a number or an array) goes in each kind's data */
+const ANSWER_TEXT: Partial<Record<DashboardCardKind, string>> = { code: 'code', mermaid: 'source' };
+const ANSWER_ARRAY: Partial<Record<DashboardCardKind, string>> = { kpis: 'items', timeline: 'items', heatmap: 'days', kanban: 'columns' };
 const CARD_ID = /^[\w-]{1,60}$/;
 
 /** How long a source waits before its next run: its interval, doubled for each failure in a row, up to the cap. */
@@ -144,10 +153,20 @@ export function answerData(kind: DashboardCardKind, data: Record<string, unknown
       next = n !== null ? { items: items.map((it, i) => (i === 0 ? { ...it, value: n } : it)) } : Array.isArray(v) ? { items: v } : { ...data, ...(isObject(v) ? v : {}) };
       break;
     }
-    default:
-      next = { ...data, ...(isObject(v) ? v : {}) };
+    case 'gauge': {
+      const n = typeof v === 'number' ? v : typeof v === 'string' && NUMBER.test(v) ? Number(v) : null;
+      next = n !== null ? { ...data, value: n } : { ...data, ...(isObject(v) ? v : {}) };
+      break;
+    }
+    default: {
+      const textKey = ANSWER_TEXT[kind];
+      const arrayKey = ANSWER_ARRAY[kind];
+      next = textKey && (typeof v === 'string' || typeof v === 'number') ? { ...data, [textKey]: String(v) }
+        : arrayKey && Array.isArray(v) ? { ...data, [arrayKey]: v }
+          : { ...data, ...(isObject(v) ? v : {}) };
+    }
   }
-  if (!isObject(v) && !Array.isArray(v) && ['chart', 'image'].includes(kind)) throw new Error(`A ${kind} card needs a JSON object`);
+  if (!isObject(v) && !Array.isArray(v) && ['chart', 'image', 'media'].includes(kind)) throw new Error(`A ${kind} card needs a JSON object`);
   const r = DASHBOARD_DATA[kind].safeParse(next);
   if (!r.success) throw new Error(`The answer doesn't fit a ${kind} card: ${problem(r.error)}`);
   return r.data as Record<string, unknown>;
@@ -352,10 +371,11 @@ export class DashboardService {
     if (!CARD_ID.test(id)) throw new RpcError('invalid_params', 'A card id is letters, digits, - and _ (60 at most).');
     const old = this.cards().find((c) => c.id === id);
     if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
-    const data = p.kind === 'image' ? this.imageData(p.data, old) : this.parseData(p.kind, p.data);
+    const data = p.kind === 'image' ? this.imageData(p.data, old) : p.kind === 'media' ? this.mediaData(p.data, old) : this.parseData(p.kind, p.data);
     const source = this.sourceOf(p, old);
     const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
-    const size = { w: p.w ?? (old && old.kind === p.kind ? old.w : DASHBOARD_SIZES[p.kind].w), h: p.h ?? (old && old.kind === p.kind ? old.h : DASHBOARD_SIZES[p.kind].h) };
+    const fresh = p.kind === 'media' && data.type === 'audio' ? DASHBOARD_AUDIO_SIZE : DASHBOARD_SIZES[p.kind];
+    const size = { w: p.w ?? (old && old.kind === p.kind ? old.w : fresh.w), h: p.h ?? (old && old.kind === p.kind ? old.h : fresh.h) };
     const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
     const now = this.now();
     const board = this.save((f) => {
@@ -415,11 +435,28 @@ export class DashboardService {
     return { url: file.url, ...extra };
   }
 
+  /** a media card's video or sound: a file on this computer (`data.path`), kept by AppuBot; without one the card's own stays */
+  private mediaData(data: Record<string, unknown>, old: StoredCard | undefined): Record<string, unknown> {
+    const name = typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 120) : undefined;
+    const path = typeof data.path === 'string' ? data.path.trim() : '';
+    if (!path) {
+      if (old?.kind === 'media') return { ...old.data, ...(name ? { name } : {}) };
+      throw new RpcError('invalid_params', 'A media card needs data.path: the absolute path of a video (MP4, WebM, MOV) or sound (MP3, M4A, WAV, OGG, FLAC) on this computer.');
+    }
+    const media = MEDIA_TYPES[extname(path).toLowerCase()];
+    if (!isAbsolute(path) || !media) throw new RpcError('invalid_params', 'data.path must be the absolute path of an MP4, M4V, WebM or MOV video, or an MP3, M4A, AAC, WAV, OGG, Opus or FLAC sound.');
+    let size: number;
+    try { size = statSync(path).size; } catch { throw new RpcError('not_found', `No file at ${path}`); }
+    if (size > MEDIA_MAX) throw new RpcError('invalid_params', 'The file is over 100 MB.');
+    const file = this.ctx.s.files.upload(new Uint8Array(readFileSync(path)), basename(path), media.mime);
+    return { url: file.url, type: media.type, name: name ?? basename(path).slice(0, 120) };
+  }
+
   /** the card's source after this change: left out keeps the old one, null takes it away */
   private sourceOf(p: DashboardSetParams, old: StoredCard | undefined): DashboardSource | undefined {
     if (p.refresh === null) return undefined;
-    if (p.refresh === undefined) return p.kind === 'image' ? undefined : old?.source;
-    if (p.kind === 'image') throw new RpcError('invalid_params', 'An image card doesn\'t refresh.');
+    if (p.refresh === undefined) return p.kind === 'image' || p.kind === 'media' ? undefined : old?.source;
+    if (p.kind === 'image' || p.kind === 'media') throw new RpcError('invalid_params', `A${p.kind === 'image' ? 'n image' : ' media'} card doesn't refresh.`);
     const { url, command, everyMinutes, pick } = p.refresh;
     if (!!url === !!command) throw new RpcError('invalid_params', 'refresh takes a url or a command (one of them).');
     if (url) {
