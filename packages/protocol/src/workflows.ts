@@ -172,6 +172,40 @@ export const WorkflowMethods = {
   'workflows.answer': { params: z.object({ runId: Id, approve: z.boolean(), note: z.string().max(WORKFLOW_NOTE_MAX).optional() }), result: WorkflowRunSchema },
 } as const;
 
+/**
+ * A step as a bot writes it (the same JSON the page's editor saves): a step without an id gets one, and an ask step
+ * without a bot asks the bot that wrote it.
+ */
+export const AgentWorkflowStepSchema = z.discriminatedUnion('kind', [
+  WorkflowAskStepSchema.extend({ id: Id.optional(), botId: Id.optional() }),
+  WorkflowApprovalStepSchema.extend({ id: Id.optional() }),
+  WorkflowNotifyStepSchema.extend({ id: Id.optional() }),
+  WorkflowWaitStepSchema.extend({ id: Id.optional() }),
+]);
+export type AgentWorkflowStep = z.infer<typeof AgentWorkflowStepSchema>;
+
+const AgentWorkflowFields = z.object({
+  name: z.string().min(1).max(WORKFLOW_NAME_MAX),
+  /** a cron runs it on a schedule; null: by hand only */
+  schedule: z.string().min(1).max(120).nullable(),
+  enabled: z.boolean(),
+  steps: z.array(AgentWorkflowStepSchema).min(1).max(WORKFLOW_STEPS_MAX),
+});
+const AgentText = z.object({ text: z.string() });
+
+/**
+ * A bot's workflow tools: each answers in words for the bot. Making one, changing its steps or when it runs, turning
+ * it on and a real run wait for the person's Allow in the bot's chat; a new name, turning it off and a dry run don't.
+ */
+export const AgentWorkflowMethods = {
+  'agent.workflows.list': { params: z.object({}).default({}), result: AgentText },
+  'agent.workflows.get': { params: z.object({ id: Id }), result: AgentText },
+  'agent.workflows.create': { params: AgentWorkflowFields.partial({ schedule: true, enabled: true }), result: AgentText.extend({ id: Id }) },
+  'agent.workflows.update': { params: z.object({ id: Id, patch: AgentWorkflowFields.partial() }), result: AgentText.extend({ id: Id }) },
+  'agent.workflows.run': { params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional() }), result: AgentText.extend({ runId: Id }) },
+  'agent.workflows.runs': { params: z.object({ id: Id, limit: z.number().int().min(1).max(10).optional() }), result: AgentText },
+} as const;
+
 export const WorkflowEvents = {
   'workflow.updated': WorkflowSchema,
   'workflow.deleted': z.object({ id: Id }),

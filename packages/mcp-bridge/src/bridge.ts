@@ -18,6 +18,7 @@ import { appsTools, botTools, browserTools, computerTools, desktopTools, macFile
 import { addConnectorTools } from './connectorTools';
 import { addThreadTools } from './threadTools';
 import { addDashboardTools } from './dashboardTools';
+import { addWorkflowTools } from './workflowTools';
 import { runFloorHook } from './floorHook';
 
 // Claude Code's pre-tool hook (floorHook.ts), not the MCP server
@@ -192,6 +193,7 @@ if (process.env.APPUBOT_THREADS === '1') {
 }
 
 addDashboardTools(server, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
+addWorkflowTools(server, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 
 server.registerTool('notify_user', { description: U.notify_user.description, inputSchema: U.notify_user.input.shape }, async (a) => {
   try { await waitConnected(); await client.call('agent.notify', a); return text('Notification sent.'); } catch (e) { return err(e); }

@@ -34,6 +34,7 @@ import type { AgentBridgeService } from './services/agentBridge';
 import type { DocumentsService } from './services/documents';
 import type { DashboardService } from './services/dashboard';
 import type { WorkflowsService } from './services/workflows';
+import type { WorkflowTools } from './services/workflowTools';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -451,6 +452,8 @@ export interface Services {
   dashboard: DashboardService;
   /** Workflows: steps that run on their own, and their runs (`services/workflows.ts`) */
   workflows: WorkflowsService;
+  /** a bot's workflow tools, with the person's Allow (`services/workflowTools.ts`) */
+  workflowTools: WorkflowTools;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;

@@ -48,6 +48,7 @@ import { AgentBridgeService } from './services/agentBridge';
 import { DocumentsService } from './services/documents';
 import { DashboardService } from './services/dashboard';
 import { WorkflowsService } from './services/workflows';
+import { WorkflowTools } from './services/workflowTools';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
@@ -162,6 +163,7 @@ export function createCore(deps: CoreDeps): Core {
   s.documents = new DocumentsService(ctx);
   s.dashboard = new DashboardService(ctx);
   s.workflows = new WorkflowsService(ctx);
+  s.workflowTools = new WorkflowTools(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);

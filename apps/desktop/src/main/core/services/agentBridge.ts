@@ -80,6 +80,12 @@ export class AgentBridgeService {
     return { answer: o?.answer ?? null };
   }
 
+  /** Allow or Don't allow in the caller's chat; anything but Allow refuses, saying `what` didn't happen (as "the X was not made"). */
+  async allow(a: AgentContext, question: string, what: string): Promise<void> {
+    const { answer } = await this.ask(a, question, [ALLOW(), DONT_ALLOW()], 600);
+    if (!allows(answer)) throw new RpcError('forbidden', `${answer === null ? "The user didn't answer" : "The user didn't allow it"}, so ${what}. Don't do it another way.`);
+  }
+
   /** A form card (`ask_form`): the user fills it in and sends it, or turns it down. */
   async askForm(a: AgentContext, p: MethodParams<'agent.askForm'>): Promise<MethodResult<'agent.askForm'>> {
     const ids = new Set<string>();
