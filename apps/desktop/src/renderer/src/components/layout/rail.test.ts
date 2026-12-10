@@ -1,5 +1,5 @@
 /**
- * The rail at the window's left edge: AppuBot's icon, its tabs (Bots, for now), then Chat with us and who is signed
+ * The rail at the window's left edge: AppuBot's icon, its tabs (Bots, for now), the Dashboard, then Chat with us and who is signed
  * in (Settings and the account in its menu). The computers moved to the sidebar's top strip: a filter of All, each
  * computer's icon (a computer off screen with a bot waiting, or on hold, carries the attention dot) and Add a computer,
  * left of search and +. Connect apps is a full-width pill at the sidebar's foot with four apps' logos after its name.
@@ -45,7 +45,7 @@ describe('rail', async () => {
     vi.resetModules();
     return (await import('../../dev/mockCloud')).mockCloudView(state);
   };
-  const { Rail } = await import('./Rail');
+  const { DashboardButton, Rail } = await import('./Rail');
   const { Sidebar } = await import('./Sidebar');
   const rail = () => renderToStaticMarkup(createElement(Rail));
   const sidebar = () => renderToStaticMarkup(createElement(Sidebar));
@@ -89,6 +89,24 @@ describe('rail', async () => {
     expect(tabs[0]).toContain('rounded-control');
     expect(html).not.toContain('Cloud Computer');
     expect(html).not.toContain('aria-label="Add a');
+  });
+
+  it('has the Dashboard right under the Bots tab, a circle dressed as the tab is, filled while the page is open', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    const html = rail();
+    const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    const tab = buttons.findIndex((b) => b.includes('aria-label="Bots"'));
+    const dash = buttons[tab + 1]!;
+    expect(dash).toContain('aria-label="Dashboard"');
+    expect(dash).toContain('aria-pressed="false"');
+    const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
+    // a circle at rest, like the rail's other buttons; open, it is filled exactly as the picked tab is
+    expect(classOf(dash)).toEqual(expect.arrayContaining(['ab-pill', 'size-[35px]', 'rounded-control']));
+    expect(classOf(dash)).not.toContain('ab-edge');
+    const on = renderToStaticMarkup(createElement(DashboardButton, { on: true }));
+    expect(on).toContain('aria-pressed="true"');
+    expect(new Set(classOf(/<button[^>]*>/.exec(on)![0]))).toEqual(new Set(classOf(buttons[tab]!)));
+    expect(sidebar().split('<nav')[0]).not.toContain('aria-label="Dashboard"');
   });
 
   it('puts one round computers button before search and +, dressed as they are, All by default', async () => {
@@ -225,17 +243,16 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps this Mac\'s button, the Dashboard, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
+  it('keeps this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     // a build without the account service lists this Mac alone: its icon, no All, no Add
     cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(4);
+    expect(strip.match(/<button/g)?.length).toBe(3);
     expect(button(strip)).toEqual([expect.stringMatching(/^Computer: /), 'local', null]);
     expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
-    expect(strip).toContain('aria-label="Dashboard"');
-    expect(strip.indexOf('aria-label="Dashboard"')).toBeLessThan(strip.indexOf('aria-label="Search"'));
+    expect(strip).not.toContain('aria-label="Dashboard"');
     expect(strip).toContain('aria-label="Search"');
     expect(strip).not.toContain('aria-label="Home"');
     const foot = html.split('</nav>').at(-1)!;

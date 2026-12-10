@@ -3,7 +3,7 @@ import { openFind } from '../../features/chat/ThreadSearch';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, LayoutDashboard, Plus, Search, Users } from '../ui/icons';
+import { ChevronDown, ChevronRight, Plus, Search, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type BotPresence, type MenuItem, type MenuItems } from '../ui';
 import { botMenuItems, groupMenuItems } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -437,25 +437,12 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
 }
 
 /**
- * The top strip's round buttons (Dashboard, search, +), Connect apps and the rail's account button are the app's secondary button (components/ui/Button.tsx): an
+ * The top strip's round buttons (search, +), Connect apps and the rail's account button are the app's secondary button (components/ui/Button.tsx): an
  * ink fill with a hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
  * while pressed or while what they open is open.
  */
 export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-
-/** The Dashboard in the top strip: a round button like its neighbours, darker while the page is open. */
-function DashboardButton() {
-  const t = useT();
-  const on = useStore((s) => s.mainPage === 'dashboard');
-  return (
-    <Tooltip label={t('dashboard.title')}>
-      <button type="button" aria-label={t('dashboard.title')} aria-pressed={on} onClick={() => ui.openPage('dashboard')} className={cn(STRIP_BUTTON, RAISED, on && cn(RAISED_ON, 'text-fg'))}>
-        <Icon icon={LayoutDashboard} size={16} />
-      </button>
-    </Tooltip>
-  );
-}
 
 /**
  * + : a new bot on the computer the filter picks (put on screen first, as picking it did); with every computer shown
@@ -620,14 +607,13 @@ export function Sidebar() {
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right four round buttons, 11px
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
             apart: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
-            computer in its menu), the Dashboard (the cards the bots keep, features/dashboard), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
+            computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
             has no field) and +, which makes a bot (a group starts from a bot's menu). Connect apps is at the foot. The
             room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <ComputerFilter />
-          <DashboardButton />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button
               type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}

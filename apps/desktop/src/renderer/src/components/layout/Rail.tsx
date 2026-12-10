@@ -1,8 +1,8 @@
 import { useT } from '../../lib/i18n';
-import { Mail, MessageCircle, Plus, Search, SupportBubble, User } from '../ui/icons';
+import { LayoutDashboard, Mail, MessageCircle, Plus, Search, SupportBubble, User } from '../ui/icons';
 import { FlatLogo, Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { MAC_WINDOW, shortcut } from '../../lib/platform';
-import { RAIL_WIDTH, ui, useStore } from '../../lib/store';
+import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
@@ -23,7 +23,7 @@ const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 round
 
 /**
  * One of the rail's tabs (railTabs.ts): its icon in a circle, its name in the tooltip beside it; the one picked is
- * filled. A click shows its view in the sidebar.
+ * filled, unless the Dashboard is open in its place. A click shows its view in the sidebar, and leaves the Dashboard.
  */
 function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
   const t = useT();
@@ -35,7 +35,7 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
         role="tab"
         aria-label={label}
         aria-selected={on}
-        onClick={() => pickRailTab(tab.id)}
+        onClick={() => { pickRailTab(tab.id); if (getState().mainPage === 'dashboard') setState({ mainPage: null }); }}
         onContextMenu={contextMenu([
           { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
           { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
@@ -43,6 +43,19 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
         className={cn(RAIL_BUTTON, on && RAIL_ON)}
       >
         <Icon icon={tab.icon} size={17} />
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The Dashboard (features/dashboard), under the tabs: a circle like theirs, filled while the page is open. */
+export function DashboardButton({ on }: { on: boolean }) {
+  const t = useT();
+  const label = t('dashboard.title');
+  return (
+    <Tooltip label={label} side="right" always>
+      <button type="button" aria-label={label} aria-pressed={on} onClick={() => ui.openPage('dashboard')} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
+        <Icon icon={LayoutDashboard} size={17} />
       </button>
     </Tooltip>
   );
@@ -144,17 +157,21 @@ function AccountButton() {
 /**
  * The window's left edge, a quiet column of circles beside the sidebar: AppuBot's icon at the top, drawn flat (under
  * macOS's traffic lights, which share the column's top), then the tabs (railTabs.ts: Bots, for now), the one picked
- * filled; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
+ * filled, and the Dashboard below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
  * window.
  */
 export function Rail() {
   const picked = useRailTab((s) => s.tab);
+  const dashboard = useStore((s) => s.mainPage === 'dashboard');
   return (
     <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
       <FlatLogo size={28} className="pointer-events-none select-none" />
       <div role="tablist" aria-orientation="vertical" className="mt-[18px] flex flex-col items-center gap-2">
-        {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked} />)}
+        {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !dashboard} />)}
+      </div>
+      <div className="mt-2 flex flex-col items-center">
+        <DashboardButton on={dashboard} />
       </div>
       <div className="min-h-2 flex-1" />
       <div className="flex flex-col items-center gap-2">
