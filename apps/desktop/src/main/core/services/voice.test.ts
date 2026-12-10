@@ -71,7 +71,7 @@ async function boot(o: { models?: VoiceModelId[]; deps?: Partial<CoreDeps> } = {
 }
 
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'appubot-voice-')); events.length = 0; });
-afterEach(async () => { await core?.stop(); rmSync(root, { recursive: true, force: true }); });
+afterEach(async () => { await core?.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 describe('VoiceService', () => {
   it('says why it is unavailable without a runtime, and that models are missing', async () => {
@@ -128,7 +128,7 @@ describe('VoiceService', () => {
     for (let i = 0; i < 50 && !voiceAsked().length; i++) await new Promise((r) => setTimeout(r, 10));
     expect(voiceAsked().length).toBeGreaterThan(0);
     await core.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     root = mkdtempSync(join(tmpdir(), 'appubot-voice-'));
     asked.length = 0;
     await boot({ deps: { voiceRuntime: { addonPath: __filename, speakOnly: 'Reads aloud only.' }, fetch: offline, cloud: { ...HOSTED } } });

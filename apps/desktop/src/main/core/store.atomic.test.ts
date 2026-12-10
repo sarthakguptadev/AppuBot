@@ -28,7 +28,7 @@ const { JsonFile, Store, ThreadStore, isStoreSidecar, readJson, sweepStaleTmp, w
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-store-atomic-')); io.calls = []; io.failRename = false; });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const file = (name: string) => join(dir, name);
 const read = (name: string) => readFileSync(file(name), 'utf8');

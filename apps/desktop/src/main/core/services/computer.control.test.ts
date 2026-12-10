@@ -58,7 +58,7 @@ describe('Take control on a Mac', () => {
     // on screen unless a case turns background mode on
     core.services.settings.update({ computer: { ...core.services.settings.get().computer, background: false } });
   });
-  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
   it('says who has control in the status, refuses a second person, and lets the holder renew and give it back', () => {
     const c = core.services.computer;
@@ -134,7 +134,7 @@ describe('the bots’ own screen (your AppuBot computer)', () => {
     await core.start();
     core.services.computer.settleMs = 0;
   });
-  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
   it('always works on screen with real input, whatever the background setting says', async () => {
     const c = core.services.computer;

@@ -14,7 +14,7 @@ import { BUILTIN_PROVIDERS, builtinAccountLogin, builtinInstallHint, cmdShimTarg
 import { agentBuild, cmdShim, installNativeAgent, installRoute, linkFor, packageUrl, programIn, tarCommand, muslInMaps, muslLinux } from './nativeInstall';
 
 const roots: string[] = [];
-afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
+afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 const PLATFORMS = ['win32', 'darwin', 'linux'] as const;
 

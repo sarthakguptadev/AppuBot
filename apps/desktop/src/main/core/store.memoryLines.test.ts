@@ -7,7 +7,7 @@ import { Store } from './store';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-store-memory-')); mkdirSync(join(dir, 'threads'), { recursive: true }); });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const now = Date.now();
 const thread = ThreadSchema.parse({ id: 'thr_a', botId: 'bot_a', title: 'Chat', providerId: 'claude-code', cwd: '/tmp/a', createdAt: now, updatedAt: now, lastMessagePreview: 'Booked for 8 pm.' });

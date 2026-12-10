@@ -105,7 +105,7 @@ describe('in a chat', () => {
     bot = core.services.bots.list()[0]!;
     threadId = core.services.threads.chatFor(bot.id).id;
   });
-  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
   /** a turn in which the agent asks with its own form, then says what it was told */
   const asking = (schema: unknown): { answers: ElicitationAnswer[] } => {

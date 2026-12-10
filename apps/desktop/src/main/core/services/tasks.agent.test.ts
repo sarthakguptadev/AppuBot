@@ -25,7 +25,7 @@ const dirs: string[] = [];
 const cores: Core[] = [];
 afterAll(async () => {
   for (const c of cores) await c.stop();
-  for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 async function boot(sideThreads: boolean): Promise<{ core: Core; runtime: FakeRuntime }> {

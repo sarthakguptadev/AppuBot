@@ -22,7 +22,7 @@ const relays: FakeRelay[] = [];
 afterAll(async () => {
   for (const c of cores) await c.stop().catch(() => undefined);
   for (const r of relays) await r.close();
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function make(kind: Kind, extra: Partial<CoreDeps> = {}): Core {

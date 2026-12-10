@@ -20,7 +20,7 @@ const cores: Core[] = [];
 const roots: string[] = [];
 afterEach(async () => {
   for (const c of cores.splice(0)) await c.stop();
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 interface Made { core: Core; home: string; asked: { url: string; auth: string }[] }

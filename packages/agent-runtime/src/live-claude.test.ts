@@ -42,7 +42,7 @@ describe.skipIf(!LIVE)('live claude-code provider', () => {
       throw err;
     } finally {
       await runtime.shutdown();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 180_000);
 
@@ -83,7 +83,7 @@ describe.skipIf(!LIVE)('live claude-code provider', () => {
       throw err;
     } finally {
       await runtime.shutdown();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 240_000);
 });

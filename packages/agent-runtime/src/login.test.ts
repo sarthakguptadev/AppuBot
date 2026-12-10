@@ -160,7 +160,7 @@ describe('a Grok login its agent refused', () => {
       writeFileSync(join(dir, 'auth.json'), login('fresh'));
       expect(await state(env)).toBe('logged_in');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 
@@ -171,7 +171,7 @@ describe('a Grok login its agent refused', () => {
       expect(await state({ GROK_HOME: dir, XAI_API_KEY: 'xai-dead' })).toBe('logged_out');
       expect(await checkLogin('grok', undefined, { GROK_HOME: dir, XAI_API_KEY: 'xai-new' })).toEqual({ state: 'logged_in', plan: 'API key' });
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 
@@ -189,8 +189,8 @@ describe('a Grok login its agent refused', () => {
       noteLoginWorked('grok', env);
       expect(await state(env)).toBe('logged_in');
     } finally {
-      rmSync(dir, { recursive: true, force: true });
-      rmSync(other, { recursive: true, force: true });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      rmSync(other, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   });
 });

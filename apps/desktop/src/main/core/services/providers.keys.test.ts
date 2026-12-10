@@ -30,7 +30,7 @@ async function start(setup?: (rt: FakeRuntime) => void): Promise<{ core: Core; r
 beforeAll(() => { root = mkdtempSync(join(tmpdir(), 'appubot-keys-')); });
 afterAll(async () => {
   for (const c of cores) await c.stop().catch(() => undefined);
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('agent keys', () => {

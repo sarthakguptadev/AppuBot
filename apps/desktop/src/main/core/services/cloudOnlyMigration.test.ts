@@ -80,7 +80,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await mac.stop();
   fake.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('a Mac that chose "Only in the cloud" before', () => {

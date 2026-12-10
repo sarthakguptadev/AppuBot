@@ -71,7 +71,7 @@ describe('Settings › Global on a computer', () => {
     });
     await core.start();
   });
-  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+  afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
   const get = (id: string) => s().bots.get(id)!;
 
   it('migrates bots from before it without changing a value', () => {

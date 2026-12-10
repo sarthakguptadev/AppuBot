@@ -77,7 +77,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await mac.stop();
   await cloud.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const ada = () => mac.services.bots.list().find((b) => b.name === 'Ada')!;

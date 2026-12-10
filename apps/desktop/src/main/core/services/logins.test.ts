@@ -43,7 +43,7 @@ beforeAll(async () => {
   runtime.reply = () => 'ok';
   core.services.system.setCloudState({ state: 'ok', logins: 'own' });
 });
-afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true }); });
+afterAll(async () => { await core.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 describe('each person uses their own logins', () => {
   it('a bot belongs to the person whose device made it and runs its agent in their own home, keys, Vault and apps', async () => {

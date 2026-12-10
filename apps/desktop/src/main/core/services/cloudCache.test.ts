@@ -39,7 +39,7 @@ describe('CloudCache on its own', () => {
     const ctx = { paths: { dataDir: dir }, deps: { secretBox }, log: silentLogger } as unknown as CoreCtx;
     cache = new CloudCache(ctx, () => owner);
   });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('keeps a copy sealed, user-only, and reads it back', () => {
     cache.set(undefined, '{"bots":[{"name":"Ada"}]}');
@@ -103,7 +103,7 @@ describe('copies follow the account', () => {
     await mac.stop();
     await cloud.stop();
     fake.close();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   const cacheDir = () => join(root, 'mac', 'data', 'cloud-cache');

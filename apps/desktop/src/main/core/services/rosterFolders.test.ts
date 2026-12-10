@@ -15,7 +15,7 @@ const make = (): Core => createCore({
   version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
 });
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('the sidebar\'s folders', () => {
   it('file bots and groups by name, keep the folders in order even while empty, and read them back after a restart', async () => {

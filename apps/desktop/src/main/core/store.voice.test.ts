@@ -6,7 +6,7 @@ import { Store } from './store';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-store-voice-')); });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const load = (voice: unknown) => {
   writeFileSync(join(dir, 'settings.json'), JSON.stringify({ theme: 'dark', voice }));

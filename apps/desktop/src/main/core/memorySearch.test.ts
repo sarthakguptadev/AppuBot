@@ -35,7 +35,7 @@ const MEMORY = ['# Memory - Kira', '', 'Durable facts.', '', '- [2026-02-09] Acc
 describe('the memory search index', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-memidx-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('follows MEMORY.md: embeds new facts once, re-embeds only edited lines, drops removed ones', async () => {
     const e = new WordsEmbedder();
@@ -104,7 +104,7 @@ describe('the memory search worker', () => {
     expect((e as unknown as { worker: unknown }).worker).toBeNull();
     expect(await e.embed([], 'query')).toEqual([]);
     e.close();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('pins the model it downloads', () => {
@@ -151,7 +151,7 @@ describe('a bot searching its memory', () => {
   afterAll(async () => {
     owner?.close();
     await core?.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   async function firstPrompt(text: string): Promise<{ threadId: string; prompt: string }> {

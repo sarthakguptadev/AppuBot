@@ -50,7 +50,7 @@ beforeAll(async () => {
 afterAll(async () => {
   Object.assign(runner(channelId), { tg: null, tgId: null });
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('telegram profile sync', () => {
@@ -161,7 +161,7 @@ describe('telegram messages', () => {
       kinds.push(String(sent.pop()![0]));
     }
     expect(kinds).toEqual(['audio', 'photo', 'voice', 'video', 'document']);
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('brings an mp3 from Telegram into the bot\'s inbox', async () => {

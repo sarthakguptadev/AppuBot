@@ -10,7 +10,7 @@ import { StorageService } from './storage';
 
 const DAY = 24 * 60 * 60 * 1000;
 const dirs: string[] = [];
-afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 function setup(saved: Record<string, unknown> = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'appubot-storage-'));
