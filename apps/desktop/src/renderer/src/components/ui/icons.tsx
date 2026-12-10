@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { Album02Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { Album02Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -174,14 +174,8 @@ export const Headset = createIcon(CustomerSupportIcon, 'Headset');
 export const SupportBubble = createIcon([
   ['path', { d: 'M12 20H18.5A1.5 1.5 0 0 0 20 18.5V12A8 8 0 1 0 12 20Z', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '0' }],
 ] as unknown as IconSvgElement, 'SupportBubble');
-/**
- * The rail's Bots tab: a robot's head in outline at the set's line, a rounded square with an antenna on a short bar,
- * an ear each side and two upright eyes.
- */
-export const BotTab = createIcon([
-  ['path', { d: 'M9 7.5H15A3.5 3.5 0 0 1 18.5 11V15A3.5 3.5 0 0 1 15 18.5H9A3.5 3.5 0 0 1 5.5 15V11A3.5 3.5 0 0 1 9 7.5Z', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '0' }],
-  ['path', { d: 'M12 7.5V4.5M10.25 4.5H13.75M3.5 12V14M20.5 12V14M10 12V14M14 12V14', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '1' }],
-] as unknown as IconSvgElement, 'BotTab');
+/** The rail's Bots tab, your chats with the bots: two chat bubbles, one behind the other. */
+export const BotTab = createIcon(MessagesSquareIcon, 'BotTab');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
 export const Wrench = createIcon(Wrench01Icon, 'Wrench');
 export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
