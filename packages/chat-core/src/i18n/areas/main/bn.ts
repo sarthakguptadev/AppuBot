@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'আপনার নিজের প্রোভাইডার: প্ল্যানের সীমা নেই',
   'main.limits.openCodeExpired': 'OpenCode Go সাইন ইনের মেয়াদ শেষ',
   'main.limits.answered': '{name} {status} উত্তর দিয়েছে',
+  'main.limits.alert.used': '{agent} তার {window} সীমার {percent}% ব্যবহার করেছে',
+  'main.limits.alert.back': '{agent}-এর {window} সীমা আবার চালু হয়েছে',
   'main.limits.notSignedIn': 'এখানে {name}-এ সাইন ইন করা নেই',
   'main.limits.cursorRefused': 'Cursor সাইন ইন প্রত্যাখ্যান করেছে: আবার লগ ইন করুন',
   'main.limits.noKimiPlan': 'এই সাইন ইনের জন্য Kimi Code প্ল্যান নেই',

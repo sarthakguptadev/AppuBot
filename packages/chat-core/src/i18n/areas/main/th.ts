@@ -439,6 +439,8 @@ export default {
   'main.limits.ownProviders': 'ผู้ให้บริการของคุณเอง: ไม่มีขีดจำกัดของแพ็กเกจ',
   'main.limits.openCodeExpired': 'การลงชื่อเข้าใช้ OpenCode Go หมดอายุแล้ว',
   'main.limits.answered': '{name} ตอบกลับ {status}',
+  'main.limits.alert.used': '{agent} ใช้ไป {percent}% ของขีดจำกัด {window} แล้ว',
+  'main.limits.alert.back': 'ขีดจำกัด {window} ของ {agent} กลับมาแล้ว',
   'main.limits.notSignedIn': 'ยังไม่ได้ลงชื่อเข้าใช้ {name} ที่นี่',
   'main.limits.cursorRefused': 'Cursor ปฏิเสธการลงชื่อเข้าใช้: เข้าสู่ระบบอีกครั้ง',
   'main.limits.noKimiPlan': 'ไม่มีแพ็กเกจ Kimi Code สำหรับการลงชื่อเข้าใช้นี้',

@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'Kendi sağlayıcılarınız: plan sınırı yok',
   'main.limits.openCodeExpired': 'OpenCode Go oturumunun süresi doldu',
   'main.limits.answered': '{name} {status} yanıtını verdi',
+  'main.limits.alert.used': '{agent}, {window} sınırının %{percent} kadarını kullandı',
+  'main.limits.alert.back': '{agent} için {window} sınırı yeniden kullanılabilir',
   'main.limits.notSignedIn': 'Burada {name} oturumu açık değil',
   'main.limits.cursorRefused': 'Cursor oturum açmayı reddetti: yeniden oturum açın',
   'main.limits.noKimiPlan': 'Bu giriş için Kimi Code planı yok',

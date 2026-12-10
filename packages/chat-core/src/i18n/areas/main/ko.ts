@@ -439,6 +439,8 @@ export default {
   'main.limits.ownProviders': '내 공급자: 요금제 한도 없음',
   'main.limits.openCodeExpired': 'OpenCode Go 로그인이 만료되었습니다',
   'main.limits.answered': '{name}이(가) {status}(으)로 응답했습니다',
+  'main.limits.alert.used': '{agent}이(가) {window} 한도의 {percent}%를 사용했습니다',
+  'main.limits.alert.back': '{agent}의 {window} 한도가 다시 채워졌습니다',
   'main.limits.notSignedIn': '여기서 {name}에 로그인되어 있지 않습니다',
   'main.limits.cursorRefused': 'Cursor가 로그인을 거부했습니다. 다시 로그인하세요',
   'main.limits.noKimiPlan': '이 로그인에는 Kimi Code 요금제가 없습니다',

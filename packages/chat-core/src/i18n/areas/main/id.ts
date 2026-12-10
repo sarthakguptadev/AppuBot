@@ -439,6 +439,8 @@ export default {
   'main.limits.ownProviders': 'Penyedia Anda sendiri: tanpa batas paket',
   'main.limits.openCodeExpired': 'Login OpenCode Go kedaluwarsa',
   'main.limits.answered': '{name} menjawab {status}',
+  'main.limits.alert.used': '{agent} telah memakai {percent}% dari batas {window}',
+  'main.limits.alert.back': 'Batas {window} {agent} sudah kembali',
   'main.limits.notSignedIn': 'Belum masuk ke {name} di sini',
   'main.limits.cursorRefused': 'Cursor menolak login-nya: masuk lagi',
   'main.limits.noKimiPlan': 'Tidak ada paket Kimi Code untuk login ini',

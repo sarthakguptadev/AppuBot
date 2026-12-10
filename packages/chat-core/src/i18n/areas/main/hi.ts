@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'आपके अपने प्रोवाइडर: कोई प्लान सीमा नहीं',
   'main.limits.openCodeExpired': 'OpenCode Go साइन इन की समय-सीमा खत्म हो गई',
   'main.limits.answered': '{name} ने {status} जवाब दिया',
+  'main.limits.alert.used': '{agent} ने अपनी {window} सीमा का {percent}% इस्तेमाल कर लिया है',
+  'main.limits.alert.back': '{agent} की {window} सीमा फिर से उपलब्ध है',
   'main.limits.notSignedIn': 'यहाँ {name} में साइन इन नहीं है',
   'main.limits.cursorRefused': 'Cursor ने साइन इन अस्वीकार किया: इसमें दोबारा लॉग इन करें',
   'main.limits.noKimiPlan': 'इस साइन इन के लिए कोई Kimi Code प्लान नहीं',

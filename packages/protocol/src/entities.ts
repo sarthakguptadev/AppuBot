@@ -1422,8 +1422,12 @@ export const SettingsSchema = z.object({
   computer: z.object({ enabled: z.boolean().default(true), liveView: z.boolean().default(true), agentCursor: z.boolean().default(true), background: z.boolean().default(true), frameQuality: z.number().min(0.2).max(1).default(0.6), maxFrameWidth: z.number().default(1280), requireApprovalForFirstAction: z.boolean().default(true), liveQuality: LiveQuality.default('auto') }).default({ enabled: true, liveView: true, agentCursor: true, background: true, frameQuality: 0.6, maxFrameWidth: 1280, requireApprovalForFirstAction: true, liveQuality: 'auto' }),
   /** unused for now, like Bot.autoApprove: every permission the agent asks for waits for the user */
   approvals: z.object({ policy: z.enum(['ask', 'safe_auto', 'auto']).default('safe_auto'), fallback: z.enum(['deny', 'allow']).default('deny'), timeoutSec: z.number().default(600) }).default({ policy: 'safe_auto', fallback: 'deny', timeoutSec: 600 }),
-  /** `digest`: one notification each morning with what the bots did and what waits on you (absent: off) */
-  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional() }).default({ desktop: true, mobile: true }),
+  /**
+   * `digest`: one notification each morning with what the bots did and what waits on you (absent: off). `limits`: one
+   * when an agent's plan limit passes 80% and 95% used (absent: on). `limitBack`: one when a used-up limit resets
+   * (absent: off).
+   */
+  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional(), limits: z.boolean().optional(), limitBack: z.boolean().optional() }).default({ desktop: true, mobile: true }),
   /** start AppuBot (hidden, in the menu bar or tray) when the user logs in; turned on at the first launch */
   launchAtLogin: z.boolean().default(true),
   /**

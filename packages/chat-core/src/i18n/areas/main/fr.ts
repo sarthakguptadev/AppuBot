@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'Vos propres fournisseurs : pas de limites de forfait',
   'main.limits.openCodeExpired': 'La connexion OpenCode Go a expiré',
   'main.limits.answered': '{name} a répondu {status}',
+  'main.limits.alert.used': '{agent} a utilisé {percent} % de sa limite {window}',
+  'main.limits.alert.back': 'La limite {window} de {agent} est de retour',
   'main.limits.notSignedIn': 'Pas connecté à {name} ici',
   'main.limits.cursorRefused': 'Cursor a refusé sa connexion : reconnectez-vous',
   'main.limits.noKimiPlan': 'Pas de forfait Kimi Code pour cette connexion',

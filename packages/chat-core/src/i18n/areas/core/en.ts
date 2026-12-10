@@ -285,6 +285,10 @@ export const en = {
   'composer.dictateStop': 'Stop dictating',
   'general.digest': 'Daily digest',
   'general.digest.desc': 'Every morning at 9',
+  'general.limitAlerts': 'Plan limit alerts',
+  'general.limitAlerts.desc': 'At 80% and 95% used',
+  'general.limitBack': 'Limit back',
+  'general.limitBack.desc': 'When a used-up limit resets',
   'settings.page.api': 'API',
   'settings.page.api.desc': 'Reach your bots from scripts and MCP clients.',
   // right-click menus (components/ui/ContextMenu.tsx)

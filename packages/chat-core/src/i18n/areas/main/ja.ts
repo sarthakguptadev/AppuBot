@@ -439,6 +439,8 @@ export default {
   'main.limits.ownProviders': 'ご自身のプロバイダー: プランの上限なし',
   'main.limits.openCodeExpired': 'OpenCode Go のサインインが期限切れです',
   'main.limits.answered': '{name} が {status} を返しました',
+  'main.limits.alert.used': '{agent}は{window}の上限の{percent}%を使用しました',
+  'main.limits.alert.back': '{agent}の{window}の上限が回復しました',
   'main.limits.notSignedIn': 'ここでは {name} にサインインしていません',
   'main.limits.cursorRefused': 'Cursor がサインインを拒否しました: もう一度ログインしてください',
   'main.limits.noKimiPlan': 'このサインインには Kimi Code のプランがありません',

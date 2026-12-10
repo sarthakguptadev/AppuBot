@@ -186,6 +186,20 @@ function NotificationsGroup({ settings, remote }: { settings: Settings; remote: 
           onChange={(digest) => void updateSettings({ notifications: { ...settings.notifications, digest } })}
         />
       </SettingRow>}
+      <SettingRow title={t('general.limitAlerts')} description={t('general.limitAlerts.desc')}>
+        <Switch
+          label={t('general.limitAlerts')}
+          checked={settings.notifications.limits !== false}
+          onChange={(limits) => void updateSettings({ notifications: { ...settings.notifications, limits } })}
+        />
+      </SettingRow>
+      <SettingRow title={t('general.limitBack')} description={t('general.limitBack.desc')}>
+        <Switch
+          label={t('general.limitBack')}
+          checked={!!settings.notifications.limitBack}
+          onChange={(limitBack) => void updateSettings({ notifications: { ...settings.notifications, limitBack } })}
+        />
+      </SettingRow>
     </SettingsGroup>
   );
 }

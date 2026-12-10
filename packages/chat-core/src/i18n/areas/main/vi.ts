@@ -439,6 +439,8 @@ export default {
   'main.limits.ownProviders': 'Nhà cung cấp của riêng bạn: không giới hạn gói',
   'main.limits.openCodeExpired': 'Đăng nhập OpenCode Go đã hết hạn',
   'main.limits.answered': '{name} trả lời {status}',
+  'main.limits.alert.used': '{agent} đã dùng {percent}% giới hạn {window}',
+  'main.limits.alert.back': 'Giới hạn {window} của {agent} đã có lại',
   'main.limits.notSignedIn': 'Chưa đăng nhập {name} ở đây',
   'main.limits.cursorRefused': 'Cursor từ chối đăng nhập: hãy đăng nhập lại',
   'main.limits.noKimiPlan': 'Không có gói Kimi Code cho lần đăng nhập này',

@@ -670,6 +670,48 @@ export function runsOutText(w: LimitWindow, now = Date.now()): string {
 
 export type LimitTone = 'ok' | 'low' | 'out' | 'extra';
 
+/** the windows that speak for the agent as a whole: those counting all its models, else every one it has */
+export function agentWindows(l: Pick<ProviderLimits, 'windows'>): LimitWindow[] {
+  const general = l.windows.filter((w) => w.scope.kind === 'all' || w.scope.kind === 'rest');
+  return general.length ? general : l.windows;
+}
+
+/** an alert when a window passes this much used, and again at the second */
+export const LIMIT_ALERT_USED = [80, 95] as const;
+
+export interface LimitAlert {
+  kind: 'used' | 'back';
+  window: LimitWindow;
+  /** for `used`: the threshold passed (80, 95) */
+  percent?: number;
+  /** what to remember as sent, so it isn't sent again before the window resets (a 95 covers the 80 too) */
+  keys: string[];
+}
+
+const alertKey = (l: Pick<ProviderLimits, 'providerId'>, w: Pick<LimitWindow, 'id' | 'resetsAt'>, what: string): string => `${l.providerId}|${w.id}|${w.resetsAt ?? ''}|${what}`;
+
+/**
+ * What to tell the person about an agent's new numbers (`next`, over `prev`): a window of the agent as a whole
+ * (`agentWindows`) that passed 80% or 95% used, once each per window until it resets (`sent` holds what went out), and
+ * a used-up window that has come back. Numbers kept from a failed read (`error`) or none at all say nothing.
+ */
+export function limitAlerts(prev: ProviderLimits | undefined, next: ProviderLimits, sent: ReadonlySet<string>, now = Date.now()): LimitAlert[] {
+  if (next.status !== 'ok' && next.status !== 'live') return [];
+  const out: LimitAlert[] = [];
+  for (const w of agentWindows(next)) {
+    const used = windowOut(w, now) ? 100 : 100 - windowLeft(w, now);
+    const passed = LIMIT_ALERT_USED.filter((p) => used >= p);
+    const top = passed[passed.length - 1];
+    if (top !== undefined && !sent.has(alertKey(next, w, String(top)))) out.push({ kind: 'used', window: w, percent: top, keys: passed.map((p) => alertKey(next, w, String(p))) });
+    const was = prev?.windows.find((x) => x.id === w.id);
+    if (was && (was.usedPercent >= 100 || was.status === 'rejected') && !windowOut(w, now) && (w.resetsAt !== was.resetsAt || w.usedPercent < 100)) {
+      const key = alertKey(next, was, 'back');
+      if (!sent.has(key)) out.push({ kind: 'back', window: w, keys: [key] });
+    }
+  }
+  return out;
+}
+
 export interface ModelLimits {
   /** the windows that count this model, as given */
   windows: LimitWindow[];

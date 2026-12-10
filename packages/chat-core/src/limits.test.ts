@@ -4,7 +4,7 @@ import { modelRowLimits } from './limits';
 import {
   shortPlanName, agentLimits, applyClaudeRateLimit, applyCodexRateLimits, backInText, classifyWindowMinutes, codexModelLabel, extraUsageText, formatResetDuration, limitsForModel,
   limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromOpenCodeGo, limitsSourcesText, modelFamily, modelLimitText, parseResetTimestamp, planLine,
-  resetText, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
+  agentWindows, limitAlerts, resetText, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
 } from './limits';
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0); // 6 Nov 2026 12:00 UTC
@@ -395,5 +395,53 @@ describe('pace', () => {
     expect(runsOutAt(week(0, 2 * 24 * H), NOW)).toBeUndefined();
     expect(runsOutAt(week(100, 2 * 24 * H), NOW)).toBeUndefined();
     expect(runsOutAt(week(60, 2 * 24 * H, { status: 'rejected' }), NOW)).toBeUndefined();
+  });
+});
+
+describe('limit alerts', () => {
+  const lim = (windows: LimitWindow[], extra: Partial<ProviderLimits> = {}): ProviderLimits => ({ providerId: 'codex', status: 'ok', windows, updatedAt: NOW, source: 'codex', ...extra });
+  const win = (id: string, usedPercent: number, extra: Partial<LimitWindow> = {}): LimitWindow => ({ id, label: id, minutes: 300, usedPercent, resetsAt: NOW + H, scope: { kind: 'all' }, ...extra });
+  const sent = (alerts: ReturnType<typeof limitAlerts>) => new Set(alerts.flatMap((a) => a.keys));
+
+  it('tells once when a window passes 80% used, then once at 95%', () => {
+    expect(limitAlerts(undefined, lim([win('5h', 79)]), new Set(), NOW)).toEqual([]);
+    const at80 = limitAlerts(undefined, lim([win('5h', 82)]), new Set(), NOW);
+    expect(at80.map((a) => [a.kind, a.percent])).toEqual([['used', 80]]);
+    expect(limitAlerts(undefined, lim([win('5h', 90)]), sent(at80), NOW)).toEqual([]);
+    const at95 = limitAlerts(undefined, lim([win('5h', 96)]), sent(at80), NOW);
+    expect(at95.map((a) => [a.kind, a.percent])).toEqual([['used', 95]]);
+    expect(limitAlerts(undefined, lim([win('5h', 100)]), new Set([...sent(at80), ...sent(at95)]), NOW)).toEqual([]);
+  });
+
+  it('a jump past both sends the 95 alone and remembers both', () => {
+    const a = limitAlerts(undefined, lim([win('5h', 97)]), new Set(), NOW);
+    expect(a.map((x) => x.percent)).toEqual([95]);
+    expect(limitAlerts(undefined, lim([win('5h', 97)]), sent(a), NOW)).toEqual([]);
+  });
+
+  it('tells again in the next window, once it has reset', () => {
+    const first = limitAlerts(undefined, lim([win('5h', 85)]), new Set(), NOW);
+    expect(limitAlerts(undefined, lim([win('5h', 85, { resetsAt: NOW + 6 * H })]), sent(first), NOW).map((a) => a.percent)).toEqual([80]);
+  });
+
+  it('leaves a single model’s own cap out when a window counts all the models', () => {
+    const spark = win('spark', 99, { scope: { kind: 'models', slugs: ['spark'] } });
+    expect(limitAlerts(undefined, lim([win('5h', 10), spark]), new Set(), NOW)).toEqual([]);
+    expect(agentWindows(lim([spark])).map((w) => w.id)).toEqual(['spark']);
+  });
+
+  it('says nothing for numbers kept from a failed read', () => {
+    expect(limitAlerts(undefined, lim([win('5h', 99)], { status: 'error' }), new Set(), NOW)).toEqual([]);
+  });
+
+  it('tells when a used-up window is back, once', () => {
+    const prev = lim([win('5h', 100, { status: 'rejected' })]);
+    const next = lim([win('5h', 3, { resetsAt: NOW + 5 * H })]);
+    const back = limitAlerts(prev, next, new Set(), NOW).filter((a) => a.kind === 'back');
+    expect(back).toHaveLength(1);
+    expect(limitAlerts(prev, next, sent(back), NOW).filter((a) => a.kind === 'back')).toEqual([]);
+    // the same numbers again, their reset passed but not read anew: not back yet
+    const passed = lim([win('5h', 100, { resetsAt: NOW - 1, status: 'rejected' })]);
+    expect(limitAlerts(passed, passed, new Set(), NOW).filter((a) => a.kind === 'back')).toEqual([]);
   });
 });

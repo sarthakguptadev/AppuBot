@@ -448,6 +448,8 @@ export default {
   'main.limits.ownProviders': 'Ваші власні провайдери: без лімітів тарифу',
   'main.limits.openCodeExpired': 'Вхід в OpenCode Go закінчився',
   'main.limits.answered': '{name} відповів {status}',
+  'main.limits.alert.used': '{agent} використав {percent}% ліміту «{window}»',
+  'main.limits.alert.back': 'Ліміт «{window}» у {agent} знову доступний',
   'main.limits.notSignedIn': 'Тут не виконано вхід у {name}',
   'main.limits.cursorRefused': 'Cursor відхилив вхід: увійдіть знову',
   'main.limits.noKimiPlan': 'Для цього входу немає тарифу Kimi Code',

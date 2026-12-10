@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'I tuoi provider: nessun limite del piano',
   'main.limits.openCodeExpired': 'Accesso a OpenCode Go scaduto',
   'main.limits.answered': '{name} ha risposto {status}',
+  'main.limits.alert.used': '{agent} ha usato il {percent}% del limite {window}',
+  'main.limits.alert.back': 'Il limite {window} di {agent} è tornato',
   'main.limits.notSignedIn': 'Accesso a {name} non effettuato qui',
   'main.limits.cursorRefused': 'Cursor ha rifiutato il suo accesso: accedi di nuovo',
   'main.limits.noKimiPlan': 'Nessun piano Kimi Code per questo accesso',
