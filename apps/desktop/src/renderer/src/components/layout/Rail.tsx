@@ -157,7 +157,7 @@ function AccountButton() {
 }
 
 /**
- * The window's left edge, a quiet column of buttons on a strip darker than the sidebar beside it (index.css): AppuBot's icon at the top, drawn flat (under
+ * The window's left edge, a quiet column of buttons on a strip darker than the sidebar beside it (index.css): AppuBot's icon at the top, drawn flat as a square the buttons' size (under
  * macOS's traffic lights, which share the column's top), then the tabs (railTabs.ts: Bots, for now), the one picked
  * filled, and the Dashboard below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
@@ -168,7 +168,7 @@ export function Rail() {
   const dashboard = useStore((s) => s.mainPage === 'dashboard');
   return (
     <div className={cn('app-rail drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[42px]' : 'pt-3')} style={{ width: RAIL_WIDTH }}>
-      <div className="grid size-[36px] shrink-0 place-items-center"><FlatLogo size={24} className="pointer-events-none select-none" /></div>
+      <FlatLogo size={36} className="pointer-events-none select-none rounded-control" />
       <div role="tablist" aria-orientation="vertical" className="mt-1.5 flex flex-col items-center gap-1.5">
         {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !dashboard} />)}
       </div>
