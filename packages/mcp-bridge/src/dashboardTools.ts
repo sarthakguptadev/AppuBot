@@ -28,8 +28,8 @@ const DATA_HELP = [
 
 export const DASHBOARD_TOOLS = {
   dashboard_list_cards: {
-    description: 'The cards on the user\'s Dashboard (a page of the AppuBot app any bot can add cards to): each card\'s id, kind, title, size and place, data, and its refresh with whether the user allowed it. Look before changing a card someone else made.',
-    input: z.object({}),
+    description: 'The cards on the user\'s Dashboard (a page of the AppuBot app any bot can add cards to): each card\'s id, kind, title, size and place, who made it, data (cut short; give an id for one card with all its data), and its refresh and internet with whether the user allowed them. Look before adding a card (change the one that matches instead of adding a second) and before changing a card another bot made.',
+    input: z.object({ id: z.string().max(60).optional().describe('One card, with all its data') }),
   },
   dashboard_set_card: {
     description: `Add a card to the user's Dashboard, or change one (same id): a number, a chart, a note, a table, a list, progress bars, a picture, code, a Mermaid diagram, a row of numbers (kpis), a gauge, a calendar heatmap, a timeline, a kanban board, a video or sound (media), or an interactive card of your own (app: HTML, CSS and JavaScript). The user moves, resizes and removes cards themselves. For data that changes, give the card a refresh (not an interactive card, a picture or a media card): a URL (read with GET) or a shell command (run in your folder), every few minutes, whose answer replaces the card's data with no model call: JSON shaped like the card's data (or the part at pick), or plain text for a number, a gauge, a note, code or a Mermaid diagram. An interactive card reaches the internet only at the https origins you list in network (e.g. ["https://api.coingecko.com"]) and a linked picture or video only at its own; the user allows them once on the card (and again when the list changes), and until then the card has no network: tell the user to allow it. A refresh runs only after the user taps Allow on the card, and asks again when its URL or command changes; tell the user to allow it. Data by kind: ${DATA_HELP}.`,
@@ -40,6 +40,9 @@ export const DASHBOARD_TOOLS = {
       data: z.record(z.string(), z.unknown()).describe('The card\'s data, shaped by its kind (see above)'),
       width: z.number().int().min(2).max(DASHBOARD_COLUMNS).optional().describe(`Columns of ${DASHBOARD_COLUMNS} (number 3, chart 6, kanban 8 if left out)`),
       height: z.number().int().min(2).max(DASHBOARD_ROWS_MAX).optional().describe('Rows (number 2, chart 4 if left out)'),
+      column: z.number().int().min(1).max(DASHBOARD_COLUMNS).optional().describe(`Where the card goes: its first column, 1 to ${DASHBOARD_COLUMNS} (the cards there move down to make room); left out, a new card takes the first free spot and a card you change stays put`),
+      row: z.number().int().min(1).optional().describe('Where the card goes: its first row, from 1 at the top'),
+      before: z.string().max(60).optional().describe('Put the card where this other card is (by id); that card and the ones after it move along'),
       refresh: z.object({
         url: z.string().optional().describe('An http(s) URL that answers JSON or text'),
         command: z.string().optional().describe('A shell command that prints JSON or text; it gets a bare environment (PATH, HOME), not your keys'),
@@ -70,7 +73,7 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     }) as never);
     names.push(name);
   };
-  add('dashboard_list_cards', async () => text(((await call('agent.dashboard.list', {})) as { text: string }).text));
+  add('dashboard_list_cards', async (a) => text(((await call('agent.dashboard.list', a.id !== undefined ? { id: a.id } : {})) as { text: string }).text));
   add('dashboard_set_card', async (a) => {
     const refresh = a.refresh === null ? null : a.refresh
       ? { ...(a.refresh.url !== undefined ? { url: a.refresh.url } : {}), ...(a.refresh.command !== undefined ? { command: a.refresh.command } : {}), everyMinutes: a.refresh.every_minutes, ...(a.refresh.pick !== undefined ? { pick: a.refresh.pick } : {}) }
@@ -78,6 +81,7 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     const r = await call('agent.dashboard.set', {
       ...(a.id !== undefined ? { id: a.id } : {}), title: a.title, kind: a.kind, data: a.data,
       ...(a.width !== undefined ? { w: a.width } : {}), ...(a.height !== undefined ? { h: a.height } : {}),
+      ...(a.column !== undefined ? { x: a.column - 1 } : {}), ...(a.row !== undefined ? { y: a.row - 1 } : {}), ...(a.before !== undefined ? { before: a.before } : {}),
       ...(refresh !== undefined ? { refresh } : {}),
       ...(a.network !== undefined ? { network: a.network } : {}),
     }) as { text: string };

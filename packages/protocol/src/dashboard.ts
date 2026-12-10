@@ -317,6 +317,11 @@ export const DashboardSetParamsSchema = z.object({
   data: z.record(z.string(), z.unknown()),
   w: z.number().int().min(DASHBOARD_MIN_SIZE.w).max(DASHBOARD_COLUMNS).optional(),
   h: z.number().int().min(DASHBOARD_MIN_SIZE.h).max(DASHBOARD_ROWS_MAX).optional(),
+  /** where the card goes (column and row from 0), the others making room; left out, a new card takes the first free spot and a card keeps its place */
+  x: z.number().int().min(0).max(DASHBOARD_COLUMNS - 1).optional(),
+  y: z.number().int().min(0).max(1000).optional(),
+  /** put the card where this other card is, which moves along to make room */
+  before: z.string().max(60).optional(),
   /** null takes the source away; left out keeps the one the card has */
   refresh: z.object({
     url: z.string().max(2000).optional(),
@@ -346,7 +351,8 @@ export const DashboardMethods = {
   'dashboard.allowNetwork': { params: z.object({ id: Id, origins: z.array(z.string()).max(DASHBOARD_ORIGINS_MAX) }), result: DashboardSchema },
   /** the person's Don't allow: the card stays, with no network */
   'dashboard.denyNetwork': { params: z.object({ id: Id }), result: DashboardSchema },
-  'agent.dashboard.list': { params: z.object({}).default({}), result: z.object({ text: z.string() }) },
+  /** every card in short, or one (`id`) with all its data */
+  'agent.dashboard.list': { params: z.object({ id: z.string().max(60).optional() }).default({}), result: z.object({ text: z.string() }) },
   'agent.dashboard.set': { params: DashboardSetParamsSchema, result: z.object({ id: Id, text: z.string() }) },
   'agent.dashboard.remove': { params: z.object({ id: Id }), result: z.object({ text: z.string() }) },
 } as const;

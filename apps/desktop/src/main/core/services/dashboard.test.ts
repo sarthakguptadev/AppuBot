@@ -47,6 +47,50 @@ afterEach(() => {
 const svc = () => core.services.dashboard;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
+describe('what a bot can do with the board', () => {
+  it('puts a card where the bot says, by column and row or before another card, and the others make room', () => {
+    svc().agentSet(agent, { id: 'a', title: 'A', kind: 'number', data: { value: 1 } });
+    svc().agentSet(agent, { id: 'b', title: 'B', kind: 'number', data: { value: 2 } });
+    const set = svc().agentSet(agent, { id: 'top', title: 'Top', kind: 'number', data: { value: 3 }, x: 0, y: 0 });
+    expect(set.text).toContain('3×2 at column 1, row 1');
+    const at = (id: string) => { const c = svc().get().cards.find((x) => x.id === id)!; return [c.x, c.y]; };
+    expect(at('top')).toEqual([0, 0]);
+    expect(at('a')).toEqual([0, 2]);
+    // before another card: it takes that card's place, and that card moves along
+    svc().agentSet(agent, { id: 'b', title: 'B', kind: 'number', data: { value: 2 }, before: 'top' });
+    expect(at('b')).toEqual([0, 0]);
+    expect(at('top')[1]).toBeGreaterThan(0);
+    // a change without a place keeps the card where it is
+    svc().agentSet(agent, { id: 'b', title: 'B2', kind: 'number', data: { value: 5 } });
+    expect(at('b')).toEqual([0, 0]);
+    expect(() => svc().agentSet(agent, { title: 'X', kind: 'number', data: { value: 1 }, before: 'nope' })).toThrow(/No other card/);
+  });
+
+  it('lists who made each card, one card in full, and tells a bot when it changed or removed another bot\'s card', () => {
+    const mine = core.services.bots.create({ name: 'Ledger', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const theirs = core.services.bots.create({ name: 'Scout', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const me = { threadId: 'thr_1', botId: mine.id };
+    const them = { threadId: 'thr_2', botId: theirs.id };
+    const long = 'x'.repeat(2_000);
+    svc().agentSet(me, { id: 'notes', title: 'Notes', kind: 'note', data: { text: long } });
+    svc().agentSet(them, { id: 'leads', title: 'Leads', kind: 'number', data: { value: 7 } });
+
+    const all = svc().agentList(me).text;
+    expect(all).toMatch(/notes · note · "Notes" · .* · made by you/);
+    expect(all).toMatch(/leads · number · "Leads" · .* · made by Scout/);
+    expect(all).toContain('list this card by id');
+    expect(all).not.toContain(long);
+    expect(svc().agentList(me, 'notes').text).toContain(long);
+    expect(() => svc().agentList(me, 'nope')).toThrow(/No card/);
+
+    expect(svc().agentSet(me, { id: 'leads', title: 'Leads', kind: 'number', data: { value: 8 } }).text).toMatch(/was Scout's: tell the user you changed it/);
+    // the card stays Scout's
+    expect(svc().agentList(me).text).toMatch(/leads .* made by Scout/);
+    expect(svc().agentSet(me, { id: 'notes', title: 'Notes', kind: 'note', data: { text: 'hi' } }).text).not.toMatch(/tell the user/);
+    expect(svc().agentRemove(me, 'leads').text).toMatch(/was Scout's: tell the user you removed it/);
+  });
+});
+
 describe('the board', () => {
   it('places new cards in the first free spot, keeps them in dashboard.json, and reads them back after a restart', () => {
     svc().agentSet(agent, { id: 'a', title: 'Open issues', kind: 'number', data: { value: 12, spark: [8, 10, 12] } });

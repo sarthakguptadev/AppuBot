@@ -18,7 +18,7 @@ import { z } from 'zod';
 import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { getPathString } from '@appubot/agent-runtime';
 import {
-  DASHBOARD_AUDIO_SIZE, DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
+  DASHBOARD_AUDIO_SIZE, DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
   DASHBOARD_ORIGINS_MAX, clampBox, dashboardNetworkKey, dashboardSourceKey, freeSpot, newId, settleBoxes,
   type Dashboard, type DashboardCard, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
@@ -33,6 +33,8 @@ interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; 
 const FILE = 'dashboard.json';
 /** how often the schedule looks for a card due */
 const TICK_MS = 5_000;
+/** a card's data as one card's listing shows it, at most */
+const ONE_CARD_MAX = 20_000;
 /** how long a removed card can be put back */
 const RESTORE_MS = 60_000;
 const FETCH_TIMEOUT_MS = 15_000;
@@ -453,15 +455,38 @@ export class DashboardService {
   /* ---------- the bots' tools ---------- */
 
   /** `dashboard_list_cards`: each card in a line */
-  agentList(): MethodResult<'agent.dashboard.list'> {
+  agentList(a: AgentContext, id?: string): MethodResult<'agent.dashboard.list'> {
     const cards = this.cards();
-    if (!cards.length) return { text: 'The Dashboard has no cards.' };
-    const line = (c: StoredCard) => {
+    const line = (c: StoredCard, dataMax: number) => {
       const where = `${c.w}×${c.h} at column ${c.x + 1}, row ${c.y + 1}`;
       const refresh = c.source ? `; refresh: ${c.source.kind} ${c.source.target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
-      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where}${refresh}\n  data: ${JSON.stringify(c.data).slice(0, 600)}`;
+      const net = c.network?.length ? `; internet: ${c.network.join(', ')}, ${this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
+      const json = JSON.stringify(c.data);
+      const data = json.length > dataMax ? `${json.slice(0, dataMax)}… (cut: list this card by id for all of it)` : json;
+      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where} · ${this.maker(a, c)}${refresh}${net}\n  data: ${data}`;
     };
-    return { text: `${cards.length} card(s):\n${cards.map(line).join('\n')}` };
+    if (id) {
+      const c = cards.find((x) => x.id === id);
+      if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard`);
+      return { text: line(c, ONE_CARD_MAX) };
+    }
+    if (!cards.length) return { text: 'The Dashboard has no cards.' };
+    return { text: `${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, 600)).join('\n')}` };
+  }
+
+  /** who made a card, as a bot reads it */
+  private maker(a: AgentContext, c: StoredCard): string {
+    if (!c.botId) return 'made by the user';
+    if (c.botId === a.botId) return 'made by you';
+    const bot = this.ctx.s.bots.get(c.botId);
+    return bot ? `made by ${bot.name}` : 'made by a bot that\'s gone';
+  }
+
+  /** a word for the bot when it changed another bot's card */
+  private othersNote(a: AgentContext, c: StoredCard | undefined): string {
+    if (!c?.botId || c.botId === a.botId) return '';
+    const bot = this.ctx.s.bots.get(c.botId);
+    return bot ? ` This card was ${bot.name}'s: tell the user you changed it.` : '';
   }
 
   /** `dashboard_set_card`: a new card, or a change to one; its source, new or changed, waits for the person's Allow */
@@ -479,10 +504,13 @@ export class DashboardService {
     const size = { w: p.w ?? (old && old.kind === p.kind ? old.w : fresh.w), h: p.h ?? (old && old.kind === p.kind ? old.h : fresh.h) };
     const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
     const now = this.now();
+    const anchor = p.before !== undefined ? this.cards().find((c) => c.id === p.before && c.id !== id) : undefined;
+    if (p.before !== undefined && !anchor) throw new RpcError('not_found', `No other card "${p.before}" to put it before`);
+    const placed = anchor ? { x: anchor.x, y: anchor.y } : p.x !== undefined || p.y !== undefined ? { x: p.x ?? old?.x ?? 0, y: p.y ?? old?.y ?? 0 } : null;
     const board = this.save((f) => {
       const others = f.cards.filter((c) => c.id !== id);
-      const box = old ? clampBox({ id, x: old.x, y: old.y, ...size }) : clampBox({ id, x: 0, y: 0, ...size });
-      if (!old) Object.assign(box, freeSpot(others, box.w, box.h));
+      const box = clampBox({ id, x: placed?.x ?? old?.x ?? 0, y: placed?.y ?? old?.y ?? 0, ...size });
+      if (!old && !placed) Object.assign(box, freeSpot(others, box.w, box.h));
       const base = { id, title: p.title.trim(), x: box.x, y: box.y, w: box.w, h: box.h, botId: old?.botId ?? a.botId, updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
       const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
@@ -491,11 +519,12 @@ export class DashboardService {
       if (!source || changedSource) delete allowed[id];
       const allowedNetwork = { ...f.allowedNetwork };
       if (!network || changedNetwork) delete allowedNetwork[id];
-      return { cards: old && (old.w !== box.w || old.h !== box.h) ? settleBoxes(cards, id) : cards, allowed, allowedNetwork };
+      const moved = placed || (old && (old.w !== box.w || old.h !== box.h));
+      return { cards: moved ? settleBoxes(cards, id) : cards, allowed, allowedNetwork };
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
-    let text = `Card "${card.title}" (id ${id}) is on the Dashboard.`;
+    let text = `Card "${card.title}" (id ${id}) is on the Dashboard, ${card.w}×${card.h} at column ${card.x + 1}, row ${card.y + 1}.${this.othersNote(a, old)}`;
     if (card.source) {
       const what = `${card.source.kind === 'url' ? 'reading' : 'running'} ${card.source.target} every ${minutes(card.source.everyS)}`;
       text += card.source.allowed
@@ -512,10 +541,10 @@ export class DashboardService {
   }
 
   /** `dashboard_remove_card` */
-  agentRemove(id: string): MethodResult<'agent.dashboard.remove'> {
+  agentRemove(a: AgentContext, id: string): MethodResult<'agent.dashboard.remove'> {
     const c = this.card(id);
     this.remove(id);
-    return { text: `Removed "${c.title}" from the Dashboard.` };
+    return { text: `Removed "${c.title}" from the Dashboard.${this.othersNote(a, c).replace('changed', 'removed')}` };
   }
 
   private parseData(kind: DashboardCardKind, data: unknown): Record<string, unknown> {
