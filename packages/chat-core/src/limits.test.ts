@@ -425,7 +425,7 @@ describe('pace', () => {
 
 describe('limit history', () => {
   const limits = (used: Record<string, number>, o: Partial<ProviderLimits> = {}): ProviderLimits => ({
-    providerId: 'claude-code', status: 'ok',
+    providerId: 'claude-code', status: 'ok', updatedAt: NOW, source: 'claude',
     windows: Object.entries(used).map(([id, usedPercent]) => ({ id, label: id, minutes: 300, usedPercent, resetsAt: NOW + 2 * H, scope: { kind: 'all' as const } })),
     ...o,
   });
