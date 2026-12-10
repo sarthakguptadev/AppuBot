@@ -218,6 +218,39 @@ describe('the refresh gate', () => {
   });
 });
 
+describe('Undo of a remove', () => {
+  it('puts a removed card back where it was, with its Allows, for a minute', () => {
+    let now = 1_000_000;
+    svc().now = () => now;
+    svc().agentSet(agent, { id: 'a', title: 'A', kind: 'number', data: { value: 1 }, refresh: { url: 'https://api.example.com/a', everyMinutes: 10 } });
+    svc().agentSet(agent, { id: 'b', title: 'B', kind: 'app', data: { html: 'x' }, network: ['https://api.example.com'] });
+    svc().allow('a', 'https://api.example.com/a');
+    svc().allowNetwork('b', ['https://api.example.com']);
+    const before = svc().get().cards.find((c) => c.id === 'a')!;
+
+    svc().remove('a');
+    expect(svc().get().cards.map((c) => c.id)).toEqual(['b']);
+    const back = svc().restore('a').cards.find((c) => c.id === 'a')!;
+    expect({ x: back.x, y: back.y, w: back.w, h: back.h }).toEqual({ x: before.x, y: before.y, w: before.w, h: before.h });
+    expect(back.source!.allowed).toBe(true);
+    // once only
+    expect(() => svc().restore('a')).toThrow();
+
+    svc().remove('b');
+    svc().restore('b');
+    expect(svc().get().cards.find((c) => c.id === 'b')!.network!.allowed).toBe(true);
+
+    // a minute later it's gone for good, and a card a bot put there meanwhile stays
+    svc().remove('a');
+    now += 61_000;
+    expect(() => svc().restore('a')).toThrow(/any more/);
+    svc().remove('b');
+    svc().agentSet(agent, { id: 'b', title: 'New B', kind: 'note', data: { text: 'hi' } });
+    expect(() => svc().restore('b')).toThrow(/again/);
+    expect(svc().get().cards.find((c) => c.id === 'b')!.title).toBe('New B');
+  });
+});
+
 describe('an interactive card and its internet', () => {
   const GAME = '<button id=b>0</button><script>b.onclick=()=>b.textContent=+b.textContent+1</script>';
 
