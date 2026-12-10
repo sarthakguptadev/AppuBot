@@ -7,7 +7,7 @@ import type { LocaleCode } from '../../locales';
 export const same: Partial<Record<LocaleCode, string[]>> = {
   nl: ['nav.computers', 'planning.title', 'planning.week', 'bots.shape.robot'],
   es: ['bots.shape.robot'],
-  fr: ['bots.shape.robot', 'dashboard.interactive'],
+  fr: ['bots.shape.robot', 'dashboard.interactive', 'dashboard.size.wide'],
   id: ['bots.shape.robot'],
   it: ['bots.shape.robot'],
   pl: ['bots.shape.robot'],

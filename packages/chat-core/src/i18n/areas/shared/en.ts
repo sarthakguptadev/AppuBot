@@ -910,6 +910,7 @@ export const en = {
   'shared.limit.launchBonus': 'Claude included',
   'shared.limit.launchBonusEnded': 'Included Claude has ended.',
   'shared.limit.left': '{percent}% left',
+  'shared.limit.used': '{percent}% used',
   // {time} like "47m"
   'shared.limit.backIn': 'Back in {time}',
   'shared.limit.usedUp': 'Used up',

@@ -717,6 +717,7 @@ export default {
   'shared.limit.launchBonus': 'Claude 付き',
   'shared.limit.launchBonusEnded': 'プラン付きの Claude は終了しました。',
   'shared.limit.left': '残り {percent}%',
+  'shared.limit.used': '{percent}% 使用済み',
   'shared.limit.backIn': '{time}後に復帰',
   'shared.limit.usedUp': '使い切りました',
   'shared.limit.resetsSoon': 'まもなくリセット',

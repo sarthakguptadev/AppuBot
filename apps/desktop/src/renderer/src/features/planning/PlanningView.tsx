@@ -7,7 +7,7 @@ import type { Bot, Routine } from '@appubot/protocol';
 import { clockTime, cronToHuman, intlLocale } from '@appubot/chat-core';
 import { Calendar, ChevronLeft, ChevronRight, Pencil, Play, Repeat } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, ROW_HOVER, ROW_ON, SettingsSegmented, Tooltip, cn } from '../../components/ui';
-import { PageHeader } from '../../components/layout/PageHeader';
+import { PageStrip } from '../../components/layout/PageHeader';
 import { ui, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
@@ -68,7 +68,7 @@ export function PlanningView() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <PageHeader icon={Calendar} title={t('planning.title')} />
+      <PageStrip title={t('planning.title')} />
       <div className="mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 flex-col px-6">
         <div className="flex shrink-0 items-center gap-2 pb-3">
           <Tooltip label={t('planning.previous')}>

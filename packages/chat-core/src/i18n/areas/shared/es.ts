@@ -770,6 +770,7 @@ export default {
   'shared.limit.launchBonus': 'Claude incluido',
   'shared.limit.launchBonusEnded': 'El Claude incluido ha terminado.',
   'shared.limit.left': 'Queda un {percent}%',
+  'shared.limit.used': '{percent}% usado',
   'shared.limit.backIn': 'Vuelve en {time}',
   'shared.limit.usedUp': 'Agotado',
   'shared.limit.resetsSoon': 'Se reinicia pronto',

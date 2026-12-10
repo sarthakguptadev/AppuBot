@@ -334,6 +334,8 @@ export const DashboardMethods = {
   /** the person moved or resized `moved`: every card's place as the window has it */
   'dashboard.layout': { params: z.object({ cards: z.array(Layout).max(DASHBOARD_CARDS_MAX), moved: Id.optional() }), result: DashboardSchema },
   'dashboard.remove': { params: z.object({ id: Id }), result: DashboardSchema },
+  /** Undo of a remove: the card as it was, with its Allows, within a minute */
+  'dashboard.restore': { params: z.object({ id: Id }), result: DashboardSchema },
   /** refresh a card from its allowed source now */
   'dashboard.refresh': { params: z.object({ id: Id }), result: DashboardSchema },
   /** the person's Allow for the source the card shows: `target` is the URL or command they saw, which must still be the card's */

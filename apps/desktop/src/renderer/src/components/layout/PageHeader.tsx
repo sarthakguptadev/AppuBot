@@ -1,22 +1,13 @@
-import { CRUMB_CAPSULE, CRUMB_TEXT, HEADER_STRIP } from '../../features/chat/ChatHeader';
-import { Icon, cn } from '../ui';
-import type { LucideIcon } from '../ui/icons';
+import { HEADER_STRIP } from '../../features/chat/ChatHeader';
 
 /**
- * A page in the chat's place (Today, Search): the chat header's strip, with the page's icon and name in the capsule
- * where a chat shows its bot (the same face, not a button).
+ * A page in the chat's place (the Dashboard, the Library, Planning, Search): the chat header's strip, empty, so the
+ * page starts where a chat does and the window drags from it. The page's name is for screen readers only.
  */
-export function PageHeader({ icon, title }: { icon: LucideIcon; title: string }) {
+export function PageStrip({ title }: { title: string }) {
   return (
-    <header className={HEADER_STRIP} style={{ paddingRight: 'calc(12px + var(--wco-right))' }}>
-      <span aria-hidden />
-      <div className={CRUMB_CAPSULE}>
-        <h1 className="ab-edge ab-pill no-drag squircle flex h-10 min-w-0 items-center gap-2 rounded-control-lg bg-surface-2 ps-[11px] pe-[13.5px]">
-          <Icon icon={icon} size={17} className="shrink-0 text-fg-2" />
-          <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{title}</span>
-        </h1>
-      </div>
-      <span aria-hidden />
+    <header className={HEADER_STRIP}>
+      <h1 className="sr-only">{title}</h1>
     </header>
   );
 }

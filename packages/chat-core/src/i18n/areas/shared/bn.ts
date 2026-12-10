@@ -770,6 +770,7 @@ export default {
   'shared.limit.launchBonus': 'Claude অন্তর্ভুক্ত',
   'shared.limit.launchBonusEnded': 'অন্তর্ভুক্ত Claude শেষ হয়েছে।',
   'shared.limit.left': '{percent}% বাকি',
+  'shared.limit.used': '{percent}% ব্যবহৃত',
   'shared.limit.backIn': '{time} পরে ফিরবে',
   'shared.limit.usedUp': 'শেষ',
   'shared.limit.resetsSoon': 'শিগগির রিসেট হবে',

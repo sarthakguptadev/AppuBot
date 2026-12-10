@@ -5,7 +5,7 @@ import type { MessageSearchHit } from '@appubot/protocol';
 import { rosterTime, threadTitle } from '@appubot/chat-core';
 import { Search } from '../../components/ui/icons';
 import { BotAvatar, EmptyState, Icon, cn } from '../../components/ui';
-import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageHeader } from '../../components/layout/PageHeader';
+import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageStrip } from '../../components/layout/PageHeader';
 import { Marked, PaletteSkeleton } from '../../components/layout/PaletteRow';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
@@ -67,7 +67,7 @@ export function SearchView() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <PageHeader icon={Search} title={t('common.search')} />
+      <PageStrip title={t('common.search')} />
       <div className={cn(PAGE_COLUMN, 'pb-2')}>
         <label className={FIELD}>
           <Icon icon={Search} size={16} className="shrink-0" />

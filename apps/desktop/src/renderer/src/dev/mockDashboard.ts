@@ -12,7 +12,7 @@ import type { MockGateway } from './MockGateway';
 import { GatewayError } from '../lib/gateway';
 import { IDS, ago } from './mockIds';
 
-type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
+type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.restore' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
 
 const MIN = 60_000;
 const at = { updatedAt: ago(20 * MIN), botId: IDS.appu };
@@ -145,6 +145,7 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   current = cards;
   const board = (): Dashboard => ({ cards: cards.map(withPage) });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };
+  const gone = new Map<string, DashboardCard>();
   const find = (id: string): DashboardCard => {
     const c = cards.find((x) => x.id === id);
     if (!c) throw new GatewayError('not_found', `No card "${id}" on the Dashboard`);
@@ -156,7 +157,8 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
       const given = new Map(p.cards.map((c) => [c.id, c]));
       return set(settleBoxes(cards.map((c) => { const b = given.get(c.id); return b ? { ...c, x: b.x, y: b.y, w: b.w, h: b.h } : c; }), p.moved));
     },
-    'dashboard.remove': (p) => { find(p.id); return set(settleBoxes(cards.filter((c) => c.id !== p.id))); },
+    'dashboard.remove': (p) => { gone.set(p.id, find(p.id)); return set(settleBoxes(cards.filter((c) => c.id !== p.id))); },
+    'dashboard.restore': (p) => { const c = gone.get(p.id); if (!c) throw new GatewayError('not_found', 'gone'); gone.delete(p.id); return set(settleBoxes([...cards, c], c.id)); },
     'dashboard.refresh': async (p) => {
       await new Promise((r) => setTimeout(r, 400));
       return set(cards.map((c) => (c.id === p.id ? { ...c, refreshedAt: Date.now() } : c)));

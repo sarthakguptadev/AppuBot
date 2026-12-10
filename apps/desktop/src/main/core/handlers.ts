@@ -588,6 +588,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.get': () => s.dashboard.get(),
     'dashboard.layout': (p) => s.dashboard.layout(p),
     'dashboard.remove': (p) => s.dashboard.remove(p.id),
+    'dashboard.restore': (p) => s.dashboard.restore(p.id),
     'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
     'dashboard.allow': (p) => s.dashboard.allow(p.id, p.target),
     'dashboard.deny': (p) => s.dashboard.deny(p.id),

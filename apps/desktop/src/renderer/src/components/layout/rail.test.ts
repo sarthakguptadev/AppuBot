@@ -56,6 +56,7 @@ describe('rail', async () => {
   const { PageButton, Rail } = await import('./Rail');
   const { LayoutDashboard, Library } = await import('../ui/icons');
   const { Sidebar } = await import('./Sidebar');
+  const { useStore } = await import('../../lib/store');
   const rail = () => renderToStaticMarkup(createElement(Rail));
   const sidebar = () => renderToStaticMarkup(createElement(Sidebar));
   const { computerFilterItems } = await import('./ComputerFilter');
@@ -300,6 +301,39 @@ describe('rail', async () => {
       expect(labels[0]).toBe('Chat with us');
       expect(labels[1]).toMatch(/Settings$/);
       expect(foot).not.toContain('data-dot');
+    }
+  });
+
+  it('dresses Chat with us and the account exactly as the Dashboard, with its 20px icons, filled as the picked tab while open', async () => {
+    const classOf = (b: string) => new Set(/class="([^"]*)"/.exec(b)![1]!.split(' '));
+    for (const state of ['running', 'signed-out'] as const) {
+      show(await mockCloudView(state), { computer: 'local' });
+      const html = rail();
+      const at = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => m[0]);
+      const tag = (b: string) => /<button[^>]*>/.exec(b)![0];
+      const dash = at.find((b) => b.includes('aria-label="Dashboard"'))!;
+      const chat = at.find((b) => b.includes('aria-label="Chat with us"'))!;
+      const account = at.find((b) => /aria-label="[^"]*Settings"/.test(b))!;
+      for (const b of [chat, account]) {
+        expect(classOf(tag(b))).toEqual(classOf(tag(dash)));
+        expect(b).toMatch(/width(="|:)20(px)?/);
+      }
+      expect(tag(chat)).toContain('aria-expanded="false"');
+    }
+    const bots = (html: string) => /<button[^>]*aria-label="Bots"[^>]*>/.exec(html)![0];
+    // server rendering reads the store's first state, so that is where the open panel goes
+    const first = useStore.getInitialState();
+    const rest = { supportOpen: first.supportOpen, settingsSection: first.settingsSection, billingOpen: first.billingOpen };
+    for (const open of [{ supportOpen: true }, { settingsSection: 'general' as const }, { billingOpen: true }]) {
+      Object.assign(first, open);
+      try {
+        const html = rail();
+        const on = open.supportOpen ? /<button[^>]*aria-label="Chat with us"[^>]*>/.exec(html)![0] : /<button[^>]*aria-label="[^"]*Settings"[^>]*>/.exec(html)![0];
+        expect(classOf(on)).toEqual(classOf(bots(html)));
+        if (open.supportOpen) expect(on).toContain('aria-expanded="true"');
+      } finally {
+        Object.assign(first, rest);
+      }
     }
   });
 

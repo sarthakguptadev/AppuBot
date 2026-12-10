@@ -33,6 +33,8 @@ interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; 
 const FILE = 'dashboard.json';
 /** how often the schedule looks for a card due */
 const TICK_MS = 5_000;
+/** how long a removed card can be put back */
+const RESTORE_MS = 60_000;
 const FETCH_TIMEOUT_MS = 15_000;
 const COMMAND_TIMEOUT_MS = 20_000;
 /** the most a source may answer */
@@ -219,6 +221,8 @@ export class DashboardService {
   /** each allowed card's next run and its failures in a row (this run only: a restart starts them over) */
   private due = new Map<string, { at: number; failures: number }>();
   private running = new Set<string>();
+  /** cards removed lately, with their Allows, for the window's Undo (this run only) */
+  private removed = new Map<string, { card: StoredCard; allowed?: string; allowedNetwork?: string; at: number }>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** how a command runs and a URL is read (tests put their own in) */
   run = async (command: string, cwd: string): Promise<string> => runCommand(command, cwd, await commandEnv());
@@ -311,8 +315,12 @@ export class DashboardService {
   }
 
   remove(id: string): Dashboard {
-    this.card(id);
+    const card = this.card(id);
     this.due.delete(id);
+    const f0 = this.file.get();
+    const now = this.now();
+    for (const [k, v] of this.removed) if (now - v.at > RESTORE_MS) this.removed.delete(k);
+    this.removed.set(id, { card, allowed: f0.allowed[id], allowedNetwork: f0.allowedNetwork[id], at: now });
     return this.save((f) => {
       const allowed = { ...f.allowed };
       const allowedNetwork = { ...f.allowedNetwork };
@@ -320,6 +328,20 @@ export class DashboardService {
       delete allowedNetwork[id];
       return { cards: settleBoxes(f.cards.filter((c) => c.id !== id)), allowed, allowedNetwork };
     });
+  }
+
+  /** the window's Undo: a card removed in the last minute, back where it was with its Allows (the others make room) */
+  restore(id: string): Dashboard {
+    const gone = this.removed.get(id);
+    if (!gone || this.now() - gone.at > RESTORE_MS) throw new RpcError('not_found', 'That card can\'t come back any more.');
+    if (this.cards().some((c) => c.id === id)) throw new RpcError('conflict', `A card "${id}" is on the Dashboard again.`);
+    if (this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
+    this.removed.delete(id);
+    return this.save((f) => ({
+      cards: settleBoxes([...f.cards, gone.card], id),
+      allowed: { ...f.allowed, ...(gone.allowed ? { [id]: gone.allowed } : {}) },
+      allowedNetwork: { ...f.allowedNetwork, ...(gone.allowedNetwork ? { [id]: gone.allowedNetwork } : {}) },
+    }));
   }
 
   /** the person's Allow for the source they were shown (`target`): refused when the card's source is another by now */
