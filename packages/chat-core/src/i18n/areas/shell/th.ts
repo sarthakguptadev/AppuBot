@@ -1079,6 +1079,8 @@ export default {
   'browser.forgetYes': 'ออกจากระบบ',
   'dashboard.title': 'แดชบอร์ด',
   'dashboard.empty': 'ขอให้บอทเพิ่มการ์ด',
+  'dashboard.loadFailed': 'โหลดแดชบอร์ดไม่ได้',
+  'dashboard.tryAgain': 'ลองอีกครั้ง',
   'dashboard.refresh': 'รีเฟรช',
   'dashboard.remove': 'นำออก',
   'dashboard.more': 'เพิ่มเติม',

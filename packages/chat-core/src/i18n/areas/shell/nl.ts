@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Uitloggen',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Vraag een bot om een kaart toe te voegen',
+  'dashboard.loadFailed': 'Dashboard kon niet worden geladen',
+  'dashboard.tryAgain': 'Opnieuw proberen',
   'dashboard.refresh': 'Vernieuwen',
   'dashboard.remove': 'Verwijderen',
   'dashboard.more': 'Meer',

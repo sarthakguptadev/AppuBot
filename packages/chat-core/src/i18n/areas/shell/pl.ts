@@ -1160,6 +1160,8 @@ export default {
   'browser.forgetYes': 'Wyloguj',
   'dashboard.title': 'Pulpit',
   'dashboard.empty': 'Poproś bota o dodanie karty',
+  'dashboard.loadFailed': 'Nie udało się wczytać pulpitu',
+  'dashboard.tryAgain': 'Spróbuj ponownie',
   'dashboard.refresh': 'Odśwież',
   'dashboard.remove': 'Usuń',
   'dashboard.more': 'Więcej',

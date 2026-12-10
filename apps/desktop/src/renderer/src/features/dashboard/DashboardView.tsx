@@ -48,14 +48,17 @@ function askBot(card: DashboardCard, text: string): void {
 
 export function DashboardView() {
   const t = useT();
-  const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
+  const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <PageStrip title={t('dashboard.title')} />
       <div className="dash-board min-h-0 flex-1 overflow-y-auto pb-16">
         <div className="mx-auto w-full max-w-[1180px] px-6 pt-1">
-          {cards.length ? <Board cards={cards} /> : data || failed ? <EmptyState icon={LayoutDashboard} title={t('dashboard.empty')} className="py-28" /> : null}
+          {cards.length ? <Board cards={cards} />
+            : data ? <EmptyState icon={LayoutDashboard} title={t('dashboard.empty')} className="py-28" />
+              : failed ? <EmptyState icon={LayoutDashboard} title={t('dashboard.loadFailed')} className="py-28" action={<Button size="sm" loading={loading} onClick={() => void reload()}>{t('dashboard.tryAgain')}</Button>} />
+                : null}
         </div>
       </div>
     </div>

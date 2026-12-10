@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Esci',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Chiedi a un bot di aggiungere una scheda',
+  'dashboard.loadFailed': 'Impossibile caricare la Dashboard',
+  'dashboard.tryAgain': 'Riprova',
   'dashboard.refresh': 'Aggiorna',
   'dashboard.remove': 'Rimuovi',
   'dashboard.more': 'Altro',

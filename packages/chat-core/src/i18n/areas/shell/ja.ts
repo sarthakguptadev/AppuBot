@@ -1079,6 +1079,8 @@ export default {
   'browser.forgetYes': 'サインアウト',
   'dashboard.title': 'ダッシュボード',
   'dashboard.empty': 'ボットにカードの追加を頼みましょう',
+  'dashboard.loadFailed': 'ダッシュボードを読み込めませんでした',
+  'dashboard.tryAgain': '再試行',
   'dashboard.refresh': '更新',
   'dashboard.remove': '削除',
   'dashboard.more': 'その他',

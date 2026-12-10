@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Çıkış yap',
   'dashboard.title': 'Pano',
   'dashboard.empty': 'Bir bottan kart eklemesini iste',
+  'dashboard.loadFailed': 'Pano yüklenemedi',
+  'dashboard.tryAgain': 'Tekrar dene',
   'dashboard.refresh': 'Yenile',
   'dashboard.remove': 'Kaldır',
   'dashboard.more': 'Daha fazla',

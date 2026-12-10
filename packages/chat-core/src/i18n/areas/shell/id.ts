@@ -1079,6 +1079,8 @@ export default {
   'browser.forgetYes': 'Keluar',
   'dashboard.title': 'Dasbor',
   'dashboard.empty': 'Minta bot menambahkan kartu',
+  'dashboard.loadFailed': 'Dasbor tidak dapat dimuat',
+  'dashboard.tryAgain': 'Coba lagi',
   'dashboard.refresh': 'Muat ulang',
   'dashboard.remove': 'Hapus',
   'dashboard.more': 'Lainnya',

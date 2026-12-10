@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'साइन आउट',
   'dashboard.title': 'डैशबोर्ड',
   'dashboard.empty': 'किसी बॉट से कार्ड जोड़ने को कहें',
+  'dashboard.loadFailed': 'डैशबोर्ड लोड नहीं हो सका',
+  'dashboard.tryAgain': 'फिर से कोशिश करें',
   'dashboard.refresh': 'रीफ़्रेश करें',
   'dashboard.remove': 'हटाएँ',
   'dashboard.more': 'और',

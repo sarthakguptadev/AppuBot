@@ -1079,6 +1079,8 @@ export default {
   'browser.forgetYes': '退出登录',
   'dashboard.title': '仪表板',
   'dashboard.empty': '让机器人添加一张卡片',
+  'dashboard.loadFailed': '无法加载仪表板',
+  'dashboard.tryAgain': '重试',
   'dashboard.refresh': '刷新',
   'dashboard.remove': '移除',
   'dashboard.more': '更多',

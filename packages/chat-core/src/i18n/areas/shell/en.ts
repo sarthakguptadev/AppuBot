@@ -1157,6 +1157,8 @@ export const en = {
   // the Dashboard
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Ask a bot to add a card',
+  'dashboard.loadFailed': 'Couldn’t load the Dashboard',
+  'dashboard.tryAgain': 'Try again',
   'dashboard.refresh': 'Refresh',
   'dashboard.remove': 'Remove',
   'dashboard.more': 'More',

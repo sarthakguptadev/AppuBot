@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Abmelden',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Bitte einen Bot, eine Karte hinzuzufügen',
+  'dashboard.loadFailed': 'Dashboard konnte nicht geladen werden',
+  'dashboard.tryAgain': 'Erneut versuchen',
   'dashboard.refresh': 'Aktualisieren',
   'dashboard.remove': 'Entfernen',
   'dashboard.more': 'Mehr',

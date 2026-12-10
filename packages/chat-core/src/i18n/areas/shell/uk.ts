@@ -1160,6 +1160,8 @@ export default {
   'browser.forgetYes': 'Вийти',
   'dashboard.title': 'Панель',
   'dashboard.empty': 'Попросіть бота додати картку',
+  'dashboard.loadFailed': 'Не вдалося завантажити панель',
+  'dashboard.tryAgain': 'Спробувати ще раз',
   'dashboard.refresh': 'Оновити',
   'dashboard.remove': 'Прибрати',
   'dashboard.more': 'Більше',

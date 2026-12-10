@@ -152,7 +152,7 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
     return c;
   };
   return {
-    'dashboard.get': () => board(),
+    'dashboard.get': () => { if (mode === 'fail') throw new GatewayError('internal', 'The Dashboard file can\'t be read'); return board(); },
     'dashboard.layout': (p) => {
       const given = new Map(p.cards.map((c) => [c.id, c]));
       return set(settleBoxes(cards.map((c) => { const b = given.get(c.id); return b ? { ...c, x: b.x, y: b.y, w: b.w, h: b.h } : c; }), p.moved));

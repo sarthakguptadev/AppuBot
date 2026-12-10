@@ -1214,6 +1214,8 @@ export default {
   'browser.forgetYes': 'تسجيل الخروج',
   'dashboard.title': 'لوحة المعلومات',
   'dashboard.empty': 'اطلب من بوت إضافة بطاقة',
+  'dashboard.loadFailed': 'تعذّر تحميل لوحة التحكم',
+  'dashboard.tryAgain': 'حاول مرة أخرى',
   'dashboard.refresh': 'تحديث',
   'dashboard.remove': 'إزالة',
   'dashboard.more': 'المزيد',

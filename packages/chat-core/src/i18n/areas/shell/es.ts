@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Cerrar sesión',
   'dashboard.title': 'Panel',
   'dashboard.empty': 'Pide a un bot que añada una tarjeta',
+  'dashboard.loadFailed': 'No se pudo cargar el panel',
+  'dashboard.tryAgain': 'Reintentar',
   'dashboard.refresh': 'Actualizar',
   'dashboard.remove': 'Quitar',
   'dashboard.more': 'Más',

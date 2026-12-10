@@ -1079,6 +1079,8 @@ export default {
   'browser.forgetYes': '로그아웃',
   'dashboard.title': '대시보드',
   'dashboard.empty': '봇에게 카드 추가를 요청하세요',
+  'dashboard.loadFailed': '대시보드를 불러오지 못했어요',
+  'dashboard.tryAgain': '다시 시도',
   'dashboard.refresh': '새로고침',
   'dashboard.remove': '제거',
   'dashboard.more': '더 보기',

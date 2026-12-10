@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'সাইন আউট',
   'dashboard.title': 'ড্যাশবোর্ড',
   'dashboard.empty': 'কোনো বটকে একটি কার্ড যোগ করতে বলুন',
+  'dashboard.loadFailed': 'ড্যাশবোর্ড লোড করা যায়নি',
+  'dashboard.tryAgain': 'আবার চেষ্টা করুন',
   'dashboard.refresh': 'রিফ্রেশ',
   'dashboard.remove': 'সরান',
   'dashboard.more': 'আরও',

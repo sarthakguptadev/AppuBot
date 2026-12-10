@@ -1079,6 +1079,8 @@ export default {
   'browser.forgetYes': 'Đăng xuất',
   'dashboard.title': 'Bảng điều khiển',
   'dashboard.empty': 'Nhờ một bot thêm thẻ',
+  'dashboard.loadFailed': 'Không tải được Bảng điều khiển',
+  'dashboard.tryAgain': 'Thử lại',
   'dashboard.refresh': 'Làm mới',
   'dashboard.remove': 'Gỡ',
   'dashboard.more': 'Thêm',

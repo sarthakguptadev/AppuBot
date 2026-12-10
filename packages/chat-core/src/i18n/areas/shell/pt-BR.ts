@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Sair',
   'dashboard.title': 'Painel',
   'dashboard.empty': 'Peça a um bot para adicionar um cartão',
+  'dashboard.loadFailed': 'Não foi possível carregar o painel',
+  'dashboard.tryAgain': 'Tentar de novo',
   'dashboard.refresh': 'Atualizar',
   'dashboard.remove': 'Remover',
   'dashboard.more': 'Mais',

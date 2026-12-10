@@ -1106,6 +1106,8 @@ export default {
   'browser.forgetYes': 'Se déconnecter',
   'dashboard.title': 'Tableau de bord',
   'dashboard.empty': 'Demandez à un bot d\'ajouter une carte',
+  'dashboard.loadFailed': 'Impossible de charger le tableau de bord',
+  'dashboard.tryAgain': 'Réessayer',
   'dashboard.refresh': 'Actualiser',
   'dashboard.remove': 'Retirer',
   'dashboard.more': 'Plus',
