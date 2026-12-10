@@ -75,6 +75,11 @@ export const UsageSummarySchema = z.object({
    * its tokens per bucket of `series`. Absent from a computer from before it.
    */
   bots: z.array(z.object({ dir: z.string(), tokens: z.number().int().nonnegative(), costUsd: z.number().nonnegative(), series: z.array(z.number().int().nonnegative()) })).optional(),
+  /**
+   * The chats that used the most (their agent session's requests, most cost first, at most 20), where the computer knows
+   * which chat a session ran for. Absent from a computer from before it.
+   */
+  chats: z.array(z.object({ threadId: z.string(), tokens: z.number().int().nonnegative(), costUsd: z.number().nonnegative(), last: Timestamp })).optional(),
   /** the agents whose history was found on this computer (none: the page says so) */
   sources: z.array(z.object({ id: z.string(), name: z.string() })),
   /** the day the price table was last checked (YYYY-MM-DD) */

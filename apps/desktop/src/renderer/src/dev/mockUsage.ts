@@ -1,5 +1,6 @@
 /** Dev-only: Settings › Usage in the browser preview, with made-up but plausible numbers (`?settings=usage`). */
 import type { MethodParams, MethodResult, UsageBucket, UsageRange, UsageTotals } from '@appubot/protocol';
+import { IDS } from './mockIds';
 
 type Summary = MethodResult<'usage.summary'>;
 
@@ -36,6 +37,9 @@ const BOTS = [
   { dir: 'pixel', share: 0.24 }, { dir: 'rivet', share: 0.19 }, { dir: 'scout', share: 0.15 }, { dir: 'nova', share: 0.12 }, { dir: 'quill', share: 0.1 },
   { dir: 'juno', share: 0.08 }, { dir: 'tally', share: 0.07 }, { dir: 'echo', share: 0.05 }, { dir: 'appu', share: 0.6 }, { dir: 'ledger', share: 0.4 },
 ];
+
+/** the chats that used the most, by their mock ids (mockData.ts) */
+const CHATS = [{ id: IDS.appuGoa, share: 0.09 }, { id: IDS.expenses, share: 0.07 }, { id: IDS.appuScreens, share: 0.04 }, { id: IDS.appuDaily, share: 0.02 }];
 
 export function mockUsageSummary(p: MethodParams<'usage.summary'>): Summary {
   const range: UsageRange = p.range ?? '7d';
@@ -83,6 +87,7 @@ export function mockUsageSummary(p: MethodParams<'usage.summary'>): Summary {
       const s = series.map((x, i) => Math.round(x.tokens * b.share * (0.35 + 1.3 * noise(i * 7 + n * 13))));
       return { dir: b.dir, tokens: s.reduce((a, v) => a + v, 0), costUsd: (cost * b.share * sum) / Math.max(cost, 1e-9), series: s };
     }).sort((a, b) => b.tokens - a.tokens),
+    chats: CHATS.map((c, n) => ({ threadId: c.id, tokens: Math.round(tokens * c.share * k), costUsd: sum * c.share, last: now - (n + 1) * 3_600_000 })),
     pricesAsOf: '2026-10-28',
   };
 }
