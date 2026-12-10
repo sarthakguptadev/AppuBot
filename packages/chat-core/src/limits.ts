@@ -637,6 +637,37 @@ export function windowOut(w: LimitWindow, now = Date.now()): boolean {
   return w.usedPercent >= 100 || w.status === 'rejected';
 }
 
+/** how far into a window it must be before its pace says anything (an early burst says little about the rest) */
+export const PACE_MIN_ELAPSED = 0.1;
+
+/**
+ * How much of a window's time has gone (0..1), when its length and reset are known: where using it evenly would put its
+ * use now (the meter's pace tick). Undefined when either is unknown or the reset has passed.
+ */
+export function windowPace(w: Pick<LimitWindow, 'minutes' | 'resetsAt'>, now = Date.now()): number | undefined {
+  if (!w.minutes || !w.resetsAt || w.resetsAt <= now) return undefined;
+  const length = w.minutes * 60_000;
+  return Math.max(0, Math.min(1, 1 - (w.resetsAt - now) / length));
+}
+
+/**
+ * When the window runs out at the rate it has been used so far, if that comes before its reset (else undefined): the
+ * "Runs out in ~1h 40m" line. Nothing early in a window (`PACE_MIN_ELAPSED`), for an unused window, or one already out.
+ */
+export function runsOutAt(w: LimitWindow, now = Date.now()): number | undefined {
+  const pace = windowPace(w, now);
+  if (pace === undefined || pace < PACE_MIN_ELAPSED || windowOut(w, now) || w.usedPercent <= 0) return undefined;
+  const elapsed = pace * w.minutes! * 60_000;
+  const out = now + ((100 - w.usedPercent) * elapsed) / w.usedPercent;
+  return out < w.resetsAt! ? Math.round(out) : undefined;
+}
+
+/** "Runs out in ~1h 40m", or '' when it doesn't before its reset */
+export function runsOutText(w: LimitWindow, now = Date.now()): string {
+  const at = runsOutAt(w, now);
+  return at ? tr('shared.limit.runsOut', { time: formatResetDuration(at - now) }) : '';
+}
+
 export type LimitTone = 'ok' | 'low' | 'out' | 'extra';
 
 export interface ModelLimits {
