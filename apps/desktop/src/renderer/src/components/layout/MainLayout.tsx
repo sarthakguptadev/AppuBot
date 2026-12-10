@@ -16,6 +16,7 @@ import { preloadDialogs } from './ModalHost';
 import { RightPanel } from './RightPanel';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
+import { toggleSidebar } from './sidebarFold';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { BrowserViewer } from '../../features/browser/BrowserViewer';
@@ -33,6 +34,8 @@ function useShortcuts(): void {
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
   useHotkey((e) => cmd(e) && e.key === ',', () => ui.openSettings());
+  // ⌘B / Ctrl+B folds the sidebar to its strip of avatars, or opens it again (an editor's own ⌘B, bold, comes first)
+  useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b', () => toggleSidebar());
   // ⌘1…⌘9 jump to the n-th bot
   useHotkey((e) => cmd(e) && !e.shiftKey && /^[1-9]$/.test(e.key), (e) => {
     const bot = getState().bots[Number(e.key) - 1];

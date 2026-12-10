@@ -3,7 +3,7 @@ import { openFind } from '../../features/chat/ThreadSearch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, Users } from '../ui/icons';
+import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, SidebarLeft, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
 import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
@@ -37,6 +37,7 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { moveBot, sendWaiting, useWaitingOrders, withWaiting } from '../../features/cloud/botOrder';
 import { slideOf, useRowDrag } from './rowDrag';
 import { inFolder, loadFolded, moveToFolder, newFolder, removeFolder, renameFolder, saveFolded, type FiledRow } from '../../features/folders/folders';
+import { FOLDED_WIDTH, setSidebarFolded, useSidebarFold } from './sidebarFold';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -578,6 +579,100 @@ function NewMenu() {
   );
 }
 
+/** Folds the sidebar to its strip of avatars, or opens it again (⌘B / Ctrl+B). */
+function FoldButton({ folded }: { folded: boolean }) {
+  const t = useT();
+  const label = folded ? t('sidebar.unfold') : t('sidebar.fold');
+  return (
+    <Tooltip label={`${label} ${shortcut('B')}`} side={folded ? 'right' : 'bottom'}>
+      <button type="button" aria-label={label} aria-expanded={!folded} aria-keyshortcuts="Meta+B Control+B" onClick={() => setSidebarFolded(!folded)} className={cn(STRIP_BUTTON, RAISED)}>
+        <Icon icon={SidebarLeft} size={16} className="rtl:-scale-x-100" />
+      </button>
+    </Tooltip>
+  );
+}
+
+/**
+ * The strip's buttons: an avatar on a rounded square like the rail's, quiet at rest, the light fill under the pointer,
+ * the darker one while pressed and for the one on screen.
+ */
+const STRIP_BOT = 'ab-press squircle no-drag relative grid size-11 shrink-0 place-items-center rounded-[12px] outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const STRIP_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+/** a reply not seen yet: the blue dot where the presence dot sits */
+const STRIP_UNREAD = 'absolute end-[3px] bottom-[3px] size-2.5 rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+/** the hairline between the pinned bots, the rest and the groups */
+const STRIP_RULE = 'my-1 h-px w-6 shrink-0 bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+
+/** A bot in the folded strip: its avatar with its presence, its name in the tooltip; a click opens it as its row would. */
+function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; where?: Where }) {
+  const work = useRowMood(where, r.presence === 'working' ? r.bot.id : undefined);
+  return (
+    <Tooltip label={where?.out ? `${r.bot.name} · ${where.out}` : r.bot.name} side="right" always>
+      <button
+        type="button"
+        aria-label={r.bot.name}
+        aria-current={selected || undefined}
+        onClick={() => {
+          if (where?.away) { openAway(where, r.bot, r.chat); return; }
+          if (r.chat) void openThread(r.chat.id);
+          else openBot(r.bot.id);
+        }}
+        className={cn(STRIP_BOT, selected && STRIP_ON, where?.out && OUT)}
+      >
+        <BotAvatar bot={r.bot} size={AVATAR} presence={r.presence} badge compact mood={r.presence === 'working' ? work ?? 'working' : undefined} />
+        {r.unread && !r.presence ? <span aria-hidden className={STRIP_UNREAD} /> : null}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** A group in the folded strip: its members' tile, its name in the tooltip. */
+function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean; where?: Where }) {
+  return (
+    <Tooltip label={g.group.name} side="right" always>
+      <button
+        type="button"
+        aria-label={g.group.name}
+        aria-current={selected || undefined}
+        onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: g.group.id }) : ui.selectGroup(g.group.id))}
+        className={cn(STRIP_BOT, selected && STRIP_ON, where?.out && OUT)}
+      >
+        <GroupTile members={g.members} />
+      </button>
+    </Tooltip>
+  );
+}
+
+/**
+ * The sidebar folded: a strip of the bots' avatars beside the rail, the pinned ones first, then every other bot, then
+ * the groups, each with its presence and unread dot; the one on screen sits on the rail's darker square. The button
+ * at its foot (or ⌘B) opens the sidebar again. The top is the window's drag area, clear of macOS's window buttons.
+ */
+function FoldedStrip({ rows, groups, selected, wheres }: {
+  rows: { pinned: BotListing[]; listed: BotListing[] };
+  groups: GroupListing[];
+  selected: { botId: string | null; groupId: string | null };
+  wheres: Record<string, Where>;
+}) {
+  const t = useT();
+  const rule = (show: boolean) => (show ? <li aria-hidden className={STRIP_RULE} /> : null);
+  return (
+    <aside className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
+      <div className="drag h-16 shrink-0" />
+      <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-2 pb-2 [scrollbar-width:none]" aria-label={t('sidebar.bots')}>
+        <ul className="flex flex-col items-center gap-1">
+          {rows.pinned.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
+          {rule(!!rows.pinned.length && !!(rows.listed.length || groups.length))}
+          {rows.listed.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
+          {rule(!!rows.listed.length && !!groups.length)}
+          {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><StripGroup g={g} selected={g.here && g.group.id === selected.groupId} where={wheres[g.key]} /></li>)}
+        </ul>
+      </nav>
+      <div className="flex shrink-0 justify-center pt-1.5 pb-4"><FoldButton folded /></div>
+    </aside>
+  );
+}
+
 /**
  * Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it.
  * It and the rail's account circle end where the chat's composer does: 16px off the window's bottom.
@@ -634,6 +729,7 @@ export function Sidebar() {
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
   const tab = useRailTab((s) => s.tab);
+  const sidebarFolded = useSidebarFold((s) => s.folded);
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   /** bots whose threads are listed under them: none when the app opens */
@@ -742,15 +838,21 @@ export function Sidebar() {
   };
   const groupItem = (g: GroupListing) => <li key={`${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>;
 
+  if (sidebarFolded) {
+    const filed = { bots: sections.folders.flatMap((f) => f.bots).concat(sections.bots), groups: sections.folders.flatMap((f) => f.groups).concat(sections.groups) };
+    return <FoldedStrip rows={{ pinned, listed: filed.bots }} groups={[...pinnedGroups, ...filed.groups]} selected={{ botId: selectedBotId, groupId: selectedGroupId }} wheres={wheres} />;
+  }
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
-            apart: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
-            computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
-            has no field) and +, a menu that makes a bot or a group. Connect apps is at the foot. The
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right four round buttons, 11px
+            apart: fold (the sidebar becomes a strip of avatars, ⌘B), the computers (ComputerFilter: which computer's
+            bots the list shows, All by default, and Add a computer in its menu), search (it opens the ⌘K palette: bots,
+            groups, chats, actions, settings; the roster has no field) and +, a menu that makes a bot or a group. Connect
+            apps is at the foot. The
             room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
+          <FoldButton folded={false} />
           <ComputerFilter />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button

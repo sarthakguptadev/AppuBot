@@ -22,6 +22,14 @@ vi.mock('../../features/cloud/cloudAccount', async (orig) => {
   return { ...real, useCloud };
 });
 
+// the sidebar folded or not (sidebarFold.ts), a plain object for the same reason as below
+const fold = { folded: false };
+vi.mock('./sidebarFold', async (orig) => {
+  const real = await orig<typeof import('./sidebarFold')>();
+  const useSidebarFold = Object.assign(<T,>(sel: (s: typeof fold) => T): T => sel(fold), { getState: () => fold, setState: (p: Partial<typeof fold>) => Object.assign(fold, p), subscribe: () => () => {} });
+  return { ...real, useSidebarFold, setSidebarFolded: (folded: boolean) => { fold.folded = folded; } };
+});
+
 // server rendering reads a store's first state, so the computer on screen is a plain object here
 const link: { computer: 'local' | 'cloud'; team?: string; switching: boolean; conn: string; ready: boolean } = { computer: 'local', switching: false, conn: 'connected', ready: true };
 vi.mock('../../features/cloud/cloudClient', async (orig) => {
@@ -300,13 +308,14 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
+  it('keeps fold, this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     // a build without the account service lists this Mac alone: its icon, no All, no Add
     cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(3);
+    expect(strip.match(/<button/g)?.length).toBe(4);
+    expect(strip.indexOf('aria-label="Collapse sidebar"')).toBeLessThan(strip.indexOf('data-computer-filter'));
     expect(button(strip)).toEqual([expect.stringMatching(/^Computer: /), 'local', null]);
     expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
     expect(strip).not.toContain('aria-label="Dashboard"');
@@ -319,4 +328,20 @@ describe('rail', async () => {
     expect([...foot.matchAll(/<img src="([^"]*)"/g)].map((m) => m[1])).toEqual(logos);
     expect(html).not.toMatch(/aria-label="[^"]*Settings"/);
   });
+
+  it('folds the sidebar to a strip of avatars with the button to open it again, and opens it again', async () => {
+    expect(sidebar()).toContain('aria-label="Collapse sidebar"');
+    fold.folded = true;
+    try {
+      const html = sidebar();
+      expect(html).toContain('aria-label="Expand sidebar"');
+      expect(html).not.toContain('Connect apps');
+      expect(html).not.toContain('aria-label="Search"');
+      expect(html).toMatch(/style="width:64px"/);
+    } finally {
+      fold.folded = false;
+    }
+    expect(sidebar()).toContain('aria-label="Collapse sidebar"');
+  });
 });
+

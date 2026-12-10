@@ -230,6 +230,7 @@ export const en = {
 
   // the sidebar
   'sidebar.newBot': 'New bot',
+  'sidebar.fold': 'Collapse sidebar',
   'sidebar.new': 'New',
   'sidebar.newGroup': 'New group',
   'sidebar.newFolder': 'New folder',
@@ -240,6 +241,7 @@ export const en = {
   'folders.remove': 'Remove folder',
   'folders.name': 'Folder name',
   'folders.error.move': 'Could not move {name}',
+  'sidebar.unfold': 'Expand sidebar',
   'sidebar.clearSearch': 'Clear search',
   'sidebar.bots': 'Bots',
   'sidebar.allComputers': 'All computers',
