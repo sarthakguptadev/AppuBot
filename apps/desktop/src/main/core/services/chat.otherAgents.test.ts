@@ -31,7 +31,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 const botOn = (modeId: string): Bot => core.services.bots.create({ name: `Bot ${modeId}`, providerId: 'other', modeId } as Parameters<typeof core.services.bots.create>[0]);

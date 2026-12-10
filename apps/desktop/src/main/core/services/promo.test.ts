@@ -58,7 +58,7 @@ function make(o: { signedIn?: boolean; cloud?: CloudDeps; day?: Partial<CloudPro
   worlds.push(w);
   return w;
 }
-afterEach(async () => { for (const w of worlds.splice(0)) { await w.core.stop(); rmSync(w.root, { recursive: true, force: true }); } });
+afterEach(async () => { for (const w of worlds.splice(0)) { await w.core.stop(); rmSync(w.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } });
 
 const promoOf = (w: World) => w.core.services.system.info().promo;
 

@@ -41,7 +41,7 @@ const telegramFetch = (async (input: string | URL | Request, init?: RequestInit)
 
 afterAll(async () => {
   for (const c of cores) await c.stop();
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function makeCore(extra: Partial<CoreDeps> = {}): Core {

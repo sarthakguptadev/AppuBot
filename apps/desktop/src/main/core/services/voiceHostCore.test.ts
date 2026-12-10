@@ -227,7 +227,7 @@ describe('VoiceHostCore', () => {
       // Supertonic reads the text as it is
       await core.handle({ id: 3, type: 'speak', text: 'At 9:05', language: 'en', speakerId: 0, addonPath: base.addonPath, modelDir: '/m/tts' });
       expect(texts.at(-1)).toBe('At 9:05');
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
   });
 });
 

@@ -89,22 +89,36 @@ beforeAll(async () => {
   // the window and the gateway are different sites, as the app's window (file://) and its gateway are
   urls = { allowed: `http://127.0.0.1:${a}`, blocked: `http://127.0.0.1:${b}`, gateway: `http://127.0.0.1:${g}`, window: `http://localhost:${w}` };
   profile = mkdtempSync(join(tmpdir(), 'appubot-sandbox-chrome-'));
-  debugPort = 9200 + Math.floor(Math.random() * 600);
-  chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--disable-gpu', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' });
+  chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Chrome says which port it took once it listens: no port picked here that something else may hold
+  debugPort = await new Promise<number>((resolve, reject) => {
+    let said = '';
+    chrome!.stderr!.setEncoding('utf8');
+    chrome!.stderr!.on('data', (d: string) => {
+      said += d;
+      const m = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(said);
+      if (m) resolve(Number(m[1]));
+    });
+    chrome!.once('exit', (code) => reject(new Error(`Chrome exited (${code}) before it listened: ${said.slice(-300)}`)));
+  });
 }, 30_000);
 
 afterAll(async () => {
-  chrome?.kill();
-  await new Promise((r) => setTimeout(r, 300));
+  if (chrome && chrome.exitCode === null && chrome.signalCode === null) {
+    const gone = new Promise((r) => chrome!.once('exit', r));
+    chrome.kill();
+    await gone;
+  }
   for (const s of servers) s.close();
-  if (profile) rmSync(profile, { recursive: true, force: true });
+  if (profile) rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /** opens the window in a new tab and waits for the card's report */
 async function run(allow: boolean): Promise<{ results: Record<string, string>; top: string; beats: number }> {
   let target: { webSocketDebuggerUrl: string } | undefined;
-  for (let i = 0; i < 100 && !target; i++) {
-    try { target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(`${urls.window}/?allow=${allow ? 1 : 0}`)}`, { method: 'PUT' })).json(); } catch { await new Promise((r) => setTimeout(r, 100)); }
+  for (let i = 0; i < 100 && !target?.webSocketDebuggerUrl; i++) {
+    try { target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(`${urls.window}/?allow=${allow ? 1 : 0}`)}`, { method: 'PUT' })).json(); } catch { /* not ready */ }
+    if (!target?.webSocketDebuggerUrl) await new Promise((r) => setTimeout(r, 100));
   }
   const ws = new WebSocket(target!.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });

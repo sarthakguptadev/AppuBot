@@ -70,7 +70,7 @@ afterAll(async () => {
   await mac.stop();
   await cloud.stop();
   fake.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('the cloud account', () => {

@@ -188,7 +188,7 @@ afterAll(async () => {
   owner?.close();
   await core?.stop();
   await vendor.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('apps on their own servers', () => {

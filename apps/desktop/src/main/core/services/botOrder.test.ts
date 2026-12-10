@@ -15,7 +15,7 @@ const make = (): Core => createCore({
   version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
 });
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('a bot\'s place', () => {
   it('is kept, told to every device, and read back after a restart', async () => {

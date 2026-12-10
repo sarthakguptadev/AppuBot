@@ -60,7 +60,7 @@ describe.skipIf(!lanIp)('gateway over the local network', () => {
   afterAll(async () => {
     for (const c of clients) c.close();
     await core?.stop();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('pairs and connects over the Mac’s Wi-Fi address through the channel, with Tailscale out of the picture', async () => {

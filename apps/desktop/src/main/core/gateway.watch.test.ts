@@ -39,7 +39,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const c of clients) c.close();
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 async function pairDevice(id: string): Promise<{ token: string; deviceId: string }> {

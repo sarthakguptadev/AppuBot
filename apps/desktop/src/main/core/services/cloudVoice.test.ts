@@ -53,7 +53,7 @@ const voiceSettings = (patch: Record<string, string>) => core.services.settings.
 const key = (envName: string, value = 'secret-key') => core.services.vault.save({ kind: 'apiKey', name: envName, envName, secrets: { key: value } });
 
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'appubot-cloudvoice-')); });
-afterEach(async () => { await core?.stop(); rmSync(root, { recursive: true, force: true }); });
+afterEach(async () => { await core?.stop(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
 describe('cloud voices', () => {
   it('reads aloud with the service Settings picks, with the person’s key, in its voice', async () => {

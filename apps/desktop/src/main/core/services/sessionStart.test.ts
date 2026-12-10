@@ -18,7 +18,7 @@ let root: string | undefined;
 afterEach(async () => {
   await core?.stop();
   core = undefined;
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   root = undefined;
 });
 const until = async (test: () => boolean, ms = 15_000) => {

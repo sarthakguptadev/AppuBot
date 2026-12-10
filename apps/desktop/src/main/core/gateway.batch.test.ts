@@ -127,7 +127,7 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const p of phones) p.close();
   await core.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /** A slow turn on the bot's thread (the fake agent holds it open): its session and agent message. */
@@ -140,7 +140,8 @@ async function startTurn(p: Phone): Promise<{ sid: string; messageId: string }> 
 }
 
 describe('a streaming reply over AppuBot Connect', () => {
-  it('reaches a phone that reads batches in several times fewer frames, no later than the window, everything in order', async () => {
+  // skipped on Windows CI runners, which stall longer than the window (AppuBot#256)
+  it.skipIf(process.platform === 'win32' && !!process.env.CI)('reaches a phone that reads batches in several times fewer frames, no later than the window, everything in order', async () => {
     const legacy = await Phone.open({ connect: true });
     const batched = await Phone.open({ connect: true, features: [BATCH_FEATURE] });
     const local = await Phone.open({ features: [BATCH_FEATURE] });

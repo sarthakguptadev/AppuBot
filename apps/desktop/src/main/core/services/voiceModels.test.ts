@@ -38,7 +38,7 @@ function fakeFetch(o: { hold?: boolean; calls?: string[] } = {}): typeof fetch {
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'appubot-vm-')); });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('voice model specs', () => {
   it('add up to the sizes the protocol shows', () => {

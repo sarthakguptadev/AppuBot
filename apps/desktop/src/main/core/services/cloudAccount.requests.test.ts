@@ -57,7 +57,7 @@ beforeEach(() => {
 afterEach(() => {
   acc.shutdown();
   vi.useRealTimers();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /** launch: the timer's first read and the window's first ask, settled; the count starts after it */

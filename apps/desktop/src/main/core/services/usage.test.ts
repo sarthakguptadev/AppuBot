@@ -191,7 +191,7 @@ describe('summarize', () => {
 describe('readJsonLines', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-usage-lines-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('hands over marked lines, leaves a half-written last line for later and reads on from an offset', async () => {
     const f = join(dir, 'a.jsonl');
@@ -248,7 +248,7 @@ describe('UsageService', () => {
     } as unknown as CoreCtx;
     service = new UsageService(ctx);
   });
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('reads every agent’s and profile’s logs into one summary', async () => {
     // the fixtures are stamped relative to NOW (files' own mtimes are the real clock's, never older than NOW's 31 days)
@@ -418,7 +418,7 @@ describe('models of the other agents', () => {
 describe('SQLite readers', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-usage-db-')); });
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('reads OpenCode’s both tables once per message while it writes (WAL), and its older JSON files', async () => {
     const root = join(dir, 'opencode');
@@ -504,7 +504,7 @@ describe('UsageService with every agent', () => {
     } as unknown as CoreCtx;
     service = new UsageService(ctx);
   });
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
   it('reads Grok, OpenCode, Copilot, Gemini CLI and Pi into one summary', async () => {
     const s = await service.summary('30d', 'all', NOW);

@@ -71,7 +71,7 @@ let core: Core | undefined;
 let root: string | undefined;
 afterEach(async () => {
   await core?.stop();
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   core = undefined;
 });
 

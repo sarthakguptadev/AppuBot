@@ -41,7 +41,7 @@ async function start(openers: boolean): Promise<Core> {
 afterEach(async () => {
   await core?.stop();
   core = undefined;
-  if (root) rmSync(root, { recursive: true, force: true });
+  if (root) rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   root = undefined;
 });
 

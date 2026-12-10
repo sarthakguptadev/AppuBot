@@ -7,7 +7,7 @@ import { Store } from './store';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-store-credit-')); });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const now = Date.now();
 const bot = (over: Record<string, unknown>) => BotSchema.parse({ id: 'bot_a', slug: 'a', name: 'A', color: 'blue', shape: 'circle', workspace: '/tmp/a', createdAt: now, updatedAt: now, providerId: APPUBOT_AI_PROVIDER_ID, ...over });

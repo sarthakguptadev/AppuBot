@@ -31,7 +31,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   for (const p of phones.splice(0)) p.close();
   for (const c of cores.splice(0)) await c.stop();
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /** `stream`: the phone streams' deadlines (no relay: nothing here pairs, so Connect never dials). */

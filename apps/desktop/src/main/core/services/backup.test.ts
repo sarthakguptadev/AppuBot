@@ -116,7 +116,7 @@ const roots: string[] = [];
 const cores: Core[] = [];
 afterEach(async () => {
   for (const c of cores.splice(0)) await c.stop().catch(() => undefined);
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function makeCore(root: string, relaunch?: () => void): Core {

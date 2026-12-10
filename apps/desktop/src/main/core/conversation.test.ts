@@ -116,7 +116,7 @@ afterAll(async () => {
   owner?.close();
   for (const b of bridges) b.close();
   await core?.stop();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('threads of a bot', () => {

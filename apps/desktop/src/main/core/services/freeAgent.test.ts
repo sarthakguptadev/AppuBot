@@ -65,7 +65,7 @@ async function rig(o: { cloud?: boolean; server?: boolean; missing?: boolean; re
 }
 
 afterEach(async () => {
-  for (const r of rigs.splice(0)) { await r.core.stop(); rmSync(r.root, { recursive: true, force: true }); }
+  for (const r of rigs.splice(0)) { await r.core.stop(); rmSync(r.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 const openCode = (r: Rig) => r.core.services.providers.list().find((p) => p.id === 'opencode')!;

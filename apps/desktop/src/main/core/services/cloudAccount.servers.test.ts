@@ -150,7 +150,7 @@ afterAll(async () => {
   await server?.stop();
   fake?.close();
   await relay?.close();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('the person’s own servers on the cloud account', () => {

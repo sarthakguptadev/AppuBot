@@ -23,7 +23,7 @@ const links: { close(): void }[] = [];
 afterEach(async () => {
   for (const l of links.splice(0)) l.close();
   for (const c of cores.splice(0)) await c.stop();
-  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 function makeCore(): Core {

@@ -13,7 +13,7 @@ import { resolveAdapterBin } from './providers';
 import { terminalLaunch } from './terminals';
 
 const tmp = mkdtempSync(join(tmpdir(), 'appubot-spawn-'));
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 describe('env merging', () => {
   it('drops the variables an agent must not inherit (a cloud computer’s tokens), case-insensitively on Windows', () => {

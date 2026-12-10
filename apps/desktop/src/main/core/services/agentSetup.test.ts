@@ -82,7 +82,7 @@ afterEach(async () => {
   for (const r of rigs.splice(0)) {
     r.core.services.agentSetup.stop();
     await r.core.stop();
-    rmSync(r.root, { recursive: true, force: true });
+    rmSync(r.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

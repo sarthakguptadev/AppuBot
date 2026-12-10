@@ -94,7 +94,7 @@ describe('side threads', () => {
   });
   afterAll(async () => {
     await r.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('two side threads report; the chat is woken once with both, and that reply notifies', async () => {
@@ -432,7 +432,7 @@ describe('side threads across restarts', () => {
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-tasks-restart-')); });
   afterAll(async () => {
     for (const x of made) await x.core.stop().catch(() => undefined);
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   for (const step of ['reported', 'posted', 'woke'] as const) {
@@ -520,7 +520,7 @@ describe('side threads on an AppuBot Cloud computer', () => {
   });
   afterAll(async () => {
     await r.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('a side thread refused an agent waits queued, and starts once a chat lets one go', async () => {
@@ -590,7 +590,7 @@ describe('side threads at the gateway', () => {
   afterAll(async () => {
     for (const c of clients) c.close();
     await r.core.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
   it('an app that did not name threads sees none of them; one that did sees them all', async () => {
