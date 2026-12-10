@@ -71,6 +71,8 @@ interface Conn {
   /** a team's cloud computer: the team member this paired device belongs to (§6.11) */
   member?: string;
   agent?: AgentContext;
+  /** an agent's tools bridge: the token it signed in with (`Auth.bridgeLinked`) */
+  agentToken?: string;
   alive: boolean;
   /** the Host header of the upgrade request: where this device reaches the gateway */
   host?: string;
@@ -828,6 +830,7 @@ export class Gateway {
       // its live view closed: control (if it had it) goes back to the bots
       this.ctx.s.computer.releaseControl(controlKey(watcher.id));
       if (this.conns.delete(conn) && conn.isPairedDevice && !conn.watch) this.ctx.s.devices.setOnline(conn.deviceId, false);
+      if (conn.agentToken) this.ctx.auth.bridgeUnlinked(conn.agentToken);
     });
     ws.on('error', (e) => this.ctx.log.debug('ws error', errMsg(e)));
   }
@@ -862,7 +865,14 @@ export class Gateway {
     setMaxPayload(conn.ws, MAX_PAYLOAD);
     conn.role = connectionRole(a, this.headless);
     conn.deviceId = a.deviceId;
-    if (a.kind === 'agent') conn.agent = a.agent;
+    if (a.kind === 'agent') {
+      conn.agent = a.agent;
+      const token = f.token || queryToken;
+      if (token && !conn.agentToken) {
+        conn.agentToken = token;
+        this.ctx.auth.bridgeLinked(token);
+      }
+    }
     conn.isPairedDevice = a.kind === 'device';
     if (a.kind === 'device' && a.device.memberId && this.publicDoor) conn.member = a.device.memberId;
     // side threads only while this computer runs them: it names `threads` back then

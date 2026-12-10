@@ -9,6 +9,8 @@ import { linkTarget } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { openFileById } from '../../lib/openFile';
 import { useStore } from '../../lib/store';
+import { useCloudFiles } from '../cloud/cloudClient';
+import { useFileSrc } from '../cloud/remoteFiles';
 import { ChatMarkdown, CopyButton } from './Markdown';
 import { tn, useT } from '../../lib/i18n';
 import { basename, collapse, diffLines, diffStats, rawCommand, toolOutput, type ToolCallPart } from '@appubot/chat-core';
@@ -106,10 +108,20 @@ function FrameThumb({ frameId }: { frameId: string }) {
   );
 }
 
+/** A tool's picture: its bytes when the message has them, else the file the computer keeps it in. */
+function ToolImage({ content }: { content: Extract<ToolContent, { type: 'image' }> }) {
+  // a cloud computer's files come through its channel: re-render once their bytes are here
+  useCloudFiles((s) => s.rev);
+  const fetched = useFileSrc({ url: content.data ? '' : content.url ?? '', mimeType: content.mimeType });
+  const src = content.data ? `data:${content.mimeType};base64,${content.data}` : fetched;
+  if (!src) return null;
+  return <img src={src} alt="" className="max-h-60 rounded-card border border-border-subtle" />;
+}
+
 function ContentBlock({ content, part }: { content: ToolContent; part: ToolCallPart }) {
   switch (content.type) {
     case 'diff': return <DiffBlock path={content.path} oldText={content.oldText} newText={content.newText} />;
-    case 'image': return <img src={`data:${content.mimeType};base64,${content.data}`} alt="" className="max-h-60 rounded-card border border-border-subtle" />;
+    case 'image': return <ToolImage content={content} />;
     case 'resource_link':
       return (
         <button

@@ -211,6 +211,8 @@ const IDLE_SAVE_MIN_TURNS = 2;
 /** How long a job runs past its first step before the line the bot wrote ahead of it shows as a note (`armOpeningNote`). */
 export const OPENING_NOTE_AFTER_MS = 20_000;
 const TERMINAL_MAX = 64 * 1024;
+/** a tool's picture bigger than this (base64 characters) is kept as a file of the chat, not in its message */
+const TOOL_IMAGE_INLINE_MAX = 16 * 1024;
 const TERMINAL_INTERVAL_MS = 100;
 
 /** an attachment with sound in it (audio, or a video's track): `transcribe_audio` hears it */
@@ -1287,7 +1289,11 @@ export class ChatService {
       const sid = run.sessionId;
       const info = rt.getSession(sid);
       const alive = !!info && info.state !== 'closed' && info.state !== 'error';
-      if (alive && !full && !run.restart && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
+      // its AppuBot tools bridge was connected and went away while the agent kept running: the agent would go on
+      // without AppuBot's tools (apps included), so it starts again, resuming the conversation, with a new bridge
+      const bridgeGone = alive && !!run.agentToken && this.ctx.auth.bridgeGone(run.agentToken);
+      if (bridgeGone) this.ctx.log.warn(`thread ${thread.id}: ${bot.name}'s tools bridge is gone; restarting its agent`);
+      if (alive && !full && !run.restart && !bridgeGone && run.appsKey === appsKey && run.profileKey === profileKey && run.startKey === startKey && info.providerId === thread.providerId) return sid;
       run.restart = false;
       this.dropSession(run);
       // the bot got its first app or lost its last one since the agent started (the apps tools come or go), or its
@@ -1701,6 +1707,7 @@ export class ChatService {
       if (!idxMap.has(op.partIndex)) this.settleTail(run);
       const idx = this.mapIdx(idxMap, msg, op.partIndex, op.part);
       const part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
+      this.keepToolImages(threadId, part);
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
       threads.touchMessage(threadId);
@@ -1709,6 +1716,21 @@ export class ChatService {
     } else if (op.op === 'terminal_output') {
       const owner = [run.agentMsg, ...(run.earlier ?? []).map((e) => e.msg)].find((m) => hasTerminal(m, op.terminalId)) ?? run.agentMsg;
       this.appendTerminal(run, owner, op.terminalId, op.chunk);
+    }
+  }
+
+  /**
+   * A tool's big pictures (screenshots) go to files of the chat, in place: the message keeps each one's link, so the
+   * thread's file and what the apps are sent stay small. The agent saw the picture already, in the tool's answer.
+   */
+  private keepToolImages(threadId: string, part: Part): void {
+    if (part.type !== 'tool_call') return;
+    for (const c of part.content) {
+      if (c.type !== 'image' || c.data.length <= TOOL_IMAGE_INLINE_MAX) continue;
+      const url = this.ctx.s.files.keepToolImage(c.data, c.mimeType, threadId);
+      if (!url) continue;
+      c.url = url;
+      c.data = '';
     }
   }
 
@@ -1760,7 +1782,7 @@ export class ChatService {
     const idx = this.mapIdx(idxMap, msg, runtimeIdx, { type: partType, text: '' });
     applyDelta(msg, idx, partType, delta);
     this.ctx.bus.emit('message.delta', { threadId: msg.threadId, messageId: msg.id, partIndex: idx, partType, delta });
-    this.ctx.s.threads.touchMessage(msg.threadId);
+    this.ctx.s.threads.touchMessage(msg.threadId, { streaming: true });
   }
 
   /**
@@ -1809,7 +1831,7 @@ export class ChatService {
     let out = (c.output ?? '') + chunk;
     if (out.length > TERMINAL_MAX) out = out.slice(out.length - TERMINAL_MAX);
     c.output = out;
-    this.ctx.s.threads.touchMessage(msg.threadId);
+    this.ctx.s.threads.touchMessage(msg.threadId, { streaming: true });
     const key = `${msg.id}:${idx}`;
     let t = run.termThrottle.get(key);
     if (!t) { t = { last: 0, timer: null, msg, idx }; run.termThrottle.set(key, t); }

@@ -19,7 +19,7 @@
  * full path, since a Git for Windows `tar` earlier on PATH reads `C:\…` as a remote host.
  */
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, chmodSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, chmodSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join, win32 } from 'node:path';
 import { quietInstall } from './cloudInstall';
@@ -68,19 +68,31 @@ export function openCodePackage(platform: NodeJS.Platform = process.platform, ar
   return undefined;
 }
 
-/** This Linux runs on musl (Alpine and the like) rather than glibc: Node's report names no glibc then. */
+/** Whether a process's memory map (`/proc/<pid>/maps`) shows musl's C library loaded (its loader is its libc too). */
+export function muslInMaps(maps: string): boolean {
+  return /\/(?:ld-musl-|libc\.musl-)[\w.-]*$/m.test(maps);
+}
+
+let musl: boolean | undefined;
+
+/**
+ * This Linux runs on musl (Alpine and the like) rather than glibc: the C library this process loaded says so, read
+ * once from its memory map. Node's diagnostic report also tells, but writing one can stop the process for seconds.
+ */
 export function muslLinux(platform: NodeJS.Platform = process.platform): boolean {
   if (platform !== 'linux') return false;
-  try {
-    const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
-    return !!header && !header.glibcVersionRuntime;
-  } catch {
-    return false;
+  if (musl === undefined) {
+    try {
+      musl = muslInMaps(readFileSync('/proc/self/maps', 'utf8'));
+    } catch {
+      musl = false;
+    }
   }
+  return musl;
 }
 
 /** The build of `agent` for this platform and processor, or undefined where its maker publishes none. */
-export function agentBuild(agent: string, platform: NodeJS.Platform = process.platform, arch: string = process.arch, musl = muslLinux(platform)): AgentBuild | undefined {
+export function agentBuild(agent: string, platform: NodeJS.Platform = process.platform, arch: string = process.arch, musl?: boolean): AgentBuild | undefined {
   const exe = (name: string) => (platform === 'win32' ? `${name}.exe` : name);
   const known = ['linux', 'darwin', 'win32'].includes(platform) && ['x64', 'arm64'].includes(arch);
   if (agent === 'opencode') {
@@ -93,7 +105,7 @@ export function agentBuild(agent: string, platform: NodeJS.Platform = process.pl
     return triple ? { agent, name: 'Codex', pkg: '@openai/codex', tag: target, bin: `vendor/${triple}/bin/${exe('codex')}`, command: 'codex' } : undefined;
   }
   if (agent === 'copilot') {
-    return known ? { agent, name: 'GitHub Copilot', pkg: `@github/copilot-${musl ? 'linuxmusl' : platform}-${arch}`, tag: 'latest', bin: exe('copilot'), command: 'copilot' } : undefined;
+    return known ? { agent, name: 'GitHub Copilot', pkg: `@github/copilot-${(musl ?? muslLinux(platform)) ? 'linuxmusl' : platform}-${arch}`, tag: 'latest', bin: exe('copilot'), command: 'copilot' } : undefined;
   }
   return undefined;
 }

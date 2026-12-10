@@ -1,5 +1,5 @@
 /** File attachments: registry (files.json), uploads into bot inboxes, and delivery of agent files to the user. */
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
@@ -154,6 +154,33 @@ export class FilesService {
 
   pageViewKey(id: string): string {
     return createHmac('sha256', this.pageKey).update(id).digest('base64url');
+  }
+
+  /**
+   * A picture a tool returned (a screenshot the bot took) as a hidden file of its chat, so the message keeps a link
+   * (`/files/<id>`) instead of its base64. Named by its bytes: the same picture again (a tool call's updates repeat its
+   * whole content) is the same file. Null when it can't be written; the picture then stays in the message.
+   */
+  keepToolImage(data: string, mimeType: string, threadId: string): string | null {
+    const id = `file_tool${createHash('sha256').update(data).digest('hex').slice(0, 32)}`;
+    const url = `/files/${id}`;
+    const known = this.getRecord(id);
+    if (known && existsSync(known.storedPath)) return url;
+    try {
+      const bytes = Buffer.from(data, 'base64');
+      if (!bytes.length) return null;
+      const ext = { 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[mimeType] ?? 'png';
+      const dir = join(this.filesDir, id);
+      mkdirSync(dir, { recursive: true });
+      const name = `picture.${ext}`;
+      const storedPath = join(dir, name);
+      writeFileSync(storedPath, bytes);
+      if (!known) this.register({ id, name, mimeType, size: bytes.length, url, storedPath, threadId, createdAt: Date.now(), hidden: true });
+      return url;
+    } catch (e) {
+      this.ctx.log.warn('could not keep a tool’s picture as a file', String(e));
+      return null;
+    }
   }
 
   /** The gateway path a page loads from (`files.pageView`): only HTML pages AppuBot stored. */

@@ -286,7 +286,8 @@ export class ThreadsService {
     return { partIndex };
   }
 
-  touchMessage(threadId: string): void { this.store.scheduleSave(threadId); }
+  /** a message changed; `streaming`: text coming in, saved less often (`ThreadStoreOptions.streamingSaveMs`) */
+  touchMessage(threadId: string, o: { streaming?: boolean } = {}): void { this.store.scheduleSave(threadId, o); }
   flush(threadId: string): void { this.store.flushThread(threadId); }
   /** The thread (its file and the index) on disk now, before what depends on it (a side thread's state, `TasksService`). */
   persist(threadId: string): void { this.store.flushThread(threadId); this.store.flushIndex(); }

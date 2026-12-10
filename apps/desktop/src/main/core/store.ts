@@ -186,6 +186,12 @@ interface ThreadFile { thread: Thread; messages: Message[]; archive?: ArchiveRef
 
 export interface ThreadStoreOptions {
   debounceMs?: number;
+  /**
+   * How long a save may wait while a reply streams in (`scheduleSave(id, { streaming: true })`). Each save writes the
+   * whole thread file on the main process, so streamed text is saved every few seconds rather than on every short
+   * debounce; the turn's end writes it at once (`flushThread`). Never shorter than `debounceMs`. Default 2000.
+   */
+  streamingSaveMs?: number;
   /** messages a thread file keeps before the oldest go to the archive */
   hotMax?: number;
   /** ... how many stay when they do */
@@ -235,13 +241,16 @@ export class ThreadStore {
   private refs = new Map<string, ArchiveRef[]>();
   /** loaded archive chunks by `<threadId>#<n>`, least recently used first */
   private chunks = new Map<string, Message[]>();
-  private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** each thread's pending save, and when it is due */
+  private timers = new Map<string, { timer: ReturnType<typeof setTimeout>; at: number }>();
   private dir: string;
   private debounceMs: number;
-  private o: Required<Omit<ThreadStoreOptions, 'debounceMs'>>;
+  private streamingSaveMs: number;
+  private o: Required<Omit<ThreadStoreOptions, 'debounceMs' | 'streamingSaveMs'>>;
 
   constructor(dataDir: string, private log: Logger = silentLogger, opts: ThreadStoreOptions = {}) {
     this.debounceMs = opts.debounceMs ?? 500;
+    this.streamingSaveMs = Math.max(this.debounceMs, opts.streamingSaveMs ?? 2000);
     this.o = { hotMax: opts.hotMax ?? 600, hotKeep: opts.hotKeep ?? 200, hotMaxBytes: opts.hotMaxBytes ?? 8_000_000, chunkCache: opts.chunkCache ?? 24 };
     this.dir = join(dataDir, 'threads');
     mkdirSync(this.dir, { recursive: true });
@@ -370,15 +379,22 @@ export class ThreadStore {
     return { messages: page.messages, hasMore: page.hasMore || i < todo.length };
   }
 
-  /** Mark a thread's messages dirty (debounced ≤1 write / debounceMs). */
-  scheduleSave(id: string): void {
-    if (this.timers.has(id)) return;
-    this.timers.set(id, setTimeout(() => { this.timers.delete(id); this.writeThread(id); }, this.debounceMs));
+  /**
+   * Mark a thread's messages dirty: saved within `debounceMs`, or within `streamingSaveMs` for text streaming in. A save
+   * already due sooner stays as it is; a streaming one due later is brought forward by any other change.
+   */
+  scheduleSave(id: string, o: { streaming?: boolean } = {}): void {
+    const wait = o.streaming ? this.streamingSaveMs : this.debounceMs;
+    const at = Date.now() + wait;
+    const pending = this.timers.get(id);
+    if (pending && pending.at <= at) return;
+    if (pending) clearTimeout(pending.timer);
+    this.timers.set(id, { at, timer: setTimeout(() => { this.timers.delete(id); this.writeThread(id); }, wait) });
   }
 
   flushThread(id: string): void {
-    const t = this.timers.get(id);
-    if (t) clearTimeout(t);
+    const pending = this.timers.get(id);
+    if (pending) clearTimeout(pending.timer);
     this.timers.delete(id);
     this.writeThread(id);
   }
@@ -420,8 +436,8 @@ export class ThreadStore {
   }
 
   delete(id: string): void {
-    const t = this.timers.get(id);
-    if (t) clearTimeout(t);
+    const pending = this.timers.get(id);
+    if (pending) clearTimeout(pending.timer);
     this.timers.delete(id);
     this.byId.delete(id);
     this.messages.delete(id);

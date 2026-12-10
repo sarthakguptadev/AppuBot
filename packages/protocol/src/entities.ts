@@ -519,7 +519,8 @@ export const ToolStatus = z.enum(['pending', 'in_progress', 'completed', 'failed
 export const DiffContentSchema = z.object({ type: z.literal('diff'), path: z.string(), oldText: z.string().nullable(), newText: z.string() });
 export const TerminalContentSchema = z.object({ type: z.literal('terminal'), terminalId: z.string(), output: z.string().optional(), exitCode: z.number().nullable().optional() });
 export const TextContentSchema = z.object({ type: z.literal('text'), text: z.string() });
-export const ImageContentSchema = z.object({ type: z.literal('image'), mimeType: z.string(), data: z.string(), /* base64 */ uri: z.string().optional() });
+/** `url`: AppuBot keeps a big picture as a file of the chat (gateway-relative `/files/<id>`), and `data` is empty then */
+export const ImageContentSchema = z.object({ type: z.literal('image'), mimeType: z.string(), data: z.string(), /* base64 */ uri: z.string().optional(), url: z.string().optional() });
 export const ResourceLinkSchema = z.object({ type: z.literal('resource_link'), uri: z.string(), name: z.string(), mimeType: z.string().optional(), title: z.string().optional(), size: z.number().optional() });
 export const ToolContentSchema = z.discriminatedUnion('type', [TextContentSchema, ImageContentSchema, ResourceLinkSchema, DiffContentSchema, TerminalContentSchema]);
 export type ToolContent = z.infer<typeof ToolContentSchema>;

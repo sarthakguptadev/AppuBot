@@ -38,6 +38,10 @@ export const MAX_PAIR_FAILURES_TOTAL = 50;
 export class Auth {
   readonly ownerToken = randomToken(32);
   private agentTokens = new Map<string, AgentContext>();
+  /** each agent token's tools bridge: how many of its connections are open now */
+  private bridgeLinks = new Map<string, number>();
+  /** agent tokens whose bridge was connected and has none left */
+  private bridgesGone = new Set<string>();
   pairing: PairingCode | null = null;
 
   constructor(private store: Store) {}
@@ -66,7 +70,35 @@ export class Auth {
     return t;
   }
 
-  revokeAgentToken(token: string): void { this.agentTokens.delete(token); }
+  revokeAgentToken(token: string): void {
+    this.agentTokens.delete(token);
+    this.bridgeLinks.delete(token);
+    this.bridgesGone.delete(token);
+  }
+
+  /** An agent's tools bridge signed in with its token (the gateway's connection for it is open). */
+  bridgeLinked(token: string): void {
+    if (!this.agentTokens.has(token)) return;
+    this.bridgeLinks.set(token, (this.bridgeLinks.get(token) ?? 0) + 1);
+    this.bridgesGone.delete(token);
+  }
+
+  /** One of an agent's bridge connections closed: with none left, its bridge is gone (`bridgeGone`) until one opens again. */
+  bridgeUnlinked(token: string): void {
+    const open = (this.bridgeLinks.get(token) ?? 0) - 1;
+    if (!this.agentTokens.has(token) || open > 0) {
+      if (open > 0) this.bridgeLinks.set(token, open);
+      return;
+    }
+    this.bridgeLinks.delete(token);
+    this.bridgesGone.add(token);
+  }
+
+  /**
+   * The agent with this token had its tools bridge connected and lost it: the bridge exited or the agent dropped it,
+   * and the agent goes on without AppuBot's tools. An agent whose bridge never connected yet isn't counted.
+   */
+  bridgeGone(token: string): boolean { return this.bridgesGone.has(token); }
 
   newDeviceToken(): { token: string; hash: string } {
     const token = randomToken(32);

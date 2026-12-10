@@ -4,14 +4,14 @@
  * download against a stand-in registry: checked, unpacked and linked where the runtime looks, in a folder with a space
  * in its name. On Windows, a real `.exe` goes through the `.cmd` shim the runtime reads back.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
 import { BUILTIN_PROVIDERS, builtinAccountLogin, builtinInstallHint, cmdShimTarget, launchSpec } from '@appubot/agent-runtime';
-import { agentBuild, cmdShim, installNativeAgent, installRoute, linkFor, packageUrl, programIn, tarCommand } from './nativeInstall';
+import { agentBuild, cmdShim, installNativeAgent, installRoute, linkFor, packageUrl, programIn, tarCommand, muslInMaps, muslLinux } from './nativeInstall';
 
 const roots: string[] = [];
 afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
@@ -151,5 +151,45 @@ describe.runIf(process.platform === 'win32')('installing Codex on Windows', () =
     expect(cmdShimTarget(link)).toEqual({ exe });
     expect(launchSpec(link, ['--version'])).toEqual({ command: exe, args: ['--version'] });
     expect(execFileSync(exe).toString().trim().toLowerCase()).toBe(hostname().toLowerCase());
+  });
+});
+
+describe('musl Linux', () => {
+  const ALPINE = [
+    '55d0c2a4e000-55d0c2b1e000 r-xp 00000000 08:01 1312 /usr/bin/node',
+    '7f3a1c000000-7f3a1c050000 r-xp 00014000 08:01 2051 /lib/ld-musl-x86_64.so.1',
+    '7ffd4b9e2000-7ffd4ba03000 rw-p 00000000 00:00 0 [stack]',
+  ].join('\n');
+  const GLIBC = [
+    '55d0c2a4e000-55d0c2b1e000 r-xp 00000000 08:01 1312 /usr/bin/node',
+    '7f3a1c000000-7f3a1c195000 r-xp 00028000 08:01 4120 /usr/lib/x86_64-linux-gnu/libc.so.6',
+    '7f3a1c3a0000-7f3a1c3ca000 r-xp 00001000 08:01 4101 /usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2',
+    '7f3a1d000000-7f3a1d001000 r--p 00000000 08:01 9001 /home/ann/notes-about-musl.txt',
+  ].join('\n');
+
+  it('tells musl from glibc by the C library a process has loaded', () => {
+    expect(muslInMaps(ALPINE)).toBe(true);
+    expect(muslInMaps(ALPINE.replace('ld-musl-x86_64.so.1', 'libc.musl-aarch64.so.1'))).toBe(true);
+    expect(muslInMaps(GLIBC)).toBe(false);
+    expect(muslInMaps('')).toBe(false);
+  });
+
+  it('never asks Node for its diagnostic report (it can stop the app for seconds), however often it is asked', () => {
+    const report = vi.spyOn(process.report, 'getReport');
+    try {
+      for (let i = 0; i < 3; i++) {
+        muslLinux('linux');
+        agentBuild('copilot', 'linux', 'x64');
+        agentBuild('codex', 'linux', 'arm64');
+      }
+      expect(report).not.toHaveBeenCalled();
+    } finally {
+      report.mockRestore();
+    }
+  });
+
+  it('is never musl off Linux', () => {
+    expect(muslLinux('darwin')).toBe(false);
+    expect(muslLinux('win32')).toBe(false);
   });
 });
