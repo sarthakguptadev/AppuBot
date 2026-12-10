@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'Redondos',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Nuevo bot',
+  'sidebar.new': 'Nuevo',
+  'sidebar.newGroup': 'Nuevo grupo',
   'sidebar.clearSearch': 'Borrar la búsqueda',
   'sidebar.bots': 'Bots',
   'sidebar.allComputers': 'Todos los ordenadores',

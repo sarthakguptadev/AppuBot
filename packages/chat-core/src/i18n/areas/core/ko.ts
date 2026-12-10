@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': '둥글게',
   'appearance.shape.squircle': '스퀴클',
   'sidebar.newBot': '새 봇',
+  'sidebar.new': '새로 만들기',
+  'sidebar.newGroup': '새 그룹',
   'sidebar.clearSearch': '검색 지우기',
   'sidebar.bots': '봇',
   'sidebar.allComputers': '모든 컴퓨터',

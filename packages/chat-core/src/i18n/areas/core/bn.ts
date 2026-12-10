@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'গোল',
   'appearance.shape.squircle': 'স্কোয়ার্কল',
   'sidebar.newBot': 'নতুন বট',
+  'sidebar.new': 'নতুন',
+  'sidebar.newGroup': 'নতুন গ্রুপ',
   'sidebar.clearSearch': 'খোঁজা মুছুন',
   'sidebar.bots': 'বট',
   'sidebar.allComputers': 'সব কম্পিউটার',

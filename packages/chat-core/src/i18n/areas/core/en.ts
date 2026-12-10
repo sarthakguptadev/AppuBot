@@ -230,6 +230,8 @@ export const en = {
 
   // the sidebar
   'sidebar.newBot': 'New bot',
+  'sidebar.new': 'New',
+  'sidebar.newGroup': 'New group',
   'sidebar.clearSearch': 'Clear search',
   'sidebar.bots': 'Bots',
   'sidebar.allComputers': 'All computers',

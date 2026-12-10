@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'กลม',
   'appearance.shape.squircle': 'สควอร์เคิล',
   'sidebar.newBot': 'บอทใหม่',
+  'sidebar.new': 'สร้างใหม่',
+  'sidebar.newGroup': 'กลุ่มใหม่',
   'sidebar.clearSearch': 'ล้างการค้นหา',
   'sidebar.bots': 'บอท',
   'sidebar.allComputers': 'คอมพิวเตอร์ทั้งหมด',

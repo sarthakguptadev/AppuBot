@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'دائرية',
   'appearance.shape.squircle': 'مربعة مستديرة',
   'sidebar.newBot': 'روبوت جديد',
+  'sidebar.new': 'جديد',
+  'sidebar.newGroup': 'مجموعة جديدة',
   'sidebar.clearSearch': 'مسح البحث',
   'sidebar.bots': 'الروبوتات',
   'sidebar.allComputers': 'كل أجهزة الكمبيوتر',

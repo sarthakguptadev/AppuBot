@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'Круглые',
   'appearance.shape.squircle': 'Сквиркл',
   'sidebar.newBot': 'Новый бот',
+  'sidebar.new': 'Создать',
+  'sidebar.newGroup': 'Новая группа',
   'sidebar.clearSearch': 'Очистить поиск',
   'sidebar.bots': 'Боты',
   'sidebar.allComputers': 'Все компьютеры',

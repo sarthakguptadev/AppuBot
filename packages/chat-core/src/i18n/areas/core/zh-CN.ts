@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': '圆形',
   'appearance.shape.squircle': '圆角方形',
   'sidebar.newBot': '新建机器人',
+  'sidebar.new': '新建',
+  'sidebar.newGroup': '新建群组',
   'sidebar.clearSearch': '清除搜索',
   'sidebar.bots': '机器人',
   'sidebar.allComputers': '所有电脑',

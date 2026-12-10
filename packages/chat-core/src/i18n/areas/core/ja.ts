@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': '丸',
   'appearance.shape.squircle': 'スクワークル',
   'sidebar.newBot': '新しいボット',
+  'sidebar.new': '新規',
+  'sidebar.newGroup': '新しいグループ',
   'sidebar.clearSearch': '検索をクリア',
   'sidebar.bots': 'ボット',
   'sidebar.allComputers': 'すべてのコンピュータ',

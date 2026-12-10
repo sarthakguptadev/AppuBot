@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'Bulat',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Bot baru',
+  'sidebar.new': 'Baru',
+  'sidebar.newGroup': 'Grup baru',
   'sidebar.clearSearch': 'Hapus pencarian',
   'sidebar.bots': 'Bot',
   'sidebar.allComputers': 'Semua komputer',

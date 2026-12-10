@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'गोल',
   'appearance.shape.squircle': 'स्क्वर्कल',
   'sidebar.newBot': 'नया बॉट',
+  'sidebar.new': 'नया',
+  'sidebar.newGroup': 'नया ग्रुप',
   'sidebar.clearSearch': 'खोज साफ़ करें',
   'sidebar.bots': 'बॉट',
   'sidebar.allComputers': 'सभी कंप्यूटर',

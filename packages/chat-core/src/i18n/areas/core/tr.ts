@@ -204,6 +204,8 @@ export default {
   'appearance.shape.round': 'Yuvarlak',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Yeni bot',
+  'sidebar.new': 'Yeni',
+  'sidebar.newGroup': 'Yeni grup',
   'sidebar.clearSearch': 'Aramayı temizle',
   'sidebar.bots': 'Botlar',
   'sidebar.allComputers': 'Tüm bilgisayarlar',

@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElemen
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Plus, Search, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItem, type MenuItems } from '../ui';
-import { botMenuItems, groupMenuItems } from './rowMenus';
+import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
+import { botMenuItems, groupMenuItems, newMenuItems } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
@@ -447,36 +447,34 @@ export const RAISED = 'ab-edge bg-surface-2 hover:bg-[color-mix(in_srgb,var(--ab
 export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 
 /**
- * + : a new bot on the computer the filter picks (put on screen first, as picking it did); with every computer shown
- * and two or more of them, a menu of the computers asks which; with one, that one.
+ * + : a menu of what it makes: a bot, on the computer the filter picks (put on screen first, as picking it did; with
+ * every computer shown and two or more of them, a submenu of the computers asks which), and a group on the computer on
+ * screen, once it has bots and keeps groups.
  */
-function NewBotButton() {
+function NewMenu() {
   const t = useT();
   const { computers } = useComputers();
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
+  const groupsHere = useStore((s) => s.groupsSupported && s.bots.length > 0);
   const open = computers.filter((c) => !c.pending);
   const one = filter ? computers.find((c) => c.key === filter) : open.length > 1 ? null : open[0];
-  const button = (p?: { onClick: () => void; 'aria-expanded'?: boolean; 'aria-haspopup'?: 'menu' }) => (
-    <Tooltip label={t('sidebar.newBot')}>
-      <button
-        {...p}
-        type="button"
-        aria-label={t('sidebar.newBot')}
-        onClick={p?.onClick ?? (() => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })))}
-        onContextMenu={p ? undefined : contextMenu([{ label: t('sidebar.newBot'), icon: Plus, onSelect: () => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })) }])}
-        className={cn(STRIP_BUTTON, RAISED, p?.['aria-expanded'] && RAISED_ON)}
-      >
-        <Icon icon={Plus} size={16} />
-      </button>
-    </Tooltip>
-  );
-  if (one || !open.length) return button();
+  const items = newMenuItems({
+    computers: one || !open.length ? undefined : open.map((c) => ({ label: c.name, leading: <span className="grid size-4 place-items-center text-fg-2"><ComputerIcon c={c} size={15} /></span>, onSelect: () => void newBotOn(c) })),
+    groups: groupsHere,
+    on: { bot: () => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })), group: () => ui.openModal({ kind: 'group' }) },
+  });
   return (
     <Menu
       anchorClassName="flex shrink-0"
       className="min-w-[200px]"
-      items={open.map((c): MenuItem => ({ label: c.name, leading: <span className="grid size-4 place-items-center text-fg-2"><ComputerIcon c={c} size={15} /></span>, onSelect: () => void newBotOn(c) }))}
-      trigger={(p) => button(p)}
+      items={items}
+      trigger={(p) => (
+        <Tooltip label={t('sidebar.new')}>
+          <button {...p} type="button" aria-label={t('sidebar.new')} onContextMenu={contextMenu(items)} className={cn(STRIP_BUTTON, RAISED, p['aria-expanded'] && RAISED_ON)}>
+            <Icon icon={Plus} size={16} />
+          </button>
+        </Tooltip>
+      )}
     />
   );
 }
@@ -612,7 +610,7 @@ export function Sidebar() {
         {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
             apart: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
             computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
-            has no field) and +, which makes a bot (a group starts from a bot's menu). Connect apps is at the foot. The
+            has no field) and +, a menu that makes a bot or a group. Connect apps is at the foot. The
             room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <ComputerFilter />
@@ -627,8 +625,8 @@ export function Sidebar() {
               <Icon icon={Search} size={15} />
             </button>
           </Tooltip>
-          {/* + makes a bot, nothing else (the owner's call, 2026-11-18): a group starts from a bot's menu, Make a group */}
-          <NewBotButton />
+          {/* + opens a menu: a new bot or a new group (a group still starts from a bot's menu too, Make a group) */}
+          <NewMenu />
         </div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}

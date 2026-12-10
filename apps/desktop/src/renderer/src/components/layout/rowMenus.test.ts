@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MenuItem, MenuItems } from '../ui/Menu';
-import { MOVE_KEYS, botMenuItems, groupMenuItems, threadMenuItems, type BotMenu, type ThreadMenu } from './rowMenus';
+import { MOVE_KEYS, botMenuItems, groupMenuItems, newMenuItems, threadMenuItems, type BotMenu, type ThreadMenu } from './rowMenus';
 
 const labels = (items: MenuItems) => items.map((i) => (i === 'separator' ? '—' : i.label));
 const find = (items: MenuItems, label: string) => items.find((i): i is MenuItem => i !== 'separator' && i.label === label);
@@ -87,5 +87,30 @@ describe('a thread row’s right-click', () => {
     expect(labels(threadMenuItems(thread({ side: { live: true, failed: false } })))).toEqual(['Open', '—', 'Stop', 'Mark as unread', '—', 'Delete thread']);
     expect(labels(threadMenuItems(thread({ side: { live: false, failed: true } })))).toContain('Try again');
     expect(labels(threadMenuItems(thread({ side: { live: false, failed: false } })))).not.toContain('Rename');
+  });
+});
+
+describe('the sidebar’s +', () => {
+  it('makes a bot or a group', () => {
+    const on = acts('bot', 'group');
+    const items = newMenuItems({ groups: true, on });
+    expect(labels(items)).toEqual(['New bot', 'New group']);
+    find(items, 'New bot')!.onSelect();
+    find(items, 'New group')!.onSelect();
+    expect(on.bot).toHaveBeenCalledOnce();
+    expect(on.group).toHaveBeenCalledOnce();
+  });
+
+  it('has no New group where the computer makes none, or has no bots yet', () => {
+    expect(labels(newMenuItems({ groups: false, on: acts('bot', 'group') }))).toEqual(['New bot']);
+  });
+
+  it('asks which computer a new bot goes on, when there is a choice', () => {
+    const mac = vi.fn();
+    const items = newMenuItems({ computers: [{ label: 'Mac', onSelect: mac }, { label: 'Cloud', onSelect: vi.fn() }], groups: true, on: acts('bot', 'group') });
+    const bot = find(items, 'New bot')!;
+    expect(bot.items?.map((i) => i.label)).toEqual(['Mac', 'Cloud']);
+    bot.items![0]!.onSelect();
+    expect(mac).toHaveBeenCalledOnce();
   });
 });

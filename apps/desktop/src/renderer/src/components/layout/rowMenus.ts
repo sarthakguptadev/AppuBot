@@ -4,8 +4,8 @@
  * open it; name and edit it; pin, read state and place; what else it has; delete last, set apart. Callers pass the
  * actions, so the same rows run on the computer on screen or on one under All (features/cloud/awayActions.ts).
  */
-import { ArrowDown, ArrowUp, Archive, CircleCheck, Copy, FolderOpen, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
-import type { MenuItems } from '../ui/Menu';
+import { ArrowDown, ArrowUp, Archive, Bot, CircleCheck, Copy, FolderOpen, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
+import type { MenuItem, MenuItems } from '../ui/Menu';
 import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
 import { IS_MAC } from '../../lib/platform';
@@ -105,4 +105,22 @@ export function threadMenuItems(m: ThreadMenu): MenuItems {
     sep,
     { label: t('sidebar.deleteThread'), icon: Trash2, danger: true, onSelect: m.on.remove },
   ]);
+}
+
+export interface NewMenu {
+  /** the computers a new bot may go on, as rows, when there is a choice: New bot opens them as a submenu */
+  computers?: Omit<MenuItem, 'items' | 'more'>[];
+  /** the computer on screen has bots and makes groups */
+  groups: boolean;
+  on: { bot: Act; group: Act };
+}
+
+/** The sidebar's + : what it makes, a bot or a group. */
+export function newMenuItems(n: NewMenu): MenuItems {
+  return [
+    n.computers?.length
+      ? { label: t('sidebar.newBot'), icon: Bot, onSelect: () => {}, items: n.computers }
+      : { label: t('sidebar.newBot'), icon: Bot, onSelect: n.on.bot },
+    ...(n.groups ? [{ label: t('sidebar.newGroup'), icon: Users, onSelect: n.on.group }] : []),
+  ];
 }
