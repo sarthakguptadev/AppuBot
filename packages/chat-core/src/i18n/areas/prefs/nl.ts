@@ -481,6 +481,7 @@ export default {
   "prefs.usage.readFailed": "Kon gebruik niet lezen",
   "prefs.usage.range": "Periode",
   "prefs.usage.readAgain": "Opnieuw lezen",
+  "prefs.usage.exportCsv": "CSV exporteren",
   "prefs.usage.couldntRead": "Kon gebruik niet lezen.",
   "prefs.usage.noHistory": "Nog geen agentgeschiedenis op {computer}. Zodra een bot Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI of Pi gebruikt, verschijnt het gebruik hier.",
   "prefs.usage.cost": "Geschatte kosten",

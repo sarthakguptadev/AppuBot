@@ -472,6 +472,7 @@ export default {
   "prefs.usage.readFailed": "사용량을 읽을 수 없습니다",
   "prefs.usage.range": "기간",
   "prefs.usage.readAgain": "다시 읽기",
+  "prefs.usage.exportCsv": "CSV 내보내기",
   "prefs.usage.couldntRead": "사용량을 읽을 수 없습니다.",
   "prefs.usage.noHistory": "{computer}에 아직 에이전트 기록이 없습니다. 봇이 Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI 또는 Pi를 사용하면 사용량이 여기에 표시됩니다.",
   "prefs.usage.cost": "예상 비용",

@@ -472,6 +472,7 @@ export default {
   "prefs.usage.readFailed": "Không đọc được mức dùng",
   "prefs.usage.range": "Khoảng thời gian",
   "prefs.usage.readAgain": "Đọc lại",
+  "prefs.usage.exportCsv": "Xuất CSV",
   "prefs.usage.couldntRead": "Không đọc được mức dùng.",
   "prefs.usage.noHistory": "Chưa có lịch sử tác nhân trên {computer}. Khi bot dùng Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI hoặc Pi, mức dùng sẽ hiện ở đây.",
   "prefs.usage.cost": "Chi phí ước tính",

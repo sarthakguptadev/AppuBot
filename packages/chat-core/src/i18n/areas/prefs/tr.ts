@@ -481,6 +481,7 @@ export default {
   "prefs.usage.readFailed": "Kullanım okunamadı",
   "prefs.usage.range": "Zaman aralığı",
   "prefs.usage.readAgain": "Yeniden oku",
+  "prefs.usage.exportCsv": "CSV olarak dışa aktar",
   "prefs.usage.couldntRead": "Kullanım okunamadı.",
   "prefs.usage.noHistory": "{computer} üzerinde henüz ajan geçmişi yok. Bir bot Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI veya Pi kullandığında kullanımı burada görünür.",
   "prefs.usage.cost": "Tahmini maliyet",

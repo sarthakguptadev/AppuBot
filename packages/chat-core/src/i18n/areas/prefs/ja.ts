@@ -472,6 +472,7 @@ export default {
   "prefs.usage.readFailed": "使用量を読み取れませんでした",
   "prefs.usage.range": "期間",
   "prefs.usage.readAgain": "再読み込み",
+  "prefs.usage.exportCsv": "CSV を書き出す",
   "prefs.usage.couldntRead": "使用量を読み取れませんでした。",
   "prefs.usage.noHistory": "{computer}にはまだエージェントの履歴がありません。ボットがClaude Code、Codex、Grok、OpenCode、GitHub Copilot、Gemini CLI、Piを使うと、その使用量がここに表示されます。",
   "prefs.usage.cost": "推定コスト",

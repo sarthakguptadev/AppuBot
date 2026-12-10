@@ -216,7 +216,7 @@ export function useFileProgress(file: Partial<Pick<FileAttachment, 'id' | 'url'>
 /* ---------- Open and Download ---------- */
 
 /** The browser engine saves bytes where main can't (it asks where). */
-function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
+export function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
   const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType ?? '' }));
   const a = document.createElement('a');
   a.href = href;

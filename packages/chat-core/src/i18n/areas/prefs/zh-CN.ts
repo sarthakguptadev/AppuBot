@@ -472,6 +472,7 @@ export default {
   "prefs.usage.readFailed": "无法读取用量",
   "prefs.usage.range": "时间范围",
   "prefs.usage.readAgain": "重新读取",
+  "prefs.usage.exportCsv": "导出 CSV",
   "prefs.usage.couldntRead": "无法读取用量。",
   "prefs.usage.noHistory": "{computer}上还没有智能体历史记录。机器人使用 Claude Code、Codex、Grok、OpenCode、GitHub Copilot、Gemini CLI 或 Pi 后，用量会显示在这里。",
   "prefs.usage.cost": "估算费用",

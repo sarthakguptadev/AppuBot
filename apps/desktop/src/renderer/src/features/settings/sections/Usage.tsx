@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { agentDisplayName, agentLimits, agentWindows, cacheHitRate, threadTitle, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
 import type { LimitSample, LimitWindow, ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
-import { RefreshCw } from '../../../components/ui/icons';
+import { Download, RefreshCw } from '../../../components/ui/icons';
 import { BotAvatar, Button, Tooltip, cn } from '../../../components/ui';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
 import { GitHubActivity, type ActivityDay } from '../../../components/rare/GitHubActivity';
@@ -20,6 +20,8 @@ import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_B
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 import { tn, useT } from '../../../lib/i18n';
 import { usageCardId, useUsageFocus } from '../../usage/usageFocus';
+import { usageCsv, usageCsvName } from '../../usage/usageCsv';
+import { browserSave } from '../../cloud/remoteFiles';
 
 /*
  * Settings › Usage: how much the bots used their agents (only requests run in a bot's
@@ -517,6 +519,16 @@ export function UsageSection() {
   const empty = !!data && data.sources.length === 0;
   const unused = !!data && !empty && totals!.requests === 0;
   const history = useLimitHistory(supported);
+  const bots = useStore((s) => s.bots);
+  const threads = useStore((s) => s.threads);
+  const exportCsv = () => {
+    if (!data) return;
+    const csv = usageCsv(data, {
+      bot: (dir) => bots.find((b) => folderName(b.workspace) === dir)?.name,
+      chat: (id) => { const th = threads.find((x) => x.id === id); return th ? threadTitle(th) : undefined; },
+    });
+    browserSave(new TextEncoder().encode(csv), usageCsvName(data), 'text/csv');
+  };
   const day = new Date();
   const from = new Date(day.getFullYear(), day.getMonth(), day.getDate() - (range === 'today' ? 0 : range === '7d' ? 6 : 29)).getTime();
   const asOf = data ? new Date(`${data.pricesAsOf}T12:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -529,6 +541,11 @@ export function UsageSection() {
         action={(
           <div className="flex items-center gap-1">
             <SettingsSegmented label={t('prefs.usage.range')} value={range} onChange={setRange} options={usageRanges().map((r) => ({ value: r.id, label: r.label }))} />
+            {data && !empty ? (
+              <Tooltip label={t('prefs.usage.exportCsv')}>
+                <Button size="icon-sm" variant="ghost" icon={Download} aria-label={t('prefs.usage.exportCsv')} onClick={exportCsv} />
+              </Tooltip>
+            ) : null}
             <Tooltip label={t('prefs.usage.readAgain')}>
               <Button size="icon-sm" variant="ghost" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} loading={loading && !!data} onClick={() => void reload()} />
             </Tooltip>

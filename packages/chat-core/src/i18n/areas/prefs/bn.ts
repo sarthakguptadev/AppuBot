@@ -481,6 +481,7 @@ export default {
   "prefs.usage.readFailed": "ব্যবহার পড়া যায়নি",
   "prefs.usage.range": "সময়সীমা",
   "prefs.usage.readAgain": "আবার পড়ুন",
+  "prefs.usage.exportCsv": "CSV রপ্তানি করুন",
   "prefs.usage.couldntRead": "ব্যবহার পড়া যায়নি।",
   "prefs.usage.noHistory": "{computer}-এ এখনো কোনো এজেন্ট ইতিহাস নেই। কোনো বট Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI বা Pi ব্যবহার করলে তার ব্যবহার এখানে দেখাবে।",
   "prefs.usage.cost": "আনুমানিক খরচ",

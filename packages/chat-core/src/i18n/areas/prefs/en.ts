@@ -525,6 +525,7 @@ export const en = {
   // {computer}: the computer's name; {found}: the agents whose history was found there
   'prefs.usage.range': 'Time range',
   'prefs.usage.readAgain': 'Read again',
+  'prefs.usage.exportCsv': 'Export CSV',
   'prefs.usage.couldntRead': 'Couldn’t read usage.',
   'prefs.usage.noHistory': 'No agent history on {computer} yet. Once a bot uses Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI or Pi, its usage shows here.',
   'prefs.usage.cost': 'Estimated cost',

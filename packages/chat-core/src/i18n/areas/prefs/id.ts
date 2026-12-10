@@ -472,6 +472,7 @@ export default {
   "prefs.usage.readFailed": "Tidak bisa membaca penggunaan",
   "prefs.usage.range": "Rentang waktu",
   "prefs.usage.readAgain": "Baca lagi",
+  "prefs.usage.exportCsv": "Ekspor CSV",
   "prefs.usage.couldntRead": "Tidak bisa membaca penggunaan.",
   "prefs.usage.noHistory": "Belum ada riwayat agen di {computer}. Begitu bot memakai Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI, atau Pi, penggunaannya muncul di sini.",
   "prefs.usage.cost": "Perkiraan biaya",

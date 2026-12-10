@@ -499,6 +499,7 @@ export default {
   "prefs.usage.readFailed": "Не вдалося прочитати використання",
   "prefs.usage.range": "Період",
   "prefs.usage.readAgain": "Прочитати знову",
+  "prefs.usage.exportCsv": "Експорт у CSV",
   "prefs.usage.couldntRead": "Не вдалося прочитати використання.",
   "prefs.usage.noHistory": "На {computer} ще немає історії агентів. Щойно бот скористається Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI або Pi, його використання з’явиться тут.",
   "prefs.usage.cost": "Орієнтовна вартість",

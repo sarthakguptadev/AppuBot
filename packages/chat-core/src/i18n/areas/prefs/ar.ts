@@ -517,6 +517,7 @@ export default {
   "prefs.usage.readFailed": "تعذّرت قراءة الاستخدام",
   "prefs.usage.range": "النطاق الزمني",
   "prefs.usage.readAgain": "القراءة مجددًا",
+  "prefs.usage.exportCsv": "تصدير CSV",
   "prefs.usage.couldntRead": "تعذّرت قراءة الاستخدام.",
   "prefs.usage.noHistory": "لا يوجد سجل وكلاء على {computer} بعد. بمجرد أن يستخدم روبوت Claude Code أو Codex أو Grok أو OpenCode أو GitHub Copilot أو Gemini CLI أو Pi، يظهر استخدامه هنا.",
   "prefs.usage.cost": "التكلفة المقدّرة",
