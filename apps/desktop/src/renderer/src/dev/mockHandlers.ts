@@ -219,8 +219,9 @@ export function createHandlers(g: MockGateway): Handlers {
       ];
       const follows = (p.patch.follows ?? prev.follows)?.filter((k) => !own.includes(k));
       const next = BotSchema.parse({ ...prev, ...p.patch, ...global, ...(follows ? { follows } : {}), id: p.id, updatedAt: Date.now() });
-      // '' takes a character off
+      // '' takes a character off, or the bot out of its folder
       if (!next.characterId) delete next.characterId;
+      if (!next.folder) delete next.folder;
       return putBot(next);
     },
     'bots.delete': (p) => {
@@ -688,6 +689,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const next: Group = { ...prev, ...(p.patch.name !== undefined ? { name: p.patch.name } : {}), ...(p.patch.botIds ? { botIds: p.patch.botIds } : {}), updatedAt: Date.now() };
       if (p.patch.leadId !== undefined) { if (p.patch.leadId) next.leadId = p.patch.leadId; else delete next.leadId; }
       if (p.patch.pinned !== undefined) { if (p.patch.pinned) next.pinned = true; else delete next.pinned; }
+      if (p.patch.folder !== undefined) { if (p.patch.folder) next.folder = p.patch.folder; else delete next.folder; }
       if (p.patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
       else if (p.patch.providerId !== undefined) { if (p.patch.providerId !== prev.providerId) { delete next.modelId; delete next.effort; } next.providerId = p.patch.providerId; }
       if (p.patch.modelId !== undefined) { if (p.patch.modelId) next.modelId = p.patch.modelId; else delete next.modelId; }

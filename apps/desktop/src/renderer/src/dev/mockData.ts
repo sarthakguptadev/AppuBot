@@ -49,6 +49,8 @@ export interface MockOptions {
   /** `?groups=film`: the launch film's group instead: five bots (Appu leading), a launch day's conversation with
    * @mentions, a group goal on, one member working */
   groupsFilm: boolean;
+  /** `?folders=1`: the sidebar's folders, Scout, Pixel and Echo in Marketing, Ledger in Ops, and Personal empty */
+  folders: boolean;
   /** signed in to Composio (`?apps=onboarding` starts signed out) */
   appsKey: boolean;
   /** `?apps=none`: nothing connected yet; `?apps=one`: one Gmail; `?apps=many`: fifteen apps connected; `?apps=accounts`: two Gmail accounts and three Google Calendars */
@@ -166,6 +168,7 @@ export function readOptions(): MockOptions {
     groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
     groupsPinned: q.get('groups') === 'pinned',
     groupsFilm: q.get('groups') === 'film',
+    folders: q.get('folders') === '1',
     appsKey: q.get('apps') !== 'onboarding',
     appsSeed: (['none', 'one', 'many', 'accounts'] as const).find((x) => x === q.get('apps')),
     settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : undefined),
@@ -455,6 +458,7 @@ const system: SystemInfo = {
   globalDefaults: true,
   groupPins: true,
   botTitles: true,
+  rosterFolders: true,
   messageSearch: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/AppuBot',
@@ -609,6 +613,7 @@ export function buildSeed(opts: MockOptions): Seed {
     ...(mockCloudVoiceSettings() ? { voice: mockCloudVoiceSettings() } : {}),
     ...(opts.palette ? { palette: opts.palette } : {}),
     ...(opts.customTheme ? { customThemes: [HARBOR] } : {}),
+    ...(opts.folders ? { rosterFolders: ['Marketing', 'Ops', 'Personal'] } : {}),
     // Settings › Global: Appu is on it, Ledger has a model of its own (`?custom=1`: Appu too)
     defaultModelId: 'sonnet', defaultEffort: 'medium', defaultModeId: 'auto',
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
@@ -622,6 +627,7 @@ export function buildSeed(opts: MockOptions): Seed {
   return {
     snapshot: stressSnapshot({
       bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/AppuBot/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
+        : opts.folders && (b.id === IDS.ledger || FILM_BOTS.some((f) => f.id === b.id)) ? { ...b, folder: b.id === IDS.ledger ? 'Ops' : 'Marketing' }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Appu the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
         : opts.mainThread && b.id === IDS.appu ? { ...b, pinned: false, mainThreadId: opts.mainThread === 'on' ? IDS.main : MAIN_NEW }

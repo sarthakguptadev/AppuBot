@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
-import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
+import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -130,6 +130,7 @@ export class GroupsService {
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
+    if (patch.folder !== undefined) { const folder = cleanFolderName(patch.folder); if (folder) next.folder = folder; else delete next.folder; }
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
     else if (patch.providerId !== undefined) {

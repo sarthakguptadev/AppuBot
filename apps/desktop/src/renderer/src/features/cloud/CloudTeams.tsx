@@ -259,13 +259,15 @@ export function RenameComputerDialog({ computer, open, onClose }: { computer: { 
 }
 
 /** One field for a name (a team's, a computer's, a bot's): Save once it is a new name of 60 characters at most. */
-export function NameDialog({ open, onClose, current, busy, title, description, label, onSave }: {
+export function NameDialog({ open, onClose, current, busy, title, description, label, onSave, max = 60 }: {
   open: boolean; onClose: () => void; current: string; busy: boolean; title: string; description?: string; label: string; onSave: (name: string) => Promise<boolean>;
+  /** the longest name it takes */
+  max?: number;
 }) {
   const t = useT();
   const [name, setName] = useState(current);
   useEffect(() => { if (open) setName(current); }, [open, current]);
-  const ok = !!name.trim() && name.trim().length <= 60 && name.trim() !== current;
+  const ok = !!name.trim() && name.trim().length <= max && name.trim() !== current;
   const save = async () => { if (ok && await onSave(name.trim())) onClose(); };
   return (
     <Dialog
@@ -277,7 +279,7 @@ export function NameDialog({ open, onClose, current, busy, title, description, l
       footer={<><Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button><Button variant="primary" disabled={!ok} loading={busy} onClick={() => void save()}>{t('cloud.teams.save')}</Button></>}
     >
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={label} autoFocus className="w-full" />
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={max} aria-label={label} autoFocus className="w-full" />
       </form>
     </Dialog>
   );

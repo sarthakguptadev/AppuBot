@@ -1,11 +1,11 @@
 import { useT } from '../../lib/i18n';
 import { openFind } from '../../features/chat/ThreadSearch';
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
-import { ChevronDown, ChevronRight, Plus, Search, Users } from '../ui/icons';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
+import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
-import { botMenuItems, groupMenuItems, newMenuItems } from './rowMenus';
+import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
@@ -36,6 +36,7 @@ import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { moveBot, sendWaiting, useWaitingOrders, withWaiting } from '../../features/cloud/botOrder';
 import { slideOf, useRowDrag } from './rowDrag';
+import { inFolder, loadFolded, moveToFolder, newFolder, removeFolder, renameFolder, saveFolded, type FiledRow } from '../../features/folders/folders';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -166,6 +167,25 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
   );
 }
 
+/** The roster's folders, for the rows' Move to folder: every folder in order, and whether the computer on screen keeps them. */
+const FolderCtx = createContext<{ names: readonly string[]; on: boolean }>({ names: [], on: false });
+
+/** A row's Move to folder › (rowMenus.ts), where folders are kept. */
+function useFolderMove(row: FiledRow): FolderMove | undefined {
+  const f = useContext(FolderCtx);
+  if (!f.on) return undefined;
+  const filed = ('bot' in row ? row.bot.folder : row.group.folder) ?? '';
+  return {
+    current: filed ? f.names.find((n) => sameFolder(n, filed)) ?? filed : '',
+    names: f.names,
+    move: (name) => void moveToFolder(row, name),
+    create: () => ui.openModal({ kind: 'folder', onSave: (name) => newFolder(name, row) }),
+  };
+}
+
+/** where a row's bot or group is filed from: its computer, and whether that one is on screen */
+const filedFrom = (where: Where | undefined): { key: string; here: boolean } => ({ key: where?.c.key ?? 'local', here: !where?.away });
+
 /** A group of bots in the roster: its members on a turning shape, its name, the room's last line, who is working. */
 function GroupRow({ group, selected, members: theirs, where }: { group: Group; selected: boolean; members?: Bot[]; where?: Where }) {
   const t = useT();
@@ -212,9 +232,11 @@ function useGroupMenu(group: Group, where?: Where): MenuItems {
   const pinsHere = useStore((s) => !!s.system?.groupPins);
   const away = where?.away ? where.c.key : null;
   const there = (fn: () => unknown) => (away ? void actOn(away, { groupId: group.id }, fn) : void fn());
+  const folder = useFolderMove({ ...filedFrom(where), group });
   return groupMenuItems({
     pinned: !!group.pinned,
     pins: away ? true : pinsHere,
+    ...(folder ? { folder } : {}),
     on: {
       open: () => (away ? void openOnComputer(away, { groupId: group.id }) : ui.selectGroup(group.id)),
       pin: () => there(() => updateGroup(group.id, { pinned: !group.pinned })),
@@ -370,7 +392,9 @@ function useBotMenu({ bot, where, chat, unread, threadsOf, move }: {
   const t = useT();
   const away = where?.away ? where.c.key : null;
   const there = (fn: () => unknown) => (away ? void actOn(away, { botId: bot.id }, fn) : void fn());
+  const folder = useFolderMove({ ...filedFrom(where), bot });
   return botMenuItems({
+    ...(folder ? { folder } : {}),
     name: bot.name,
     pinned: !!bot.pinned,
     unread,
@@ -439,6 +463,75 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
 }
 
 /**
+ * A folder in the roster: its name on a quiet header line that folds it (this window remembers which are folded), then
+ * the bots and groups filed in it. Right-click the header (or its keyboard menu button) to rename or remove it; a
+ * folder stays while empty.
+ */
+function FolderSection({ name, count, folded, onToggle, rows, children }: {
+  name: string; count: number; folded: boolean; onToggle: () => void;
+  /** every bot and group listed, for a rename or removal to follow */
+  rows: () => readonly FiledRow[];
+  children: ReactNode;
+}) {
+  const t = useT();
+  const items: MenuItems = [
+    { label: t('folders.rename'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'folder', name, onSave: (to) => renameFolder(name, to, rows()) }) },
+    { label: t('folders.remove'), icon: FolderMinus, onSelect: () => void removeFolder(name, rows()) },
+  ];
+  return (
+    <div data-folder={name} className="mt-1 first:mt-0">
+      <div onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
+        <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
+          <Icon icon={Folder} size={16} className="shrink-0 text-muted" />
+          <span dir="auto" className="min-w-0 truncate text-ui font-semibold tracking-ui text-fg-2">{name}</span>
+          {folded && count ? <span className="shrink-0 text-note tabular-nums text-muted/80">{count}</span> : null}
+          <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-has-[:focus-visible]/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
+        </button>
+        <RowMenuButton label={t('sidebar.actions', { name })} items={items} />
+      </div>
+      {folded ? null : children}
+    </div>
+  );
+}
+
+/** a folder's header: a one-line row, its name a step quieter than a bot's */
+const FOLDER_HEAD = 'ab-press squircle no-drag flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+
+/**
+ * A list of bot rows that drag up or down among themselves (or ⌥↑ ⌥↓), each taking its new place on its own computer:
+ * the bots outside folders, or one folder's. `item` draws a row's insides and what follows it (its threads).
+ */
+function BotList({ rows, hereKey, item, children }: {
+  rows: readonly BotListing[]; hereKey: string;
+  item: (r: BotListing, move: { up: (() => void) | null; down: (() => void) | null }) => { row: ReactNode; after: ReactNode };
+  /** rows after the bots that don't drag (the groups) */
+  children?: ReactNode;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const { drag, rowProps } = useRowDrag({
+    rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-bot-row]') ?? []),
+    onDrop: (from, to) => moveBot(rows, from, to, hereKey),
+  });
+  return (
+    <ul ref={listRef} className="relative flex flex-col gap-px">
+      {drag ? <li aria-hidden className={LANDING} style={{ top: drag.at, height: drag.height }} /> : null}
+      {rows.map((r, i) => {
+        const lifted = drag?.from === i;
+        const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
+        const { row, after } = item(r, { up: i > 0 ? () => moveBot(rows, i, i - 1, hereKey) : null, down: i < rows.length - 1 ? () => moveBot(rows, i, i + 2, hereKey) : null });
+        return (
+          <li key={`${r.key}/${r.bot.id}`} data-bot-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
+            <div {...rowProps(i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">{row}</div>
+            {after}
+          </li>
+        );
+      })}
+      {children}
+    </ul>
+  );
+}
+
+/**
  * The top strip's round buttons (search, +), Connect apps and the rail's account button are the app's secondary button (components/ui/Button.tsx): an
  * ink fill with a hairline edge (index.css `.ab-edge`), a light step deeper under the pointer, and a dark one
  * while pressed or while what they open is open.
@@ -448,20 +541,26 @@ export const RAISED_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] h
 
 /**
  * + : a menu of what it makes: a bot, on the computer the filter picks (put on screen first, as picking it did; with
- * every computer shown and two or more of them, a submenu of the computers asks which), and a group on the computer on
- * screen, once it has bots and keeps groups.
+ * every computer shown and two or more of them, a submenu of the computers asks which), a group on the computer on
+ * screen, once it has bots and keeps groups, and a folder where folders are kept.
  */
 function NewMenu() {
   const t = useT();
   const { computers } = useComputers();
   const filter = shownFilter(useComputerFilter((s) => s.key), computers);
   const groupsHere = useStore((s) => s.groupsSupported && s.bots.length > 0);
+  const foldersHere = useStore((s) => !!s.system?.rosterFolders);
   const open = computers.filter((c) => !c.pending);
   const one = filter ? computers.find((c) => c.key === filter) : open.length > 1 ? null : open[0];
   const items = newMenuItems({
     computers: one || !open.length ? undefined : open.map((c) => ({ label: c.name, leading: <span className="grid size-4 place-items-center text-fg-2"><ComputerIcon c={c} size={15} /></span>, onSelect: () => void newBotOn(c) })),
     groups: groupsHere,
-    on: { bot: () => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })), group: () => ui.openModal({ kind: 'group' }) },
+    folders: foldersHere,
+    on: {
+      bot: () => (one ? void newBotOn(one) : ui.openModal({ kind: 'new-bot' })),
+      group: () => ui.openModal({ kind: 'group' }),
+      folder: () => ui.openModal({ kind: 'folder', onSave: (name) => newFolder(name) }),
+    },
   });
   return (
     <Menu
@@ -591,18 +690,57 @@ export function Sidebar() {
   );
   /** a bot's chats on its computer (Mark as read clears them) */
   const threadsOf = (key: string, botId: string): readonly Thread[] => (parts.find((p) => p.key === key)?.threads ?? []).filter((x) => x.botId === botId);
-  // a bot row dragged up or down (or ⌥↑ ⌥↓) takes its new place on its own computer
-  const listRef = useRef<HTMLUListElement>(null);
-  const { drag, rowProps } = useRowDrag({
-    rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-bot-row]') ?? []),
-    onDrop: (from, to) => moveBot(listed, from, to, hereKey),
+  // folders: every one the computer on screen keeps, in its order, then names only rows carry; the listed bots and
+  // groups filed in one sit under its header, the folders before the rest. A pinned one stays a tile, and its folder
+  // stays in the list (empty, if everything in it is pinned).
+  const foldersOn = useStore((s) => !!s.system?.rosterFolders);
+  const keptFolders = useStore((s) => s.settings?.rosterFolders);
+  const order = useMemo(
+    () => folderOrder(foldersOn ? keptFolders : [], [...pinned, ...listed].map((r) => r.bot.folder).concat([...pinnedGroups, ...groups].map((g) => g.group.folder))),
+    [foldersOn, keptFolders, pinned, listed, pinnedGroups, groups],
+  );
+  const sections = useMemo(() => inFolders(listed, groups, order, { bot: (r) => r.bot.folder, group: (g) => g.group.folder }), [listed, groups, order]);
+  const folderCtx = useMemo(() => ({ names: order, on: foldersOn }), [order, foldersOn]);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(loadFolded);
+  const toggleFolder = (name: string) => setFolded((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(name)) next.add(name);
+    saveFolded(next);
+    return next;
   });
+  const filedRows = (): FiledRow[] => [
+    ...[...pinned, ...listed].map((r): FiledRow => ({ key: r.key, here: r.here, bot: r.bot })),
+    ...[...pinnedGroups, ...groups].map((g): FiledRow => ({ key: g.key, here: g.here, group: g.group })),
+  ];
   // where each row's bot lives, on every row (one computer too: the owner's call, 2026-12-07)
   const wheres = useMemo(() => {
     const out: Record<string, Where> = {};
     for (const c of computers) out[c.key] = { c, away: !c.current, out: c.current ? null : rowOutOfReach(c, view), asleep: !c.current && asleepNow(c, view) ? outOfReach(c, view) : null };
     return out;
   }, [shape, view, lists, computers.map((c) => c.name + c.warn + (c.server ?? '')).join()]);
+
+  /** a bot's row in a list, and its threads under it while they show */
+  const botItem = (r: BotListing, move: { up: (() => void) | null; down: (() => void) | null }) => {
+    const threadsHere = r.here ? withThreads.has(r.bot.id) : awayWithThreads.has(`${r.key}/${r.bot.id}`);
+    const awayList = r.here ? undefined : awayLists[r.key];
+    // a bot on another computer opens and closes on its own (another computer's bot may share its id)
+    const openId = r.here ? r.bot.id : `${r.key}/${r.bot.id}`;
+    const away: AwayThreads | undefined = awayList ? { key: r.key, threads: awayList.threads, ...(awayList.asks ? { asks: awayList.asks } : {}) } : undefined;
+    return {
+      row: (
+        <BotRow
+          bot={r.bot} latest={r.latest} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
+          expanded={threadsHere ? expanded.has(openId) : undefined} onToggle={() => setOpen(openId, !expanded.has(openId))}
+          onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
+          where={wheres[r.key]}
+          threadsOf={() => threadsOf(r.key, r.bot.id)}
+          move={move}
+        />
+      ),
+      after: <AnimatePresence initial={false}>{threadsHere && expanded.has(openId) ? <BotThreads key="threads" bot={r.bot} away={away} /> : null}</AnimatePresence>,
+    };
+  };
+  const groupItem = (g: GroupListing) => <li key={`${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>;
 
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
@@ -629,7 +767,7 @@ export function Sidebar() {
           <NewMenu />
         </div>
 
-        {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
+        {/* one rail: the pinned bots as tiles, the folders, every other bot, then the groups */}
         {tab === 'bots' ? (
         <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
@@ -644,34 +782,18 @@ export function Sidebar() {
               ))}
             </ul>
           ) : null}
-          <ul ref={listRef} className="relative flex flex-col gap-px">
-            {drag ? <li aria-hidden className={LANDING} style={{ top: drag.at, height: drag.height }} /> : null}
-            {listed.map((r, i) => {
-              const threadsHere = r.here ? withThreads.has(r.bot.id) : awayWithThreads.has(`${r.key}/${r.bot.id}`);
-              const awayList = r.here ? undefined : awayLists[r.key];
-              // a bot on another computer opens and closes on its own (another computer's bot may share its id)
-              const openId = r.here ? r.bot.id : `${r.key}/${r.bot.id}`;
-              const away: AwayThreads | undefined = awayList ? { key: r.key, threads: awayList.threads, ...(awayList.asks ? { asks: awayList.asks } : {}) } : undefined;
-              const lifted = drag?.from === i;
-              const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
-              return (
-                <li key={`${r.key}/${r.bot.id}`} data-bot-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
-                  <div {...rowProps(i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">
-                  <BotRow
-                    bot={r.bot} latest={r.latest} main={r.chat} selected={r.here && selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
-                    expanded={threadsHere ? expanded.has(openId) : undefined} onToggle={() => setOpen(openId, !expanded.has(openId))}
-                    onOpen={(id) => setOpenBots((s) => shownFromRow(s, id))}
-                    where={wheres[r.key]}
-                    threadsOf={() => threadsOf(r.key, r.bot.id)}
-                    move={{ up: i > 0 ? () => moveBot(listed, i, i - 1, hereKey) : null, down: i < listed.length - 1 ? () => moveBot(listed, i, i + 2, hereKey) : null }}
-                  />
-                  </div>
-                  <AnimatePresence initial={false}>{threadsHere && expanded.has(openId) ? <BotThreads key="threads" bot={r.bot} away={away} /> : null}</AnimatePresence>
-                </li>
-              );
-            })}
-            {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><GroupRow group={g.group} members={g.here ? undefined : g.members} selected={g.here && g.group.id === selectedGroupId} where={wheres[g.key]} /></li>)}
-          </ul>
+          <FolderCtx.Provider value={folderCtx}>
+          {sections.folders.map((f) => (
+            <FolderSection
+              key={`folder:${f.name}`} name={f.name} count={f.bots.length + f.groups.length} folded={folded.has(f.name)} onToggle={() => toggleFolder(f.name)}
+              rows={() => filedRows().filter((r) => inFolder(r, f.name))}
+            >
+              <BotList rows={f.bots} hereKey={hereKey} item={botItem}>{f.groups.map(groupItem)}</BotList>
+            </FolderSection>
+          ))}
+          {sections.folders.length && (sections.bots.length || sections.groups.length) ? <div aria-hidden className="h-1.5" /> : null}
+          <BotList rows={sections.bots} hereKey={hereKey} item={botItem}>{sections.groups.map(groupItem)}</BotList>
+          </FolderCtx.Provider>
           {!count && !groups.length && !pinnedGroups.length ? (
             cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
               : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>

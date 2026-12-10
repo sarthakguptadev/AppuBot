@@ -4,7 +4,7 @@
  * open it; name and edit it; pin, read state and place; what else it has; delete last, set apart. Callers pass the
  * actions, so the same rows run on the computer on screen or on one under All (features/cloud/awayActions.ts).
  */
-import { ArrowDown, ArrowUp, Archive, Bot, CircleCheck, Copy, FolderOpen, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
+import { ArrowDown, ArrowUp, Archive, Bot, CircleCheck, Copy, Folder, FolderMinus, FolderOpen, FolderPlus, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
 import type { MenuItem, MenuItems } from '../ui/Menu';
 import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
@@ -12,6 +12,28 @@ import { IS_MAC } from '../../lib/platform';
 
 type Act = () => void;
 const sep = 'separator' as const;
+
+/** Move to folder, on a bot's or group's row: the folder it is in, every folder, and the moves */
+export interface FolderMove {
+  current: string;
+  names: readonly string[];
+  /** files it in that folder ('' takes it out) */
+  move: (name: string) => void;
+  /** a new folder, with it in */
+  create: Act;
+}
+
+/** Move to folder ›: each other folder, a new one, and out of the one it is in. */
+function folderItem(f: FolderMove) {
+  return {
+    label: t('folders.moveTo'), icon: Folder, onSelect: () => {},
+    items: [
+      ...f.names.filter((n) => n !== f.current).map((n) => ({ label: n, icon: Folder, onSelect: () => f.move(n) })),
+      { label: t('folders.newEllipsis'), icon: FolderPlus, onSelect: f.create },
+      ...(f.current ? [{ label: t('folders.takeOut'), icon: FolderMinus, onSelect: () => f.move('') }] : []),
+    ],
+  };
+}
 
 /** the ⌥↑ ⌥↓ (Alt+↑ Alt+↓) that move a focused row, shown beside Move up and Move down */
 export const MOVE_KEYS = { up: IS_MAC ? '⌥↑' : 'Alt+↑', down: IS_MAC ? '⌥↓' : 'Alt+↓' };
@@ -29,6 +51,8 @@ export interface BotMenu {
   groups: boolean;
   /** its folder is on this computer, to show in the file manager */
   workspace: boolean;
+  /** its computer keeps folders */
+  folder?: FolderMove;
   on: {
     open: Act; rename: Act; edit: Act; pin: Act; markRead: Act; markUnread: Act;
     moveUp: Act; moveDown: Act; makeGroup: Act; openWorkspace: Act; copyId: Act; remove: Act;
@@ -52,6 +76,7 @@ export function botMenuItems(b: BotMenu): MenuItems {
     { label: b.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: b.on.pin },
     ...read,
     ...move,
+    ...(b.folder ? [folderItem(b.folder)] : []),
     sep,
     // a group starts here (the + makes bots only): this bot in it, the others picked in the editor
     ...(b.groups ? [{ label: t('sidebar.makeGroup'), icon: Users, onSelect: b.on.makeGroup }] : []),
@@ -66,6 +91,8 @@ export interface GroupMenu {
   pinned: boolean;
   /** its computer keeps a group's pin */
   pins: boolean;
+  /** its computer keeps folders */
+  folder?: FolderMove;
   on: { open: Act; pin: Act; edit: Act; remove: Act };
 }
 
@@ -75,6 +102,7 @@ export function groupMenuItems(g: GroupMenu): MenuItems {
     sep,
     { label: t('nav.group.edit'), icon: Pencil, onSelect: g.on.edit },
     ...(g.pins ? [{ label: g.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: g.on.pin }] : []),
+    ...(g.folder ? [folderItem(g.folder)] : []),
     sep,
     { label: t('nav.group.delete'), icon: Trash2, danger: true, onSelect: g.on.remove },
   ]);
@@ -112,15 +140,18 @@ export interface NewMenu {
   computers?: Omit<MenuItem, 'items' | 'more'>[];
   /** the computer on screen has bots and makes groups */
   groups: boolean;
-  on: { bot: Act; group: Act };
+  /** the computer on screen keeps folders */
+  folders: boolean;
+  on: { bot: Act; group: Act; folder: Act };
 }
 
-/** The sidebar's + : what it makes, a bot or a group. */
+/** The sidebar's + : what it makes, a bot, a group or a folder. */
 export function newMenuItems(n: NewMenu): MenuItems {
   return [
     n.computers?.length
       ? { label: t('sidebar.newBot'), icon: Bot, onSelect: () => {}, items: n.computers }
       : { label: t('sidebar.newBot'), icon: Bot, onSelect: n.on.bot },
     ...(n.groups ? [{ label: t('sidebar.newGroup'), icon: Users, onSelect: n.on.group }] : []),
+    ...(n.folders ? [{ label: t('sidebar.newFolder'), icon: FolderPlus, onSelect: n.on.folder }] : []),
   ];
 }

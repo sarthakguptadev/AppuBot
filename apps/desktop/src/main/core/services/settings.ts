@@ -1,4 +1,5 @@
 import { APPUBOT_AI_PROVIDER_ID, SettingsSchema, creditModelAllowed, type Settings } from '@appubot/protocol';
+import { keptFolders } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { deepMerge } from '../util';
 import { checkCreditPick } from './credit';
@@ -14,6 +15,8 @@ export class SettingsService {
   update(patch: Partial<Settings>): Settings {
     const prev = this.get();
     const next = SettingsSchema.parse(deepMerge(prev, patch));
+    // the sidebar's folders: each once, cleaned up; none left is none
+    if (patch.rosterFolders !== undefined) { const kept = keptFolders(next.rosterFolders); if (kept.length) next.rosterFolders = kept; else delete next.rosterFolders; }
     // AppuBot AI (the launch bonus) as the agent for new bots: Sonnet or Haiku, no fast mode
     checkCreditPick(next.defaultProviderId, { modelId: patch.defaultModelId });
     if (next.defaultProviderId === APPUBOT_AI_PROVIDER_ID && next.defaultModelId && !creditModelAllowed(next.defaultModelId)) next.defaultModelId = '';

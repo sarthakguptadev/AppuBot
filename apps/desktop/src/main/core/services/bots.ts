@@ -9,7 +9,7 @@ import { BOT_COLORS, BOT_TITLE_MAX, BotSchema, BotShape, computerUseSupported, c
 import {
   ABOUT_FILE, ABOUT_MAX, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutIsEmpty, aboutPreface, aboutTemplate, appendMemory, capMemory, applyMemoryChanges, cleanEntry, forgetInMemory, keywordRecall, memoryFacts,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, relatedFacts, replaceInMemory,
-  applyTidy, groupLabel, renderThreadsGuide, THREADS_FIRST_RULE, type MemoryChange, type MemoryFact, type MemoryOp, type MemoryTidy,
+  applyTidy, cleanFolderName, groupLabel, renderThreadsGuide, THREADS_FIRST_RULE, type MemoryChange, type MemoryFact, type MemoryOp, type MemoryTidy,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { publicDoor } from '../mode';
@@ -460,8 +460,9 @@ export class BotsService {
     const back = opts.global ? [] : resetKeys(followed, ask.follows);
     const patch: MethodParams<'bots.update'>['patch'] = back.length ? { ...ask, ...globalPatch(back, st, back.includes('model') ? st.defaultProviderId : ask.providerId ?? prev.providerId) } : ask;
     if (patch.name !== undefined && !cleanBotName(patch.name)) throw new RpcError('invalid_params', t('main.bots.nameRequired'));
-    const next = BotSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: cleanBotName(patch.name) } : {}), ...(patch.title !== undefined ? { title: cleanBotTitle(patch.title) || undefined } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
+    const next = BotSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: cleanBotName(patch.name) } : {}), ...(patch.title !== undefined ? { title: cleanBotTitle(patch.title) || undefined } : {}), ...(patch.folder !== undefined ? { folder: cleanFolderName(patch.folder) || undefined } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     if (!next.title) delete next.title;
+    if (!next.folder) delete next.folder;
     // whose logins it runs on ('' takes the person off: an admin assigns it again); only a team's cloud computer sorts by person
     if (patch.memberId !== undefined && (!patch.memberId || !publicDoor(this.ctx.deps))) delete next.memberId;
     if (patch.memberId && !this.ctx.s.logins.members().some((m) => m.id === patch.memberId)) throw new RpcError('invalid_params', t('main.bots.noSuchMember'));

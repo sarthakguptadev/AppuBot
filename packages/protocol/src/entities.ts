@@ -249,6 +249,8 @@ export type BotThreads = z.infer<typeof BotThreadsSchema>;
 
 /** how long a bot's title may be (`Bot.title`) */
 export const BOT_TITLE_MAX = 40;
+/** how long a roster folder's name may be (`Bot.folder`, `Group.folder`, `Settings.rosterFolders`) */
+export const FOLDER_NAME_MAX = 40;
 
 export const BotSchema = z.object({
   id: Id,
@@ -284,6 +286,8 @@ export const BotSchema = z.object({
   appsOff: z.array(z.string()).default([]),
   /** pinned to the top of the roster, as a tile (the app's right-click menu; any device sees it) */
   pinned: z.boolean().default(false),
+  /** the roster folder it is filed in, by the folder's name (`Settings.rosterFolders`); absent: none. Older computers leave it out. */
+  folder: z.string().max(FOLDER_NAME_MAX).optional().catch(undefined),
   /**
    * Its place in the roster, dragged there in the app (chat-core `botOrder.ts`): the roster lists bots by this key, and
    * one without it by when it was made. Absent until the bot is first moved, and on computers that predate it.
@@ -1365,6 +1369,12 @@ export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 export const LiveVoice = z.string().regex(/^[a-z0-9_-]{0,40}$/);
 
 export const SettingsSchema = z.object({
+  /**
+   * The sidebar's folders, in their order (dragged there in the app). A folder stays while empty; only removing it
+   * drops its name. A name a bot or group is filed under (`Bot.folder`, `Group.folder`) and missing here still shows,
+   * after these. Absent: none yet, and on computers that predate folders.
+   */
+  rosterFolders: z.array(z.string().max(FOLDER_NAME_MAX)).max(200).optional().catch(undefined),
   theme: z.enum(['system', 'light', 'dark']).default('system'),
   /**
    * This computer's app theme: a built-in one's id or one of `customThemes` (absent: `appubot`), and the themes
@@ -1774,6 +1784,8 @@ export const SystemInfoSchema = z.object({
   groupPins: z.boolean().optional(),
   /** it keeps a bot's title (`Bot.title`): absent from computers that predate it, where the apps don't offer one */
   botTitles: z.boolean().optional(),
+  /** it keeps the sidebar's folders (`Bot.folder`, `Group.folder`, `Settings.rosterFolders`): absent from computers that predate them */
+  rosterFolders: z.boolean().optional(),
   /** the bot shapes it takes (absent from computers that predate it: only `BOT_SHAPES_V1`) */
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */

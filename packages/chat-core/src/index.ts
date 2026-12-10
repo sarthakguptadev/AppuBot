@@ -77,3 +77,4 @@ export * from './chatBackground';
 export * from './whatsNewHeader';
 export * from './allBots';
 export * from './botOrder';
+export * from './rosterFolders';

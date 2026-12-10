@@ -92,8 +92,8 @@ describe('a thread row’s right-click', () => {
 
 describe('the sidebar’s +', () => {
   it('makes a bot or a group', () => {
-    const on = acts('bot', 'group');
-    const items = newMenuItems({ groups: true, on });
+    const on = acts('bot', 'group', 'folder');
+    const items = newMenuItems({ groups: true, folders: false, on });
     expect(labels(items)).toEqual(['New bot', 'New group']);
     find(items, 'New bot')!.onSelect();
     find(items, 'New group')!.onSelect();
@@ -102,15 +102,45 @@ describe('the sidebar’s +', () => {
   });
 
   it('has no New group where the computer makes none, or has no bots yet', () => {
-    expect(labels(newMenuItems({ groups: false, on: acts('bot', 'group') }))).toEqual(['New bot']);
+    expect(labels(newMenuItems({ groups: false, folders: false, on: acts('bot', 'group', 'folder') }))).toEqual(['New bot']);
   });
 
   it('asks which computer a new bot goes on, when there is a choice', () => {
     const mac = vi.fn();
-    const items = newMenuItems({ computers: [{ label: 'Mac', onSelect: mac }, { label: 'Cloud', onSelect: vi.fn() }], groups: true, on: acts('bot', 'group') });
+    const items = newMenuItems({ computers: [{ label: 'Mac', onSelect: mac }, { label: 'Cloud', onSelect: vi.fn() }], groups: true, folders: false, on: acts('bot', 'group', 'folder') });
     const bot = find(items, 'New bot')!;
     expect(bot.items?.map((i) => i.label)).toEqual(['Mac', 'Cloud']);
     bot.items![0]!.onSelect();
     expect(mac).toHaveBeenCalledOnce();
+  });
+});
+
+describe('folders in the sidebar’s menus', () => {
+  it('+ makes a folder where the computer keeps them', () => {
+    const on = acts('bot', 'group', 'folder');
+    const items = newMenuItems({ groups: true, folders: true, on });
+    expect(labels(items)).toEqual(['New bot', 'New group', 'New folder']);
+    find(items, 'New folder')!.onSelect();
+    expect(on.folder).toHaveBeenCalledOnce();
+  });
+
+  it('moves a bot to another folder, a new one, or out of its own', () => {
+    const move = vi.fn();
+    const create = vi.fn();
+    const items = botMenuItems(bot({ folder: { current: 'Work', names: ['Work', 'Home'], move, create } }));
+    expect(labels(items).indexOf('Move to folder')).toBe(labels(items).indexOf('Move down') + 1);
+    const sub = find(items, 'Move to folder')!.items!;
+    expect(sub.map((i) => i.label)).toEqual(['Home', 'New folder…', 'Remove from folder']);
+    sub[0]!.onSelect();
+    sub[2]!.onSelect();
+    sub[1]!.onSelect();
+    expect(move.mock.calls).toEqual([['Home'], ['']]);
+    expect(create).toHaveBeenCalledOnce();
+    expect(labels(botMenuItems(bot()))).not.toContain('Move to folder');
+  });
+
+  it('moves a group the same way, with nothing to take it out of while it is in none', () => {
+    const items = groupMenuItems({ pinned: false, pins: true, folder: { current: '', names: ['Work'], move: vi.fn(), create: vi.fn() }, on: acts('open', 'pin', 'edit', 'remove') });
+    expect(find(items, 'Move to folder')!.items!.map((i) => i.label)).toEqual(['Work', 'New folder…']);
   });
 });
