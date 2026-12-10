@@ -17,6 +17,7 @@
   background: var(--dash-card);
   transition: inset-inline-start 220ms var(--ease-t3, ease), top 220ms var(--ease-t3, ease), width 220ms var(--ease-t3, ease), height 220ms var(--ease-t3, ease), box-shadow 160ms;
 }
+.dash-card:has(> .dash-handle:focus-visible) { outline: 2px solid var(--ab-ring); outline-offset: 2px; }
 .dash-card.dash-lifted {
   z-index: 2;
   transition: box-shadow 160ms;

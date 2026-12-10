@@ -25,6 +25,20 @@ export const resizedBox = <B extends GridBox>(b: B, dx: number, dy: number, colW
   clampBox({ ...b, w: b.w + Math.round(dx / (colW + GAP_PX)), h: b.h + Math.round(dy / (ROW_PX + GAP_PX)) });
 
 /**
+ * The keyboard's move and resize, as the board's other lists do it: ⌥ with an arrow moves the card one cell, ⌥⇧ with an
+ * arrow makes it a cell wider, narrower, taller or shorter (left and right swap in a right-to-left layout). Null for any
+ * other key, or when the card can't go further.
+ */
+export function keyedBox<B extends GridBox>(b: B, e: Pick<KeyboardEvent, 'key' | 'altKey' | 'metaKey' | 'ctrlKey' | 'shiftKey'>, rtl = false): B | null {
+  if (!e.altKey || e.metaKey || e.ctrlKey) return null;
+  const step = { ArrowLeft: [rtl ? 1 : -1, 0], ArrowRight: [rtl ? -1 : 1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!step) return null;
+  const [dx, dy] = step as [number, number];
+  const next = clampBox(e.shiftKey ? { ...b, w: b.w + dx, h: b.h + dy } : { ...b, x: b.x + dx, y: b.y + dy });
+  return next.x === b.x && next.y === b.y && next.w === b.w && next.h === b.h ? null : next;
+}
+
+/**
  * The board as it would settle with `box` where the pointer has it. A card moved (from `origin`) onto one card of its
  * own size trades places with it, so the rest stay put; otherwise the others make room (protocol `settleBoxes`).
  */

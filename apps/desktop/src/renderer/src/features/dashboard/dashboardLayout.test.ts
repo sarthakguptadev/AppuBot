@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GAP_PX, ROW_PX, axisTicks, boardHeight, boxRect, columnWidth, movedBox, previewLayout, resizedBox, sameLayout } from './dashboardLayout';
+import { GAP_PX, ROW_PX, axisTicks, boardHeight, boxRect, columnWidth, keyedBox, movedBox, previewLayout, resizedBox, sameLayout } from './dashboardLayout';
 
 describe('the Dashboard grid on screen', () => {
   const colW = columnWidth(12 * 60 + 11 * GAP_PX);
@@ -8,6 +8,23 @@ describe('the Dashboard grid on screen', () => {
     expect(colW).toBe(60);
     expect(boxRect({ x: 1, y: 1, w: 3, h: 2 }, colW)).toEqual({ left: 72, top: ROW_PX + GAP_PX, width: 3 * 60 + 2 * GAP_PX, height: 2 * ROW_PX + GAP_PX });
     expect(boardHeight([{ x: 0, y: 0, w: 3, h: 2 }, { x: 3, y: 1, w: 3, h: 3 }])).toBe(4 * (ROW_PX + GAP_PX) - GAP_PX);
+  });
+
+  it('moves a card a cell with ⌥ and an arrow, and sizes it with ⌥⇧, never off the grid', () => {
+    const k = (key: string, more: Partial<KeyboardEvent> = {}) => ({ key, altKey: true, metaKey: false, ctrlKey: false, shiftKey: false, ...more });
+    const b = { id: 'a', x: 2, y: 1, w: 3, h: 2 };
+    expect(keyedBox(b, k('ArrowRight'))).toMatchObject({ x: 3, y: 1, w: 3, h: 2 });
+    expect(keyedBox(b, k('ArrowRight'), true)).toMatchObject({ x: 1 });
+    expect(keyedBox(b, k('ArrowUp'))).toMatchObject({ y: 0 });
+    expect(keyedBox(b, k('ArrowDown', { shiftKey: true }))).toMatchObject({ x: 2, y: 1, w: 3, h: 3 });
+    expect(keyedBox(b, k('ArrowLeft', { shiftKey: true }))).toMatchObject({ w: 2 });
+    // at an edge, at the smallest size, or without ⌥: nothing
+    expect(keyedBox({ ...b, y: 0 }, k('ArrowUp'))).toBeNull();
+    expect(keyedBox({ ...b, x: 9 }, k('ArrowRight'))).toBeNull();
+    expect(keyedBox({ ...b, w: 2 }, k('ArrowLeft', { shiftKey: true }))).toBeNull();
+    expect(keyedBox(b, k('ArrowUp', { altKey: false }))).toBeNull();
+    expect(keyedBox(b, k('ArrowUp', { metaKey: true }))).toBeNull();
+    expect(keyedBox(b, k('Enter'))).toBeNull();
   });
 
   it('snaps a drag and a resize to whole cells inside the grid', () => {
