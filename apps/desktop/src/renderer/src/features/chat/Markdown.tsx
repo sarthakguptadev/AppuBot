@@ -3,7 +3,7 @@
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -24,6 +24,7 @@ import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 import { useT } from '../../lib/i18n';
+import { streamBlocks } from './streamBlocks';
 
 export function CopyButton({ text, className, label: own, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
   const t = useT();
@@ -225,27 +226,52 @@ export type MarkdownVariant = 'assistant' | 'user' | 'muted';
  */
 const TREES_MAX = 600;
 const trees = new MemoryLru<ReactElement>(TREES_MAX);
+/** the settled blocks of replies streaming in (`StreamingMarkdown`), apart so they never push out finished messages' trees */
+const BLOCK_TREES_MAX = 300;
+const blockTrees = new MemoryLru<ReactElement>(BLOCK_TREES_MAX);
 
 /**
  * The tree for a finished text: parsed now on a miss, the kept one on a hit. With maths on, a text holding some is
  * typeset once KaTeX is here; until then it reads as written and isn't kept (it is parsed again once KaTeX comes).
  */
-export function markdownTree(text: string, math: boolean): ReactElement {
+export function markdownTree(text: string, math: boolean, cache = trees): ReactElement {
   const typeset = math && hasMath(text);
   const key = `${typeset ? 'm' : 'p'}:${contentHash(text)}`;
-  const hit = trees.get(key);
+  const hit = cache.get(key);
   if (hit) return hit;
   if (typeset && !mathPlugins) return ReactMarkdown({ children: text, remarkPlugins, components });
   const tree = typeset && mathPlugins
     ? ReactMarkdown({ children: text, remarkPlugins: mathPlugins.remark, rehypePlugins: mathPlugins.rehype, components })
     : ReactMarkdown({ children: text, remarkPlugins, components });
-  trees.set(key, tree);
+  cache.set(key, tree);
   return tree;
 }
 
 /**
- * Chat markdown. While `streaming`, text is revealed at a steady adaptive cadence (not in network clumps),
- * the markdown re-parse is deferred/coalesced by React, and code blocks re-highlight on a throttle.
+ * A reply streaming in: its blocks that are done (`streamBlocks`) come from their kept trees, the same elements every
+ * frame, so React skips them; only the last block, the one still growing, is parsed and drawn again. The page holds the
+ * same elements as the whole text parsed at once.
+ */
+export function StreamingMarkdown({ text, math }: { text: string; math: boolean }): ReactElement {
+  const blocks = streamBlocks(text);
+  const last = blocks.length - 1;
+  const live = blocks[last]!;
+  const typeset = math && hasMath(live);
+  return (
+    <>
+      {blocks.map((b, i) => (i < last ? <Fragment key={i}>{markdownTree(b, math, blockTrees)}</Fragment> : null))}
+      {typeset && mathPlugins ? (
+        <ReactMarkdown key={last} remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{live}</ReactMarkdown>
+      ) : (
+        <ReactMarkdown key={last} remarkPlugins={remarkPlugins} components={components}>{live}</ReactMarkdown>
+      )}
+    </>
+  );
+}
+
+/**
+ * Chat markdown. While `streaming`, text is revealed at a steady adaptive cadence (not in network clumps), only its
+ * last block is parsed again (`StreamingMarkdown`), deferred/coalesced by React, and code blocks re-highlight on a throttle.
  */
 export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, variant = 'assistant', className }: {
   text: string; streaming?: boolean; variant?: MarkdownVariant; className?: string;
@@ -267,13 +293,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   return (
     <div className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
       <StreamingCtx.Provider value={isStreaming}>
-        {isStreaming ? (
-          typeset && mathPlugins ? (
-            <ReactMarkdown remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{rendered}</ReactMarkdown>
-          ) : (
-            <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{rendered}</ReactMarkdown>
-          )
-        ) : tree}
+        {isStreaming ? <StreamingMarkdown text={rendered} math={math} /> : tree}
       </StreamingCtx.Provider>
     </div>
   );
