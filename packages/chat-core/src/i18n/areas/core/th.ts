@@ -266,8 +266,6 @@ export default {
   'ctx.open': 'เปิด',
   'ctx.markRead': 'ทำเครื่องหมายว่าอ่านแล้ว',
   'ctx.markUnread': 'ทำเครื่องหมายว่ายังไม่อ่าน',
-  'ctx.moveUp': 'เลื่อนขึ้น',
-  'ctx.moveDown': 'เลื่อนลง',
   'ctx.copyBotId': 'คัดลอก ID บอท',
   'ctx.createAccount': 'สร้างบัญชี',
   'ctx.openLink': 'เปิดลิงก์',

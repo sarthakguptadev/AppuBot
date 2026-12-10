@@ -266,8 +266,6 @@ export default {
   'ctx.open': 'Mở',
   'ctx.markRead': 'Đánh dấu đã đọc',
   'ctx.markUnread': 'Đánh dấu chưa đọc',
-  'ctx.moveUp': 'Chuyển lên',
-  'ctx.moveDown': 'Chuyển xuống',
   'ctx.copyBotId': 'Sao chép ID bot',
   'ctx.createAccount': 'Tạo tài khoản',
   'ctx.openLink': 'Mở liên kết',

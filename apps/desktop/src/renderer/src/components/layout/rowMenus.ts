@@ -4,11 +4,10 @@
  * open it; name and edit it; pin, read state and place; what else it has; delete last, set apart. Callers pass the
  * actions, so the same rows run on the computer on screen or on one under All (features/cloud/awayActions.ts).
  */
-import { ArrowDown, ArrowUp, Archive, Bot, CircleCheck, Copy, Folder, FolderMinus, FolderOpen, FolderPlus, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
+import { Archive, Bot, CircleCheck, Copy, Folder, FolderMinus, FolderOpen, FolderPlus, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
 import type { MenuItem, MenuItems } from '../ui/Menu';
 import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
-import { IS_MAC } from '../../lib/platform';
 
 type Act = () => void;
 const sep = 'separator' as const;
@@ -35,9 +34,6 @@ function folderItem(f: FolderMove) {
   };
 }
 
-/** the ⌥↑ ⌥↓ (Alt+↑ Alt+↓) that move a focused row, shown beside Move up and Move down */
-export const MOVE_KEYS = { up: IS_MAC ? '⌥↑' : 'Alt+↑', down: IS_MAC ? '⌥↓' : 'Alt+↓' };
-
 export interface BotMenu {
   name: string;
   pinned: boolean;
@@ -45,8 +41,6 @@ export interface BotMenu {
   unread: boolean;
   /** a chat to mark unread, none of it on screen (the chat on screen reads itself at once) */
   canMarkUnread: boolean;
-  /** its place in the list (absent on a pinned tile, which keeps the list's order) */
-  move?: { up: boolean; down: boolean };
   /** its computer makes groups */
   groups: boolean;
   /** its folder is on this computer, to show in the file manager */
@@ -55,7 +49,7 @@ export interface BotMenu {
   folder?: FolderMove;
   on: {
     open: Act; rename: Act; edit: Act; pin: Act; markRead: Act; markUnread: Act;
-    moveUp: Act; moveDown: Act; makeGroup: Act; openWorkspace: Act; copyId: Act; remove: Act;
+    makeGroup: Act; openWorkspace: Act; copyId: Act; remove: Act;
   };
 }
 
@@ -63,10 +57,6 @@ export function botMenuItems(b: BotMenu): MenuItems {
   const read = b.unread
     ? [{ label: t('ctx.markRead'), icon: CircleCheck, onSelect: b.on.markRead }]
     : b.canMarkUnread ? [{ label: t('ctx.markUnread'), icon: Mail, onSelect: b.on.markUnread }] : [];
-  const move = b.move ? [
-    { label: t('ctx.moveUp'), icon: ArrowUp, shortcut: MOVE_KEYS.up, disabled: !b.move.up, onSelect: b.on.moveUp },
-    { label: t('ctx.moveDown'), icon: ArrowDown, shortcut: MOVE_KEYS.down, disabled: !b.move.down, onSelect: b.on.moveDown },
-  ] : [];
   return tidy([
     { label: t('ctx.open'), icon: MessageCircle, onSelect: b.on.open },
     sep,
@@ -75,7 +65,6 @@ export function botMenuItems(b: BotMenu): MenuItems {
     sep,
     { label: b.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: b.on.pin },
     ...read,
-    ...move,
     ...(b.folder ? [folderItem(b.folder)] : []),
     sep,
     // a group starts here (the + makes bots only): this bot in it, the others picked in the editor

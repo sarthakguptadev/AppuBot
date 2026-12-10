@@ -271,8 +271,6 @@ export default {
   'ctx.open': 'فتح',
   'ctx.markRead': 'تعليم كمقروء',
   'ctx.markUnread': 'تعليم كغير مقروء',
-  'ctx.moveUp': 'نقل لأعلى',
-  'ctx.moveDown': 'نقل لأسفل',
   'ctx.copyBotId': 'نسخ معرّف البوت',
   'ctx.createAccount': 'إنشاء حساب',
   'ctx.openLink': 'فتح الرابط',

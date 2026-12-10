@@ -267,8 +267,6 @@ export default {
   'ctx.open': 'খুলুন',
   'ctx.markRead': 'পড়া হয়েছে হিসেবে চিহ্নিত করুন',
   'ctx.markUnread': 'পড়া হয়নি হিসেবে চিহ্নিত করুন',
-  'ctx.moveUp': 'উপরে সরান',
-  'ctx.moveDown': 'নিচে সরান',
   'ctx.copyBotId': 'বট ID কপি করুন',
   'ctx.createAccount': 'অ্যাকাউন্ট তৈরি করুন',
   'ctx.openLink': 'লিঙ্ক খুলুন',

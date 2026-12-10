@@ -1,20 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MenuItem, MenuItems } from '../ui/Menu';
-import { MOVE_KEYS, botMenuItems, groupMenuItems, newMenuItems, threadMenuItems, type BotMenu, type ThreadMenu } from './rowMenus';
+import { botMenuItems, groupMenuItems, newMenuItems, threadMenuItems, type BotMenu, type ThreadMenu } from './rowMenus';
 
 const labels = (items: MenuItems) => items.map((i) => (i === 'separator' ? '—' : i.label));
 const find = (items: MenuItems, label: string) => items.find((i): i is MenuItem => i !== 'separator' && i.label === label);
 const acts = <K extends string>(...keys: K[]) => Object.fromEntries(keys.map((k) => [k, vi.fn()])) as Record<K, ReturnType<typeof vi.fn>>;
 
-const botOn = () => acts('open', 'rename', 'edit', 'pin', 'markRead', 'markUnread', 'moveUp', 'moveDown', 'makeGroup', 'openWorkspace', 'copyId', 'remove');
+const botOn = () => acts('open', 'rename', 'edit', 'pin', 'markRead', 'markUnread', 'makeGroup', 'openWorkspace', 'copyId', 'remove');
 const bot = (over: Partial<BotMenu> = {}): BotMenu => ({
-  name: 'Ledger', pinned: false, unread: false, canMarkUnread: true, move: { up: true, down: true }, groups: true, workspace: true, on: botOn(), ...over,
+  name: 'Ledger', pinned: false, unread: false, canMarkUnread: true, groups: true, workspace: true, on: botOn(), ...over,
 });
 
 describe('a bot row’s right-click', () => {
-  it('opens, names and edits it, pins it, marks it, moves it, then the rest, Delete last', () => {
+  it('opens, names and edits it, pins it, marks it, then the rest, Delete last', () => {
     expect(labels(botMenuItems(bot()))).toEqual([
-      'Open', '—', 'Rename', 'Bot settings', '—', 'Pin to top', 'Mark as unread', 'Move up', 'Move down', '—',
+      'Open', '—', 'Rename', 'Bot settings', '—', 'Pin to top', 'Mark as unread', '—',
       'Make a group', 'Open workspace folder', 'Copy bot ID', '—', 'Delete bot',
     ]);
     expect(find(botMenuItems(bot()), 'Delete bot')?.danger).toBe(true);
@@ -31,14 +31,12 @@ describe('a bot row’s right-click', () => {
     expect(labels(botMenuItems(bot({ canMarkUnread: false })))).not.toContain('Mark as unread');
   });
 
-  it('greys out the move it can’t make at either end of the list, and shows its keys', () => {
-    const rows = botMenuItems(bot({ move: { up: false, down: true } }));
-    expect(find(rows, 'Move up')).toMatchObject({ disabled: true, shortcut: MOVE_KEYS.up });
-    expect(find(rows, 'Move down')).toMatchObject({ disabled: false, shortcut: MOVE_KEYS.down });
-  });
-
-  it('on a pinned tile, has no moves (tiles keep the list’s order)', () => {
-    expect(labels(botMenuItems(bot({ move: undefined })))).not.toContain('Move up');
+  it('has no Move up or Move down (⌥↑ ⌥↓ and dragging move a row)', () => {
+    for (const b of [bot(), bot({ pinned: true, unread: true }), bot({ folder: { current: '', names: ['Work'], move: vi.fn(), create: vi.fn() } })]) {
+      const rows = labels(botMenuItems(b));
+      expect(rows).not.toContain('Move up');
+      expect(rows).not.toContain('Move down');
+    }
   });
 
   it('leaves out what its computer can’t do: groups, a folder on another computer', () => {
@@ -50,7 +48,7 @@ describe('a bot row’s right-click', () => {
 
   it('runs each row’s own action', () => {
     const b = bot();
-    for (const [label, key] of [['Open', 'open'], ['Rename', 'rename'], ['Move down', 'moveDown'], ['Copy bot ID', 'copyId'], ['Delete bot', 'remove']] as const) {
+    for (const [label, key] of [['Open', 'open'], ['Rename', 'rename'], ['Pin to top', 'pin'], ['Copy bot ID', 'copyId'], ['Delete bot', 'remove']] as const) {
       find(botMenuItems(b), label)!.onSelect();
       expect(b.on[key]).toHaveBeenCalledOnce();
     }
@@ -128,7 +126,7 @@ describe('folders in the sidebar’s menus', () => {
     const move = vi.fn();
     const create = vi.fn();
     const items = botMenuItems(bot({ folder: { current: 'Work', names: ['Work', 'Home'], move, create } }));
-    expect(labels(items).indexOf('Move to folder')).toBe(labels(items).indexOf('Move down') + 1);
+    expect(labels(items).indexOf('Move to folder')).toBe(labels(items).indexOf('Mark as unread') + 1);
     const sub = find(items, 'Move to folder')!.items!;
     expect(sub.map((i) => i.label)).toEqual(['Home', 'New folder…', 'Remove from folder']);
     sub[0]!.onSelect();

@@ -267,8 +267,6 @@ export default {
   'ctx.open': 'Apri',
   'ctx.markRead': 'Segna come letto',
   'ctx.markUnread': 'Segna come non letto',
-  'ctx.moveUp': 'Sposta su',
-  'ctx.moveDown': 'Sposta giù',
   'ctx.copyBotId': 'Copia ID del bot',
   'ctx.createAccount': 'Crea account',
   'ctx.openLink': 'Apri link',

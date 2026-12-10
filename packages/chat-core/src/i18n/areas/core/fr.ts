@@ -267,8 +267,6 @@ export default {
   'ctx.open': 'Ouvrir',
   'ctx.markRead': 'Marquer comme lu',
   'ctx.markUnread': 'Marquer comme non lu',
-  'ctx.moveUp': 'Monter',
-  'ctx.moveDown': 'Descendre',
   'ctx.copyBotId': 'Copier l’ID du bot',
   'ctx.createAccount': 'Créer un compte',
   'ctx.openLink': 'Ouvrir le lien',

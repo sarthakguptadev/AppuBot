@@ -266,8 +266,6 @@ export default {
   'ctx.open': 'Buka',
   'ctx.markRead': 'Tandai sudah dibaca',
   'ctx.markUnread': 'Tandai belum dibaca',
-  'ctx.moveUp': 'Pindah ke atas',
-  'ctx.moveDown': 'Pindah ke bawah',
   'ctx.copyBotId': 'Salin ID bot',
   'ctx.createAccount': 'Buat akun',
   'ctx.openLink': 'Buka tautan',

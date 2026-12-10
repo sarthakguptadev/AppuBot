@@ -266,8 +266,6 @@ export default {
   'ctx.open': '打开',
   'ctx.markRead': '标为已读',
   'ctx.markUnread': '标为未读',
-  'ctx.moveUp': '上移',
-  'ctx.moveDown': '下移',
   'ctx.copyBotId': '复制机器人 ID',
   'ctx.createAccount': '创建账户',
   'ctx.openLink': '打开链接',

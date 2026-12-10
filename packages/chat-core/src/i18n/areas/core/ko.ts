@@ -266,8 +266,6 @@ export default {
   'ctx.open': '열기',
   'ctx.markRead': '읽음으로 표시',
   'ctx.markUnread': '읽지 않음으로 표시',
-  'ctx.moveUp': '위로 이동',
-  'ctx.moveDown': '아래로 이동',
   'ctx.copyBotId': '봇 ID 복사',
   'ctx.createAccount': '계정 만들기',
   'ctx.openLink': '링크 열기',

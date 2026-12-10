@@ -266,8 +266,6 @@ export default {
   'ctx.open': '開く',
   'ctx.markRead': '既読にする',
   'ctx.markUnread': '未読にする',
-  'ctx.moveUp': '上へ移動',
-  'ctx.moveDown': '下へ移動',
   'ctx.copyBotId': 'ボットIDをコピー',
   'ctx.createAccount': 'アカウントを作成',
   'ctx.openLink': 'リンクを開く',

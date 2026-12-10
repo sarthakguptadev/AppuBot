@@ -267,8 +267,6 @@ export default {
   'ctx.open': 'Aç',
   'ctx.markRead': 'Okundu olarak işaretle',
   'ctx.markUnread': 'Okunmadı olarak işaretle',
-  'ctx.moveUp': 'Yukarı taşı',
-  'ctx.moveDown': 'Aşağı taşı',
   'ctx.copyBotId': 'Bot kimliğini kopyala',
   'ctx.createAccount': 'Hesap oluştur',
   'ctx.openLink': 'Bağlantıyı aç',

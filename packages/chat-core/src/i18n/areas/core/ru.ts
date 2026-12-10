@@ -269,8 +269,6 @@ export default {
   'ctx.open': 'Открыть',
   'ctx.markRead': 'Отметить как прочитанное',
   'ctx.markUnread': 'Отметить как непрочитанное',
-  'ctx.moveUp': 'Переместить вверх',
-  'ctx.moveDown': 'Переместить вниз',
   'ctx.copyBotId': 'Копировать ID бота',
   'ctx.createAccount': 'Создать аккаунт',
   'ctx.openLink': 'Открыть ссылку',

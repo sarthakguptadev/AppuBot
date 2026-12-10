@@ -292,8 +292,6 @@ export const en = {
   'ctx.open': 'Open',
   'ctx.markRead': 'Mark as read',
   'ctx.markUnread': 'Mark as unread',
-  'ctx.moveUp': 'Move up',
-  'ctx.moveDown': 'Move down',
   'ctx.copyBotId': 'Copy bot ID',
   'ctx.createAccount': 'Create account',
   'ctx.openLink': 'Open link',
