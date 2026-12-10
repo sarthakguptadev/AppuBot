@@ -14,7 +14,7 @@ import { pipeline } from 'node:stream/promises';
 import { Transform, Writable } from 'node:stream';
 import { newId, type FileAttachment } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
-import type { FileRecord } from '../store';
+import { isStoreSidecar, type FileRecord } from '../store';
 import { errMsg, RpcError, todayStamp } from '../util';
 import { t } from '../i18n';
 
@@ -97,8 +97,11 @@ export class CloudExportService {
         if (isDir) return !EXCLUDED_DATA_DIRS.has(top);
         if (rel.split('/').length === 1 && EXCLUDED_DATA_FILES.has(top)) return false;
         // the chats' files come, the exports in them (this one included) don't
-        if ((abs.startsWith(filesDir + sep) || abs === filesDir) && basename(abs).startsWith(EXPORT_PREFIX)) return false;
+        const inFiles = abs.startsWith(filesDir + sep) || abs === filesDir;
+        if (inFiles && basename(abs).startsWith(EXPORT_PREFIX)) return false;
         if (/\.tmp$/.test(rel)) return false;
+        // the store's backups and set-aside copies (`messengers.json.bak` holds what `messengers.json` does)
+        if (!inFiles && isStoreSidecar(basename(abs))) return false;
         return true;
       };
       for (const f of walk(dataRoot, keep)) {

@@ -15,14 +15,14 @@
  * (`applyPendingRestore`), moving what it replaces to `before-restore/` (one such copy, the last restore's).
  */
 import { cpSync, createReadStream, createWriteStream, existsSync, linkSync, copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, type Stats } from 'node:fs';
-import { basename, isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip, createGzip } from 'node:zlib';
 import { BACKUP_EXT, BACKUP_KEEP_DEFAULT, newId, type BackupEvery, type BackupFile, type BackupStatus, type FileAttachment, type MethodParams } from '@appubot/protocol';
 import type { CorePaths, CoreCtx } from '../context';
 import { SYSTEM_FILES } from '../context';
-import { JsonFile, type FileRecord } from '../store';
+import { JsonFile, isStoreSidecar, type FileRecord } from '../store';
 import { errMsg, RpcError, type Logger } from '../util';
 import { t } from '../i18n';
 import { EXCLUDED_BOT_DIRS, EXCLUDED_DATA_DIRS, EXCLUDED_DATA_FILES, walk } from './cloudExport';
@@ -279,7 +279,7 @@ export class BackupService {
 
   /** Every file a backup carries: the bots' folder (`bots/`) and AppuBot's own data (`data/`). */
   private collect(): { abs: string; rel: string; st: Stats }[] {
-    const { dataDir, botsRoot } = this.ctx.paths;
+    const { dataDir, botsRoot, filesDir } = this.ctx.paths;
     const out: { abs: string; rel: string; st: Stats }[] = [];
     const ours = (abs: string) => basename(abs).endsWith(BACKUP_EXT) || /\.tmp$/.test(abs);
     if (existsSync(botsRoot)) {
@@ -288,9 +288,11 @@ export class BackupService {
         return isDir ? !EXCLUDED_BOT_DIRS.has(basename(abs)) : !ours(abs);
       })) out.push({ ...f, rel: `bots/${f.rel}` });
     }
+    // the store's backups and set-aside copies stay out (the chats' own files keep any name)
+    const sidecar = (abs: string) => !abs.startsWith(filesDir + sep) && isStoreSidecar(basename(abs));
     for (const f of walk(dataDir, (abs, rel, isDir) => {
-      if (!rel.includes('/')) return carriedTop(rel, isDir);
-      return isDir || !ours(abs);
+      if (!rel.includes('/')) return carriedTop(rel, isDir) && (isDir || !sidecar(abs));
+      return isDir || (!ours(abs) && !sidecar(abs));
     })) out.push({ ...f, rel: `data/${f.rel}` });
     return out;
   }

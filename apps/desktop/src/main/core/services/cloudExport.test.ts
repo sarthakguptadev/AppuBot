@@ -27,6 +27,10 @@ const SIGN_IN_FILES: ReadonlyArray<readonly [string, string]> = [
   ['cloud-account.json', '{"token":"secret-cloud-account"}'],
   ['members/user_1/home/.claude.json', '{"oauth":"secret-member-login"}'],
   ['login-links/link.txt', 'https://example.test/secret-login-link'],
+  // the store's backup and set-aside copies of such files
+  ['messengers.json.bak', '[{"id":"sl_1","kind":"slack","tokens":{"bot":"secret-messenger-backup"}}]'],
+  ['channels.json.bak', '[{"id":"telegram","token":"secret-telegram-backup"}]'],
+  ['api.json.corrupt-1765000000000', '{"keys":[{"key":"secret-mcp-api-key-corrupt"'],
 ];
 const hasUnzip = (() => { try { execFileSync('unzip', ['-v'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 
