@@ -1,13 +1,15 @@
 // The Library: every picture, clip and file shared in the chats on the computer, by you or by a bot (`files.library`),
-// newest first and by day: pictures and clips as tiles, songs and documents as rows. A search and four filters (who,
+// newest first and by day: pictures and clips as tiles, songs, documents and files linked on the web as rows. A search and four filters (who,
 // which bot, when, what kind) narrow it, and more come as the page scrolls. A picture opens the gallery of the pictures
 // shown, a clip or a document the viewer; each has Go to chat, which opens its chat at the message.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LibraryItem, LibraryKind, MethodParams } from '@appubot/protocol';
-import { ChevronDown, Library, MessageCircle, Play, Search } from '../../components/ui/icons';
+import { ChevronDown, ExternalLink, FileText, Image, Library, MessageCircle, Music, Play, Search, Video } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Menu, RevealImg, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { PAGE_LABEL, PageHeader } from '../../components/layout/PageHeader';
 import { errorMessage, rpc } from '../../lib/gateway';
+import { native } from '../../lib/native';
+import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
@@ -23,6 +25,8 @@ const PAGE = 60;
 const DEBOUNCE_MS = 150;
 /** the next page is asked for this far before the end comes into view */
 const AHEAD_PX = 800;
+/** while the computer still reads its chats, the page asks again this often */
+const INDEXING_MS = 1500;
 /** the page's column: wider than Search's, for rows of tiles */
 const COLUMN = 'mx-auto w-full max-w-[960px] px-6';
 /** the field: Search's (a hairline that fills under the pointer and while typing, no ring) */
@@ -46,7 +50,7 @@ let kept: Filters = { query: '', from: 'all', botId: null, when: 'all', kind: 'a
 const WHO: readonly Who[] = ['all', 'you', 'bot'];
 const WHEN: readonly LibraryWhen[] = ['all', 'today', 'week', 'month', 'year'];
 const KINDS: readonly Kind[] = ['all', 'image', 'video', 'audio', 'file'];
-const visual = (i: LibraryItem) => i.kind === 'image' || (i.kind === 'video' && !!i.file);
+const visual = (i: LibraryItem) => !i.link && (i.kind === 'image' || (i.kind === 'video' && !!i.file));
 
 function paramsOf(f: Filters): MethodParams<'files.library'> {
   const since = sinceOf(f.when);
@@ -83,6 +87,8 @@ export function LibraryView() {
       if (g !== gen.current) return;
       setItems((prev) => (after ? [...(prev ?? []), ...r.items] : r.items));
       setCursor(r.cursor);
+      // the computer is still reading its chats: ask again once it may have more
+      if (r.indexing && !after) setTimeout(() => { if (g === gen.current) void ask(g, filters); }, INDEXING_MS);
     },
     (e: unknown) => {
       if (g !== gen.current) return;
@@ -195,7 +201,7 @@ function FilterPill({ label, on, items, leading }: { label: string; on: boolean;
 /** One day: its pictures and clips as tiles, then its songs and documents as rows. */
 function Day({ heading, items }: { heading: string; items: LibraryItem[] }) {
   const tiles = items.filter(visual);
-  const rows = items.filter((i) => !visual(i) && i.file);
+  const rows = items.filter((i) => !visual(i) && (i.file || i.link));
   return (
     <section aria-label={heading} className="pb-2">
       <h2 className={cn(PAGE_LABEL, 'px-1')}>{heading}</h2>
@@ -208,11 +214,41 @@ function Day({ heading, items }: { heading: string; items: LibraryItem[] }) {
         <ul className="-mx-1 flex flex-col gap-px">
           {rows.map((i) => {
             const chat = chatOf(i);
+            if (i.link) return <li key={i.key}><LinkRow item={i} link={i.link} actions={<GoToChatButton chat={chat} />} /></li>;
             return <li key={i.key}>{i.kind === 'audio' ? <AudioRow f={i.file!} actions={<GoToChatButton chat={chat} />} /> : <FileRow f={i.file!} chat={chat} actions={<GoToChatButton chat={chat} />} />}</li>;
           })}
         </ul>
       ) : null}
     </section>
+  );
+}
+
+const LINK_ICON = { image: Image, video: Video, audio: Music, file: FileText } as const;
+
+/** A file on the web a message links to: the Files tab's row, with where it is kept, opening in the browser. */
+function LinkRow({ item, link, actions }: { item: LibraryItem; link: { url: string; name: string }; actions: ReactNode }) {
+  const t = useT();
+  const open = () => void native().openExternal(link.url);
+  let host = link.url;
+  try { host = new URL(link.url).hostname.replace(/^www\./, ''); } catch { /* as it is */ }
+  return (
+    <div className={cn('group flex items-center gap-2 rounded-row px-2 py-1.5', ROW_HOVER)}>
+      <button type="button" onClick={open} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={link.url}>
+        <span className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-surface-2 text-fg-2">
+          <Icon icon={LINK_ICON[item.kind]} size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-copy font-medium text-fg">{link.name}</span>
+          <span className="block truncate text-note text-muted">{host}</span>
+        </span>
+      </button>
+      <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
+        {actions}
+        <Tooltip label={t('chat.media.open')}>
+          <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('files.open', { name: link.name })} onClick={open} />
+        </Tooltip>
+      </div>
+    </div>
   );
 }
 
