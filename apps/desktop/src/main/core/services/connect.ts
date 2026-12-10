@@ -302,6 +302,11 @@ export class ConnectService {
     return this.passing;
   }
 
+  /** The relay refused the kept pass (a push answered `ticket_required`): the next `relayPass` fetches a fresh one. */
+  dropRelayPass(): void {
+    this.pass = null;
+  }
+
   /** Called while a pairing code is live (so the QR can carry the room) and when it ends. */
   setPairingOpen(open: boolean): void {
     this.pairingOpen = open;

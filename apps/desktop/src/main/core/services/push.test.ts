@@ -1,7 +1,8 @@
 /**
  * Phone notifications through the relay: who gets a notice (registered, on, wanting that kind, not in front), what it
  * says with previews off, and the queue (signed requests, the nonce chain, dedupe, a newer word on a chat replacing a
- * waiting one, retries within ~2 minutes, dead tokens forgotten, a refusing relay left alone). The relay is a fake that
+ * waiting one, retries within ~2 minutes, dead tokens forgotten, a refused relay pass fetched anew once, a refusing relay
+ * left alone). The relay is a fake that
  * verifies each signature with WebCrypto over exactly the bytes the real one checks.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
-import { PRESENCE_TTL_MS, PUSH_HEADER, fromBase64Url, pushSignedBytes, toBase64Url, type PushMessage, type PushResult } from '@appubot/protocol';
+import { CONNECT_TICKET_HEADER, PRESENCE_TTL_MS, PUSH_HEADER, fromBase64Url, pushSignedBytes, toBase64Url, type PushMessage, type PushResult } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import type { CoreDeps } from '../context';
 import type { StoredDevice } from '../store';
@@ -25,7 +26,7 @@ const RELAY = 'http://relay.test';
 /** The relay's push endpoint, as the real one answers; `answer` decides each POST that verified. */
 class FakeRelay {
   gets = 0;
-  posts: Array<{ ok: boolean; messages: PushMessage[]; nonce: string }> = [];
+  posts: Array<{ ok: boolean; messages: PushMessage[]; nonce: string; ticket: string | null }> = [];
   issued = new Set<string>();
   used = new Set<string>();
   /** per POST: a status with a body, or results per message */
@@ -49,7 +50,7 @@ class FakeRelay {
     const fresh = this.issued.has(nonce) && !this.used.has(nonce);
     const ok = fresh && await crypto.subtle.verify('Ed25519', pub, sig, new Uint8Array(pushSignedBytes(fromBase64Url(nonce)!, body)));
     const messages = (JSON.parse(String(init?.body)) as { messages: PushMessage[] }).messages;
-    this.posts.push({ ok, messages, nonce });
+    this.posts.push({ ok, messages, nonce, ticket: h.get(CONNECT_TICKET_HEADER) });
     if (!ok) return json(401, { error: 'auth', nonce: this.fresh() });
     this.used.add(nonce);
     const a = this.answer(messages, this.n++);
@@ -371,6 +372,42 @@ describe('the queue', () => {
     core.services.push.notice(notice({ nid: 'n3', threadId: 'thr_3' }));
     await settle();
     expect(relay.sent.at(-1)!.data.nid).toBe('n3');
+  });
+
+  it('fetches a fresh relay pass when the relay refuses the kept one, and sends at once', async () => {
+    vi.useFakeTimers();
+    const core = (current = makeCore(viaRelay()));
+    let asked = 0;
+    core.services.cloudAccount.connectTicket = async () => { asked++; return { ticket: `pass-${asked}`, expiresAt: Date.now() + 7 * 24 * 3600_000 }; };
+    phone(core, 'p1');
+    core.services.push.notice(notice({ nid: 'n1' }));
+    await settle();
+    // the relay no longer takes the pass the computer kept (taken back, or the relay now requires a good one)
+    relay.answer = (m) => relay.posts.at(-1)!.ticket === 'pass-1'
+      ? { status: 403, body: { error: 'ticket_required' } }
+      : { status: 200, body: { results: m.map(() => ({ status: 'sent' })) } };
+    core.services.push.notice(notice({ nid: 'n2', threadId: 'thr_2' }));
+    await settle();
+    expect(relay.posts.map((p) => p.ticket)).toEqual(['pass-1', 'pass-1', 'pass-2']);
+    expect(relay.posts.map((p) => p.messages[0]!.data.nid)).toEqual(['n1', 'n2', 'n2']);
+    expect(asked).toBe(2);
+    expect(core.services.push.stats.sent).toBe(2);
+  });
+
+  it('asks for a fresh pass once per request: a relay that still refuses is left alone', async () => {
+    vi.useFakeTimers();
+    const core = (current = makeCore(viaRelay()));
+    let asked = 0;
+    core.services.cloudAccount.connectTicket = async () => { asked++; return { ticket: `pass-${asked}`, expiresAt: Date.now() + 7 * 24 * 3600_000 }; };
+    phone(core, 'p1');
+    relay.answer = () => ({ status: 403, body: { error: 'ticket_required' } });
+    core.services.push.notice(notice({ nid: 'n1' }));
+    await settle();
+    expect(relay.posts.map((p) => p.ticket)).toEqual(['pass-1', 'pass-2']);
+    expect(core.services.push.stats.failed).toBe(1);
+    core.services.push.notice(notice({ nid: 'n2', threadId: 'thr_2' }));
+    await settle(10 * 60_000);
+    expect(relay.posts).toHaveLength(2);
   });
 
   it('stops for an hour when pushes are switched off on the relay', async () => {

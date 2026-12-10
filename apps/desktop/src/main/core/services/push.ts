@@ -11,8 +11,8 @@
  *
  * Delivery: an in-memory queue, one request at a time (up to 10 messages), retried a few times within ~2 minutes
  * (`RETRY_MS`), then dropped; a notice goes to a phone once (`seen`), and a newer one for the same chat replaces one
- * still waiting. A token the relay says is dead is forgotten. A relay that refuses the computer (blocked, pushes off)
- * is left alone for the time it says.
+ * still waiting. A token the relay says is dead is forgotten. A relay pass the relay refuses is fetched anew and the
+ * request sent once more. A relay that refuses the computer (blocked, pushes off) is left alone for the time it says.
  */
 import {
   CONNECT_RELAY_URL, CONNECT_TICKET_HEADER, PUSH_LIMITS, pushUrl, signPush,
@@ -222,6 +222,11 @@ export class PushService {
     let r = await this.post(body);
     // a nonce gone stale (or the first one): the answer brings a fresh one, so once more at once
     if (r.status === 401) r = await this.post(body);
+    // the relay refused the pass this computer kept (run out, or taken back): a fresh one, and once more at once
+    if (r.status === 403 && (r.json as { error?: unknown } | null)?.error === 'ticket_required') {
+      this.ctx.s.connect.dropRelayPass();
+      r = await this.post(body);
+    }
     if (r.status === 200) {
       const res = r.json as PushResponse;
       batch.forEach((j, i) => this.settle(j, res.results?.[i]));
