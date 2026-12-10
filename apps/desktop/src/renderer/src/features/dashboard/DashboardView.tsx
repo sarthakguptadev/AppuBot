@@ -6,7 +6,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Dashboard, DashboardCard, GridBox } from '@appubot/protocol';
 import { Globe, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Badge, Button, EmptyState, Icon, Menu, Tooltip, cn } from '../../components/ui';
-import { PageHeader } from '../../components/layout/PageHeader';
+import { PageStrip } from '../../components/layout/PageHeader';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
 import { remember, useRemembered } from '../../lib/remembered';
@@ -30,7 +30,7 @@ export function DashboardView() {
   const cards = data?.cards ?? [];
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <PageHeader icon={LayoutDashboard} title={t('dashboard.title')} />
+      <PageStrip title={t('dashboard.title')} />
       <div className="dash-board min-h-0 flex-1 overflow-y-auto pb-16">
         <div className="mx-auto w-full max-w-[1180px] px-6 pt-1">
           {cards.length ? <Board cards={cards} /> : data || failed ? <EmptyState icon={LayoutDashboard} title={t('dashboard.empty')} className="py-28" /> : null}

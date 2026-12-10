@@ -1,9 +1,9 @@
+import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
 import { Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore, type MainPage } from '../../lib/store';
-import { RAISED, RAISED_ON } from './Sidebar';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { emailSupport, openSupport } from '../../features/support/support';
@@ -13,15 +13,27 @@ import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
 
 /**
- * The rail's buttons, rounded squares: quiet on the window's coat (no fill at rest), a light fill under the pointer, the darker
- * one while pressed and for what is on screen or open, the app's focus ring for the keyboard only. 36px, 6px apart.
+ * The rail's buttons, every one of them (RailButton), rounded squares: quiet on the window's coat (no fill at rest), a light
+ * fill under the pointer, the darker one while pressed and for what is on screen or open, the app's focus ring for the
+ * keyboard only. 36px, 6px apart.
  */
 const RAIL_BUTTON = 'ab-press squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const RAIL_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
 /** the rail's icons: 20px, with a 1.67px line */
 const RAIL_ICON = { size: 20, strokeWidth: 2 } as const;
-/** a dot on a circle's bottom-right edge, ringed in the window's colour like an avatar's presence dot */
+/** a dot on a button's bottom-right corner, ringed in the window's colour like an avatar's presence dot */
 const RAIL_DOT = 'ab-dot pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+
+/** One rail button: its icon in a rounded square, its name in the tooltip beside it (`tip`, else its label); filled while `on`. */
+function RailButton({ label, tip = label, on, children, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> & { label: string; tip?: string; on: boolean }) {
+  return (
+    <Tooltip label={tip} side="right" always>
+      <button type="button" aria-label={label} {...rest} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
 
 /**
  * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is
@@ -32,22 +44,19 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
   const t = useT();
   const label = t(tab.label);
   return (
-    <Tooltip label={label} side="right" always>
-      <button
-        type="button"
-        role="tab"
-        aria-label={label}
-        aria-selected={on}
-        onClick={() => { pickRailTab(tab.id); if (isRailPage(getState().mainPage)) setState({ mainPage: null }); }}
-        onContextMenu={contextMenu([
-          { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
-          { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
-        ])}
-        className={cn(RAIL_BUTTON, on && RAIL_ON)}
-      >
-        <Icon icon={tab.icon} {...RAIL_ICON} />
-      </button>
-    </Tooltip>
+    <RailButton
+      label={label}
+      on={on}
+      role="tab"
+      aria-selected={on}
+      onClick={() => { pickRailTab(tab.id); if (isRailPage(getState().mainPage)) setState({ mainPage: null }); }}
+      onContextMenu={contextMenu([
+        { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
+        { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
+      ])}
+    >
+      <Icon icon={tab.icon} {...RAIL_ICON} />
+    </RailButton>
   );
 }
 
@@ -64,42 +73,38 @@ export function PageButton({ item, on }: { item: (typeof RAIL_PAGES)[number]; on
   const t = useT();
   const label = t(item.label);
   return (
-    <Tooltip label={label} side="right" always>
-      <button type="button" aria-label={label} aria-pressed={on} onClick={() => ui.openPage(item.page)} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
-        <Icon icon={item.icon} {...RAIL_ICON} />
-      </button>
-    </Tooltip>
+    <RailButton label={label} on={on} aria-pressed={on} onClick={() => ui.openPage(item.page)}>
+      <Icon icon={item.icon} {...RAIL_ICON} />
+    </RailButton>
   );
 }
 
-/**
- * The support chat, over who is signed in, dressed as the account button below it (Connect apps' fill and edge): opens
- * the chat panel; a blue dot while a reply waits in it.
- */
+/** The support chat, over who is signed in: opens the chat panel, filled while it is open; a blue dot while a reply waits in it. */
 function SupportButton() {
   const t = useT();
   const open = useStore((s) => s.supportOpen);
   const unread = useStore((s) => s.supportUnread) > 0;
   const label = unread ? `${t('nav.account.chat')} · ${t('sidebar.unread')}` : t('nav.account.chat');
   return (
-    <Tooltip label={label} side="right" always>
-      <button
-        type="button" aria-label={label} onClick={openSupport}
-        onContextMenu={contextMenu([
-          { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
-          { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
-        ])}
-        className={cn('ab-press ab-pill squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, open && RAISED_ON)}>
-        <Icon icon={SupportBubble} size={16} />
-        {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
-      </button>
-    </Tooltip>
+    <RailButton
+      label={label}
+      on={open}
+      aria-expanded={open}
+      onClick={openSupport}
+      onContextMenu={contextMenu([
+        { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
+        { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
+      ])}
+    >
+      <Icon icon={SupportBubble} {...RAIL_ICON} />
+      {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
+    </RailButton>
   );
 }
 
 /**
- * Who is using AppuBot, at the rail's foot: their picture (or initials), signed in; else a person on a round fill. Its
- * name is in the tooltip. A click or a right-click opens the account menu (accountMenu.ts `accountMenuItems`): Sign in
+ * Who is using AppuBot, at the rail's foot: their picture (or initials) at the icons' size, signed in; else a person. Its
+ * name is in the tooltip; filled while its menu, Settings or Billing is open. A click or a right-click opens the account menu (accountMenu.ts `accountMenuItems`): Sign in
  * and Create account while signed out; signed in, the plan's Upgrade and Invite where they apply, the account and
  * Billing, and Log out last. How much is used lives in Settings › Usage.
  */
@@ -111,6 +116,7 @@ function AccountButton() {
   const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
   const plan = accountPlan(view);
   const signingIn = useCloud((s) => !!s.view?.signingIn);
+  const shown = useStore((s) => s.settingsSection !== null || s.billingOpen);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
     ui.openBilling(plan.name === t('nav.account.free') ? settingAnchorId(BILLING_PLANS_TITLE) : undefined);
@@ -143,23 +149,11 @@ function AccountButton() {
       className="mb-1 min-w-[228px]"
       items={items}
       trigger={(p) => (
-        <Tooltip label={name ?? t('common.settings')} side="right" always>
-          <button
-            {...p}
-            type="button"
-            aria-label={label}
-            // Connect apps' fill and edge (RAISED), so the foot's two controls read as a pair
-            className={cn('group/account ab-press ab-pill squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, p['aria-expanded'] && RAISED_ON)}
-          >
-            {email ? (
-              <>
-                <PersonAvatar email={email} name={view?.account?.name} size={36} photoUrl={view?.account?.photoUrl} />
-                {/* over a picture: the same edge, and the hover and open shades laid on it */}
-                <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full group-hover/account:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] group-active/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] group-aria-expanded/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" />
-              </>
-            ) : <Icon icon={User} size={16} />}
-          </button>
-        </Tooltip>
+        <RailButton {...p} label={label} tip={name ?? t('common.settings')} on={p['aria-expanded'] || shown}>
+          {email
+            ? <PersonAvatar email={email} name={view?.account?.name} size={RAIL_ICON.size} photoUrl={view?.account?.photoUrl} />
+            : <Icon icon={User} {...RAIL_ICON} />}
+        </RailButton>
       )}
     />
   );
