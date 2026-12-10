@@ -1,7 +1,7 @@
 import { useT } from '../../lib/i18n';
 import { Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
-import { MAC_WINDOW, shortcut } from '../../lib/platform';
+import { shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore, type MainPage } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
 import { forgetCloud } from '../../features/cloud/cloudClient';
@@ -167,7 +167,7 @@ function AccountButton() {
 
 /**
  * The window's left edge, a quiet column of buttons on the sidebar's own background: the tabs at the top (railTabs.ts:
- * Bots, for now; under macOS's traffic lights, which share the column's top), the one picked filled, and the Dashboard
+ * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights), the one picked filled, and the Dashboard
  * below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
  * window.
@@ -176,7 +176,7 @@ export function Rail() {
   const picked = useRailTab((s) => s.tab);
   const page = useStore((s) => s.mainPage);
   return (
-    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[42px]' : 'pt-3')} style={{ width: RAIL_WIDTH }}>
+    <div className="drag flex h-full shrink-0 flex-col items-center pt-[72px] pb-4" style={{ width: RAIL_WIDTH }}>
       <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
         {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !isRailPage(page)} />)}
       </div>
