@@ -6,7 +6,8 @@
 import type { MouseEvent } from 'react';
 import { create } from 'zustand';
 
-export interface GalleryImage { src: string; title?: string }
+/** `chat`: the message it was shared in, for a page that gathers pictures from many chats (the Library's `chatAttr`) */
+export interface GalleryImage { src: string; title?: string; chat?: string }
 export interface Gallery { images: GalleryImage[]; index: number }
 
 export const useGallery = create<{ gallery: Gallery | null }>(() => ({ gallery: null }));
@@ -33,7 +34,8 @@ export interface GalleryNode {
 
 const itemOf = (n: GalleryNode): GalleryImage => {
   const title = n.getAttribute('data-gallery-title');
-  return { src: n.getAttribute('data-gallery-src') ?? '', ...(title ? { title } : {}) };
+  const chat = n.getAttribute('data-gallery-chat');
+  return { src: n.getAttribute('data-gallery-src') ?? '', ...(title ? { title } : {}), ...(chat ? { chat } : {}) };
 };
 
 /**

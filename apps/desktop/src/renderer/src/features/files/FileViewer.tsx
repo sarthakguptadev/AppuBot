@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { FileAttachment } from '@appubot/protocol';
 import { parseCsv, fileTitle, viewKind, type ViewKind } from '@appubot/chat-core';
-import { Download, ExternalLink, FolderSearch } from '../../components/ui/icons';
+import { Download, ExternalLink, FolderSearch, MessageCircle } from '../../components/ui/icons';
 import { Button, Dialog, Spinner } from '../../components/ui';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
@@ -17,16 +17,18 @@ import { ChatMarkdown } from '../chat/Markdown';
 import { VoiceNote as RareVoiceNote } from '../../components/rare/VoiceNote';
 import { seedOf } from '../voice/VoiceNote';
 import { PageViewerBody } from '../chat/PagePart';
+import { goToChat, type ChatRef } from '../library/library';
 import { ClipPlayer } from './ClipPlayer';
 import { downloadRemoteFile, useFileSrc, useRemoteComputer } from '../cloud/remoteFiles';
 import { useT } from '../../lib/i18n';
 
-export const useFileViewer = create<{ file: FileAttachment | null }>(() => ({ file: null }));
-export const closeFileViewer = (): void => useFileViewer.setState({ file: null });
+/** `chat`: the message it was shared in, opened from a page of many chats' files (the Library): Go to chat */
+export const useFileViewer = create<{ file: FileAttachment | null; chat?: ChatRef }>(() => ({ file: null }));
+export const closeFileViewer = (): void => useFileViewer.setState({ file: null, chat: undefined });
 
 /** Open a file: in the app where the app can show it, else in its own app. */
-export function openInApp(f: FileAttachment): void {
-  if (viewKind(f)) useFileViewer.setState({ file: f });
+export function openInApp(f: FileAttachment, chat?: ChatRef): void {
+  if (viewKind(f)) useFileViewer.setState({ file: f, chat });
   else openFile(f);
 }
 
@@ -94,6 +96,7 @@ function Body({ f, kind }: { f: FileAttachment; kind: ViewKind }) {
 export function FileViewer() {
   const t = useT();
   const file = useFileViewer((s) => s.file);
+  const chat = useFileViewer((s) => s.chat);
   const remote = useRemoteComputer();
   const kind = file ? viewKind(file) : null;
   return (
@@ -105,6 +108,7 @@ export function FileViewer() {
       bodyClassName="p-0!"
       footer={file ? (
         <>
+          {chat ? <Button size="sm" variant="ghost" icon={MessageCircle} onClick={() => void goToChat(chat)}>{t('library.goToChat')}</Button> : null}
           {remote
             ? <Button size="sm" variant="ghost" icon={Download} onClick={() => void downloadRemoteFile(file)}>{t('chat.media.download')}</Button>
             : file.path ? <Button size="sm" variant="ghost" icon={FolderSearch} onClick={() => void native().showInFolder(file.path!)}>{SHOW_IN_FOLDER}</Button> : null}

@@ -1,12 +1,13 @@
 // The image gallery's one host, mounted in ModalHost: the image opened
 // over a dimmed backdrop, titled with its name when it has one; with more than one in the message, ‹ n / total ›
-// under it and ←/→ to go round them. Esc, ✕ or the backdrop close it. Opened through `openGalleryAt` (imageGallery.ts).
+// under it and ←/→ to go round them; Go to chat for a picture from the Library. Esc, ✕ or the backdrop close it. Opened through `openGalleryAt` (imageGallery.ts).
 // Adapted from T3 Code (MIT; see THIRD_PARTY_NOTICES.md).
 import { useEffect, useRef } from 'react';
-import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
+import { ChevronLeft, ChevronRight, MessageCircle } from '../../components/ui/icons';
 import { Button, Dialog } from '../../components/ui';
 import { closeGallery, stepGallery, useGallery } from './imageGallery';
 import { useT } from '../../lib/i18n';
+import { goToChat, parseChatAttr } from '../library/library';
 
 const editable = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
@@ -19,6 +20,7 @@ export function ImageGallery() {
   const gallery = last.current;
   const item = gallery?.images[gallery.index];
   const count = gallery?.images.length ?? 0;
+  const chat = parseChatAttr(item?.chat ?? null);
 
   useEffect(() => {
     if (!open || open.images.length < 2) return;
@@ -40,6 +42,7 @@ export function ImageGallery() {
       size="lg"
       className={count > 1 ? '!w-auto min-w-[360px] max-w-[min(1100px,calc(100vw-48px))]' : '!w-auto max-w-[min(1100px,calc(100vw-48px))]'}
       bodyClassName="flex flex-col items-center p-3 pt-1"
+      footer={chat ? <Button size="sm" variant="secondary" icon={MessageCircle} onClick={() => void goToChat(chat)}>{t('library.goToChat')}</Button> : undefined}
     >
       {item ? (
         <img

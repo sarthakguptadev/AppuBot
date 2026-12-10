@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { Album02Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -163,6 +163,8 @@ export const Plug = createIcon(Plug01Icon, 'Plug');
 export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
 // the Dashboard page: four tiles, a tall and a short one in each column (Connect apps is three and a plus)
 export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
+// the Library page: pictures stacked on one another
+export const Library = createIcon(Album02Icon, 'Library');
 export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
 export const Headset = createIcon(CustomerSupportIcon, 'Headset');
 /**

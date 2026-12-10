@@ -80,6 +80,7 @@ function useChatInFront(): void {
 // Settings (its pages, Billing's plan cards, Team…) isn't needed to show the chat: its code loads in a quiet moment
 // after launch, or at once when it is opened first
 const DashboardView = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
+const LibraryView = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
 const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
 
 function SettingsHost() {
@@ -145,7 +146,7 @@ export function MainLayout() {
             <CloudPane />
           ) : mainPage ? (
             <div className="flex min-h-0 flex-1">
-              {mainPage === 'dashboard' ? <DashboardView /> : <SearchView />}
+              {mainPage === 'dashboard' ? <DashboardView /> : mainPage === 'library' ? <LibraryView /> : <SearchView />}
             </div>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">

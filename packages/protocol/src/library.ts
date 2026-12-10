@@ -1,0 +1,69 @@
+/**
+ * The Library: every picture, clip and file shared in the chats on a computer, by the person or by a bot, newest first
+ * (`files.library`). The computer keeps them in its message index (services/messageSearch.ts) as it keeps the
+ * messages' words, so a page of them is one indexed read however long the chats are. A picture pasted into a message
+ * (kept in the message itself, not as a file) comes with its type only; its bytes are read one at a time
+ * (`files.picture`). Methods only: `wire.ts` wires them in.
+ */
+import { z } from 'zod';
+import { FileAttachmentSchema, Id, Timestamp } from './entities';
+
+export const LibraryKind = z.enum(['image', 'video', 'audio', 'file']);
+export type LibraryKind = z.infer<typeof LibraryKind>;
+
+/** items in one page, at most */
+export const LIBRARY_PAGE_MAX = 200;
+
+export const LibraryItemSchema = z.object({
+  /** `<messageId>:<part>`: one item for good */
+  key: z.string(),
+  threadId: Id,
+  /** the chat's bot */
+  botId: Id,
+  messageId: Id,
+  /** its place among the message's parts */
+  part: z.number().int().nonnegative(),
+  /** who shared it: the person, or a bot (the chat's own, or another bot writing to it) */
+  from: z.enum(['you', 'bot']),
+  kind: LibraryKind,
+  createdAt: Timestamp,
+  /** a file the computer keeps (served from `file.url`) */
+  file: FileAttachmentSchema.optional(),
+  /** a picture kept in the message itself: its bytes from `files.picture` */
+  picture: z.object({ mimeType: z.string() }).optional(),
+});
+export type LibraryItem = z.infer<typeof LibraryItemSchema>;
+
+export const LibraryQuerySchema = z.object({
+  /** where the last page ended (its `cursor`) */
+  cursor: z.string().max(100).optional(),
+  limit: z.number().int().min(1).max(LIBRARY_PAGE_MAX).default(60),
+  from: z.enum(['you', 'bot']).optional(),
+  botId: Id.optional(),
+  kinds: z.array(LibraryKind).max(4).optional(),
+  /** shared at or after this time */
+  since: Timestamp.optional(),
+  /** shared before this time */
+  until: Timestamp.optional(),
+  /** words in its name, its caption or its message, each of them */
+  query: z.string().trim().max(200).optional(),
+});
+export type LibraryQuery = z.input<typeof LibraryQuerySchema>;
+/** a query as the computer reads it (the page size filled in) */
+export type LibraryFilter = z.output<typeof LibraryQuerySchema>;
+
+export const LibraryMethods = {
+  /**
+   * A page of the Library, newest first; `cursor` asks for the next one, absent at the end. `indexing`: older chats are
+   * still being added, so more may turn up.
+   */
+  'files.library': {
+    params: LibraryQuerySchema,
+    result: z.object({ items: z.array(LibraryItemSchema), cursor: z.string().optional(), indexing: z.boolean() }),
+  },
+  /** a picture kept in a message (`LibraryItem.picture`): its bytes, base64 */
+  'files.picture': {
+    params: z.object({ messageId: Id, part: z.number().int().nonnegative() }),
+    result: z.object({ mimeType: z.string(), data: z.string() }),
+  },
+} as const;

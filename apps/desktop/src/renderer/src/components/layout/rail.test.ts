@@ -45,7 +45,8 @@ describe('rail', async () => {
     vi.resetModules();
     return (await import('../../dev/mockCloud')).mockCloudView(state);
   };
-  const { DashboardButton, Rail } = await import('./Rail');
+  const { PageButton, Rail } = await import('./Rail');
+  const { LayoutDashboard, Library } = await import('../ui/icons');
   const { Sidebar } = await import('./Sidebar');
   const rail = () => renderToStaticMarkup(createElement(Rail));
   const sidebar = () => renderToStaticMarkup(createElement(Sidebar));
@@ -105,10 +106,25 @@ describe('rail', async () => {
     expect(classOf(dash)).toEqual(expect.arrayContaining(['squircle', 'size-[36px]', 'rounded-control']));
     expect(classOf(dash)).not.toContain('ab-pill');
     expect(classOf(dash)).not.toContain('ab-edge');
-    const on = renderToStaticMarkup(createElement(DashboardButton, { on: true }));
+    const on = renderToStaticMarkup(createElement(PageButton, { item: { page: 'dashboard', icon: LayoutDashboard, label: 'dashboard.title' }, on: true }));
     expect(on).toContain('aria-pressed="true"');
     expect(new Set(classOf(/<button[^>]*>/.exec(on)![0]))).toEqual(new Set(classOf(buttons[tab]!)));
     expect(sidebar().split('<nav')[0]).not.toContain('aria-label="Dashboard"');
+  });
+
+  it('has the Library under the Dashboard, dressed as it is, filled while the page is open', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
+    const at = buttons(rail());
+    const dash = at.findIndex((b) => b.includes('aria-label="Dashboard"'));
+    const library = at[dash + 1]!;
+    expect(library).toContain('aria-label="Library"');
+    expect(library).toContain('aria-pressed="false"');
+    expect(new Set(classOf(library))).toEqual(new Set(classOf(at[dash]!)));
+    const on = buttons(renderToStaticMarkup(createElement(PageButton, { item: { page: 'library', icon: Library, label: 'library.title' }, on: true })))[0]!;
+    expect(on).toContain('aria-pressed="true"');
+    expect(new Set(classOf(on))).toEqual(new Set(classOf(at.find((b) => b.includes('aria-label="Bots"'))!)));
   });
 
   it('starts with the tabs, on the sidebar\'s own background, with no icon of AppuBot above them', async () => {

@@ -1,0 +1,189 @@
+/**
+ * The Library (`files.library`): every picture, clip and file the chats carry, from the message index. Chats already on
+ * disk go in with their archived messages, a page ends where the next one starts, filters narrow it, and files the
+ * computer no longer keeps or a deleted chat's are left out. A picture kept in its message comes back by itself.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LibraryQuerySchema, type Bot, type FileAttachment, type LibraryItem, type LibraryQuery, type Message, type Part } from '@appubot/protocol';
+import { createCore, type Core } from '../app';
+import { FakeRuntime } from '../testing/fakeRuntime';
+import { silentLogger } from '../util';
+import { sharedParts } from './messageSearch';
+
+let core: Core;
+let root: string;
+let ada: Bot;
+let ben: Bot;
+
+const T0 = 1_700_000_000_000;
+const PNG = Buffer.from('iVBORw0KGgo=', 'base64').toString('base64');
+
+const message = (threadId: string, n: number, role: Message['role'], parts: Part[], extra: Partial<Message> = {}): Message => ({
+  id: `msg_${threadId}_${n}`, threadId, role, parts, status: 'complete', via: 'desktop', createdAt: T0 + n * 1000, updatedAt: T0 + n * 1000, ...extra,
+});
+const upload = (name: string, mime: string, threadId: string): FileAttachment => core.services.files.upload(new Uint8Array([1, 2, 3]), name, mime, threadId);
+const library = (q: LibraryQuery = {}) => core.services.search.library(LibraryQuerySchema.parse(q));
+/** every page of a query, one after another */
+function everything(q: LibraryQuery = {}): LibraryItem[] {
+  const out: LibraryItem[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 100; i++) {
+    const page = library({ ...q, cursor });
+    out.push(...page.items);
+    if (!page.cursor) return out;
+    cursor = page.cursor;
+  }
+  throw new Error('no end');
+}
+
+let adaChat: string;
+let benChat: string;
+
+beforeAll(async () => {
+  root = mkdtempSync(join(tmpdir(), 'appubot-library-'));
+  core = createCore({
+    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => new FakeRuntime(hooks),
+    openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: async () => ({ shown: true }),
+    version: '0.0.0-test', hostName: 'Test Mac', log: silentLogger, validate: true, port: 0, quiet: true,
+    computerBackends: () => [], helperTransport: () => null,
+  });
+  await core.start();
+  ada = core.services.bots.create({ name: 'Ada', providerId: 'claude-code' });
+  ben = core.services.bots.create({ name: 'Ben', providerId: 'claude-code' });
+
+  // Ada's chat is long: its first messages end up archived
+  adaChat = core.services.threads.create({ botId: ada.id, title: 'Trip' }).id;
+  const receipt = upload('Hotel receipt.pdf', 'application/pdf', adaChat);
+  const beach = upload('beach.jpg', 'image/jpeg', adaChat);
+  const clip = upload('surf.mp4', 'video/mp4', adaChat);
+  const filler = Array.from({ length: 700 }, (_, n) => message(adaChat, n + 10, n % 2 ? 'agent' : 'user', [{ type: 'text', text: `line ${n}` }]));
+  core.ctx.store.threads.setMessages(adaChat, [
+    message(adaChat, 1, 'user', [{ type: 'text', text: 'The receipt from Lisbon' }, { type: 'file', file: receipt }]),
+    message(adaChat, 2, 'user', [{ type: 'image', mimeType: 'image/png', data: PNG }]),
+    message(adaChat, 3, 'agent', [{ type: 'text', text: 'Here is the beach' }, { type: 'image', mimeType: 'image/jpeg', url: beach.url }, { type: 'file', file: clip }]),
+    ...filler,
+  ]);
+  core.ctx.store.threads.flushThread(adaChat);
+
+  benChat = core.services.threads.create({ botId: ben.id, title: 'Music' }).id;
+  const song = upload('demo.mp3', 'audio/mpeg', benChat);
+  const notes = upload('notes.txt', 'text/plain', benChat);
+  core.ctx.store.threads.setMessages(benChat, [
+    message(benChat, 800, 'agent', [{ type: 'file', file: song }]),
+    // a message another bot wrote into Ben's chat is a bot's
+    message(benChat, 801, 'user', [{ type: 'file', file: notes }], { via: 'bot', from: { botId: ada.id, name: 'Ada' } }),
+    message(benChat, 802, 'user', [{ type: 'voice', file: notes, durationMs: 1000, kind: 'recording' }]),
+  ]);
+  core.ctx.store.threads.flushThread(benChat);
+  await core.services.search.indexAll();
+});
+
+afterAll(async () => {
+  await core.stop();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('the Library', () => {
+  it('lists every shared file across the chats, newest first, archived messages included', () => {
+    expect(core.ctx.store.threads.archiveRefs(adaChat).length).toBeGreaterThan(0);
+    const r = library();
+    expect(r.indexing).toBe(false);
+    expect(r.cursor).toBeUndefined();
+    expect(r.items.map((i) => [i.file?.name ?? 'picture', i.from, i.kind])).toEqual([
+      ['notes.txt', 'bot', 'file'],
+      ['demo.mp3', 'bot', 'audio'],
+      ['surf.mp4', 'bot', 'video'],
+      ['beach.jpg', 'bot', 'image'],
+      ['picture', 'you', 'image'],
+      ['Hotel receipt.pdf', 'you', 'file'],
+    ]);
+    const beach = r.items[3]!;
+    expect(beach).toMatchObject({ threadId: adaChat, botId: ada.id, messageId: `msg_${adaChat}_3`, part: 1, key: `msg_${adaChat}_3:1` });
+    expect(beach.file?.url).toMatch(/^\/files\//);
+  });
+
+  it('pages without a gap or a repeat', () => {
+    const all = library().items.map((i) => i.key);
+    for (const limit of [1, 2, 4]) {
+      const paged = everything({ limit }).map((i) => i.key);
+      expect(paged).toEqual(all);
+    }
+  });
+
+  it('narrows by who, bot, kind, time and words', () => {
+    const names = (q: LibraryQuery) => everything(q).map((i) => i.file?.name ?? 'picture');
+    expect(names({ from: 'you' })).toEqual(['picture', 'Hotel receipt.pdf']);
+    expect(names({ botId: ben.id })).toEqual(['notes.txt', 'demo.mp3']);
+    expect(names({ kinds: ['image', 'video'] })).toEqual(['surf.mp4', 'beach.jpg', 'picture']);
+    expect(names({ since: T0 + 2000, until: T0 + 800_000 })).toEqual(['surf.mp4', 'beach.jpg', 'picture']);
+    // a file's name, its caption or its message's words, each word
+    expect(names({ query: 'LISBON receipt' })).toEqual(['Hotel receipt.pdf']);
+    expect(names({ query: 'beach' })).toEqual(['surf.mp4', 'beach.jpg']);
+    expect(names({ query: 'beach mp4' })).toEqual(['surf.mp4']);
+    expect(names({ query: 'nowhere' })).toEqual([]);
+  });
+
+  it('gives back a picture kept in its message, even from the archive', () => {
+    const pic = library({ from: 'you', kinds: ['image'] }).items[0]!;
+    expect(pic.picture).toEqual({ mimeType: 'image/png' });
+    expect(pic.file).toBeUndefined();
+    expect(core.services.search.picture(pic.messageId, pic.part)).toEqual({ mimeType: 'image/png', data: PNG });
+    expect(() => core.services.search.picture(pic.messageId, 1)).toThrow();
+    expect(() => core.services.search.picture('msg_nope', 0)).toThrow();
+  });
+
+  it('follows new messages, and leaves out removed files and deleted chats', async () => {
+    const t = core.services.threads.create({ botId: ben.id, title: 'Later' });
+    const sheet = upload('budget.xlsx', 'application/vnd.ms-excel', t.id);
+    core.services.threads.addMessage(message(t.id, 900, 'user', [{ type: 'file', file: sheet }]));
+    expect(library({ limit: 1 }).items[0]?.file?.name).toBe('budget.xlsx');
+
+    core.ctx.store.files.update((l) => l.filter((f) => f.id !== sheet.id));
+    expect(library().items.map((i) => i.file?.name)).not.toContain('budget.xlsx');
+
+    await core.services.threads.delete(benChat);
+    expect(library({ botId: ben.id }).items).toEqual([]);
+  });
+
+  it('reads a long history a page at a time', async () => {
+    const t = core.services.threads.create({ botId: ada.id, title: 'Screens' });
+    const shot = upload('screen.png', 'image/png', t.id);
+    const many = Array.from({ length: 5000 }, (_, n) => message(t.id, 1000 + n, 'agent', [{ type: 'image', mimeType: 'image/png', url: shot.url }]));
+    core.ctx.store.threads.setMessages(t.id, many);
+    core.ctx.store.threads.flushThread(t.id);
+    await core.services.search.indexAll();
+    const started = performance.now();
+    const first = library({ limit: 60 });
+    const elapsed = performance.now() - started;
+    expect(first.items).toHaveLength(60);
+    expect(first.items[0]!.messageId).toBe(`msg_${t.id}_5999`);
+    const second = library({ limit: 60, cursor: first.cursor });
+    expect(second.items[0]!.messageId).toBe(`msg_${t.id}_5939`);
+    // only one page's rows are read, not the history: well under a second even on a slow runner
+    expect(elapsed).toBeLessThan(1000);
+    expect(library({ kinds: ['file'], botId: ada.id }).items.map((i) => i.file?.name)).toEqual(['Hotel receipt.pdf']);
+  });
+});
+
+describe('what counts as shared', () => {
+  it('takes attachments and pictures, never a recording, a read-aloud reply or a page', () => {
+    const f = (name: string, mimeType: string): FileAttachment => ({ id: `file_${name}`, name, mimeType, size: 1, url: `/files/file_${name}` });
+    const m = message('t', 1, 'agent', [
+      { type: 'text', text: 'Here you go' },
+      { type: 'file', file: f('chart.html', 'text/html') },
+      { type: 'image', mimeType: 'image/png', url: '/files/file_x?still=1' },
+      { type: 'image', mimeType: 'image/png', url: 'https://example.com/a.png' },
+      { type: 'image', mimeType: 'image/png', data: '' },
+      { type: 'voice', file: f('v.ogg', 'audio/ogg'), durationMs: 1, kind: 'reply' },
+      { type: 'page', title: 'Chart', file: f('p.html', 'text/html') },
+    ]);
+    expect(sharedParts(m).map(({ n, kind, fileId, words }) => ({ n, kind, fileId, words }))).toEqual([
+      { n: 1, kind: 'file', fileId: 'file_chart.html', words: 'chart.html here you go' },
+      { n: 2, kind: 'image', fileId: 'file_x', words: 'here you go' },
+    ]);
+  });
+});

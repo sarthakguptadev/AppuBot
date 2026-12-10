@@ -1,8 +1,8 @@
 import { useT } from '../../lib/i18n';
-import { LayoutDashboard, Mail, MessageCircle, Plus, Search, SupportBubble, User } from '../ui/icons';
+import { LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { MAC_WINDOW, shortcut } from '../../lib/platform';
-import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
+import { RAIL_WIDTH, getState, setState, ui, useStore, type MainPage } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
@@ -25,7 +25,8 @@ const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 round
 
 /**
  * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is
- * filled, unless the Dashboard is open in its place. A click shows its view in the sidebar, and leaves the Dashboard.
+ * filled, unless a page (the Dashboard, the Library) is open in its place. A click shows its view in the sidebar, and
+ * leaves the page.
  */
 function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
   const t = useT();
@@ -37,7 +38,7 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
         role="tab"
         aria-label={label}
         aria-selected={on}
-        onClick={() => { pickRailTab(tab.id); if (getState().mainPage === 'dashboard') setState({ mainPage: null }); }}
+        onClick={() => { pickRailTab(tab.id); if (isRailPage(getState().mainPage)) setState({ mainPage: null }); }}
         onContextMenu={contextMenu([
           { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
           { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
@@ -50,14 +51,21 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
   );
 }
 
-/** The Dashboard (features/dashboard), under the tabs: a square like theirs, filled while the page is open. */
-export function DashboardButton({ on }: { on: boolean }) {
+/** the pages under the tabs, in this order: each takes the chat's place */
+const RAIL_PAGES = [
+  { page: 'dashboard', icon: LayoutDashboard, label: 'dashboard.title' },
+  { page: 'library', icon: Library, label: 'library.title' },
+] as const satisfies readonly { page: MainPage; icon: LucideIcon; label: string }[];
+const isRailPage = (p: MainPage | null): boolean => RAIL_PAGES.some((x) => x.page === p);
+
+/** A page under the tabs (the Dashboard, the Library): a square like theirs, filled while the page is open. */
+export function PageButton({ item, on }: { item: (typeof RAIL_PAGES)[number]; on: boolean }) {
   const t = useT();
-  const label = t('dashboard.title');
+  const label = t(item.label);
   return (
     <Tooltip label={label} side="right" always>
-      <button type="button" aria-label={label} aria-pressed={on} onClick={() => ui.openPage('dashboard')} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
-        <Icon icon={LayoutDashboard} {...RAIL_ICON} />
+      <button type="button" aria-label={label} aria-pressed={on} onClick={() => ui.openPage(item.page)} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
+        <Icon icon={item.icon} {...RAIL_ICON} />
       </button>
     </Tooltip>
   );
@@ -165,14 +173,14 @@ function AccountButton() {
  */
 export function Rail() {
   const picked = useRailTab((s) => s.tab);
-  const dashboard = useStore((s) => s.mainPage === 'dashboard');
+  const page = useStore((s) => s.mainPage);
   return (
     <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[42px]' : 'pt-3')} style={{ width: RAIL_WIDTH }}>
       <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
-        {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !dashboard} />)}
+        {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !isRailPage(page)} />)}
       </div>
-      <div className="mt-1.5 flex flex-col items-center">
-        <DashboardButton on={dashboard} />
+      <div className="mt-1.5 flex flex-col items-center gap-1.5">
+        {RAIL_PAGES.map((item) => <PageButton key={item.page} item={item} on={page === item.page} />)}
       </div>
       <div className="min-h-2 flex-1" />
       <div className="flex flex-col items-center gap-1.5">

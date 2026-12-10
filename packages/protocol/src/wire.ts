@@ -18,6 +18,7 @@ import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
+import { LibraryMethods } from './library';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema, ControlLevel, DesktopControlParamsSchema, DesktopControlResultSchema, MacControlStatusSchema,
@@ -1345,6 +1346,9 @@ export const Methods = {
 
   /* the Dashboard: cards the bots keep, laid out by the person (dashboard.ts) */
   ...DashboardMethods,
+
+  /* the Library: every file shared in the chats (library.ts) */
+  ...LibraryMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;

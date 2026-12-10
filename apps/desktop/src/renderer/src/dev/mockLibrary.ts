@@ -1,0 +1,86 @@
+/**
+ * Dev-only: the Library in the browser preview (`?main=library`): two weeks of pictures, clips, songs and documents
+ * shared in Appu's and Ledger's chats, by you and by the bots, drawn as small pictures here. `&library=empty` has none.
+ */
+import { LibraryQuerySchema, type FileAttachment, type LibraryItem, type LibraryKind } from '@appubot/protocol';
+import type { Handlers } from './mockHandlers';
+import { DAY, HOUR, IDS, MIN, T0 } from './mockIds';
+import { GatewayError } from '../lib/gateway';
+
+type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.picture'>;
+
+const svg = (body: string, w = 800, h = 600) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
+const grad = (id: string, a: string, b: string, vertical = true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+
+/** small pictures that read as photos and screenshots */
+const PICTURES = {
+  beach: svg(`<defs>${grad('s', '#ff9a62', '#ffd3a5')}${grad('w', '#2d7fb8', '#0f4c75')}</defs><rect width="800" height="600" fill="url(#s)"/><circle cx="560" cy="330" r="70" fill="#fff4d6"/><rect y="340" width="800" height="160" fill="url(#w)"/><path d="M0 500 Q200 470 400 495 T800 490 V600 H0Z" fill="#f2d3a2"/><path d="M0 360 H800" stroke="#ffe6c4" stroke-width="3" opacity=".6"/>`),
+  hills: svg(`<defs>${grad('s', '#a9d6f5', '#e8f4fb')}</defs><rect width="800" height="600" fill="url(#s)"/><path d="M0 380 L180 220 L330 340 L470 180 L640 330 L800 250 V600 H0Z" fill="#6a8caf"/><path d="M0 450 Q200 360 400 430 T800 410 V600 H0Z" fill="#4f9a6b"/><path d="M0 520 Q250 470 500 515 T800 500 V600 H0Z" fill="#3c7d55"/>`),
+  city: svg(`<defs>${grad('s', '#151a3a', '#3b2c63')}</defs><rect width="800" height="600" fill="url(#s)"/><g fill="#0c0f24"><rect x="40" y="300" width="90" height="300"/><rect x="150" y="220" width="70" height="380"/><rect x="240" y="340" width="110" height="260"/><rect x="370" y="180" width="80" height="420"/><rect x="470" y="280" width="120" height="320"/><rect x="610" y="240" width="70" height="360"/><rect x="700" y="330" width="80" height="270"/></g><g fill="#ffd27a" opacity=".85"><rect x="165" y="250" width="8" height="10"/><rect x="190" y="290" width="8" height="10"/><rect x="390" y="210" width="8" height="10"/><rect x="420" y="260" width="8" height="10"/><rect x="500" y="320" width="8" height="10"/><rect x="540" y="360" width="8" height="10"/><rect x="630" y="280" width="8" height="10"/><rect x="60" y="340" width="8" height="10"/></g><circle cx="640" cy="110" r="36" fill="#f3efe0"/>`),
+  sheet: svg(`<rect width="800" height="600" fill="#f7f7f5"/><rect width="800" height="44" fill="#e9e9e6"/><circle cx="24" cy="22" r="6" fill="#ff5f57"/><circle cx="44" cy="22" r="6" fill="#febc2e"/><circle cx="64" cy="22" r="6" fill="#28c840"/><rect x="0" y="44" width="800" height="36" fill="#1f8f55"/>${Array.from({ length: 12 }, (_, r) => `<rect x="0" y="${80 + r * 40}" width="800" height="40" fill="${r % 2 ? '#ffffff' : '#f1f5f2'}"/>${[0, 1, 2, 3].map((c) => `<rect x="${24 + c * 190}" y="${94 + r * 40}" width="${c === 0 ? 140 : 90}" height="10" rx="5" fill="${c === 3 && r % 3 === 0 ? '#e0533d' : '#9aa3a0'}"/>`).join('')}`).join('')}`),
+  chart: svg(`<rect width="800" height="600" fill="#ffffff"/><rect x="40" y="40" width="200" height="16" rx="8" fill="#2b2b2b"/><rect x="40" y="70" width="120" height="10" rx="5" fill="#b9b9b9"/>${[220, 300, 260, 360, 330, 420, 470, 440, 520].map((h, i) => `<rect x="${70 + i * 76}" y="${560 - h}" width="44" height="${h}" rx="10" fill="${i === 8 ? '#556adc' : '#c9d0f5'}"/>`).join('')}`),
+  receipt: svg(`<rect width="800" height="600" fill="#cdb79e"/><g transform="rotate(-6 400 300)"><rect x="270" y="40" width="260" height="520" fill="#fffdf7"/>${Array.from({ length: 14 }, (_, r) => `<rect x="295" y="${90 + r * 30}" width="${r % 4 === 0 ? 120 : 150}" height="8" rx="4" fill="#c4bdb0"/><rect x="465" y="${90 + r * 30}" width="40" height="8" rx="4" fill="#c4bdb0"/>`).join('')}<rect x="295" y="520" width="210" height="12" rx="6" fill="#5e574c"/></g>`),
+  cat: svg(`<defs>${grad('s', '#f3e7da', '#e2cdb6')}</defs><rect width="800" height="600" fill="url(#s)"/><ellipse cx="400" cy="420" rx="190" ry="120" fill="#6b5a4b"/><circle cx="400" cy="280" r="110" fill="#7a6857"/><path d="M310 210 L330 120 L380 190Z M490 210 L470 120 L420 190Z" fill="#7a6857"/><circle cx="360" cy="280" r="14" fill="#2c2620"/><circle cx="440" cy="280" r="14" fill="#2c2620"/><path d="M388 318 Q400 330 412 318" stroke="#2c2620" stroke-width="5" fill="none"/>`),
+  whiteboard: svg(`<rect width="800" height="600" fill="#e8e9ec"/><rect x="60" y="60" width="680" height="480" rx="10" fill="#ffffff" stroke="#c9ccd3" stroke-width="6"/><rect x="110" y="120" width="160" height="80" rx="14" fill="none" stroke="#556adc" stroke-width="5"/><rect x="330" y="120" width="160" height="80" rx="14" fill="none" stroke="#ee7944" stroke-width="5"/><rect x="550" y="120" width="140" height="80" rx="14" fill="none" stroke="#1f8f55" stroke-width="5"/><path d="M270 160 H330 M490 160 H550" stroke="#444" stroke-width="5"/><path d="M190 200 Q240 380 420 330 T620 420" stroke="#444" stroke-width="5" fill="none" stroke-dasharray="14 10"/>`),
+} as const;
+
+/** a picture kept in its message, by item key (`files.picture`) */
+const KEPT: Record<string, keyof typeof PICTURES> = {};
+
+const file = (id: string, name: string, mimeType: string, size: number, url = `/files/${id}`, caption?: string): FileAttachment => ({ id, name, mimeType, size, url, ...(caption ? { caption } : {}) });
+
+function seed(): LibraryItem[] {
+  let n = 0;
+  const out: LibraryItem[] = [];
+  const add = (at: number, from: 'you' | 'bot', botId: string, threadId: string, kind: LibraryKind, part: Pick<LibraryItem, 'file' | 'picture'>, pictureName?: keyof typeof PICTURES) => {
+    const messageId = `msg_lib_${n++}`;
+    const key = `${messageId}:0`;
+    if (pictureName) KEPT[key] = pictureName;
+    out.push({ key, threadId, botId, messageId, part: 0, from, kind, createdAt: T0 - at, ...part });
+  };
+  const pic = (name: keyof typeof PICTURES, title: string, caption?: string) => file(`f_lib_${name}`, title, 'image/svg+xml', 180_000, PICTURES[name], caption);
+  const kept = { picture: { mimeType: 'image/svg+xml' } };
+  // today
+  add(25 * MIN, 'bot', IDS.appu, IDS.main, 'image', { file: pic('sheet', 'numbers-invoices.png', 'Invoices sheet after the update') });
+  add(40 * MIN, 'you', IDS.appu, IDS.main, 'image', kept, 'receipt');
+  add(2 * HOUR, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_gst', 'GSTR-1 November.pdf', 'application/pdf', 182_400) });
+  add(3 * HOUR, 'bot', IDS.appu, IDS.main, 'image', { file: pic('chart', 'signups-week.png') });
+  add(4 * HOUR, 'you', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_exp', 'expenses-nov.csv', 'text/csv', 12_840) });
+  // yesterday
+  add(DAY + 2 * HOUR, 'you', IDS.appu, IDS.appuGoa, 'image', kept, 'beach');
+  add(DAY + 2 * HOUR + 4 * MIN, 'you', IDS.appu, IDS.appuGoa, 'image', kept, 'hills');
+  add(DAY + 3 * HOUR, 'bot', IDS.appu, IDS.appuGoa, 'video', { file: file('f_lib_clip', 'Baga sunset.mp4', 'video/mp4', 8_400_000) });
+  add(DAY + 5 * HOUR, 'bot', IDS.appu, IDS.appuGoa, 'file', { file: file('f_lib_itin', 'goa-itinerary.md', 'text/markdown', 3_108) });
+  add(DAY + 6 * HOUR, 'bot', IDS.appu, IDS.main, 'audio', { file: file('f_lib_reply', 'Morning digest.ogg', 'audio/ogg', 44_120) });
+  // earlier
+  add(3 * DAY, 'you', IDS.appu, IDS.appuScreens, 'image', kept, 'whiteboard');
+  add(3 * DAY + HOUR, 'bot', IDS.appu, IDS.appuScreens, 'image', { file: pic('city', 'desktop-wallpaper.png') });
+  add(3 * DAY + 2 * HOUR, 'you', IDS.appu, IDS.appuDaily, 'image', kept, 'cat');
+  add(6 * DAY, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_inv', 'Invoice-Acme-0042.pdf', 'application/pdf', 48_213) });
+  add(6 * DAY + HOUR, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_q3', 'Q3 summary.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 96_500) });
+  add(9 * DAY, 'you', IDS.appu, IDS.appuDaily, 'image', { file: pic('beach', 'IMG_2041.jpg') });
+  add(9 * DAY + HOUR, 'you', IDS.appu, IDS.appuDaily, 'image', { file: pic('hills', 'IMG_2044.jpg') });
+  add(9 * DAY + 2 * HOUR, 'bot', IDS.appu, IDS.appuDaily, 'file', { file: file('f_lib_contract', 'Lease renewal 2027.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 64_200) });
+  return out.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export function createLibraryHandlers(empty: boolean): LibraryHandlers {
+  const all = empty ? [] : seed();
+  return {
+    'files.library': (p) => {
+      const q = LibraryQuerySchema.parse(p ?? {});
+      const words = (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const hits = all.filter((i) => (!q.from || i.from === q.from) && (!q.botId || i.botId === q.botId) && (!q.kinds?.length || q.kinds.includes(i.kind))
+        && (q.since === undefined || i.createdAt >= q.since) && (q.until === undefined || i.createdAt < q.until)
+        && words.every((w) => `${i.file?.name ?? ''} ${i.file?.caption ?? ''}`.toLowerCase().includes(w)));
+      const start = q.cursor ? Number(q.cursor) : 0;
+      const items = hits.slice(start, start + q.limit);
+      return { items, ...(start + q.limit < hits.length ? { cursor: String(start + q.limit) } : {}), indexing: false };
+    },
+    'files.picture': (p) => {
+      const name = KEPT[`${p.messageId}:${p.part}`];
+      if (!name) throw new GatewayError('not_found', 'Picture not found');
+      return { mimeType: 'image/svg+xml', data: btoa(decodeURIComponent(PICTURES[name].split(',')[1]!)) };
+    },
+  };
+}
