@@ -40,6 +40,8 @@ export default {
   'chat.failure.model': 'Modell',
   'chat.failure.retry': 'Erneut versuchen',
   'chat.failure.newThread': 'Neuer Thread',
+  'chat.start.off': '{agent} ist aus',
+  'chat.start.failed': '{agent} konnte nicht starten',
   'chat.form.filesFilter': 'Dateien',
   'chat.form.changeFile': 'Ändern',
   'chat.form.chooseFile': 'Datei auswählen…',

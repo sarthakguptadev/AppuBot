@@ -835,6 +835,8 @@ export default {
   'agents.registry.none': 'Le registre ACP n’a aucun agent pour {thisMachine} pour l’instant.',
   'agents.model.mainProfile': 'Principal',
   'agents.model.off': 'Désactivé',
+  'agents.model.signedOut': 'Déconnecté',
+  'agents.model.signIn': 'Se connecter à {agent}',
   'agents.model.fast': 'Mode rapide',
   'agents.model.effort': 'Effort',
   'agents.model.noLevels': 'Aucun niveau d’effort',

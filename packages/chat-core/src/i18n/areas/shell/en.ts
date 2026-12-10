@@ -888,6 +888,8 @@ export const en = {
   // model picker
   'agents.model.mainProfile': 'Main',
   'agents.model.off': 'Off',
+  'agents.model.signedOut': 'Signed out',
+  'agents.model.signIn': 'Sign in to {agent}',
   'agents.model.fast': 'Fast mode',
   'agents.model.effort': 'Effort',
   'agents.model.noLevels': 'No effort levels',

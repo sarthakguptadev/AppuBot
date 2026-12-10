@@ -17,6 +17,8 @@ import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/Permiss
 import { turnOnNotifications, useNotificationsBlocked } from '../notifications/access';
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { EmptyThread } from './EmptyThread';
+import { StartProblem } from './StartProblem';
+import { startProblem } from './startProblem';
 import { VoiceView } from '../voice/VoiceView';
 import { VoiceDownloadNotice, useVoiceDownload } from '../voice/DownloadNotice';
 import { Transcript } from './Transcript';
@@ -150,6 +152,7 @@ export function ThreadView() {
 
   // no model or mode pickers yet (a new bot or thread, or an agent no chat has used): start its agent so they arrive now
   const needsWarm = !!bot && (!thread || !thread.models.length || !thread.modes.length);
+  const providers = useStore((s) => s.providers);
   useEffect(() => {
     // (a chat or bot shown before the computer has made it waits for its own id)
     if (needsWarm && bot && !bot.id.startsWith('local:') && !thread?.id.startsWith('local:')) rpc('threads.warm', { botId: bot.id, threadId: thread?.id }).catch(() => undefined);
@@ -197,6 +200,8 @@ export function ThreadView() {
     );
   }
 
+  // an empty chat whose agent can't start says why and what fixes it, never the bot's avatar alone (StartProblem.tsx)
+  const startProblemShown = !!startProblem(thread, bot, providers);
   // what the system still has to allow, as pills under the latest message: only under a reply that has finished
   // (never under the working row, a reply still streaming or your own message waiting for one), and only while
   // nothing else is being said
@@ -251,7 +256,7 @@ export function ThreadView() {
           >
             {/* no landing: the bot opens every thread itself (`openEmpty` above), so an empty one is only a moment */}
             {isEmpty || !thread ? (
-              <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} />
+              <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} problem={startProblemShown ? <StartProblem thread={thread} bot={bot} /> : null} />
             ) : (
               <>
                 <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />

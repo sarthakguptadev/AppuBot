@@ -38,6 +38,8 @@ export default {
   'chat.failure.model': 'Mô hình',
   'chat.failure.retry': 'Thử lại',
   'chat.failure.newThread': 'Cuộc trò chuyện mới',
+  'chat.start.off': '{agent} đang tắt',
+  'chat.start.failed': 'Không thể khởi động {agent}',
   'chat.form.filesFilter': 'Tệp',
   'chat.form.changeFile': 'Đổi',
   'chat.form.chooseFile': 'Chọn tệp…',

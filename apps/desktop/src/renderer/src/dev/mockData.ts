@@ -638,7 +638,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
         : { ...b })).map((b) => (opts.custom && b.id === IDS.appu ? { ...b, modelId: 'opus', effort: 'high' } : b)).map((b) => ({ ...b, follows: mockFollows(b, settings) })),
       threads,
-      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
+      providers: [...providers.map((p) => (opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
       pendingPermissions: opts.approval ? [permissionRequest(opts.purchase)] : [],
       computer,
       settings,

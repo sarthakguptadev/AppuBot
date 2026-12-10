@@ -38,6 +38,8 @@ export default {
   'chat.failure.model': '모델',
   'chat.failure.retry': '다시 시도',
   'chat.failure.newThread': '새 스레드',
+  'chat.start.off': '{agent}이(가) 꺼져 있음',
+  'chat.start.failed': '{agent}을(를) 시작할 수 없음',
   'chat.form.filesFilter': '파일',
   'chat.form.changeFile': '변경',
   'chat.form.chooseFile': '파일 선택…',

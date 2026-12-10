@@ -103,8 +103,12 @@ export class FakeRuntime implements AgentRuntime {
     });
   }
 
+  /** a session start fails with this (a CLI that won't spawn, an agent that exits as it starts) */
+  failStart: Error | null = null;
+
   async createSession(opts: CreateSessionOptions): Promise<SessionInfo> {
     this.created.push(opts);
+    if (this.failStart) throw this.failStart;
     // like the real runtime: a session still running is picked up as it is (its own model and all), a failed one is loaded again
     const live = opts.resumeSessionId ? this.sessions.get(opts.resumeSessionId) : undefined;
     if (live && live.state !== 'closed' && live.state !== 'error') return live;

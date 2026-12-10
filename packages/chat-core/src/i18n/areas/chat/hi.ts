@@ -40,6 +40,8 @@ export default {
   'chat.failure.model': 'मॉडल',
   'chat.failure.retry': 'फिर से कोशिश करें',
   'chat.failure.newThread': 'नया थ्रेड',
+  'chat.start.off': '{agent} बंद है',
+  'chat.start.failed': '{agent} शुरू नहीं हो सका',
   'chat.form.filesFilter': 'फ़ाइलें',
   'chat.form.changeFile': 'बदलें',
   'chat.form.chooseFile': 'फ़ाइल चुनें…',

@@ -816,6 +816,8 @@ export default {
   'agents.registry.none': 'Registry ACP hiện không có tác nhân nào cho {thisMachine}.',
   'agents.model.mainProfile': 'Chính',
   'agents.model.off': 'Tắt',
+  'agents.model.signedOut': 'Đã đăng xuất',
+  'agents.model.signIn': 'Đăng nhập vào {agent}',
   'agents.model.fast': 'Chế độ nhanh',
   'agents.model.effort': 'Mức độ',
   'agents.model.noLevels': 'Không có mức suy luận',

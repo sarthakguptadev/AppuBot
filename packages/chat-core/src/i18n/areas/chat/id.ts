@@ -38,6 +38,8 @@ export default {
   'chat.failure.model': 'Model',
   'chat.failure.retry': 'Coba lagi',
   'chat.failure.newThread': 'Percakapan baru',
+  'chat.start.off': '{agent} mati',
+  'chat.start.failed': '{agent} tidak bisa dimulai',
   'chat.form.filesFilter': 'File',
   'chat.form.changeFile': 'Ganti',
   'chat.form.chooseFile': 'Pilih file…',

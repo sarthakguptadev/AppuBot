@@ -835,6 +835,8 @@ export default {
   'agents.registry.none': 'Het ACP-register heeft nu geen agents voor {thisMachine}.',
   'agents.model.mainProfile': 'Hoofd',
   'agents.model.off': 'Uit',
+  'agents.model.signedOut': 'Afgemeld',
+  'agents.model.signIn': 'Aanmelden bij {agent}',
   'agents.model.fast': 'Snelle modus',
   'agents.model.effort': 'Inspanning',
   'agents.model.noLevels': 'Geen inspanningsniveaus',

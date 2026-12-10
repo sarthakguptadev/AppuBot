@@ -485,9 +485,9 @@ type DeviceLoginHandlers = Pick<Handlers, 'providers.deviceLogin.start' | 'provi
  * Agents' sign-ins run for a device elsewhere: Codex's link and code; Claude Code's link and a code pasted back, plus a
  * link that comes back to the computer (`relay`); any other agent only that one. Done ~1 s after the code or return.
  */
-export function createDeviceLoginHandlers(g: MockGateway): DeviceLoginHandlers {
+export function createDeviceLoginHandlers(g: MockGateway, signedIn?: (providerId: string) => void): DeviceLoginHandlers {
   const logins = new Map<string, DeviceLogin>();
-  const put = (l: DeviceLogin): DeviceLogin => { logins.set(l.id, l); g.emit('provider.login', l); return l; };
+  const put = (l: DeviceLogin): DeviceLogin => { logins.set(l.id, l); g.emit('provider.login', l); if (l.state === 'done') signedIn?.(l.id); return l; };
   return {
     'providers.deviceLogin.start': (p) => {
       const startedAt = Date.now();

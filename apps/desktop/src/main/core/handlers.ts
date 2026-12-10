@@ -279,7 +279,11 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return thread;
     }),
     'threads.goal': (p) => s.goals.act(p.id, p.action),
-    'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
+    'threads.warm': async (p) => {
+      if (p.retry) await s.chat.retryStart(p.botId, p.threadId);
+      else s.chat.warm(p.botId, p.threadId, { session: p.session });
+      return { ok: true as const };
+    },
     // side threads (services/tasks.ts): `unavailable` while this computer doesn't run them
     'threads.tree': (p) => { s.threads.require(p.id); return treeOf(s.threads.list({ limit: 100_000 }), p.id); },
     'threads.task': (p) => (s.tasks.on ? s.tasks.act(p.id, p.action) : sideThreadsOff()),

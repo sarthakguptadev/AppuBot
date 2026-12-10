@@ -38,6 +38,8 @@ export default {
   'chat.failure.model': 'モデル',
   'chat.failure.retry': '再試行',
   'chat.failure.newThread': '新しいスレッド',
+  'chat.start.off': '{agent} はオフです',
+  'chat.start.failed': '{agent} を起動できませんでした',
   'chat.form.filesFilter': 'ファイル',
   'chat.form.changeFile': '変更',
   'chat.form.chooseFile': 'ファイルを選択…',

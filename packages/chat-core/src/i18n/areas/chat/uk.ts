@@ -44,6 +44,8 @@ export default {
   'chat.failure.model': 'Модель',
   'chat.failure.retry': 'Повторити',
   'chat.failure.newThread': 'Нова розмова',
+  'chat.start.off': '{agent} вимкнено',
+  'chat.start.failed': 'Не вдалося запустити {agent}',
   'chat.form.filesFilter': 'Файли',
   'chat.form.changeFile': 'Замінити',
   'chat.form.chooseFile': 'Вибрати файл…',

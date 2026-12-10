@@ -5,8 +5,8 @@
 // Install (Settings › Agents), New thread. The agent's own words sit under them, small, to read or copy. Only the
 // chat's latest message offers the fixes: a failure further up is history, and gets the words alone.
 import { useState } from 'react';
-import type { Message } from '@appubot/protocol';
-import { agentDisplayName, turnFailure, type FailureFix } from '@appubot/chat-core';
+import type { Message, Provider, Thread } from '@appubot/protocol';
+import { agentDisplayName, turnFailure, type FailureFix, type TurnFailure } from '@appubot/chat-core';
 import { AlertTriangle, LogIn, RefreshCw } from '../../components/ui/icons';
 import { Button, Icon, contextMenu } from '../../components/ui';
 import { failureMenuItems } from './chatMenus';
@@ -16,7 +16,6 @@ import { ThreadModelPicker } from './ComposerBar';
 import { useT } from '../../lib/i18n';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
-  const t = useT();
   const thread = useStore((s) => s.threads.find((x) => x.id === msg.threadId));
   const providers = useStore((s) => s.providers);
   const provider = providers.find((p) => p.id === thread?.providerId);
@@ -44,14 +43,26 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
     setBusy(true);
     try { await sendMessage(thread.botId, thread.id, asked); } finally { setBusy(false); }
   };
+  return <FixCard f={f} fixes={fixes} thread={thread} provider={provider} busy={busy} onRetry={() => void retry()} />;
+}
+
+/**
+ * The card itself, for a failed turn and for a chat whose agent couldn't start (StartProblem.tsx): what went wrong,
+ * the fixes in `fixes` (Try again is `onRetry`'s), and the agent's own words.
+ */
+export function FixCard({ f, fixes, thread, provider, busy, onRetry }: {
+  f: TurnFailure; fixes: readonly FailureFix[]; thread: Thread | undefined; provider: Provider | undefined; busy: boolean; onRetry: () => void;
+}) {
+  const t = useT();
   const buttons = fixes.filter((x) => x !== 'model');
+  const retry = onRetry;
   return (
     <section
       aria-label={f.title}
       onContextMenu={contextMenu(failureMenuItems({
         retry: fixes.includes('retry'),
         detail: !!f.detail,
-        on: { retry: () => void retry(), copy: () => void navigator.clipboard.writeText(f.detail ?? '') },
+        on: { retry, copy: () => void navigator.clipboard.writeText(f.detail ?? '') },
       }))}
       className="chat-generative glass-raised squircle w-full max-w-[34rem] rounded-card">
       <div className="flex flex-col gap-3 px-4 pt-3.5 pb-3.5">
@@ -75,7 +86,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
           <div className="flex flex-wrap items-center gap-2">
             {buttons.map((fix, i) => {
               const variant = i === 0 ? 'primary' : 'secondary';
-              if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={() => void retry()}>{t('chat.failure.retry')}</Button>;
+              if (fix === 'retry') return <Button key={fix} size="sm" variant={variant} icon={RefreshCw} loading={busy} onClick={retry}>{t('chat.failure.retry')}</Button>;
               // Sign in starts the agent's sign-in on its row in Settings › Agents; Install opens the page
               if (fix === 'agents') return <Button key={fix} size="sm" variant={variant} icon={LogIn} onClick={() => (f.kind === 'sign-in' && provider ? ui.signInToAgent(provider.id) : ui.openSettings('providers'))}>{f.agentsLabel}</Button>;
               return null;

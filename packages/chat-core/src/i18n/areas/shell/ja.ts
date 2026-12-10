@@ -816,6 +816,8 @@ export default {
   'agents.registry.none': 'ACPレジストリには現在{thisMachine}向けのエージェントがありません。',
   'agents.model.mainProfile': 'メイン',
   'agents.model.off': 'オフ',
+  'agents.model.signedOut': 'サインアウト中',
+  'agents.model.signIn': '{agent} にサインイン',
   'agents.model.fast': '高速モード',
   'agents.model.effort': '推論量',
   'agents.model.noLevels': '推論量のレベルなし',

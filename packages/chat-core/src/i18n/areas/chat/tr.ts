@@ -40,6 +40,8 @@ export default {
   'chat.failure.model': 'Model',
   'chat.failure.retry': 'Tekrar dene',
   'chat.failure.newThread': 'Yeni konuşma',
+  'chat.start.off': '{agent} kapalı',
+  'chat.start.failed': '{agent} başlatılamadı',
   'chat.form.filesFilter': 'Dosyalar',
   'chat.form.changeFile': 'Değiştir',
   'chat.form.chooseFile': 'Dosya seçin…',

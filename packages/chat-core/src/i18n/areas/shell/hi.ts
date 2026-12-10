@@ -835,6 +835,8 @@ export default {
   'agents.registry.none': 'ACP रजिस्ट्री में अभी {thisMachine} के लिए कोई एजेंट नहीं है।',
   'agents.model.mainProfile': 'मुख्य',
   'agents.model.off': 'बंद',
+  'agents.model.signedOut': 'साइन आउट',
+  'agents.model.signIn': '{agent} में साइन इन करें',
   'agents.model.fast': 'फ़ास्ट मोड',
   'agents.model.effort': 'गहराई',
   'agents.model.noLevels': 'गहराई के कोई स्तर नहीं',

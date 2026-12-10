@@ -1,7 +1,7 @@
 // What a new bot is made with: the New bot dialog picks a look and a name, the rest is Settings' defaults for new
 // bots, on an agent that can run. A bot is changed afterwards in its side panel (BotHero, BotPanel).
 import { BOT_COLORS, BOT_SHAPES_V1, BotShape, type Bot, type Provider } from '@appubot/protocol';
-import { newBotName } from '@appubot/chat-core';
+import { newBotName, providerLogin } from '@appubot/chat-core';
 import { getState } from '../../lib/store';
 import { t } from '../../lib/i18n';
 
@@ -77,10 +77,13 @@ export function initialForm(bot: Bot | undefined, defaults: NewBotDefaults): Bot
   };
 }
 
-/** A new bot's form on an agent that can run: Settings' default, else the first one installed and on (with its own default model). */
+/**
+ * A new bot's form on an agent that can run: Settings' default, else the first one installed, on and not signed out
+ * (with its own default model). With none, Settings' default stays, and the bot's chat offers its sign-in.
+ */
 export function newBotForm(defaults: NewBotDefaults, providers: readonly Provider[], draft?: BotDraft): BotForm {
   const form = { ...initialForm(undefined, defaults), ...draft };
-  const usable = providers.filter((p) => p.installed && p.enabled);
+  const usable = providers.filter((p) => p.installed && p.enabled && providerLogin(p).kind !== 'logged_out' && providerLogin(p).kind !== 'not_installed');
   if (usable.length && !usable.some((p) => p.id === form.providerId)) { form.providerId = usable[0]!.id; form.modelId = ''; }
   return form;
 }

@@ -150,6 +150,31 @@ export function createHandlers(g: MockGateway): Handlers {
   };
   /** Where turns that name no thread go (the gateway's `threads.chatFor`): the bot's current thread, made on first use. */
   const chatFor = (botId: string): Thread => currentChat(g.db.threads, botId) ?? newThread(botId);
+  /** `?start=fail`: a new chat's agent won't start (the empty chat's card); Try again starts it */
+  let startFails = typeof location !== 'undefined' && new URLSearchParams(location.search).get('start') === 'fail';
+  /** an agent signed in (as main's providers read it after a sign-in), and its bots nobody has talked to say hello */
+  const signedIn = (id: string) => {
+    const prev = g.db.providers.find((x) => x.id === id);
+    if (!prev) return;
+    putProvider({ ...prev, authStatus: 'authenticated', lastError: undefined, auth: { state: 'logged_in', account: 's***@example.com', checkedAt: Date.now() } });
+    for (const b of g.db.bots.filter((x) => x.providerId === id)) greet(b.id);
+  };
+  /** like main's `ChatService.greet`: a bot nobody has talked to says hello once its agent is signed in and starts */
+  const greet = (botId: string) => {
+    const b = g.db.bots.find((x) => x.id === botId);
+    const p = b && g.db.providers.find((x) => x.id === b.providerId);
+    if (!b || !p || startFails || p.auth?.state === 'logged_out' || p.authStatus === 'needs_auth' || !p.installed || !p.enabled) return;
+    const t = chatFor(botId);
+    if ((g.messages[t.id] ?? []).length || t.startError) return;
+    const at = Date.now();
+    const hello: Message = { id: newId('msg'), threadId: t.id, role: 'agent', parts: [], status: 'streaming', via: 'system', createdAt: at, updatedAt: at };
+    g.addMessage(hello);
+    g.later(() => {
+      g.setMessagePart(t.id, hello.id, 0, { type: 'text', text: `Hi, I’m ${b.name}. What should I take off your plate first?` });
+      g.completeMessage(t.id, hello.id, 'complete');
+      g.patchThread(t.id, { lastMessagePreview: messagePreview(g.findMessage(t.id, hello.id)!) });
+    }, 900);
+  };
   const today = (): string => new Date().toISOString().slice(0, 10);
   /** the agent-only memory tools act as Appu */
   const memPath = (): string => `${bot(IDS.appu).workspace}/MEMORY.md`;
@@ -201,9 +226,13 @@ export function createHandlers(g: MockGateway): Handlers {
     'bots.create': (p) => {
       const now = Date.now();
       const slug = slugify(p.name);
-      const b = BotSchema.parse({ ...p, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/AppuBot/${slug}`, createdAt: now, updatedAt: now });
+      const { greet: hello, ...fields } = p;
+      const b = BotSchema.parse({ ...fields, fast: p.fast ?? g.db.settings.defaultFast, id: newId('bot'), slug, workspace: `/Users/sarthak/AppuBot/${slug}`, createdAt: now, updatedAt: now });
       g.memory[b.id] = memoryTemplate(b.name);
-      return putBot(b);
+      const made = putBot(b);
+      chatFor(b.id);
+      if (hello) g.later(() => greet(b.id), 300);
+      return made;
     },
     'bots.update': (p) => {
       const prev = bot(p.id);
@@ -223,7 +252,12 @@ export function createHandlers(g: MockGateway): Handlers {
       // '' takes a character off, or the bot out of its folder
       if (!next.characterId) delete next.characterId;
       if (!next.folder) delete next.folder;
-      return putBot(next);
+      const put = putBot(next);
+      if (next.providerId !== prev.providerId) {
+        for (const t of g.db.threads.filter((x) => x.botId === next.id)) g.patchThread(t.id, { providerId: next.providerId, startError: undefined });
+        g.later(() => greet(next.id), 300);
+      }
+      return put;
     },
     'bots.delete': (p) => {
       bot(p.id);
@@ -313,8 +347,16 @@ export function createHandlers(g: MockGateway): Handlers {
     'threads.task': (p) => g.setTask(p.id, p.action === 'stop' ? 'stopped' : 'working'),
     'threads.archive': (p) => g.patchThread(p.id, { archivedAt: p.archived ? Date.now() : undefined }),
     'threads.startSide': () => { throw new GatewayError('unavailable', 'Side threads are not available in the mock yet'); },
-    'threads.warm': (p) => {
-      if (p.threadId) g.thread(p.threadId); else chatFor(p.botId);
+    'threads.warm': async (p) => {
+      const t = p.threadId ? g.thread(p.threadId) : chatFor(p.botId);
+      if (p.retry) {
+        await new Promise((r) => setTimeout(r, 900));
+        startFails = false;
+        g.patchThread(t.id, { startError: undefined });
+        greet(p.botId);
+      } else if (startFails && !(g.messages[t.id] ?? []).length) {
+        g.patchThread(t.id, { startError: { message: 'Agent process exited with code 1 before it was ready', providerId: t.providerId, at: Date.now() } });
+      }
       return OK;
     },
 
@@ -458,7 +500,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'providers.authenticate': (p) => {
       const prev = g.db.providers.find((x) => x.id === p.id);
       if (!prev) throw notFound('Provider');
-      g.later(() => putProvider({ ...prev, authStatus: 'authenticated', lastError: undefined, auth: { state: 'logged_in', account: 's***@example.com', checkedAt: Date.now() } }), 900);
+      g.later(() => signedIn(p.id), 900);
       return { ok: true, message: `Signed in to ${prev.name}.` };
     },
     'providers.setKeys': (p) => {
@@ -871,7 +913,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createLiveCallHandlers(g),
     ...createCharacterHandlers(g),
     ...createCloudHandlers(g),
-    ...createDeviceLoginHandlers(g),
+    ...createDeviceLoginHandlers(g, signedIn),
     ...createBackupHandlers(g),
     ...createDashboardHandlers(g),
     ...createWorkflowHandlers(g),

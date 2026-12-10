@@ -816,6 +816,8 @@ export default {
   'agents.registry.none': 'ตอนนี้รีจิสทรี ACP ไม่มีเอเจนต์สำหรับ {thisMachine}',
   'agents.model.mainProfile': 'หลัก',
   'agents.model.off': 'ปิด',
+  'agents.model.signedOut': 'ออกจากระบบแล้ว',
+  'agents.model.signIn': 'ลงชื่อเข้าใช้ {agent}',
   'agents.model.fast': 'โหมดเร็ว',
   'agents.model.effort': 'ระดับ',
   'agents.model.noLevels': 'ไม่มีระดับการคิด',

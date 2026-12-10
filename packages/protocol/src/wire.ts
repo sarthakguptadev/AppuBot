@@ -475,7 +475,7 @@ export const Methods = {
     params: z.object({ parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional() }),
     result: ThreadSchema,
   },
-  'threads.warm': { params: z.object({ botId: Id, threadId: Id.optional(), session: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'threads.warm': { params: z.object({ botId: Id, threadId: Id.optional(), session: z.boolean().optional(), retry: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
 
   /* chat */
   /**

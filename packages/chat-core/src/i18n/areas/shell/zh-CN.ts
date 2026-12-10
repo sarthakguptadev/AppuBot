@@ -816,6 +816,8 @@ export default {
   'agents.registry.none': 'ACP 注册表目前没有适用于 {thisMachine} 的智能体。',
   'agents.model.mainProfile': '主配置',
   'agents.model.off': '关闭',
+  'agents.model.signedOut': '已退出登录',
+  'agents.model.signIn': '登录 {agent}',
   'agents.model.fast': '快速模式',
   'agents.model.effort': '强度',
   'agents.model.noLevels': '无强度等级',

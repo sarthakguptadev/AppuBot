@@ -873,6 +873,8 @@ export default {
   'agents.registry.none': 'У реєстрі ACP зараз немає агентів для {thisMachine}.',
   'agents.model.mainProfile': 'Основний',
   'agents.model.off': 'Вимк.',
+  'agents.model.signedOut': 'Не ввійшли',
+  'agents.model.signIn': 'Увійти в {agent}',
   'agents.model.fast': 'Швидкий режим',
   'agents.model.effort': 'Зусилля',
   'agents.model.noLevels': 'Немає рівнів зусилля',

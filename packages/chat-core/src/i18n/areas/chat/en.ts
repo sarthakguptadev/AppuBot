@@ -41,6 +41,8 @@ export const en = {
   'chat.failure.model': 'Model',
   'chat.failure.retry': 'Try again',
   'chat.failure.newThread': 'New thread',
+  'chat.start.off': '{agent} is off',
+  'chat.start.failed': '{agent} couldn’t start',
   'chat.form.filesFilter': 'Files',
   'chat.form.changeFile': 'Change',
   'chat.form.chooseFile': 'Choose a file…',

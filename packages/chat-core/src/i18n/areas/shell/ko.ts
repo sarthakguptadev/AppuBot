@@ -816,6 +816,8 @@ export default {
   'agents.registry.none': '현재 ACP 레지스트리에 {thisMachine}용 에이전트가 없습니다.',
   'agents.model.mainProfile': '기본',
   'agents.model.off': '끔',
+  'agents.model.signedOut': '로그아웃됨',
+  'agents.model.signIn': '{agent}에 로그인',
   'agents.model.fast': '빠른 모드',
   'agents.model.effort': '강도',
   'agents.model.noLevels': '강도 단계 없음',

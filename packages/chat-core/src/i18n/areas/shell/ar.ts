@@ -911,6 +911,8 @@ export default {
   'agents.registry.none': 'لا يحتوي سجل ACP على وكلاء لـ {thisMachine} حاليًا.',
   'agents.model.mainProfile': 'الرئيسي',
   'agents.model.off': 'إيقاف',
+  'agents.model.signedOut': 'تم تسجيل الخروج',
+  'agents.model.signIn': 'تسجيل الدخول إلى {agent}',
   'agents.model.fast': 'الوضع السريع',
   'agents.model.effort': 'الجهد',
   'agents.model.noLevels': 'لا مستويات للجهد',

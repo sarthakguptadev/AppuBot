@@ -38,6 +38,8 @@ export default {
   'chat.failure.model': '模型',
   'chat.failure.retry': '重试',
   'chat.failure.newThread': '新对话',
+  'chat.start.off': '{agent} 已关闭',
+  'chat.start.failed': '{agent} 无法启动',
   'chat.form.filesFilter': '文件',
   'chat.form.changeFile': '更换',
   'chat.form.chooseFile': '选择文件…',

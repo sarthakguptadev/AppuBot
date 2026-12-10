@@ -40,6 +40,8 @@ export default {
   'chat.failure.model': 'Modèle',
   'chat.failure.retry': 'Réessayer',
   'chat.failure.newThread': 'Nouveau fil',
+  'chat.start.off': '{agent} est désactivé',
+  'chat.start.failed': '{agent} n’a pas pu démarrer',
   'chat.form.filesFilter': 'Fichiers',
   'chat.form.changeFile': 'Changer',
   'chat.form.chooseFile': 'Choisir un fichier…',

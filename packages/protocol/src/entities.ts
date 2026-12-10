@@ -497,6 +497,11 @@ export const ThreadSchema = z.object({
   /** on a backup model, and what it goes back to (absent: on its own model) */
   fallback: ThreadFallbackSchema.optional(),
   /**
+   * Its agent couldn't start for it ahead of a first message (`threads.warm`): the agent's words, the agent it was and
+   * when. Gone once a session starts. Absent on older computers.
+   */
+  startError: z.object({ message: z.string(), providerId: Id, at: Timestamp }).optional().catch(undefined),
+  /**
    * AppuBot has asked its agent about the bot's memory here, in turns nobody sees. The agent titles a session from
    * everything said in it, those prompts too, so its titles for this thread are no longer taken.
    */

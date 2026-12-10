@@ -48,6 +48,8 @@ export default {
   'chat.failure.model': 'النموذج',
   'chat.failure.retry': 'إعادة المحاولة',
   'chat.failure.newThread': 'محادثة جديدة',
+  'chat.start.off': '{agent} متوقف',
+  'chat.start.failed': 'تعذّر تشغيل {agent}',
   'chat.form.filesFilter': 'الملفات',
   'chat.form.changeFile': 'تغيير',
   'chat.form.chooseFile': 'اختر ملفًا…',

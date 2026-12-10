@@ -38,6 +38,8 @@ export default {
   'chat.failure.model': 'โมเดล',
   'chat.failure.retry': 'ลองอีกครั้ง',
   'chat.failure.newThread': 'บทสนทนาใหม่',
+  'chat.start.off': '{agent} ปิดอยู่',
+  'chat.start.failed': 'เริ่ม {agent} ไม่ได้',
   'chat.form.filesFilter': 'ไฟล์',
   'chat.form.changeFile': 'เปลี่ยน',
   'chat.form.chooseFile': 'เลือกไฟล์…',

@@ -16,8 +16,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CitationStream, FLOOR_TEXT, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, type ApprovalLevel } from '@appubot/protocol';
-import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Thread, type ThreadFallback } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Provider, type Thread, type ThreadFallback } from '@appubot/protocol';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, backupsOf, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -322,6 +322,26 @@ export class ChatService {
     ctx.s.settings.onChange((next, prev) => {
       if (!prev.onboarded && next.onboarded) for (const b of ctx.s.bots.list()) this.greet(b.id);
     });
+    // an agent signed in (Settings › Agents, a terminal, another app): its bots' chats that couldn't start try again,
+    // and a bot nobody has talked to yet says hello now instead of waiting for its chat to be opened again
+    ctx.bus.on((e) => {
+      if (e.event === 'providers.updated') for (const p of e.payload as Provider[]) this.loginChanged(p);
+      else if (e.event === 'provider.updated') this.loginChanged(e.payload as Provider);
+    });
+  }
+
+  /** each agent's sign-in as last seen, so only a change to signed in starts anything */
+  private logins = new Map<string, ProviderLoginKind>();
+
+  private loginChanged(p: Provider): void {
+    const now = providerLogin(p).kind;
+    const was = this.logins.get(p.id);
+    this.logins.set(p.id, now);
+    if (now !== 'logged_in' || was === undefined || was === 'logged_in') return;
+    for (const bot of this.ctx.s.bots.list().filter((b) => b.providerId === p.id)) {
+      for (const t of this.ctx.s.threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && x.startError)) this.ctx.s.threads.update(t.id, { startError: undefined }, false);
+      if (this.ctx.s.settings.get().onboarded) this.greet(bot.id, false);
+    }
   }
 
   /**
@@ -1237,7 +1257,39 @@ export class ChatService {
   private warmThread(thread: Thread, bot: Bot): void {
     const run = this.run(thread.id);
     if (run.inflight || run.opening || (run.sessionId && this.ctx.runtime.getSession(run.sessionId))) return;
-    void this.ensureSession(run, thread, bot).catch((e) => this.ctx.log.info(`warming ${bot.name}'s thread failed`, errMsg(e)));
+    void this.ensureSession(run, thread, bot).catch((e) => this.startFailed(thread.id, e));
+  }
+
+  /**
+   * The chat's agent couldn't start ahead of its first message: the chat says so, with what fixes it (renderer
+   * `startProblem`), instead of sitting empty. A turn that fails says so on its own message.
+   */
+  private startFailed(threadId: string, e: unknown): void {
+    const thread = this.ctx.s.threads.get(threadId);
+    this.ctx.log.info(`starting the agent of thread ${threadId} failed`, errMsg(e));
+    if (!thread) return;
+    this.ctx.s.threads.update(threadId, { startError: { message: errMsg(e) || 'The agent did not start', providerId: thread.providerId, at: Date.now() } }, false);
+  }
+
+  /**
+   * Try Again on a chat whose agent couldn't start: start it once more and wait for the outcome; started, a bot
+   * nobody has talked to says hello. A failure is the chat's `startError` again (a newer one).
+   */
+  async retryStart(botId: string, threadId?: string): Promise<void> {
+    const bot = this.ctx.s.bots.require(botId);
+    const thread = threadId ? this.ctx.s.threads.require(threadId) : this.ctx.s.threads.chatFor(botId);
+    if (thread.botId !== bot.id) throw new RpcError('invalid_params', `Thread ${thread.id} belongs to another bot`);
+    const run = this.run(thread.id);
+    if (run.inflight) return;
+    // the agent's sign-in may have changed since: read it again so the session and the greeting go by what it is now
+    await this.ctx.s.providers.refresh([thread.providerId]).catch(() => undefined);
+    try {
+      await this.ensureSession(run, thread, bot);
+    } catch (e) {
+      this.startFailed(thread.id, e);
+      return;
+    }
+    this.greet(bot.id);
   }
 
   /** One session start at a time per chat: concurrent callers (a warm-up, the first turn) get the same one. */
@@ -1416,6 +1468,7 @@ export class ChatService {
       // fast mode only where the model offers it; elsewhere the thread keeps what was asked for
       fastAvailable: info.fastAvailable,
       ...(info.fastAvailable ? { fast: info.fastEnabled } : {}),
+      startError: undefined,
     }, false);
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
     this.bypassIfNoAuto(thread.id, info.id, info.currentModeId, thread.modeId);
@@ -2175,7 +2228,7 @@ export class ChatService {
     // a chat on a backup model goes to the bot's new agent too, and has no model of its own to go back to any more
     for (const t of threads.list({ limit: 10_000 }).filter((x) => x.botId === bot.id && (x.providerId !== bot.providerId || x.fallback))) {
       threads.update(t.id, {
-        providerId: bot.providerId, acpSessionId: undefined, fallback: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast, modelOptions: bot.modelOptions ?? [],
+        providerId: bot.providerId, acpSessionId: undefined, fallback: undefined, startError: undefined, modeId: bot.modeId, modelId: bot.modelId, effortId: bot.effort, fast: bot.fast, modelOptions: bot.modelOptions ?? [],
         modes: known?.modes ?? [], models: known?.models ?? [], efforts: threads.knownEfforts(bot.providerId, bot.modelId), fastAvailable: known?.fastAvailable ?? false, commands: known?.commands ?? [],
       }, false);
       const run = this.runs.get(t.id);
@@ -2184,6 +2237,8 @@ export class ChatService {
       this.dropSession(run);
       await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
     }
+    // a bot moved off an agent it couldn't start on (its chat's Pick another model) says hello on the new one
+    if (this.ctx.s.settings.get().onboarded) this.greet(bot.id);
   }
 
   /** Each thread's picker changes (`inOrder`), the last one queued: they reach the agent one at a time, as sent. */

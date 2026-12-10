@@ -873,6 +873,8 @@ export default {
   'agents.registry.none': 'Rejestr ACP nie ma teraz agentów dla: {thisMachine}.',
   'agents.model.mainProfile': 'Główny',
   'agents.model.off': 'Wył.',
+  'agents.model.signedOut': 'Wylogowano',
+  'agents.model.signIn': 'Zaloguj się do {agent}',
   'agents.model.fast': 'Tryb szybki',
   'agents.model.effort': 'Wysiłek',
   'agents.model.noLevels': 'Brak poziomów wysiłku',
