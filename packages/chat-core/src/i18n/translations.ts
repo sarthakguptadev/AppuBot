@@ -1,7 +1,7 @@
 /**
  * The interface in every language but English, joined from the areas (`areas/<area>/<code>.ts`; `en.ts` is the
- * source, `i18n.test.ts` checks each language has every key of every area with its parameters). The desktop loads
- * this as a chunk of its own once a language other than English is chosen.
+ * source, `i18n.test.ts` checks each language has every key of every area with its parameters). The apps load one
+ * language at a time instead (`locale.ts`).
  */
 import { joinAreas } from './join';
 import type { AreaTranslations } from './types';

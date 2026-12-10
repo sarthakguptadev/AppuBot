@@ -15,7 +15,7 @@ export { checkTranslation, keysUsed, pluralForms, unknownKeys, type TranslationI
 export { joinAreas } from './join';
 export type { AreaTranslations, Dictionary, Translation } from './types';
 // every language but English (`translations.ts`, a few MB) is never imported here: each app hands what it needs to
-// `addTranslations`, the desktop as a chunk of its own once a language is chosen, the phone the areas it uses
+// `addTranslations`, the desktop the one language in use (`locale.ts`, a chunk per language), the phone the areas it uses
 
 export type MessageParams = Record<string, string | number>;
 

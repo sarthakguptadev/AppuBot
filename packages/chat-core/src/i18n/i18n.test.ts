@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { LOCALES, addTranslations, checkTranslation, EN_AREAS, getLocale, interpolate, intlLocale, isRtl, matchLocale, missingKeys, onLocaleChange, resolveLocale, setLocale, t, tn } from './index';
 import { TRANSLATION_AREAS, TRANSLATIONS } from './translations';
+import { loadLocale } from './locale';
 import { same as coreSame } from './areas/core/same';
 import { same as sharedSame } from './areas/shared/same';
 import { same as prefsSame } from './areas/prefs/same';
@@ -124,4 +125,14 @@ describe('every language has every area in full', () => {
       });
     });
   }
+});
+
+describe('one language at a time', () => {
+  it.each(others.map((l) => l.code))('%s loads on its own with the same strings as every language together', async (code) => {
+    expect(await loadLocale(code)).toEqual(TRANSLATIONS[code]);
+  });
+
+  it('loads nothing for English', async () => {
+    expect(await loadLocale('en')).toBeUndefined();
+  });
 });
