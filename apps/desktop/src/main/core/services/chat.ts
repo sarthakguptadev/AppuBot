@@ -1446,6 +1446,7 @@ export class ChatService {
     this.ctx.s.providers.sessionStarted(thread.providerId);
     if (run.needsPreface && resumeId) this.ctx.log.info(`thread ${thread.id}: session ${resumeId} could not be resumed; priming ${info.id} with its recent turns`);
     this.sessionToThread.set(info.id, thread.id);
+    this.ctx.s.usage?.noteSession(info.id, thread.id);
     // what the agent reported while starting (a loaded session replays its old settings) comes first: the session's
     // state as it stands now (the model and effort it was started with included) is written after, and wins
     // (a model, effort or mode picked while the agent was starting is read before that replay, and still applies)

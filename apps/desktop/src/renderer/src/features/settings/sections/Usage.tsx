@@ -1,22 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
-import { agentDisplayName, agentLimits, cacheHitRate, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { agentDisplayName, agentLimits, cacheHitRate, threadTitle, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
 import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
-import { Button, Tooltip, cn } from '../../../components/ui';
+import { BotAvatar, Button, Tooltip, cn } from '../../../components/ui';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
 import { GitHubActivity, type ActivityDay } from '../../../components/rare/GitHubActivity';
 import { call } from '../../../lib/actions';
 import { rpc } from '../../../lib/gateway';
 import { remember, useRemembered } from '../../../lib/remembered';
 import { useThisComputer } from '../../cloud/thisComputer';
-import { useStore } from '../../../lib/store';
+import { ui, useStore } from '../../../lib/store';
 import { AgentGlyph } from '../../providers/ModelPicker';
 import { ProviderLogo } from '../../providers/providerLogos';
 import { LimitMeter, LimitWindowRow, TONE_TEXT } from '../../providers/LimitMeter';
 import { catalogModels } from '../../providers/useChoices';
 import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
-import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
+import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 import { tn, useT } from '../../../lib/i18n';
 import { usageCardId, useUsageFocus } from '../../usage/usageFocus';
@@ -119,25 +119,39 @@ function UsageChart({ data }: { data: UsageSummary }) {
   );
 }
 
-/** a table: name, then numbers (tokens, cache hit, cost) */
+type UsageRow = { key: string; name: string; tokens: number; costUsd: number; priced?: boolean; leading?: ReactNode; sub?: string; onClick?: () => void };
+
+/** a table: name, then numbers (tokens, cache hit when the rows have it, cost); a row with `onClick` opens what it names */
 function UsageTable({ rows, nameLabel }: {
   nameLabel: string;
-  rows: (UsageTotals & { key: string; name: string; priced?: boolean })[];
+  rows: (UsageRow & Partial<UsageTotals>)[];
 }) {
   const t = useT();
+  const cache = rows.some((r) => r.cacheRead !== undefined);
+  const cols = cache ? 'grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem]' : 'grid-cols-[minmax(0,1fr)_4.5rem_5.5rem]';
   return (
     <SettingsCard>
-      <div className={cn(SETTINGS_ROW, 'settings-row-dense grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] gap-3 py-2 text-note text-muted')}>
+      <div className={cn(SETTINGS_ROW, 'settings-row-dense grid gap-3 py-2 text-note text-muted', cols)}>
         <span>{nameLabel}</span>
         <span className={NUM}>{t('prefs.usage.col.tokens')}</span>
-        <span className={NUM}>{t('prefs.usage.col.cache')}</span>
+        {cache ? <span className={NUM}>{t('prefs.usage.col.cache')}</span> : null}
         <span className={NUM}>{t('prefs.usage.col.cost')}</span>
       </div>
       {rows.map((r) => (
-        <div key={r.key} className={cn(SETTINGS_ROW, 'settings-row-dense grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_5.5rem] items-center gap-3 py-2.5 text-copy')}>
-          <span className="truncate font-medium text-fg">{r.name}</span>
+        <div
+          key={r.key}
+          {...(r.onClick ? { role: 'button', tabIndex: 0, onClick: r.onClick, onKeyDown: (e: { key: string; preventDefault(): void }) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.onClick!(); } } } : {})}
+          className={cn(SETTINGS_ROW, 'settings-row-dense grid items-center gap-3 py-2.5 text-copy', cols, r.onClick && 'cursor-default outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)]')}
+        >
+          <span className="flex min-w-0 items-center gap-2.5">
+            {r.leading}
+            <span className="min-w-0">
+              <span className="block truncate font-medium text-fg">{r.name}</span>
+              {r.sub ? <span className="block truncate text-note text-muted">{r.sub}</span> : null}
+            </span>
+          </span>
           <span className={cn(NUM, 'text-fg')}>{formatTokens(r.tokens)}</span>
-          <span className={cn(NUM, 'text-muted')}>{cacheHitRate(r) || '-'}</span>
+          {cache ? <span className={cn(NUM, 'text-muted')}>{r.cacheRead !== undefined ? cacheHitRate(r as UsageTotals) || '-' : '-'}</span> : null}
           {r.priced === false ? (
             <Tooltip label={t('prefs.usage.noPrice.title')}>
               <span className={cn(NUM, 'text-muted')}>{t('prefs.usage.noPrice')}</span>
@@ -331,6 +345,42 @@ function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
   );
 }
 
+/** By bot (each bot's folder's part, named and pictured) and By chat (the chats that used the most; a click opens one). */
+function BotsAndChats({ data }: { data: UsageSummary }) {
+  const t = useT();
+  const bots = useStore((s) => s.bots);
+  const threads = useStore((s) => s.threads);
+  const byDir = useMemo(() => new Map(bots.map((b) => [folderName(b.workspace), b])), [bots]);
+  const botRows: UsageRow[] = (data.bots ?? []).filter((r) => r.tokens > 0).map((r) => {
+    const bot = byDir.get(r.dir);
+    return { key: r.dir, name: bot?.name ?? r.dir, tokens: r.tokens, costUsd: r.costUsd, leading: bot ? <BotAvatar bot={bot} size={20} still /> : <span aria-hidden className="size-5 shrink-0" /> };
+  });
+  const botOf = new Map(bots.map((b) => [b.id, b]));
+  const chatRows: UsageRow[] = (data.chats ?? []).flatMap((c) => {
+    const th = threads.find((x) => x.id === c.threadId);
+    if (!th) return [];
+    const bot = botOf.get(th.botId);
+    return [{ key: c.threadId, name: threadTitle(th), sub: bot?.name, tokens: c.tokens, costUsd: c.costUsd, leading: bot ? <BotAvatar bot={bot} size={20} still /> : <span aria-hidden className="size-5 shrink-0" />, onClick: () => ui.openThread(c.threadId) }];
+  });
+  return (
+    <>
+      {botRows.length ? (
+        <SettingsGroup title={USAGE_BY_BOT_TITLE} bare>
+          <UsageTable nameLabel={t('prefs.usage.col.bot')} rows={botRows} />
+        </SettingsGroup>
+      ) : null}
+      {chatRows.length ? (
+        <SettingsGroup title={USAGE_BY_CHAT_TITLE} bare>
+          <UsageTable nameLabel={t('prefs.usage.col.chat')} rows={chatRows} />
+        </SettingsGroup>
+      ) : null}
+    </>
+  );
+}
+
+/** a folder's last part, whichever the slashes */
+const folderName = (p: string | undefined): string => (p ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
+
 export function UsageSection() {
   const t = useT();
   const computer = useThisComputer();
@@ -391,6 +441,7 @@ export function UsageSection() {
 
       {data && !empty && !unused ? (
         <>
+          <BotsAndChats data={data} />
           <SettingsGroup title={USAGE_BY_MODEL_TITLE} bare>
             <UsageTable nameLabel={t('prefs.usage.col.model')} rows={data.models.map((m) => ({ ...m, key: m.model }))} />
           </SettingsGroup>

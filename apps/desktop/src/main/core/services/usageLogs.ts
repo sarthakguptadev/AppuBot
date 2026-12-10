@@ -33,6 +33,8 @@ export interface UsageRecord {
   costUsd?: number;
   /** model calls it stands for (Grok logs a whole turn at once); 1 when absent */
   requests?: number;
+  /** the agent's session it ran in (Claude Code's `sessionId`, a Codex rollout's id): a chat's, when AppuBot started it */
+  session?: string;
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
@@ -102,6 +104,7 @@ export function parseClaudeLine(line: string, botsRoot?: string): UsageRecord | 
     cacheWrite,
     cacheWrite1h: Math.min(cacheWrite, num(split?.ephemeral_1h_input_tokens)),
     ...botPlace(rec.cwd, botsRoot),
+    ...(typeof rec.sessionId === 'string' && rec.sessionId ? { session: rec.sessionId } : {}),
   };
   if (id || req) r.key = `claude:${id ?? ''}:${req ?? ''}`;
   return r.input + r.output + r.cacheRead + r.cacheWrite > 0 ? r : null;
@@ -114,6 +117,8 @@ export interface CodexState {
   model: string;
   bot: boolean;
   dir?: string;
+  /** the rollout's own id (its first `session_meta`): the ACP session's */
+  session?: string;
   sawMeta: boolean;
   /** the last request's counts (an older event without totals repeated as is is a re-emission) */
   lastSig?: string;
@@ -141,7 +146,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
   if (!rec || !p) return null;
   if (rec.type === 'session_meta') {
     // only the first: a forked session copies its parent's meta after its own
-    if (!state.sawMeta) { state.sawMeta = true; const at = botPlace(p.cwd, botsRoot); state.bot = at.bot; state.dir = at.dir; }
+    if (!state.sawMeta) { state.sawMeta = true; const at = botPlace(p.cwd, botsRoot); state.bot = at.bot; state.dir = at.dir; if (typeof p.id === 'string' && p.id) state.session = p.id; }
     return null;
   }
   if (rec.type === 'turn_context') {
@@ -170,6 +175,7 @@ export function parseCodexLine(line: string, state: CodexState, botsRoot?: strin
     cacheWrite1h: 0,
     bot: state.bot,
     ...(state.dir ? { dir: state.dir } : {}),
+    ...(state.session ? { session: state.session } : {}),
   };
 }
 
@@ -615,14 +621,21 @@ const byCost = (a: UsageTotals, b: UsageTotals): number => b.costUsd - a.costUsd
 /** One agent's records (a provider id and its name for people). */
 export interface AgentRecords { id: string; name: string; records: Iterable<UsageRecord> }
 
-/** Adds up the records inside the range; each dedupe key counts once over all agents. */
-export function summarize(agents: AgentRecords[], range: UsageRange, now: number, table = MODEL_PRICES, scope: UsageScope = 'all'): UsageSummary {
+/** how many chats a summary lists, most cost first */
+export const USAGE_CHATS = 20;
+
+/**
+ * Adds up the records inside the range; each dedupe key counts once over all agents. `chats`: which chat each agent
+ * session ran for (the session index, usage.ts), so a record of a known session counts for its chat too.
+ */
+export function summarize(agents: AgentRecords[], range: UsageRange, now: number, table = MODEL_PRICES, scope: UsageScope = 'all', chats?: ReadonlyMap<string, string>): UsageSummary {
   const from = rangeStart(range, now);
   const starts = bucketStarts(range, now);
   const series: UsageBucket[] = starts.map((start) => ({ start, tokens: 0, costUsd: 0 }));
   const totals = zero();
   const byBots = { tokens: 0, costUsd: 0 };
   const perBot = new Map<string, { dir: string; tokens: number; costUsd: number; series: number[] }>();
+  const perChat = new Map<string, { threadId: string; tokens: number; costUsd: number; last: number }>();
   const models = new Map<string, UsageModelRow>();
   const agentRows: UsageAgentRow[] = [];
   const seen = new Set<string>();
@@ -659,6 +672,12 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
         if (!row) perBot.set(r.dir, (row = { dir: r.dir, tokens: 0, costUsd: 0, series: starts.map(() => 0) }));
         row.tokens += tokens; row.costUsd += cost; row.series[i]! += tokens;
       }
+      const threadId = r.session ? chats?.get(r.session) : undefined;
+      if (threadId) {
+        let c = perChat.get(threadId);
+        if (!c) perChat.set(threadId, (c = { threadId, tokens: 0, costUsd: 0, last: r.ts }));
+        c.tokens += tokens; c.costUsd += cost; c.last = Math.max(c.last, r.ts);
+      }
     }
     if (row.requests) agentRows.push(row);
   }
@@ -669,6 +688,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
     models: [...models.values()].sort(byCost),
     agents: agentRows.sort(byCost),
     bots: [...perBot.values()].sort((x, y) => y.tokens - x.tokens),
+    ...(chats ? { chats: [...perChat.values()].sort((x, y) => (y.costUsd - x.costUsd) || (y.tokens - x.tokens)).slice(0, USAGE_CHATS) } : {}),
     sources: agents.map((a) => ({ id: a.id, name: a.name })),
     pricesAsOf: PRICES_AS_OF,
   };
