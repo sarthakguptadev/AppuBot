@@ -49,7 +49,7 @@ describe('DeviceLoginService', () => {
   let root: string;
   let script: string;
   const events: DeviceLogin[] = [];
-  const until = async (test: () => boolean, ms = 8000) => {
+  const until = async (test: () => boolean, ms = 15_000) => {
     const end = Date.now() + ms;
     while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); }
   };

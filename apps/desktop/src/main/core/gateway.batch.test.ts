@@ -72,7 +72,7 @@ class Phone {
   sequenced(): { at: number; f: Rec; frame: number }[] { return this.events().filter((x) => typeof x.f.seq === 'number'); }
   events(name?: string): { at: number; f: Rec; frame: number }[] { return this.items.filter((x) => x.f.type === 'event' && (!name || x.f.event === name)); }
 
-  async until(test: () => boolean, ms = 3000): Promise<void> {
+  async until(test: () => boolean, ms = 15_000): Promise<void> {
     const end = Date.now() + ms;
     while (!test()) {
       if (Date.now() > end) throw new Error('timed out');

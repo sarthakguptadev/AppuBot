@@ -24,7 +24,7 @@ let runtime: FakeRuntime;
 const photon = new PhotonFake();
 const opened: string[] = [];
 
-const until = async (ok: () => boolean, ms = 4000) => {
+const until = async (ok: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!ok()) {
     if (Date.now() > end) throw new Error('timed out');

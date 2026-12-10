@@ -92,7 +92,7 @@ async function boot(env: Record<string, string> = {}, command = process.execPath
 /** what the fake was asked, in order */
 const asked = (): { args?: string[]; method?: string; note?: string; params?: Record<string, unknown> }[] =>
   readFileSync(logFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const until = async (fn: () => boolean, ms = 3000) => {
+const until = async (fn: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!fn()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };

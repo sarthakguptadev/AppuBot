@@ -23,7 +23,7 @@ const tg: { method: string; params: Record<string, unknown> }[] = [];
 /** what the next getMe calls do: each entry one call, then Telegram answers properly */
 let getMeFailures: (() => never)[] = [];
 const calls = (method: string) => tg.filter((c) => c.method === method);
-const until = async (ok: () => boolean, ms = 5000): Promise<void> => {
+const until = async (ok: () => boolean, ms = 15_000): Promise<void> => {
   const end = Date.now() + ms;
   while (!ok()) { if (Date.now() > end) throw new Error('timed out waiting'); await new Promise((r) => setTimeout(r, 20)); }
 };

@@ -159,9 +159,10 @@ describe('killing a tree', () => {
     expect(taskkillCommand(7, {}).command).toBe('C:\\Windows\\System32\\taskkill.exe');
   });
   it.skipIf(process.platform === 'win32')('kills a child and what it started', async () => {
-    const child = spawn('/bin/sh', ['-c', 'sleep 30 & sleep 30; wait'], { detached: processGroup(), stdio: 'ignore' });
+    const child = spawn('/bin/sh', ['-c', 'sleep 30 & sleep 30 & echo started; wait'], { detached: processGroup(), stdio: ['ignore', 'pipe', 'ignore'] });
     const exited = new Promise<NodeJS.Signals | null>((r) => child.on('exit', (_c, s) => r(s)));
-    await new Promise((r) => setTimeout(r, 100));
+    // the whole tree is up (the shell, then both children) before it is killed, however slow this machine is
+    await new Promise((r) => child.stdout!.once('data', r));
     killTree(child, 'SIGTERM');
     expect(await exited).toBe('SIGTERM');
     // the group is gone: signalling it again fails (its other members may take a moment to be reaped)

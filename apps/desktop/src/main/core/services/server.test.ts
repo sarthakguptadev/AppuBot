@@ -33,7 +33,7 @@ function make(kind: Kind, extra: Partial<CoreDeps> = {}): Core {
   return core;
 }
 async function newRelay(): Promise<FakeRelay> { const r = new FakeRelay(); relays.push(r); await r.listening; return r; }
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };

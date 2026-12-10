@@ -720,6 +720,8 @@ export class Gateway {
   /* -------------------------------------------------------------- websocket */
 
   private async onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
+    // the HTTP server no longer watches an upgraded socket: a peer that resets it while it waits here must not throw
+    socket.on('error', () => socket.destroy());
     let url: URL;
     try { url = new URL(req.url ?? '/', 'http://localhost'); } catch { socket.destroy(); return; }
     if (url.pathname === SECURE_PATH) return this.onSecureUpgrade(req, socket, head);

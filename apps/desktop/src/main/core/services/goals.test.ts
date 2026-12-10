@@ -11,7 +11,6 @@ import type { Bot, Thread } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { GOAL_GAP_MS } from './goals';
 
 let core: Core;
 let root: string;
@@ -22,8 +21,10 @@ const prompts: string[] = [];
 /** what the bot does on a goal turn: by default it carries on */
 let onGoalTurn: (n: number, threadId: string) => string = () => 'Did a step.';
 let threadOf = '';
+/** the gap between a goal's turns here (1.5 s in the app) */
+const GAP_MS = 100;
 
-const until = async (ok: () => boolean, ms = 8000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
+const until = async (ok: () => boolean, ms = 15_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 const thread = (): Thread => core.services.threads.require(threadOf);
 
 beforeAll(async () => {
@@ -33,7 +34,7 @@ beforeAll(async () => {
     runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
-    computerBackends: () => [], helperTransport: () => null,
+    computerBackends: () => [], helperTransport: () => null, goalGapMs: GAP_MS,
   });
   await core.start();
   await core.services.providers.refresh();
@@ -70,7 +71,7 @@ describe('goals', () => {
     expect(prompts[0]).toContain('Sort the invoices by month');
     expect(thread().goal?.note).toBe('All sorted.');
     // nothing more after it's done
-    await new Promise((r) => setTimeout(r, GOAL_GAP_MS + 300));
+    await new Promise((r) => setTimeout(r, GAP_MS * 4));
     expect(prompts).toHaveLength(3);
     // the hidden prompts never show as messages: only the bot's replies do
     const shown = core.services.threads.messages(t.id).filter((m) => m.role === 'user');

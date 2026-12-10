@@ -89,6 +89,8 @@ describe('side threads', () => {
       }
       return onChat(text, id);
     });
+    // the core's own resume of side threads has run before a test starts one (as on the cloud computer below)
+    await sleep(200);
   });
   afterAll(async () => {
     await r.core.stop();
@@ -512,6 +514,9 @@ describe('side threads on an AppuBot Cloud computer', () => {
       }
       return (await chats.get(id)?.()) ?? 'ok';
     }, { cloud: { publicUrl: '', controlToken: 'c', backendUrl: 'https://cloud.test', backendToken: 'b', maxLiveSessions: 2 } });
+    // the core's own resume of side threads (`taskResumeMs` after it starts) has run before a test starts one: else it
+    // can send a side thread on at once, in place of its next turn later
+    await sleep(200);
   });
   afterAll(async () => {
     await r.core.stop();

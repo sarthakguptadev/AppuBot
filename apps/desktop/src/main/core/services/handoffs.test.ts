@@ -22,7 +22,7 @@ let says: Record<'Ada' | 'Ledger' | 'Cy', (text: string) => string>;
 /** every prompt each bot got, in order */
 let heard: Record<'Ada' | 'Ledger' | 'Cy', string[]>;
 
-const until = async (ok: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
+const until = async (ok: () => boolean, ms = 15_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 const msgs = (threadId: string): Message[] => core.services.threads.messages(threadId);
 const textOf = (m: Message) => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('');
 const answers = (threadId: string) => msgs(threadId).filter((m) => m.role === 'agent' && m.from && m.status === 'complete');

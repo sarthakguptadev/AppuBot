@@ -144,7 +144,7 @@ export class GoalsService {
   }
 
   /** The goal's next turn, `ms` from now, if it's still on and the chat is free then. */
-  private schedule(threadId: string, ms = GOAL_GAP_MS): void {
+  private schedule(threadId: string, ms = this.ctx.deps.goalGapMs ?? GOAL_GAP_MS): void {
     this.unschedule(threadId);
     const timer = setTimeout(() => {
       this.timers.delete(threadId);

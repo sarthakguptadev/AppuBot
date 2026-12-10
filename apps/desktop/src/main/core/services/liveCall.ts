@@ -58,6 +58,7 @@ class Rpc {
   private buf = '';
 
   constructor(private child: ChildProcess, private onNote: (method: string, params: Record<string, unknown>) => void) {
+    child.stdin?.on('error', () => undefined);
     child.stdout?.setEncoding('utf8');
     child.stdout?.on('data', (d: string) => {
       this.buf += d;

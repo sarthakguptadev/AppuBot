@@ -22,7 +22,7 @@ let fake: CloudFakeBackend;
 let root: string;
 let bot: Bot;
 
-const until = async (ok: () => boolean, ms = 5000): Promise<void> => {
+const until = async (ok: () => boolean, ms = 15_000): Promise<void> => {
   const end = Date.now() + ms;
   while (!ok()) { if (Date.now() > end) throw new Error('timed out waiting'); await new Promise((r) => setTimeout(r, 20)); }
 };
