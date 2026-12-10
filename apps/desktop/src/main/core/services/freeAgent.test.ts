@@ -14,11 +14,12 @@ import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { FreeAgentService } from './freeAgent';
+import { serverCloud } from '../testing/serverCore';
 
 interface Rig { core: Core; runtime: FakeRuntime; installs: number; results: boolean[]; root: string }
 const rigs: Rig[] = [];
 
-async function rig(o: { cloud?: boolean; missing?: boolean; results?: boolean[]; claude?: 'logged_in' | 'logged_out'; onboarded?: boolean; savedOff?: boolean } = {}): Promise<Rig> {
+async function rig(o: { cloud?: boolean; server?: boolean; missing?: boolean; results?: boolean[]; claude?: 'logged_in' | 'logged_out'; onboarded?: boolean; savedOff?: boolean } = {}): Promise<Rig> {
   const root = mkdtempSync(join(tmpdir(), 'appubot-free-agent-'));
   const r = { installs: 0, results: o.results ?? [true], root } as Rig;
   r.core = createCore({
@@ -49,6 +50,7 @@ async function rig(o: { cloud?: boolean; missing?: boolean; results?: boolean[];
     version: '2026.11.14', hostName: 'Test', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
     ...(o.cloud ? { cloud: { publicUrl: '', controlToken: 'c', backendUrl: 'https://cloud.test', backendToken: 'b', maxLiveSessions: 3 } } : {}),
+    ...(o.server ? { cloud: serverCloud() } : {}),
   });
   r.core.services.freeAgent = new FreeAgentService(r.core.ctx, { retryDelaysMs: [5, 5], laterMs: 60_000 });
   await r.core.start();
@@ -110,6 +112,29 @@ describe('OpenCode with nothing signed in', () => {
     r.core.services.freeAgent = new FreeAgentService(r.core.ctx, { retryDelaysMs: [5], laterMs: 60_000 });
     await r.core.services.freeAgent.ensure('again');
     expect(openCode(r).enabled).toBe(false);
+  });
+});
+
+describe('a person’s own server', () => {
+  it('installs OpenCode by itself only for a turn on it; the start installs nothing, as an AppuBot Cloud computer’s does', async () => {
+    const server = await rig({ server: true });
+    expect(await server.core.services.freeAgent.ensure('start')).toBe(false);
+    expect(server.installs).toBe(0);
+    expect(openCode(server).installed).toBe(false);
+    expect(await server.core.services.freeAgent.ready('opencode')).toBe(true);
+    expect(server.installs).toBe(1);
+    // the hosted computer and a Mac: installed at start, as before
+    for (const r of [await rig({ cloud: true }), await rig({ onboarded: true })]) {
+      expect(await r.core.services.freeAgent.ensure('start')).toBe(true);
+      expect(r.installs).toBe(1);
+    }
+  });
+
+  it('where the image carries OpenCode it is made the default, with nothing downloaded', async () => {
+    const r = await rig({ server: true, missing: false });
+    expect(await r.core.services.freeAgent.ensure('start')).toBe(true);
+    expect(r.installs).toBe(0);
+    expect(r.core.services.settings.get().defaultProviderId).toBe('opencode');
   });
 });
 

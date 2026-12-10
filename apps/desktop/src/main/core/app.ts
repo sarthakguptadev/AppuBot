@@ -2,6 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import type { CoreCtx, CoreDeps, Services } from './context';
 import { systemDirOf } from './context';
+import { relayReached } from './mode';
 import { Store, type StoredApps } from './store';
 import { EventBus } from './events';
 import { Auth } from './auth';
@@ -236,18 +237,13 @@ export function createCore(deps: CoreDeps): Core {
         // profile folders already on this computer (`~/.claude-*`, `~/.codex-*`…) become agents, checked with the rest
         try { s.providers.adoptFound(false); } catch (e) { log.warn('providers: looking for profiles failed', errMsg(e)); }
         void s.providers.refreshQuiet();
-        // an AppuBot Cloud computer: Claude Code installs itself where it is missing (the launch bonus runs on it)
-        s.agentSetup.start();
         // a person's own computer: the free Claude day, when one is on (services/promo.ts)
         s.promo.start();
-        // every computer: OpenCode, the agent that needs no account, installed where missing and made the default where it should be
-        s.freeAgent.start();
-        s.providerUpdates.start();
+        startAgentUpkeep(s, deps);
         s.appUpdate.start();
         s.analytics.start();
         s.storage.start();
         s.backup.start();
-        s.providers.warmChoices();
         s.limits.start();
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
         // check (or make) the bots' Composio sessions before their first turns need them
@@ -318,4 +314,22 @@ export function createCore(deps: CoreDeps): Core {
     },
   };
   return core;
+}
+
+/**
+ * The agents' upkeep at start. On a Mac and an AppuBot Cloud computer: Claude Code installs itself where it is missing
+ * (an AppuBot Cloud computer: the launch bonus runs on it), OpenCode, the agent that needs no account, installs where
+ * missing and becomes the default where it should be, the agents' updates are checked shortly after launch and every
+ * hour, and their model lists are read in the background. A person's own server (`relayReached`) installs and updates
+ * no agent by itself and reads nothing at start: OpenCode is still made the default where it is there (the server image
+ * carries it), an agent installs when the person picks it (Install, or a turn on it), updates when they ask
+ * (`providers.checkUpdates`, `providers.update`), and its models are read when an app asks for them.
+ */
+export function startAgentUpkeep(s: Pick<Services, 'agentSetup' | 'freeAgent' | 'providerUpdates' | 'providers'>, deps: Pick<CoreDeps, 'cloud'>): void {
+  const ownServer = relayReached(deps);
+  if (!ownServer) s.agentSetup.start();
+  s.freeAgent.start();
+  if (ownServer) return;
+  s.providerUpdates.start();
+  s.providers.warmChoices();
 }

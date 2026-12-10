@@ -6,7 +6,8 @@
  *
  *  1. installs OpenCode in the background where none is found (`freeAgentInstall.ts`: no npm, no terminal), at every
  *     start until it is there, with a few tries and a later one; a chat on OpenCode waits for a running install
- *     instead of failing with "not installed" (`ready`, from `ChatService.openSession`);
+ *     instead of failing with "not installed" (`ready`, from `ChatService.openSession`). A person's own server
+ *     installs it only for a turn on it (its image carries OpenCode, so there is nothing to download);
  *  2. switches it on once for people who have it switched off (it used to be off until asked for); a switch turned
  *     off after that stays off;
  *  3. makes it the default once (`adopt`), as the owner chose:
@@ -26,6 +27,7 @@ import { join } from 'node:path';
 import { FREE_AGENT_ID, isFreeAgent, type Provider } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { relayReached } from '../mode';
 import { errMsg } from '../util';
 
 /** waits between tries within one start (three tries in all), then a later one */
@@ -121,6 +123,11 @@ export class FreeAgentService {
     const providers = this.ctx.s.providers;
     await providers.refresh([FREE_AGENT_ID]).catch((e) => this.ctx.log.warn('free agent: checking OpenCode failed', errMsg(e)));
     if (!this.provider()) return true; // not an agent this build knows
+    // a person's own server downloads no agent by itself: OpenCode installs there when a turn picks it (its image carries it)
+    if (!this.provider()!.installed && relayReached(this.ctx.deps) && why !== 'turn') {
+      this.ctx.log.info(`free agent: OpenCode isn't installed; on a server it installs when a bot uses it (${why})`);
+      return false;
+    }
     if (!this.provider()!.installed) {
       const startedAt = Date.now();
       this.ctx.log.info(`free agent: installing OpenCode (${why})`);

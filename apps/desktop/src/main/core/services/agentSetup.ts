@@ -11,7 +11,8 @@
  * Agents shows the provider's `installing` as for a click), and a turn on Claude Code or one of its profiles (AppuBot
  * AI) waits for it rather than failing (`ready`, from `ChatService.openSession`). A try that fails is tried again
  * (`RETRY_DELAYS_MS`); after the last one it says `failed`, and the next turn on Claude, a later timer
- * (`LATER_MS`) or a restart try again. Other agents stay on demand. A Mac has none of this (`deps.cloud` absent).
+ * (`LATER_MS`) or a restart try again. Other agents stay on demand. A Mac has none of this (`deps.cloud` absent), and
+ * a person's own server doesn't start it (app.ts `startAgentUpkeep`): there a turn on Claude Code installs it.
  */
 import { APPUBOT_AI_PROVIDER_ID, providerBase, type CloudAgentSetup } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
