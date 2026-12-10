@@ -136,6 +136,18 @@ describe('rail', async () => {
     expect(new Set(classOf(on))).toEqual(new Set(classOf(at.find((b) => b.includes('aria-label="Bots"'))!)));
   });
 
+  it('has Workflows last of the pages, under Planning, dressed as they are', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
+    const at = buttons(rail());
+    const planning = at.findIndex((b) => b.includes('aria-label="Planning"'));
+    const workflows = at[planning + 1]!;
+    expect(workflows).toContain('aria-label="Workflows"');
+    expect(workflows).toContain('aria-pressed="false"');
+    expect(new Set(classOf(workflows))).toEqual(new Set(classOf(at[planning]!)));
+  });
+
   it('starts with the tabs, on the sidebar\'s own background, with no icon of AppuBot above them', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     const html = rail();

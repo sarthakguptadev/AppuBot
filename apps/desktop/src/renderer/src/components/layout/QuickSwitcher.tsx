@@ -146,6 +146,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('dashboard', LayoutDashboard, t('dashboard.title'), () => ui.openPage('dashboard'), undefined, 'cards charts numbers board widgets'),
     a('library', Library, t('library.title'), () => ui.openPage('library'), undefined, 'files pictures photos images videos clips documents attachments media'),
     a('planning', Calendar, t('planning.title'), () => ui.openPage('planning'), undefined, 'calendar schedule routines agenda week month'),
+    a('workflows', Workflow, t('workflows.title'), () => ui.openPage('workflows'), undefined, 'workflow automation steps runs approval schedule'),
     ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),
     ...(s.selectedThreadId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),
     ...page('model', t('nav.palette.action.model'), 'agent llm'),

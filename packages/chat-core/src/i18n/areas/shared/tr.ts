@@ -1168,4 +1168,8 @@ export default {
   'shared.effort.max': 'En yüksek',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Varsayılan',
+  'shared.workflow.noBot': 'Bir bot seçin',
+  'shared.workflow.empty': 'Metin ekleyin',
+  'shared.workflow.badStep': '{n}. adım bundan önce gelmiyor',
+  'shared.workflow.sample': '{bot} yanıtı',
 } satisfies Translation<typeof en>;

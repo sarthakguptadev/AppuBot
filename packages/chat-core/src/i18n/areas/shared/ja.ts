@@ -1097,4 +1097,8 @@ export default {
   'shared.effort.max': '最大',
   'shared.effort.ultra': 'ウルトラ',
   'shared.effort.default': 'デフォルト',
+  'shared.workflow.noBot': 'ボットを選択',
+  'shared.workflow.empty': 'テキストを入力',
+  'shared.workflow.badStep': 'ステップ {n} はこの前にありません',
+  'shared.workflow.sample': '{bot} の返信',
 } satisfies Translation<typeof en>;

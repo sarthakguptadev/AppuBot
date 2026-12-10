@@ -33,6 +33,7 @@ import type { FilesService } from './services/files';
 import type { AgentBridgeService } from './services/agentBridge';
 import type { DocumentsService } from './services/documents';
 import type { DashboardService } from './services/dashboard';
+import type { WorkflowsService } from './services/workflows';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -363,6 +364,8 @@ export interface CoreDeps {
   taskResumeMs?: number;
   /** how long after a goal's or a side thread's turn AppuBot sends it on (`GOAL_GAP_MS`, 1.5 s; tests shorten it) */
   goalGapMs?: number;
+  /** how long a workflow step waits before each try again (tests: short; default `WORKFLOW_RETRY_WAIT_MS`) */
+  workflowRetryMs?: readonly number[];
   /** each step of a side thread's report once it is on disk (tests: one that throws stops the report there, as a crash would) */
   taskStep?: (step: 'reported' | 'posted' | 'woke', id: string) => void;
   /**
@@ -446,6 +449,8 @@ export interface Services {
   documents: DocumentsService;
   /** the Dashboard: the cards the bots keep and their refreshes (`services/dashboard.ts`) */
   dashboard: DashboardService;
+  /** Workflows: steps that run on their own, and their runs (`services/workflows.ts`) */
+  workflows: WorkflowsService;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;

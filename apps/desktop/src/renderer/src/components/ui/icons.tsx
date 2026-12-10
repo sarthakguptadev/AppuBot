@@ -9,6 +9,7 @@ import { mergeIconParts, type IconPart } from './iconParts';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
+import { FlaskConicalIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -159,6 +160,10 @@ export const Wand2 = createIcon(MagicWand01Icon, 'Wand2');
 export const Sparkles = createIcon(SparklesIcon, 'Sparkles');
 export const Zap = createIcon(FlashIcon, 'Zap');
 export const Workflow = createIcon(WorkflowSquare01Icon, 'Workflow');
+// the Workflows page: a step that waits, one that waits for an OK, and a dry run
+export const Hourglass = createIcon(HourglassIcon, 'Hourglass');
+export const ThumbsUp = createIcon(ThumbsUpIcon, 'ThumbsUp');
+export const FlaskConical = createIcon(FlaskConicalIcon, 'FlaskConical');
 export const SlidersHorizontal = createIcon(FilterHorizontalIcon, 'SlidersHorizontal');
 export const Plug = createIcon(Plug01Icon, 'Plug');
 /** apps (Settings › Apps and its search results, the sidebar's Connect apps, the palette's action, the cloud welcome's row): three squares and a +, the owner's pick (2026-11-27) */

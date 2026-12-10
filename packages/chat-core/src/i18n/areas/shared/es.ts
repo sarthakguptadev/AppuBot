@@ -1168,4 +1168,8 @@ export default {
   'shared.effort.max': 'Máximo',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Predeterminado',
+  'shared.workflow.noBot': 'Elige un bot',
+  'shared.workflow.empty': 'Añade un texto',
+  'shared.workflow.badStep': 'El paso {n} no va antes de este',
+  'shared.workflow.sample': 'Respuesta de {bot}',
 } satisfies Translation<typeof en>;

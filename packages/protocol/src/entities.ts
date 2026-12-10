@@ -519,6 +519,11 @@ export const ThreadSchema = z.object({
    * one (`lastActiveAt` stays 0, like a group's). Unreadable: absent.
    */
   task: ThreadTaskSchema.optional().catch(undefined),
+  /**
+   * A workflow step's thread (workflows.ts): the workflow and the run it is for. Like a side thread it is never its
+   * bot's current one. Unreadable: absent.
+   */
+  workflow: z.object({ id: Id, runId: Id }).optional().catch(undefined),
 });
 export type Thread = z.infer<typeof ThreadSchema>;
 

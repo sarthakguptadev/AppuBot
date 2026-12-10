@@ -1097,4 +1097,8 @@ export default {
   'shared.effort.max': 'สูงสุด',
   'shared.effort.ultra': 'อัลตร้า',
   'shared.effort.default': 'ค่าเริ่มต้น',
+  'shared.workflow.noBot': 'เลือกบอท',
+  'shared.workflow.empty': 'เพิ่มข้อความ',
+  'shared.workflow.badStep': 'ขั้นตอนที่ {n} ไม่ได้อยู่ก่อนขั้นนี้',
+  'shared.workflow.sample': 'คำตอบของ {bot}',
 } satisfies Translation<typeof en>;

@@ -24,6 +24,7 @@ export * from './browser';
 export * from './backup';
 export * from './dashboard';
 export * from './library';
+export * from './workflows';
 export * from './viewerControl';
 export * from './transfer';
 export * from './groups';

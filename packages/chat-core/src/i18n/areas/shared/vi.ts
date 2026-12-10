@@ -1097,4 +1097,8 @@ export default {
   'shared.effort.max': 'Tối đa',
   'shared.effort.ultra': 'Siêu cao',
   'shared.effort.default': 'Mặc định',
+  'shared.workflow.noBot': 'Chọn một bot',
+  'shared.workflow.empty': 'Thêm nội dung',
+  'shared.workflow.badStep': 'Bước {n} không đứng trước bước này',
+  'shared.workflow.sample': 'Câu trả lời của {bot}',
 } satisfies Translation<typeof en>;

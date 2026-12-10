@@ -1662,7 +1662,7 @@ export class ChatService {
       case 'title': {
         const title = stripCitations(op.title).trim();
         // a side thread keeps the title it was started with: its cards and lists name it by that; a main thread its bot's
-        if (title && !thread.memoryTurns && !thread.task && !threads.isMain(threadId)) threads.update(threadId, { title: title.slice(0, 120) }, false);
+        if (title && !thread.memoryTurns && !thread.task && !thread.workflow && !threads.isMain(threadId)) threads.update(threadId, { title: title.slice(0, 120) }, false);
         return;
       }
       case 'usage':

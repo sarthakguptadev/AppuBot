@@ -32,6 +32,8 @@ export interface CreateThreadOptions {
   source?: Thread['source']; routineId?: string; channel?: string; groupId?: string; groupChatId?: string;
   /** a side thread's task (`TasksService`): it never becomes its bot's current chat */
   task?: ThreadTask;
+  /** a workflow step's thread (`WorkflowsService`): it never becomes its bot's current chat either */
+  workflow?: Thread['workflow'];
 }
 
 export class ThreadsService {
@@ -117,7 +119,7 @@ export class ThreadsService {
   markActive(id: string, at = Date.now()): Thread {
     const t = this.require(id);
     // a group thread or a side thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either)
-    if (t.source === 'group' || t.task) return t;
+    if (t.source === 'group' || t.task || t.workflow) return t;
     return this.update(id, { lastActiveAt: Math.max(at, t.lastActiveAt ?? 0) });
   }
 
@@ -162,11 +164,12 @@ export class ThreadsService {
       groupId: o.groupId,
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
       ...(o.task ? { task: o.task } : {}),
+      ...(o.workflow ? { workflow: o.workflow } : {}),
       createdAt: now,
       updatedAt: now,
       // a thread started now is its bot's current one; a group thread or a side thread never is: 0, which older apps
       // (whose currentChat knows neither) sort last, so they never open one as the bot's chat
-      lastActiveAt: o.source === 'group' || o.task ? 0 : now,
+      lastActiveAt: o.source === 'group' || o.task || o.workflow ? 0 : now,
     });
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);

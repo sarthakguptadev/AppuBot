@@ -1097,4 +1097,8 @@ export default {
   'shared.effort.max': '최대',
   'shared.effort.ultra': '울트라',
   'shared.effort.default': '기본값',
+  'shared.workflow.noBot': '봇을 선택하세요',
+  'shared.workflow.empty': '텍스트를 입력하세요',
+  'shared.workflow.badStep': '{n}단계는 이 단계보다 앞에 있지 않습니다',
+  'shared.workflow.sample': '{bot}의 답변',
 } satisfies Translation<typeof en>;

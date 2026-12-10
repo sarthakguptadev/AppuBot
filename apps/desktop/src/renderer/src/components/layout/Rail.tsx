@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
-import { Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, type LucideIcon } from '../ui/icons';
+import { Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, Workflow, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore, type MainPage } from '../../lib/store';
@@ -66,6 +66,7 @@ const RAIL_PAGES = [
   { page: 'dashboard', icon: LayoutDashboard, label: 'dashboard.title' },
   { page: 'library', icon: Library, label: 'library.title' },
   { page: 'planning', icon: Calendar, label: 'planning.title' },
+  { page: 'workflows', icon: Workflow, label: 'workflows.title' },
 ] as const satisfies readonly { page: MainPage; icon: LucideIcon; label: string }[];
 const isRailPage = (p: MainPage | null): boolean => RAIL_PAGES.some((x) => x.page === p);
 

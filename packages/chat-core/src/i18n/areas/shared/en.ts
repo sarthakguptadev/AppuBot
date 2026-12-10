@@ -1388,4 +1388,9 @@ export const en = {
   'shared.effort.max': 'Max',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Default',
+  // Workflows (workflows.ts): why a step can't run, and a dry run's stand-in for a bot's reply
+  'shared.workflow.noBot': 'Pick a bot',
+  'shared.workflow.empty': 'Add some text',
+  'shared.workflow.badStep': 'Step {n} doesn’t come before this one',
+  'shared.workflow.sample': '{bot}’s reply',
 } as const;

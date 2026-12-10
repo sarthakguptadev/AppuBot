@@ -5,6 +5,7 @@ import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { remember } from './remembered';
+import { workflowDeleted, workflowRun, workflowUpdated } from '../features/workflows/workflowsClient';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
 import { LONG_TURN_MS, playBotAct } from './botActs';
@@ -390,6 +391,15 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'dashboard.updated':
       remember('dashboard', payload);
+      return;
+    case 'workflow.updated':
+      workflowUpdated(payload as P<'workflow.updated'>);
+      return;
+    case 'workflow.deleted':
+      workflowDeleted((payload as P<'workflow.deleted'>).id);
+      return;
+    case 'workflow.run':
+      workflowRun(payload as P<'workflow.run'>);
       return;
     case 'notification': {
       const n = payload as P<'notification'>;

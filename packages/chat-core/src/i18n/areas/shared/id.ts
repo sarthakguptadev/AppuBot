@@ -1097,4 +1097,8 @@ export default {
   'shared.effort.max': 'Maksimum',
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Bawaan',
+  'shared.workflow.noBot': 'Pilih bot',
+  'shared.workflow.empty': 'Tambahkan teks',
+  'shared.workflow.badStep': 'Langkah {n} tidak ada sebelum langkah ini',
+  'shared.workflow.sample': 'Balasan {bot}',
 } satisfies Translation<typeof en>;

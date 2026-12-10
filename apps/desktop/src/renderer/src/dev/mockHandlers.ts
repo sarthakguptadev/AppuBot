@@ -4,6 +4,7 @@
  */
 import { createBackupHandlers } from './mockBackup';
 import { createDashboardHandlers } from './mockDashboard';
+import { createWorkflowHandlers } from './mockWorkflows';
 import { createLibraryHandlers } from './mockLibrary';
 import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
@@ -873,6 +874,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createDeviceLoginHandlers(g),
     ...createBackupHandlers(g),
     ...createDashboardHandlers(g),
+    ...createWorkflowHandlers(g),
     ...createLibraryHandlers(typeof location !== 'undefined' && new URLSearchParams(location.search).get('library') === 'empty'),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },

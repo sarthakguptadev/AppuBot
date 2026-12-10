@@ -1310,4 +1310,8 @@ export default {
   'shared.effort.max': 'Максимальний',
   'shared.effort.ultra': 'Ультра',
   'shared.effort.default': 'Типовий',
+  'shared.workflow.noBot': 'Виберіть бота',
+  'shared.workflow.empty': 'Додайте текст',
+  'shared.workflow.badStep': 'Крок {n} іде не раніше за цей',
+  'shared.workflow.sample': 'Відповідь {bot}',
 } satisfies Translation<typeof en>;

@@ -1168,4 +1168,8 @@ export default {
   'shared.effort.max': 'সর্বোচ্চ',
   'shared.effort.ultra': 'আল্ট্রা',
   'shared.effort.default': 'ডিফল্ট',
+  'shared.workflow.noBot': 'একটি বট বেছে নিন',
+  'shared.workflow.empty': 'কিছু লেখা যোগ করুন',
+  'shared.workflow.badStep': 'ধাপ {n} এর আগে আসে না',
+  'shared.workflow.sample': '{bot}-এর উত্তর',
 } satisfies Translation<typeof en>;

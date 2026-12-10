@@ -19,6 +19,7 @@ import { BrowserEvents, BrowserMethods } from './browser';
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
+import { WorkflowEvents, WorkflowMethods } from './workflows';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema, ControlLevel, DesktopControlParamsSchema, DesktopControlResultSchema, MacControlStatusSchema,
@@ -1349,6 +1350,9 @@ export const Methods = {
 
   /* the Library: every file shared in the chats (library.ts) */
   ...LibraryMethods,
+
+  /* Workflows: steps that run on their own (workflows.ts) */
+  ...WorkflowMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1446,6 +1450,8 @@ export const Events = {
   ...BackupEvents,
   /* the Dashboard (dashboard.ts) */
   ...DashboardEvents,
+  /* Workflows (workflows.ts) */
+  ...WorkflowEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

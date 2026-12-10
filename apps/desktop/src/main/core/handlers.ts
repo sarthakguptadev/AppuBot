@@ -61,6 +61,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'settings.get', 'system.info', 'system.ping',
   // the Dashboard, to look at (moving cards and allowing their refreshes stay with full access and the computer)
   'dashboard.get',
+  // Workflows, to look at (making, running and answering them stays with full access)
+  'workflows.list', 'workflows.runs',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
@@ -585,6 +587,15 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
+    'workflows.list': () => s.workflows.list(),
+    'workflows.create': (p) => s.workflows.create(p),
+    'workflows.update': (p) => s.workflows.update(p.id, p.patch),
+    'workflows.delete': (p) => s.workflows.delete(p.id),
+    'workflows.run': (p) => s.workflows.run(p.id, { input: p.input, dryRun: p.dryRun }),
+    'workflows.runs': (p) => s.workflows.runs(p.id, p.limit),
+    'workflows.stop': (p) => s.workflows.cancelRun(p.runId),
+    'workflows.retry': (p) => s.workflows.retry(p.runId),
+    'workflows.answer': (p) => s.workflows.answer(p),
     'dashboard.get': () => s.dashboard.get(),
     'dashboard.layout': (p) => s.dashboard.layout(p),
     'dashboard.remove': (p) => s.dashboard.remove(p.id),

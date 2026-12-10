@@ -1452,4 +1452,8 @@ export default {
   'shared.effort.max': 'أقصى',
   'shared.effort.ultra': 'فائق',
   'shared.effort.default': 'افتراضي',
+  'shared.workflow.noBot': 'اختر بوتًا',
+  'shared.workflow.empty': 'أضف نصًا',
+  'shared.workflow.badStep': 'الخطوة {n} لا تأتي قبل هذه',
+  'shared.workflow.sample': 'رد {bot}',
 } satisfies Translation<typeof en>;

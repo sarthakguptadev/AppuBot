@@ -1097,4 +1097,8 @@ export default {
   'shared.effort.max': '最高',
   'shared.effort.ultra': '极致',
   'shared.effort.default': '默认',
+  'shared.workflow.noBot': '选择一个机器人',
+  'shared.workflow.empty': '添加文字',
+  'shared.workflow.badStep': '第 {n} 步不在这一步之前',
+  'shared.workflow.sample': '{bot} 的回复',
 } satisfies Translation<typeof en>;
