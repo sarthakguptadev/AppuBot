@@ -52,11 +52,22 @@ export const DashboardNumberSchema = z.object({
   /** recent values, drawn as a small line under it */
   spark: z.array(z.number()).max(60).optional(),
 });
+/**
+ * A chart: a value per label for each series (line, bar, area; pie's shares, a radar's axes, a funnel's stages, first
+ * series only for pie and funnel), or for a scatter each series' own [x, y] points.
+ */
 export const DashboardChartSchema = z.object({
-  type: z.enum(['line', 'bar', 'area', 'pie']),
+  type: z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel']),
   labels: z.array(z.string().max(40)).max(100),
-  series: z.array(z.object({ name: z.string().max(40), values: z.array(z.number()).max(100) })).min(1).max(6),
+  series: z.array(z.object({
+    name: z.string().max(40),
+    values: z.array(z.number()).max(100).default([]),
+    points: z.array(z.tuple([z.number(), z.number()])).max(500).optional(),
+  })).min(1).max(6),
   stacked: z.boolean().optional(),
+}).superRefine((c, ctx) => {
+  if (c.type === 'scatter' && c.series.some((s) => !s.points?.length)) ctx.addIssue({ code: 'custom', path: ['series'], message: 'A scatter chart needs points: [[x, y], …] in each series' });
+  if (c.type === 'radar' && c.labels.length < 3) ctx.addIssue({ code: 'custom', path: ['labels'], message: 'A radar chart needs 3 labels at least' });
 });
 export const DashboardNoteSchema = z.object({ text: z.string().max(8000) });
 export const DashboardTableSchema = z.object({

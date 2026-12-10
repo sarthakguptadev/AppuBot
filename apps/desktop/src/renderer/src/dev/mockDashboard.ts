@@ -57,6 +57,9 @@ function rich(): DashboardCard[] {
     { ...at, id: 'board', title: 'Launch', kind: 'kanban', x: 5, y: 7, w: 7, h: 4, data: { columns: [{ name: 'To do', cards: [{ text: 'Write the release notes', meta: 'Thu' }, { text: 'Record the demo', tone: 'warn' }] }, { name: 'Doing', tone: 'info', cards: [{ text: 'Dashboard cards', meta: '3 of 4' }] }, { name: 'Done', tone: 'ok', cards: [{ text: 'Voice replies' }, { text: 'iMessage' }] }] } },
     { ...at, id: 'readme', title: 'How it works', kind: 'note', x: 0, y: 10, w: 5, h: 5, data: { text: 'Invoices go out on the 1st.\n\n```ts\nconst due = addDays(issued, 14);\n```\n\n```mermaid\ngraph LR\n  A[Issued] --> B[Due] --> C[Paid]\n```' } },
     { ...at, id: 'standup', title: 'Standup', kind: 'media', x: 5, y: 11, w: 4, h: 2, data: { url: '/files/f_6', type: 'audio', name: 'standup-2026-12-10.wav' } },
+    { ...at, id: 'funnel', title: 'Sign-up funnel', kind: 'chart', x: 0, y: 15, w: 4, h: 4, data: { type: 'funnel', labels: ['Visits', 'Downloads', 'Sign-ups', 'Paid'], series: [{ name: 'People', values: [4200, 1630, 610, 95] }] } },
+    { ...at, id: 'radar', title: 'Agents compared', kind: 'chart', x: 4, y: 15, w: 4, h: 4, data: { type: 'radar', labels: ['Speed', 'Cost', 'Quality', 'Tools', 'Context'], series: [{ name: 'Claude Code', values: [7, 5, 9, 8, 9] }, { name: 'Codex', values: [8, 7, 8, 6, 7] }] } },
+    { ...at, id: 'scatter', title: 'Tickets: size and time', kind: 'chart', x: 8, y: 15, w: 4, h: 4, data: { type: 'scatter', labels: [], series: [{ name: 'Bugs', values: [], points: [[1, 2], [2, 3.5], [3, 3], [5, 6], [8, 7.5], [2, 1], [4, 5]] }, { name: 'Features', values: [], points: [[3, 8], [5, 12], [8, 15], [6, 9], [13, 22], [4, 7]] }] } },
   ];
 }
 

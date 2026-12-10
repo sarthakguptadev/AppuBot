@@ -48,11 +48,12 @@ const LABEL_W = 6.4;
 /** A chart card's chart, filling its box. */
 export function Chart({ data }: { data: ChartData }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
-  const many = data.series.length > 1 || data.type === 'pie';
+  const many = data.type === 'pie' || (data.series.length > 1 && data.type !== 'funnel');
+  const Body = data.type === 'pie' ? Ring : data.type === 'radar' ? Radar : data.type === 'funnel' ? Funnel : data.type === 'scatter' ? Scatter : Plot;
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div ref={ref} className="relative min-h-0 flex-1">
-        {width > 0 && height > 0 ? (data.type === 'pie' ? <Ring data={data} width={width} height={height} /> : <Plot data={data} width={width} height={height} />) : null}
+        {width > 0 && height > 0 ? <Body data={data} width={width} height={height} /> : null}
       </div>
       {many ? (
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
@@ -138,6 +139,106 @@ function Plot({ data, width, height }: { data: ChartData; width: number; height:
           {l.length > 12 ? `${l.slice(0, 11)}…` : l}
         </text>
       ) : null))}
+    </svg>
+  );
+}
+
+const AXIS_TEXT = 'fill-[var(--ab-muted)] text-[10.5px]';
+
+/** Each series as a shape over the labels' axes, out from the middle, on rings at round steps. */
+export function Radar({ data, width, height }: { data: ChartData; width: number; height: number }) {
+  const n = data.labels.length;
+  if (n < 3) return null;
+  const ticks = axisTicks(0, Math.max(0, ...data.series.flatMap((s) => s.values)), 3);
+  const hi = ticks[ticks.length - 1]! || 1;
+  const pad = Math.min(56, width * 0.18);
+  const r = Math.max(8, Math.min(width / 2 - pad, height / 2 - 16));
+  const cx = width / 2;
+  const cy = height / 2;
+  const at = (i: number, v: number): [number, number] => {
+    const a = -Math.PI / 2 + (i / n) * 2 * Math.PI;
+    return [cx + Math.cos(a) * r * (v / hi), cy + Math.sin(a) * r * (v / hi)];
+  };
+  const ring = (v: number) => data.labels.map((_, i) => at(i, v).map((p) => p.toFixed(1)).join(',')).join(' ');
+  return (
+    <svg width={width} height={height} className="absolute inset-0 overflow-visible" role="img">
+      {ticks.slice(1).map((t) => <polygon key={t} points={ring(t)} fill="none" stroke="var(--dash-grid)" strokeWidth={1} />)}
+      {data.labels.map((l, i) => {
+        const [x, y] = at(i, hi);
+        const [lx, ly] = at(i, hi * 1.12);
+        const side = Math.abs(lx - cx) < 4 ? 'middle' : lx > cx ? 'start' : 'end';
+        return (
+          <g key={i}>
+            <line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--dash-grid)" strokeWidth={1} />
+            <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={AXIS_TEXT}>{l.length > 14 ? `${l.slice(0, 13)}…` : l}</text>
+          </g>
+        );
+      })}
+      {data.series.map((s, k) => (
+        <g key={k}>
+          <polygon points={data.labels.map((_, i) => at(i, Math.max(0, s.values[i] ?? 0)).map((p) => p.toFixed(1)).join(',')).join(' ')} fill={seriesColor(k)} fillOpacity={0.16} stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" />
+          {data.labels.map((l, i) => {
+            const [x, y] = at(i, Math.max(0, s.values[i] ?? 0));
+            return <circle key={i} cx={x} cy={y} r={2.5} fill={seriesColor(k)} className="dash-point"><title>{`${l} · ${s.name}: ${formatNumber(s.values[i] ?? 0)}`}</title></circle>;
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** The first series' stages as bars narrowing down the card, each with its value and its share of the first. */
+export function Funnel({ data, height }: { data: ChartData; width: number; height: number }) {
+  const values = data.labels.map((_, i) => Math.max(0, data.series[0]?.values[i] ?? 0));
+  const top = Math.max(...values, 0) || 1;
+  const first = values[0] || 1;
+  const gap = 6;
+  const rowH = Math.max(14, Math.min(40, (height - gap * (values.length - 1)) / Math.max(1, values.length)));
+  return (
+    <div className="absolute inset-0 flex flex-col justify-center" style={{ gap }}>
+      {values.map((v, i) => (
+        <div key={i} className="grid min-w-0 items-center gap-3 text-note" style={{ height: rowH, gridTemplateColumns: 'minmax(0, 7.5rem) 1fr auto' }}>
+          <span dir="auto" className="truncate text-muted">{data.labels[i]}</span>
+          <div className="flex h-full justify-center">
+            <div className="h-full" style={{ width: `${Math.max(2, (v / top) * 100)}%`, background: seriesColor(0), opacity: 1 - (i / Math.max(1, values.length)) * 0.45, borderRadius: Math.min(8, rowH / 3) }} title={`${data.labels[i]}: ${formatNumber(v)}`} />
+          </div>
+          <span className="text-end tabular-nums text-fg">{formatNumber(v, true)}{i > 0 ? <span className="ms-1.5 text-muted">{Math.round((v / first) * 100)}%</span> : null}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Each series' [x, y] points over round x and y steps. */
+export function Scatter({ data, width, height }: { data: ChartData; width: number; height: number }) {
+  const pts = data.series.flatMap((s) => s.points ?? []);
+  if (!pts.length) return null;
+  const yt = axisTicks(Math.min(0, ...pts.map((p) => p[1])), Math.max(0, ...pts.map((p) => p[1])), height < 120 ? 2 : 4);
+  const xs = pts.map((p) => p[0]);
+  const xlo0 = Math.min(...xs);
+  const xt = axisTicks(xlo0 >= 0 ? 0 : xlo0, Math.max(...xs, xlo0 + 1), width < 260 ? 2 : 4);
+  const left = Math.max(...yt.map((t) => formatNumber(t, true).length)) * LABEL_W + 8;
+  const bottom = 18;
+  const w = Math.max(1, width - left - 6);
+  const h = Math.max(1, height - bottom);
+  const [ylo, yhi] = [yt[0]!, yt[yt.length - 1]!];
+  const [xlo, xhi] = [xt[0]!, xt[xt.length - 1]!];
+  const x = (v: number) => left + ((v - xlo) / (xhi - xlo || 1)) * w;
+  const y = (v: number) => h - ((v - ylo) / (yhi - ylo || 1)) * h;
+  return (
+    <svg width={width} height={height} className="absolute inset-0 overflow-visible" role="img">
+      {yt.map((t) => (
+        <g key={`y${t}`}>
+          <line x1={left} x2={width} y1={y(t)} y2={y(t)} stroke="var(--dash-grid)" strokeWidth={1} />
+          <text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" className={`${AXIS_TEXT} tabular-nums`}>{formatNumber(t, true)}</text>
+        </g>
+      ))}
+      {xt.map((t, i) => <text key={`x${t}`} x={x(t)} y={height - 3} textAnchor={i === 0 ? 'start' : i === xt.length - 1 ? 'end' : 'middle'} className={`${AXIS_TEXT} tabular-nums`}>{formatNumber(t, true)}</text>)}
+      {data.series.map((s, k) => (s.points ?? []).map(([px, py], i) => (
+        <circle key={`${k}-${i}`} cx={x(px)} cy={y(py)} r={pts.length > 200 ? 2.5 : 3.5} fill={seriesColor(k)} fillOpacity={0.75} className="dash-point">
+          <title>{`${s.name}: ${formatNumber(px)}, ${formatNumber(py)}`}</title>
+        </circle>
+      )))}
     </svg>
   );
 }
