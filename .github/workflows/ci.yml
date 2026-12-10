@@ -52,7 +52,7 @@ jobs:
           if [ "${{ github.event_name }}" = pull_request ] && ! git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qvE '^(apps|packages)/'; then
             scope="--affected"
           fi
-          pnpm exec turbo run test $scope --continue -- --shard=${{ matrix.shard }}/2 --passWithNoTests --maxWorkers=4 --minWorkers=1
+          pnpm exec turbo run test $scope --continue -- --shard=${{ matrix.shard }}/2 --maxWorkers=4 --minWorkers=1
 
   # the same on every OS, so once: types and the app's build
   build:
