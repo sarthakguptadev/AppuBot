@@ -1099,6 +1099,7 @@ export default {
   'shared.server.connecting': 'Łączenie…',
   'shared.server.noAnswer': 'Brak odpowiedzi',
   'shared.server.slow': 'Wolny',
+  'shared.server.pausedReply': 'Ten serwer jest wstrzymany. Odnów plan w Ustawienia › Płatności, by znów z niego korzystać.',
   'shared.cloud.inviteExpired': 'Zaproszenie wygasło',
   'shared.cloud.invited': 'Zaproszono · wygasa {date}',
   'shared.cloud.dropSeatQuestion': 'Usunąć też jego miejsce?',

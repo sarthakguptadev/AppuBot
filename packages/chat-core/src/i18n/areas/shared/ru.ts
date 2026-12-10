@@ -1099,6 +1099,7 @@ export default {
   'shared.server.connecting': 'Подключение…',
   'shared.server.noAnswer': 'Нет ответа',
   'shared.server.slow': 'Медленно',
+  'shared.server.pausedReply': 'Этот сервер приостановлен. Продлите тариф в Настройки › Оплата, чтобы снова им пользоваться.',
   'shared.cloud.inviteExpired': 'Приглашение истекло',
   'shared.cloud.invited': 'Приглашён · истекает {date}',
   'shared.cloud.dropSeatQuestion': 'Убрать и его место?',

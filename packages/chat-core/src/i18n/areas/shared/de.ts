@@ -975,6 +975,7 @@ export default {
   'shared.server.connecting': 'Verbinden…',
   'shared.server.noAnswer': 'Keine Antwort',
   'shared.server.slow': 'Langsam',
+  'shared.server.pausedReply': 'Dieser Server ist pausiert. Verlängere einen Tarif unter Einstellungen › Abrechnung, um ihn wieder zu nutzen.',
   'shared.cloud.inviteExpired': 'Einladung abgelaufen',
   'shared.cloud.invited': 'Eingeladen · läuft am {date} ab',
   'shared.cloud.dropSeatQuestion': 'Auch den Platz streichen?',

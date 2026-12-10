@@ -975,6 +975,7 @@ export default {
   'shared.server.connecting': 'Bağlanıyor…',
   'shared.server.noAnswer': 'Yanıt yok',
   'shared.server.slow': 'Yavaş',
+  'shared.server.pausedReply': 'Bu sunucu duraklatıldı. Yeniden kullanmak için Ayarlar › Faturalandırma bölümünden bir planı yenileyin.',
   'shared.cloud.inviteExpired': 'Davetin süresi doldu',
   'shared.cloud.invited': 'Davet edildi · {date} tarihinde sona erer',
   'shared.cloud.dropSeatQuestion': 'Koltuğu da kaldırılsın mı?',

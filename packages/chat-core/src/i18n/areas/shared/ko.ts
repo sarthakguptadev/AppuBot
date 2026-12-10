@@ -913,6 +913,7 @@ export default {
   'shared.server.connecting': '연결 중…',
   'shared.server.noAnswer': '응답 없음',
   'shared.server.slow': '느림',
+  'shared.server.pausedReply': '이 서버는 일시 중지되었습니다. 다시 사용하려면 설정 › 결제에서 요금제를 갱신하세요.',
   'shared.cloud.inviteExpired': '초대 만료됨',
   'shared.cloud.invited': '초대됨 · {date} 만료',
   'shared.cloud.dropSeatQuestion': '좌석도 줄일까요?',

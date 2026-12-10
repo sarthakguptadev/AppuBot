@@ -1153,6 +1153,7 @@ export const en = {
   'shared.server.connecting': 'Connecting…',
   'shared.server.noAnswer': 'Didn’t answer',
   'shared.server.slow': 'Slow',
+  'shared.server.pausedReply': 'This server is paused. Renew a plan in Settings › Billing to use it again.',
   'shared.cloud.inviteExpired': 'Invite expired',
   'shared.cloud.invited': 'Invited · expires {date}',
   // removing someone from a team: whether to lower the number of paid seats too

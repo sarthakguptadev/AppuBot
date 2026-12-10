@@ -1223,6 +1223,7 @@ export default {
   'shared.server.connecting': 'جارٍ الاتصال…',
   'shared.server.noAnswer': 'لم يستجب',
   'shared.server.slow': 'بطيء',
+  'shared.server.pausedReply': 'هذا الخادم متوقف مؤقتًا. جدّد خطة من الإعدادات › الفوترة لتستخدمه من جديد.',
   'shared.cloud.inviteExpired': 'انتهت صلاحية الدعوة',
   'shared.cloud.invited': 'مدعو · تنتهي {date}',
   'shared.cloud.dropSeatQuestion': 'هل تُزيل مقعده أيضًا؟',

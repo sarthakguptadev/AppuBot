@@ -913,6 +913,7 @@ export default {
   'shared.server.connecting': 'Menghubungkan…',
   'shared.server.noAnswer': 'Tidak menjawab',
   'shared.server.slow': 'Lambat',
+  'shared.server.pausedReply': 'Server ini dijeda. Perpanjang paket di Pengaturan › Tagihan untuk memakainya lagi.',
   'shared.cloud.inviteExpired': 'Undangan kedaluwarsa',
   'shared.cloud.invited': 'Diundang · kedaluwarsa {date}',
   'shared.cloud.dropSeatQuestion': 'Hapus juga kursinya?',

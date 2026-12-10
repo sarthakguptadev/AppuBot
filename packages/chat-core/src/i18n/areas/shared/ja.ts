@@ -913,6 +913,7 @@ export default {
   'shared.server.connecting': '接続中…',
   'shared.server.noAnswer': '応答なし',
   'shared.server.slow': '低速',
+  'shared.server.pausedReply': 'このサーバーは一時停止中です。再び使うには、設定 › 請求でプランを更新してください。',
   'shared.cloud.inviteExpired': '招待の期限切れ',
   'shared.cloud.invited': '招待済み · {date}に期限切れ',
   'shared.cloud.dropSeatQuestion': '席も減らしますか？',

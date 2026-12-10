@@ -913,6 +913,7 @@ export default {
   'shared.server.connecting': 'Đang kết nối…',
   'shared.server.noAnswer': 'Không phản hồi',
   'shared.server.slow': 'Chậm',
+  'shared.server.pausedReply': 'Máy chủ này đang tạm dừng. Hãy gia hạn gói trong Cài đặt › Thanh toán để dùng lại.',
   'shared.cloud.inviteExpired': 'Lời mời đã hết hạn',
   'shared.cloud.invited': 'Đã mời · hết hạn {date}',
   'shared.cloud.dropSeatQuestion': 'Bỏ luôn chỗ của họ?',

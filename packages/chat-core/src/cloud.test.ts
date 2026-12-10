@@ -55,6 +55,19 @@ describe('the computer’s state', () => {
     expect(cloudStateTitle('ok')).toBe('');
   });
 
+  it('says only that a person\u2019s own server is paused and a plan renewed brings it back: nothing on it is deleted', () => {
+    for (const state of ['on-hold', 'export-only'] as const) {
+      const line = cloudStateText(state, { host: 'self' });
+      expect(line).toBe('This server is paused. Renew a plan in Settings › Billing to use it again.');
+      expect(line).not.toMatch(/delet|payment|card|day/i);
+      expect(cloudStateTitle(state, { host: 'self' })).toBe('Paused');
+    }
+    expect(cloudStateText('ok', { host: 'self' })).toBe('');
+    expect(cloudStateTitle('ok', { host: 'self' })).toBe('');
+    // a host the app doesn't know reads as a hosted computer, as before
+    expect(cloudStateText('on-hold', { host: 'somewhere-later' })).toBe(cloudStateText('on-hold'));
+  });
+
   it('lists skipped routines once', () => {
     expect(skippedRoutinesText([])).toBe('');
     expect(skippedRoutinesText(['Morning brief'])).toBe('A routine didn’t run while your AppuBot computer was paused: “Morning brief”. It runs again on schedule from now.');

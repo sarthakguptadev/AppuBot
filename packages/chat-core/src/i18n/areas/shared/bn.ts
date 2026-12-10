@@ -975,6 +975,7 @@ export default {
   'shared.server.connecting': 'সংযোগ হচ্ছে…',
   'shared.server.noAnswer': 'সাড়া দেয়নি',
   'shared.server.slow': 'ধীর',
+  'shared.server.pausedReply': 'এই সার্ভারটি থেমে আছে। আবার ব্যবহার করতে সেটিংস › বিলিং-এ একটি প্ল্যান নবায়ন করুন।',
   'shared.cloud.inviteExpired': 'আমন্ত্রণের মেয়াদ শেষ',
   'shared.cloud.invited': 'আমন্ত্রিত · {date}-এ মেয়াদ শেষ',
   'shared.cloud.dropSeatQuestion': 'তাদের সিটও বাদ দেবেন?',

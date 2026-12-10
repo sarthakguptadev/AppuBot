@@ -975,6 +975,7 @@ export default {
   'shared.server.connecting': 'Verbinden…',
   'shared.server.noAnswer': 'Geen antwoord',
   'shared.server.slow': 'Traag',
+  'shared.server.pausedReply': 'Deze server is gepauzeerd. Verleng een abonnement in Instellingen › Facturering om hem weer te gebruiken.',
   'shared.cloud.inviteExpired': 'Uitnodiging verlopen',
   'shared.cloud.invited': 'Uitgenodigd · verloopt {date}',
   'shared.cloud.dropSeatQuestion': 'Ook hun plaats schrappen?',

@@ -975,6 +975,7 @@ export default {
   'shared.server.connecting': 'कनेक्ट हो रहा है…',
   'shared.server.noAnswer': 'जवाब नहीं दिया',
   'shared.server.slow': 'धीमा',
+  'shared.server.pausedReply': 'यह सर्वर रुका हुआ है। इसे फिर से इस्तेमाल करने के लिए सेटिंग्स › बिलिंग में प्लान रिन्यू करें।',
   'shared.cloud.inviteExpired': 'आमंत्रण की अवधि खत्म',
   'shared.cloud.invited': 'आमंत्रित · {date} को खत्म',
   'shared.cloud.dropSeatQuestion': 'उनकी सीट भी हटाएँ?',

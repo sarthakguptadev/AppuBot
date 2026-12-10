@@ -1099,6 +1099,7 @@ export default {
   'shared.server.connecting': 'Підключення…',
   'shared.server.noAnswer': 'Немає відповіді',
   'shared.server.slow': 'Повільно',
+  'shared.server.pausedReply': 'Цей сервер призупинено. Поновіть тариф у Налаштування › Оплата, щоб знову ним користуватися.',
   'shared.cloud.inviteExpired': 'Запрошення закінчилося',
   'shared.cloud.invited': 'Запрошено · діє до {date}',
   'shared.cloud.dropSeatQuestion': 'Прибрати і його місце?',

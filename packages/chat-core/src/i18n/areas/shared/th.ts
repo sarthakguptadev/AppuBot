@@ -913,6 +913,7 @@ export default {
   'shared.server.connecting': 'กำลังเชื่อมต่อ…',
   'shared.server.noAnswer': 'ไม่ตอบสนอง',
   'shared.server.slow': 'ช้า',
+  'shared.server.pausedReply': 'เซิร์ฟเวอร์นี้หยุดชั่วคราว ต่ออายุแผนใน การตั้งค่า › การเรียกเก็บเงิน เพื่อใช้งานอีกครั้ง',
   'shared.cloud.inviteExpired': 'คำเชิญหมดอายุแล้ว',
   'shared.cloud.invited': 'เชิญแล้ว · หมดอายุ {date}',
   'shared.cloud.dropSeatQuestion': 'ลดที่นั่งของเขาด้วยไหม',

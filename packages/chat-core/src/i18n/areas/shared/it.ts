@@ -975,6 +975,7 @@ export default {
   'shared.server.connecting': 'Connessione…',
   'shared.server.noAnswer': 'Nessuna risposta',
   'shared.server.slow': 'Lento',
+  'shared.server.pausedReply': 'Questo server è in pausa. Rinnova un piano in Impostazioni › Fatturazione per usarlo di nuovo.',
   'shared.cloud.inviteExpired': 'Invito scaduto',
   'shared.cloud.invited': 'Invitato · scade il {date}',
   'shared.cloud.dropSeatQuestion': 'Rimuovere anche il suo posto?',

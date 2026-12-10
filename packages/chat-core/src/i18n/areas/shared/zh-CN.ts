@@ -913,6 +913,7 @@ export default {
   'shared.server.connecting': '正在连接…',
   'shared.server.noAnswer': '没有响应',
   'shared.server.slow': '较慢',
+  'shared.server.pausedReply': '此服务器已暂停。请在 设置 › 账单 中续订套餐以重新使用。',
   'shared.cloud.inviteExpired': '邀请已过期',
   'shared.cloud.invited': '已邀请 · {date} 过期',
   'shared.cloud.dropSeatQuestion': '同时减少他们的席位？',

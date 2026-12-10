@@ -450,12 +450,12 @@ export class ChatService {
 
   /**
    * The reply a paused cloud computer gives in place of a turn: a complete agent message of AppuBot's own (`via:
-   * 'system'`) saying why, under the user's message. The turn listeners hear it like a finished turn, so a message
+   * 'system'`) saying why, under the user's message (a person's own server says its own line: nothing on it is deleted). The turn listeners hear it like a finished turn, so a message
    * from Telegram gets the same line back there.
    */
   private cloudPausedReply(thread: Thread, userMsg: Message, via: Via): Message {
     const info = this.ctx.s.system.cloudInfo();
-    const text = cloudStateText(info?.state ?? 'on-hold');
+    const text = cloudStateText(info?.state ?? 'on-hold', info?.host ? { host: info.host } : {});
     const now = Math.max(Date.now(), userMsg.createdAt + 1);
     const msg: Message = { id: newId('msg'), threadId: thread.id, role: 'agent', parts: [{ type: 'text', text }], status: 'complete', stopReason: 'cloud_paused', via: 'system', createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(msg);

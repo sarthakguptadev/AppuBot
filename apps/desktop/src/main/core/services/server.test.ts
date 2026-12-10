@@ -278,6 +278,27 @@ describe('what a server says of itself (system.ts, teach.ts)', () => {
   });
 });
 
+describe('a paused server answers a message (chat.ts)', () => {
+  it('with its own line instead of a turn: a plan renewed brings it back, and nothing about payment or deletion', () => {
+    const server = make('server');
+    claim(server);
+    const bot = server.services.bots.create({ name: 'Ada', job: 'Tests', providerId: 'claude-code', computerUse: false });
+    for (const state of ['on-hold', 'export-only'] as const) {
+      server.services.system.setCloudState({ state });
+      const r = server.services.chat.send({ botId: bot.id, text: 'hello?', attachments: [], images: [] }, 'channel');
+      const reply = server.services.threads.messages(r.userMessage.threadId).find((m) => m.id === r.agentMessageId)!;
+      expect(reply).toMatchObject({ role: 'agent', via: 'system', status: 'complete', stopReason: 'cloud_paused' });
+      expect(reply.parts[0]).toMatchObject({ type: 'text', text: 'This server is paused. Renew a plan in Settings › Billing to use it again.' });
+    }
+    // a hosted computer keeps its own words
+    const hosted = make('hosted');
+    hosted.services.system.setCloudState({ state: 'on-hold' });
+    const other = hosted.services.bots.create({ name: 'Ada', job: 'Tests', providerId: 'claude-code', computerUse: false });
+    const h = hosted.services.chat.send({ botId: other.id, text: 'hello?', attachments: [], images: [] }, 'channel');
+    expect(hosted.services.threads.messages(h.userMessage.threadId).find((m) => m.id === h.agentMessageId)!.parts[0]).toMatchObject({ text: expect.stringMatching(/^Your AppuBot computer is paused: the payment didn’t go through/) });
+  });
+});
+
 describe('team members and the web account’s sign-in (bots.ts, composio.ts)', () => {
   it('a bot carries a member only on a hosted computer', async () => {
     const made: Record<string, string | undefined> = {};
