@@ -65,12 +65,12 @@ const dismissedNotices = new Set<'computer' | 'notifications'>();
  * macOS: the bot uses the computer but Accessibility or Screen Recording isn't granted (onboarding's step was skipped,
  * or a new build lost the grant). The pill opens Settings › Permissions, where each one is named with its state.
  */
-function ComputerAccessPill({ botName, onDismiss, chip }: { botName: string; onDismiss: () => void; chip?: boolean }) {
+function ComputerAccessPill({ botName, onDismiss, chip, index }: { botName: string; onDismiss: () => void; chip?: boolean; index?: number }) {
   const t = useT();
   useRecheckOnFocus();
   return (
     <SetupPill
-      chip={chip}
+      chip={chip} index={index}
       icon={MonitorSmartphone} label={t('chat.setup.computerAccess', { name: botName, machine: machineParams().machine })}
       onAction={() => ui.openSettings('permissions', settingAnchorId(PERMISSIONS_TITLE))} onDismiss={onDismiss}
     />
@@ -78,9 +78,9 @@ function ComputerAccessPill({ botName, onDismiss, chip }: { botName: string; onD
 }
 
 /** The OS hides AppuBot's notifications: the user won't hear when a bot finishes, needs approval or asks something. */
-function NotificationsPill({ onDismiss, chip }: { onDismiss: () => void; chip?: boolean }) {
+function NotificationsPill({ onDismiss, chip, index }: { onDismiss: () => void; chip?: boolean; index?: number }) {
   const t = useT();
-  return <SetupPill chip={chip} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
+  return <SetupPill chip={chip} index={index} icon={Bell} label={t('chat.setup.notifications')} onAction={() => void turnOnNotifications()} onDismiss={onDismiss} />;
 }
 
 /**
@@ -205,7 +205,7 @@ export function ThreadView() {
   const landingSetup = quiet && (showAccess || showNotifications) ? (
     <>
       {showAccess ? <ComputerAccessPill chip botName={bot.name} onDismiss={() => dismiss('computer')} /> : null}
-      {showNotifications ? <NotificationsPill chip onDismiss={() => dismiss('notifications')} /> : null}
+      {showNotifications ? <NotificationsPill chip index={showAccess ? 1 : 0} onDismiss={() => dismiss('notifications')} /> : null}
     </>
   ) : null;
   // under a finished reply, after those: the bot's own follow-ups for it, then a random few things to try next, from
@@ -215,8 +215,8 @@ export function ThreadView() {
   const footer = quiet && thread && lastId && thread.status !== 'waiting' ? (
     <div className="flex flex-wrap gap-2">
       {showAccess ? <ComputerAccessPill botName={bot.name} onDismiss={() => dismiss('computer')} /> : null}
-      {showNotifications ? <NotificationsPill onDismiss={() => dismiss('notifications')} /> : null}
-      <SuggestionPills bot={bot} threadId={thread.id} seed={lastId} room={room} followUps={followUps} />
+      {showNotifications ? <NotificationsPill index={showAccess ? 1 : 0} onDismiss={() => dismiss('notifications')} /> : null}
+      <SuggestionPills bot={bot} threadId={thread.id} seed={lastId} room={room} followUps={followUps} from={5 - room} />
     </div>
   ) : null;
 

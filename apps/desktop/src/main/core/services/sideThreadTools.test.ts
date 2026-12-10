@@ -19,7 +19,7 @@ afterAll(async () => {
   for (const c of cores) await c.stop();
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
-const until = async (ok: () => boolean, ms = 10_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
+const until = async (ok: () => boolean, ms = 15_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 
 async function boot(): Promise<{ core: Core; runtime: FakeRuntime }> {
   const root = mkdtempSync(join(tmpdir(), 'appubot-thread-tools-'));

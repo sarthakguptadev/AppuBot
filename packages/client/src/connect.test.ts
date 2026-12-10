@@ -346,7 +346,7 @@ describe('RelaySession', () => {
     const s = session(w);
     await s.ready;
     const req = s.request({ method: 'GET', path: '/echo' });
-    await tick(10);
+    await vi.waitFor(() => expect(w.seen.requests).toHaveLength(1));
     w.transports[0]!.drop(1001, 'host_gone');
     await expect(req).rejects.toMatchObject({ code: 'no_host' });
   });
@@ -828,16 +828,18 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
   });
 
   test('a probe given up on with total silence from the Mac ends a half-open session, so the next one dials afresh', async () => {
+    // on the fake clock: the probe's 60 ms is past the 20 ms of silence however slow this machine is
+    vi.useFakeTimers();
     const w = world({ direct: true, hang: true });
     const s = directSession({ host: '192.168.1.5', port: 7890, macKey: w.macKey, WebSocketImpl: w.WebSocketImpl, idleMs: 0, silentAbortMs: 20 });
-    await s.ready;
+    await through(s.ready);
     // a slow answer (aborted before the silence counts) leaves the session be
     const quick = new AbortController();
     const first = s.request({ method: 'GET', path: '/api/health' }, undefined, { signal: quick.signal });
     quick.abort();
     await expect(first).rejects.toMatchObject({ name: 'AbortError' });
     expect(s.state).toBe('ready');
-    expect(await checkHealth('http://192.168.1.5:7890', relayFetch(s), 60)).toEqual({ ok: false });
+    expect(await through(checkHealth('http://192.168.1.5:7890', relayFetch(s), 60))).toEqual({ ok: false });
     expect(s.state).toBe('closed');
     const next = directSession({ host: '192.168.1.5', port: 7890, macKey: w.macKey, WebSocketImpl: w.WebSocketImpl, idleMs: 0 });
     expect(next).not.toBe(s);

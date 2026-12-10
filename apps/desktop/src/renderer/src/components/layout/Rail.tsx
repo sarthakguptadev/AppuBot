@@ -21,7 +21,7 @@ const RAIL_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] te
 /** the rail's icons: 20px, with a 1.67px line */
 const RAIL_ICON = { size: 20, strokeWidth: 2 } as const;
 /** a dot on a circle's bottom-right edge, ringed in the window's colour like an avatar's presence dot */
-const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const RAIL_DOT = 'ab-dot pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 /**
  * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is

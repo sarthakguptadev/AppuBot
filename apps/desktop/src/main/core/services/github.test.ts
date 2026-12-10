@@ -3,7 +3,7 @@
  * anything, and what the taking one sets up, against a real git in a home folder of the test's own. GitHub itself and
  * the GitHub CLI are stand-ins.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,6 +49,10 @@ async function make(io: Partial<GitIo> = {}, github: (auth: string) => Response 
   await core.start();
   return { core, home, asked };
 }
+
+// the GitHub CLI's folder is the test's own home's, whatever this machine names (a CI runner sets XDG_CONFIG_HOME)
+beforeAll(() => { vi.stubEnv('XDG_CONFIG_HOME', undefined); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 /** git reading only the test's own home: never this machine's system config (whose keychain helper holds real sign-ins) */
 const sealedRun: GitIo['run'] = (cmd, args, o) => runProgram(cmd, args, { ...o, env: { ...(o?.env ?? process.env), GIT_CONFIG_NOSYSTEM: '1' } });

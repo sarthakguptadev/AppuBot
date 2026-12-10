@@ -44,7 +44,7 @@ export const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
  * Every floating list's panel (menus, submenus, pickers, the composer's / and @ lists): the raised surface with its
  * hairline edge, 18px continuous corners and 5px around the rows. Popovers take the same surface and corners.
  */
-export const MENU_PANEL = 'glass-popover squircle rounded-menu p-[5px]';
+export const MENU_PANEL = 'glass-popover ab-pop squircle rounded-menu p-[5px]';
 /**
  * A menu row: 34px, 14px text, a 16px muted icon 6px before it. A rounded rectangle in both looks, its corners the
  * panel's own less the 5px between them (18 − 5 = 13), never a pill. Shared by the app's other lists that read as menus.
@@ -106,7 +106,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
 }) {
   const items = tidy(rows);
   const menu = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; minWidth?: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; minWidth?: number; up?: boolean } | null>(null);
   /** what had focus when the menu opened (its trigger, usually), given it back when the menu closes from the keyboard */
   const returnTo = useRef<HTMLElement | null>(null);
   /** the item whose submenu is open, where it is, and whether its first item takes the focus (a key opened it) */
@@ -121,7 +121,11 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
   const maxHeight = count > scrollAfter ? `min(${(scrollAfter + 0.5) * ITEM_H + MENU_PAD}px, calc(100vh - 16px))` : undefined;
 
   useLayoutEffect(() => {
-    setPos(place(menu.current?.offsetWidth ?? 220, menu.current?.offsetHeight ?? 0));
+    const h = menu.current?.offsetHeight ?? 0;
+    const p = place(menu.current?.offsetWidth ?? 220, h);
+    // over its trigger, it eases in from below (index.css .ab-pop)
+    const t = keep?.current?.getBoundingClientRect();
+    setPos({ ...p, up: !!t && p.top + h <= t.top + 1 });
   }, [place]);
 
   // a long list opens on the item that is checked (a picker's current choice), if there is one
@@ -216,6 +220,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
           // a right-click on the menu itself is the menu's: no other menu opens over it
           onContextMenu={(e) => e.preventDefault()}
           style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, minWidth: pos?.minWidth, maxHeight }}
+          data-side={pos?.up ? 'top' : undefined}
           className={cn(MENU_PANEL, 'no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] max-w-[calc(100vw-16px)] min-w-[220px] overflow-y-auto overscroll-contain', className)}
         >
           {items.map((it, i) =>

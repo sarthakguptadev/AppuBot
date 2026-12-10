@@ -580,7 +580,7 @@ export class TasksService {
   }
 
   /** A side thread's next turn of AppuBot's own, `ms` from now, if it is still working and free then. */
-  private scheduleTurn(id: string, ms = GOAL_GAP_MS): void {
+  private scheduleTurn(id: string, ms = this.ctx.deps.goalGapMs ?? GOAL_GAP_MS): void {
     this.unschedule(id);
     const timer = setTimeout(() => {
       this.turnTimers.delete(id);
@@ -727,7 +727,7 @@ export class TasksService {
   /* ----------------------------------------------------------------- wake */
 
   /** The parent's wake, `ms` from now (reports that come meanwhile go with it). */
-  private scheduleWake(parentId: string, ms = GOAL_GAP_MS): void {
+  private scheduleWake(parentId: string, ms = this.ctx.deps.goalGapMs ?? GOAL_GAP_MS): void {
     if (this.wakeTimers.has(parentId)) return;
     if (!this.outbox.get().reports.some((r) => r.parentId === parentId && r.posted && !r.consumed)) return;
     const timer = setTimeout(() => {

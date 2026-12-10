@@ -1,5 +1,18 @@
-import { describe, expect, test } from 'vitest';
-import { probeHosts } from './index';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { probeHosts as probeHostsNow } from './index';
+
+/** On the fake clock: which address answers first turns on these timers alone, never on how busy this machine is. */
+async function probeHosts(...args: Parameters<typeof probeHostsNow>): ReturnType<typeof probeHostsNow> {
+  const p = probeHostsNow(...args);
+  let settled = false;
+  const done = () => { settled = true; };
+  p.then(done, done);
+  while (!settled) await vi.advanceTimersToNextTimerAsync();
+  return p;
+}
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
 
 /** A fetch that answers /api/health per host: ok after `ms`, a refusal, or never (until aborted). */
 function fakeFetch(plan: Record<string, { ok: boolean; ms: number; hostName?: string } | 'hang'>, seen: string[] = []): typeof fetch {

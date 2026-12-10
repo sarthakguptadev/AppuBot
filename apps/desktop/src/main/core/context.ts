@@ -361,6 +361,8 @@ export interface CoreDeps {
   sideThreads?: boolean;
   /** how long after the core starts side threads carry on (10 s; tests shorten it) */
   taskResumeMs?: number;
+  /** how long after a goal's or a side thread's turn AppuBot sends it on (`GOAL_GAP_MS`, 1.5 s; tests shorten it) */
+  goalGapMs?: number;
   /** each step of a side thread's report once it is on disk (tests: one that throws stops the report there, as a crash would) */
   taskStep?: (step: 'reported' | 'posted' | 'woke', id: string) => void;
   /**

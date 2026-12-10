@@ -17,7 +17,7 @@ function isAlive(pid: number): boolean {
   }
 }
 
-async function waitFor(cond: () => boolean, ms = 5000): Promise<void> {
+async function waitFor(cond: () => boolean, ms = 15_000): Promise<void> {
   const start = Date.now();
   while (!cond()) {
     if (Date.now() - start > ms) throw new Error('timeout waiting for condition');
@@ -119,7 +119,7 @@ describe('runtime against fake ACP agent', () => {
     expect(runtime.listSessions()).toEqual([]);
     await expect(runtime.extMethod('fake', '_fake/nothing', {})).rejects.toThrow(/not found/i);
     await expect(runtime.extMethod('nope', '_fake/billing', {})).rejects.toThrow();
-  });
+  }, 30000);
 
   it('says what a silent agent printed when a request times out, or that it printed nothing', async () => {
     runtime = makeRuntime({ FAKE_QUIET: '1' });

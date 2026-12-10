@@ -345,12 +345,15 @@ const textOf = (s: string) => new TextEncoder().encode(s);
 
 /**
  * The local cipher made asynchronous, as the phone's native one is: each answer worked out at the call (a native cipher
- * copies its input then) and handed back after the next of `delays` (ms; 0 when none are left), so later calls can
- * finish first.
+ * copies its input then) and handed back after the next of `delays` turns of the event loop (0 when none are left),
+ * so later calls can finish first, in the same order however slow the machine is.
  */
 function asyncCipher(delays: number[] = []): ChannelCipher<Uint8Array, false> & { delays: number[] } {
   const base = localChannelCipher();
-  const later = <T>(v: T) => new Promise<T>((resolve) => setTimeout(() => resolve(v), c.delays.shift() ?? 0));
+  const later = <T>(v: T) => {
+    let turns = c.delays.shift() ?? 0;
+    return new Promise<T>((resolve) => { const turn = () => (turns-- > 0 ? setImmediate(turn) : resolve(v)); setImmediate(turn); });
+  };
   const c = {
     delays,
     name: 'async (test)',

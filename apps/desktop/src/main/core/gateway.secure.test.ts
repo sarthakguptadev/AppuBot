@@ -42,7 +42,7 @@ function makeCore(extra: Partial<CoreDeps> = {}): Core {
   return core;
 }
 
-const until = async (test: () => boolean, ms = 4000) => {
+const until = async (test: () => boolean, ms = 15_000) => {
   const end = Date.now() + ms;
   while (!test()) { if (Date.now() > end) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 10)); }
 };

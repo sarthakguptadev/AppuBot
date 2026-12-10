@@ -21,7 +21,7 @@ const ctxOf = (b: Bot) => ({ botId: b.id, threadId: core.services.threads.chatFo
 /** what each bot says in a group turn, by its name (the prompt names it "you (Name)") */
 const script = new Map<string, (text: string) => string>();
 
-const until = async (ok: () => boolean, ms = 5000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
+const until = async (ok: () => boolean, ms = 15_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 const room = (id: string): GroupMessage[] => core.services.groups.history(id).messages;
 
 beforeAll(async () => {

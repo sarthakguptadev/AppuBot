@@ -21,7 +21,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
   label?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -44,6 +44,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       setPos({
         top: Math.min(Math.max(top, EDGE), Math.max(EDGE, vh - EDGE - h)),
         left: Math.min(Math.max(left, EDGE), Math.max(EDGE, vw - EDGE - w)),
+        up,
       });
     };
     place();
@@ -79,7 +80,8 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       aria-label={label}
       // placed off-screen until measured (not hidden: its search field takes focus as it opens)
       style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}
-      className={cn('glass-popover squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', className)}
+      data-side={pos?.up ? 'top' : undefined}
+      className={cn('glass-popover ab-pop squircle no-drag fixed z-[70] flex max-h-[calc(100vh-16px)] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-menu', className)}
     >
       {children}
     </div>,

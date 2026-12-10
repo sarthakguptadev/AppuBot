@@ -103,8 +103,8 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
                 ) : (
                   <>
                     {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
-                    {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="size-2 shrink-0 rounded-full bg-attention" /> : null}
-                    {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="size-2 shrink-0 rounded-full bg-unread" /> : null}
+                    {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="ab-dot size-2 shrink-0 rounded-full bg-attention" /> : null}
+                    {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="ab-dot size-2 shrink-0 rounded-full bg-unread" /> : null}
                   </>
                 )}
                 <time className="shrink-0 text-note tabular-nums text-muted">{rosterTime(t.updatedAt, now)}</time>

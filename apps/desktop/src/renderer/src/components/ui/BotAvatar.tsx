@@ -411,7 +411,7 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
       ) : null}
       {presence ? (
         <span
-          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention')}
+          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention', 'ab-dot')}
           style={{ width: dot, height: dot }}
         />
       ) : null}

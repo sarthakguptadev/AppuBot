@@ -8,7 +8,7 @@
  * a pill sends it and does the same (the owner's "if kross one dont show else", 2026-11-27); either way that pill
  * isn't offered again in this run. A short reply ("Sent!", chat-core `shortReply`) gets no suggestions at all.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { appOn } from '@appubot/protocol';
 import { activeSlugs, cleanFollowUps, followUpKey, pickPills, shortReply, type SuggestionFacts, type SuggestionId } from '@appubot/chat-core';
@@ -32,11 +32,12 @@ import { useT } from '../../lib/i18n';
  * One pill: an icon and what pressing it does, in a row that wraps (the owner's call, 2026-11-17). Its small ✕, shown
  * under the pointer, puts it away for this run. `chip`: in an empty chat it is one of the landing's own chips, in
  * their row (a filled pill of its own over the composer's corner read as a stray button: "fix the let olive btn").
+ * It rises in as it appears, `index` steps after the first of its row (index.css .ab-chip).
  */
-export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string }) {
+export function SetupPill({ icon, label, onAction, onDismiss, chip, dismissLabel, index = 0 }: { icon: typeof Bell; label: string; onAction: () => void; onDismiss: () => void; chip?: boolean; dismissLabel?: string; index?: number }) {
   const t = useT();
   return (
-    <span className="group/pill relative inline-flex max-w-full">
+    <span className="ab-chip group/pill relative inline-flex max-w-full" style={{ '--ab-i': index } as CSSProperties}>
       <button
         type="button"
         onClick={onAction}
@@ -115,7 +116,7 @@ function useFacts(bot: Bot): SuggestionFacts {
  * suggestions. Which and how many is decided by the reply (chat-core `pickPills`), so they are the same on every
  * redraw, in another window and after a restart.
  */
-export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot: Bot; threadId: string; seed: string; room: number; followUps?: readonly string[] }) {
+export function SuggestionPills({ bot, threadId, seed, room, followUps, from = 0 }: { bot: Bot; threadId: string; seed: string; room: number; followUps?: readonly string[]; from?: number }) {
   const t = useT();
   const facts = useFacts(bot);
   const [, redraw] = useState(0);
@@ -149,11 +150,11 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps }: { bot:
   if (hiddenRows.has(row) || (reply?.role === 'agent' && shortReply(reply.parts))) return null;
   return (
     <>
-      {picked.followUps.map((line) => (
-        <SetupPill key={`follow-up:${line}`} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('chat.suggest.hide')} />
+      {picked.followUps.map((line, i) => (
+        <SetupPill key={`follow-up:${line}`} index={from + i} icon={ArrowRight} label={line} onAction={() => { followUpAway(line); void sendMessage(bot.id, threadId, line, []); }} onDismiss={() => followUpAway(line)} dismissLabel={t('chat.suggest.hide')} />
       ))}
-      {picked.suggestions.map((s) => (
-        <SetupPill key={s.id} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('chat.suggest.hide')} />
+      {picked.suggestions.map((s, i) => (
+        <SetupPill key={s.id} index={from + picked.followUps.length + i} icon={ICONS[s.id]} label={s.label} onAction={() => run(s.id, s.label, s.kind)} onDismiss={() => away(s.id)} dismissLabel={t('chat.suggest.hide')} />
       ))}
     </>
   );

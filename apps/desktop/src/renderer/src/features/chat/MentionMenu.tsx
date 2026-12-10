@@ -21,6 +21,7 @@ export const MentionMenu = memo(function MentionMenu({ items, active, at, onPick
     <div
       role="listbox"
       aria-label={t('chat.mention.label')}
+      data-side="top"
       style={{ left: at.left, bottom: at.bottom }}
       className={cn(MENU_PANEL, 'absolute z-20 max-h-[min(299px,50vh)] w-max max-w-[280px] min-w-[220px] overflow-y-auto overscroll-contain')}
     >
