@@ -242,3 +242,60 @@ describe('LimitsService on a person’s own server', () => {
     expect(polling((l) => { l.list(); }, serverCloud())).toBe(0);
   });
 });
+
+describe('LimitsService at launch', () => {
+  const agent = (id: string, state?: 'logged_in' | 'logged_out' | 'unknown', extra: Record<string, unknown> = {}) =>
+    ({ id, name: id, installed: true, enabled: true, ...(state ? { auth: { state, checkedAt: NOW } } : {}), ...extra });
+  const providers = [
+    agent('codex', 'logged_in'), agent('claude-code', 'logged_in'), agent('grok', 'logged_out'), agent('cursor', 'unknown'), agent('kimi'),
+    agent('opencode', 'logged_in', { enabled: false }), agent('antigravity-acp', 'logged_in', { installed: false }), agent('claude-code@appubot-ai'),
+    agent('my-agent', 'logged_in'),
+  ];
+  const service = (cloud?: CloudDeps) => {
+    const dir = mkdtempSync(join(tmpdir(), 'appubot-limits-launch-'));
+    const ctx = { deps: { cloud, isAppFocused: () => true }, paths: { dataDir: dir }, log: silentLogger, bus: { emit: () => undefined }, s: { providers: { list: () => providers } } } as unknown as CoreCtx;
+    const limits = new LimitsService(ctx);
+    const read = vi.spyOn(limits as unknown as { refreshOne: (scope: string, id: string, force: boolean) => Promise<void> }, 'refreshOne').mockResolvedValue(undefined);
+    return { limits, read, dir };
+  };
+
+  it('reads each signed-in agent with plan limits once, within the usual gaps (never forced)', async () => {
+    const { limits, read, dir } = service();
+    try {
+      limits.start();
+      await limits.readSignedIn();
+      expect(read.mock.calls.map((c) => c[1]).sort()).toEqual(['claude-code', 'claude-code@appubot-ai', 'codex']);
+      expect(read.mock.calls.every((c) => c[0] === '' && c[2] === false)).toBe(true);
+    } finally {
+      limits.stop();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it('reads nothing on a server until its first use', async () => {
+    const { limits, read, dir } = service(serverCloud());
+    try {
+      limits.start();
+      await limits.readSignedIn();
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      limits.stop();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+
+  it('a later poll reads an agent signed in since launch that was never read', async () => {
+    vi.useFakeTimers();
+    const { limits, read, dir } = service();
+    try {
+      (limits as unknown as { entries: Map<string, unknown> }).entries.set('claude-code', { limits: { providerId: 'claude-code', status: 'ok', windows: [], updatedAt: Date.now(), source: 'claude' } });
+      limits.start();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(read.mock.calls.map((c) => c[1])).toEqual(['codex']);
+    } finally {
+      limits.stop();
+      vi.useRealTimers();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    }
+  });
+});

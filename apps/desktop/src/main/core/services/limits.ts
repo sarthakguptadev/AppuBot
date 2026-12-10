@@ -13,7 +13,8 @@
  * rollout (`noteTurnEnd` reads the newest line). API-key logins, Bedrock and Vertex have no plan limits:
  * `unavailable`, and the pickers show nothing for them.
  *
- * When it reads (per agent, never two at once, never within `MIN_GAP_MS` of the last read unless forced): the picker
+ * When it reads (per agent, never two at once, never within `MIN_GAP_MS` of the last read unless forced): at launch,
+ * each signed-in agent once its sign-in is known (`readSignedIn`; one signed in later, with the next poll), the picker
  * or Settings › Usage opening (`request {refresh: 'stale'}`: over `STALE_MS` old), `AFTER_TURN_MS` after a turn on
  * that agent ends, every `POLL_MS` while the app is in use (the window focused, or a bot ran within the quarter hour:
  * idle accounts aren't polled at night), `AFTER_RESET_MS` after a window's reset passes, and the Refresh button
@@ -115,6 +116,17 @@ export class LimitsService {
     if (this.ticker) return;
     if (relayReached(this.ctx.deps)) { this.onFirstUse = true; return; }
     this.poll();
+  }
+
+  /**
+   * Once the agents' sign-ins are known after launch (app.ts): read each signed-in agent's limits, so the rail's rings
+   * show within seconds rather than after the first turn or a visit to Usage. The usual gaps hold: an agent read
+   * recently, backing off or with fresh numbers isn't read again. A server still waits for its first use.
+   */
+  readSignedIn(scope: LoginScope = ''): Promise<void> {
+    if (this.onFirstUse) return Promise.resolve();
+    const signedIn = this.candidates(scope).filter((p) => isAppubotAi(p.id) || p.auth?.state === 'logged_in');
+    return Promise.allSettled(signedIn.map((p) => this.refreshOne(scope, p.id, false))).then(() => undefined);
   }
 
   stop(): void {
@@ -241,6 +253,8 @@ export class LimitsService {
       const stale = now - e.limits.updatedAt > STALE_MS;
       if ((reset && inUse) || (poll && stale)) void this.refreshOne(scope, providerId, false).catch(() => undefined);
     }
+    // an agent signed in since launch, never read yet: read with the rest
+    if (poll) for (const p of this.candidates('')) if (!this.entries.has(keyOf('', p.id)) && p.auth?.state === 'logged_in') void this.refreshOne('', p.id, false).catch(() => undefined);
   }
 
   /** read one agent's limits unless read recently or backing off; never two reads of the same agent at once */

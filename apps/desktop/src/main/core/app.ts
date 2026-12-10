@@ -236,7 +236,7 @@ export function createCore(deps: CoreDeps): Core {
         s.system.watchNetwork();
         // profile folders already on this computer (`~/.claude-*`, `~/.codex-*`…) become agents, checked with the rest
         try { s.providers.adoptFound(false); } catch (e) { log.warn('providers: looking for profiles failed', errMsg(e)); }
-        void s.providers.refreshQuiet();
+        const signIns = s.providers.refreshQuiet();
         // a person's own computer: the free Claude day, when one is on (services/promo.ts)
         s.promo.start();
         startAgentUpkeep(s, deps);
@@ -245,6 +245,8 @@ export function createCore(deps: CoreDeps): Core {
         s.storage.start();
         s.backup.start();
         s.limits.start();
+        // the plan limits of the agents signed in, once their sign-ins are known (the rail's rings show at launch)
+        void signIns.then(() => s.limits.readSignedIn());
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
         // check (or make) the bots' Composio sessions before their first turns need them
         void s.composio.warm();
