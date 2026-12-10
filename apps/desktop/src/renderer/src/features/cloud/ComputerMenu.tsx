@@ -18,29 +18,29 @@ import { useAttention } from './attention';
  * alone; one more computer of the person's own wears the colour of its own name the same way, their first stays
  * plain), amber on hold or suspended.
  */
-export function CloudMark({ team, size, warn }: { team?: string; size: number; warn?: boolean }) {
+export function CloudMark({ team, size, warn, quiet }: { team?: string; size: number; warn?: boolean; quiet?: boolean }) {
   return (
-    <span className={cn('flex shrink-0', warn ? 'text-warning' : !team && 'text-fg-2')} style={!warn && team ? { color: teamTint(team) } : undefined}>
+    <span className={cn('flex shrink-0', warn ? 'text-warning' : !team && (quiet ? 'text-muted' : 'text-fg-2'))} style={!warn && team ? { color: teamTint(team) } : undefined}>
       <Icon icon={Cloud} size={size} />
     </span>
   );
 }
 
 /** One of the person's own servers: a server's lines in the quiet colour, dimmed while it is out of reach, amber while paused. */
-export function ServerMark({ size, warn, offline }: { size: number; warn?: boolean; offline?: boolean }) {
+export function ServerMark({ size, warn, offline, quiet }: { size: number; warn?: boolean; offline?: boolean; quiet?: boolean }) {
   return (
-    <span className={cn('flex shrink-0', warn ? 'text-warning' : offline ? 'text-muted opacity-60' : 'text-fg-2')}>
+    <span className={cn('flex shrink-0', warn ? 'text-warning' : offline ? 'text-muted opacity-60' : quiet ? 'text-muted' : 'text-fg-2')}>
       <Icon icon={Server} size={size} />
     </span>
   );
 }
 
-/** A computer's icon: this Mac's laptop, a cloud for a cloud computer (a team's in its colour), a server's for a server, a spinner while it's being set up or switched to. */
-export function ComputerIcon({ c, size, busy }: { c: ComputerEntry; size: number; busy?: boolean }) {
+/** A computer's icon: this Mac's laptop, a cloud for a cloud computer (a team's in its colour), a server's for a server, a spinner while it's being set up or switched to; `quiet`: in the muted colour rather than the secondary one. */
+export function ComputerIcon({ c, size, busy, quiet }: { c: ComputerEntry; size: number; busy?: boolean; quiet?: boolean }) {
   if (busy || c.pending) return <Spinner size={size - 2} className="shrink-0 text-muted" />;
-  if (c.kind === 'local') return <Icon icon={Laptop} size={size} className="shrink-0" />;
-  if (c.server) return <ServerMark size={size} warn={c.warn} offline={c.server === 'offline'} />;
-  return <CloudMark team={c.team ? c.teamName : undefined} size={size} warn={c.warn} />;
+  if (c.kind === 'local') return <Icon icon={Laptop} size={size} className={cn('shrink-0', quiet && 'text-muted')} />;
+  if (c.server) return <ServerMark size={size} warn={c.warn} offline={c.server === 'offline'} quiet={quiet} />;
+  return <CloudMark team={c.team ? c.teamName : undefined} size={size} warn={c.warn} quiet={quiet} />;
 }
 
 export interface Computers extends ComputerList {

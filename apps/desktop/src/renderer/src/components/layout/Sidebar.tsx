@@ -53,6 +53,9 @@ const PINNED_AVATAR = 56;
 const TILE = 'squircle relative h-full min-w-0 rounded-[12px]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-full min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-1.5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
+/** the computer's icon after a tile's name, and after a row's: the name's size */
+const TILE_MARK = 13;
+const ROW_MARK = 15;
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
 const TILE_UNREAD = 'ab-dot absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
@@ -84,7 +87,7 @@ function RowWash() {
 }
 
 /**
- * Where a row's bot or group lives: `c` its computer (its icon on the picture's corner); `away` it isn't the computer
+ * Where a row's bot or group lives: `c` its computer (its icon just after the name); `away` it isn't the computer
  * on screen, so a click puts that one on screen first and opens it there, and its threads and menu act there
  * (features/cloud/awayActions.ts); `out` why that computer can't answer now (stopped, offline, on hold): the row is
  * dimmed and says so in its tooltip; `asleep` a cloud computer asleep, which a click wakes: the row looks as it did
@@ -96,28 +99,19 @@ interface Where { c: ComputerEntry; away: boolean; out: string | null; asleep: s
 const OUT = 'opacity-55';
 
 /**
- * The computer a bot is on, on its picture's bottom-left corner (the chief's star and the presence dot hold the right):
- * the computer's own icon (this Mac's laptop, a cloud, a server) on a small round chip, ringed in the sidebar's colour
- * like the presence dot. Its name is in the tooltip.
+ * The computer a bot or group is on, just after its name: the computer's own icon (this Mac's laptop, a cloud, a
+ * server) at the name's size in the muted colour, never cut off by a long name. Its name is in the tooltip and is the
+ * icon's accessible name.
  */
-function DeviceBadge({ where, size }: { where: Where; size: number }) {
-  const chip = size >= PINNED_AVATAR ? 22 : 18;
-  const badge = (
-    <span
-      data-device={where.c.key}
-      className="absolute -start-1 -bottom-1 grid place-items-center rounded-full bg-[var(--ab-popover)] text-fg shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_16%,transparent)] ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]"
-      style={{ width: chip, height: chip }}
-    >
-      <span className={cn('grid place-items-center', where.asleep && 'opacity-45')}><ComputerIcon c={{ ...where.c, pending: false }} size={chip - 6} /></span>
+function DeviceMark({ where, size, className }: { where?: Where; size: number; className?: string }) {
+  if (!where) return null;
+  const tip = where.asleep ? `${where.c.name} · ${where.asleep}` : where.c.name;
+  const mark = (
+    <span role="img" aria-label={where.out ? `${where.c.name} · ${where.out}` : tip} data-device={where.c.key} className={cn('flex shrink-0', where.asleep && 'opacity-60', className)}>
+      <ComputerIcon c={{ ...where.c, pending: false }} size={size} quiet />
     </span>
   );
-  return where.out ? badge : <Tooltip label={where.asleep ? `${where.c.name} · ${where.asleep}` : where.c.name} always>{badge}</Tooltip>;
-}
-
-/** A row's picture with the computer it is on, where that is shown. */
-function WithBadge({ where, size, children }: { where?: Where; size: number; children: ReactNode }) {
-  if (!where) return <>{children}</>;
-  return <span className="relative flex shrink-0">{children}<DeviceBadge where={where} size={size} /></span>;
+  return where.out ? mark : <Tooltip label={tip} always>{mark}</Tooltip>;
 }
 
 /** A dimmed row's tooltip: its computer, and why it can't answer. */
@@ -207,11 +201,11 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
       <button type="button" aria-current={selected || undefined} onClick={open} className={cn(ROW_BUTTON, where?.out && OUT)}>
         <span className="relative grid size-9 shrink-0 place-items-center">
           <GroupTile members={members} />
-          {where ? <DeviceBadge where={where} size={AVATAR} /> : null}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{group.name}</span>
+            <DeviceMark where={where} size={ROW_MARK} className="-ms-0.5" />
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, PREVIEW_INK)}>
             {working.length ? t('nav.group.working', { names: working.join(', ') }) : group.lastMessagePreview || members.map((b) => b.name).join(', ') || t('sidebar.noBots')}
@@ -283,9 +277,11 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
       >
         <span className="relative grid place-items-center" style={{ width: PINNED_AVATAR, height: PINNED_AVATAR }}>
           <GroupTile members={members} size={PINNED_AVATAR} />
-          {where ? <DeviceBadge where={where} size={PINNED_AVATAR} /> : null}
         </span>
-        <span className={cn(TILE_NAME, 'max-w-full')}>{group.name}</span>
+        <span className="flex max-w-full min-w-0 items-center gap-1">
+          <span className={TILE_NAME}>{group.name}</span>
+          <DeviceMark where={where} size={TILE_MARK} />
+        </span>
       </button>
       </OutTip>
       <RowMenuButton label={t('nav.group.actions', { name: group.name })} items={items} className="top-1.5 end-1.5" />
@@ -335,13 +331,12 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         }}
         className={cn(ROW_BUTTON, where?.out && OUT)}
       >
-        <WithBadge where={where} size={AVATAR}>
-          <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
-        </WithBadge>
+        <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 items-center gap-px">
               <span dir="auto" className={ROW_NAME}>{bot.name}</span>
+              <DeviceMark where={where} size={ROW_MARK} className="ms-1.5" />
               <TitleTag title={bot.title} className="ms-1.5" />
               {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-7 shrink-0 [anchor-name:--bot-chevron]" />}
             </span>
@@ -452,10 +447,12 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}
-          {where ? <DeviceBadge where={where} size={PINNED_AVATAR} /> : null}
         </span>
         <span className="flex max-w-full min-w-0 flex-col items-center gap-0.5">
-          <span className={cn(TILE_NAME, 'max-w-full')}>{bot.name}</span>
+          <span className="flex max-w-full min-w-0 items-center gap-1">
+            <span className={TILE_NAME}>{bot.name}</span>
+            <DeviceMark where={where} size={TILE_MARK} />
+          </span>
           <TitleTag title={bot.title} className="max-w-full" />
         </span>
       </button>
