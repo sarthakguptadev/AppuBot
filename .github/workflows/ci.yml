@@ -40,30 +40,43 @@ jobs:
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C packages/mcp-bridge build
-      # the Mac helper only has to compile: its build folder is kept between runs, so an unchanged helper builds at once
-      - if: runner.os == 'macOS' && matrix.shard == 2
-        uses: actions/cache@v4
-        with:
-          path: native/appubot-helper/.build
-          key: swift-${{ runner.arch }}-${{ hashFiles('native/appubot-helper/Package.swift', 'native/appubot-helper/Sources/**') }}
-          restore-keys: swift-${{ runner.arch }}-
-      - if: runner.os == 'macOS' && matrix.shard == 2
-        working-directory: native/appubot-helper
-        run: swift build -c release -q
-      # a pull request runs the packages its changes reach and those that depend on them; main, and a pull request
-      # that changes anything outside apps/ and packages/ (the lockfile, this workflow), runs them all. chat-core and
-      # client have no code that differs by OS, so only linux runs theirs
+      # a pull request that changes only apps/ and packages/ runs the tests of the packages it changes and of those that
+      # depend on them; main, and any other pull request (the lockfile, this workflow), runs them all
+      - id: changes
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] && ! git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qvE '^(apps|packages)/'; then
+            echo "all=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "all=true" >> "$GITHUB_OUTPUT"
+          fi
+      # chat-core and client have no code that differs by OS, so only linux runs theirs
       - name: pnpm test
         shell: bash
         run: |
           scope=""
-          if [ "${{ github.event_name }}" = pull_request ] && ! git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qvE '^(apps|packages)/'; then
-            scope="--affected"
-          fi
-          if [ "${{ matrix.name }}" != linux ]; then
-            scope="$scope --filter=!@appubot/chat-core --filter=!@appubot/client"
-          fi
+          if [ "${{ steps.changes.outputs.all }}" != true ]; then scope="--affected"; fi
+          if [ "${{ matrix.name }}" != linux ]; then scope="$scope --filter=!@appubot/chat-core --filter=!@appubot/client"; fi
           pnpm exec turbo run test $scope --continue -- --shard=${{ matrix.shard }}/2 --maxWorkers=4 --minWorkers=1
+
+  # the Mac helper compiles, beside the tests; a pull request that changes only apps/ and packages/ leaves it as main has it
+  helper:
+    name: Mac helper
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: swift build
+        working-directory: native/appubot-helper
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ] && ! git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qvE '^(apps|packages)/'; then
+            echo "Only apps/ and packages/ changed: the helper is as main has it."
+            exit 0
+          fi
+          swift build -c release -q
 
   # the same on every OS, so once: types and the app's build
   build:
@@ -92,12 +105,12 @@ jobs:
   # without touching the branch rule
   ci:
     name: CI
-    needs: [check, build]
+    needs: [check, helper, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - if: needs.check.result != 'success' || needs.build.result != 'success'
+      - if: needs.check.result != 'success' || needs.helper.result != 'success' || needs.build.result != 'success'
         run: |
-          echo "::error::A check failed or was cancelled (tests: ${{ needs.check.result }}, typecheck and build: ${{ needs.build.result }})."
+          echo "::error::A check failed or was cancelled (tests: ${{ needs.check.result }}, Mac helper: ${{ needs.helper.result }}, typecheck and build: ${{ needs.build.result }})."
           exit 1
       - run: echo "Every check passed."
