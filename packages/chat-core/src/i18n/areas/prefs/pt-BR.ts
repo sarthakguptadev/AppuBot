@@ -481,6 +481,7 @@ export default {
   "prefs.usage.readFailed": "Não foi possível ler o uso",
   "prefs.usage.range": "Período",
   "prefs.usage.readAgain": "Ler de novo",
+  "prefs.usage.exportCsv": "Exportar CSV",
   "prefs.usage.couldntRead": "Não foi possível ler o uso.",
   "prefs.usage.noHistory": "Ainda não há histórico de agentes em {computer}. Quando um bot usar Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI ou Pi, o uso aparece aqui.",
   "prefs.usage.cost": "Custo estimado",

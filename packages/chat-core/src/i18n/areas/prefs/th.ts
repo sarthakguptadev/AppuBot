@@ -472,6 +472,7 @@ export default {
   "prefs.usage.readFailed": "อ่านการใช้งานไม่ได้",
   "prefs.usage.range": "ช่วงเวลา",
   "prefs.usage.readAgain": "อ่านอีกครั้ง",
+  "prefs.usage.exportCsv": "ส่งออก CSV",
   "prefs.usage.couldntRead": "อ่านการใช้งานไม่ได้",
   "prefs.usage.noHistory": "ยังไม่มีประวัติเอเจนต์บน {computer} เมื่อบอทใช้ Claude Code, Codex, Grok, OpenCode, GitHub Copilot, Gemini CLI หรือ Pi การใช้งานจะแสดงที่นี่",
   "prefs.usage.cost": "ค่าใช้จ่ายโดยประมาณ",
