@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bot, Provider, Thread } from '@appubot/protocol';
-import { startProblem } from './startProblem';
+import { startProblem } from './startProblemState';
 
 const agent = (more: Partial<Provider> = {}): Provider => ({
   id: 'claude-code', name: 'Claude Code', icon: 'sparkles', builtin: true, enabled: true, installed: true, authStatus: 'authenticated', authMethods: [],

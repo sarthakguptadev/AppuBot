@@ -90,6 +90,8 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: pnpm }
+      # names that differ only in case (StartProblem.tsx beside startProblem.ts) build on Linux and break on macOS and Windows
+      - run: node --test scripts/check-path-case.test.mjs && node scripts/check-path-case.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C packages/mcp-bridge build
       - run: pnpm typecheck

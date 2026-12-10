@@ -18,7 +18,7 @@ import { turnOnNotifications, useNotificationsBlocked } from '../notifications/a
 import { PERMISSIONS_TITLE, settingAnchorId } from '../settings/nav';
 import { EmptyThread } from './EmptyThread';
 import { StartProblem } from './StartProblem';
-import { startProblem } from './startProblem';
+import { startProblem } from './startProblemState';
 import { VoiceView } from '../voice/VoiceView';
 import { VoiceDownloadNotice, useVoiceDownload } from '../voice/DownloadNotice';
 import { Transcript } from './Transcript';
