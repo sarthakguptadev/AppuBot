@@ -36,6 +36,7 @@ import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHo
 import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, serverState, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
 import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
+import { loadMacRemembered, readRemembered, type RememberedMap } from '../../lib/rememberedData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
@@ -415,6 +416,15 @@ async function readCopy(team?: string): Promise<RestoredComputer | null> {
     }
   }
   return json ? restoreComputer(json) : null;
+}
+
+/**
+ * A computer's screens' last answers (lib/remembered.ts) while it isn't on screen: a cloud computer's or server's from
+ * its saved copy (this run's, else the one on disk), this Mac's from where it keeps them. Nothing is woken or asked.
+ */
+export async function rememberedOn(c: { kind: 'local' | 'cloud'; team?: string }): Promise<RememberedMap> {
+  if (c.kind === 'local') return loadMacRemembered();
+  return readRemembered((await readCopy(c.team))?.state.remembered);
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;

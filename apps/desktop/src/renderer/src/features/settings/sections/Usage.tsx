@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { agentDisplayName, agentLimits, agentWindows, cacheHitRate, threadTitle, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
-import type { LimitSample, LimitWindow, ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
+import type { Bot, LimitSample, LimitWindow, ProviderLimits, Thread, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { Download, RefreshCw } from '../../../components/ui/icons';
 import { BotAvatar, Button, Tooltip, cn } from '../../../components/ui';
@@ -21,6 +21,12 @@ import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, Settings
 import { tn, useT } from '../../../lib/i18n';
 import { usageCardId, useUsageFocus } from '../../usage/usageFocus';
 import { usageCsv, usageCsvName } from '../../usage/usageCsv';
+import { addUpUsage } from '../../usage/usageAll';
+import { rememberedOn } from '../../cloud/cloudClient';
+import { ComputerIcon, useComputers } from '../../cloud/ComputerMenu';
+import { shownFilter, useComputerFilter } from '../../cloud/computerFilter';
+import { useRosters } from '../../cloud/rosters';
+import type { ComputerEntry } from '../../cloud/computers';
 import { browserSave } from '../../cloud/remoteFiles';
 
 /*
@@ -469,10 +475,13 @@ function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
 }
 
 /** By bot (each bot's folder's part, named and pictured) and By chat (the chats that used the most; a click opens one). */
-function BotsAndChats({ data }: { data: UsageSummary }) {
+function BotsAndChats({ data, elsewhere }: { data: UsageSummary; elsewhere?: { bots: readonly Bot[]; threads: readonly Thread[] } }) {
   const t = useT();
-  const bots = useStore((s) => s.bots);
-  const threads = useStore((s) => s.threads);
+  const here = useStore((s) => s.bots);
+  const hereThreads = useStore((s) => s.threads);
+  const bots = useMemo(() => (elsewhere ? [...here, ...elsewhere.bots] : here), [here, elsewhere]);
+  const threads = useMemo(() => (elsewhere ? [...hereThreads, ...elsewhere.threads] : hereThreads), [hereThreads, elsewhere]);
+  const onScreen = useMemo(() => new Set(hereThreads.map((x) => x.id)), [hereThreads]);
   const byDir = useMemo(() => new Map(bots.map((b) => [folderName(b.workspace), b])), [bots]);
   const botRows: UsageRow[] = (data.bots ?? []).filter((r) => r.tokens > 0).map((r) => {
     const bot = byDir.get(r.dir);
@@ -483,7 +492,7 @@ function BotsAndChats({ data }: { data: UsageSummary }) {
     const th = threads.find((x) => x.id === c.threadId);
     if (!th) return [];
     const bot = botOf.get(th.botId);
-    return [{ key: c.threadId, name: threadTitle(th), sub: bot?.name, tokens: c.tokens, costUsd: c.costUsd, leading: bot ? <BotAvatar bot={bot} size={20} still /> : <span aria-hidden className="size-5 shrink-0" />, onClick: () => ui.openThread(c.threadId) }];
+    return [{ key: c.threadId, name: threadTitle(th), sub: bot?.name, tokens: c.tokens, costUsd: c.costUsd, leading: bot ? <BotAvatar bot={bot} size={20} still /> : <span aria-hidden className="size-5 shrink-0" />, ...(onScreen.has(c.threadId) ? { onClick: () => ui.openThread(c.threadId) } : {}) }];
   });
   return (
     <>
@@ -504,6 +513,30 @@ function BotsAndChats({ data }: { data: UsageSummary }) {
 /** a folder's last part, whichever the slashes */
 const folderName = (p: string | undefined): string => (p ?? '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
 
+/**
+ * With the sidebar's filter on All and more than one computer: the other computers' last answers for `key` (their
+ * saved copies; this Mac's own while another is on screen), each with when it was read. Nothing is woken or asked.
+ */
+function useElsewhere(key: string, range: UsageRange): { computers: ComputerEntry[]; answers: { c: ComputerEntry; at: number; value: UsageSummary }[] } {
+  const filter = useComputerFilter((s) => s.key);
+  const { computers } = useComputers();
+  const all = computers.length > 1 && shownFilter(filter, computers) === null;
+  const others = all ? computers.filter((c) => !c.current && !c.pending) : [];
+  const sig = others.map((c) => `${c.key}:${c.team ?? ''}`).join(',');
+  const [answers, setAnswers] = useState<{ c: ComputerEntry; at: number; value: UsageSummary }[]>([]);
+  useEffect(() => {
+    let live = true;
+    void Promise.all(others.map(async (c) => {
+      const r = (await rememberedOn(c).catch(() => ({})) as Record<string, { at: number; value: unknown }>)[key];
+      const v = r?.value as UsageSummary | undefined;
+      return v && v.range === range && Array.isArray(v.series) && v.totals ? { c, at: r!.at, value: v } : null;
+    })).then((xs) => { if (live) setAnswers(xs.filter((x): x is NonNullable<typeof x> => !!x)); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, key, range]);
+  return { computers: others, answers: all ? answers : [] };
+}
+
 export function UsageSection() {
   const t = useT();
   const computer = useThisComputer();
@@ -511,8 +544,17 @@ export function UsageSection() {
   const supported = useStore((s) => s.limitsSupported);
   // the last numbers read show at once (lib/remembered.ts, per computer); a fresh read replaces them when it lands
   // (a first look reads weeks of logs: longer than a normal call)
-  const { data, loading, failed, reload } = useRemembered<UsageSummary>(`usage:${range}`, () =>
+  const { data: own, loading, failed, reload } = useRemembered<UsageSummary>(`usage:${range}`, () =>
     call('usage.summary', { range, scope: 'bots' }, { errorTitle: t('prefs.usage.readFailed'), timeoutMs: 120_000 }));
+  // the sidebar on All: every computer's last answer added up (this one's live)
+  const elsewhere = useElsewhere(`usage:${range}`, range);
+  const data = useMemo(() => (own && elsewhere.answers.length ? addUpUsage([own, ...elsewhere.answers.map((a) => a.value)]) : own), [own, elsewhere.answers]);
+  const rosters = useRosters((s) => s.lists);
+  const elsewhereLists = useMemo(() => (elsewhere.answers.length ? {
+    bots: elsewhere.answers.flatMap((a) => rosters[a.c.key]?.bots ?? []),
+    threads: elsewhere.answers.flatMap((a) => rosters[a.c.key]?.threads ?? []),
+  } : undefined), [elsewhere.answers, rosters]);
+  const now = useNow(60_000);
 
   const phrase = usageRanges().find((r) => r.id === range)?.phrase ?? '';
   const totals = data?.totals;
@@ -561,6 +603,17 @@ export function UsageSection() {
           </SettingsEmptyState>
         ) : (
           <div className={cn('flex flex-col gap-3 transition-opacity', loading && 'opacity-60')}>
+            {elsewhere.answers.length ? (
+              <div className="-mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-[13px] text-note text-muted">
+                {elsewhere.answers.map(({ c, at }) => (
+                  <span key={c.key} className="inline-flex min-w-0 items-center gap-1.5">
+                    <span className="grid size-4 shrink-0 place-items-center text-fg-2"><ComputerIcon c={c} size={14} quiet /></span>
+                    <span className="truncate text-fg-2">{c.name}</span>
+                    <span className="shrink-0 tabular-nums">{updatedAgoText(at, now)}</span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Tile
                 label={t('prefs.usage.cost')}
@@ -581,11 +634,11 @@ export function UsageSection() {
 
       <TrendsGroup history={history} from={from} />
 
-      {data && !empty ? <ActivityGroup shown={data} /> : null}
+      {own && own.sources.length ? <ActivityGroup shown={own} /> : null}
 
       {data && !empty && !unused ? (
         <>
-          <BotsAndChats data={data} />
+          <BotsAndChats data={data} elsewhere={elsewhereLists} />
           <SettingsGroup title={USAGE_BY_MODEL_TITLE} bare>
             <UsageTable nameLabel={t('prefs.usage.col.model')} rows={data.models.map((m) => ({ ...m, key: m.model }))} />
           </SettingsGroup>

@@ -41,13 +41,13 @@ const BOTS = [
 /** the chats that used the most, by their mock ids (mockData.ts) */
 const CHATS = [{ id: IDS.appuGoa, share: 0.09 }, { id: IDS.expenses, share: 0.07 }, { id: IDS.appuScreens, share: 0.04 }, { id: IDS.appuDaily, share: 0.02 }];
 
-export function mockUsageSummary(p: MethodParams<'usage.summary'>): Summary {
+export function mockUsageSummary(p: MethodParams<'usage.summary'>, share = 1): Summary {
   const range: UsageRange = p.range ?? '7d';
   const scope = p.scope ?? 'all';
   // `?usage=none`: nothing used yet (a new computer)
   if (new URLSearchParams(location.search).get('usage') === 'none') return emptySummary(range, scope);
   // only the bots' part: about a third of it
-  const k = scope === 'bots' ? 0.34 : 1;
+  const k = (scope === 'bots' ? 0.34 : 1) * share;
   const now = Date.now();
   const d = new Date(now);
   const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
