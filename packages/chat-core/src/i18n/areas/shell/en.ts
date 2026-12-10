@@ -1163,6 +1163,9 @@ export const en = {
   'dashboard.allow': 'Allow',
   'dashboard.dontAllow': 'Don\'t allow',
   'dashboard.every': 'Every {time}',
+  'dashboard.interactive': 'Interactive',
+  'dashboard.reload': 'Reload',
+  'dashboard.paused': 'Paused',
   // search across every chat
   'search.placeholder': 'Search every chat',
   'search.empty': 'No messages found',

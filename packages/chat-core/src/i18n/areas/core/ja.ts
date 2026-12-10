@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': '丸',
   'appearance.shape.squircle': 'スクワークル',
   'sidebar.newBot': '新しいボット',
-  'sidebar.fold': 'サイドバーを折りたたむ',
   'sidebar.new': '新規',
   'sidebar.newGroup': '新しいグループ',
   'sidebar.newFolder': '新しいフォルダ',

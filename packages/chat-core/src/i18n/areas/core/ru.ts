@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Круглые',
   'appearance.shape.squircle': 'Сквиркл',
   'sidebar.newBot': 'Новый бот',
-  'sidebar.fold': 'Свернуть боковую панель',
   'sidebar.new': 'Создать',
   'sidebar.newGroup': 'Новая группа',
   'sidebar.newFolder': 'Новая папка',

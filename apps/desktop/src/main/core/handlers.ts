@@ -123,7 +123,7 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
       // a Dashboard card's refresh reads a URL or runs a command on the computer, again and again: allowed from its own window only
-      if (method === 'dashboard.allow') deny();
+      if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
       // through the computer's own window only, like the Vault's secrets
       if (method.startsWith('github.') || method.startsWith('macLink.') || method === 'macFiles.link' || method === 'macFiles.unlink') deny();
@@ -591,6 +591,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
     'dashboard.allow': (p) => s.dashboard.allow(p.id, p.target),
     'dashboard.deny': (p) => s.dashboard.deny(p.id),
+    'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
+    'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
     'agent.transcribe': (p, cx) => s.agentBridge.transcribe(agentCtx(cx), p.path, p.language),
     'agent.speak': (p, cx) => s.agentBridge.speak(agentCtx(cx), p),
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),

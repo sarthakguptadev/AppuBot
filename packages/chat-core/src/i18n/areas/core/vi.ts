@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Tròn',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Bot mới',
-  'sidebar.fold': 'Thu gọn thanh bên',
   'sidebar.new': 'Mới',
   'sidebar.newGroup': 'Nhóm mới',
   'sidebar.newFolder': 'Thư mục mới',

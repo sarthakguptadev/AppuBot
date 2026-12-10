@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Rund',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Neuer Bot',
-  'sidebar.fold': 'Seitenleiste einklappen',
   'sidebar.new': 'Neu',
   'sidebar.newGroup': 'Neue Gruppe',
   'sidebar.newFolder': 'Neuer Ordner',

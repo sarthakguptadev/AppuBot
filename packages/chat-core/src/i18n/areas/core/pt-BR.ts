@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Redondos',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Novo bot',
-  'sidebar.fold': 'Recolher a barra lateral',
   'sidebar.new': 'Novo',
   'sidebar.newGroup': 'Novo grupo',
   'sidebar.newFolder': 'Nova pasta',

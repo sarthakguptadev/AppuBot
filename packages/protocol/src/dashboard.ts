@@ -4,6 +4,9 @@
  * them. A card may refresh itself on a schedule, with no model asked: from a URL read or a command run. Such a source
  * runs only once the person allowed that exact URL or command on the card, from the computer's own window
  * (`dashboard.allow`); a bot setting or changing it never allows it, and a changed one waits for a new Allow.
+ * An interactive card (`app`) runs the bot's own HTML in a sandboxed frame of the computer's gateway, with no network;
+ * it, and a picture, video or sound from a link, reach the internet only at the origins the card names (`network`),
+ * once the person allowed that exact list from the computer's own window (`dashboard.allowNetwork`), the same way.
  * Methods and events only: `wire.ts` wires them in.
  */
 import { z } from 'zod';
@@ -19,7 +22,19 @@ export const DASHBOARD_REFRESH_MAX_S = 24 * 60 * 60;
 /** a failing source waits longer after each failure, up to this */
 export const DASHBOARD_BACKOFF_MAX_S = 6 * 60 * 60;
 
-export const DashboardCardKind = z.enum(['number', 'chart', 'note', 'table', 'list', 'progress', 'image']);
+export const DashboardCardKind = z.enum([
+  'number', 'chart', 'note', 'table', 'list', 'progress', 'image',
+  'code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media', 'app',
+]);
+
+/** the most origins a card may reach */
+export const DASHBOARD_ORIGINS_MAX = 10;
+/** an interactive card's page, at most */
+export const DASHBOARD_APP_MAX = 200_000;
+/** an https origin (`https://api.example.com`, a port allowed), nothing after it */
+export const DashboardOrigin = z.string().max(200).regex(/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*(:\d{1,5})?$/);
+/** a picture, video or sound: one of the computer's files (`/files/…`) or an https link (shown once its origin is allowed) */
+const MediaUrl = z.string().max(2000).regex(/^(\/files\/[\w-]+|https:\/\/[^\s"'<>\\]+)$/);
 export type DashboardCardKind = z.infer<typeof DashboardCardKind>;
 
 /** a state shown as a coloured dot or bar */
@@ -65,12 +80,75 @@ export const DashboardProgressSchema = z.object({
     tone: DashboardTone.optional(),
   })).min(1).max(10),
 });
-/** `url`: a file the computer keeps (`/files/…`), never a link elsewhere: a card's picture is read from the computer */
+/** `url`: a file the computer keeps (`/files/…`), or an https link drawn once the person allowed its origin (`network`) */
 export const DashboardImageSchema = z.object({
-  url: z.string().regex(/^\/files\/[\w-]+$/),
+  url: MediaUrl,
   alt: z.string().max(200).optional(),
   fit: z.enum(['cover', 'contain']).optional(),
 });
+/** code, highlighted in its language (any Shiki knows; plain text otherwise), with line numbers */
+export const DashboardCodeSchema = z.object({
+  code: z.string().max(20_000),
+  language: z.string().max(30).optional(),
+  /** shown in the header instead of the language */
+  filename: z.string().max(80).optional(),
+  /** long lines break instead of scrolling sideways */
+  wrap: z.boolean().optional(),
+});
+/** a Mermaid diagram, drawn on the computer */
+export const DashboardMermaidSchema = z.object({ source: z.string().min(1).max(8000) });
+/** several numbers side by side */
+export const DashboardKpisSchema = z.object({
+  items: z.array(z.object({
+    label: z.string().max(40),
+    value: z.union([z.number(), z.string().max(40)]),
+    unit: z.string().max(16).optional(),
+    change: z.string().max(24).optional(),
+    trend: z.enum(['up', 'down', 'flat']).optional(),
+  })).min(1).max(12),
+});
+/** a value on a dial between min (0) and max (100) */
+export const DashboardGaugeSchema = z.object({
+  value: z.number(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  unit: z.string().max(16).optional(),
+  label: z.string().max(60).optional(),
+  tone: DashboardTone.optional(),
+});
+/** a value a day on a calendar of weeks, darker for more */
+export const DashboardHeatmapSchema = z.object({
+  days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), value: z.number() })).max(371),
+  unit: z.string().max(16).optional(),
+});
+/** what happened (or will) in order, newest where the bot puts it */
+export const DashboardTimelineSchema = z.object({
+  items: z.array(z.object({
+    time: z.string().max(40),
+    title: z.string().max(120),
+    detail: z.string().max(300).optional(),
+    tone: DashboardTone.optional(),
+  })).min(1).max(40),
+});
+/** a small board of columns of cards */
+export const DashboardKanbanSchema = z.object({
+  columns: z.array(z.object({
+    name: z.string().max(40),
+    tone: DashboardTone.optional(),
+    cards: z.array(z.object({ text: z.string().max(200), meta: z.string().max(40).optional(), tone: DashboardTone.optional() })).max(30),
+  })).min(1).max(6),
+});
+/** a video or a sound: like a picture, a file the computer keeps (`/files/…`) or an https link */
+export const DashboardMediaSchema = z.object({
+  url: MediaUrl,
+  type: z.enum(['video', 'audio']),
+  name: z.string().max(120).optional(),
+});
+/**
+ * An interactive card: the bot's own page (HTML with its styles and scripts: a calculator, a timer, a small game), run
+ * in a sandboxed frame with no access to the app and no network but the card's allowed origins.
+ */
+export const DashboardAppSchema = z.object({ html: z.string().min(1).max(DASHBOARD_APP_MAX) });
 
 export const DASHBOARD_DATA = {
   number: DashboardNumberSchema,
@@ -80,6 +158,15 @@ export const DASHBOARD_DATA = {
   list: DashboardListSchema,
   progress: DashboardProgressSchema,
   image: DashboardImageSchema,
+  code: DashboardCodeSchema,
+  mermaid: DashboardMermaidSchema,
+  kpis: DashboardKpisSchema,
+  gauge: DashboardGaugeSchema,
+  heatmap: DashboardHeatmapSchema,
+  timeline: DashboardTimelineSchema,
+  kanban: DashboardKanbanSchema,
+  media: DashboardMediaSchema,
+  app: DashboardAppSchema,
 } as const satisfies Record<DashboardCardKind, z.ZodType>;
 
 /** a new card's size by kind, in columns and rows */
@@ -91,7 +178,18 @@ export const DASHBOARD_SIZES: Record<DashboardCardKind, { w: number; h: number }
   list: { w: 4, h: 4 },
   progress: { w: 4, h: 3 },
   image: { w: 4, h: 4 },
+  code: { w: 6, h: 4 },
+  mermaid: { w: 6, h: 4 },
+  kpis: { w: 6, h: 2 },
+  gauge: { w: 3, h: 3 },
+  heatmap: { w: 6, h: 3 },
+  timeline: { w: 4, h: 4 },
+  kanban: { w: 8, h: 4 },
+  media: { w: 6, h: 4 },
+  app: { w: 4, h: 5 },
 };
+/** a sound needs no more than its player */
+export const DASHBOARD_AUDIO_SIZE = { w: 4, h: 2 } as const;
 /** the smallest a card may be made */
 export const DASHBOARD_MIN_SIZE = { w: 2, h: 2 } as const;
 
@@ -105,6 +203,9 @@ export const DashboardSourceSchema = z.object({
   pick: z.string().max(200).optional(),
 });
 export type DashboardSource = z.infer<typeof DashboardSourceSchema>;
+
+/** A card's origins as the person allowed them: any other list asks again (the order doesn't count). */
+export const dashboardNetworkKey = (origins: readonly string[]): string => [...new Set(origins)].sort().join('\n');
 
 /** A source's identity as the person allowed it: another kind or target asks again; the interval and pick don't. */
 export const dashboardSourceKey = (s: Pick<DashboardSource, 'kind' | 'target'>): string => `${s.kind}\n${s.target}`;
@@ -123,6 +224,10 @@ const CardBase = {
   refreshedAt: Timestamp.optional(),
   /** the last refresh's failure, until one works */
   error: z.string().max(300).optional(),
+  /** the origins the card reaches on the internet, and whether the person allowed them */
+  network: z.object({ origins: z.array(DashboardOrigin).min(1).max(DASHBOARD_ORIGINS_MAX), allowed: z.boolean() }).optional(),
+  /** where the window frames an interactive card, or a picture or a video from a link (the gateway's path, with its viewing key) */
+  page: z.string().max(300).optional(),
 };
 export const DashboardCardSchema = z.discriminatedUnion('kind', [
   z.object({ ...CardBase, kind: z.literal('number'), data: DashboardNumberSchema }),
@@ -132,6 +237,15 @@ export const DashboardCardSchema = z.discriminatedUnion('kind', [
   z.object({ ...CardBase, kind: z.literal('list'), data: DashboardListSchema }),
   z.object({ ...CardBase, kind: z.literal('progress'), data: DashboardProgressSchema }),
   z.object({ ...CardBase, kind: z.literal('image'), data: DashboardImageSchema }),
+  z.object({ ...CardBase, kind: z.literal('code'), data: DashboardCodeSchema }),
+  z.object({ ...CardBase, kind: z.literal('mermaid'), data: DashboardMermaidSchema }),
+  z.object({ ...CardBase, kind: z.literal('kpis'), data: DashboardKpisSchema }),
+  z.object({ ...CardBase, kind: z.literal('gauge'), data: DashboardGaugeSchema }),
+  z.object({ ...CardBase, kind: z.literal('heatmap'), data: DashboardHeatmapSchema }),
+  z.object({ ...CardBase, kind: z.literal('timeline'), data: DashboardTimelineSchema }),
+  z.object({ ...CardBase, kind: z.literal('kanban'), data: DashboardKanbanSchema }),
+  z.object({ ...CardBase, kind: z.literal('media'), data: DashboardMediaSchema }),
+  z.object({ ...CardBase, kind: z.literal('app'), data: DashboardAppSchema }),
 ]);
 export type DashboardCard = z.infer<typeof DashboardCardSchema>;
 
@@ -210,6 +324,8 @@ export const DashboardSetParamsSchema = z.object({
     everyMinutes: z.number().positive(),
     pick: z.string().max(200).optional(),
   }).nullable().optional(),
+  /** the https origins the card reaches (an interactive card's requests, a picture's or a video's link): null takes them away, left out keeps the card's */
+  network: z.array(z.string().max(200)).max(DASHBOARD_ORIGINS_MAX).nullable().optional(),
 });
 export type DashboardSetParams = z.infer<typeof DashboardSetParamsSchema>;
 
@@ -224,6 +340,10 @@ export const DashboardMethods = {
   'dashboard.allow': { params: z.object({ id: Id, target: z.string() }), result: DashboardSchema },
   /** the person's Don't allow: the card keeps its data and loses its source */
   'dashboard.deny': { params: z.object({ id: Id }), result: DashboardSchema },
+  /** the person's Allow for the origins the card shows: `origins` is the list they saw, which must still be the card's */
+  'dashboard.allowNetwork': { params: z.object({ id: Id, origins: z.array(z.string()).max(DASHBOARD_ORIGINS_MAX) }), result: DashboardSchema },
+  /** the person's Don't allow: the card stays, with no network */
+  'dashboard.denyNetwork': { params: z.object({ id: Id }), result: DashboardSchema },
   'agent.dashboard.list': { params: z.object({}).default({}), result: z.object({ text: z.string() }) },
   'agent.dashboard.set': { params: DashboardSetParamsSchema, result: z.object({ id: Id, text: z.string() }) },
   'agent.dashboard.remove': { params: z.object({ id: Id }), result: z.object({ text: z.string() }) },

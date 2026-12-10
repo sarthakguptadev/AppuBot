@@ -1,5 +1,5 @@
 /**
- * The sidebar folded to a strip of the bots' avatars beside the rail (⌘B / Ctrl+B, or its button). This window
+ * The sidebar folded to a strip of the bots' avatars beside the rail (⌘B / Ctrl+B; the strip's foot button opens it again). This window
  * remembers it across restarts.
  */
 import { create } from 'zustand';

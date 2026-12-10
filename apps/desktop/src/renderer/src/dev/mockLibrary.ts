@@ -32,7 +32,7 @@ const file = (id: string, name: string, mimeType: string, size: number, url = `/
 function seed(): LibraryItem[] {
   let n = 0;
   const out: LibraryItem[] = [];
-  const add = (at: number, from: 'you' | 'bot', botId: string, threadId: string, kind: LibraryKind, part: Pick<LibraryItem, 'file' | 'picture'>, pictureName?: keyof typeof PICTURES) => {
+  const add = (at: number, from: 'you' | 'bot', botId: string, threadId: string, kind: LibraryKind, part: Pick<LibraryItem, 'file' | 'picture' | 'link'>, pictureName?: keyof typeof PICTURES) => {
     const messageId = `msg_lib_${n++}`;
     const key = `${messageId}:0`;
     if (pictureName) KEPT[key] = pictureName;
@@ -51,6 +51,7 @@ function seed(): LibraryItem[] {
   add(DAY + 2 * HOUR + 4 * MIN, 'you', IDS.appu, IDS.appuGoa, 'image', kept, 'hills');
   add(DAY + 3 * HOUR, 'bot', IDS.appu, IDS.appuGoa, 'video', { file: file('f_lib_clip', 'Baga sunset.mp4', 'video/mp4', 8_400_000) });
   add(DAY + 5 * HOUR, 'bot', IDS.appu, IDS.appuGoa, 'file', { file: file('f_lib_itin', 'goa-itinerary.md', 'text/markdown', 3_108) });
+  add(DAY + 5 * HOUR + 30 * MIN, 'bot', IDS.appu, IDS.main, 'file', { link: { url: 'https://www.goa-tourism.com/files/goa-travel-guide-2026.pdf', name: 'Goa travel guide' } });
   add(DAY + 6 * HOUR, 'bot', IDS.appu, IDS.main, 'audio', { file: file('f_lib_reply', 'Morning digest.ogg', 'audio/ogg', 44_120) });
   // earlier
   add(3 * DAY, 'you', IDS.appu, IDS.appuScreens, 'image', kept, 'whiteboard');
@@ -72,7 +73,7 @@ export function createLibraryHandlers(empty: boolean): LibraryHandlers {
       const words = (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
       const hits = all.filter((i) => (!q.from || i.from === q.from) && (!q.botId || i.botId === q.botId) && (!q.kinds?.length || q.kinds.includes(i.kind))
         && (q.since === undefined || i.createdAt >= q.since) && (q.until === undefined || i.createdAt < q.until)
-        && words.every((w) => `${i.file?.name ?? ''} ${i.file?.caption ?? ''}`.toLowerCase().includes(w)));
+        && words.every((w) => `${i.file?.name ?? i.link?.name ?? ''} ${i.file?.caption ?? ''}`.toLowerCase().includes(w)));
       const start = q.cursor ? Number(q.cursor) : 0;
       const items = hits.slice(start, start + q.limit);
       return { items, ...(start + q.limit < hits.length ? { cursor: String(start + q.limit) } : {}), indexing: false };

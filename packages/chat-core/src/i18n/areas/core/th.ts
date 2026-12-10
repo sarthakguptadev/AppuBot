@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'กลม',
   'appearance.shape.squircle': 'สควอร์เคิล',
   'sidebar.newBot': 'บอทใหม่',
-  'sidebar.fold': 'ย่อแถบด้านข้าง',
   'sidebar.new': 'สร้างใหม่',
   'sidebar.newGroup': 'กลุ่มใหม่',
   'sidebar.newFolder': 'โฟลเดอร์ใหม่',

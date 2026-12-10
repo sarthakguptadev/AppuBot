@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'गोल',
   'appearance.shape.squircle': 'स्क्वर्कल',
   'sidebar.newBot': 'नया बॉट',
-  'sidebar.fold': 'साइडबार छोटा करें',
   'sidebar.new': 'नया',
   'sidebar.newGroup': 'नया ग्रुप',
   'sidebar.newFolder': 'नया फ़ोल्डर',

@@ -607,13 +607,13 @@ function NewMenu() {
   );
 }
 
-/** Folds the sidebar to its strip of avatars, or opens it again (⌘B / Ctrl+B). */
-function FoldButton({ folded }: { folded: boolean }) {
+/** Opens the sidebar again from its folded strip (⌘B / Ctrl+B does too). */
+function UnfoldButton() {
   const t = useT();
-  const label = folded ? t('sidebar.unfold') : t('sidebar.fold');
+  const label = t('sidebar.unfold');
   return (
-    <Tooltip label={`${label} ${shortcut('B')}`} side={folded ? 'right' : 'bottom'}>
-      <button type="button" aria-label={label} aria-expanded={!folded} aria-keyshortcuts="Meta+B Control+B" onClick={() => setSidebarFolded(!folded)} className={cn(STRIP_BUTTON, RAISED)}>
+    <Tooltip label={`${label} ${shortcut('B')}`} side="right">
+      <button type="button" aria-label={label} aria-expanded={false} aria-keyshortcuts="Meta+B Control+B" onClick={() => setSidebarFolded(false)} className={cn(STRIP_BUTTON, RAISED)}>
         <Icon icon={SidebarLeft} size={16} className="rtl:-scale-x-100" />
       </button>
     </Tooltip>
@@ -696,7 +696,7 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
           {groups.map((g) => <li key={`${g.key}/${g.group.id}`}><StripGroup g={g} selected={g.here && g.group.id === selected.groupId} where={wheres[g.key]} /></li>)}
         </ul>
       </nav>
-      <div className="flex shrink-0 justify-center pt-1.5 pb-4"><FoldButton folded /></div>
+      <div className="flex shrink-0 justify-center pt-1.5 pb-4"><UnfoldButton /></div>
     </aside>
   );
 }
@@ -873,14 +873,12 @@ export function Sidebar() {
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width }}>
       <>
-        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right four round buttons, 11px
-            apart: fold (the sidebar becomes a strip of avatars, ⌘B), the computers (ComputerFilter: which computer's
-            bots the list shows, All by default, and Add a computer in its menu), search (it opens the ⌘K palette: bots,
-            groups, chats, actions, settings; the roster has no field) and +, a menu that makes a bot or a group. Connect
-            apps is at the foot. The
-            room between drags the window. */}
+        {/* top strip: macOS's traffic lights reach in from the rail at its left; at its right three round buttons, 11px
+            apart: the computers (ComputerFilter: which computer's bots the list shows, All by default, and Add a
+            computer in its menu), search (it opens the ⌘K palette: bots, groups, chats, actions, settings; the roster
+            has no field) and +, a menu that makes a bot or a group. ⌘B folds the sidebar to a strip of avatars.
+            Connect apps is at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
-          <FoldButton folded={false} />
           <ComputerFilter />
           <Tooltip label={`${t('common.search')} ${shortcut('K')}`}>
             <button

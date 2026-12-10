@@ -11,7 +11,7 @@ import { LibraryQuerySchema, type Bot, type FileAttachment, type LibraryItem, ty
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { sharedParts } from './messageSearch';
+import { linkedFiles, sharedParts } from './messageSearch';
 
 let core: Core;
 let root: string;
@@ -76,7 +76,8 @@ beforeAll(async () => {
     message(benChat, 800, 'agent', [{ type: 'file', file: song }]),
     // a message another bot wrote into Ben's chat is a bot's
     message(benChat, 801, 'user', [{ type: 'file', file: notes }], { via: 'bot', from: { botId: ada.id, name: 'Ada' } }),
-    message(benChat, 802, 'user', [{ type: 'voice', file: notes, durationMs: 1000, kind: 'recording' }]),
+    // a reply read aloud is not a shared file
+    message(benChat, 802, 'agent', [{ type: 'voice', file: notes, durationMs: 1000, kind: 'reply' }]),
   ]);
   core.ctx.store.threads.flushThread(benChat);
   await core.services.search.indexAll();
@@ -169,8 +170,48 @@ describe('the Library', () => {
   });
 });
 
+describe('a chat whose files are links and a voice message', () => {
+  // the dev profile from the bug: a bot's answers linking PDFs on the web, search results with pictures inside its
+  // tools, and the person's voice message; no attachment at all. The Library showed "Nothing shared yet".
+  it('lists the files the replies link to and the voice message, and not what the tools read', async () => {
+    const t = core.services.threads.create({ botId: ada.id, title: 'Cars' });
+    const voice = core.services.files.upload(new Uint8Array([1, 2, 3]), 'voice-2026-12-07.webm', 'audio/webm');
+    core.ctx.store.threads.setMessages(t.id, [
+      message(t.id, 10000, 'user', [{ type: 'voice', file: voice, durationMs: 1696, kind: 'recording', transcript: 'Compare the A6 and the X1' }]),
+      message(t.id, 10001, 'agent', [
+        { type: 'tool_call', toolCallId: 'tc1', title: 'websearch', kind: 'search', status: 'completed', locations: [], content: [{ type: 'text', text: 'https://img.example.com/a6-front.jpg https://img.example.com/x1.png' }] },
+        { type: 'text', text: 'From the [Audi specs](https://uploads.audi-mediacenter.com/files/eTD-Audi-A6-Avant-e-tron_241029.pdf) and the crash test https://assets.adac.de/image/upload/PDF/ct0936.pdf, plus [the review](https://www.autocar.co.uk/car-review/audi/a6).' },
+      ]),
+    ]);
+    core.ctx.store.threads.flushThread(t.id);
+    // asked before the background pass: it starts it, and the next ask has them
+    const before = library({ botId: ada.id, since: T0 + 9_999_000 });
+    await core.services.search.indexAll();
+    const r = library({ botId: ada.id, since: T0 + 9_999_000 });
+    expect(r.indexing).toBe(false);
+    expect(before.items.length).toBeLessThanOrEqual(r.items.length);
+    expect(r.items.map((i) => [i.from, i.kind, i.file?.name ?? i.link?.name])).toEqual([
+      ['bot', 'file', 'ct0936.pdf'],
+      ['bot', 'file', 'Audi specs'],
+      ['you', 'audio', 'voice-2026-12-07.webm'],
+    ]);
+    expect(r.items[0]!.link?.url).toBe('https://assets.adac.de/image/upload/PDF/ct0936.pdf');
+    expect(new Set(r.items.map((i) => i.key)).size).toBe(3);
+    expect(library({ query: 'adac', botId: ada.id }).items.map((i) => i.link?.name)).toEqual(['ct0936.pdf', 'Audi specs']);
+  });
+
+  it('reads links to files in any form, each once, and leaves pages and other addresses out', () => {
+    expect(linkedFiles('See ![chart](https://x.io/c/chart.PNG), [the deck](https://x.io/d/Q3%20deck.pptx?dl=1) and https://x.io/a.pdf. Again: https://x.io/a.pdf; also https://x.io/page.html, ftp://x.io/b.pdf and https://x.io/report')).toEqual([
+      { url: 'https://x.io/c/chart.PNG', name: 'chart', kind: 'image' },
+      { url: 'https://x.io/d/Q3%20deck.pptx?dl=1', name: 'the deck', kind: 'file' },
+      { url: 'https://x.io/a.pdf', name: 'a.pdf', kind: 'file' },
+    ]);
+    expect(linkedFiles('[https://x.io/v/clip.mp4](https://x.io/v/clip.mp4)')).toEqual([{ url: 'https://x.io/v/clip.mp4', name: 'clip.mp4', kind: 'video' }]);
+  });
+});
+
 describe('what counts as shared', () => {
-  it('takes attachments and pictures, never a recording, a read-aloud reply or a page', () => {
+  it('takes attachments and pictures, never a read-aloud reply or a page', () => {
     const f = (name: string, mimeType: string): FileAttachment => ({ id: `file_${name}`, name, mimeType, size: 1, url: `/files/file_${name}` });
     const m = message('t', 1, 'agent', [
       { type: 'text', text: 'Here you go' },

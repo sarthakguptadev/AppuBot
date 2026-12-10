@@ -4,8 +4,8 @@
 // data with Allow and Don't allow; only this computer's own window can allow it.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { Dashboard, DashboardCard, GridBox } from '@appubot/protocol';
-import { Globe, LayoutDashboard, MoreHorizontal, RefreshCw, Terminal, Trash2 } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, Menu, Tooltip, cn } from '../../components/ui';
+import { Globe, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
+import { Badge, Button, EmptyState, Icon, Menu, Tooltip, cn } from '../../components/ui';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
@@ -13,6 +13,7 @@ import { remember, useRemembered } from '../../lib/remembered';
 import { IS_WEB } from '../../lib/platform';
 import { useLocale, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
+import { reloadCard } from './cardFrame';
 import { useSize } from './charts';
 import { GAP_PX, ROW_PX, STACK_BELOW_PX, boardHeight, boxRect, columnWidth, movedBox, previewLayout, resizedBox, sameLayout } from './dashboardLayout';
 import './dashboard.css';
@@ -115,6 +116,16 @@ function CardFrame({ card, style, stacked, lifted, onMove, onResize }: {
     <section aria-label={card.title} className={cn('dash-card squircle group/card flex min-w-0 flex-col', stacked ? 'relative' : 'absolute', lifted && 'dash-lifted')} style={style}>
       <header onPointerDown={onMove} className={cn('flex h-10 shrink-0 items-center gap-1.5 ps-3.5 pe-1.5', !stacked && 'cursor-grab active:cursor-grabbing')}>
         <h2 dir="auto" className="min-w-0 flex-1 truncate text-note font-medium text-muted">{card.title}</h2>
+        {card.kind === 'app' ? (
+          <>
+            <Badge className="shrink-0">{t('dashboard.interactive')}</Badge>
+            <Tooltip label={t('dashboard.reload')}>
+              <Button variant="ghost" size="icon-xs" aria-label={t('dashboard.reload')} onClick={() => reloadCard(card.id)} className="text-muted">
+                <Icon icon={RotateCw} size={14} />
+              </Button>
+            </Tooltip>
+          </>
+        ) : null}
         {card.error && card.source?.allowed ? (
           <Tooltip label={card.error}>
             <span role="img" aria-label={card.error} className="size-1.5 shrink-0 rounded-full bg-attention" />
@@ -136,8 +147,31 @@ function CardFrame({ card, style, stacked, lifted, onMove, onResize }: {
         <CardBody card={card} />
       </div>
       {asking ? <SourceAsk card={card} /> : null}
+      {card.network && !card.network.allowed ? <NetworkAsk card={card} /> : null}
       {!stacked ? <span aria-hidden onPointerDown={onResize} className="dash-grip" /> : null}
     </section>
+  );
+}
+
+/**
+ * The sites a card asks to reach, over its foot: the card works meanwhile, with no network. Only the computer's own
+ * window allows them (handlers.ts), the list exactly as shown here.
+ */
+function NetworkAsk({ card }: { card: DashboardCard }) {
+  const t = useT();
+  const origins = card.network!.origins;
+  const canAllow = activeComputer() === 'local' && !IS_WEB;
+  return (
+    <div className="dash-ask squircle absolute inset-x-2 bottom-2 flex max-h-[calc(100%-3rem)] flex-col gap-2 p-2.5">
+      <div className="flex min-h-0 items-start gap-2">
+        <Icon icon={Globe} size={14} className="mt-[2px] shrink-0 text-muted" />
+        <code dir="ltr" className="dash-scroll min-h-0 flex-1 overflow-y-auto font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{origins.map((o) => o.replace(/^https:\/\//, '')).join('\n')}</code>
+      </div>
+      <div className="flex shrink-0 items-center justify-end gap-1.5">
+        <Button size="xs" variant="ghost" onClick={() => keep(rpc('dashboard.denyNetwork', { id: card.id }))}>{t('dashboard.dontAllow')}</Button>
+        {canAllow ? <Button size="xs" variant="primary" onClick={() => keep(rpc('dashboard.allowNetwork', { id: card.id, origins }))}>{t('dashboard.allow')}</Button> : null}
+      </div>
+    </div>
   );
 }
 
