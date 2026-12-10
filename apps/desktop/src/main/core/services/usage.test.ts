@@ -517,6 +517,25 @@ describe('UsageService with every agent', () => {
   });
 });
 
+describe('the chart by agent', () => {
+  const rec = (o: Partial<UsageRecord>): UsageRecord => ({ ts: NOW - 1000, model: 'claude-sonnet-4-6', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, bot: true, ...o });
+
+  it('gives each agent that was used its tokens and cost per bucket, adding up to the series', () => {
+    const s = summarize([
+      { id: 'claude-code', name: 'Claude Code', records: [rec({ input: 1_000_000 }), rec({ input: 500_000, ts: NOW - 2 * 86_400_000 })] },
+      { id: 'codex', name: 'Codex', records: [rec({ output: 200_000, model: 'gpt-5.5' })] },
+      { id: 'grok', name: 'Grok', records: [] },
+    ], '7d', NOW);
+    expect(UsageSummarySchema.parse(s)).toBeTruthy();
+    expect(s.agentSeries?.map((a) => a.id)).toEqual(['claude-code', 'codex']);
+    for (const [i, b] of s.series.entries()) {
+      expect(s.agentSeries!.reduce((n, a) => n + a.tokens[i]!, 0)).toBe(b.tokens);
+      expect(s.agentSeries!.reduce((n, a) => n + a.costUsd[i]!, 0)).toBeCloseTo(b.costUsd);
+    }
+    expect(s.agentSeries![0]!.tokens.reduce((n, v) => n + v, 0)).toBe(1_500_000);
+  });
+});
+
 describe('use by chat', () => {
   const withSession = (line: string, sessionId: string): string => JSON.stringify({ ...JSON.parse(line), sessionId });
   const rec = (o: Partial<UsageRecord>): UsageRecord => ({ ts: NOW - 1000, model: 'claude-sonnet-4-6', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, bot: true, ...o });

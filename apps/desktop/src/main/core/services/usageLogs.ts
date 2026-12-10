@@ -638,9 +638,11 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
   const perChat = new Map<string, { threadId: string; tokens: number; costUsd: number; last: number }>();
   const models = new Map<string, UsageModelRow>();
   const agentRows: UsageAgentRow[] = [];
+  const agentSeries: { id: string; tokens: number[]; costUsd: number[] }[] = [];
   const seen = new Set<string>();
   for (const a of agents) {
     const row: UsageAgentRow = { id: a.id, name: a.name, ...zero() };
+    const own = { id: a.id, tokens: starts.map(() => 0), costUsd: starts.map(() => 0) };
     for (const r of a.records) {
       if (r.ts < from || r.ts > now) continue;
       if (r.key) {
@@ -667,6 +669,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       while (i > 0 && starts[i]! > r.ts) i--;
       const b = series[i]!;
       b.tokens += tokens; b.costUsd += cost;
+      own.tokens[i]! += tokens; own.costUsd[i]! += cost;
       if (r.bot && r.dir) {
         let row = perBot.get(r.dir);
         if (!row) perBot.set(r.dir, (row = { dir: r.dir, tokens: 0, costUsd: 0, series: starts.map(() => 0) }));
@@ -679,7 +682,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
         c.tokens += tokens; c.costUsd += cost; c.last = Math.max(c.last, r.ts);
       }
     }
-    if (row.requests) agentRows.push(row);
+    if (row.requests) { agentRows.push(row); agentSeries.push(own); }
   }
   return {
     range, scope, from, to: now, totals, byBots,
@@ -687,6 +690,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
     series,
     models: [...models.values()].sort(byCost),
     agents: agentRows.sort(byCost),
+    agentSeries,
     bots: [...perBot.values()].sort((x, y) => y.tokens - x.tokens),
     ...(chats ? { chats: [...perChat.values()].sort((x, y) => (y.costUsd - x.costUsd) || (y.tokens - x.tokens)).slice(0, USAGE_CHATS) } : {}),
     sources: agents.map((a) => ({ id: a.id, name: a.name })),

@@ -446,6 +446,7 @@ export default {
   "prefs.usage.col.agent": "에이전트",
   "prefs.usage.col.bot": "봇",
   "prefs.usage.col.chat": "채팅",
+  "prefs.usage.otherAgents": "기타",
   "prefs.usage.noPrice.title": "이 모델은 가격을 알 수 없어 토큰만 집계합니다",
   "prefs.usage.noPrice": "가격 없음",
   "prefs.usage.bots_other": "봇 {count}개",

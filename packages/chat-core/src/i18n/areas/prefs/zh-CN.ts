@@ -446,6 +446,7 @@ export default {
   "prefs.usage.col.agent": "智能体",
   "prefs.usage.col.bot": "机器人",
   "prefs.usage.col.chat": "对话",
+  "prefs.usage.otherAgents": "其他",
   "prefs.usage.noPrice.title": "此模型没有已知价格，所以只计令牌",
   "prefs.usage.noPrice": "无价格",
   "prefs.usage.bots_other": "{count} 个机器人",

@@ -481,6 +481,7 @@ export default {
   "prefs.usage.col.agent": "الوكيل",
   "prefs.usage.col.bot": "البوت",
   "prefs.usage.col.chat": "المحادثة",
+  "prefs.usage.otherAgents": "أخرى",
   "prefs.usage.noPrice.title": "لا يُعرف سعر لهذا النموذج، لذا تُحتسب رموزه فقط",
   "prefs.usage.noPrice": "بلا سعر",
   "prefs.usage.bots_zero": "لا روبوتات",

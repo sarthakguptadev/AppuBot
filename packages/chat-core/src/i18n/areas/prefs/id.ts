@@ -446,6 +446,7 @@ export default {
   "prefs.usage.col.agent": "Agen",
   "prefs.usage.col.bot": "Bot",
   "prefs.usage.col.chat": "Obrolan",
+  "prefs.usage.otherAgents": "Lainnya",
   "prefs.usage.noPrice.title": "Harga model ini tidak diketahui, jadi hanya tokennya yang dihitung",
   "prefs.usage.noPrice": "Tanpa harga",
   "prefs.usage.bots_other": "{count} bot",

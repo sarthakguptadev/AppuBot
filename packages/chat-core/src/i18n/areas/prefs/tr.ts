@@ -453,6 +453,7 @@ export default {
   "prefs.usage.col.agent": "Ajan",
   "prefs.usage.col.bot": "Bot",
   "prefs.usage.col.chat": "Sohbet",
+  "prefs.usage.otherAgents": "Diğerleri",
   "prefs.usage.noPrice.title": "Bu modelin fiyatı bilinmiyor, bu yüzden yalnızca belirteçleri sayılır",
   "prefs.usage.noPrice": "Fiyat yok",
   "prefs.usage.bots_one": "{count} bot",
