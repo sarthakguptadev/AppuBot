@@ -19,7 +19,8 @@
  * idle accounts aren't polled at night), `AFTER_RESET_MS` after a window's reset passes, and the Refresh button
  * (`force`). A failure keeps the last good numbers (marked `error`) and backs off `BACKOFF_MS`. Kept in
  * `<dataDir>/provider-limits.json` (0600; percentages, resets and plan names only), so the picker shows numbers at
- * launch before anything is read.
+ * launch before anything is read. A person's own server (`relayReached`) reads nothing by itself until first use: the
+ * polling starts when an app asks for limits or a bot's turn reports or ends, never at start.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, open, stat } from 'node:fs/promises';
@@ -28,6 +29,7 @@ import { PROFILE_HOME_ENV, providerBase, type Provider, type ProviderLimits } fr
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
 import { applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import { relayReached } from '../mode';
 import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
 import { t } from '../i18n';
@@ -83,6 +85,8 @@ export class LimitsService {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private readonly fetch: LimitsFetch;
   private loaded = false;
+  /** a person's own server: the polling waits for first use */
+  private onFirstUse = false;
 
   constructor(private ctx: CoreCtx) {
     this.fetch = { ...defaultLimitsFetch, ...(ctx.deps.limitsFetch ?? {}) };
@@ -109,11 +113,12 @@ export class LimitsService {
 
   start(): void {
     if (this.ticker) return;
-    this.ticker = setInterval(() => this.tick(), TICK_MS);
-    this.ticker.unref?.();
+    if (relayReached(this.ctx.deps)) { this.onFirstUse = true; return; }
+    this.poll();
   }
 
   stop(): void {
+    this.onFirstUse = false;
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
     for (const t of this.afterTurn.values()) clearTimeout(t);
@@ -138,6 +143,7 @@ export class LimitsService {
    * windows without the plan's name.
    */
   async request(scope: LoginScope, ids?: string[], refresh?: 'stale' | 'force', limited = false): Promise<{ limits: ProviderLimits[] }> {
+    this.used();
     this.load();
     if (refresh) {
       const wanted = this.candidates(scope).filter((p) => !ids || ids.includes(p.id));
@@ -151,6 +157,7 @@ export class LimitsService {
 
   /** Claude Code's word on its limits, from a running session (the runtime's `rateLimit` op) */
   noteRateLimit(providerId: string, scope: LoginScope, info: ClaudeRateLimitInfo, modelId?: string): void {
+    this.used();
     this.load();
     if (providerBase(providerId) !== 'claude-code' || isAppubotAi(providerId)) return;
     const key = keyOf(scope, providerId);
@@ -163,6 +170,7 @@ export class LimitsService {
 
   /** a turn on this agent ended: Codex wrote the bucket it used; every agent is read again a little later */
   noteTurnEnd(providerId: string, scope: LoginScope): void {
+    this.used();
     this.load();
     this.lastTurnAt = Date.now();
     const provider = this.candidates(scope).find((p) => p.id === providerId);
@@ -180,6 +188,19 @@ export class LimitsService {
   }
 
   /* ---------------------------------------------------------------- internals */
+
+  /** a server's first use (an app's request, a bot's turn): the polling starts now */
+  private used(): void {
+    if (!this.onFirstUse) return;
+    this.onFirstUse = false;
+    this.poll();
+  }
+
+  private poll(): void {
+    if (this.ticker) return;
+    this.ticker = setInterval(() => this.tick(), TICK_MS);
+    this.ticker.unref?.();
+  }
 
   /** the agents whose limits are worth reading: installed and on, of a kind that has plan limits, or AppuBot AI */
   private candidates(scope: LoginScope): Provider[] {

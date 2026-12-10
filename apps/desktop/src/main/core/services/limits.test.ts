@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -7,7 +7,9 @@ import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { lastRateLimitsLine, newestRollout } from './limits';
+import type { CloudDeps, CoreCtx } from '../context';
+import { HOSTED, serverCloud } from '../testing/serverCore';
+import { LimitsService, lastRateLimitsLine, newestRollout } from './limits';
 import type { LimitsFetch } from './limits/probes';
 import { codexRateLimitsOf } from './usageLogs';
 
@@ -202,5 +204,41 @@ describe('LimitsService', () => {
     const codex = s().limits.list().find((l) => l.providerId === 'codex')!;
     expect(codex.windows.find((w) => w.id === 'codex:primary')!.usedPercent).toBe(55);
     expect(codex.windows.find((w) => w.id === 'codex:secondary')!.usedPercent).toBe(40);
+  });
+});
+
+describe('LimitsService on a person’s own server', () => {
+  const service = (cloud?: CloudDeps) => {
+    const dir = mkdtempSync(join(tmpdir(), 'appubot-limits-use-'));
+    const ctx = { deps: { cloud }, paths: { dataDir: dir }, log: silentLogger, bus: { emit: () => undefined }, s: { providers: { list: () => [] } } } as unknown as CoreCtx;
+    return { limits: new LimitsService(ctx), dir };
+  };
+  const polling = (run: (l: LimitsService) => void, cloud?: CloudDeps): number => {
+    vi.useFakeTimers();
+    const { limits, dir } = service(cloud);
+    try {
+      limits.start();
+      run(limits);
+      return vi.getTimerCount();
+    } finally {
+      limits.stop();
+      vi.useRealTimers();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('a Mac and an AppuBot Cloud computer poll from start, as before', () => {
+    expect(polling(() => undefined)).toBe(1);
+    expect(polling(() => undefined, { ...HOSTED })).toBe(1);
+    expect(polling(() => undefined, { ...HOSTED, host: 'a37' })).toBe(1);
+  });
+
+  it('a server reads no limits by itself until first use: an app asking, or a bot’s turn', () => {
+    expect(polling(() => undefined, serverCloud())).toBe(0);
+    expect(polling((l) => { void l.request(''); }, serverCloud())).toBe(1);
+    expect(polling((l) => { l.noteTurnEnd('opencode', ''); }, serverCloud())).toBe(1);
+    expect(polling((l) => { l.noteRateLimit('claude-code', '', { status: 'allowed' }); }, serverCloud())).toBe(1);
+    // the snapshot's list is no use: nothing starts
+    expect(polling((l) => { l.list(); }, serverCloud())).toBe(0);
   });
 });
