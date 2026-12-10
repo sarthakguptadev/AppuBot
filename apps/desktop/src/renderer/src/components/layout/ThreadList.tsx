@@ -73,9 +73,9 @@ export function StatusMark({ mark, fresh }: { mark: ThreadMark; fresh?: boolean 
   const cell = (label: string, child: ReactNode) => <span role="img" aria-label={label} data-mark={mark} className="grid size-[11px] shrink-0 place-items-center">{child}</span>;
   switch (mark) {
     case 'working': return cell(tr('shared.roster.working'), <Spinner size={11} className="text-fg-2" />);
-    case 'waiting': return cell(tr('sidebar.needsYou'), <span className="task-halo relative size-[7px] rounded-full bg-attention" />);
+    case 'waiting': return cell(tr('sidebar.needsYou'), <span className="ab-dot task-halo relative size-[7px] rounded-full bg-attention" />);
     case 'blocked': return cell(tr('sidebar.task.blocked'), <span className={cn('task-halo relative size-[7px] rounded-full', QUIET)} />);
-    case 'unread': return cell(tr('sidebar.unread'), <span className="size-[7px] rounded-full bg-unread" />);
+    case 'unread': return cell(tr('sidebar.unread'), <span className="ab-dot size-[7px] rounded-full bg-unread" />);
     case 'queued': return cell(tr('sidebar.task.queued'), <span className="task-breathe size-[8px] rounded-full shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_50%,transparent)]" />);
     case 'stopped': return cell(tr('sidebar.task.stopped'), <span className={cn('size-[7px] rounded-[2px]', QUIET)} />);
     case 'failed': return cell(tr('sidebar.task.failed'), <span className={cn('size-[7px] rounded-full bg-danger', fresh && 'task-nudge')} />);

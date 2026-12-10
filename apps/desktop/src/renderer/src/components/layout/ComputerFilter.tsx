@@ -15,7 +15,7 @@ import { computerMenuRows } from './computerMenu';
 import { RAISED, RAISED_ON, STRIP_BUTTON } from './Sidebar';
 
 /** a mark on the button's bottom-right edge, ringed in the window's colour like an avatar's presence dot: a computer needs the person */
-const DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const DOT = 'ab-dot pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full bg-attention ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 const SIGNAL_TONE: Record<ServerSignal, 'online' | 'warn' | 'idle'> = { online: 'online', slow: 'warn', offline: 'idle' };
 

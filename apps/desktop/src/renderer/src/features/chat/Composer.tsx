@@ -350,7 +350,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const canSend = hasDraft;
   // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
   // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
-  const ROUND = cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90');
+  const ROUND = cn(SEND, 'size-7 ab-round-in transition-[filter] duration-100 hover:brightness-90');
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead

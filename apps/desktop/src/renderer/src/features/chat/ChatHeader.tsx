@@ -66,7 +66,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   // a bot with a main thread: its threads carry their own marks in the lists, so none dots its header
   const othersUnread = useStore((s) => !bot.mainThreadId && s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !!s.unread[t.id]));
   /** a reply waits in one of the bot's other threads */
-  const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
+  const unreadDot = othersUnread ? <span role="img" aria-label={t('chat.header.unreadElsewhere')} className="ab-dot size-1.5 shrink-0 rounded-full bg-unread" /> : null;
 
   return (
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
