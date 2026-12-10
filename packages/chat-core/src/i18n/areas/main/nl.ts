@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'Je eigen providers: geen abonnementslimieten',
   'main.limits.openCodeExpired': 'OpenCode Go-aanmelding verlopen',
   'main.limits.answered': '{name} antwoordde {status}',
+  'main.limits.alert.used': '{agent} heeft {percent}% van zijn {window}-limiet gebruikt',
+  'main.limits.alert.back': 'De {window}-limiet van {agent} is terug',
   'main.limits.notSignedIn': 'Hier niet aangemeld bij {name}',
   'main.limits.cursorRefused': 'Cursor weigerde zijn aanmelding: meld je opnieuw aan',
   'main.limits.noKimiPlan': 'Geen Kimi Code-abonnement voor deze aanmelding',

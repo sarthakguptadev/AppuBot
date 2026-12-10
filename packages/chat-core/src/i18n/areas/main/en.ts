@@ -443,6 +443,8 @@ export const en = {
   'main.limits.ownProviders': 'Your own providers: no plan limits',
   'main.limits.openCodeExpired': 'OpenCode Go sign-in expired',
   'main.limits.answered': '{name} answered {status}',
+  'main.limits.alert.used': '{agent} has used {percent}% of its {window} limit',
+  'main.limits.alert.back': '{agent}’s {window} limit is back',
   'main.limits.notSignedIn': 'Not signed in to {name} here',
   'main.limits.cursorRefused': 'Cursor refused its sign-in: log in to it again',
   'main.limits.noKimiPlan': 'No Kimi Code plan for this sign-in',

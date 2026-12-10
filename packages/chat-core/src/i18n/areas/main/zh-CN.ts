@@ -439,6 +439,8 @@ export default {
   'main.limits.ownProviders': '你自己的提供方：无套餐限额',
   'main.limits.openCodeExpired': 'OpenCode Go 登录已过期',
   'main.limits.answered': '{name} 返回 {status}',
+  'main.limits.alert.used': '{agent} 已用掉 {window} 限额的 {percent}%',
+  'main.limits.alert.back': '{agent} 的 {window} 限额已恢复',
   'main.limits.notSignedIn': '此处未登录 {name}',
   'main.limits.cursorRefused': 'Cursor 拒绝了登录：请重新登录',
   'main.limits.noKimiPlan': '此登录方式没有 Kimi Code 套餐',

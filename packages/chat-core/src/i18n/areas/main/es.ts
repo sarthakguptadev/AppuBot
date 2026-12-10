@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'Tus propios proveedores: sin límites de plan',
   'main.limits.openCodeExpired': 'El inicio de sesión de OpenCode Go caducó',
   'main.limits.answered': '{name} respondió {status}',
+  'main.limits.alert.used': '{agent} ha usado el {percent}% de su límite de {window}',
+  'main.limits.alert.back': 'El límite de {window} de {agent} ha vuelto',
   'main.limits.notSignedIn': 'No has iniciado sesión en {name} aquí',
   'main.limits.cursorRefused': 'Cursor rechazó su inicio de sesión: vuelve a iniciar sesión',
   'main.limits.noKimiPlan': 'Sin plan de Kimi Code para este inicio de sesión',

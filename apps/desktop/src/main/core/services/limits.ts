@@ -28,7 +28,7 @@ import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PROFILE_HOME_ENV, providerBase, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
-import { applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
+import { agentDisplayName, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { relayReached } from '../mode';
 import { writeFileAtomic } from '../store';
@@ -69,7 +69,10 @@ interface Entry {
   fetchedAt?: number;
   failedAt?: number;
 }
-interface Stored { v: 1; entries: Record<string, ProviderLimits> }
+/** `alerted`: the limit alerts already sent (`limitAlerts`' keys), so a restart doesn't send them again */
+interface Stored { v: 1; entries: Record<string, ProviderLimits>; alerted?: string[] }
+/** how many sent alerts are remembered (the newest; a window's keys change when it resets) */
+const ALERTED_KEPT = 200;
 
 const keyOf = (scope: LoginScope, providerId: string): string => (scope ? `${scope}\u0000${providerId}` : providerId);
 const splitKey = (key: string): { scope: LoginScope; providerId: string } => {
@@ -79,6 +82,7 @@ const splitKey = (key: string): { scope: LoginScope; providerId: string } => {
 
 export class LimitsService {
   private entries = new Map<string, Entry>();
+  private alerted = new Set<string>();
   private inflight = new Map<string, Promise<void>>();
   private afterTurn = new Map<string, ReturnType<typeof setTimeout>>();
   private lastTurnAt = 0;
@@ -103,13 +107,15 @@ export class LimitsService {
       const raw = JSON.parse(readFileSync(this.file, 'utf8')) as Stored;
       if (raw?.v !== 1 || !raw.entries || typeof raw.entries !== 'object') return;
       for (const [key, limits] of Object.entries(raw.entries)) if (limits && typeof limits === 'object' && Array.isArray(limits.windows)) this.entries.set(key, { limits });
+      if (Array.isArray(raw.alerted)) for (const k of raw.alerted.slice(-ALERTED_KEPT)) if (typeof k === 'string') this.alerted.add(k);
     } catch (e) { this.ctx.log.warn('limits: could not read the saved plan limits', errMsg(e)); }
   }
 
   private save(): void {
     const entries: Record<string, ProviderLimits> = {};
     for (const [k, e] of this.entries) entries[k] = e.limits;
-    try { writeFileAtomic(this.file, JSON.stringify({ v: 1, entries } satisfies Stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the plan limits', errMsg(e)); }
+    const alerted = [...this.alerted].slice(-ALERTED_KEPT);
+    try { writeFileAtomic(this.file, JSON.stringify({ v: 1, entries, ...(alerted.length ? { alerted } : {}) } satisfies Stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the plan limits', errMsg(e)); }
   }
 
   start(): void {
@@ -232,12 +238,38 @@ export class LimitsService {
   }
 
   private put(key: string, entry: Entry): void {
-    const before = JSON.stringify(this.entries.get(key)?.limits);
+    const prev = this.entries.get(key)?.limits;
+    const before = JSON.stringify(prev);
     this.entries.set(key, entry);
     if (JSON.stringify(entry.limits) === before) return;
+    if (!splitKey(key).scope) this.alert(prev, entry.limits);
     this.save();
     const { scope } = splitKey(key);
     if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
+  }
+
+  /**
+   * Tell the person when an agent's window passes 80% or 95% used, and (when asked for) when a used-up one is back:
+   * once per window until it resets, remembered across restarts. One that is switched off is still remembered as
+   * sent, so switching it on later doesn't bring old ones.
+   */
+  private alert(prev: ProviderLimits | undefined, next: ProviderLimits): void {
+    const alerts = limitAlerts(prev, next, this.alerted);
+    if (!alerts.length) return;
+    let on = { limits: true, limitBack: false };
+    try { const n = this.ctx.s.settings.get().notifications; on = { limits: n.limits !== false, limitBack: !!n.limitBack }; } catch { /* settings not read yet: the defaults */ }
+    const providers = this.ctx.s.providers.list('');
+    const p = providers.find((x) => x.id === next.providerId);
+    const agent = p ? agentDisplayName(p, providers) : next.providerId;
+    for (const a of alerts) {
+      for (const k of a.keys) this.alerted.add(k);
+      if (a.kind === 'used' && on.limits) {
+        const body = runsOutText(a.window) || resetText(a.window.resetsAt);
+        this.ctx.s.notifications.notify({ title: t('main.limits.alert.used', { agent, percent: a.percent!, window: a.window.label }), ...(body ? { body } : {}), level: a.percent! >= 95 ? 'error' : 'warning' });
+      } else if (a.kind === 'back' && on.limitBack) {
+        this.ctx.s.notifications.notify({ title: t('main.limits.alert.back', { agent, window: a.window.label }), level: 'success' });
+      }
+    }
   }
 
   private async tick(): Promise<void> {

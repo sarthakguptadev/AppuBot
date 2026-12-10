@@ -454,6 +454,8 @@ export default {
   'main.limits.ownProviders': 'مزوّدوك أنت: بلا حدود خطة',
   'main.limits.openCodeExpired': 'انتهت صلاحية تسجيل الدخول إلى OpenCode Go',
   'main.limits.answered': 'ردّ {name} بـ {status}',
+  'main.limits.alert.used': '{agent} استخدم {percent}% من حد {window}',
+  'main.limits.alert.back': 'عاد حد {window} لـ {agent}',
   'main.limits.notSignedIn': 'لم يُسجَّل الدخول إلى {name} هنا',
   'main.limits.cursorRefused': 'رفض Cursor تسجيل الدخول: سجّل الدخول إليه مجددًا',
   'main.limits.noKimiPlan': 'لا توجد خطة Kimi Code لتسجيل الدخول هذا',

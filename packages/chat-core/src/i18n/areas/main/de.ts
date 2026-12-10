@@ -442,6 +442,8 @@ export default {
   'main.limits.ownProviders': 'Deine eigenen Anbieter: keine Tariflimits',
   'main.limits.openCodeExpired': 'OpenCode-Go-Anmeldung abgelaufen',
   'main.limits.answered': '{name} hat mit {status} geantwortet',
+  'main.limits.alert.used': '{agent} hat {percent} % seines {window}-Limits verbraucht',
+  'main.limits.alert.back': 'Das {window}-Limit von {agent} ist wieder da',
   'main.limits.notSignedIn': 'Hier nicht bei {name} angemeldet',
   'main.limits.cursorRefused': 'Cursor hat seine Anmeldung abgelehnt: Melde dich erneut an',
   'main.limits.noKimiPlan': 'Kein Kimi-Code-Tarif für diese Anmeldung',

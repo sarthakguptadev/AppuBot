@@ -448,6 +448,8 @@ export default {
   'main.limits.ownProviders': 'Twoi własni dostawcy: bez limitów planu',
   'main.limits.openCodeExpired': 'Logowanie do OpenCode Go wygasło',
   'main.limits.answered': '{name} odpowiedział {status}',
+  'main.limits.alert.used': '{agent} wykorzystał {percent}% limitu {window}',
+  'main.limits.alert.back': 'Limit {window} dla {agent} jest znowu dostępny',
   'main.limits.notSignedIn': 'Nie zalogowano tu do {name}',
   'main.limits.cursorRefused': 'Cursor odrzucił logowanie: zaloguj się ponownie',
   'main.limits.noKimiPlan': 'Brak planu Kimi Code dla tego logowania',
