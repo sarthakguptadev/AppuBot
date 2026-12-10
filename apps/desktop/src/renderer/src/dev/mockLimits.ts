@@ -4,7 +4,7 @@
  * up; OpenCode without a Go plan; a `?profile=` Claude profile on Pro with its 5-hour window used up; Grok on
  * SuperGrok, Cursor on Premium (one weekly window each) and Antigravity's two quota groups, where those agents are on.
  */
-import type { Provider, ProviderLimits } from '@appubot/protocol';
+import type { LimitSample, Provider, ProviderLimits } from '@appubot/protocol';
 import { HOUR, MIN, ago } from './mockIds';
 
 export const MOCK_LIMITS_STATES = ['low', 'out', 'apikey', 'none'] as const;
@@ -80,4 +80,43 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
     }
   }
   return out;
+}
+
+/**
+ * A month of readings for the limits' windows (`providers.limitsHistory`): each past window filled through the waking
+ * hours to a peak of its own, the current one up to its use now, a sample a quarter hour at most.
+ */
+export function mockLimitHistory(limits: readonly ProviderLimits[], since = Date.now() - 31 * DAY): LimitSample[] {
+  const now = Date.now();
+  const STEP = 15 * MIN;
+  const out: LimitSample[] = [];
+  const awake = (t: number) => { const h = new Date(t).getHours(); return h >= 9 && h < 23 ? 1 : 0.05; };
+  for (const l of limits) {
+    if (l.status !== 'ok' && l.status !== 'live') continue;
+    for (const w of l.windows) {
+      if (!w.minutes || !w.resetsAt || w.resetsAt <= now) continue;
+      const period = w.minutes * MIN;
+      const first = w.resetsAt - period;
+      const start = Math.floor(since / STEP) * STEP;
+      const steps: { t: number; k: number; cum: number }[] = [];
+      const totals = new Map<number, number>();
+      for (let t = start; t <= now; t += STEP) {
+        const k = Math.floor((t - first) / period);
+        const cum = (totals.get(k) ?? 0) + awake(t);
+        totals.set(k, cum);
+        steps.push({ t, k, cum });
+      }
+      const nowCum = totals.get(0) ?? 1;
+      let last: number | undefined;
+      for (const { t, k, cum } of steps) {
+        const seed = Math.abs(Math.sin((k + 3) * 12.9898 + w.id.length * 78.233)) % 1;
+        const peak = w.minutes <= 300 ? (seed < 0.35 ? 0 : 20 + seed * 80) : 30 + seed * 60;
+        const u = Math.round(k >= 0 ? (w.usedPercent * cum) / nowCum : (peak * cum) / (totals.get(k) ?? 1));
+        if (u === last) continue;
+        out.push({ providerId: l.providerId, windowId: w.id, ts: t, usedPercent: u });
+        last = u;
+      }
+    }
+  }
+  return out.sort((a, b) => a.ts - b.ts);
 }

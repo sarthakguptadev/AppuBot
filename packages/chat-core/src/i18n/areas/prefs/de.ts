@@ -31,6 +31,7 @@ export default {
   "prefs.title.usage.byAgent": "Nach Agent",
   "prefs.title.usage.byBot": "Nach Bot",
   "prefs.title.usage.byChat": "Nach Chat",
+  "prefs.title.usage.trends": "Verlauf",
   "prefs.title.account.signedIn": "Angemeldet",
   "prefs.title.account.computers": "Deine Computer",
   "prefs.title.account.fix": "Computer reparieren",

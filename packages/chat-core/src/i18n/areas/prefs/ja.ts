@@ -31,6 +31,7 @@ export default {
   "prefs.title.usage.byAgent": "エージェント別",
   "prefs.title.usage.byBot": "ボット別",
   "prefs.title.usage.byChat": "チャット別",
+  "prefs.title.usage.trends": "推移",
   "prefs.title.account.signedIn": "サインイン済み",
   "prefs.title.account.computers": "あなたのコンピュータ",
   "prefs.title.account.fix": "コンピュータを修復",

@@ -31,6 +31,7 @@ export default {
   "prefs.title.usage.byAgent": "按智能体",
   "prefs.title.usage.byBot": "按机器人",
   "prefs.title.usage.byChat": "按对话",
+  "prefs.title.usage.trends": "趋势",
   "prefs.title.account.signedIn": "已登录",
   "prefs.title.account.computers": "你的电脑",
   "prefs.title.account.fix": "修复你的电脑",

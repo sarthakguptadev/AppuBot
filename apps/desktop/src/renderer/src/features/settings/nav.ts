@@ -216,6 +216,7 @@ export let USAGE_BY_MODEL_TITLE = '';
 export let USAGE_BY_AGENT_TITLE = '';
 export let USAGE_BY_BOT_TITLE = '';
 export let USAGE_BY_CHAT_TITLE = '';
+export let USAGE_TRENDS_TITLE = '';
 /** Settings › Account's groups */
 export let ACCOUNT_YOU_TITLE = '';
 export let ACCOUNT_COMPUTERS_TITLE = '';
@@ -282,6 +283,7 @@ function readTitles(): void {
   USAGE_BY_AGENT_TITLE = t('prefs.title.usage.byAgent');
   USAGE_BY_BOT_TITLE = t('prefs.title.usage.byBot');
   USAGE_BY_CHAT_TITLE = t('prefs.title.usage.byChat');
+  USAGE_TRENDS_TITLE = t('prefs.title.usage.trends');
   ACCOUNT_YOU_TITLE = t('prefs.title.account.signedIn');
   ACCOUNT_COMPUTERS_TITLE = t('prefs.title.account.computers');
   FIX_COMPUTER_TITLE = t('prefs.title.account.fix');

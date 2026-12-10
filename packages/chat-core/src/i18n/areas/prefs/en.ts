@@ -33,6 +33,7 @@ export const en = {
   'prefs.title.usage.byAgent': 'By agent',
   'prefs.title.usage.byBot': 'By bot',
   'prefs.title.usage.byChat': 'By chat',
+  'prefs.title.usage.trends': 'Trends',
   'prefs.title.account.signedIn': 'Signed in',
   'prefs.title.account.computers': 'Your computers',
   'prefs.title.account.fix': 'Fix your computer',

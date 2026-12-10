@@ -5,7 +5,7 @@
  * card, Settings › Usage's rows). The numbers come from chat-core `limits.ts`.
  */
 import type { ReactNode } from 'react';
-import type { LimitWindow, ProviderLimits } from '@appubot/protocol';
+import type { LimitSample, LimitWindow, ProviderLimits } from '@appubot/protocol';
 import { PACE_MIN_ELAPSED, backInText, limitLeftText, modelLimitText, planLine, resetText, runsOutText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, windowPace, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
 import { RefreshCw } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
@@ -72,8 +72,10 @@ export function PlanLineRow({ limits, now, className }: { limits: ProviderLimits
 }
 
 /** One window as a row: label (and which models), a wide meter, what's left, when it resets. */
-export function LimitWindowRow({ w, limits, models, now, tight, compact, card }: {
+export function LimitWindowRow({ w, limits, models, now, tight, compact, card, samples }: {
   w: LimitWindow; limits: ProviderLimits; models?: readonly ModelRef[]; now: number;
+  /** this window's history (`providers.limitsHistory`), which evens its run-out time with the recent rate */
+  samples?: readonly LimitSample[];
   /** marked as the tightest of the card's windows */
   tight?: boolean;
   /** smaller type, the meter under the words (a narrow Settings card, the picker's hover card) */
@@ -90,7 +92,7 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
   const elapsed = out ? undefined : windowPace(w, now);
   // the tick says nothing at a window's very start
   const pace = elapsed !== undefined && elapsed >= PACE_MIN_ELAPSED ? elapsed : undefined;
-  const runsOut = runsOutText(w, now);
+  const runsOut = runsOutText(w, now, samples);
   if (compact) {
     return (
       <div className={cn('flex flex-col gap-1 py-1.5', !card && 'px-4 py-2.5')}>
