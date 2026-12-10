@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { homedir } from 'node:os';
 import type { Bot, Thread } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
-import { pageDocument } from '../pageDocument';
+import { pageDocument, pagePolicy } from '../pageDocument';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 
@@ -109,5 +109,50 @@ describe('show_page', () => {
     // another key, or none, opens nothing
     expect((await fetch(`${base}/pages/${file!.id}?v=nope`)).status).toBe(404);
     expect((await fetch(`${base}/pages/${file!.id}`)).status).toBe(404);
+  });
+});
+
+describe('an interactive Dashboard card', () => {
+  it('lets a page reach the network only at the origins it is given, and nothing else ever', () => {
+    const none = pagePolicy();
+    expect(none).toContain("connect-src 'none'");
+    expect(none).toContain('sandbox allow-scripts');
+    expect(none).not.toContain('allow-same-origin');
+    for (const d of ["frame-src 'none'", "worker-src 'none'", "form-action 'none'", "base-uri 'none'"]) expect(none).toContain(d);
+    const two = pagePolicy(['https://api.example.com', 'https://cdn.example.com:8443']);
+    expect(two).toContain('connect-src https://api.example.com https://cdn.example.com:8443;');
+    expect(two).toContain('img-src data: blob: https://api.example.com https://cdn.example.com:8443;');
+    expect(two).toContain('media-src data: blob: https://api.example.com https://cdn.example.com:8443;');
+    // an origin can't carry a directive of its own
+    expect(pagePolicy(["https://a.com; script-src *", '*', "'unsafe-eval'"])).toContain("connect-src 'none'");
+  });
+
+  it('is served under its own key, never the owner token, with the network the person allowed', async () => {
+    const d = core.services.dashboard;
+    d.agentSet({ threadId: thread.id, botId: bot.id }, { id: 'calc', title: 'Calc', kind: 'app', data: { html: '<b id=o>0</b><script>o.textContent=6*7</script>' }, network: ['https://api.example.com'] });
+    const path = d.get().cards.find((c) => c.id === 'calc')!.page!;
+    expect(path).toMatch(/^\/dashboard-pages\/calc\?v=/);
+    expect(path).not.toContain('token');
+
+    const before = await fetch(base + path + '&theme=dark');
+    expect(before.status).toBe(200);
+    expect(before.headers.get('content-security-policy')).toContain("connect-src 'none'");
+    const html = await before.text();
+    expect(html).toContain('o.textContent=6*7');
+
+    d.allowNetwork('calc', ['https://api.example.com']);
+    const after = await fetch(base + d.get().cards.find((c) => c.id === 'calc')!.page!);
+    expect(after.headers.get('content-security-policy')).toContain('connect-src https://api.example.com;');
+
+    // another card's key, a page's key, or none opens nothing
+    d.agentSet({ threadId: thread.id, botId: bot.id }, { id: 'other', title: 'Other', kind: 'app', data: { html: 'x' } });
+    const otherKey = new URL(base + d.get().cards.find((c) => c.id === 'other')!.page!).searchParams.get('v');
+    expect((await fetch(`${base}/dashboard-pages/calc?v=${otherKey}`)).status).toBe(404);
+    expect((await fetch(`${base}/dashboard-pages/calc?v=${core.services.files.pageViewKey('calc')}`)).status).toBe(404);
+    expect((await fetch(`${base}/dashboard-pages/calc`)).status).toBe(404);
+    // a card that's gone is gone
+    const key = new URL(base + path).searchParams.get('v');
+    d.remove('calc');
+    expect((await fetch(`${base}/dashboard-pages/calc?v=${key}`)).status).toBe(404);
   });
 });

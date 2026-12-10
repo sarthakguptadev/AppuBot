@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_SIZES, DashboardCardKind, DashboardCardSchema, boxesOverlap, clampBox, compactBoxes, dashboardSourceKey, freeSpot, settleBoxes } from './dashboard';
+import { DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_SIZES, DashboardCardKind, DashboardCardSchema, DashboardOrigin, boxesOverlap, clampBox, compactBoxes, dashboardNetworkKey, dashboardSourceKey, freeSpot, settleBoxes } from './dashboard';
 
 describe('the Dashboard grid', () => {
   it('finds the first free spot from the top, left to right', () => {
@@ -25,16 +25,29 @@ describe('the Dashboard grid', () => {
     expect(dashboardSourceKey({ kind: 'url', target: 'https://a' })).not.toBe(dashboardSourceKey({ kind: 'command', target: 'https://a' }));
   });
 
-  it('takes a picture only from the computer\'s own files', () => {
+  it('takes a picture from the computer\'s own files or an https link, nothing else', () => {
     const base = { id: 'i', title: 'x', x: 0, y: 0, w: 4, h: 4, updatedAt: 1, kind: 'image' as const };
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: '/files/file_abc' } }).success).toBe(true);
-    expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://tracker.example/pixel.gif' } }).success).toBe(false);
+    expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://images.example/cover.jpg' } }).success).toBe(true);
+    for (const url of ['http://tracker.example/pixel.gif', 'javascript:alert(1)', 'file:///etc/passwd', 'https://a.example/"onerror="x']) {
+      expect(DashboardCardSchema.safeParse({ ...base, data: { url } }).success, url).toBe(false);
+    }
   });
 
-  it('takes a video or a sound only from the computer\'s own files too', () => {
+  it('takes a video or a sound from the computer\'s own files or an https link too', () => {
     const base = { id: 'm', title: 'x', x: 0, y: 0, w: 4, h: 2, updatedAt: 1, kind: 'media' as const };
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: '/files/file_abc', type: 'audio' } }).success).toBe(true);
-    expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://cdn.example/a.mp4', type: 'video' } }).success).toBe(false);
+    expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://cdn.example/a.mp4', type: 'video' } }).success).toBe(true);
+    expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'http://cdn.example/a.mp4', type: 'video' } }).success).toBe(false);
+  });
+
+  it('names a card\'s internet by its https origins only, in any order', () => {
+    expect(DashboardOrigin.safeParse('https://api.coingecko.com').success).toBe(true);
+    expect(DashboardOrigin.safeParse('https://api.example.com:8443').success).toBe(true);
+    for (const o of ['http://api.example.com', 'https://api.example.com/v1', 'https://*.example.com', "https://a.com; script-src *", 'wss://a.com']) expect(DashboardOrigin.safeParse(o).success, o).toBe(false);
+    expect(dashboardNetworkKey(['https://b.com', 'https://a.com'])).toBe(dashboardNetworkKey(['https://a.com', 'https://b.com', 'https://a.com']));
+    expect(DASHBOARD_DATA.app.safeParse({ html: '<b>hi</b>' }).success).toBe(true);
+    expect(DASHBOARD_DATA.app.safeParse({ html: 'x'.repeat(200_001) }).success).toBe(false);
   });
 
   it('has a shape and a first size for every kind, the richer ones too', () => {

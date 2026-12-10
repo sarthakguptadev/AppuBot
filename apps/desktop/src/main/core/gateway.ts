@@ -53,7 +53,7 @@ import { isLoopback, isTailscaleIp, normalizeIp } from './services/tailscale';
 import { FRAME_TIERS, addRtt, newLink, nextTier, type LinkState } from './liveFrames';
 import { controlKey, liveModeFor, type Watcher } from './services/liveView';
 import { STREAM_TAG_HEADER } from './services/connect';
-import { PAGE_HEADERS, pageDocument } from './pageDocument';
+import { PAGE_HEADERS, pageDocument, pagePolicy } from './pageDocument';
 import { UploadError, readUploadForm, type UploadedForm } from './uploadForm';
 import { outsideRoutes } from './outsideRoutes';
 import { API_PATH } from '@appubot/protocol';
@@ -541,6 +541,21 @@ export class Gateway {
       if (!rec || rec.mimeType !== 'text/html' || !existsSync(rec.storedPath)) return c.text('Not found', 404);
       const theme = c.req.query('theme') === 'light' ? 'light' : 'dark';
       return new Response(pageDocument(readFileSync(rec.storedPath, 'utf8'), { id, theme, font: this.pageFont(c.req.query('font')), still: c.req.query('still') === '1' }), { headers: PAGE_HEADERS });
+    });
+
+    // a Dashboard card's page (an interactive card, a linked picture or video) for the window's sandboxed frame: its own
+    // viewing key, never the app's token; it reaches the network only at the origins the person allowed for that card
+    app.get('/dashboard-pages/:id', (c) => {
+      const id = c.req.param('id');
+      const want = Buffer.from(this.ctx.s.files.pageViewKey(`dashboard:${id}`));
+      const got = Buffer.from(c.req.query('v') ?? '');
+      if (got.length !== want.length || !timingSafeEqual(got, want)) return c.text('Not found', 404);
+      c.set('authed', true);
+      const page = this.ctx.s.dashboard.pageOf(id);
+      if (!page) return c.text('Not found', 404);
+      const theme = c.req.query('theme') === 'light' ? 'light' : 'dark';
+      const html = pageDocument(page.html, { id: `dashboard:${id}`, theme, font: this.pageFont(c.req.query('font')), beat: page.app });
+      return new Response(html, { headers: { ...PAGE_HEADERS, 'content-security-policy': pagePolicy(page.origins) } });
     });
 
     // a cloud computer's page as this Mac keeps it (services/cloudPages.ts), framed like a page of this Mac's own

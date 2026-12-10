@@ -7,6 +7,7 @@ import { documentPreviewHtml, sheetsPreviewHtml, slidesPreviewHtml } from '../..
 import { parseMarkdown } from '../../../main/core/documents/model';
 import type { Column, QueryResult } from '../../../main/core/documents/result';
 import { pageDocument } from '../../../main/core/pageDocument';
+import { dashboardPageHtml } from './mockDashboard';
 
 export const MOCK_DOCS = {
   dashboard: 'f_docs_dash',
@@ -84,6 +85,17 @@ const urls = new Map<string, string>();
 
 /** A mock page's frame URL (`files.pageView`'s path), or null for a page the mock has no drawing of. */
 export function mockPageUrl(path: string, dark: boolean): string | null {
+  const card = /^\/dashboard-pages\/([^?/]+)/.exec(path)?.[1];
+  if (card) {
+    const key = `${path}:${dark}`;
+    const made = urls.get(key);
+    if (made) return made;
+    const html = dashboardPageHtml(card);
+    if (html === null) return null;
+    const url = URL.createObjectURL(new Blob([pageDocument(html, { id: `dashboard:${card}`, theme: dark ? 'dark' : 'light', beat: true })], { type: 'text/html' }));
+    urls.set(key, url);
+    return url;
+  }
   const id = /^\/pages\/([^?/]+)/.exec(path)?.[1];
   const make = id ? PAGES[id] : undefined;
   if (!id || !make) return null;

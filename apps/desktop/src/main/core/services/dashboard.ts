@@ -6,7 +6,9 @@
  * own window, handlers.ts), and a source a bot changes no longer matches it, so it pauses until allowed again. A
  * command gets a bare environment (the login PATH and the few variables a shell needs), never AppuBot's own. Refreshes
  * are at least DASHBOARD_REFRESH_MIN_S apart, and one that fails waits twice as long each time, up to
- * DASHBOARD_BACKOFF_MAX_S.
+ * DASHBOARD_BACKOFF_MAX_S. A card's origins on the internet (an interactive card's, a linked picture's or video's) wait for
+ * the same kind of Allow (`allowedNetwork`: card id → the origins' key, `dashboard.allowNetwork`); until then the card's
+ * page (`/dashboard-pages/:id`, the gateway) has no network at all.
  */
 import { exec } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -17,7 +19,7 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_AUDIO_SIZE, DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
-  clampBox, dashboardSourceKey, freeSpot, newId, settleBoxes,
+  DASHBOARD_ORIGINS_MAX, clampBox, dashboardNetworkKey, dashboardSourceKey, freeSpot, newId, settleBoxes,
   type Dashboard, type DashboardCard, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
@@ -25,8 +27,8 @@ import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
 
-type StoredCard = Omit<DashboardCard, 'source'> & { source?: DashboardSource };
-interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string> }
+type StoredCard = Omit<DashboardCard, 'source' | 'network' | 'page'> & { source?: DashboardSource; network?: string[] };
+interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; allowedNetwork: Record<string, string> }
 
 const FILE = 'dashboard.json';
 /** how often the schedule looks for a card due */
@@ -52,6 +54,21 @@ const MEDIA_TYPES: Record<string, { type: 'video' | 'audio'; mime: string }> = {
 const ANSWER_TEXT: Partial<Record<DashboardCardKind, string>> = { code: 'code', mermaid: 'source' };
 const ANSWER_ARRAY: Partial<Record<DashboardCardKind, string>> = { kpis: 'items', timeline: 'items', heatmap: 'days', kanban: 'columns' };
 const CARD_ID = /^[\w-]{1,60}$/;
+/** kinds that may reach the internet: an interactive card, and a picture, video or sound from a link */
+const NETWORKED: readonly DashboardCardKind[] = ['app', 'image', 'media'];
+const PRIVATE_HOST = /^(localhost|.*\.localhost|.*\.local|.*\.internal|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|0\.0\.0\.0|\[.*\])$/i;
+
+/** An https origin a card may name: on the internet (never this computer, its network or a tailnet), nothing after it. */
+export function cardOrigin(raw: string): string {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { throw new RpcError('invalid_params', `Not an origin: ${raw}`); }
+  if (u.protocol !== 'https:') throw new RpcError('invalid_params', `${raw}: only https origins.`);
+  if (u.username || u.password || PRIVATE_HOST.test(u.hostname) || /^\d+$/.test(u.hostname.split('.').pop() ?? '')) throw new RpcError('invalid_params', `${raw}: only a public host (not this computer or its network).`);
+  return u.origin;
+}
+/** the origin of a picture's or a video's https link, or none for one of the computer's files */
+const linkOrigin = (url: unknown): string | undefined => (typeof url === 'string' && /^https:\/\//i.test(url) ? cardOrigin(url) : undefined);
+const attr = (s: string): string => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** How long a source waits before its next run: its interval, doubled for each failure in a row, up to the cap. */
 export function refreshDelayMs(everyS: number, failures: number): number {
@@ -178,14 +195,18 @@ function normalize(raw: unknown): DashboardFile {
   const cards: StoredCard[] = [];
   for (const c of Array.isArray(file.cards) ? file.cards : []) {
     if (!isObject(c)) continue;
-    const r = DashboardCardSchema.safeParse({ ...c, ...(isObject(c.source) ? { source: { ...c.source, allowed: false } } : {}) });
+    const r = DashboardCardSchema.safeParse({ ...c, ...(isObject(c.source) ? { source: { ...c.source, allowed: false } } : {}), ...(Array.isArray(c.network) ? { network: { origins: c.network, allowed: false } } : {}) });
     if (!r.success || cards.some((x) => x.id === r.data.id)) continue;
-    const { source, ...rest } = r.data;
-    cards.push(source ? { ...rest, source: { kind: source.kind, target: source.target, everyS: source.everyS, ...(source.pick ? { pick: source.pick } : {}) } } : rest);
+    const { source, network, page: _p, ...rest } = r.data;
+    const card: StoredCard = source ? { ...rest, source: { kind: source.kind, target: source.target, everyS: source.everyS, ...(source.pick ? { pick: source.pick } : {}) } } : rest;
+    cards.push(network ? { ...card, network: network.origins } : card);
   }
-  const allowed: Record<string, string> = {};
-  if (isObject(file.allowed)) for (const [id, key] of Object.entries(file.allowed)) if (typeof key === 'string' && cards.some((c) => c.id === id)) allowed[id] = key;
-  return { cards: cards.slice(0, DASHBOARD_CARDS_MAX), allowed };
+  const keep = (v: unknown): Record<string, string> => {
+    const out: Record<string, string> = {};
+    if (isObject(v)) for (const [id, key] of Object.entries(v)) if (typeof key === 'string' && cards.some((c) => c.id === id)) out[id] = key;
+    return out;
+  };
+  return { cards: cards.slice(0, DASHBOARD_CARDS_MAX), allowed: keep(file.allowed), allowedNetwork: keep(file.allowedNetwork) };
 }
 
 const minutes = (s: number): string => {
@@ -205,7 +226,7 @@ export class DashboardService {
   now = (): number => Date.now();
 
   constructor(private ctx: CoreCtx) {
-    this.file = new JsonFile<DashboardFile>(join(ctx.paths.dataDir, FILE), () => ({ cards: [], allowed: {} }), 150, ctx.log, normalize);
+    this.file = new JsonFile<DashboardFile>(join(ctx.paths.dataDir, FILE), () => ({ cards: [], allowed: {}, allowedNetwork: {} }), 150, ctx.log, normalize);
   }
 
   start(): void {
@@ -233,8 +254,44 @@ export class DashboardService {
     return !!c.source && this.file.get().allowed[c.id] === dashboardSourceKey(c.source);
   }
 
+  /** whether the person allowed the card's origins as they are now */
+  isNetworkAllowed(c: StoredCard): boolean {
+    return !!c.network?.length && this.file.get().allowedNetwork[c.id] === dashboardNetworkKey(c.network);
+  }
+
+  /** an interactive card, or a picture, video or sound from a link: drawn by the gateway's `/dashboard-pages/:id` */
+  private framed(c: StoredCard): boolean {
+    return c.kind === 'app' || ((c.kind === 'image' || c.kind === 'media') && /^https:/.test((c.data as { url: string }).url));
+  }
+
+  /** the gateway's path to a framed card's page, with its viewing key; a change to the card is a new path */
+  private pagePath(c: StoredCard): string {
+    return `/dashboard-pages/${c.id}?v=${this.ctx.s.files.pageViewKey(`dashboard:${c.id}`)}&at=${c.updatedAt}`;
+  }
+
+  /** what the gateway serves for a card's page: its document and the origins it may reach (none until allowed) */
+  pageOf(id: string): { html: string; origins: string[]; app: boolean } | null {
+    const c = this.cards().find((x) => x.id === id);
+    if (!c || !this.framed(c)) return null;
+    const origins = this.isNetworkAllowed(c) ? c.network! : [];
+    if (c.kind === 'app') return { html: (c.data as { html: string }).html, origins, app: true };
+    const d = c.data as { url: string; alt?: string; fit?: string; type?: string; name?: string };
+    const fill = '<style>html,body{height:100%;padding:0;margin:0;overflow:hidden}img,video{display:block;width:100%;height:100%;border-radius:12px}audio{display:block;width:100%;margin-top:8px}</style>';
+    const body = c.kind === 'image'
+      ? `<img src="${attr(d.url)}" alt="${attr(d.alt ?? '')}" style="object-fit:${d.fit === 'contain' ? 'contain' : 'cover'}">`
+      : d.type === 'audio' ? `<audio controls preload="metadata" src="${attr(d.url)}"></audio>` : `<video controls playsinline preload="metadata" src="${attr(d.url)}" style="object-fit:contain;background:#000"></video>`;
+    return { html: `<!doctype html><html><head>${fill}</head><body data-appubot-keep>${body}</body></html>`, origins, app: false };
+  }
+
   get(): Dashboard {
-    return { cards: this.cards().map((c) => ({ ...c, ...(c.source ? { source: { ...c.source, allowed: this.isAllowed(c) } } : {}) }) as DashboardCard) };
+    return {
+      cards: this.cards().map((c) => ({
+        ...c,
+        ...(c.source ? { source: { ...c.source, allowed: this.isAllowed(c) } } : {}),
+        ...(c.network?.length ? { network: { origins: c.network, allowed: this.isNetworkAllowed(c) } } : {}),
+        ...(this.framed(c) ? { page: this.pagePath(c) } : {}),
+      }) as DashboardCard),
+    };
   }
 
   private save(fn: (f: DashboardFile) => DashboardFile): Dashboard {
@@ -258,8 +315,10 @@ export class DashboardService {
     this.due.delete(id);
     return this.save((f) => {
       const allowed = { ...f.allowed };
+      const allowedNetwork = { ...f.allowedNetwork };
       delete allowed[id];
-      return { cards: settleBoxes(f.cards.filter((c) => c.id !== id)), allowed };
+      delete allowedNetwork[id];
+      return { cards: settleBoxes(f.cards.filter((c) => c.id !== id)), allowed, allowedNetwork };
     });
   }
 
@@ -281,7 +340,25 @@ export class DashboardService {
     return this.save((f) => {
       const allowed = { ...f.allowed };
       delete allowed[id];
-      return { allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; return rest; }) };
+      return { ...f, allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; return rest; }) };
+    });
+  }
+
+  /** the person's Allow for the origins they were shown: refused when the card's are another list by now */
+  allowNetwork(id: string, origins: string[]): Dashboard {
+    const c = this.card(id);
+    if (!c.network?.length || dashboardNetworkKey(c.network) !== dashboardNetworkKey(origins)) throw new RpcError('conflict', 'This card\'s internet access changed. Look at it again.');
+    const key = dashboardNetworkKey(c.network);
+    return this.save((f) => ({ ...f, allowedNetwork: { ...f.allowedNetwork, [id]: key } }));
+  }
+
+  /** the person's Don't allow: the card stays, with no network (a linked picture or video then shows nothing) */
+  denyNetwork(id: string): Dashboard {
+    this.card(id);
+    return this.save((f) => {
+      const allowedNetwork = { ...f.allowedNetwork };
+      delete allowedNetwork[id];
+      return { ...f, allowedNetwork, cards: f.cards.map((c) => { if (c.id !== id) return c; const { network: _n, ...rest } = c; return rest; }) };
     });
   }
 
@@ -373,6 +450,8 @@ export class DashboardService {
     if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
     const data = p.kind === 'image' ? this.imageData(p.data, old) : p.kind === 'media' ? this.mediaData(p.data, old) : this.parseData(p.kind, p.data);
     const source = this.sourceOf(p, old);
+    const network = this.networkOf(p, old, data);
+    const changedNetwork = !!network && (!old?.network || dashboardNetworkKey(old.network) !== dashboardNetworkKey(network));
     const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
     const fresh = p.kind === 'media' && data.type === 'audio' ? DASHBOARD_AUDIO_SIZE : DASHBOARD_SIZES[p.kind];
     const size = { w: p.w ?? (old && old.kind === p.kind ? old.w : fresh.w), h: p.h ?? (old && old.kind === p.kind ? old.h : fresh.h) };
@@ -384,11 +463,13 @@ export class DashboardService {
       if (!old) Object.assign(box, freeSpot(others, box.w, box.h));
       const base = { id, title: p.title.trim(), x: box.x, y: box.y, w: box.w, h: box.h, botId: old?.botId ?? a.botId, updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
-      const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}) } as StoredCard;
+      const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
       const cards = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
       const allowed = { ...f.allowed };
       if (!source || changedSource) delete allowed[id];
-      return { cards: old && (old.w !== box.w || old.h !== box.h) ? settleBoxes(cards, id) : cards, allowed };
+      const allowedNetwork = { ...f.allowedNetwork };
+      if (!network || changedNetwork) delete allowedNetwork[id];
+      return { cards: old && (old.w !== box.w || old.h !== box.h) ? settleBoxes(cards, id) : cards, allowed, allowedNetwork };
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
@@ -399,6 +480,11 @@ export class DashboardService {
         ? ` It keeps refreshing, ${what}.`
         : ` Its refresh (${what}) waits for the user's Allow on the card; until then it shows the data you gave. Tell the user to allow it on the Dashboard.`;
       if (clamped) text += ` (The interval is between ${minutes(DASHBOARD_REFRESH_MIN_S)} and ${minutes(DASHBOARD_REFRESH_MAX_S)}.)`;
+    }
+    if (card.network) {
+      text += card.network.allowed
+        ? ` It may reach ${card.network.origins.join(', ')}.`
+        : ` Its internet access (${card.network.origins.join(', ')}) waits for the user's Allow on the card; until then it has no network. Tell the user to allow it on the Dashboard.`;
     }
     return { id, text };
   }
@@ -422,9 +508,11 @@ export class DashboardService {
     const fit = data.fit === 'cover' || data.fit === 'contain' ? data.fit : undefined;
     const extra = { ...(alt ? { alt } : {}), ...(fit ? { fit } : {}) };
     const path = typeof data.path === 'string' ? data.path.trim() : '';
+    const link = this.link(data.url);
+    if (link) return { url: link, ...extra };
     if (!path) {
       if (old?.kind === 'image') return { ...old.data, ...extra };
-      throw new RpcError('invalid_params', 'An image card needs data.path: the absolute path of a PNG, JPEG, GIF or WebP file on this computer.');
+      throw new RpcError('invalid_params', 'An image card needs data.path (the absolute path of a PNG, JPEG, GIF or WebP file on this computer) or data.url (an https link).');
     }
     const type = IMAGE_TYPES[extname(path).toLowerCase()];
     if (!isAbsolute(path) || !type) throw new RpcError('invalid_params', 'data.path must be the absolute path of a PNG, JPEG, GIF or WebP file.');
@@ -435,13 +523,38 @@ export class DashboardService {
     return { url: file.url, ...extra };
   }
 
+  /** the card's origins after this change (its own and its link's): left out keeps the old ones, null takes them away */
+  private networkOf(p: DashboardSetParams, old: StoredCard | undefined, data: Record<string, unknown>): string[] | undefined {
+    const linked = p.kind === 'image' || p.kind === 'media' ? linkOrigin(data.url) : undefined;
+    if (p.network?.length && !NETWORKED.includes(p.kind)) throw new RpcError('invalid_params', 'Only an interactive (app) card, a picture or a media card reaches the internet.');
+    const named = p.network === null ? [] : p.network === undefined ? (old && NETWORKED.includes(old.kind) && old.kind === p.kind ? (old.network ?? []) : []) : p.network.map(cardOrigin);
+    const all = [...new Set([...(p.kind === 'app' ? named : []), ...(linked ? [linked] : [])])];
+    if (all.length > DASHBOARD_ORIGINS_MAX) throw new RpcError('invalid_params', `A card reaches ${DASHBOARD_ORIGINS_MAX} origins at most.`);
+    return all.length ? all : undefined;
+  }
+
+  /** a picture's or a video's https link as given (its origin checked), or none when it gives no link */
+  private link(url: unknown): string | undefined {
+    if (typeof url !== 'string' || !url.trim() || url.trim().startsWith('/files/')) return undefined;
+    const u = url.trim();
+    if (!/^https:\/\//i.test(u) || u.length > 2000 || /[\s"'<>\\]/.test(u)) throw new RpcError('invalid_params', 'data.url must be an https link.');
+    linkOrigin(u);
+    return u;
+  }
+
   /** a media card's video or sound: a file on this computer (`data.path`), kept by AppuBot; without one the card's own stays */
   private mediaData(data: Record<string, unknown>, old: StoredCard | undefined): Record<string, unknown> {
     const name = typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 120) : undefined;
     const path = typeof data.path === 'string' ? data.path.trim() : '';
+    const link = this.link(data.url);
+    if (link) {
+      const type = data.type === 'video' || data.type === 'audio' ? data.type : MEDIA_TYPES[extname(new URL(link).pathname).toLowerCase()]?.type;
+      if (!type) throw new RpcError('invalid_params', 'A media card from a link needs data.type: "video" or "audio".');
+      return { url: link, type, ...(name ? { name } : {}) };
+    }
     if (!path) {
       if (old?.kind === 'media') return { ...old.data, ...(name ? { name } : {}) };
-      throw new RpcError('invalid_params', 'A media card needs data.path: the absolute path of a video (MP4, WebM, MOV) or sound (MP3, M4A, WAV, OGG, FLAC) on this computer.');
+      throw new RpcError('invalid_params', 'A media card needs data.path (the absolute path of a video: MP4, WebM, MOV, or a sound: MP3, M4A, WAV, OGG, FLAC on this computer) or data.url (an https link).');
     }
     const media = MEDIA_TYPES[extname(path).toLowerCase()];
     if (!isAbsolute(path) || !media) throw new RpcError('invalid_params', 'data.path must be the absolute path of an MP4, M4V, WebM or MOV video, or an MP3, M4A, AAC, WAV, OGG, Opus or FLAC sound.');
@@ -455,8 +568,9 @@ export class DashboardService {
   /** the card's source after this change: left out keeps the old one, null takes it away */
   private sourceOf(p: DashboardSetParams, old: StoredCard | undefined): DashboardSource | undefined {
     if (p.refresh === null) return undefined;
-    if (p.refresh === undefined) return p.kind === 'image' || p.kind === 'media' ? undefined : old?.source;
-    if (p.kind === 'image' || p.kind === 'media') throw new RpcError('invalid_params', `A${p.kind === 'image' ? 'n image' : ' media'} card doesn't refresh.`);
+    const still = p.kind === 'image' || p.kind === 'media' || p.kind === 'app';
+    if (p.refresh === undefined) return still ? undefined : old?.source;
+    if (still) throw new RpcError('invalid_params', `A${p.kind === 'image' ? 'n image' : p.kind === 'app' ? 'n interactive' : ' media'} card doesn't refresh${p.kind === 'app' ? ': it fetches from its allowed origins itself' : ''}.`);
     const { url, command, everyMinutes, pick } = p.refresh;
     if (!!url === !!command) throw new RpcError('invalid_params', 'refresh takes a url or a command (one of them).');
     if (url) {

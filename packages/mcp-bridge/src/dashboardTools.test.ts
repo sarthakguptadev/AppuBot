@@ -26,8 +26,8 @@ describe('the Dashboard tools in the bridge', () => {
     expect(set.description).toMatch(/Allow/);
     // every kind is named, with its data's shape, and the richer ones with an example
     for (const kind of DashboardCardKind.options) expect(set.description).toContain(`${kind}: {`);
-    for (const kind of ['code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media']) expect(set.description).toMatch(new RegExp(`${kind}: \\{[^;]*e\\.g\\. \\{`));
-    expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'width', 'height', 'refresh']);
+    for (const kind of ['code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media', 'app']) expect(set.description).toMatch(new RegExp(`${kind}: \\{[^;]*e\\.g\\. \\{`));
+    expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'width', 'height', 'refresh', 'network']);
   });
 
   it('passes a card to the computer in its own words and hands back its answer', async () => {

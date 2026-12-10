@@ -1,7 +1,10 @@
 /**
  * Dev-only: the Dashboard in the browser preview (`?main=dashboard`): a board of sample cards of every kind but a
  * picture, one of them with a refresh waiting for its Allow. `&dashboard=empty` starts with no cards, `&dashboard=rich`
- * with the richer kinds (code, a diagram, numbers in a row, a gauge, a heatmap, a timeline, a kanban board, a sound).
+ * with the richer kinds (code, a diagram, numbers in a row, a gauge, a heatmap, a timeline, a kanban board, a sound),
+ * `&dashboard=apps` with interactive cards (a slider-driven chart, a small game, one whose internet access waits for its
+ * Allow) and a linked picture waiting for its Allow. An interactive card's page is drawn here as the gateway draws it
+ * (`dashboardPageHtml`, framed by mockDocuments.ts).
  */
 import { DASHBOARD_SIZES, clampBox, dashboardSourceKey, freeSpot, settleBoxes, type Dashboard, type DashboardCard } from '@appubot/protocol';
 import type { Handlers } from './mockHandlers';
@@ -9,7 +12,7 @@ import type { MockGateway } from './MockGateway';
 import { GatewayError } from '../lib/gateway';
 import { IDS, ago } from './mockIds';
 
-type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
+type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
 
 const MIN = 60_000;
 const at = { updatedAt: ago(20 * MIN), botId: IDS.appu };
@@ -57,11 +60,91 @@ function rich(): DashboardCard[] {
   ];
 }
 
+const INTEREST = `<style>
+  .row{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:12px;color:var(--muted)}
+  .row b{color:var(--fg);font-weight:600;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;-webkit-appearance:none;appearance:none;height:4px;margin:0;border-radius:2px;outline:none;background:linear-gradient(var(--c1),var(--c1)) 0/var(--p,50%) 100% no-repeat,var(--border)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--c1);cursor:pointer}
+  svg{display:block;width:100%;height:120px;margin-top:6px}
+  .total{font-size:26px;font-weight:600;letter-spacing:-.03em;margin:2px 0 6px}
+</style>
+<div class="total" id="total"></div>
+<div class="row">Monthly <input type="range" id="m" min="50" max="2000" step="50" value="500"><b id="mv"></b></div>
+<div class="row">Return <input type="range" id="r" min="1" max="15" step="0.5" value="7"><b id="rv"></b></div>
+<div class="row">Years <input type="range" id="y" min="1" max="40" value="20"><b id="yv"></b></div>
+<svg id="chart" viewBox="0 0 300 120" preserveAspectRatio="none"></svg>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => '$' + (n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : n.toFixed(0));
+  function draw() {
+    const m = +$('m').value, r = +$('r').value / 100 / 12, y = +$('y').value;
+    for (const s of document.querySelectorAll('input')) s.style.setProperty('--p', (s.value - s.min) / (s.max - s.min) * 100 + '%');
+    $('mv').textContent = fmt(m); $('rv').textContent = $('r').value + '%'; $('yv').textContent = y;
+    let v = 0, paid = 0; const bars = [];
+    for (let i = 1; i <= y * 12; i++) { v = v * (1 + r) + m; paid += m; if (i % 12 === 0) bars.push([v, paid]); }
+    $('total').textContent = fmt(v);
+    const hi = Math.max(...bars.map((b) => b[0])), w = 300 / bars.length;
+    $('chart').innerHTML = bars.map((b, i) => '<rect x="' + (i * w + 1) + '" width="' + Math.max(1, w - 2) + '" y="' + (120 - b[0] / hi * 116) + '" height="' + (b[0] / hi * 116) + '" rx="2" fill="var(--c1)"/>'
+      + '<rect x="' + (i * w + 1) + '" width="' + Math.max(1, w - 2) + '" y="' + (120 - b[1] / hi * 116) + '" height="' + (b[1] / hi * 116) + '" rx="2" fill="var(--c2)" opacity=".55"/>').join('');
+  }
+  for (const id of ['m', 'r', 'y']) $(id).addEventListener('input', draw);
+  draw();
+</script>`;
+
+const GAME = `<style>
+  body{padding:0!important;user-select:none}
+  #field{position:relative;height:100vh;cursor:crosshair;overflow:hidden}
+  #hud{position:absolute;inset:12px 14px auto;display:flex;justify-content:space-between;font-size:12px;color:var(--muted);pointer-events:none}
+  #hud b{color:var(--fg);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+  #dot{position:absolute;width:34px;height:34px;border-radius:50%;background:var(--c1);box-shadow:0 0 0 6px color-mix(in srgb,var(--c1) 25%,transparent);transform:translate(-50%,-50%);transition:left .18s,top .18s}
+  #go{position:absolute;inset:0;display:grid;place-items:center}
+  #go[hidden]{display:none}
+  #go button{background:var(--c1);color:#fff;font-weight:600;padding:8px 16px}
+</style>
+<div id="field"><div id="hud"><span>Score <b id="s">0</b></span><span>Time <b id="t">20</b></span></div><div id="dot" hidden></div><div id="go"><button id="start">Start</button></div></div>
+<script>
+  const f = document.getElementById('field'), dot = document.getElementById('dot'), go = document.getElementById('go');
+  let score = 0, left = 0, timer = 0;
+  const jump = () => { dot.style.left = (10 + Math.random() * 80) + '%'; dot.style.top = (25 + Math.random() * 65) + '%'; };
+  dot.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (!left) return; score++; document.getElementById('s').textContent = score; jump(); });
+  document.getElementById('start').onclick = () => {
+    score = 0; left = 20; document.getElementById('s').textContent = 0; document.getElementById('t').textContent = left;
+    go.hidden = true; dot.hidden = false; jump();
+    clearInterval(timer);
+    timer = setInterval(() => { left--; document.getElementById('t').textContent = left; if (left % 2 === 0) jump(); if (!left) { clearInterval(timer); dot.hidden = true; go.hidden = false; document.getElementById('start').textContent = 'Again'; } }, 1000);
+  };
+</script>`;
+
+const PRICES = `<div style="font-size:12px;color:var(--muted)">BTC</div><div id="p" style="font-size:26px;font-weight:600">…</div>
+<script>fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd').then((r) => r.json()).then((d) => { document.getElementById('p').textContent = '$' + d.bitcoin.usd.toLocaleString(); }).catch(() => { document.getElementById('p').textContent = 'Offline'; });</script>`;
+
+function apps(): DashboardCard[] {
+  return [
+    { ...at, id: 'interest', title: 'Savings', kind: 'app', x: 0, y: 0, w: 5, h: 5, data: { html: INTEREST } },
+    { ...at, id: 'game', title: 'Catch the dot', kind: 'app', x: 5, y: 0, w: 4, h: 5, data: { html: GAME } },
+    { ...at, id: 'btc', title: 'Bitcoin', kind: 'app', x: 9, y: 0, w: 3, h: 3, data: { html: PRICES }, network: { origins: ['https://api.coingecko.com'], allowed: false } },
+    { ...at, id: 'cover', title: 'Cover art', kind: 'image', x: 9, y: 3, w: 3, h: 3, data: { url: 'https://images.example.com/cover.jpg' }, network: { origins: ['https://images.example.com'], allowed: false } },
+  ];
+}
+
+/** the cards as the mock has them now, for their pages (`dashboardPageHtml`) */
+let current: DashboardCard[] = [];
+
+/** an interactive card's page as the gateway draws it (core dashboard.ts `pageOf`); null for any other card */
+export function dashboardPageHtml(id: string): string | null {
+  const c = current.find((x) => x.id === id);
+  return c?.kind === 'app' ? c.data.html : null;
+}
+
+/** where the window frames a card: an interactive card's page, as the gateway names it */
+const withPage = (c: DashboardCard): DashboardCard => (c.kind === 'app' ? { ...c, page: `/dashboard-pages/${c.id}?at=${c.updatedAt}` } : c);
+
 export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dashboard') : null;
-  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : sample();
-  const board = (): Dashboard => ({ cards });
-  const set = (next: DashboardCard[]): Dashboard => { cards = next; g.emit('dashboard.updated', board()); return board(); };
+  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : sample();
+  current = cards;
+  const board = (): Dashboard => ({ cards: cards.map(withPage) });
+  const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };
   const find = (id: string): DashboardCard => {
     const c = cards.find((x) => x.id === id);
     if (!c) throw new GatewayError('not_found', `No card "${id}" on the Dashboard`);
@@ -83,6 +166,8 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
       if (!c.source || c.source.target !== p.target) throw new GatewayError('conflict', 'This card\'s refresh changed. Look at it again.');
       return set(cards.map((x) => (x.id === p.id && x.source ? { ...x, source: { ...x.source, allowed: true }, refreshedAt: Date.now() } : x)));
     },
+    'dashboard.allowNetwork': (p) => set(cards.map((x) => (x.id === p.id && x.network ? { ...x, network: { ...x.network, allowed: true } } : x))),
+    'dashboard.denyNetwork': (p) => set(cards.map((x) => { if (x.id !== p.id) return x; const { network: _n, ...rest } = x; return rest as DashboardCard; })),
     'dashboard.deny': (p) => set(cards.map((x) => { if (x.id !== p.id) return x; const { source: _s, ...rest } = x; return rest as DashboardCard; })),
     'agent.dashboard.list': () => ({ text: cards.map((c) => `- ${c.id} · ${c.kind} · "${c.title}"`).join('\n') || 'The Dashboard has no cards.' }),
     'agent.dashboard.set': (p) => {

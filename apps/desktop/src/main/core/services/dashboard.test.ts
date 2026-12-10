@@ -218,6 +218,93 @@ describe('the refresh gate', () => {
   });
 });
 
+describe('an interactive card and its internet', () => {
+  const GAME = '<button id=b>0</button><script>b.onclick=()=>b.textContent=+b.textContent+1</script>';
+
+  it('keeps the bot\'s page, framed by the gateway, with no network until the person allows the card\'s origins', () => {
+    const set = svc().agentSet(agent, { id: 'game', title: 'Clicker', kind: 'app', data: { html: GAME } });
+    expect(set.text).not.toMatch(/internet/);
+    const card = svc().get().cards[0]!;
+    expect(card).toMatchObject({ kind: 'app', w: 4, h: 5 });
+    expect(card.network).toBeUndefined();
+    expect(card.page).toMatch(/^\/dashboard-pages\/game\?v=[\w-]+&at=\d+$/);
+    expect(svc().pageOf('game')).toEqual({ html: GAME, origins: [], app: true });
+
+    const asked = svc().agentSet(agent, { id: 'game', title: 'Prices', kind: 'app', data: { html: GAME }, network: ['https://api.coingecko.com/', 'https://api.coingecko.com'] });
+    expect(asked.text).toMatch(/waits for the user's Allow/);
+    expect(svc().get().cards[0]!.network).toEqual({ origins: ['https://api.coingecko.com'], allowed: false });
+    expect(svc().pageOf('game')!.origins).toEqual([]);
+
+    // the list the person saw, and only that list
+    expect(() => svc().allowNetwork('game', ['https://evil.example.com'])).toThrow(/changed/);
+    svc().allowNetwork('game', ['https://api.coingecko.com']);
+    expect(svc().get().cards[0]!.network!.allowed).toBe(true);
+    expect(svc().pageOf('game')!.origins).toEqual(['https://api.coingecko.com']);
+    // a new page with the same origins keeps the Allow; another origin asks again
+    svc().agentSet(agent, { id: 'game', title: 'Prices', kind: 'app', data: { html: `${GAME}<p>v2</p>` } });
+    expect(svc().pageOf('game')!.origins).toEqual(['https://api.coingecko.com']);
+    svc().agentSet(agent, { id: 'game', title: 'Prices', kind: 'app', data: { html: GAME }, network: ['https://api.coingecko.com', 'https://collect.example.com'] });
+    expect(svc().get().cards[0]!.network!.allowed).toBe(false);
+    expect(svc().pageOf('game')!.origins).toEqual([]);
+    // Don't allow: the card stays, with no network
+    svc().denyNetwork('game');
+    expect(svc().get().cards[0]!.network).toBeUndefined();
+    expect(svc().get().cards[0]!.kind).toBe('app');
+  });
+
+  it('takes only public https origins, only on cards that reach the internet, and no refresh for an interactive card', () => {
+    for (const o of ['http://api.example.com', 'https://localhost:3000', 'https://127.0.0.1', 'https://192.168.1.4', 'https://10.0.0.2', 'https://printer.local', 'https://[::1]', 'https://100.101.102.103', 'https://user:pw@api.example.com', 'not a url']) {
+      expect(() => svc().agentSet(agent, { title: 'x', kind: 'app', data: { html: 'x' }, network: [o] }), o).toThrow();
+    }
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'note', data: { text: 'x' }, network: ['https://api.example.com'] })).toThrow(/Only an interactive/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'app', data: { html: 'x' }, refresh: { url: 'https://api.example.com', everyMinutes: 5 } })).toThrow(/doesn't refresh/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'app', data: { html: 'x' }, network: Array.from({ length: 11 }, (_, i) => `https://a${i}.example.com`) })).toThrow();
+    expect(svc().get().cards).toEqual([]);
+  });
+
+  it('draws a picture or a video from a link in a frame, once its own origin is allowed', () => {
+    svc().agentSet(agent, { id: 'cover', title: 'Cover', kind: 'image', data: { url: 'https://images.example.com/cover.jpg', alt: 'A "cover"' } });
+    const card = svc().get().cards[0]!;
+    expect(card).toMatchObject({ data: { url: 'https://images.example.com/cover.jpg' }, network: { origins: ['https://images.example.com'], allowed: false } });
+    expect(card.page).toMatch(/^\/dashboard-pages\/cover\?/);
+    const page = svc().pageOf('cover')!;
+    expect(page).toMatchObject({ origins: [], app: false });
+    expect(page.html).toContain('<img src="https://images.example.com/cover.jpg" alt="A &quot;cover&quot;"');
+    svc().allowNetwork('cover', ['https://images.example.com']);
+    expect(svc().pageOf('cover')!.origins).toEqual(['https://images.example.com']);
+
+    svc().agentSet(agent, { id: 'clip', title: 'Clip', kind: 'media', data: { url: 'https://cdn.example.com/a/demo.mp4' } });
+    expect(svc().get().cards.find((c) => c.id === 'clip')).toMatchObject({ data: { type: 'video' }, network: { origins: ['https://cdn.example.com'] } });
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { url: 'https://cdn.example.com/stream' } })).toThrow(/data.type/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'image', data: { url: 'http://images.example.com/a.png' } })).toThrow(/https/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'image', data: { url: 'https://192.168.1.2/a.png' } })).toThrow(/public host/);
+    // a picture of the computer's own needs no frame and no network
+    const png = join(root, 'dot.png');
+    writeFileSync(png, Buffer.from('89504e470d0a1a0a', 'hex'));
+    svc().agentSet(agent, { id: 'cover', title: 'Cover', kind: 'image', data: { path: png } });
+    expect(svc().get().cards.find((c) => c.id === 'cover')).not.toHaveProperty('page');
+    expect(svc().get().cards.find((c) => c.id === 'cover')).not.toHaveProperty('network');
+  });
+
+  it('lets only the computer\'s own window allow a card\'s internet', () => {
+    const cx = (role: 'owner' | 'full' | 'limited' | 'agent') => ({ role, deviceId: 'd' });
+    expect(() => checkRole('dashboard.allowNetwork', { id: 'n', origins: [] }, cx('owner'))).not.toThrow();
+    for (const role of ['full', 'limited', 'agent'] as const) expect(() => checkRole('dashboard.allowNetwork', { id: 'n', origins: [] }, cx(role)), role).toThrow();
+    expect(() => checkRole('dashboard.denyNetwork', { id: 'n' }, cx('agent'))).toThrow();
+  });
+
+  it('keeps the Allow apart from the card across a restart, and drops it with the card', async () => {
+    svc().agentSet(agent, { id: 'live', title: 'Live', kind: 'app', data: { html: GAME }, network: ['https://api.example.com'] });
+    svc().allowNetwork('live', ['https://api.example.com']);
+    svc().stop();
+    core = make();
+    expect(svc().get().cards[0]!.network).toEqual({ origins: ['https://api.example.com'], allowed: true });
+    svc().remove('live');
+    svc().agentSet(agent, { id: 'live', title: 'Live', kind: 'app', data: { html: GAME }, network: ['https://api.example.com'] });
+    expect(svc().get().cards[0]!.network!.allowed).toBe(false);
+  });
+});
+
 describe('a refresh answer', () => {
   it('fits each kind', () => {
     expect(answerData('number', { value: 1, spark: [1, 2] }, ' 3.5 \n')).toEqual({ value: 3.5, spark: [1, 2, 3.5] });

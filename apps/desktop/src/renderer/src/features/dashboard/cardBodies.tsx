@@ -6,6 +6,7 @@ import { ChatMarkdown } from '../chat/Markdown';
 import { fileUrl } from '../../lib/gateway';
 import { Chart, Spark } from './charts';
 import { formatNumber } from './dashboardLayout';
+import { FramedBody, isLinkCard } from './cardFrame';
 import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';
 
 export function CardBody({ card }: { card: DashboardCard }) {
@@ -16,7 +17,7 @@ export function CardBody({ card }: { card: DashboardCard }) {
     case 'table': return <TableBody data={card.data} />;
     case 'list': return <ListBody data={card.data} />;
     case 'progress': return <ProgressBody data={card.data} />;
-    case 'image': return <ImageBody data={card.data} />;
+    case 'image': return isLinkCard(card) ? <FramedBody card={card} /> : <ImageBody data={card.data} />;
     case 'code': return <CodeBody data={card.data} />;
     case 'mermaid': return <MermaidBody data={card.data} />;
     case 'kpis': return <KpisBody data={card.data} />;
@@ -24,7 +25,8 @@ export function CardBody({ card }: { card: DashboardCard }) {
     case 'heatmap': return <HeatmapBody data={card.data} />;
     case 'timeline': return <TimelineBody data={card.data} />;
     case 'kanban': return <KanbanBody data={card.data} />;
-    case 'media': return <MediaBody data={card.data} />;
+    case 'media': return isLinkCard(card) ? <FramedBody card={card} /> : <MediaBody data={card.data} />;
+    case 'app': return <FramedBody card={card} />;
   }
 }
 

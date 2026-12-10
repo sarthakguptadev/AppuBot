@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { BrowserWindow, app, nativeTheme, screen, shell, type TitleBarOverlayOptions } from 'electron';
 import { dark, light } from '@appubot/theme';
 import { attachEditMenu } from './editMenu';
+import { frameMayNavigate } from './frameGuard';
 import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } from './windowBounds';
 
 let win: BrowserWindow | null = null;
@@ -169,6 +170,10 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       e.preventDefault();
       if (/^https?:/.test(url) && browserMayOpen(url)) void shell.openExternal(url);
     }
+  });
+  // a bot's page in a frame (a visual reply, a Dashboard card) can't send itself anywhere else (frameGuard.ts)
+  win.webContents.on('will-frame-navigate', (e) => {
+    if (!e.isMainFrame && !frameMayNavigate(e.frame?.url, e.url)) e.preventDefault();
   });
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (devUrl) void win.loadURL(devUrl);
