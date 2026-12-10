@@ -876,6 +876,7 @@ export default {
   'shared.limit.launchBonus': 'Claude включено',
   'shared.limit.launchBonusEnded': 'Включений Claude закінчився.',
   'shared.limit.left': 'Залишилося {percent}%',
+  'shared.limit.used': 'Використано {percent}%',
   'shared.limit.backIn': 'Повернеться через {time}',
   'shared.limit.usedUp': 'Вичерпано',
   'shared.limit.resetsSoon': 'Скоро оновиться',

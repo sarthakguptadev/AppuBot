@@ -11,6 +11,7 @@ import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../fe
 import { accountMenuItems, accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
+import { UsageRings } from './UsageRings';
 
 /**
  * The rail's buttons, rounded squares: quiet on the window's coat (no fill at rest), a light fill under the pointer, the darker
@@ -184,6 +185,7 @@ export function Rail() {
         {RAIL_PAGES.map((item) => <PageButton key={item.page} item={item} on={page === item.page} />)}
       </div>
       <div className="min-h-2 flex-1" />
+      <UsageRings />
       <div className="flex flex-col items-center gap-1.5">
         <SupportButton />
         <AccountButton />

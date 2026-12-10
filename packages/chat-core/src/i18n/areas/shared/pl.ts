@@ -876,6 +876,7 @@ export default {
   'shared.limit.launchBonus': 'Claude w cenie',
   'shared.limit.launchBonusEnded': 'Claude w cenie planu się skończył.',
   'shared.limit.left': 'Zostało {percent}%',
+  'shared.limit.used': 'Wykorzystano {percent}%',
   'shared.limit.backIn': 'Wraca za {time}',
   'shared.limit.usedUp': 'Wykorzystano',
   'shared.limit.resetsSoon': 'Wkrótce się odnowi',
