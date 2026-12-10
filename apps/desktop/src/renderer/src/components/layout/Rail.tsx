@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
-import { Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, Workflow, type LucideIcon } from '../ui/icons';
+import { BarChart3, Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, Workflow, type LucideIcon } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore, type MainPage } from '../../lib/store';
@@ -38,7 +38,7 @@ function RailButton({ label, tip = label, on, children, ...rest }: Omit<ButtonHT
 
 /**
  * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is
- * filled, unless a page (the Dashboard, the Library, Planning) is open in its place. A click shows its view in the sidebar, and
+ * filled, unless a page (the Dashboard, the Library, Planning, Usage) is open in its place. A click shows its view in the sidebar, and
  * leaves the page.
  */
 function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
@@ -67,10 +67,11 @@ const RAIL_PAGES = [
   { page: 'library', icon: Library, label: 'library.title' },
   { page: 'planning', icon: Calendar, label: 'planning.title' },
   { page: 'workflows', icon: Workflow, label: 'workflows.title' },
+  { page: 'usage', icon: BarChart3, label: 'settings.page.usage' },
 ] as const satisfies readonly { page: MainPage; icon: LucideIcon; label: string }[];
 const isRailPage = (p: MainPage | null): boolean => RAIL_PAGES.some((x) => x.page === p);
 
-/** A page under the tabs (the Dashboard, the Library, Planning): a square like theirs, filled while the page is open. */
+/** A page under the tabs (the Dashboard, the Library, Planning, Usage): a square like theirs, filled while the page is open. */
 export function PageButton({ item, on }: { item: (typeof RAIL_PAGES)[number]; on: boolean }) {
   const t = useT();
   const label = t(item.label);

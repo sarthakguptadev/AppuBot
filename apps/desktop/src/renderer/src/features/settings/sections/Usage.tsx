@@ -19,6 +19,7 @@ import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
 import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 import { tn, useT } from '../../../lib/i18n';
+import { usageCardId, useUsageFocus } from '../../usage/usageFocus';
 
 /*
  * Settings › Usage: how much the bots used their agents (only requests run in a bot's
@@ -152,6 +153,24 @@ function UsageTable({ rows, nameLabel }: {
 
 /* ---------- plan limits ---------- */
 
+/** a ring's click counts this long: long enough for the page to open, never again on a later visit */
+const FOCUS_FRESH_MS = 3_000;
+
+/** The card a ring in the rail asked for (usageFocus.ts): scrolled to and marked for a moment. */
+function useFocusedCard(providerId: string): boolean {
+  const focus = useUsageFocus();
+  const [lit, setLit] = useState(false);
+  useEffect(() => {
+    if (focus.providerId !== providerId || Date.now() - focus.at > FOCUS_FRESH_MS) return;
+    const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const frame = requestAnimationFrame(() => document.getElementById(usageCardId(providerId))?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' }));
+    setLit(true);
+    const off = setTimeout(() => setLit(false), 1400);
+    return () => { cancelAnimationFrame(frame); clearTimeout(off); };
+  }, [focus, providerId]);
+  return lit;
+}
+
 /** One agent's card: its glyph, name, plan pill and account, then a row per window and the extra usage. */
 function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: boolean }) {
   const t = useT();
@@ -168,7 +187,9 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
   const using = bots.filter((b) => b.providerId === l.providerId).length;
   const whole = agentLimits(l, now);
   const sub = [p?.auth?.account, using ? tn('prefs.usage.bots', using) : ''].filter(Boolean).join(' · ');
+  const lit = useFocusedCard(l.providerId);
   return (
+    <div id={usageCardId(l.providerId)} className="relative min-w-0 scroll-mt-4">
     <SettingsCard className="min-w-0">
       <div className="flex items-center gap-2.5 px-4 py-3">
         <AgentGlyph agent={agent} size={16} />
@@ -199,6 +220,8 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
         )
       ) : null}
     </SettingsCard>
+      <span aria-hidden className={cn('squircle pointer-events-none absolute inset-0 rounded-card bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] transition-opacity duration-700 ease-out motion-reduce:transition-none', lit ? 'opacity-100' : 'opacity-0')} />
+    </div>
   );
 }
 

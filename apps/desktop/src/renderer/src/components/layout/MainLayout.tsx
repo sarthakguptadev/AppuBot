@@ -86,6 +86,7 @@ const DashboardView = lazyComponent(() => import('../../features/dashboard/Dashb
 const LibraryView = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
 const PlanningView = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
 const WorkflowsView = lazyComponent(() => import('../../features/workflows/WorkflowsView').then((m) => m.WorkflowsView));
+const UsagePage = lazyComponent(() => import('../../features/usage/UsagePage').then((m) => m.UsagePage));
 const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
 
 function SettingsHost() {
@@ -151,7 +152,7 @@ export function MainLayout() {
             <CloudPane />
           ) : mainPage ? (
             <div className="flex min-h-0 flex-1">
-              {mainPage === 'dashboard' ? <DashboardView /> : mainPage === 'library' ? <LibraryView /> : mainPage === 'planning' ? <PlanningView /> : mainPage === 'workflows' ? <WorkflowsView /> : <SearchView />}
+              {mainPage === 'dashboard' ? <DashboardView /> : mainPage === 'library' ? <LibraryView /> : mainPage === 'planning' ? <PlanningView /> : mainPage === 'workflows' ? <WorkflowsView /> : mainPage === 'usage' ? <UsagePage /> : <SearchView />}
             </div>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">

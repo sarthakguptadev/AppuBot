@@ -4,10 +4,10 @@ import { agentDisplayName, carriesOn, providerInitials, providerMark, shortReset
 import { Icon, Tooltip, cn } from '../ui';
 import { RefreshCw } from '../ui/icons';
 import { useT } from '../../lib/i18n';
-import { ui, useStore } from '../../lib/store';
+import { useStore } from '../../lib/store';
 import { RegistryIcon } from '../../features/providers/providerLogos';
 import { useNow } from '../../features/providers/useLimits';
-import { USAGE_LIMITS_TITLE, settingAnchorId } from '../../features/settings/nav';
+import { openUsage } from '../../features/usage/usageFocus';
 
 /** green while there's room, amber from 80% used (the picker's "low", 20% left), red from 95% used or once limited */
 export type RingTone = 'ok' | 'near' | 'out';
@@ -108,7 +108,7 @@ function RingButton({ provider, limits, ring, name, now }: { provider: Provider;
       <button
         type="button"
         aria-label={label}
-        onClick={() => ui.openSettings('usage', settingAnchorId(USAGE_LIMITS_TITLE))}
+        onClick={() => openUsage(provider.id)}
         className="ab-press no-drag relative grid size-[36px] shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
         data-provider={provider.id}
       >
@@ -136,7 +136,7 @@ function RingButton({ provider, limits, ring, name, now }: { provider: Provider;
 /**
  * Above the rail's foot: a ring per signed-in agent with plan limits (Settings › Usage's numbers, as the computer last
  * read them), its mark inside, filled with how much of its tightest window is used. Hover lists every window; a click
- * opens Settings › Usage. Nothing at all when no agent has numbers.
+ * opens the Usage page on its card. Nothing at all when no agent has numbers.
  */
 export function UsageRings() {
   const limits = useStore((s) => s.limits);
