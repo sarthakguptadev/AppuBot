@@ -3,6 +3,7 @@
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
 import { createBackupHandlers } from './mockBackup';
+import { createDashboardHandlers } from './mockDashboard';
 import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
@@ -868,6 +869,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createCloudHandlers(g),
     ...createDeviceLoginHandlers(g),
     ...createBackupHandlers(g),
+    ...createDashboardHandlers(g),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
     'storage.summary': () => MOCK_STORAGE,

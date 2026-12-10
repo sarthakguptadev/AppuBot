@@ -32,6 +32,7 @@ import type { RemoteMcp } from './services/mcpRemote';
 import type { FilesService } from './services/files';
 import type { AgentBridgeService } from './services/agentBridge';
 import type { DocumentsService } from './services/documents';
+import type { DashboardService } from './services/dashboard';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -441,6 +442,8 @@ export interface Services {
   agentBridge: AgentBridgeService;
   /** documents (PDF, Word, Excel, PowerPoint), queries over data files and dashboards for the bots */
   documents: DocumentsService;
+  /** the Dashboard: the cards the bots keep and their refreshes (`services/dashboard.ts`) */
+  dashboard: DashboardService;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;

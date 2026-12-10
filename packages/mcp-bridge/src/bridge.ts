@@ -17,6 +17,7 @@ import { MEMORY_LOAD_MAX, type BrowserAction, type ComputerAction, type ControlO
 import { appsTools, botTools, browserTools, computerTools, desktopTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
 import { addThreadTools } from './threadTools';
+import { addDashboardTools } from './dashboardTools';
 import { runFloorHook } from './floorHook';
 
 // Claude Code's pre-tool hook (floorHook.ts), not the MCP server
@@ -189,6 +190,8 @@ server.registerTool('send_voice', { description: U.send_voice.description, input
 if (process.env.APPUBOT_THREADS === '1') {
   addThreadTools(server, async (method, params) => { await waitConnected(); return client.call(method, params as never); }, { side: process.env.APPUBOT_SIDE_THREAD === '1' });
 }
+
+addDashboardTools(server, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 
 server.registerTool('notify_user', { description: U.notify_user.description, inputSchema: U.notify_user.input.shape }, async (a) => {
   try { await waitConnected(); await client.call('agent.notify', a); return text('Notification sent.'); } catch (e) { return err(e); }

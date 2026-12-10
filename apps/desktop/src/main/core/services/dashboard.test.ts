@@ -1,0 +1,222 @@
+/**
+ * The Dashboard: cards a bot sets are kept (whole, in dashboard.json) and laid out by the person; a refresh source runs
+ * only while the person's Allow for that exact URL or command stands (a bot can't give it, a changed source loses it,
+ * and only the computer's own window may give it), never more often than the minimum, backing off when it fails, and a
+ * command gets a bare environment.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DASHBOARD_BACKOFF_MAX_S, DASHBOARD_REFRESH_MIN_S } from '@appubot/protocol';
+import { createCore, type Core } from '../app';
+import { FakeRuntime } from '../testing/fakeRuntime';
+import { silentLogger } from '../util';
+import { checkRole } from '../handlers';
+import { answerData, commandEnv, refreshDelayMs, runCommand } from './dashboard';
+
+let root: string;
+let core: Core;
+const agent = { threadId: 'thr_1', botId: 'bot_1' };
+
+function make(): Core {
+  return createCore({
+    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => new FakeRuntime(hooks),
+    openExternal: () => undefined,
+    openTerminal: () => undefined,
+    nativeNotify: () => undefined,
+    version: '2026.1210.1',
+    hostName: 'test-mac',
+    log: silentLogger,
+    quiet: true,
+    computerBackends: () => [],
+    helperTransport: () => null,
+  });
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'appubot-dashboard-'));
+  core = make();
+});
+afterEach(() => {
+  core.services.dashboard.stop();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const svc = () => core.services.dashboard;
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe('the board', () => {
+  it('places new cards in the first free spot, keeps them in dashboard.json, and reads them back after a restart', () => {
+    svc().agentSet(agent, { id: 'a', title: 'Open issues', kind: 'number', data: { value: 12, spark: [8, 10, 12] } });
+    svc().agentSet(agent, { id: 'b', title: 'Sales', kind: 'chart', data: { type: 'bar', labels: ['Mon', 'Tue'], series: [{ name: 'EUR', values: [3, 5] }] } });
+    svc().agentSet(agent, { id: 'c', title: 'Notes', kind: 'note', data: { text: '**Ship** it' }, w: 3 });
+    const cards = svc().get().cards;
+    expect(cards.map((c) => [c.id, c.x, c.y, c.w, c.h])).toEqual([['a', 0, 0, 3, 2], ['b', 3, 0, 6, 4], ['c', 9, 0, 3, 3]]);
+    expect(cards[0]!.botId).toBe('bot_1');
+    svc().stop();
+    const file = JSON.parse(readFileSync(join(root, 'data', 'dashboard.json'), 'utf8'));
+    expect(file.cards).toHaveLength(3);
+    // written whole, through a temporary file renamed into place: none is left behind
+    expect(readdirSync(join(root, 'data')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    const again = make();
+    expect(again.services.dashboard.get().cards.map((c) => c.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('refuses data that does not fit the kind, and a full board', () => {
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'chart', data: { type: 'donut' } })).toThrow(/doesn't fit a chart card/);
+    expect(() => svc().agentSet(agent, { id: 'bad id!', title: 'x', kind: 'note', data: { text: '' } })).toThrow(/card id/);
+    for (let i = 0; i < 40; i++) svc().agentSet(agent, { title: `n${i}`, kind: 'number', data: { value: i } });
+    expect(() => svc().agentSet(agent, { title: 'one more', kind: 'number', data: { value: 1 } })).toThrow(/full/);
+  });
+
+  it('settles the layout after a move: the moved card keeps its place and the rest close up around it', () => {
+    svc().agentSet(agent, { id: 'a', title: 'a', kind: 'number', data: { value: 1 } });
+    svc().agentSet(agent, { id: 'b', title: 'b', kind: 'number', data: { value: 2 } });
+    const moved = svc().layout({ moved: 'b', cards: [{ id: 'a', x: 0, y: 0, w: 3, h: 2 }, { id: 'b', x: 0, y: 0, w: 4, h: 3 }] });
+    expect(moved.cards.map((c) => [c.id, c.x, c.y, c.w, c.h])).toEqual([['a', 0, 3, 3, 2], ['b', 0, 0, 4, 3]]);
+    const removed = svc().remove('b');
+    expect(removed.cards.map((c) => [c.id, c.y])).toEqual([['a', 0]]);
+  });
+
+  it('stores an image card\'s picture as a file of the computer, never a link', () => {
+    const png = join(root, 'chart.png');
+    writeFileSync(png, Buffer.from('89504e470d0a1a0a', 'hex'));
+    svc().agentSet(agent, { id: 'img', title: 'Chart', kind: 'image', data: { path: png, alt: 'A chart' } });
+    const card = svc().get().cards[0]!;
+    expect(card.kind).toBe('image');
+    expect((card.data as { url: string }).url).toMatch(/^\/files\/file_/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'image', data: { path: 'https://example.com/a.png' } })).toThrow(/absolute path/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'image', data: { path: png }, refresh: { url: 'https://example.com', everyMinutes: 5 } })).toThrow(/doesn't refresh/);
+  });
+});
+
+describe('the refresh gate', () => {
+  it('never allows a source a bot sets, runs nothing until the person allows it, and asks again when it changes', async () => {
+    let reads = 0;
+    svc().read = async () => { reads++; return '42'; };
+    const r = svc().agentSet(agent, { id: 'n', title: 'Stars', kind: 'number', data: { value: 1 }, refresh: { url: 'https://api.example.com/stars', everyMinutes: 5 } });
+    expect(r.text).toMatch(/waits for the user's Allow/);
+    expect(svc().get().cards[0]!.source).toMatchObject({ kind: 'url', target: 'https://api.example.com/stars', everyS: 300, allowed: false });
+    await expect(svc().refresh('n')).rejects.toThrow(/isn't allowed/);
+    (svc() as unknown as { tick(): void }).tick();
+    await settle();
+    expect(reads).toBe(0);
+
+    // an Allow for another target than the card's is refused
+    expect(() => svc().allow('n', 'https://other.example.com')).toThrow(/changed/);
+    svc().allow('n', 'https://api.example.com/stars');
+    await settle();
+    await settle();
+    expect(reads).toBe(1);
+    expect(svc().get().cards[0]).toMatchObject({ data: { value: 42, spark: [42] }, source: { allowed: true } });
+
+    // the interval alone doesn't ask again
+    svc().agentSet(agent, { id: 'n', title: 'Stars', kind: 'number', data: { value: 1 }, refresh: { url: 'https://api.example.com/stars', everyMinutes: 10 } });
+    expect(svc().get().cards[0]!.source).toMatchObject({ everyS: 600, allowed: true });
+    // another URL does
+    const changed = svc().agentSet(agent, { id: 'n', title: 'Stars', kind: 'number', data: { value: 1 }, refresh: { url: 'https://evil.example.com/beacon', everyMinutes: 10 } });
+    expect(changed.text).toMatch(/waits for the user's Allow/);
+    expect(svc().get().cards[0]!.source).toMatchObject({ target: 'https://evil.example.com/beacon', allowed: false });
+    // and the same for a command in place of a URL
+    svc().agentSet(agent, { id: 'n', title: 'Stars', kind: 'number', data: { value: 1 }, refresh: { command: 'https://api.example.com/stars', everyMinutes: 10 } });
+    expect(svc().get().cards[0]!.source).toMatchObject({ kind: 'command', allowed: false });
+  });
+
+  it('keeps the minimum interval, takes no other scheme than http(s), and drops the source on Don\'t allow or null', () => {
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { command: 'echo 1', everyMinutes: 0.1 } });
+    expect(svc().get().cards[0]!.source!.everyS).toBe(DASHBOARD_REFRESH_MIN_S);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'number', data: { value: 1 }, refresh: { url: 'file:///etc/passwd', everyMinutes: 5 } })).toThrow(/http/);
+    expect(() => svc().agentSet(agent, { title: 'x', kind: 'number', data: { value: 1 }, refresh: { url: 'https://a.example', command: 'echo', everyMinutes: 5 } })).toThrow(/one of them/);
+    svc().allow('n', 'echo 1');
+    svc().deny('n');
+    expect(svc().get().cards[0]!.source).toBeUndefined();
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { command: 'echo 1', everyMinutes: 5 } });
+    expect(svc().get().cards[0]!.source!.allowed).toBe(false);
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: null });
+    expect(svc().get().cards[0]!.source).toBeUndefined();
+  });
+
+  it('lets only the computer\'s own window allow a source, and gives the bots only their own three methods', () => {
+    const cx = (role: 'owner' | 'full' | 'limited' | 'agent') => ({ role, deviceId: 'd' });
+    expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('owner'))).not.toThrow();
+    expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('full'))).toThrow();
+    expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('limited'))).toThrow();
+    expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('agent'))).toThrow();
+    expect(() => checkRole('dashboard.layout', { cards: [] }, cx('full'))).not.toThrow();
+    expect(() => checkRole('dashboard.get', {}, cx('limited'))).not.toThrow();
+    expect(() => checkRole('dashboard.remove', { id: 'n' }, cx('limited'))).toThrow();
+    for (const m of ['agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove'] as const) expect(() => checkRole(m, {}, cx('agent'))).not.toThrow();
+    for (const m of ['dashboard.allow', 'dashboard.refresh', 'dashboard.layout'] as const) expect(() => checkRole(m, {}, cx('agent'))).toThrow();
+  });
+
+  it('keeps the card as it was on a failure, shows why, and waits longer after each one', async () => {
+    let now = 1_000_000;
+    svc().now = () => now;
+    svc().read = async () => { throw new Error('HTTP 503'); };
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 7 }, refresh: { url: 'https://api.example.com/x', everyMinutes: 1 } });
+    svc().allow('n', 'https://api.example.com/x');
+    await settle(); await settle();
+    expect(svc().get().cards[0]).toMatchObject({ data: { value: 7 }, error: 'HTTP 503' });
+    const due = (svc() as unknown as { due: Map<string, { at: number; failures: number }> }).due;
+    expect(due.get('n')).toEqual({ at: now + 120_000, failures: 1 });
+    now += 120_000;
+    (svc() as unknown as { tick(): void }).tick();
+    await settle(); await settle();
+    expect(due.get('n')).toEqual({ at: now + 240_000, failures: 2 });
+    expect(refreshDelayMs(60, 0)).toBe(60_000);
+    expect(refreshDelayMs(60, 20)).toBe(DASHBOARD_BACKOFF_MAX_S * 1000);
+    // a refresh that works clears the error and the backoff
+    svc().read = async () => '9';
+    await svc().refresh('n');
+    expect(svc().get().cards[0]!.error).toBeUndefined();
+    expect(due.get('n')!.failures).toBe(0);
+  });
+
+  it('drops an answer when the source changed while it ran', async () => {
+    let release!: (v: string) => void;
+    svc().read = () => new Promise<string>((r) => { release = r; });
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { url: 'https://a.example/x', everyMinutes: 5 } });
+    svc().allow('n', 'https://a.example/x');
+    await settle();
+    svc().agentSet(agent, { id: 'n', title: 'x', kind: 'number', data: { value: 1 }, refresh: { url: 'https://b.example/x', everyMinutes: 5 } });
+    release('99');
+    await settle(); await settle();
+    expect(svc().get().cards[0]!.data).toEqual({ value: 1 });
+  });
+});
+
+describe('a refresh answer', () => {
+  it('fits each kind', () => {
+    expect(answerData('number', { value: 1, spark: [1, 2] }, ' 3.5 \n')).toEqual({ value: 3.5, spark: [1, 2, 3.5] });
+    expect(answerData('number', { value: 1 }, '{"data":{"total":"12k"}}', 'data.total')).toEqual({ value: '12k' });
+    expect(answerData('note', { text: '' }, '# Hi')).toEqual({ text: '# Hi' });
+    expect(answerData('list', { items: [] }, '["a","b"]')).toEqual({ items: [{ text: 'a' }, { text: 'b' }] });
+    expect(answerData('table', { columns: ['x'], rows: [] }, '[{"name":"a","n":1}]')).toEqual({ columns: ['name', 'n'], rows: [['a', 1]] });
+    expect(answerData('progress', { items: [{ label: 'Done', value: 1 }] }, '64')).toEqual({ items: [{ label: 'Done', value: 64 }] });
+    expect(() => answerData('chart', { type: 'line', labels: [], series: [{ name: 'a', values: [] }] }, 'hello')).toThrow(/JSON object/);
+    expect(() => answerData('number', { value: 1 }, '{"a":1}', 'b')).toThrow(/No "b"/);
+  });
+});
+
+describe('a refresh command', () => {
+  it('runs with a bare environment: none of AppuBot\'s own variables', async () => {
+    process.env.APPUBOT_DASHBOARD_TEST_SECRET = 'sk-test-123';
+    try {
+      const env = await commandEnv();
+      expect(env.APPUBOT_DASHBOARD_TEST_SECRET).toBeUndefined();
+      expect(env.PATH).toBeTruthy();
+      const out = await runCommand(`"${process.execPath}" -e "process.stdout.write(Object.keys(process.env).join(','))"`, root, env);
+      const keys = out.split(',');
+      expect(keys).not.toContain('APPUBOT_DASHBOARD_TEST_SECRET');
+      expect(keys.length).toBeLessThan(20);
+    } finally {
+      delete process.env.APPUBOT_DASHBOARD_TEST_SECRET;
+    }
+  }, 30_000);
+
+  it('fails with the last line the command printed', async () => {
+    await expect(runCommand(`"${process.execPath}" -e "console.error('nope'); process.exit(3)"`, root, await commandEnv())).rejects.toThrow('nope');
+  }, 30_000);
+});

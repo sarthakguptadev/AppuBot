@@ -1,0 +1,433 @@
+/**
+ * The Dashboard (protocol dashboard.ts): its cards, kept in `<dataDir>/dashboard.json` (written whole and atomically,
+ * `JsonFile`), and their refreshes. A card's source (a URL read, or a command run in its bot's folder) runs on its
+ * interval with no model asked, but only while the person's Allow for that exact URL or command stands: the Allow is
+ * kept apart from the card (`allowed`: card id → the source's key), only `dashboard.allow` writes it (the computer's
+ * own window, handlers.ts), and a source a bot changes no longer matches it, so it pauses until allowed again. A
+ * command gets a bare environment (the login PATH and the few variables a shell needs), never AppuBot's own. Refreshes
+ * are at least DASHBOARD_REFRESH_MIN_S apart, and one that fails waits twice as long each time, up to
+ * DASHBOARD_BACKOFF_MAX_S.
+ */
+import { exec } from 'node:child_process';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, extname, isAbsolute, join } from 'node:path';
+import { z } from 'zod';
+import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { getPathString } from '@appubot/agent-runtime';
+import {
+  DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
+  clampBox, dashboardSourceKey, freeSpot, newId, settleBoxes,
+  type Dashboard, type DashboardCard, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
+} from '@appubot/protocol';
+import type { AgentContext } from '../auth';
+import type { CoreCtx } from '../context';
+import { JsonFile } from '../store';
+import { errMsg, RpcError } from '../util';
+
+type StoredCard = Omit<DashboardCard, 'source'> & { source?: DashboardSource };
+interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string> }
+
+const FILE = 'dashboard.json';
+/** how often the schedule looks for a card due */
+const TICK_MS = 5_000;
+const FETCH_TIMEOUT_MS = 15_000;
+const COMMAND_TIMEOUT_MS = 20_000;
+/** the most a source may answer */
+export const ANSWER_MAX = 512 * 1024;
+/** refreshes running at once */
+const RUNNING_MAX = 2;
+/** a number card's line keeps this many of its latest values */
+const SPARK_KEEP = 30;
+const ERROR_MAX = 300;
+const IMAGE_MAX = 5 * 1024 * 1024;
+const IMAGE_TYPES: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
+const CARD_ID = /^[\w-]{1,60}$/;
+
+/** How long a source waits before its next run: its interval, doubled for each failure in a row, up to the cap. */
+export function refreshDelayMs(everyS: number, failures: number): number {
+  return Math.min(everyS * 2 ** Math.max(0, failures), Math.max(everyS, DASHBOARD_BACKOFF_MAX_S)) * 1000;
+}
+
+/** A command's environment: the login PATH and the variables a shell needs (HOME, USER, SHELL…), nothing of AppuBot's. */
+export async function commandEnv(): Promise<Record<string, string>> {
+  return { ...getDefaultEnvironment(), PATH: await getPathString().catch(() => getDefaultEnvironment().PATH ?? '') };
+}
+
+/** Runs a command line in `cwd` with `env` alone: its output, or an error with the last line it printed. */
+export function runCommand(command: string, cwd: string, env: Record<string, string>): Promise<string> {
+  return new Promise((resolve, reject) => {
+    exec(command, { cwd, env, timeout: COMMAND_TIMEOUT_MS, maxBuffer: ANSWER_MAX, windowsHide: true, encoding: 'utf8' }, (e, stdout, stderr) => {
+      if (!e) { resolve(stdout); return; }
+      const last = (stderr || '').trim().split(/\r?\n/).pop();
+      reject(new Error(e.killed ? 'The command took too long' : last || e.message));
+    });
+  });
+}
+
+/** Reads a URL (GET, no cookies) as text: its answer, or an error naming the HTTP status. */
+export async function readUrl(fetchFn: typeof fetch, url: string): Promise<string> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const r = await fetchFn(url, { signal: ctl.signal, redirect: 'follow', headers: { accept: 'application/json, text/plain;q=0.9, */*;q=0.5' } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (Number(r.headers.get('content-length') ?? 0) > ANSWER_MAX) throw new Error('The answer is too big');
+    const body = new Uint8Array(await r.arrayBuffer());
+    if (body.byteLength > ANSWER_MAX) throw new Error('The answer is too big');
+    return new TextDecoder().decode(body);
+  } catch (e) {
+    if (ctl.signal.aborted) throw new Error('The URL took too long to answer');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const NUMBER = /^-?\d+(?:\.\d+)?$/;
+const numberOrText = (v: number | string): number | string => (typeof v === 'number' ? v : NUMBER.test(v.trim()) ? Number(v.trim()) : v.trim().slice(0, 40));
+const short = (s: string): string => (s.length > ERROR_MAX ? `${s.slice(0, ERROR_MAX - 1)}…` : s);
+const problem = (e: z.ZodError): string => short(z.prettifyError(e).replace(/\s*\n\s*/g, '; '));
+
+/** The part of an answer at a dot path ("data.total", "items.0.name"). */
+export function pickPath(v: unknown, path: string): unknown {
+  let at = v;
+  for (const key of path.split('.').filter(Boolean)) {
+    if (Array.isArray(at) && /^\d+$/.test(key)) at = at[Number(key)];
+    else if (isObject(at) && key in at) at = at[key];
+    else throw new Error(`No "${path}" in the answer`);
+  }
+  return at;
+}
+
+function tableOf(rows: unknown[], columns: string[]): unknown {
+  if (rows.every(Array.isArray)) return { columns, rows };
+  const objects = rows.filter(isObject);
+  const keys = [...new Set(objects.flatMap((o) => Object.keys(o)))].slice(0, 10);
+  const cell = (v: unknown) => (typeof v === 'number' ? v : v === undefined || v === null ? '' : typeof v === 'string' ? v.slice(0, 200) : JSON.stringify(v).slice(0, 200));
+  return { columns: keys, rows: objects.slice(0, 100).map((o) => keys.map((k) => cell(o[k]))) };
+}
+
+/**
+ * A card's data after its source answered `raw`: JSON (at `pick`, if given) or plain text. A number takes a bare
+ * value (and adds it to its line), a note a bare text, a list an array of texts or items, a table an array of rows or
+ * of objects, progress a bare value for its first bar; an object is laid over the data the card has. Throws when the
+ * result doesn't fit the card's kind.
+ */
+export function answerData(kind: DashboardCardKind, data: Record<string, unknown>, raw: string, pick?: string): Record<string, unknown> {
+  const text = raw.trim();
+  let v: unknown;
+  try { v = JSON.parse(text); } catch { v = text; }
+  if (pick) v = pickPath(v, pick);
+  let next: Record<string, unknown>;
+  switch (kind) {
+    case 'number': {
+      next = typeof v === 'number' || typeof v === 'string' ? { ...data, value: numberOrText(v) } : { ...data, ...(isObject(v) ? v : {}) };
+      const value = next.value;
+      const n = typeof value === 'number' ? value : typeof value === 'string' && NUMBER.test(value) ? Number(value) : null;
+      if (n !== null && !(isObject(v) && 'spark' in v)) next.spark = [...(Array.isArray(data.spark) ? (data.spark as number[]) : []), n].slice(-SPARK_KEEP);
+      break;
+    }
+    case 'note':
+      next = typeof v === 'string' || typeof v === 'number' ? { text: String(v) } : { ...data, ...(isObject(v) ? v : {}) };
+      break;
+    case 'list':
+      next = Array.isArray(v) ? { items: v.slice(0, 40).map((i) => (typeof i === 'string' || typeof i === 'number' ? { text: String(i) } : i)) } : { ...data, ...(isObject(v) ? v : {}) };
+      break;
+    case 'table':
+      next = Array.isArray(v) ? (tableOf(v, Array.isArray(data.columns) ? (data.columns as string[]) : []) as Record<string, unknown>) : { ...data, ...(isObject(v) ? v : {}) };
+      break;
+    case 'progress': {
+      const items = Array.isArray(data.items) ? (data.items as Record<string, unknown>[]) : [];
+      const n = typeof v === 'number' ? v : typeof v === 'string' && NUMBER.test(v) ? Number(v) : null;
+      next = n !== null ? { items: items.map((it, i) => (i === 0 ? { ...it, value: n } : it)) } : Array.isArray(v) ? { items: v } : { ...data, ...(isObject(v) ? v : {}) };
+      break;
+    }
+    default:
+      next = { ...data, ...(isObject(v) ? v : {}) };
+  }
+  if (!isObject(v) && !Array.isArray(v) && ['chart', 'image'].includes(kind)) throw new Error(`A ${kind} card needs a JSON object`);
+  const r = DASHBOARD_DATA[kind].safeParse(next);
+  if (!r.success) throw new Error(`The answer doesn't fit a ${kind} card: ${problem(r.error)}`);
+  return r.data as Record<string, unknown>;
+}
+
+/** The file as read: cards that still fit their shape (one that doesn't is dropped), and the Allows of cards still there. */
+function normalize(raw: unknown): DashboardFile {
+  const file = isObject(raw) ? raw : {};
+  const cards: StoredCard[] = [];
+  for (const c of Array.isArray(file.cards) ? file.cards : []) {
+    if (!isObject(c)) continue;
+    const r = DashboardCardSchema.safeParse({ ...c, ...(isObject(c.source) ? { source: { ...c.source, allowed: false } } : {}) });
+    if (!r.success || cards.some((x) => x.id === r.data.id)) continue;
+    const { source, ...rest } = r.data;
+    cards.push(source ? { ...rest, source: { kind: source.kind, target: source.target, everyS: source.everyS, ...(source.pick ? { pick: source.pick } : {}) } } : rest);
+  }
+  const allowed: Record<string, string> = {};
+  if (isObject(file.allowed)) for (const [id, key] of Object.entries(file.allowed)) if (typeof key === 'string' && cards.some((c) => c.id === id)) allowed[id] = key;
+  return { cards: cards.slice(0, DASHBOARD_CARDS_MAX), allowed };
+}
+
+const minutes = (s: number): string => {
+  const m = s / 60;
+  return m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${Number.isInteger(m) ? m : m.toFixed(1)} min`;
+};
+
+export class DashboardService {
+  private file: JsonFile<DashboardFile>;
+  /** each allowed card's next run and its failures in a row (this run only: a restart starts them over) */
+  private due = new Map<string, { at: number; failures: number }>();
+  private running = new Set<string>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+  /** how a command runs and a URL is read (tests put their own in) */
+  run = async (command: string, cwd: string): Promise<string> => runCommand(command, cwd, await commandEnv());
+  read = (url: string): Promise<string> => readUrl(this.ctx.deps.fetch ?? fetch, url);
+  now = (): number => Date.now();
+
+  constructor(private ctx: CoreCtx) {
+    this.file = new JsonFile<DashboardFile>(join(ctx.paths.dataDir, FILE), () => ({ cards: [], allowed: {} }), 150, ctx.log, normalize);
+  }
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.timer.unref?.();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.file.flush();
+  }
+
+  /* ---------- the board ---------- */
+
+  private cards(): StoredCard[] { return this.file.get().cards; }
+  private card(id: string): StoredCard {
+    const c = this.cards().find((x) => x.id === id);
+    if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard`);
+    return c;
+  }
+  /** whether the person allowed the card's source as it is now */
+  isAllowed(c: StoredCard): boolean {
+    return !!c.source && this.file.get().allowed[c.id] === dashboardSourceKey(c.source);
+  }
+
+  get(): Dashboard {
+    return { cards: this.cards().map((c) => ({ ...c, ...(c.source ? { source: { ...c.source, allowed: this.isAllowed(c) } } : {}) }) as DashboardCard) };
+  }
+
+  private save(fn: (f: DashboardFile) => DashboardFile): Dashboard {
+    this.file.set(fn(this.file.get()));
+    const board = this.get();
+    this.ctx.bus.emit('dashboard.updated', board);
+    return board;
+  }
+
+  /** the person moved or resized `moved`: every card's place as the window has it, the overlaps settled */
+  layout(p: { cards: { id: string; x: number; y: number; w: number; h: number }[]; moved?: string }): Dashboard {
+    const given = new Map(p.cards.map((c) => [c.id, c]));
+    return this.save((f) => {
+      const placed = settleBoxes(f.cards.map((c) => { const g = given.get(c.id); return g ? { ...c, x: g.x, y: g.y, w: g.w, h: g.h } : c; }), p.moved);
+      return { ...f, cards: placed };
+    });
+  }
+
+  remove(id: string): Dashboard {
+    this.card(id);
+    this.due.delete(id);
+    return this.save((f) => {
+      const allowed = { ...f.allowed };
+      delete allowed[id];
+      return { cards: settleBoxes(f.cards.filter((c) => c.id !== id)), allowed };
+    });
+  }
+
+  /** the person's Allow for the source they were shown (`target`): refused when the card's source is another by now */
+  allow(id: string, target: string): Dashboard {
+    const c = this.card(id);
+    if (!c.source || c.source.target !== target) throw new RpcError('conflict', 'This card\'s refresh changed. Look at it again.');
+    const key = dashboardSourceKey(c.source);
+    this.due.set(id, { at: this.now(), failures: 0 });
+    const board = this.save((f) => ({ ...f, allowed: { ...f.allowed, [id]: key } }));
+    queueMicrotask(() => this.tick());
+    return board;
+  }
+
+  /** the person's Don't allow: the card keeps its data, and its source goes */
+  deny(id: string): Dashboard {
+    this.card(id);
+    this.due.delete(id);
+    return this.save((f) => {
+      const allowed = { ...f.allowed };
+      delete allowed[id];
+      return { allowed, cards: f.cards.map((c) => { if (c.id !== id) return c; const { source: _s, error: _e, ...rest } = c; return rest; }) };
+    });
+  }
+
+  /** refresh an allowed card now (the card's Refresh) */
+  async refresh(id: string): Promise<Dashboard> {
+    const c = this.card(id);
+    if (!this.isAllowed(c)) throw new RpcError('forbidden', 'This card\'s refresh isn\'t allowed');
+    await this.refreshCard(id);
+    return this.get();
+  }
+
+  /* ---------- the schedule ---------- */
+
+  private tick(): void {
+    const now = this.now();
+    for (const c of this.cards()) {
+      if (this.running.size >= RUNNING_MAX) return;
+      if (!c.source || this.running.has(c.id)) continue;
+      if (!this.isAllowed(c)) { this.due.delete(c.id); continue; }
+      let d = this.due.get(c.id);
+      if (!d) {
+        d = { at: Math.max(now, (c.refreshedAt ?? 0) + c.source.everyS * 1000), failures: 0 };
+        this.due.set(c.id, d);
+      }
+      if (now >= d.at) void this.refreshCard(c.id);
+    }
+  }
+
+  private cwdOf(c: StoredCard): string {
+    const bot = c.botId ? this.ctx.s.bots.get(c.botId) : undefined;
+    return bot?.workspace && existsSync(bot.workspace) ? bot.workspace : homedir();
+  }
+
+  private async refreshCard(id: string): Promise<void> {
+    if (this.running.has(id)) return;
+    const c = this.cards().find((x) => x.id === id);
+    if (!c?.source || !this.isAllowed(c)) return;
+    const source = c.source;
+    const key = dashboardSourceKey(source);
+    this.running.add(id);
+    let data: Record<string, unknown> | null = null;
+    let error: string | null = null;
+    try {
+      const raw = source.kind === 'url' ? await this.read(source.target) : await this.run(source.target, this.cwdOf(c));
+      if (raw.length > ANSWER_MAX) throw new Error('The answer is too big');
+      data = answerData(c.kind, c.data as Record<string, unknown>, raw, source.pick);
+    } catch (e) {
+      error = short(errMsg(e) || 'Failed');
+    } finally {
+      this.running.delete(id);
+    }
+    // the card, its source and its Allow as they are now: a change meanwhile drops this answer
+    const now = this.cards().find((x) => x.id === id);
+    if (!now?.source || dashboardSourceKey(now.source) !== key || !this.isAllowed(now)) return;
+    const failures = error ? (this.due.get(id)?.failures ?? 0) + 1 : 0;
+    const at = this.now();
+    this.due.set(id, { at: at + refreshDelayMs(now.source.everyS, failures), failures });
+    if (error) this.ctx.log.warn(`dashboard: card ${id} did not refresh (${failures} in a row)`, error);
+    this.save((f) => ({
+      ...f,
+      cards: f.cards.map((x) => {
+        if (x.id !== id) return x;
+        if (error) return { ...x, error };
+        const { error: _e, ...rest } = x;
+        return { ...rest, data, refreshedAt: at } as StoredCard;
+      }),
+    }));
+  }
+
+  /* ---------- the bots' tools ---------- */
+
+  /** `dashboard_list_cards`: each card in a line */
+  agentList(): MethodResult<'agent.dashboard.list'> {
+    const cards = this.cards();
+    if (!cards.length) return { text: 'The Dashboard has no cards.' };
+    const line = (c: StoredCard) => {
+      const where = `${c.w}×${c.h} at column ${c.x + 1}, row ${c.y + 1}`;
+      const refresh = c.source ? `; refresh: ${c.source.kind} ${c.source.target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
+      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where}${refresh}\n  data: ${JSON.stringify(c.data).slice(0, 600)}`;
+    };
+    return { text: `${cards.length} card(s):\n${cards.map(line).join('\n')}` };
+  }
+
+  /** `dashboard_set_card`: a new card, or a change to one; its source, new or changed, waits for the person's Allow */
+  agentSet(a: AgentContext, p: DashboardSetParams): MethodResult<'agent.dashboard.set'> {
+    const id = p.id?.trim() || newId('card');
+    if (!CARD_ID.test(id)) throw new RpcError('invalid_params', 'A card id is letters, digits, - and _ (60 at most).');
+    const old = this.cards().find((c) => c.id === id);
+    if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
+    const data = p.kind === 'image' ? this.imageData(p.data, old) : this.parseData(p.kind, p.data);
+    const source = this.sourceOf(p, old);
+    const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
+    const size = { w: p.w ?? (old && old.kind === p.kind ? old.w : DASHBOARD_SIZES[p.kind].w), h: p.h ?? (old && old.kind === p.kind ? old.h : DASHBOARD_SIZES[p.kind].h) };
+    const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
+    const now = this.now();
+    const board = this.save((f) => {
+      const others = f.cards.filter((c) => c.id !== id);
+      const box = old ? clampBox({ id, x: old.x, y: old.y, ...size }) : clampBox({ id, x: 0, y: 0, ...size });
+      if (!old) Object.assign(box, freeSpot(others, box.w, box.h));
+      const base = { id, title: p.title.trim(), x: box.x, y: box.y, w: box.w, h: box.h, botId: old?.botId ?? a.botId, updatedAt: now };
+      const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
+      const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}) } as StoredCard;
+      const cards = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
+      const allowed = { ...f.allowed };
+      if (!source || changedSource) delete allowed[id];
+      return { cards: old && (old.w !== box.w || old.h !== box.h) ? settleBoxes(cards, id) : cards, allowed };
+    });
+    if (!source || changedSource) this.due.delete(id);
+    const card = board.cards.find((c) => c.id === id)!;
+    let text = `Card "${card.title}" (id ${id}) is on the Dashboard.`;
+    if (card.source) {
+      const what = `${card.source.kind === 'url' ? 'reading' : 'running'} ${card.source.target} every ${minutes(card.source.everyS)}`;
+      text += card.source.allowed
+        ? ` It keeps refreshing, ${what}.`
+        : ` Its refresh (${what}) waits for the user's Allow on the card; until then it shows the data you gave. Tell the user to allow it on the Dashboard.`;
+      if (clamped) text += ` (The interval is between ${minutes(DASHBOARD_REFRESH_MIN_S)} and ${minutes(DASHBOARD_REFRESH_MAX_S)}.)`;
+    }
+    return { id, text };
+  }
+
+  /** `dashboard_remove_card` */
+  agentRemove(id: string): MethodResult<'agent.dashboard.remove'> {
+    const c = this.card(id);
+    this.remove(id);
+    return { text: `Removed "${c.title}" from the Dashboard.` };
+  }
+
+  private parseData(kind: DashboardCardKind, data: unknown): Record<string, unknown> {
+    const r = DASHBOARD_DATA[kind].safeParse(data);
+    if (!r.success) throw new RpcError('invalid_params', `data doesn't fit a ${kind} card: ${problem(r.error)}`);
+    return r.data as Record<string, unknown>;
+  }
+
+  /** an image card's picture: a file on this computer (`data.path`), kept by AppuBot; without one the card's own stays */
+  private imageData(data: Record<string, unknown>, old: StoredCard | undefined): Record<string, unknown> {
+    const alt = typeof data.alt === 'string' ? data.alt.slice(0, 200) : undefined;
+    const fit = data.fit === 'cover' || data.fit === 'contain' ? data.fit : undefined;
+    const extra = { ...(alt ? { alt } : {}), ...(fit ? { fit } : {}) };
+    const path = typeof data.path === 'string' ? data.path.trim() : '';
+    if (!path) {
+      if (old?.kind === 'image') return { ...old.data, ...extra };
+      throw new RpcError('invalid_params', 'An image card needs data.path: the absolute path of a PNG, JPEG, GIF or WebP file on this computer.');
+    }
+    const type = IMAGE_TYPES[extname(path).toLowerCase()];
+    if (!isAbsolute(path) || !type) throw new RpcError('invalid_params', 'data.path must be the absolute path of a PNG, JPEG, GIF or WebP file.');
+    let size: number;
+    try { size = statSync(path).size; } catch { throw new RpcError('not_found', `No file at ${path}`); }
+    if (size > IMAGE_MAX) throw new RpcError('invalid_params', 'The picture is over 5 MB.');
+    const file = this.ctx.s.files.upload(new Uint8Array(readFileSync(path)), basename(path), type);
+    return { url: file.url, ...extra };
+  }
+
+  /** the card's source after this change: left out keeps the old one, null takes it away */
+  private sourceOf(p: DashboardSetParams, old: StoredCard | undefined): DashboardSource | undefined {
+    if (p.refresh === null) return undefined;
+    if (p.refresh === undefined) return p.kind === 'image' ? undefined : old?.source;
+    if (p.kind === 'image') throw new RpcError('invalid_params', 'An image card doesn\'t refresh.');
+    const { url, command, everyMinutes, pick } = p.refresh;
+    if (!!url === !!command) throw new RpcError('invalid_params', 'refresh takes a url or a command (one of them).');
+    if (url) {
+      let u: URL;
+      try { u = new URL(url.trim()); } catch { throw new RpcError('invalid_params', `Not a URL: ${url}`); }
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new RpcError('invalid_params', 'refresh.url must be an http or https URL.');
+    }
+    const everyS = Math.min(DASHBOARD_REFRESH_MAX_S, Math.max(DASHBOARD_REFRESH_MIN_S, Math.round(everyMinutes * 60)));
+    return { kind: url ? 'url' : 'command', target: (url ?? command)!.trim(), everyS, ...(pick?.trim() ? { pick: pick.trim() } : {}) };
+  }
+}

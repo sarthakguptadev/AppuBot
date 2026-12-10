@@ -17,6 +17,7 @@ import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, Vau
 import { CloudGatewayEvents, CloudGatewayMethods } from './cloud';
 import { BrowserEvents, BrowserMethods } from './browser';
 import { BackupEvents, BackupMethods } from './backup';
+import { DashboardEvents, DashboardMethods } from './dashboard';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema, ControlLevel, DesktopControlParamsSchema, DesktopControlResultSchema, MacControlStatusSchema,
@@ -1341,6 +1342,9 @@ export const Methods = {
 
   /* backups of everything on this computer (backup.ts) */
   ...BackupMethods,
+
+  /* the Dashboard: cards the bots keep, laid out by the person (dashboard.ts) */
+  ...DashboardMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1436,6 +1440,8 @@ export const Events = {
   ...BrowserEvents,
   /* backups (backup.ts) */
   ...BackupEvents,
+  /* the Dashboard (dashboard.ts) */
+  ...DashboardEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

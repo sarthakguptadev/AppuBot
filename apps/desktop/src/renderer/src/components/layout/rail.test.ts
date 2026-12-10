@@ -225,15 +225,17 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
+  it('keeps this Mac\'s button, the Dashboard, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     // a build without the account service lists this Mac alone: its icon, no All, no Add
     cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(3);
+    expect(strip.match(/<button/g)?.length).toBe(4);
     expect(button(strip)).toEqual([expect.stringMatching(/^Computer: /), 'local', null]);
     expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
+    expect(strip).toContain('aria-label="Dashboard"');
+    expect(strip.indexOf('aria-label="Dashboard"')).toBeLessThan(strip.indexOf('aria-label="Search"'));
     expect(strip).toContain('aria-label="Search"');
     expect(strip).not.toContain('aria-label="Home"');
     const foot = html.split('</nav>').at(-1)!;

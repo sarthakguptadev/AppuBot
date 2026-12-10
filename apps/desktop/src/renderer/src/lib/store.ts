@@ -243,8 +243,8 @@ export interface AppState {
   voiceMode: { botId: string; threadId: string | null } | null;
 }
 
-/** The pages that take the chat's place: what the bots did lately, and every chat searched. */
-export type MainPage = 'search';
+/** The pages that take the chat's place: every chat searched, and the Dashboard. */
+export type MainPage = 'search' | 'dashboard';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;

@@ -45,6 +45,7 @@ import { JsonFile } from './store';
 import { FilesService } from './services/files';
 import { AgentBridgeService } from './services/agentBridge';
 import { DocumentsService } from './services/documents';
+import { DashboardService } from './services/dashboard';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
@@ -157,6 +158,7 @@ export function createCore(deps: CoreDeps): Core {
   s.chat = new ChatService(ctx);
   s.agentBridge = new AgentBridgeService(ctx);
   s.documents = new DocumentsService(ctx);
+  s.dashboard = new DashboardService(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);
@@ -220,6 +222,7 @@ export function createCore(deps: CoreDeps): Core {
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.routines.start();
+      s.dashboard.start();
       traceMark('core:voice-routines');
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');
@@ -286,6 +289,7 @@ export function createCore(deps: CoreDeps): Core {
       s.limits.stop();
       await step('teach', () => s.teach.shutdown());
       await step('routines', () => s.routines.stop());
+      await step('dashboard', () => s.dashboard.stop());
       s.groups.shutdown();
       s.desktopControl.shutdown();
       s.handoffs.shutdown();

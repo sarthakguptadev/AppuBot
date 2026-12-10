@@ -1148,6 +1148,15 @@ export const en = {
   'general.onScreen.mainScreen': 'Main',
   'general.onScreen.left': 'Left',
   'general.onScreen.right': 'Right',
+  // the Dashboard
+  'dashboard.title': 'Dashboard',
+  'dashboard.empty': 'Ask a bot to add a card',
+  'dashboard.refresh': 'Refresh',
+  'dashboard.remove': 'Remove',
+  'dashboard.more': 'More',
+  'dashboard.allow': 'Allow',
+  'dashboard.dontAllow': 'Don\'t allow',
+  'dashboard.every': 'Every {time}',
   // search across every chat
   'search.placeholder': 'Search every chat',
   'search.empty': 'No messages found',

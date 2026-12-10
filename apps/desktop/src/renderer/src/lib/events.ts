@@ -373,6 +373,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'backup.status':
       remember('backup', payload);
       return;
+    case 'dashboard.updated':
+      remember('dashboard', payload);
+      return;
     case 'notification': {
       const n = payload as P<'notification'>;
       // main sends a notice here only while the app is in front, or when its OS notification couldn't go out. A
