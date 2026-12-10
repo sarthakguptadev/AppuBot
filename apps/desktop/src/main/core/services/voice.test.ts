@@ -6,6 +6,7 @@ import { VOICE_MODELS, VOICE_WARM_MS, type EventPayload, type Message, type Voic
 import { createCore, type Core } from '../app';
 import type { CoreDeps } from '../context';
 import { FakeRuntime } from '../testing/fakeRuntime';
+import { HOSTED, serverCloud } from '../testing/serverCore';
 import { RpcError, silentLogger } from '../util';
 import { decodeOggOpus, encodeOggOpus } from '../audio/opus';
 import { pcmToWav, wavDecode } from '../audio/pcm';
@@ -113,6 +114,26 @@ describe('VoiceService', () => {
     expect(asked.every((u) => /supertonic/i.test(u))).toBe(true);
     // asked to read before it is there: it says so (and asks for the voice again), never "download it in Settings"
     await expect(voice.speak({ text: 'Hi' })).rejects.toMatchObject({ code: 'voice_not_ready', message: expect.stringMatching(/still being set up/) });
+  });
+
+  it('a person’s own server fetches its voice at the first reading, not at start; a hosted computer at start, as before', async () => {
+    const asked: string[] = [];
+    const offline = (async (url: unknown) => { asked.push(String(url)); throw new Error('offline'); }) as unknown as typeof fetch;
+    const voiceAsked = () => asked.filter((u) => /supertonic/i.test(u));
+    const voice = await boot({ deps: { voiceRuntime: { addonPath: __filename, speakOnly: 'Reads aloud only.' }, fetch: offline, cloud: serverCloud() } });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(voiceAsked()).toEqual([]);
+    expect(voice.status()).toMatchObject({ speaks: true });
+    await expect(voice.speak({ text: 'Hi' })).rejects.toMatchObject({ code: 'voice_not_ready' });
+    for (let i = 0; i < 50 && !voiceAsked().length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(voiceAsked().length).toBeGreaterThan(0);
+    await core.stop();
+    rmSync(root, { recursive: true, force: true });
+    root = mkdtempSync(join(tmpdir(), 'appubot-voice-'));
+    asked.length = 0;
+    await boot({ deps: { voiceRuntime: { addonPath: __filename, speakOnly: 'Reads aloud only.' }, fetch: offline, cloud: { ...HOSTED } } });
+    for (let i = 0; i < 50 && !voiceAsked().length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(voiceAsked().length).toBeGreaterThan(0);
   });
 
   it('downloads the models the settings pick in the background, once each, and never one removed by hand', async () => {
