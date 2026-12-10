@@ -28,6 +28,8 @@ let bot: Bot;
 let older: Thread;
 let current: Thread;
 let started: Thread;
+/** agents' tools bridges kept open as a running agent's are: closing one is a lost bridge, and the next turn restarts its agent */
+const bridges: GatewayClient[] = [];
 
 function connect(token: string, id: string): Promise<GatewayClient> {
   const c = new GatewayClient({ baseUrl: `http://127.0.0.1:${core.gateway.port}`, token, device: { id, name: id, platform: 'cli' }, WebSocketImpl: WS, callTimeoutMs: 10_000 });
@@ -112,6 +114,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   owner?.close();
+  for (const b of bridges) b.close();
   await core?.stop();
   rmSync(root, { recursive: true, force: true });
 });
@@ -439,7 +442,7 @@ describe('a bot\'s memory', () => {
     const read = await agent.call('agent.memory.read', {});
     expect(read).toMatchObject({ memory: memory(), chars: memory().length, path: join(bot.workspace, 'MEMORY.md') });
     await expect(owner.call('agent.memory.read', {})).rejects.toMatchObject({ code: 'forbidden' });
-    agent.close();
+    bridges.push(agent);
   });
 
   it('never restarts a running session for a memory edit; a new thread starts with it, or without it once cleared', async () => {
