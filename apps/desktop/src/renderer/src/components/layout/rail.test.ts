@@ -111,12 +111,12 @@ describe('rail', async () => {
     expect(sidebar().split('<nav')[0]).not.toContain('aria-label="Dashboard"');
   });
 
-  it('draws AppuBot\'s icon at the top as large as the buttons, with their corners', async () => {
+  it('starts with the tabs, on the sidebar\'s own background, with no icon of AppuBot above them', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
-    const logo = /<span[^>]*>/.exec(rail())![0];
-    expect(logo).toContain('width:36px;height:36px');
-    expect(logo).toContain('rounded-control');
-    expect(logo).not.toContain('rounded-[23%]');
+    const html = rail();
+    expect(html).toMatch(/^<div class="[^"]*"[^>]*><div role="tablist"/);
+    expect(html).not.toContain('app-rail');
+    expect(html).not.toContain('background:#');
   });
 
   it('puts one round computers button before search and +, dressed as they are, All by default', async () => {

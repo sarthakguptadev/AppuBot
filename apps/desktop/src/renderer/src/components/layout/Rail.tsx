@@ -1,6 +1,6 @@
 import { useT } from '../../lib/i18n';
 import { LayoutDashboard, Mail, MessageCircle, Plus, Search, SupportBubble, User } from '../ui/icons';
-import { FlatLogo, Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
+import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { MAC_WINDOW, shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
 import { RAISED, RAISED_ON } from './Sidebar';
@@ -21,7 +21,7 @@ const RAIL_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] te
 /** the rail's icons: 20px, with a 1.67px line */
 const RAIL_ICON = { size: 20, strokeWidth: 2 } as const;
 /** a dot on a circle's bottom-right edge, ringed in the window's colour like an avatar's presence dot */
-const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-rail-solid,var(--ab-bg))]';
+const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 
 /**
  * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is
@@ -157,9 +157,9 @@ function AccountButton() {
 }
 
 /**
- * The window's left edge, a quiet column of buttons on a strip darker than the sidebar beside it (index.css): AppuBot's icon at the top, drawn flat as a square the buttons' size (under
- * macOS's traffic lights, which share the column's top), then the tabs (railTabs.ts: Bots, for now), the one picked
- * filled, and the Dashboard below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
+ * The window's left edge, a quiet column of buttons on the sidebar's own background: the tabs at the top (railTabs.ts:
+ * Bots, for now; under macOS's traffic lights, which share the column's top), the one picked filled, and the Dashboard
+ * below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
  * window.
  */
@@ -167,9 +167,8 @@ export function Rail() {
   const picked = useRailTab((s) => s.tab);
   const dashboard = useStore((s) => s.mainPage === 'dashboard');
   return (
-    <div className={cn('app-rail drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[42px]' : 'pt-3')} style={{ width: RAIL_WIDTH }}>
-      <FlatLogo size={36} className="pointer-events-none select-none rounded-control" />
-      <div role="tablist" aria-orientation="vertical" className="mt-1.5 flex flex-col items-center gap-1.5">
+    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[42px]' : 'pt-3')} style={{ width: RAIL_WIDTH }}>
+      <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
         {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !dashboard} />)}
       </div>
       <div className="mt-1.5 flex flex-col items-center">
