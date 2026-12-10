@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "बॉट के अनुसार",
   "prefs.title.usage.byChat": "चैट के अनुसार",
   "prefs.title.usage.trends": "रुझान",
+  "prefs.title.usage.breakdown": "ब्योरा",
   "prefs.title.account.signedIn": "साइन इन है",
   "prefs.title.account.computers": "आपके कंप्यूटर",
   "prefs.title.account.fix": "अपना कंप्यूटर ठीक करें",

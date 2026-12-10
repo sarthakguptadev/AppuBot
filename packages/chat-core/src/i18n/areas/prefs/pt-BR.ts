@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "Por bot",
   "prefs.title.usage.byChat": "Por conversa",
   "prefs.title.usage.trends": "Tendências",
+  "prefs.title.usage.breakdown": "Detalhamento",
   "prefs.title.account.signedIn": "Conectado",
   "prefs.title.account.computers": "Seus computadores",
   "prefs.title.account.fix": "Consertar seu computador",

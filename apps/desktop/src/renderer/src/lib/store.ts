@@ -225,7 +225,7 @@ export interface AppState {
   billingOpen: boolean;
   /** an anchor in it to scroll to once it shows (the plan cards, Your plan) */
   billingTarget: string | null;
-  /** a setting row/group anchor to scroll to once the section shows (settings search) */
+  /** a setting row/group anchor to scroll to once the section shows (settings search); Settings › Usage opens the Usage page, which scrolls to it there */
   settingsTarget: string | null;
   /** an agent whose sign-in starts once Settings › Agents shows its row (a failed turn's Sign in: `ui.signInToAgent`) */
   agentSignIn: string | null;
@@ -771,6 +771,7 @@ export const ui = {
   /** A Settings page; Billing (and the old Cloud page main still names) opens the Billing popup instead, Settings staying as it is. */
   openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
     if (section === 'billing' || section === 'cloud') { ui.openBilling(target); return; }
+    if (section === 'usage') { setState({ mainPage: 'usage', rightOpen: false, settingsSection: null, settingsTarget: target ?? null, appsOpen: false, billingOpen: false }); return; }
     setState({ settingsSection: section, settingsTarget: target ?? null, appsOpen: false, billingOpen: false, billingTarget: null });
   },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }); },

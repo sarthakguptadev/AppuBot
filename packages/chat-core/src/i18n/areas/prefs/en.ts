@@ -34,6 +34,7 @@ export const en = {
   'prefs.title.usage.byBot': 'By bot',
   'prefs.title.usage.byChat': 'By chat',
   'prefs.title.usage.trends': 'Trends',
+  'prefs.title.usage.breakdown': 'Breakdown',
   'prefs.title.account.signedIn': 'Signed in',
   'prefs.title.account.computers': 'Your computers',
   'prefs.title.account.fix': 'Fix your computer',

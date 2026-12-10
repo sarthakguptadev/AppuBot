@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "Theo bot",
   "prefs.title.usage.byChat": "Theo cuộc trò chuyện",
   "prefs.title.usage.trends": "Xu hướng",
+  "prefs.title.usage.breakdown": "Chi tiết",
   "prefs.title.account.signedIn": "Đã đăng nhập",
   "prefs.title.account.computers": "Máy tính của bạn",
   "prefs.title.account.fix": "Sửa máy tính của bạn",

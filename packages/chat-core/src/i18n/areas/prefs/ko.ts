@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "봇별",
   "prefs.title.usage.byChat": "채팅별",
   "prefs.title.usage.trends": "추이",
+  "prefs.title.usage.breakdown": "세부 내역",
   "prefs.title.account.signedIn": "로그인됨",
   "prefs.title.account.computers": "내 컴퓨터",
   "prefs.title.account.fix": "컴퓨터 고치기",

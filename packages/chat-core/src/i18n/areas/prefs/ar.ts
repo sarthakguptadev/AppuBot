@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "حسب البوت",
   "prefs.title.usage.byChat": "حسب المحادثة",
   "prefs.title.usage.trends": "الاتجاهات",
+  "prefs.title.usage.breakdown": "التفاصيل",
   "prefs.title.account.signedIn": "تم تسجيل الدخول",
   "prefs.title.account.computers": "أجهزة الكمبيوتر الخاصة بك",
   "prefs.title.account.fix": "إصلاح الكمبيوتر",

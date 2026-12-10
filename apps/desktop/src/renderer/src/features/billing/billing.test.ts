@@ -86,12 +86,12 @@ describe('the Billing popup', async () => {
 
   describe('opens from every way to Billing', () => {
     it("Settings' Billing row, the command palette and search open the popup over the page Settings shows", () => {
-      ui.openSettings('usage');
+      ui.openSettings('voice');
       ui.openSettings('billing');
-      expect([getState().settingsSection, getState().billingOpen, getState().billingTarget]).toEqual(['usage', true, null]);
+      expect([getState().settingsSection, getState().billingOpen, getState().billingTarget]).toEqual(['voice', true, null]);
       ui.closeBilling();
       ui.openSettings('billing', settingAnchorId(BILLING_PLAN_TITLE));
-      expect([getState().settingsSection, getState().billingOpen, getState().billingTarget]).toEqual(['usage', true, settingAnchorId(BILLING_PLAN_TITLE)]);
+      expect([getState().settingsSection, getState().billingOpen, getState().billingTarget]).toEqual(['voice', true, settingAnchorId(BILLING_PLAN_TITLE)]);
     });
 
     it("main's old Cloud page (after a sign-in or a checkout) opens it with Settings closed", () => {

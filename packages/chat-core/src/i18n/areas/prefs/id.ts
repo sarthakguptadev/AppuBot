@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "Per bot",
   "prefs.title.usage.byChat": "Per obrolan",
   "prefs.title.usage.trends": "Tren",
+  "prefs.title.usage.breakdown": "Rincian",
   "prefs.title.account.signedIn": "Sudah masuk",
   "prefs.title.account.computers": "Komputer Anda",
   "prefs.title.account.fix": "Perbaiki komputer Anda",

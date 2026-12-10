@@ -16,7 +16,7 @@ import { ProviderLogo } from '../../providers/providerLogos';
 import { LimitMeter, LimitWindowRow, TONE_TEXT } from '../../providers/LimitMeter';
 import { catalogModels } from '../../providers/useChoices';
 import { refreshLimits, useAllLimits, useLimitHistory, useNow } from '../../providers/useLimits';
-import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE, USAGE_TRENDS_TITLE } from '../nav';
+import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_BREAKDOWN_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE, USAGE_TRENDS_TITLE, settingAnchorId } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 import { tn, useT } from '../../../lib/i18n';
 import { usageCardId, useUsageFocus } from '../../usage/usageFocus';
@@ -474,11 +474,21 @@ function ActivityGroup({ shown }: { shown: UsageSummary | null }) {
   );
 }
 
-/** By bot (each bot's folder's part, named and pictured) and By chat (the chats that used the most; a click opens one). */
-function BotsAndChats({ data, elsewhere }: { data: UsageSummary; elsewhere?: { bots: readonly Bot[]; threads: readonly Thread[] } }) {
+type BreakdownTab = 'bot' | 'chat' | 'model' | 'agent';
+
+/** the titles a search result or a link can open the breakdown on (Settings search's "By model", nav.ts) */
+const BREAKDOWN_TITLES = (): Record<BreakdownTab, string> => ({ bot: USAGE_BY_BOT_TITLE, chat: USAGE_BY_CHAT_TITLE, model: USAGE_BY_MODEL_TITLE, agent: USAGE_BY_AGENT_TITLE });
+
+/**
+ * One table of what used the range, by bot (each bot's folder's part, named and pictured), chat (the chats that used
+ * the most; a click opens one on this computer), model or agent, picked with a toggle. A link to one of those titles
+ * (`settingsTarget`) opens it on that one.
+ */
+function BreakdownGroup({ data, elsewhere }: { data: UsageSummary; elsewhere?: { bots: readonly Bot[]; threads: readonly Thread[] } }) {
   const t = useT();
   const here = useStore((s) => s.bots);
   const hereThreads = useStore((s) => s.threads);
+  const target = useStore((s) => s.settingsTarget);
   const bots = useMemo(() => (elsewhere ? [...here, ...elsewhere.bots] : here), [here, elsewhere]);
   const threads = useMemo(() => (elsewhere ? [...hereThreads, ...elsewhere.threads] : hereThreads), [hereThreads, elsewhere]);
   const onScreen = useMemo(() => new Set(hereThreads.map((x) => x.id)), [hereThreads]);
@@ -494,19 +504,34 @@ function BotsAndChats({ data, elsewhere }: { data: UsageSummary; elsewhere?: { b
     const bot = botOf.get(th.botId);
     return [{ key: c.threadId, name: threadTitle(th), sub: bot?.name, tokens: c.tokens, costUsd: c.costUsd, leading: bot ? <BotAvatar bot={bot} size={20} still /> : <span aria-hidden className="size-5 shrink-0" />, ...(onScreen.has(c.threadId) ? { onClick: () => ui.openThread(c.threadId) } : {}) }];
   });
+  const tables: Record<BreakdownTab, { label: string; rows: (UsageRow & Partial<UsageTotals>)[] }> = {
+    bot: { label: t('prefs.usage.col.bot'), rows: botRows },
+    chat: { label: t('prefs.usage.col.chat'), rows: chatRows },
+    model: { label: t('prefs.usage.col.model'), rows: data.models.map((m) => ({ ...m, key: m.model })) },
+    agent: { label: t('prefs.usage.col.agent'), rows: data.agents.map((a) => ({ ...a, key: a.id })) },
+  };
+  const tabs = (Object.keys(tables) as BreakdownTab[]).filter((k) => tables[k].rows.length);
+  const [picked, setPicked] = useState<BreakdownTab>('bot');
+  useEffect(() => {
+    if (!target) return;
+    const titles = BREAKDOWN_TITLES();
+    const hit = (Object.keys(titles) as BreakdownTab[]).find((k) => settingAnchorId(titles[k]) === target);
+    if (hit) setPicked(hit);
+  }, [target]);
+  const tab = tabs.includes(picked) ? picked : tabs[0];
+  if (!tab) return null;
   return (
-    <>
-      {botRows.length ? (
-        <SettingsGroup title={USAGE_BY_BOT_TITLE} bare>
-          <UsageTable nameLabel={t('prefs.usage.col.bot')} rows={botRows} />
-        </SettingsGroup>
-      ) : null}
-      {chatRows.length ? (
-        <SettingsGroup title={USAGE_BY_CHAT_TITLE} bare>
-          <UsageTable nameLabel={t('prefs.usage.col.chat')} rows={chatRows} />
-        </SettingsGroup>
-      ) : null}
-    </>
+    <SettingsGroup
+      title={USAGE_BREAKDOWN_TITLE}
+      action={tabs.length > 1 ? <SettingsSegmented label={USAGE_BREAKDOWN_TITLE} value={tab} onChange={setPicked} options={tabs.map((k) => ({ value: k, label: tables[k].label }))} /> : undefined}
+      bare
+    >
+      <div className="relative">
+        {/* where a link to one of the four lands: the group's top */}
+        {Object.values(BREAKDOWN_TITLES()).map((title) => <span key={title} id={settingAnchorId(title)} aria-hidden className="absolute -top-10 scroll-mt-24" />)}
+        <UsageTable nameLabel={tables[tab].label} rows={tables[tab].rows} />
+      </div>
+    </SettingsGroup>
   );
 }
 
@@ -636,17 +661,7 @@ export function UsageSection() {
 
       {own && own.sources.length ? <ActivityGroup shown={own} /> : null}
 
-      {data && !empty && !unused ? (
-        <>
-          <BotsAndChats data={data} elsewhere={elsewhereLists} />
-          <SettingsGroup title={USAGE_BY_MODEL_TITLE} bare>
-            <UsageTable nameLabel={t('prefs.usage.col.model')} rows={data.models.map((m) => ({ ...m, key: m.model }))} />
-          </SettingsGroup>
-          <SettingsGroup title={USAGE_BY_AGENT_TITLE} bare>
-            <UsageTable nameLabel={t('prefs.usage.col.agent')} rows={data.agents.map((a) => ({ ...a, key: a.id }))} />
-          </SettingsGroup>
-        </>
-      ) : null}
+      {data && !empty && !unused ? <BreakdownGroup data={data} elsewhere={elsewhereLists} /> : null}
 
       {data && !empty ? (
         <p className="mt-6 px-4 text-note leading-normal text-muted">

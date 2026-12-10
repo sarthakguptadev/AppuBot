@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getState, setState } from '../../lib/store';
+import { getState, setState, ui } from '../../lib/store';
 import { openUsage, usageCardId, useUsageFocus } from './usageFocus';
 
 describe('openUsage', () => {
@@ -23,6 +23,16 @@ describe('openUsage', () => {
     await new Promise((r) => setTimeout(r, 5));
     openUsage('codex');
     expect(useUsageFocus.getState().at).toBeGreaterThan(first);
+  });
+});
+
+describe('Settings › Usage', () => {
+  it('opens the Usage page, with Settings closed and the anchor asked for kept for the page', () => {
+    setState({ mainPage: null, settingsSection: 'general', billingOpen: true });
+    ui.openSettings('usage', 'by-model');
+    expect([getState().mainPage, getState().settingsSection, getState().settingsTarget, getState().billingOpen]).toEqual(['usage', null, 'by-model', false]);
+    ui.openSettings('usage');
+    expect([getState().mainPage, getState().settingsSection, getState().settingsTarget]).toEqual(['usage', null, null]);
   });
 });
 

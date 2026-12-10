@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "За ботами",
   "prefs.title.usage.byChat": "За чатами",
   "prefs.title.usage.trends": "Динаміка",
+  "prefs.title.usage.breakdown": "Розподіл",
   "prefs.title.account.signedIn": "Вхід виконано",
   "prefs.title.account.computers": "Ваші комп’ютери",
   "prefs.title.account.fix": "Полагодити комп’ютер",

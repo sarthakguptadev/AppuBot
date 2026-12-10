@@ -32,6 +32,7 @@ export default {
   "prefs.title.usage.byBot": "ตามบอท",
   "prefs.title.usage.byChat": "ตามแชต",
   "prefs.title.usage.trends": "แนวโน้ม",
+  "prefs.title.usage.breakdown": "รายละเอียด",
   "prefs.title.account.signedIn": "ลงชื่อเข้าใช้แล้ว",
   "prefs.title.account.computers": "คอมพิวเตอร์ของคุณ",
   "prefs.title.account.fix": "ซ่อมคอมพิวเตอร์ของคุณ",
