@@ -494,6 +494,7 @@ export const en = {
   'prefs.usage.col.agent': 'Agent',
   'prefs.usage.col.bot': 'Bot',
   'prefs.usage.col.chat': 'Chat',
+  'prefs.usage.otherAgents': 'Others',
   'prefs.usage.noPrice.title': 'No price is known for this model, so only its tokens count',
   'prefs.usage.noPrice': 'No price',
   'prefs.usage.bots_one': '{count} bot',

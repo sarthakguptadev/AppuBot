@@ -446,6 +446,7 @@ export default {
   "prefs.usage.col.agent": "เอเจนต์",
   "prefs.usage.col.bot": "บอท",
   "prefs.usage.col.chat": "แชต",
+  "prefs.usage.otherAgents": "อื่น ๆ",
   "prefs.usage.noPrice.title": "ไม่ทราบราคาของโมเดลนี้ จึงนับเฉพาะโทเค็น",
   "prefs.usage.noPrice": "ไม่มีราคา",
   "prefs.usage.bots_other": "{count} บอท",

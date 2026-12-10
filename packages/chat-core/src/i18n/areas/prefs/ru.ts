@@ -467,6 +467,7 @@ export default {
   "prefs.usage.col.agent": "Агент",
   "prefs.usage.col.bot": "Бот",
   "prefs.usage.col.chat": "Чат",
+  "prefs.usage.otherAgents": "Другие",
   "prefs.usage.noPrice.title": "Цена этой модели неизвестна, поэтому учитываются только её токены",
   "prefs.usage.noPrice": "Без цены",
   "prefs.usage.bots_one": "{count} бот",

@@ -51,6 +51,33 @@ const axisLabel = (b: UsageBucket, bucket: UsageSummary['bucket']): string =>
     : new Date(b.start).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' });
 
 /** one bar per hour or day: cost, or tokens when nothing had a price */
+/** the stacks' shades of the accent, the most used agent first */
+const STACK_SHADES = [1, 0.62, 0.38, 0.2];
+
+/**
+ * The chart's stacks: each agent's part of every bar (`agentSeries`), most used first, the ones past the fourth together.
+ * Null when one agent or none used the range (a plain bar says it all), or the computer predates it.
+ */
+function chartStacks(data: UsageSummary, byCost: boolean, other: string): { names: string[]; parts: number[][] } | null {
+  const rows = (data.agentSeries ?? [])
+    .map((a) => {
+      const values = byCost ? a.costUsd : a.tokens;
+      return { name: data.agents.find((x) => x.id === a.id)?.name ?? a.id, values, total: values.reduce((x, y) => x + y, 0) };
+    })
+    .filter((r) => r.total > 0)
+    .sort((x, y) => y.total - x.total);
+  if (rows.length < 2) return null;
+  const shown = rows.length > STACK_SHADES.length ? rows.slice(0, STACK_SHADES.length - 1) : rows;
+  const rest = rows.slice(shown.length);
+  const names = shown.map((r) => r.name);
+  const parts = data.series.map((_, i) => shown.map((r) => r.values[i] ?? 0));
+  if (rest.length) {
+    names.push(other);
+    parts.forEach((p, i) => p.push(rest.reduce((x, r) => x + (r.values[i] ?? 0), 0)));
+  }
+  return { names, parts };
+}
+
 function UsageChart({ data }: { data: UsageSummary }) {
   const t = useT();
   const [hover, setHover] = useState<number | null>(null);
@@ -63,6 +90,7 @@ function UsageChart({ data }: { data: UsageSummary }) {
   const h = hover === null ? undefined : data.series[hover];
   const last = data.series.length - 1;
   const ticks = [0, Math.floor(last / 2), last];
+  const stacks = useMemo(() => chartStacks(data, byCost, t('prefs.usage.otherAgents')), [data, byCost, t]);
   return (
     <div className={cn(SETTINGS_ROW, 'flex flex-col gap-2 py-4')}>
       <div className="flex min-h-5 items-baseline justify-between gap-4 text-note">
@@ -89,12 +117,17 @@ function UsageChart({ data }: { data: UsageSummary }) {
             <div key={b.start} className="flex h-full min-w-0 flex-1 items-end justify-center" onMouseEnter={() => setHover(i)}>
               <div
                 className={cn(
-                  'mx-auto w-full max-w-10 rounded-t-[4px] bg-accent transition-opacity duration-100',
+                  'mx-auto flex w-full max-w-10 flex-col-reverse gap-px overflow-hidden rounded-t-[4px] transition-opacity duration-100',
+                  !stacks && 'bg-accent',
                   hover !== null && hover !== i && 'opacity-45',
                   b.start > now && 'opacity-0',
                 )}
                 style={{ height: v > 0 ? `max(2px, ${pct}%)` : 0 }}
-              />
+              >
+                {stacks && v > 0 ? stacks.parts[i]!.map((part, k) => (
+                  part > 0 ? <div key={k} className="w-full shrink-0 bg-accent" style={{ flexGrow: part, flexBasis: 0, opacity: STACK_SHADES[k] }} /> : null
+                )) : null}
+              </div>
             </div>
           );
         })}
@@ -115,6 +148,16 @@ function UsageChart({ data }: { data: UsageSummary }) {
           );
         })}
       </div>
+      {stacks ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-note text-muted">
+          {stacks.names.map((name, k) => (
+            <span key={name} className="inline-flex min-w-0 items-center gap-1.5">
+              <span aria-hidden className="size-2 shrink-0 rounded-full bg-accent" style={{ opacity: STACK_SHADES[k] }} />
+              <span className="truncate">{name}</span>
+            </span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

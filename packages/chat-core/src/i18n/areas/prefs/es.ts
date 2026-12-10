@@ -453,6 +453,7 @@ export default {
   "prefs.usage.col.agent": "Agente",
   "prefs.usage.col.bot": "Bot",
   "prefs.usage.col.chat": "Chat",
+  "prefs.usage.otherAgents": "Otros",
   "prefs.usage.noPrice.title": "No se conoce el precio de este modelo, así que solo cuentan sus tokens",
   "prefs.usage.noPrice": "Sin precio",
   "prefs.usage.bots_one": "{count} bot",

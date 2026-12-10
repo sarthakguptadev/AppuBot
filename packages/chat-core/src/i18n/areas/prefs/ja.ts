@@ -446,6 +446,7 @@ export default {
   "prefs.usage.col.agent": "エージェント",
   "prefs.usage.col.bot": "ボット",
   "prefs.usage.col.chat": "チャット",
+  "prefs.usage.otherAgents": "その他",
   "prefs.usage.noPrice.title": "このモデルの価格は不明なため、トークンのみを数えます",
   "prefs.usage.noPrice": "価格なし",
   "prefs.usage.bots_other": "{count}個のボット",

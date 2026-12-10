@@ -446,6 +446,7 @@ export default {
   "prefs.usage.col.agent": "Tác nhân",
   "prefs.usage.col.bot": "Bot",
   "prefs.usage.col.chat": "Cuộc trò chuyện",
+  "prefs.usage.otherAgents": "Khác",
   "prefs.usage.noPrice.title": "Không rõ giá của mô hình này nên chỉ tính token",
   "prefs.usage.noPrice": "Không có giá",
   "prefs.usage.bots_other": "{count} bot",

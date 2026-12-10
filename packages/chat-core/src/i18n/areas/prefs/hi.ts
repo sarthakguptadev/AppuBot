@@ -453,6 +453,7 @@ export default {
   "prefs.usage.col.agent": "एजेंट",
   "prefs.usage.col.bot": "बॉट",
   "prefs.usage.col.chat": "चैट",
+  "prefs.usage.otherAgents": "अन्य",
   "prefs.usage.noPrice.title": "इस मॉडल की कोई कीमत पता नहीं है, इसलिए सिर्फ़ इसके टोकन गिने जाते हैं",
   "prefs.usage.noPrice": "कोई कीमत नहीं",
   "prefs.usage.bots_one": "{count} बॉट",

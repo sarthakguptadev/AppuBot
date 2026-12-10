@@ -82,6 +82,15 @@ export function mockUsageSummary(p: MethodParams<'usage.summary'>): Summary {
     series: series.map((b) => ({ ...b, costUsd: (b.costUsd / Math.max(cost, 1e-9)) * sum })),
     models: models.sort((a, b) => b.costUsd - a.costUsd),
     agents: AGENTS.map((a) => ({ id: a.id, name: a.name, ...split(a.share), costUsd: sum * a.share })),
+    agentSeries: (() => {
+      const shown = series.map((b) => ({ ...b, costUsd: (b.costUsd / Math.max(cost, 1e-9)) * sum }));
+      const weights = shown.map((_, i) => AGENTS.map((a, n) => a.share * (0.5 + noise(i * 5 + n * 11))));
+      return AGENTS.map((a, n) => ({
+        id: a.id,
+        tokens: shown.map((b, i) => Math.round((b.tokens * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0))),
+        costUsd: shown.map((b, i) => (b.costUsd * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0)),
+      }));
+    })(),
     sources: AGENTS.map((a) => ({ id: a.id, name: a.name })),
     bots: BOTS.map((b, n) => {
       const s = series.map((x, i) => Math.round(x.tokens * b.share * (0.35 + 1.3 * noise(i * 7 + n * 13))));
