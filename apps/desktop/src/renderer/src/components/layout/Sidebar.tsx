@@ -2,7 +2,7 @@ import { useT } from '../../lib/i18n';
 import { openFind } from '../../features/chat/ThreadSearch';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, SidebarLeft, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
 import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
@@ -36,7 +36,7 @@ import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { moveBot, sendWaiting, useWaitingOrders, withWaiting } from '../../features/cloud/botOrder';
 import { slideOf, useRowDrag } from './rowDrag';
-import { inFolder, loadFolded, moveToFolder, newFolder, removeFolder, renameFolder, saveFolded, type FiledRow } from '../../features/folders/folders';
+import { inFolder, loadFolded, moveToFolder, newFolder, orderFolders, removeFolder, renameFolder, saveFolded, type FiledRow } from '../../features/folders/folders';
 import { FOLDED_WIDTH, setSidebarFolded, useSidebarFold } from './sidebarFold';
 
 /**
@@ -468,10 +468,12 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
 /**
  * A folder in the roster: its name on a quiet header line that folds it (this window remembers which are folded), then
  * the bots and groups filed in it. Right-click the header (or its keyboard menu button) to rename or remove it; a
- * folder stays while empty.
+ * folder stays while empty. Its header drags it up or down among the folders, with everything in it.
  */
-function FolderSection({ name, count, folded, onToggle, rows, children }: {
+function FolderSection({ name, count, folded, onToggle, rows, handle, children }: {
   name: string; count: number; folded: boolean; onToggle: () => void;
+  /** the header's press area for dragging the folder (FolderList) */
+  handle: object;
   /** every bot and group listed, for a rename or removal to follow */
   rows: () => readonly FiledRow[];
   children: ReactNode;
@@ -482,8 +484,8 @@ function FolderSection({ name, count, folded, onToggle, rows, children }: {
     { label: t('folders.remove'), icon: FolderMinus, onSelect: () => void removeFolder(name, rows()) },
   ];
   return (
-    <div data-folder={name} className="mt-1 first:mt-0">
-      <div onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
+    <div data-folder={name}>
+      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
         <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
           <Icon icon={Folder} size={16} className="shrink-0 text-muted" />
           <span dir="auto" className="min-w-0 truncate text-ui font-semibold tracking-ui text-fg-2">{name}</span>
@@ -494,6 +496,30 @@ function FolderSection({ name, count, folded, onToggle, rows, children }: {
       </div>
       {folded ? null : children}
     </div>
+  );
+}
+
+/** The folders, each dragged by its header up or down among them (or ⌥↑ ⌥↓); their order is kept on the computer on screen. */
+function FolderList({ names, render }: { names: readonly string[]; render: (name: string, handle: object) => ReactNode }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const { drag, rowProps } = useRowDrag({
+    rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-folder-row]') ?? []),
+    onDrop: (from, to) => void orderFolders(moveFolder(names, from, to)),
+  });
+  if (!names.length) return null;
+  return (
+    <ul ref={listRef} className="relative flex flex-col gap-1">
+      {drag ? <li aria-hidden className={LANDING} style={{ top: drag.at, height: drag.height }} /> : null}
+      {names.map((name, i) => {
+        const lifted = drag?.from === i;
+        const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
+        return (
+          <li key={`folder:${name}`} data-folder-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
+            {render(name, rowProps(i))}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -887,14 +913,20 @@ export function Sidebar() {
             </ul>
           ) : null}
           <FolderCtx.Provider value={folderCtx}>
-          {sections.folders.map((f) => (
-            <FolderSection
-              key={`folder:${f.name}`} name={f.name} count={f.bots.length + f.groups.length} folded={folded.has(f.name)} onToggle={() => toggleFolder(f.name)}
-              rows={() => filedRows().filter((r) => inFolder(r, f.name))}
-            >
-              <BotList rows={f.bots} hereKey={hereKey} item={botItem}>{f.groups.map(groupItem)}</BotList>
-            </FolderSection>
-          ))}
+          <FolderList
+            names={sections.folders.map((f) => f.name)}
+            render={(name, handle) => {
+              const f = sections.folders.find((x) => x.name === name)!;
+              return (
+                <FolderSection
+                  name={name} count={f.bots.length + f.groups.length} folded={folded.has(name)} onToggle={() => toggleFolder(name)} handle={handle}
+                  rows={() => filedRows().filter((r) => inFolder(r, name))}
+                >
+                  <BotList rows={f.bots} hereKey={hereKey} item={botItem}>{f.groups.map(groupItem)}</BotList>
+                </FolderSection>
+              );
+            }}
+          />
           {sections.folders.length && (sections.bots.length || sections.groups.length) ? <div aria-hidden className="h-1.5" /> : null}
           <BotList rows={sections.bots} hereKey={hereKey} item={botItem}>{sections.groups.map(groupItem)}</BotList>
           </FolderCtx.Provider>
