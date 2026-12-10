@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BotShape, type Part } from '@appubot/protocol';
 import {
+  BOT_ACT_NAMES, BOT_ACTS, BOT_BREATH, BOT_CLICK_ACTS, BOT_DOZE, BOT_IDLE, BOT_PART_LOOPS, BOT_WORK_MOTION, BOT_WORKS, botWorkKind,
   BOT_BASE, BOT_CHEER, BOT_DOT_LOOP, BOT_DOTS, BOT_EASE_CSS, BOT_GAZE, BOT_LOOPS, BOT_MIDDLE, BOT_MORPH, BOT_MOTION, BOT_POSES, BOT_WORK_MOODS, botGaze,
   botHandoff, botShown, botWorkMood, cheersAt, motionEase, poseEase, sampleTrack, squash, type BotMood, type BotTrack,
 } from './botMotion';
@@ -209,5 +210,75 @@ describe('bot motion: the state machine', () => {
     for (const s of BotShape.options) expect(Math.abs(BOT_MIDDLE[s] - 50), s).toBeLessThan(12);
     expect(BOT_MIDDLE.circle).toBe(50);
     expect(BOT_MIDDLE.drop).toBeGreaterThan(55);
+  });
+});
+
+describe('bot motion: livelier', () => {
+  const tool = (kind: string, title = 'x'): Part => ({ type: 'tool_call', toolCallId: 'c', title, kind: kind as 'other', status: 'in_progress', content: [], locations: [] });
+  const livelier: [string, BotTrack][] = [
+    ...BOT_BREATH.map((t, i): [string, BotTrack] => [`breath#${i}`, t]),
+    ...BOT_DOZE.map((t, i): [string, BotTrack] => [`doze#${i}`, t]),
+    ...Object.entries(BOT_WORK_MOTION).flatMap(([w, m]) => m.body.map((t, i): [string, BotTrack] => [`${w}#${i}`, t])),
+    ...Object.entries(BOT_PART_LOOPS).flatMap(([p, ts]) => ts.map((t, i): [string, BotTrack] => [`${p}#${i}`, t])),
+  ];
+  const acts = Object.entries(BOT_ACTS).flatMap(([a, m]) => m.tracks.map((t, i): [string, BotTrack] => [`${a}#${i}`, t]));
+
+  it('keeps every new track a clean timeline, its loops seamless and its acts ending at rest', () => {
+    for (const [name, t] of [...livelier, ...acts]) {
+      expect(t.keys[0]![0], name).toBe(0);
+      expect(t.keys.at(-1)![0], name).toBe(t.ms);
+      for (let i = 1; i < t.keys.length; i++) expect(t.keys[i]![0], name).toBeGreaterThan(t.keys[i - 1]![0]);
+      const pair = t.prop === 'translate' || t.prop === 'scale';
+      for (const k of t.keys) expect(typeof k[1] === 'number', name).toBe(!pair);
+    }
+    for (const [name, t] of livelier) expect(t.keys[0]![1], name).toEqual(t.keys.at(-1)![1]);
+    for (const [name, t] of acts) {
+      const rest = t.prop === 'scale' || t.prop === 'opacity' ? 1 : 0;
+      expect(sampleTrack(t, t.ms, false, 0), name).toBe(rest);
+      expect(sampleTrack(t, t.ms, false, 1), name).toBe(rest);
+    }
+  });
+
+  it('breathes slightly and calmly: under 2% taller, never rolling, each motion on its own layer', () => {
+    const [sx, sy] = [Math.min(...over(BOT_BREATH[0]!, 0)), Math.max(...over(BOT_BREATH[0]!, 1))];
+    expect(sy).toBeLessThan(1.02);
+    expect(sx).toBeGreaterThan(0.98);
+    for (const [name, t] of [...livelier.filter(([n]) => !BOT_PART_LOOPS[n.split('#')[0] as keyof typeof BOT_PART_LOOPS]), ...acts]) {
+      expect(t.prop, name).not.toBe('rotate');
+    }
+    for (const t of [...BOT_BREATH, ...BOT_DOZE, ...Object.values(BOT_WORK_MOTION).flatMap((m) => m.body)]) expect(t.layer).toBe('body');
+    for (const [, t] of acts) expect(t.layer).toBe('act');
+    for (const ts of Object.values(BOT_PART_LOOPS)) for (const t of ts) expect(t.layer).toBe('part');
+    for (const m of [{ body: BOT_BREATH }, { body: BOT_DOZE }, ...Object.values(BOT_WORK_MOTION), ...Object.values(BOT_ACTS).map((a) => ({ body: a.tracks }))]) {
+      const keys = m.body.map((t) => `${t.layer}.${t.prop}`);
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it('tells what a tool step is about: reading, writing, browsing or running', () => {
+    expect(botWorkKind(undefined)).toBeUndefined();
+    expect(botWorkKind([text('hi')])).toBeUndefined();
+    expect(botWorkKind([tool('read')])).toBe('read');
+    expect(botWorkKind([tool('search')])).toBe('read');
+    expect(botWorkKind([tool('edit')])).toBe('write');
+    expect(botWorkKind([tool('delete')])).toBe('write');
+    expect(botWorkKind([tool('execute')])).toBe('run');
+    expect(botWorkKind([tool('fetch')])).toBe('browse');
+    expect(botWorkKind([tool('computer')])).toBe('browse');
+    expect(botWorkKind([tool('other', 'mcp__appubot__browser_open')])).toBe('browse');
+    expect(botWorkKind([tool('other', 'WebSearch')])).toBe('browse');
+    expect(botWorkKind([tool('other', 'Remember')])).toBe('read');
+    expect(botWorkKind([tool('execute'), text('done'), tool('edit')])).toBe('write');
+    for (const w of BOT_WORKS) expect(BOT_WORK_MOTION[w].body.length, w).toBeGreaterThan(0);
+  });
+
+  it('has every act, short enough to stay a gesture', () => {
+    expect(Object.keys(BOT_ACTS).sort()).toEqual([...BOT_ACT_NAMES].sort());
+    for (const a of BOT_ACT_NAMES) {
+      expect(BOT_ACTS[a].ms, a).toBeLessThanOrEqual(2600);
+      for (const b of BOT_ACTS[a].look?.beats ?? []) expect(Math.abs(b[1]), a).toBeLessThanOrEqual(20);
+    }
+    for (const a of BOT_CLICK_ACTS) expect(BOT_ACT_NAMES).toContain(a);
+    expect(BOT_IDLE.doze).toBeGreaterThan(BOT_IDLE.yawn);
   });
 });

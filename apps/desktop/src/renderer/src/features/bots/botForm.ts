@@ -43,6 +43,7 @@ export const shapeLabel = (shape: BotShape): string => ({
   egg: t('bots.shape.egg'), ghost: t('bots.shape.ghost'), flower: t('bots.shape.flower'), shield: t('bots.shape.shield'),
   octagon: t('bots.shape.octagon'), heart: t('bots.shape.heart'), diamond: t('bots.shape.diamond'), bell: t('bots.shape.bell'),
   mushroom: t('bots.shape.mushroom'), bear: t('bots.shape.bear'),
+  cat: t('bots.shape.cat'), star: t('bots.shape.star'), robot: t('bots.shape.robot'),
 } satisfies Record<BotShape, string>)[shape];
 
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;

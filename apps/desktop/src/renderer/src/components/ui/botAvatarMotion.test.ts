@@ -19,7 +19,24 @@ describe('bot avatar motion CSS', () => {
   it('leaves the face to the springs: no CSS turns, looks, blinks or 3D', () => {
     expect(BOT_MOTION_CSS).not.toMatch(/ab-bot-(look|eye|visor|ball|flat|gaze)|--ab-yaw|rotateY|data-moment|data-look/);
     expect(avatarCss).not.toMatch(/preserve-3d|perspective|@property/);
-    expect(BOT_MOTION_CSS.split('}').filter((r) => r.includes("[data-mood='rest']") && r.includes('animation:'))).toEqual([]);
+  });
+
+  it('at rest only breathes (or dozes), on the body, and only on screen', () => {
+    const rest = BOT_MOTION_CSS.split('}').filter((r) => r.includes("[data-mood='rest']") && r.includes('animation:'));
+    expect(rest).toHaveLength(2);
+    for (const r of rest) expect(r).toMatch(/^\n?\.ab-bot\[data-seen\]\[data-mood='rest'\](:not\(\[data-doze\]\)|\[data-doze\]) \.ab-bot-body\{animation:/);
+  });
+
+  it('runs every loop of its own (a tool step, a moving part) only on screen, and plays acts once', () => {
+    for (const w of ['read', 'write', 'browse', 'run']) expect(rule(`.ab-bot[data-seen][data-mood='tool'][data-work='${w}'] .ab-bot-body`)).toContain('infinite');
+    for (const p of ['ear-l', 'ear-r', 'antenna', 'petals', 'points']) expect(rule(`.ab-bot[data-seen] .ab-bot-part-${p}`)).toContain('--ab-beat');
+    for (const a of ['appear', 'hop', 'sad', 'yawn']) {
+      const r = rule(`.ab-bot[data-act='${a}'] .ab-bot-act`);
+      expect(r).toContain('linear both');
+      expect(r).not.toContain('infinite');
+    }
+    expect(avatarCss).toContain('.ab-bot .ab-bot-act { transform-origin: 50px calc(var(--ab-cy, 50) * 1px); }');
+    expect(avatarCss).toContain('.ab-bot[data-watched]:not([data-seen]) :is(.ab-bot-body, .ab-bot-dot) { animation-play-state: paused !important; }');
   });
 
   it('runs every loop on transforms and opacity alone, so the compositor plays it off the main thread', () => {
@@ -50,7 +67,8 @@ describe('bot avatar motion CSS', () => {
   });
 
   it('gives each bot its own tempo, from its seed', () => {
-    expect(botVariety(0.2)).toEqual({ '--ab-seed': 0.2, '--ab-tempo': expect.any(Number) });
+    expect(botVariety(0.2)).toEqual({ '--ab-seed': 0.2, '--ab-tempo': expect.any(Number), '--ab-beat': 0 });
+    expect(botVariety(0.6)['--ab-beat']).toBe(0.5);
     for (const s of [0, 0.13, 0.5, 0.99, 1]) {
       const t = botVariety(s)['--ab-tempo'];
       expect(t).toBeGreaterThanOrEqual(0.88);

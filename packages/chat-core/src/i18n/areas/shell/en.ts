@@ -245,6 +245,9 @@ export const en = {
   'bots.shape.bell': 'Bell',
   'bots.shape.mushroom': 'Mushroom',
   'bots.shape.bear': 'Bear',
+  'bots.shape.cat': 'Cat',
+  'bots.shape.star': 'Star',
+  'bots.shape.robot': 'Robot',
   // the bot’s name and job, under its avatar
   'bots.field.change': '{label}: {value}. Change',
   'bots.renameFailed': 'Could not rename the bot',

@@ -147,3 +147,45 @@ describe('the rig', () => {
     expect(queued).toBe(null);
   });
 });
+
+describe('the rig: livelier', () => {
+  it('plays an act on the face and then holds still again', () => {
+    const rig = new BotRig(0.4);
+    rig.settle('rest', false, 0);
+    rig.act('sad', 100);
+    expect(rig.still).toBe(false);
+    let closed = 0;
+    let down = 0;
+    run(rig, 100, 1600, (t) => { const p = rig.step(t); closed = Math.max(closed, p.blink); down = Math.max(down, p.gy); });
+    expect(closed).toBeGreaterThan(0.25);
+    expect(down).toBeGreaterThan(1);
+    run(rig, 1600, 6000);
+    expect(rig.still).toBe(true);
+    expect(rig.step(6000).blink).toBe(0);
+  });
+
+  it('shows happy eyes for a happy act, and looks as its kind of tool step does', () => {
+    const rig = new BotRig(0.1);
+    rig.settle('rest', false, 0);
+    rig.act('love', 0);
+    let happy = 0;
+    run(rig, 0, 900, (t) => { happy = Math.max(happy, rig.step(t).happy); });
+    expect(happy).toBeGreaterThan(0.8);
+    const run2 = new BotRig(0.1);
+    run2.setWork('run');
+    run2.settle('tool', false, 0);
+    expect(run2.step(0).sy).toBeLessThan(0.9);
+  });
+
+  it('dozes with its eyes nearly shut, settles still, and wakes', () => {
+    const rig = new BotRig(0.2);
+    rig.settle('rest', false, 0);
+    rig.setDoze(true);
+    run(rig, 0, 4000);
+    expect(rig.step(4000).blink).toBeGreaterThan(0.8);
+    expect(rig.still).toBe(true);
+    rig.setDoze(false);
+    run(rig, 4000, 8000);
+    expect(rig.step(8000).blink).toBe(0);
+  });
+});

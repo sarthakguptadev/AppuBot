@@ -11,6 +11,9 @@ import { applyLanguage, i18nReady } from './lib/i18n';
 
 markOnce('appubot:bundle-evaluated');
 
+// every bot shape and motion on one page (`?view=avatars`): dev and mock builds only, never the app's own
+const AvatarGallery = import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1' ? lazy(() => import('./dev/AvatarGallery')) : null;
+
 // the menu bar's call window only: the main window never loads the call bar
 const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((m) => ({ default: m.VoiceBarApp })));
 // the bar shown while a bot on another computer uses this one (electron/controlBar.ts): `?view=controlbar`
@@ -32,6 +35,7 @@ const render = () => createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {bar ? <Suspense fallback={null}><VoiceBarApp botId={bar} /></Suspense>
       : view.get('view') === 'controlbar' ? <Suspense fallback={null}><ControlBarApp /></Suspense>
+      : view.get('view') === 'avatars' && AvatarGallery ? <Suspense fallback={null}><AvatarGallery /></Suspense>
       : Side ? <Suspense fallback={null}><Side /></Suspense> : <App />}
   </React.StrictMode>,
 );

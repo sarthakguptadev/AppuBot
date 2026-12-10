@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BotShape } from '@appubot/protocol';
-import { BOT_BODY, botAvatarLook, botAvatarSvg, botPointerInk, mixHex, orbTones } from './botAvatar';
+import { BOT_BODY, BOT_PARTS, botAvatarLook, botAvatarSvg, botPointerInk, mixHex, orbTones } from './botAvatar';
 import { botMood, motionSeed } from './botMotion';
 
 describe('bot avatar', () => {
@@ -62,5 +62,29 @@ describe('orbTones', () => {
     expect(deep).toBe('#f2731c');
     // a grey bot stays grey
     expect(orbTones('#8E8E93')).toEqual(['#dadadd', '#82828d']);
+  });
+});
+
+describe('bodies with moving parts', () => {
+  it('draws each as its hull and parts, each a plain closed path, turning round a pivot inside the box', () => {
+    for (const s of ['cat', 'robot', 'star', 'flower'] as const) {
+      const p = BOT_PARTS[s]!;
+      expect(p.hull === '' || /^M[\d\s.LQCAHVZ-]+Z$/.test(p.hull), s).toBe(true);
+      expect(p.parts.length, s).toBeGreaterThan(0);
+      for (const part of p.parts) {
+        expect(part.d, s).toMatch(/^M[\d\s.LQCAHVZ-]+Z$/);
+        expect(part.x).toBeGreaterThan(0);
+        expect(part.x).toBeLessThan(100);
+        expect(part.y).toBeGreaterThan(0);
+        expect(part.y).toBeLessThan(100);
+      }
+      expect(botAvatarLook(s, '#2E8EFF').parts, s).toBe(p);
+    }
+  });
+
+  it('keeps the whole shape in BOT_BODY for still drawings, and gives a character no parts', () => {
+    expect(botAvatarLook('circle', '#2E8EFF').parts).toBeUndefined();
+    expect(botAvatarLook('cat', '#2E8EFF').body).toBe(BOT_BODY.cat);
+    expect(botAvatarSvg('robot', '#2E8EFF')).toContain(BOT_BODY.robot);
   });
 });

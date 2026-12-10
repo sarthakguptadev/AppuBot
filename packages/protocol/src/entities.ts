@@ -190,7 +190,7 @@ export type SlashCommand = z.infer<typeof SlashCommandSchema>;
 /* ---------- bots ---------- */
 /** Body of a bot's blob avatar (a coloured shape with two eyes, see the desktop/mobile BotAvatar). */
 // apps from before 2026-11-18 know only the first eight and draw any other as the circle (chat-core `botAvatarLook`)
-export const BotShape = z.enum(['circle', 'squircle', 'square', 'pill', 'triangle', 'hex', 'cloud', 'drop', 'egg', 'ghost', 'flower', 'shield', 'octagon', 'heart', 'diamond', 'bell', 'mushroom', 'bear']);
+export const BotShape = z.enum(['circle', 'squircle', 'square', 'pill', 'triangle', 'hex', 'cloud', 'drop', 'egg', 'ghost', 'flower', 'shield', 'octagon', 'heart', 'diamond', 'bell', 'mushroom', 'bear', 'cat', 'star', 'robot']);
 export type BotShape = z.infer<typeof BotShape>;
 /** the eight shapes every computer takes; one from before 2026-11-18 refuses any other (`SystemInfo.botShapes` says) */
 export const BOT_SHAPES_V1: readonly BotShape[] = ['circle', 'squircle', 'square', 'pill', 'triangle', 'hex', 'cloud', 'drop'];

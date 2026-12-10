@@ -17,14 +17,21 @@
  * gone one draws its shape. Where a place asks for it (`badge`: only the sidebar's bot list), a chief (Bot.chief)
  * wears a gold star badge on its bottom-right edge (chat-core chiefBadge.ts), still while the head moves, ringed in the
  * surface behind it (BADGE below).
+ *
+ * Livelier (2026-12-10): on screen at rest it breathes, and after a long quiet it dozes (eyes nearly shut, slower
+ * breaths) until you're back, when it hops. Now and then in a quiet while it yawns or stretches. A tool step moves it
+ * by its kind (`work`: reading, writing, browsing, running). It plays one-shot acts its bot is cued for (lib/botActs.ts:
+ * sad, proud, love, nod, wave, appear) and reacts when clicked. A cat's ears, a robot's antenna, a flower's petals and
+ * a star's points move on their own. All of it only on screen (data-seen), and none with Reduce motion.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Bot, BotShape, Character } from '@appubot/protocol';
 import {
-  BOT_BLINK_MS, BOT_GAZE, BOT_GLANCE_BEATS, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker,
-  characterKey, chiefBadgeSvg, motionSeed, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood,
+  BOT_ACTS, BOT_BLINK_MS, BOT_CLICK_ACTS, BOT_GAZE, BOT_GLANCE_BEATS, BOT_IDLE, BOT_MIDDLE, BOT_MOMENTS, BOT_MOTION, CHIEF_BADGE, BotRig, botAvatarLook, botFace, botFaceDraw, botFaceGeo, botHandoff, botMood, botPose, botShown, botTicker,
+  characterKey, chiefBadgeSvg, motionSeed, type BotAct, type BotFaceSink, type BotFaceView, type BotFigure, type BotMood, type BotWork,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
+import { LATE_ACT_MS, useBotActs } from '../../lib/botActs';
 import { useCharacterPhoto } from '../../lib/characterPhotos';
 import { BOT_MOTION_CSS, BOT_MOTION_VARS, botVariety } from './botAvatarMotion';
 import { botSolidHtml, faceNodes } from './botSolid';
@@ -102,43 +109,142 @@ function useGlance(ref: RefObject<HTMLSpanElement | null>, glance: readonly [num
   }, [ref, on, gx, gy, html]);
 }
 
-/* Resting moments (chat-core BOT_MOMENTS): one shared timer now and then has one resting avatar the window can show
-   blink or glance aside (its rig's moment), a short motion that then stops. None while the window is
-   hidden or motion is reduced, and none for an avatar scrolled out of sight (seen, kept by one IntersectionObserver), so
-   resting bots cost nothing between moments. */
+/* Avatars on screen (seen, kept by one IntersectionObserver, which also marks each data-seen so its CSS loops run only
+   there). Resting moments (chat-core BOT_MOMENTS): one shared timer now and then has one resting avatar on screen
+   blink or glance aside (its rig's moment), a short motion that then stops; after a quiet while (BOT_IDLE.yawn) a moment
+   is sometimes a yawn or a stretch. After a long quiet (BOT_IDLE.doze) every avatar dozes, and the next input wakes
+   them with a hop. None of it while the window is hidden or motion is reduced, so resting bots cost nothing between
+   moments. */
 const seen = new Set<HTMLElement>();
+const watchedEls = new Set<HTMLElement>();
+const small = new WeakSet<HTMLElement>();
 let watcher: IntersectionObserver | null = null;
-let watched = 0;
 let ticker = 0;
 let freeAt = 0;
+let lastInput = Date.now();
+let dozing = false;
+const actTimers = new WeakMap<HTMLElement, number>();
+const clicks = new WeakMap<HTMLElement, number>();
+
+/** Play a one-shot act on an avatar that moves and is on screen (or, for `appear`, about to be). */
+function playAct(el: HTMLElement, act: BotAct): void {
+  const s = sinks.get(el);
+  if (!s || calm?.matches) return;
+  if (!seen.has(el)) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth || !r.width) return;
+  }
+  s.rig.act(act, performance.now());
+  faces?.wake(s);
+  if (el.getAttribute('data-act') === act) {
+    el.removeAttribute('data-act');
+    requestAnimationFrame(() => el.setAttribute('data-act', act));
+  } else el.setAttribute('data-act', act);
+  clearTimeout(actTimers.get(el));
+  actTimers.set(el, window.setTimeout(() => { if (el.getAttribute('data-act') === act) el.removeAttribute('data-act'); }, BOT_ACTS[act].ms + 50));
+}
+
+function setDoze(el: HTMLElement, on: boolean): void {
+  el.toggleAttribute('data-doze', on);
+  const s = sinks.get(el);
+  if (!s) return;
+  s.rig.setDoze(on);
+  faces?.wake(s);
+}
+
+/** Every avatar dozes now, as after a long quiet (the next input wakes them): the dev gallery's. */
+export function dozeBots(): void {
+  lastInput = Date.now() - BOT_IDLE.doze;
+  dozing = true;
+  for (const el of watchedEls) setDoze(el, true);
+}
+
+function onInput(): void {
+  lastInput = Date.now();
+  if (!dozing) return;
+  dozing = false;
+  for (const el of watchedEls) {
+    setDoze(el, false);
+    if (seen.has(el) && el.dataset.mood === 'rest') playAct(el, 'hop');
+  }
+}
+const INPUTS = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 function moment(): void {
-  if (document.visibilityState !== 'visible' || calm?.matches || Date.now() < freeAt || !seen.size || Math.random() >= BOT_MOMENTS.chance) return;
-  const els = [...seen];
+  if (document.visibilityState !== 'visible' || calm?.matches) return;
+  const quiet = Date.now() - lastInput;
+  if (!dozing && quiet >= BOT_IDLE.doze) {
+    dozing = true;
+    for (const el of watchedEls) setDoze(el, true);
+  }
+  if (dozing || Date.now() < freeAt || Math.random() >= BOT_MOMENTS.chance) return;
+  const els = [...seen].filter((e) => e.dataset.mood === 'rest' && !small.has(e) && !e.hasAttribute('data-act'));
+  if (!els.length) return;
   const el = els[Math.floor(Math.random() * els.length)]!;
   const s = sinks.get(el);
   if (!s) return;
+  if (quiet >= BOT_IDLE.yawn && Math.random() < 1 / BOT_IDLE.yawns) {
+    const act: BotAct = Math.random() < 0.5 ? 'yawn' : 'stretch';
+    playAct(el, act);
+    freeAt = Date.now() + BOT_ACTS[act].ms + BOT_MOMENTS.gap;
+    return;
+  }
   const blink = Math.random() < BOT_MOMENTS.blink;
   s.rig.moment(blink ? 'blink' : Math.random() < 0.5 ? 'glance-l' : 'glance-r', performance.now());
   faces?.wake(s);
   freeAt = Date.now() + (blink ? BOT_BLINK_MS : BOT_GLANCE_BEATS.ms) + BOT_MOMENTS.gap;
 }
 
-function useMoments(ref: RefObject<HTMLSpanElement | null>, on: boolean): void {
+function useSeen(ref: RefObject<HTMLSpanElement | null>, on: boolean, tiny: boolean): void {
   useEffect(() => {
     const el = ref.current;
     if (!on || !el || typeof IntersectionObserver === 'undefined') return;
-    watcher ??= new IntersectionObserver((entries) => { for (const e of entries) (e.isIntersecting ? seen.add(e.target as HTMLElement) : seen.delete(e.target as HTMLElement)); });
+    watcher ??= new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const t = e.target as HTMLElement;
+        if (e.isIntersecting) seen.add(t); else seen.delete(t);
+        t.toggleAttribute('data-seen', e.isIntersecting);
+      }
+    });
+    if (tiny) small.add(el); else small.delete(el);
+    el.setAttribute('data-watched', '');
     watcher.observe(el);
-    if (!watched++) ticker = window.setInterval(moment, BOT_MOMENTS.tick);
+    if (!watchedEls.size) {
+      ticker = window.setInterval(moment, BOT_MOMENTS.tick);
+      for (const i of INPUTS) window.addEventListener(i, onInput, { passive: true, capture: true });
+    }
+    watchedEls.add(el);
+    if (dozing) setDoze(el, true);
     return () => {
       watcher?.unobserve(el);
       seen.delete(el);
-      if (--watched) return;
+      watchedEls.delete(el);
+      el.removeAttribute('data-seen');
+      el.removeAttribute('data-watched');
+      setDoze(el, false);
+      if (watchedEls.size) return;
       clearInterval(ticker);
       ticker = 0;
+      for (const i of INPUTS) window.removeEventListener(i, onInput, { capture: true });
     };
-  }, [ref, on]);
+  }, [ref, on, tiny]);
+}
+
+/* The acts its bot is cued for (lib/botActs.ts), as they come; one cued just before it mounted still plays. */
+function useActs(ref: RefObject<HTMLSpanElement | null>, botId: string | undefined, on: boolean): void {
+  const cue = useBotActs((s) => (botId ? s.byBot[botId] : undefined));
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!on || !el || !cue || Date.now() - cue.at > LATE_ACT_MS) return;
+    playAct(el, cue.act);
+  }, [cue?.key, on]);
+}
+
+/** A click on a moving avatar: its next reaction (BOT_CLICK_ACTS, in turn). */
+function react(el: HTMLElement): void {
+  const n = clicks.get(el) ?? Math.floor(Math.random() * BOT_CLICK_ACTS.length);
+  clicks.set(el, n + 1);
+  playAct(el, BOT_CLICK_ACTS[n % BOT_CLICK_ACTS.length]!);
 }
 
 /**
@@ -185,7 +291,7 @@ function useShownMood(mood: BotMood, live: boolean, cheerKey?: number): { shown:
  * The face of a drawn avatar: moving, its rig (chat-core BotRig, snapped to the mood it first shows) eases it to each
  * mood and the ticker draws it while it moves; still, it is drawn in the mood's pose at once.
  */
-function useFace(ref: RefObject<HTMLSpanElement | null>, html: string, look: ReturnType<typeof botAvatarLook>, mood: BotMood, compact: boolean, happy: boolean, moving: boolean, seed: number): void {
+function useFace(ref: RefObject<HTMLSpanElement | null>, html: string, look: ReturnType<typeof botAvatarLook>, mood: BotMood, compact: boolean, happy: boolean, moving: boolean, seed: number, work: BotWork | undefined): void {
   const sink = useRef<(BotFaceSink & { el: HTMLElement; nodes: NonNullable<ReturnType<typeof faceNodes>> }) | null>(null);
   const first = useRef({ mood, compact });
   first.current = { mood, compact };
@@ -213,9 +319,11 @@ function useFace(ref: RefObject<HTMLSpanElement | null>, html: string, look: Ret
       return;
     }
     sinks.set(s.el, s);
+    s.rig.setWork(work);
+    s.rig.setDoze(s.el.hasAttribute('data-doze'));
     s.rig.setMood(mood, compact, performance.now());
     faces.wake(s);
-  }, [html, mood, compact, moving]);
+  }, [html, mood, compact, moving, work]);
 }
 
 /** the chief's badge, over everything and never moving with the head; its ring the surface behind the avatar (as the presence dot's) */
@@ -227,8 +335,8 @@ export type BotPresence = 'working' | 'needs-you' | null;
 /** A picture character (a photo the user cropped): drawn round, no face. */
 const photoOf = (f: BotFigure): string | undefined => (typeof f === 'object' && (f as Partial<Character>).photo ? (f as Character).id : undefined);
 
-export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, glance, className }: {
-  bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { chief?: boolean }) | null;
+export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: colorProp, size = 32, presence, mood: moodProp, work, still, compact, cheer = true, cheerKey, happy, badge: badgeProp, glance, className }: {
+  bot?: (Pick<Bot, 'shape' | 'color' | 'characterId'> & { id?: string; chief?: boolean }) | null;
   shape?: BotShape;
   /** what to draw, over the bot's own: a shape or a character (the look pickers' previews) */
   figure?: BotFigure;
@@ -241,6 +349,8 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   presence?: BotPresence;
   /** what it is doing (chat-core BotMood; a live turn's: botWorkMood) */
   mood?: BotMood;
+  /** on a tool step, what the step is about (chat-core botWorkKind): its own motion */
+  work?: BotWork;
   /** no motion at all */
   still?: boolean;
   /** a small place (a sidebar row, the chat header, a pinned tile): thinking, it stays itself, eyes as at rest, and ponders */
@@ -272,9 +382,11 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
   const { shown, cheering, growing } = useShownMood(moodProp ?? botMood(presence), cheer && !still, cheerKey);
   const calmed = !!className?.split(/\s+/).includes('ab-bot-calm');
   const moving = !still && !photo && !calm?.matches && size >= 12;
-  useFace(ref, html, look, shown, !!compact, !!happy, moving, motionSeed(uid));
+  const working = shown === 'tool' ? work : undefined;
+  useFace(ref, html, look, shown, !!compact, !!happy, moving, motionSeed(uid), working);
   useLookAt(ref, moving && !calmed && shown === 'rest' && size >= 16);
-  useMoments(ref, moving && shown === 'rest' && size >= 16);
+  useSeen(ref, moving, size < 16);
+  useActs(ref, bot?.id, moving);
   useGlance(ref, glance, moving && shown === 'rest', html);
   const badge = !!badgeProp && !!bot?.chief && size >= CHIEF_BADGE.min;
   const dot = Math.max(7, Math.round(size * 0.24));
@@ -284,12 +396,14 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
       ref={ref}
       className={cn('ab-bot relative inline-block shrink-0 select-none', className)}
       data-mood={shown}
+      data-work={working}
       data-still={still || undefined}
       data-compact={compact || undefined}
       data-cheer={cheering || undefined}
       data-grow={growing || undefined}
       data-photo={photo ? '' : undefined}
       style={style}
+      onClick={moving ? (e) => react(e.currentTarget) : undefined}
     >
       <span className="ab-bot-stage" style={{ transform: `scale(${size / 100})`, transformOrigin: '0 0' }} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />
       {badge ? (

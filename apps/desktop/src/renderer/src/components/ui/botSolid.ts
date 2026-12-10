@@ -9,10 +9,11 @@
  * (chat-core botFaceDraw); the body's own motion (the hops, the squash, collapsing into the dots) is CSS on the layers round it.
  *
  * Layers (each its own element, so the CSS motion moves each with transforms alone, which the compositor runs off the
- * main thread): .ab-bot-fill › joy › body › tilt › morph › turn › .ab-bot-shape › the svg (the body, then the face cut
- * to it: .ab-bot-visor, and in .ab-bot-look each .ab-bot-eye and .ab-bot-smile); beside the shape the plain dot and the
- * three dots it collapses into while thinking. A picture (a photo character) is drawn as a round photo instead, with
- * no face.
+ * main thread): .ab-bot-fill › joy › act › body › tilt › morph › turn › .ab-bot-shape › the svg (the body, then the face
+ * cut to it: .ab-bot-visor, and in .ab-bot-look each .ab-bot-eye and .ab-bot-smile); beside the shape the plain dot and
+ * the three dots it collapses into while thinking. A body with moving parts (chat-core BOT_PARTS: a cat's ears, a
+ * robot's antenna) draws its hull in the svg and each part behind it, in a .ab-bot-part layer of its own that turns
+ * round the part's pivot. A picture (a photo character) is drawn as a round photo instead, with no face.
  */
 import { BOT_DOTS, BOT_FACE_REST, botBoxPath, botFace, botFaceGeo, botSmilePath, type BotAvatarLook, type BotFaceNodes, type BotFacePose, type BotFaceView } from '@appubot/chat-core';
 
@@ -43,9 +44,12 @@ export function botSolidHtml(o: { look: BotAvatarLook; middle: number; id: strin
     shape = '<span class="ab-bot-shape"><span class="ab-bot-photo"><img src="' + attr(o.photo) + '" alt="" draggable="false"></span></span>';
   } else {
     const view = botFace(botFaceGeo(look), o.pose ?? BOT_FACE_REST);
-    shape = '<span class="ab-bot-shape"><svg class="ab-bot-svg" viewBox="0 0 100 100" width="100" height="100" overflow="visible" aria-hidden="true">'
+    const hull = (d: string) => (d ? '<path class="ab-bot-hull' + (look.outline ? ' ab-bot-light' : '') + '" d="' + attr(d) + '" fill="' + attr(fill) + '"/>' : '');
+    const parts = (look.parts?.parts ?? []).map((p) => '<span class="ab-bot-part ab-bot-part-' + p.name + '" style="transform-origin:' + n(p.x) + 'px ' + n(p.y) + 'px">'
+      + '<svg class="ab-bot-svg" viewBox="0 0 100 100" width="100" height="100" overflow="visible" aria-hidden="true">' + hull(p.d) + '</svg></span>').join('');
+    shape = '<span class="ab-bot-shape">' + parts + '<svg class="ab-bot-svg" viewBox="0 0 100 100" width="100" height="100" overflow="visible" aria-hidden="true">'
       + '<defs><clipPath id="' + attr(o.id) + '"><path d="' + attr(look.body) + '"/></clipPath></defs>'
-      + '<path class="ab-bot-hull' + (look.outline ? ' ab-bot-light' : '') + '" d="' + attr(look.body) + '" fill="' + attr(fill) + '"/>'
+      + hull(look.parts ? look.parts.hull : look.body)
       + '<g clip-path="url(#' + attr(o.id) + ')">' + faceSvg(look, view) + '</g></svg></span>';
   }
   const dots = [-1, 0, 1].map((k) => {
@@ -54,13 +58,13 @@ export function botSolidHtml(o: { look: BotAvatarLook; middle: number; id: strin
     return '<span class="' + (k ? 'ab-bot-side' : 'ab-bot-mid') + '" style="left:' + n(x - r) + 'px;top:' + n(middle - r) + 'px;width:' + n(2 * r) + 'px;height:' + n(2 * r) + 'px">'
       + disc('ab-bot-dot ab-bot-dot-' + (k + 1), r, r, r, fill) + '</span>';
   }).join('');
-  return '<span class="ab-bot-fill" style="translate:0 ' + n(50 - middle) + 'px"><span class="ab-bot-joy"><span class="ab-bot-body"><span class="ab-bot-tilt">'
+  return '<span class="ab-bot-fill" style="translate:0 ' + n(50 - middle) + 'px"><span class="ab-bot-joy"><span class="ab-bot-act"><span class="ab-bot-body"><span class="ab-bot-tilt">'
     + '<span class="ab-bot-morph" style="transform-origin:50px ' + n(middle) + 'px">'
     + '<span class="ab-bot-turn">' + shape + '</span>'
     + disc('ab-bot-core', 50, middle, BOT_DOTS.r / BOT_DOTS.scale, fill)
     + '</span>'
     + '<span class="ab-bot-dots">' + dots + '</span>'
-    + '</span></span></span></span>';
+    + '</span></span></span></span></span>';
 }
 
 /** The face's paths in a drawn avatar, to move it (chat-core botFaceDraw); null for a picture. */

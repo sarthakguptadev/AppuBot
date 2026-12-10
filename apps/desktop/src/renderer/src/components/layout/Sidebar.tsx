@@ -10,7 +10,7 @@ import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from 
 import { localGateway } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
 import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
-import { useWorkMood } from '../../lib/workMood';
+import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
@@ -288,6 +288,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
 }) {
   const t = useT();
   const work = useRowMood(where, presence === 'working' ? bot.id : undefined);
+  const kind = useWorkKind(where?.away || presence !== 'working' ? undefined : bot.id);
   const mainOnScreen = useStore((s) => !where?.away && !!bot.mainThreadId && s.selectedThreadId === bot.mainThreadId);
   const menu = useBotMenu({ bot, where, chat: main ?? latest, unread, threadsOf, move });
   return (
@@ -312,7 +313,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
         className={cn(ROW_BUTTON, where?.out && OUT)}
       >
         <WithBadge where={where} size={AVATAR}>
-          <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+          <BotAvatar bot={bot} size={AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
         </WithBadge>
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
@@ -407,6 +408,7 @@ function useBotMenu({ bot, where, chat, unread, threadsOf, move }: {
 function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { bot: Bot; main?: Thread; selected: boolean; unread: boolean; presence: BotPresence; where?: Where; threadsOf: () => readonly Thread[] }) {
   const t = useT();
   const work = useRowMood(where, presence === 'working' ? bot.id : undefined);
+  const kind = useWorkKind(where?.away || presence !== 'working' ? undefined : bot.id);
   const menu = useBotMenu({ bot, where, chat: main, unread, threadsOf });
   return (
     <div
@@ -421,7 +423,7 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
         className={cn(TILE_BUTTON, where?.out && OUT)}
       >
         <span className="relative">
-          <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+          <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} badge compact mood={presence === 'working' ? work ?? 'working' : undefined} work={kind} />
           {unread && !presence ? (
             <span role="img" aria-label={t('sidebar.unread')} className={TILE_UNREAD} />
           ) : null}

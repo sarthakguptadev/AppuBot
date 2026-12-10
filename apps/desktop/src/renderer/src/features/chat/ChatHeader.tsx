@@ -3,7 +3,7 @@
 // threads display on top"): it opens and closes the side panel, whose first tab lists the bot's threads, and a dot on
 // it says a reply waits in another of them. New thread is ⌘N, the palette and that tab. The group room's header is
 // the same strip and capsule (GroupView).
-import { useState, type FocusEvent } from 'react';
+import { useEffect, useState, type FocusEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { BotAvatar, Button, Icon, TitleTag, Tooltip, cn, contextMenu } from '../../components/ui';
@@ -12,7 +12,8 @@ import { openFind } from './ThreadSearch';
 import { ChevronLeft, ChevronRight, GlobeSimple } from '../../components/ui/icons';
 import { openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { setState, ui, useStore } from '../../lib/store';
-import { useWorkMood } from '../../lib/workMood';
+import { useWorkKind, useWorkMood } from '../../lib/workMood';
+import { playBotAct } from '../../lib/botActs';
 import { useT } from '../../lib/i18n';
 
 /**
@@ -52,6 +53,10 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   // the thread on screen's state
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
   const work = useWorkMood(bot.id, thread?.id);
+  const kind = useWorkKind(bot.id, thread?.id);
+  // its chat opens: the bot waves
+  const threadId = thread?.id;
+  useEffect(() => { if (threadId) playBotAct(bot.id, 'wave'); }, [threadId]);
   // under the pointer or keyboard focus (the chevron's own states, below): the avatar glances toward the chevron
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -97,6 +102,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
             size={24}
             compact
             mood={needsYou ? 'needs-you' : work ?? 'rest'}
+            work={kind}
             glance={hovered || focused ? (document.documentElement.dir === 'rtl' ? GLANCE_RTL : GLANCE) : null}
             className="ab-bot-calm"
           />

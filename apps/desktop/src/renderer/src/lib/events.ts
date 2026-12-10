@@ -7,6 +7,7 @@ import { settingsFromServer } from './choices';
 import { remember } from './remembered';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
+import { LONG_TURN_MS, playBotAct } from './botActs';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -49,6 +50,9 @@ export function applyEvent(event: EventName | 'hello', payload: unknown): void {
   layOverStore();
 }
 
+/** The bot whose chat a thread is. */
+const botOfThread = (threadId: string): string | undefined => getState().threads.find((t) => t.id === threadId)?.botId;
+
 function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
   switch (event) {
     case 'hello':
@@ -60,7 +64,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* ---------- bots ---------- */
     case 'bot.updated': {
       const bot = payload as P<'bot.updated'>;
+      const made = getState().hydrated && !getState().bots.some((b) => b.id === bot.id);
       setState((s) => ({ bots: upsertBy(s.bots, bot, byId), selectedBotId: s.selectedBotId ?? bot.id }));
+      if (made) playBotAct(bot.id, 'appear');
       return;
     }
     case 'character.updated': {
@@ -137,7 +143,12 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'message.reactions': {
       const d = payload as P<'message.reactions'>;
+      const was = getState().convo[d.threadId]?.byId[d.messageId];
+      const before = was?.reactions?.find((r) => r.by === 'user')?.emoji;
+      const now = d.reactions.find((r) => r.by === 'user')?.emoji;
       updateMessage(d.threadId, d.messageId, (m) => { m.reactions = d.reactions; });
+      const botId = was?.role === 'agent' ? (was.from?.botId ?? botOfThread(d.threadId)) : undefined;
+      if (botId && now && now !== before) playBotAct(botId, /❤|♥|😍|🥰|💕|💖|💗|💘|💞|😘/u.test(now) ? 'love' : 'nod');
       return;
     }
     case 'message.completed': {
@@ -160,6 +171,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const seen = chatInFront(s, document.hasFocus()) === d.threadId;
       const known = s.threads.some((t) => t.id === d.threadId);
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
+      const reply = conv?.byId[d.messageId];
+      const botId = reply?.from?.botId ?? botOfThread(d.threadId);
+      if (botId && d.status === 'error') playBotAct(botId, 'sad');
+      else if (botId && d.status === 'complete' && reply && Date.now() - reply.createdAt >= LONG_TURN_MS) playBotAct(botId, 'proud');
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
         pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', threadId: d.threadId });
       }
