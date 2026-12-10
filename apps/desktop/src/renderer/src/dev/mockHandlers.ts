@@ -27,7 +27,7 @@ import { createLiveCallHandlers } from './mockLiveCall';
 import { createCharacterHandlers } from './mockCharacters';
 import { createCloudHandlers, createDeviceLoginHandlers, mockHostOf } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
-import { mockLimits } from './mockLimits';
+import { mockLimitHistory, mockLimits } from './mockLimits';
 import { mockCatalogs } from './mockCatalog';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
 
@@ -920,6 +920,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createLibraryHandlers(typeof location !== 'undefined' && new URLSearchParams(location.search).get('library') === 'empty'),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
+    'providers.limitsHistory': (p = {}) => ({ samples: mockLimitHistory(g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers), p.since).filter((x) => !p.ids || p.ids.includes(x.providerId)) }),
     'storage.summary': () => MOCK_STORAGE,
     'storage.clean': () => ({ ...MOCK_STORAGE, cleanedAt: Date.now(), freedBytes: 0 }),
 

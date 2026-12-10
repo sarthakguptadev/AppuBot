@@ -4,8 +4,10 @@
  * reads what's over 5 min old) or the Refresh button is pressed (`'force'`). A computer from before plan limits
  * (`limitsSupported` false) is never asked.
  */
-import { useEffect, useState } from 'react';
-import type { ProviderLimits } from '@appubot/protocol';
+import { useEffect, useRef, useState } from 'react';
+import { LIMIT_HISTORY_KEEP_MS } from '@appubot/chat-core';
+import type { LimitSample, ProviderLimits } from '@appubot/protocol';
+import { rpc } from '../../lib/gateway';
 import { call } from '../../lib/actions';
 import { getState, setState, useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
@@ -49,4 +51,26 @@ export function useNow(ms = 30_000): number {
     return () => clearInterval(t);
   }, [ms]);
   return now;
+}
+
+/** a limit history is asked again at most this often while the limits move */
+const HISTORY_ASK_MS = 60_000;
+
+/**
+ * How the windows were used (`providers.limitsHistory`, kept on the computer 31 days), asked when the caller mounts and
+ * again as the limits move (at most once a minute). Undefined until it answers, and from a computer from before it.
+ */
+export function useLimitHistory(on = true): LimitSample[] | undefined {
+  const limits = useStore((s) => s.limits);
+  const [samples, setSamples] = useState<LimitSample[] | undefined>(undefined);
+  const askedAt = useRef(0);
+  useEffect(() => {
+    if (!on) return;
+    const timer = setTimeout(() => {
+      askedAt.current = Date.now();
+      rpc('providers.limitsHistory', { since: Date.now() - LIMIT_HISTORY_KEEP_MS }).then((r) => setSamples(r.samples), () => undefined);
+    }, Math.max(0, askedAt.current + HISTORY_ASK_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [on, limits]);
+  return samples;
 }

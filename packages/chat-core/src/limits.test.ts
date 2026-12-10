@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LimitWindow, ProviderLimits } from '@appubot/protocol';
-import { modelRowLimits } from './limits';
+import type { LimitSample, LimitWindow, ProviderLimits } from '@appubot/protocol';
+import { LIMIT_HISTORY_KEEP_MS, LIMIT_HISTORY_MAX, LIMIT_SAMPLE_GAP_MS, addLimitSamples, modelRowLimits } from './limits';
 import {
   shortPlanName, agentLimits, applyClaudeRateLimit, applyCodexRateLimits, backInText, classifyWindowMinutes, codexModelLabel, extraUsageText, formatResetDuration, limitsForModel,
   limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromOpenCodeGo, limitsSourcesText, modelFamily, modelLimitText, parseResetTimestamp, planLine,
@@ -395,6 +395,82 @@ describe('pace', () => {
     expect(runsOutAt(week(0, 2 * 24 * H), NOW)).toBeUndefined();
     expect(runsOutAt(week(100, 2 * 24 * H), NOW)).toBeUndefined();
     expect(runsOutAt(week(60, 2 * 24 * H, { status: 'rejected' }), NOW)).toBeUndefined();
+  });
+
+  it('evens the average rate with the recent one from the window’s samples', () => {
+    // half the week gone, 50% used: 1% per 3.36h on average, lasting to the reset
+    const w = week(50, 3.5 * 24 * H);
+    expect(runsOutAt(w, NOW)).toBeUndefined();
+    // but 20% went in the last day: the evened rate runs out first
+    const lately: LimitSample[] = [{ providerId: 'claude-code', windowId: w.id, ts: NOW - 24 * H, usedPercent: 30 }];
+    const average = 50 / (3.5 * 24 * H);
+    const recent = 20 / (24 * H);
+    expect(runsOutAt(w, NOW, lately)).toBe(Math.round(NOW + 50 / ((average + recent) / 2)));
+    expect(runsOutText(w, NOW, lately)).not.toBe('');
+    // nothing used lately: half the average rate
+    const busy = week(80, 3.5 * 24 * H);
+    const idle: LimitSample[] = [{ providerId: 'claude-code', windowId: busy.id, ts: NOW - 24 * H, usedPercent: 80 }];
+    expect(runsOutAt(busy, NOW, idle)).toBe(Math.round(NOW + 20 / (80 / (3.5 * 24 * H) / 2)));
+  });
+
+  it('keeps the average when the samples are too new, from before the window, or from before a reset', () => {
+    const w = week(80, 3.5 * 24 * H);
+    const plain = runsOutAt(w, NOW);
+    const at = (ts: number, usedPercent: number): LimitSample[] => [{ providerId: 'claude-code', windowId: w.id, ts, usedPercent }];
+    expect(runsOutAt(w, NOW, at(NOW - H, 70))).toBe(plain);
+    expect(runsOutAt(w, NOW, at(NOW - 4 * 24 * H, 10))).toBe(plain);
+    expect(runsOutAt(w, NOW, at(NOW - 24 * H, 95))).toBe(plain);
+  });
+});
+
+describe('limit history', () => {
+  const limits = (used: Record<string, number>, o: Partial<ProviderLimits> = {}): ProviderLimits => ({
+    providerId: 'claude-code', status: 'ok',
+    windows: Object.entries(used).map(([id, usedPercent]) => ({ id, label: id, minutes: 300, usedPercent, resetsAt: NOW + 2 * H, scope: { kind: 'all' as const } })),
+    ...o,
+  });
+  const Q = LIMIT_SAMPLE_GAP_MS;
+  const start = Math.floor(NOW / Q) * Q;
+
+  it('adds a sample for each window whose use changed', () => {
+    const h: LimitSample[] = [];
+    expect(addLimitSamples(h, limits({ five_hour: 10, seven_day: 40 }), start)).toBe(true);
+    expect(addLimitSamples(h, limits({ five_hour: 10, seven_day: 40 }), start + Q)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 12, seven_day: 40 }), start + Q)).toBe(true);
+    expect(h).toEqual([
+      { providerId: 'claude-code', windowId: 'five_hour', ts: start, usedPercent: 10 },
+      { providerId: 'claude-code', windowId: 'seven_day', ts: start, usedPercent: 40 },
+      { providerId: 'claude-code', windowId: 'five_hour', ts: start + Q, usedPercent: 12 },
+    ]);
+  });
+
+  it('keeps one sample per window per quarter hour, and a reset beside it', () => {
+    const h: LimitSample[] = [];
+    addLimitSamples(h, limits({ five_hour: 10 }), start);
+    addLimitSamples(h, limits({ five_hour: 14 }), start + 60_000);
+    addLimitSamples(h, limits({ five_hour: 18 }), start + 120_000);
+    expect(h).toEqual([{ providerId: 'claude-code', windowId: 'five_hour', ts: start + 120_000, usedPercent: 18 }]);
+    addLimitSamples(h, limits({ five_hour: 1 }), start + 180_000);
+    expect(h.map((x) => x.usedPercent)).toEqual([18, 1]);
+  });
+
+  it('skips failed and signed-out reads, and windows whose reset has passed', () => {
+    const h: LimitSample[] = [];
+    expect(addLimitSamples(h, limits({ five_hour: 10 }, { status: 'error' }), start)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 10 }, { status: 'signed_out' }), start)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 10 }), NOW + 3 * H)).toBe(false);
+    expect(addLimitSamples(h, limits({ five_hour: 10 }, { status: 'live' }), start)).toBe(true);
+  });
+
+  it('drops samples past 31 days, and the oldest past its size', () => {
+    const h: LimitSample[] = [{ providerId: 'codex', windowId: 'w', ts: start - LIMIT_HISTORY_KEEP_MS - 1, usedPercent: 5 }];
+    addLimitSamples(h, limits({ five_hour: 10 }), start);
+    expect(h.map((x) => x.providerId)).toEqual(['claude-code']);
+    const full: LimitSample[] = Array.from({ length: LIMIT_HISTORY_MAX }, (_, i) => ({ providerId: 'codex', windowId: 'w', ts: start - H + i, usedPercent: i }));
+    addLimitSamples(full, limits({ five_hour: 10 }), start);
+    expect(full).toHaveLength(LIMIT_HISTORY_MAX);
+    expect(full[0]!.usedPercent).toBe(1);
+    expect(full.at(-1)).toMatchObject({ providerId: 'claude-code', usedPercent: 10 });
   });
 });
 

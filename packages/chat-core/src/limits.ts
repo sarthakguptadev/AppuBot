@@ -20,7 +20,7 @@
  * `parseResetTimestamp`, `formatResetDuration` and the window classification by length are ported from MonoCode
  * (https://github.com/hardbeat920/monocode, MIT, Copyright (c) 2026 Nick), as is the "low" threshold.
  */
-import { LIMIT_LOW_LEFT, type CloudCredit, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
+import { LIMIT_LOW_LEFT, type CloudCredit, type LimitSample, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
 import { clockHours, clockTime, joinList } from './format';
 import { intlLocale, t as tr } from './i18n';
 
@@ -650,22 +650,80 @@ export function windowPace(w: Pick<LimitWindow, 'minutes' | 'resetsAt'>, now = D
   return Math.max(0, Math.min(1, 1 - (w.resetsAt - now) / length));
 }
 
+/** the share of a window's length its recent rate is read over (a 5-hour window's last hour) */
+const RECENT_SHARE = 0.2;
+
 /**
- * When the window runs out at the rate it has been used so far, if that comes before its reset (else undefined): the
- * "Runs out in ~1h 40m" line. Nothing early in a window (`PACE_MIN_ELAPSED`), for an unused window, or one already out.
+ * The rate (percent per ms) the window was used at lately, from its samples (`providers.limitsHistory`, this window's
+ * own, any order): since the oldest one inside both this window and its last `RECENT_SHARE`, when that one is at least
+ * half that span old. Undefined when there is none or the use went down since (a reset in between).
  */
-export function runsOutAt(w: LimitWindow, now = Date.now()): number | undefined {
+function recentRate(w: LimitWindow, samples: readonly LimitSample[], now: number): number | undefined {
+  const span = w.minutes! * 60_000 * RECENT_SHARE;
+  const start = Math.max(now - span, w.resetsAt! - w.minutes! * 60_000);
+  let from: LimitSample | undefined;
+  for (const x of samples) if (x.ts >= start && x.ts < now && (!from || x.ts < from.ts)) from = x;
+  if (!from || now - from.ts < span / 2 || w.usedPercent < from.usedPercent) return undefined;
+  return (w.usedPercent - from.usedPercent) / (now - from.ts);
+}
+
+/**
+ * When the window runs out, if that comes before its reset (else undefined): the "Runs out in ~1h 40m" line. The rate
+ * is the average since the window began, evened with the recent one when its `samples` show it. Nothing early in a
+ * window (`PACE_MIN_ELAPSED`), for an unused window, or one already out.
+ */
+export function runsOutAt(w: LimitWindow, now = Date.now(), samples?: readonly LimitSample[]): number | undefined {
   const pace = windowPace(w, now);
   if (pace === undefined || pace < PACE_MIN_ELAPSED || windowOut(w, now) || w.usedPercent <= 0) return undefined;
-  const elapsed = pace * w.minutes! * 60_000;
-  const out = now + ((100 - w.usedPercent) * elapsed) / w.usedPercent;
+  const average = w.usedPercent / (pace * w.minutes! * 60_000);
+  const recent = samples?.length ? recentRate(w, samples, now) : undefined;
+  const rate = recent === undefined ? average : (average + recent) / 2;
+  if (rate <= 0) return undefined;
+  const out = now + (100 - w.usedPercent) / rate;
   return out < w.resetsAt! ? Math.round(out) : undefined;
 }
 
 /** "Runs out in ~1h 40m", or '' when it doesn't before its reset */
-export function runsOutText(w: LimitWindow, now = Date.now()): string {
-  const at = runsOutAt(w, now);
+export function runsOutText(w: LimitWindow, now = Date.now(), samples?: readonly LimitSample[]): string {
+  const at = runsOutAt(w, now, samples);
   return at ? tr('shared.limit.runsOut', { time: formatResetDuration(at - now) }) : '';
+}
+
+/** how long a limit history is kept */
+export const LIMIT_HISTORY_KEEP_MS = 31 * 86_400_000;
+/** a window gets at most one sample per this much time */
+export const LIMIT_SAMPLE_GAP_MS = 15 * 60_000;
+/** the most samples kept, all agents together (the oldest go first) */
+export const LIMIT_HISTORY_MAX = 30_000;
+
+/**
+ * Adds a read to a limit history, in place, oldest first: each window whose use changed gets a sample, at most one per
+ * window per quarter hour (`LIMIT_SAMPLE_GAP_MS`): a higher reading in the same quarter hour replaces that quarter's
+ * sample, and a lower one (a reset) is kept beside it so the peak stays. Only a good read counts (`ok`, `live`).
+ * Samples older than `LIMIT_HISTORY_KEEP_MS` go. True when it changed.
+ */
+export function addLimitSamples(history: LimitSample[], l: ProviderLimits, now = Date.now()): boolean {
+  let changed = false;
+  const cut = now - LIMIT_HISTORY_KEEP_MS;
+  let drop = 0;
+  while (drop < history.length && history[drop]!.ts < cut) drop++;
+  if (drop) { history.splice(0, drop); changed = true; }
+  if (l.status !== 'ok' && l.status !== 'live') return changed;
+  for (const w of l.windows) {
+    if (w.resetsAt !== undefined && w.resetsAt <= now) continue;
+    let i = history.length - 1;
+    while (i >= 0 && (history[i]!.providerId !== l.providerId || history[i]!.windowId !== w.id)) i--;
+    const last = i >= 0 ? history[i] : undefined;
+    if (last && last.usedPercent === w.usedPercent) continue;
+    const sample = { providerId: l.providerId, windowId: w.id, ts: now, usedPercent: w.usedPercent };
+    if (last && Math.floor(last.ts / LIMIT_SAMPLE_GAP_MS) === Math.floor(now / LIMIT_SAMPLE_GAP_MS) && w.usedPercent > last.usedPercent) {
+      history.splice(i, 1);
+    }
+    history.push(sample);
+    changed = true;
+  }
+  if (history.length > LIMIT_HISTORY_MAX) { history.splice(0, history.length - LIMIT_HISTORY_MAX); changed = true; }
+  return changed;
 }
 
 export type LimitTone = 'ok' | 'low' | 'out' | 'extra';

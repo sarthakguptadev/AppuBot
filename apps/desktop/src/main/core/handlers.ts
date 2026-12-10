@@ -49,7 +49,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'user.about.get', 'bots.history', 'characters.list', 'characters.photo', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
   'threads.start', 'threads.warm', 'threads.goal', 'threads.tree', 'threads.task', 'threads.archive', 'threads.startSide',
-  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits',
+  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', 'permissions.list', 'permissions.respond', 'providers.list', 'providers.catalog', 'providers.choices', 'providers.limits', 'providers.limitsHistory',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
@@ -308,6 +308,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.catalog': (p) => ({ catalogs: s.providers.catalog.get(p.ids, p.refresh) }),
     'providers.choices': (p) => s.providers.choices(p.id),
     'providers.limits': (p, cx) => s.limits.request(scopeOf(cx), p.ids, p.refresh, cx.role === 'limited'),
+    'providers.limitsHistory': (p, cx) => ({ samples: s.limits.history(scopeOf(cx), p.ids, p.since) }),
     'providers.refresh': async (p, cx) => {
       const scope = scopeOf(cx);
       // Refresh all: profile folders new on this computer are added first, so this checks them too

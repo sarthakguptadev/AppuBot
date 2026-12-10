@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { agentDisplayName, agentLimits, cacheHitRate, threadTitle, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
-import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
+import { agentDisplayName, agentLimits, agentWindows, cacheHitRate, threadTitle, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
+import type { LimitSample, LimitWindow, ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
 import { BotAvatar, Button, Tooltip, cn } from '../../../components/ui';
@@ -15,8 +15,8 @@ import { AgentGlyph } from '../../providers/ModelPicker';
 import { ProviderLogo } from '../../providers/providerLogos';
 import { LimitMeter, LimitWindowRow, TONE_TEXT } from '../../providers/LimitMeter';
 import { catalogModels } from '../../providers/useChoices';
-import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
-import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
+import { refreshLimits, useAllLimits, useLimitHistory, useNow } from '../../providers/useLimits';
+import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE, USAGE_TRENDS_TITLE } from '../nav';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 import { tn, useT } from '../../../lib/i18n';
 import { usageCardId, useUsageFocus } from '../../usage/usageFocus';
@@ -186,7 +186,7 @@ function useFocusedCard(providerId: string): boolean {
 }
 
 /** One agent's card: its glyph, name, plan pill and account, then a row per window and the extra usage. */
-function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: boolean }) {
+function LimitsCard({ l, now, wide, history }: { l: ProviderLimits; now: number; wide: boolean; history?: readonly LimitSample[] }) {
   const t = useT();
   const providers = useStore((s) => s.providers);
   const threads = useStore((s) => s.threads);
@@ -214,7 +214,7 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
       </div>
       {l.status === 'error' || l.status === 'live' ? <div className={cn('px-4 pb-2 text-note', l.status === 'error' ? 'text-danger' : 'text-muted')}>{limitsStatusText(l, now)}</div> : null}
       {l.spendLimitReached ? <div className="px-4 py-2 text-note text-danger">{t('prefs.usage.spendLimit')}</div> : null}
-      {l.windows.map((w) => <LimitWindowRow key={w.id} w={w} limits={l} models={models} now={now} compact={!wide} />)}
+      {l.windows.map((w) => <LimitWindowRow key={w.id} w={w} limits={l} models={models} now={now} compact={!wide} samples={history?.filter((x) => x.providerId === l.providerId && x.windowId === w.id)} />)}
       {l.extra?.enabled || l.extra?.usedUsd !== undefined ? (
         wide ? (
           <div className="grid grid-cols-[minmax(7rem,1.1fr)_minmax(0,2fr)_6.5rem_minmax(8rem,1fr)] items-center gap-4 px-4 py-3">
@@ -240,7 +240,7 @@ function LimitsCard({ l, now, wide }: { l: ProviderLimits; now: number; wide: bo
 }
 
 /** Settings › Usage › Plan limits: a card per agent with limits, one quiet line for the rest. */
-function PlanLimitsGroup() {
+function PlanLimitsGroup({ history }: { history?: readonly LimitSample[] }) {
   const t = useT();
   const supported = useStore((s) => s.limitsSupported);
   const providers = useStore((s) => s.providers);
@@ -276,13 +276,91 @@ function PlanLimitsGroup() {
         </SettingsEmptyState>
       ) : (
         <div className="flex flex-col gap-3">
-          {wide.map((l) => <LimitsCard key={l.providerId} l={l} now={now} wide />)}
+          {wide.map((l) => <LimitsCard key={l.providerId} l={l} now={now} history={history} wide />)}
           {/* one card left over takes the full width like the one above it, never half a row */}
-          {rest.length === 1 ? <LimitsCard key={rest[0]!.providerId} l={rest[0]!} now={now} wide /> : null}
-          {rest.length > 1 ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rest.map((l) => <LimitsCard key={l.providerId} l={l} now={now} wide={false} />)}</div> : null}
+          {rest.length === 1 ? <LimitsCard key={rest[0]!.providerId} l={rest[0]!} now={now} history={history} wide /> : null}
+          {rest.length > 1 ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rest.map((l) => <LimitsCard key={l.providerId} l={l} now={now} history={history} wide={false} />)}</div> : null}
           {quiet ? <p className="px-4 text-note leading-normal text-muted">{quiet}</p> : null}
         </div>
       )}
+    </SettingsGroup>
+  );
+}
+
+/**
+ * A window's use over the range as a line (`providers.limitsHistory`): it holds each reading until the next, so a
+ * reset drops straight down. From the last reading before the range, to the window's use now.
+ */
+function trendPoints(w: LimitWindow, samples: readonly LimitSample[], from: number, now: number): [number, number][] {
+  const before = samples.filter((x) => x.ts < from).at(-1);
+  const inside = samples.filter((x) => x.ts >= from && x.ts <= now);
+  const pts: [number, number][] = [];
+  let last: number | undefined = before?.usedPercent;
+  if (last !== undefined) pts.push([from, last]);
+  for (const x of inside) {
+    if (last !== undefined) pts.push([x.ts, last]);
+    pts.push([x.ts, x.usedPercent]);
+    last = x.usedPercent;
+  }
+  if (last === undefined) return [];
+  const current = w.resetsAt !== undefined && w.resetsAt <= now ? 0 : w.usedPercent;
+  pts.push([now, last], [now, current]);
+  return pts;
+}
+
+function TrendLine({ points, from, now }: { points: [number, number][]; from: number; now: number }) {
+  const x = (ts: number) => (((ts - from) / Math.max(1, now - from)) * 100).toFixed(2);
+  const y = (u: number) => (24 - (Math.max(0, Math.min(100, u)) / 100) * 22).toFixed(2);
+  const line = points.map(([ts, u]) => `${x(ts)},${y(u)}`).join(' ');
+  const first = points[0]!;
+  const area = `M${x(first[0])},24 L${line.replaceAll(' ', ' L')} L${x(now)},24 Z`;
+  return (
+    <svg aria-hidden viewBox="0 0 100 24" preserveAspectRatio="none" className="h-7 w-full overflow-visible text-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]">
+      <line x1="0" y1="24" x2="100" y2="24" vectorEffect="non-scaling-stroke" className="stroke-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" strokeWidth={1} />
+      <path d={area} className="fill-current opacity-15" />
+      <polyline points={line} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Each signed-in agent's general windows over the page's range, from the computer's limit history. */
+function TrendsGroup({ history, from }: { history?: readonly LimitSample[]; from: number }) {
+  const t = useT();
+  const providers = useStore((s) => s.providers);
+  const limits = useStore((s) => s.limits);
+  const now = useNow(60_000);
+  const rows = useMemo(() => {
+    if (!history?.length) return [];
+    return limits
+      .filter((l) => l.windows.length && l.status !== 'unavailable' && l.status !== 'signed_out')
+      .flatMap((l) => agentWindows(l).map((w) => {
+        const samples = history.filter((x) => x.providerId === l.providerId && x.windowId === w.id);
+        return { l, w, points: trendPoints(w, samples, from, now) };
+      }))
+      .filter((r) => r.points.length > 2);
+  }, [history, limits, from, now]);
+  if (!rows.length) return null;
+  return (
+    <SettingsGroup title={USAGE_TRENDS_TITLE} bare>
+      <SettingsCard>
+        {rows.map(({ l, w, points }) => {
+          const p = providers.find((x) => x.id === l.providerId);
+          const agent = p ?? { id: l.providerId, name: l.providerId };
+          return (
+            <div key={`${l.providerId}:${w.id}`} className={cn(SETTINGS_ROW, 'settings-row-dense grid grid-cols-[minmax(8rem,1fr)_minmax(0,2.4fr)_5.5rem] items-center gap-4 py-2.5')}>
+              <span className="flex min-w-0 items-center gap-2.5">
+                <AgentGlyph agent={agent} size={16} />
+                <span className="min-w-0">
+                  <span className="block truncate text-copy font-medium text-fg">{agentDisplayName(agent, providers)}</span>
+                  <span className="block truncate text-note text-muted">{w.label}</span>
+                </span>
+              </span>
+              <TrendLine points={points} from={from} now={now} />
+              <span className={cn(NUM, 'text-copy text-fg')}>{t('shared.limit.used', { percent: Math.round(points.at(-1)![1]) })}</span>
+            </div>
+          );
+        })}
+      </SettingsCard>
     </SettingsGroup>
   );
 }
@@ -385,6 +463,7 @@ export function UsageSection() {
   const t = useT();
   const computer = useThisComputer();
   const [range, setRange] = useState<UsageRange>('7d');
+  const supported = useStore((s) => s.limitsSupported);
   // the last numbers read show at once (lib/remembered.ts, per computer); a fresh read replaces them when it lands
   // (a first look reads weeks of logs: longer than a normal call)
   const { data, loading, failed, reload } = useRemembered<UsageSummary>(`usage:${range}`, () =>
@@ -394,11 +473,14 @@ export function UsageSection() {
   const totals = data?.totals;
   const empty = !!data && data.sources.length === 0;
   const unused = !!data && !empty && totals!.requests === 0;
+  const history = useLimitHistory(supported);
+  const day = new Date();
+  const from = new Date(day.getFullYear(), day.getMonth(), day.getDate() - (range === 'today' ? 0 : range === '7d' ? 6 : 29)).getTime();
   const asOf = data ? new Date(`${data.pricesAsOf}T12:00:00`).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
   return (
     <div>
-      <PlanLimitsGroup />
+      <PlanLimitsGroup history={history} />
       <SettingsGroup
         title={USAGE_TITLE}
         action={(
@@ -436,6 +518,8 @@ export function UsageSection() {
           </div>
         )}
       </SettingsGroup>
+
+      <TrendsGroup history={history} from={from} />
 
       {data && !empty ? <ActivityGroup shown={data} /> : null}
 

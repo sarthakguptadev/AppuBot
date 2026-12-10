@@ -43,6 +43,13 @@ export const LimitWindowSchema = z.object({
 });
 export type LimitWindow = z.infer<typeof LimitWindowSchema>;
 
+/**
+ * One reading of a window's use (`providers.limitsHistory`): the computer keeps them 31 days, at most one per window
+ * per quarter hour, for this computer's own logins.
+ */
+export const LimitSampleSchema = z.object({ providerId: z.string(), windowId: z.string(), ts: Timestamp, usedPercent: z.number() });
+export type LimitSample = z.infer<typeof LimitSampleSchema>;
+
 export const LimitsStatus = z.enum([
   /** read in full */
   'ok',

@@ -7,7 +7,7 @@ import {
 } from './entities';
 import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
-import { ProviderLimitsSchema } from './limits';
+import { LimitSampleSchema, ProviderLimitsSchema } from './limits';
 import { AgentCatalogSchema } from './modelCatalog';
 import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PHOTO_BYTES, CHARACTER_PROMPT_MAX, CharacterDraftSchema, CharacterFaceSchema, CharacterSchema } from './characters';
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
@@ -542,6 +542,8 @@ export const Methods = {
    * `force`d (the Refresh button). `ids` narrows it. A `limited` phone gets the windows without the plan's name.
    */
   'providers.limits': { params: z.object({ ids: z.array(Id).optional(), refresh: z.enum(['stale', 'force']).optional() }).default({}), result: z.object({ limits: z.array(ProviderLimitsSchema) }) },
+  /** how the plan limits' windows were used (`LimitSampleSchema`), oldest first; `since` and `ids` narrow it. Absent from computers that predate it. */
+  'providers.limitsHistory': { params: z.object({ ids: z.array(Id).optional(), since: Timestamp.optional() }).default({}), result: z.object({ samples: z.array(LimitSampleSchema) }) },
   /**
    * re-checks install, version and login; `ids` limits it to some providers (the result is always the whole list).
    * `signIn`: an agent with no login check of its own (the ACP registry's) is started once to see whether its login works.

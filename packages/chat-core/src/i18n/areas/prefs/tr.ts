@@ -31,6 +31,7 @@ export default {
   "prefs.title.usage.byAgent": "Ajana göre",
   "prefs.title.usage.byBot": "Bota göre",
   "prefs.title.usage.byChat": "Sohbete göre",
+  "prefs.title.usage.trends": "Eğilimler",
   "prefs.title.account.signedIn": "Oturum açık",
   "prefs.title.account.computers": "Bilgisayarlarınız",
   "prefs.title.account.fix": "Bilgisayarınızı onarın",

@@ -31,6 +31,7 @@ export default {
   "prefs.title.usage.byAgent": "एजेंट के अनुसार",
   "prefs.title.usage.byBot": "बॉट के अनुसार",
   "prefs.title.usage.byChat": "चैट के अनुसार",
+  "prefs.title.usage.trends": "रुझान",
   "prefs.title.account.signedIn": "साइन इन है",
   "prefs.title.account.computers": "आपके कंप्यूटर",
   "prefs.title.account.fix": "अपना कंप्यूटर ठीक करें",

@@ -26,9 +26,9 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PROFILE_HOME_ENV, providerBase, type Provider, type ProviderLimits } from '@appubot/protocol';
+import { PROFILE_HOME_ENV, providerBase, type LimitSample, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
-import { agentDisplayName, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
+import { addLimitSamples, agentDisplayName, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { relayReached } from '../mode';
 import { writeFileAtomic } from '../store';
@@ -71,6 +71,8 @@ interface Entry {
 }
 /** `alerted`: the limit alerts already sent (`limitAlerts`' keys), so a restart doesn't send them again */
 interface Stored { v: 1; entries: Record<string, ProviderLimits>; alerted?: string[] }
+/** `provider-limits-history.json`: `[providerId, windowId, ts, usedPercent]`, oldest first */
+interface StoredHistory { v: 1; samples: [string, string, number, number][] }
 /** how many sent alerts are remembered (the newest; a window's keys change when it resets) */
 const ALERTED_KEPT = 200;
 
@@ -90,6 +92,8 @@ export class LimitsService {
   private ticker: ReturnType<typeof setInterval> | null = null;
   private readonly fetch: LimitsFetch;
   private loaded = false;
+  /** how this computer's own logins' windows were used (`addLimitSamples`), oldest first; read from its file on first use */
+  private samples: LimitSample[] | null = null;
   /** a person's own server: the polling waits for first use */
   private onFirstUse = false;
 
@@ -116,6 +120,36 @@ export class LimitsService {
     for (const [k, e] of this.entries) entries[k] = e.limits;
     const alerted = [...this.alerted].slice(-ALERTED_KEPT);
     try { writeFileAtomic(this.file, JSON.stringify({ v: 1, entries, ...(alerted.length ? { alerted } : {}) } satisfies Stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the plan limits', errMsg(e)); }
+  }
+
+  private get historyFile(): string { return join(this.ctx.paths.dataDir, 'provider-limits-history.json'); }
+
+  private historyList(): LimitSample[] {
+    if (this.samples) return this.samples;
+    this.samples = [];
+    try {
+      if (!existsSync(this.historyFile)) return this.samples;
+      const raw = JSON.parse(readFileSync(this.historyFile, 'utf8')) as StoredHistory;
+      if (raw?.v !== 1 || !Array.isArray(raw.samples)) return this.samples;
+      for (const x of raw.samples) {
+        if (Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && typeof x[2] === 'number' && typeof x[3] === 'number') this.samples.push({ providerId: x[0], windowId: x[1], ts: x[2], usedPercent: x[3] });
+      }
+      this.samples.sort((a, b) => a.ts - b.ts);
+    } catch (e) { this.ctx.log.warn('limits: could not read the limit history', errMsg(e)); }
+    return this.samples;
+  }
+
+  private record(l: ProviderLimits, now = Date.now()): void {
+    const samples = this.historyList();
+    if (!addLimitSamples(samples, l, now)) return;
+    const stored: StoredHistory = { v: 1, samples: samples.map((x) => [x.providerId, x.windowId, x.ts, x.usedPercent]) };
+    try { writeFileAtomic(this.historyFile, JSON.stringify(stored), 0o600); } catch (e) { this.ctx.log.warn('limits: could not save the limit history', errMsg(e)); }
+  }
+
+  /** how this computer's own logins' windows were used (`providers.limitsHistory`), oldest first; another person's scope has none */
+  history(scope: LoginScope, ids?: string[], since?: number): LimitSample[] {
+    if (scope) return [];
+    return this.historyList().filter((x) => (since === undefined || x.ts >= since) && (!ids || ids.includes(x.providerId)));
   }
 
   start(): void {
@@ -242,7 +276,7 @@ export class LimitsService {
     const before = JSON.stringify(prev);
     this.entries.set(key, entry);
     if (JSON.stringify(entry.limits) === before) return;
-    if (!splitKey(key).scope) this.alert(prev, entry.limits);
+    if (!splitKey(key).scope) { this.record(entry.limits); this.alert(prev, entry.limits); }
     this.save();
     const { scope } = splitKey(key);
     if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
@@ -264,7 +298,7 @@ export class LimitsService {
     for (const a of alerts) {
       for (const k of a.keys) this.alerted.add(k);
       if (a.kind === 'used' && on.limits) {
-        const body = runsOutText(a.window) || resetText(a.window.resetsAt);
+        const body = runsOutText(a.window, Date.now(), this.history('', [next.providerId]).filter((x) => x.windowId === a.window.id)) || resetText(a.window.resetsAt);
         this.ctx.s.notifications.notify({ title: t('main.limits.alert.used', { agent, percent: a.percent!, window: a.window.label }), ...(body ? { body } : {}), level: a.percent! >= 95 ? 'error' : 'warning' });
       } else if (a.kind === 'back' && on.limitBack) {
         this.ctx.s.notifications.notify({ title: t('main.limits.alert.back', { agent, window: a.window.label }), level: 'success' });
