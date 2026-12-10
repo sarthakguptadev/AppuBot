@@ -22,8 +22,10 @@
  * Add a computer adds one, set up a few seconds later; Rename, Change plan and Manage billing act on that one alone.
  * The person's own servers: `&servers=<n>` makes the account offer them (`servers` in its read) and list n of them, 0
  * to 5; without it the account offers none and nothing about them shows. `&serverslots=<n>`: the places their plans
- * include (default 2; at n or below, Add a computer's card says Upgrade); `&serverstate=online|offline|paused`: the
- * first one's state; `&servernames=a,b`; `&serverpaired=0`: this Mac isn't paired with them yet; `&on=server`: the
+ * include (default 2; at n or below, Add a computer's card says Upgrade); `&serverstate=online|slow|offline|paused`: the
+ * first one's state (slow: its last heartbeat 3½ minutes old), `&serverstates=online,slow,offline`: each one's in turn;
+ * `&servercheck=slow|fail|wait`: the check before one comes on screen answers in 2 s, finds no answer, or waits a
+ * minute (by default it answers in a moment); `&serverunread=<n>`: n chats with an unread reply on the first one; `&servernames=a,b`; `&serverpaired=0`: this Mac isn't paired with them yet; `&on=server`: the
  * first one on screen. Add a computer › Your own server › Set up: `&claim=waiting` (it waits), `found` (the server
  * answers at the first look), `expired` (the code runs out), `limit` (no place: the backend's refusal); by default the
  * server answers a few seconds in. Open adds it, Remove takes it off.
@@ -236,7 +238,7 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
 
 /* ---------- the person's own servers ---------- */
 
-export interface MockServer { id: string; name: string; hostName: string; state: 'online' | 'offline' | 'paused'; paired: boolean; specs: { cpu: number; memoryMb: number; diskGb: number; os: string } }
+export interface MockServer { id: string; name: string; hostName: string; state: 'online' | 'offline' | 'paused'; late?: boolean; paired: boolean; specs: { cpu: number; memoryMb: number; diskGb: number; os: string } }
 /** null: the account offers none (servers are off); undefined: not read from the address yet */
 let serverDb: MockServer[] | null | undefined;
 const SERVER_NAMES = ['Hetzner box', 'Home server', 'Office rack', 'Lab box', 'Spare box'];
@@ -249,9 +251,11 @@ function serversDb(): MockServer[] | null {
   if (n === null) return (serverDb = null);
   const names = (q().get('servernames') ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const first = q().get('serverstate');
+  const each = (q().get('serverstates') ?? '').split(',').map((s) => s.trim());
+  const stateOf = (i: number): string | null | undefined => each[i] || (i === 0 ? first : null);
   serverDb = Array.from({ length: Math.max(0, Math.min(5, Number(n) || 0)) }, (_, i): MockServer => ({
     id: `srv_mock_${i + 1}`, name: names[i] ?? SERVER_NAMES[i]!, hostName: SERVER_HOSTS[i]!,
-    state: i === 0 && (first === 'offline' || first === 'paused') ? first : 'online', paired: q().get('serverpaired') !== '0',
+    state: stateOf(i) === 'offline' || stateOf(i) === 'paused' ? stateOf(i) as 'offline' | 'paused' : 'online', late: stateOf(i) === 'slow', paired: q().get('serverpaired') !== '0',
     specs: i === 0 ? { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' } : { cpu: 2, memoryMb: 4096, diskGb: 40, os: 'Debian 12' },
   }));
   return serverDb;
@@ -262,7 +266,7 @@ export function mockServerView(x: MockServer): CloudWorkspaceView {
   return {
     id: x.id, name: x.name, kind: 'server', status: x.state === 'paused' ? 'on_hold' : 'active',
     computer: { state: x.state === 'paused' ? 'on-hold' : x.state === 'online' ? 'running' : 'stopped', noticeSeq: 0 },
-    server: { hostName: x.hostName, specs: x.specs, online: x.state !== 'offline', lastSeenAt: Date.now() - (x.state === 'offline' ? 3 * 3_600_000 : 30_000), version: '2026.1205.1' },
+    server: { hostName: x.hostName, specs: x.specs, online: x.state !== 'offline', lastSeenAt: Date.now() - (x.state === 'offline' ? 3 * 3_600_000 : x.late ? 210_000 : 30_000), version: '2026.1205.1' },
     paired: x.paired,
   };
 }

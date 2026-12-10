@@ -1150,6 +1150,9 @@ export const en = {
   'shared.server.offline': 'Offline',
   'shared.server.online': 'Online',
   'shared.server.plans': 'Plans',
+  'shared.server.connecting': 'Connecting…',
+  'shared.server.noAnswer': 'Didn’t answer',
+  'shared.server.slow': 'Slow',
   'shared.cloud.inviteExpired': 'Invite expired',
   'shared.cloud.invited': 'Invited · expires {date}',
   // removing someone from a team: whether to lower the number of paid seats too

@@ -41,6 +41,8 @@ import { installBench } from './mockBench';
 import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsAt, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer, useCloudLink } from '../features/cloud/cloudClient';
+import { setServerCheck } from '../features/cloud/serverCheck';
+import { keepRoster } from '../features/cloud/rosters';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -234,6 +236,21 @@ export class MockGateway implements GatewayLike {
     if (new URLSearchParams(location.search).get('on') === 'team') this.later(() => void switchComputer('cloud', 'team_acme'), 300);
     // `&on=computer`: the first of the person's computers beyond their first on screen (`&computers=<n>`)
     // (once the launch's own switch to the first cloud computer is over: a switch asked for meanwhile is dropped)
+    // `&servercheck=slow|fail|wait`: how a server answers the check before it comes on screen
+    const check = new URLSearchParams(location.search).get('servercheck');
+    setServerCheck(() => new Promise((done) => this.later(() => done(check === 'fail' ? { ok: false } : { ok: true, ms: check === 'slow' ? 2100 : 140 }), check === 'wait' ? 60_000 : check === 'slow' ? 2000 : 500)));
+    // `&serverunread=<n>`: the first server's list holds n chats with a reply not seen
+    const unread = Number(new URLSearchParams(location.search).get('serverunread') ?? 0);
+    if (unread > 0) {
+      this.later(() => {
+        const base = this.db.threads.find((t) => !t.task && t.source !== 'group');
+        const bot = this.db.bots[0];
+        if (!base || !bot) return;
+        const threads = Array.from({ length: unread }, (_, i) => ({ ...base, id: `thr_srv_${i + 1}`, botId: 'bot_srv_1', title: `Deploy ${i + 1}`, updatedAt: Date.now() - i * 60_000 }));
+        keepRoster('server:srv_mock_1', { bots: [{ ...bot, id: 'bot_srv_1', slug: 'deploys', name: 'Deploys', pinned: false, mainThreadId: undefined }], threads }, false);
+        for (const t of threads) ui.markUnread(t.id);
+      }, 600);
+    }
     // `&on=server`: the first of the person's servers on screen (`&servers=<n>`)
     if (new URLSearchParams(location.search).get('on') === 'server') {
       const go = (): void => { if (useCloudLink.getState().switching) this.later(go, 200); else void switchComputer('cloud', 's:srv_mock_1'); };

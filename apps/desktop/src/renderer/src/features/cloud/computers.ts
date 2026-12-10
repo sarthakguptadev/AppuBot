@@ -1,5 +1,5 @@
 import type { CloudAccountView } from '@appubot/protocol';
-import { computerNameSteps, computerOfSlot, computerSlot, ownServers, serverPlaces, serverSlot, serverState, type ServerState } from '@appubot/chat-core';
+import { computerNameSteps, computerOfSlot, computerSlot, ownServers, serverPlaces, serverSignal, serverSlot, serverState, type ServerCheck, type ServerSignal, type ServerState } from '@appubot/chat-core';
 import { ui } from '../../lib/store';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart } from './cloudAccount';
@@ -13,7 +13,9 @@ import { cloudPhase, cloudTargets, computerAsView, extraComputers, hasPersonalPl
  * `short`: its name where there is little room (the sidebar's top strip): "This Mac", "Cloud", a team's bare name.
  * `needs`: off screen with a bot waiting for the person there (features/cloud/attention.ts). `server`: one of the
  * person's own servers (where the account lists them: `team` is its slot, `s:<id>`, its key `server:<id>`), with its
- * state: paused it turns amber as a cloud computer on hold does, offline its icon dims.
+ * state: paused it turns amber as a cloud computer on hold does, offline its icon dims; `signal`, its dot (chat-core
+ * `serverSignal`: online, slow or offline; none while paused); `unread`, off screen, how many of its chats have a reply
+ * not seen.
  */
 export interface ComputerEntry {
   key: string;
@@ -27,6 +29,8 @@ export interface ComputerEntry {
   pending: boolean;
   needs: boolean;
   server?: ServerState;
+  signal?: ServerSignal | null;
+  unread?: number;
 }
 
 export interface ComputerList {
@@ -43,7 +47,7 @@ export interface ComputerList {
  * of their own in the account's order, each team's shared one. The one on screen is `current`. The sidebar's rail and
  * Home both draw this list.
  */
-export function computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt }: {
+export function computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt, checks, unread, now = Date.now() }: {
   view: CloudAccountView | null | undefined;
   supported: boolean | null | undefined;
   computer: 'local' | 'cloud';
@@ -56,6 +60,11 @@ export function computerList({ view, supported, computer, team, macName, macShor
   needs?: Readonly<Record<string, unknown>>;
   /** how many more computers the person held when the backend last said that is the most (`useCloud`'s `addRefusedAt`) */
   addRefusedAt?: number | null;
+  /** the apps' own checks of the person's servers, by server id (serverCheck.ts) */
+  checks?: Readonly<Record<string, ServerCheck>>;
+  /** by computer key, how many of its chats have a reply not seen (only servers show it) */
+  unread?: Readonly<Record<string, number>>;
+  now?: number;
 }): ComputerList {
   const onCloud = computer === 'cloud';
   const targets = supported ? cloudTargets(view) : [];
@@ -91,7 +100,9 @@ export function computerList({ view, supported, computer, team, macName, macShor
       const key = `server:${x.id}`;
       const current = onCloud && team === slot;
       const state = serverState(x);
-      return { key, kind: 'cloud', team: slot, teamName: x.name, name: x.name, short: x.name, current, warn: state === 'paused', pending: false, needs: waits(key, current), server: state };
+      const signal = serverSignal(x, { now, ...(view?.readAt !== undefined ? { readAt: view.readAt } : {}), check: checks?.[x.id] ?? null });
+      const count = current ? 0 : unread?.[key] ?? 0;
+      return { key, kind: 'cloud', team: slot, teamName: x.name, name: x.name, short: x.name, current, warn: state === 'paused', pending: false, needs: waits(key, current), server: state, signal, ...(count ? { unread: count } : {}) };
     }),
     ...targets.filter((t) => !!t.team && !extra(t)).map(cloudEntry),
   ];
@@ -109,9 +120,9 @@ function cloudShortName(name: string): string {
 }
 
 /** Puts `c` on screen: the one switch every picker goes through (cloudClient `switchComputer`). */
-export function pickComputer(c: Pick<ComputerEntry, 'kind' | 'team' | 'pending'>): void {
-  if (c.pending) return;
-  void switchComputer(c.kind, c.kind === 'cloud' ? c.team : undefined);
+export function pickComputer(c: Pick<ComputerEntry, 'kind' | 'team' | 'pending'>): Promise<void> {
+  if (c.pending) return Promise.resolve();
+  return switchComputer(c.kind, c.kind === 'cloud' ? c.team : undefined);
 }
 
 /** Add a computer, for someone with a plan of their own where more are sold: its dialog (features/billing/AddComputer.tsx). */

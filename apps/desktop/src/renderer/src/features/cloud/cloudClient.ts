@@ -27,16 +27,17 @@ import { native } from '../../lib/native';
 import { machineParams, t } from '../../lib/i18n';
 import { macName } from '../../lib/macName';
 import { IS_WEB } from '../../lib/platform';
-import { getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
+import { dismissToast, getState, isSideView, pushToast, setState, setToastComputer, ui, useStore, type AppState } from '../../lib/store';
 import type { CloudConnection, CloudServerConnection } from '@appubot/protocol';
 import { cloudConnection, loadCloud, pairCloud, useCloud } from './cloudAccount';
 import { canWork, cloudPhase } from './cloudView';
 import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud, type HoldState } from './cloudHold';
-import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
+import { cloudCacheKey, computerOfSlot, extraComputers, launchComputer, lostCloudCaches, ownServers, savedCloudComputer, serverOf, serverOfSlot, serverState, slotTarget, teamOfCacheKey, teamOfSlot, viewOfSlot, workingClouds } from '@appubot/chat-core';
 import { MAC, dropRosters, followRoster, keepRoster, stopFollowing, useRosters } from './rosters';
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
+import { checkServer } from './serverCheck';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
 
 export { IDLE_CLOSE_MS };
@@ -545,6 +546,17 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
       return;
     }
     useCloudLink.setState({ switching: true, error: undefined });
+    // a server paired already must answer through the relay first, or the person stays where they are (serverCheck.ts);
+    // a paused one goes on screen for its notice, and an unpaired one's pairing goes through the relay itself
+    if (server && serverState(server) !== 'paused') {
+      const info = await cloudConnection(team).catch(() => null);
+      if (info && 'room' in info && !(await checkServer(server.id, info))) {
+        useCloudLink.setState({ switching: false });
+        const id = `server-check-${server.id}`;
+        pushToast({ id, title: server.name, body: t('shared.server.noAnswer'), level: 'error', actions: [{ label: t('cloud.tryAgain'), primary: true, onClick: () => { dismissToast(id); void switchComputer('cloud', team); } }] });
+        return;
+      }
+    }
     // from another cloud computer: its copy is saved before its client goes
     if (from === 'cloud') saveCopyNow();
     let client: GatewayLike;

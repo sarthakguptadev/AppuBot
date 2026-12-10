@@ -3,7 +3,11 @@ import { Icon, Spinner, cn } from '../../components/ui';
 import { useMacName, useThisMacLabel } from '../../lib/macName';
 import { useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
-import { teamTint, workingClouds } from '@appubot/chat-core';
+import { teamTint, unreadChats, workingClouds } from '@appubot/chat-core';
+import { useMemo } from 'react';
+import { useStore } from '../../lib/store';
+import { useRosters } from './rosters';
+import { useServerChecks } from './serverCheck';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { IS_WEB } from '../../lib/platform';
 import { computerList, type ComputerEntry, type ComputerList } from './computers';
@@ -64,6 +68,11 @@ export function useComputers(): Computers {
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
   const webOnCloud = IS_WEB && supported !== false && workingClouds(view).length > 0;
   const listsMac = !webOnCloud || !onCloud || late;
-  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt });
+  const checks = useServerChecks((s) => s.checks);
+  const lists = useRosters((s) => s.lists);
+  const marks = useStore((s) => s.unread);
+  // each server's chats with a reply not seen, from what the sidebar lists of it (rosters.ts) and the window's marks
+  const unread = useMemo(() => Object.fromEntries(Object.entries(lists).filter(([k]) => k.startsWith('server:')).map(([k, r]) => [k, unreadChats(r.threads, marks)])), [lists, marks]);
+  const list = computerList({ view, supported, computer, team, macName, macShort, listsMac, needs, addRefusedAt, checks, unread });
   return { ...list, switching };
 }

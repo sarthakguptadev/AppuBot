@@ -59,10 +59,25 @@ describe('the rail', async () => {
     expect(computerList({ ...base, view: { ...on, computers: undefined, servers: undefined }, computer: 'cloud' }).canAddMore).toBe(false);
   });
 
+  it('gives each server its dot (online, slow, offline; none while paused) and, off screen, how many of its chats are unread', async () => {
+    const view = await withServers('running', [{ name: 'A' }, { name: 'B', late: true }, { name: 'C', state: 'offline' }, { name: 'D', state: 'paused' }]);
+    const servers = (o: Partial<Parameters<typeof computerList>[0]> = {}) => computerList({ ...base, view, computer: 'local', ...o }).computers.filter((c) => c.server);
+    expect(servers().map((c) => c.signal)).toEqual(['online', 'slow', 'offline', null]);
+    // the app's own check counts over the read: a slow round trip, an answer from one the read called offline, no answer
+    const now = Date.now();
+    const checks = { srv_1: { at: now, ok: true, ms: 2400 }, srv_3: { at: now, ok: true, ms: 120 }, srv_4: { at: now, ok: false } };
+    expect(servers({ checks, now }).map((c) => c.signal)).toEqual(['slow', 'slow', 'online', null]);
+    const unread = { 'server:srv_1': 3, 'server:srv_2': 0, 'server:srv_4': 12 };
+    expect(servers({ unread }).map((c) => c.unread)).toEqual([3, undefined, undefined, 12]);
+    // the one on screen shows none
+    expect(servers({ unread, computer: 'cloud', team: 's:srv_1' }).map((c) => c.unread)).toEqual([undefined, undefined, undefined, 12]);
+  });
+
   it('is the rail as on main while the account offers none: a listed server is left out', async () => {
     const off = await withServers('personal-team', [{ name: 'Hetzner box' }], { off: true });
     const none = { ...off, computers: off.computers?.filter((c) => c.kind !== 'server') };
-    const list = (v: CloudAccountView) => computerList({ ...base, view: v, computer: 'cloud' });
+    // what the app knows of servers (a check, unread chats) changes nothing either
+    const list = (v: CloudAccountView) => computerList({ ...base, view: v, computer: 'cloud', checks: { srv_1: { at: Date.now(), ok: false } }, unread: { 'server:srv_1': 4 } });
     expect(list(off)).toEqual(list(none));
     expect(list(off).computers.map((c) => c.key)).toEqual(['local', 'cloud', 'cloud:team_acme']);
   });

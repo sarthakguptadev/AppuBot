@@ -23,7 +23,11 @@ export function filterTo(c: ComputerEntry | null): void {
   if (!c || c.key === was) { useComputerFilter.setState({ key: null }); return; }
   if (c.pending) return;
   useComputerFilter.setState({ key: c.key });
-  if (!c.current) pickComputer(c);
+  if (c.current) return;
+  // a server that didn't answer stays off screen (serverCheck.ts): the list goes back to what it showed
+  void pickComputer(c).then(() => {
+    if (c.server && screenComputerKey() !== c.key && useComputerFilter.getState().key === c.key) useComputerFilter.setState({ key: was });
+  });
 }
 
 /** Shows only \`c\`'s bots and puts it on screen (picked again, it stays); null shows All. */

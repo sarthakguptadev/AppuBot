@@ -141,6 +141,37 @@ describe('rail', async () => {
     expect(machines()[0]![1]).toBeNull();
   });
 
+  it('gives each of the person\'s servers its dot, Slow, Offline or Paused beside it; while servers are off the menu is as before', async () => {
+    const SPECS = { cpu: 4, memoryMb: 8192, diskGb: 80, os: 'Ubuntu 24.04' };
+    const withServers = async (off: boolean) => {
+      vi.resetModules();
+      const m = await import('../../dev/mockCloud');
+      const v = m.mockCloudView('running');
+      const list = [{ name: 'Box A' }, { name: 'Box B', late: true }, { name: 'Box C', state: 'offline' as const }, { name: 'Box D', state: 'paused' as const }]
+        .map((x, i) => m.mockServerView({ id: `srv_${i + 1}`, hostName: 'h', state: 'online', paired: true, specs: SPECS, ...x }));
+      return { ...v, computers: [...(v.computers ?? []), ...list], ...(off ? {} : { servers: { slots: 4, used: 4 } }) } as CloudAccountView;
+    };
+    show(await withServers(false), { computer: 'local' });
+    expect(machines().filter(([label]) => String(label).startsWith('Box'))).toEqual([['Box A', '', false], ['Box B', 'Slow', false], ['Box C', 'Offline', false], ['Box D', 'Paused', false]]);
+    let items: ReturnType<typeof computerFilterItems> = [];
+    function Dump() {
+      const t = useT();
+      const { computers, canAdd, canAddMore } = useComputers();
+      items = computerFilterItems({ computers, filter: null, view: useCloud((s) => s.view), canAdd, canAddMore, onRename: () => {}, t });
+      return null;
+    }
+    renderToStaticMarkup(createElement(Dump));
+    const dots = items.filter((it): it is Exclude<typeof it, 'separator'> => it !== 'separator' && it.label.startsWith('Box'))
+      .map((it) => /bg-(success|attention|\[color-mix)/.exec(renderToStaticMarkup(it.hint as never))?.[1] ?? null);
+    expect(dots).toEqual(['success', 'attention', '[color-mix', null]);
+    const off = await withServers(true);
+    show(off, { computer: 'local' });
+    const shown = menu();
+    show({ ...off, computers: off.computers?.filter((c) => c.kind !== 'server') }, { computer: 'local' });
+    expect(shown).toEqual(menu());
+    expect(JSON.stringify(shown)).not.toContain('Box');
+  });
+
   it('marks the button while a computer is suspended', async () => {
     const view = await mockCloudView('personal-team');
     show({ ...view, teams: view.teams!.map((t) => ({ ...t, computer: t.computer && { ...t.computer, state: 'suspended' } })) } as CloudAccountView, { computer: 'cloud' });

@@ -223,6 +223,32 @@ export function relayFetch(session: RelaySession | (() => RelaySession)): typeof
   }) as typeof fetch;
 }
 
+/**
+ * Whether the computer behind a session answers, and one round trip's time once the channel is open (`ms`): a GET of
+ * its /api/health, which needs no token, within `timeoutMs` in all, the channel's opening included. Never throws.
+ */
+export async function relayCheck(session: Pick<RelaySession, 'ready' | 'request'>, o: { timeoutMs?: number; now?: () => number } = {}): Promise<{ ok: boolean; ms?: number }> {
+  const now = o.now ?? Date.now;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), o.timeoutMs ?? 8000);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      session.ready.then(resolve, reject);
+      ctl.signal.addEventListener('abort', () => reject(new Error('timeout')), { once: true });
+    });
+    const start = now();
+    const res = await session.request({ method: 'GET', path: '/api/health', headers: {} }, undefined, { signal: ctl.signal });
+    const ms = now() - start;
+    if (res.status < 200 || res.status >= 300) return { ok: false };
+    const health = JSON.parse(bytesText(res.body)) as { ok?: boolean };
+    return health.ok ? { ok: true, ms } : { ok: false };
+  } catch {
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* ---------- multipart bodies ---------- */
 
 export interface MultipartFile { name: string; type: string; data: Uint8Array }
