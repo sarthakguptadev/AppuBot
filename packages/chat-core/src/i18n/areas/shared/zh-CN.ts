@@ -732,6 +732,7 @@ export default {
   'shared.limit.launchBonusEnded': '套餐包含的 Claude 已结束。',
   'shared.limit.left': '剩余 {percent}%',
   'shared.limit.used': '已用 {percent}%',
+  'shared.limit.runsOut': '约 {time} 后用完',
   'shared.limit.backIn': '{time} 后恢复',
   'shared.limit.usedUp': '已用完',
   'shared.limit.resetsSoon': '即将重置',

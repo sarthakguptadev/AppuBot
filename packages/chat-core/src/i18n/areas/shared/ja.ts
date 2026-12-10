@@ -732,6 +732,7 @@ export default {
   'shared.limit.launchBonusEnded': 'プラン付きの Claude は終了しました。',
   'shared.limit.left': '残り {percent}%',
   'shared.limit.used': '{percent}% 使用済み',
+  'shared.limit.runsOut': '約{time}で使い切ります',
   'shared.limit.backIn': '{time}後に復帰',
   'shared.limit.usedUp': '使い切りました',
   'shared.limit.resetsSoon': 'まもなくリセット',

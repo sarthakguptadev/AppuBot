@@ -925,6 +925,7 @@ export const en = {
   'shared.limit.launchBonusEnded': 'Included Claude has ended.',
   'shared.limit.left': '{percent}% left',
   'shared.limit.used': '{percent}% used',
+  'shared.limit.runsOut': 'Runs out in ~{time}',
   // {time} like "47m"
   'shared.limit.backIn': 'Back in {time}',
   'shared.limit.usedUp': 'Used up',

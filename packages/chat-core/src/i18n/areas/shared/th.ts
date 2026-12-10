@@ -732,6 +732,7 @@ export default {
   'shared.limit.launchBonusEnded': 'Claude ที่รวมไว้สิ้นสุดแล้ว',
   'shared.limit.left': 'เหลือ {percent}%',
   'shared.limit.used': 'ใช้ไป {percent}%',
+  'shared.limit.runsOut': 'จะหมดในอีก ~{time}',
   'shared.limit.backIn': 'กลับมาในอีก {time}',
   'shared.limit.usedUp': 'ใช้หมดแล้ว',
   'shared.limit.resetsSoon': 'จะรีเซ็ตเร็วๆ นี้',

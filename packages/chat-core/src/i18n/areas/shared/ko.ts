@@ -732,6 +732,7 @@ export default {
   'shared.limit.launchBonusEnded': '포함된 Claude가 종료되었습니다.',
   'shared.limit.left': '{percent}% 남음',
   'shared.limit.used': '{percent}% 사용함',
+  'shared.limit.runsOut': '약 {time} 후 소진',
   'shared.limit.backIn': '{time} 후 재개',
   'shared.limit.usedUp': '모두 사용함',
   'shared.limit.resetsSoon': '곧 초기화',

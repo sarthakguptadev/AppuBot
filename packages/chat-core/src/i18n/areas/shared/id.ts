@@ -732,6 +732,7 @@ export default {
   'shared.limit.launchBonusEnded': 'Claude yang termasuk sudah berakhir.',
   'shared.limit.left': 'Tersisa {percent}%',
   'shared.limit.used': 'Terpakai {percent}%',
+  'shared.limit.runsOut': 'Habis dalam ~{time}',
   'shared.limit.backIn': 'Kembali dalam {time}',
   'shared.limit.usedUp': 'Habis',
   'shared.limit.resetsSoon': 'Segera direset',

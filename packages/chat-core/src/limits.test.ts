@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ProviderLimits } from '@appubot/protocol';
+import type { LimitWindow, ProviderLimits } from '@appubot/protocol';
 import { modelRowLimits } from './limits';
 import {
   shortPlanName, agentLimits, applyClaudeRateLimit, applyCodexRateLimits, backInText, classifyWindowMinutes, codexModelLabel, extraUsageText, formatResetDuration, limitsForModel,
   limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromOpenCodeGo, limitsSourcesText, modelFamily, modelLimitText, parseResetTimestamp, planLine,
-  resetText, shortReset, updatedAgoText, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
+  resetText, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
 } from './limits';
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0); // 6 Nov 2026 12:00 UTC
@@ -361,5 +361,39 @@ describe('the Grok, Cursor, Kimi and Antigravity readers', () => {
   it('names every source', () => {
     const at = (providerId: string, source: ProviderLimits['source']): ProviderLimits => ({ providerId, status: 'ok', windows: [{ id: 'w', label: 'Week', usedPercent: 1, scope: { kind: 'all' } }], updatedAt: NOW, source });
     expect(limitsSourcesText([at('grok', 'grok'), at('cursor', 'cursor'), at('kimi', 'kimi'), at('antigravity-acp', 'antigravity')])).toBe('Read from Grok, Cursor, Kimi and Google with your own sign-in.');
+  });
+});
+
+describe('pace', () => {
+  const week = (usedPercent: number, resetsIn: number, extra: Partial<LimitWindow> = {}): LimitWindow =>
+    ({ id: 'w', label: 'Week', minutes: 7 * 24 * 60, usedPercent, resetsAt: NOW + resetsIn, scope: { kind: 'all' }, ...extra });
+
+  it('is how much of the window’s time has gone', () => {
+    expect(windowPace(week(0, 7 * 24 * H), NOW)).toBe(0);
+    expect(windowPace(week(0, 3.5 * 24 * H), NOW)).toBe(0.5);
+    expect(windowPace(week(0, 24 * H), NOW)).toBeCloseTo(6 / 7);
+  });
+
+  it('is unknown without a length or a reset, or once the reset has passed', () => {
+    expect(windowPace({ minutes: undefined, resetsAt: NOW + H }, NOW)).toBeUndefined();
+    expect(windowPace({ minutes: 300, resetsAt: undefined }, NOW)).toBeUndefined();
+    expect(windowPace(week(10, -1), NOW)).toBeUndefined();
+  });
+
+  it('says when a window runs out at its rate so far, only before its reset', () => {
+    // half the week gone, 80% used: the rest (20%) goes in a quarter of the time so far
+    const fast = week(80, 3.5 * 24 * H);
+    expect(runsOutAt(fast, NOW)).toBe(NOW + Math.round(3.5 * 24 * H * 0.25));
+    expect(runsOutText(fast, NOW)).toBe('Runs out in ~21h');
+    // half gone, 40% used: lasts past the reset
+    expect(runsOutAt(week(40, 3.5 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutText(week(40, 3.5 * 24 * H), NOW)).toBe('');
+  });
+
+  it('says nothing early in a window, when nothing is used, or once it is out', () => {
+    expect(runsOutAt(week(30, 6.5 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutAt(week(0, 2 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutAt(week(100, 2 * 24 * H), NOW)).toBeUndefined();
+    expect(runsOutAt(week(60, 2 * 24 * H, { status: 'rejected' }), NOW)).toBeUndefined();
   });
 });

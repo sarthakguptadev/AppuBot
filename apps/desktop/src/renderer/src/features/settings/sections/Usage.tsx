@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { agentDisplayName, agentLimits, cacheHitRate, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
+import { agentDisplayName, agentLimits, cacheHitRate, updatedAgoText, clockHours, extraUsageText, formatTokens, formatUsd, intlLocale, limitsStatusText, ACTIVITY_KEY, activityDays, dayKey, mergeDays, readLedger, usageRanges } from '@appubot/chat-core';
 import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
@@ -242,11 +242,18 @@ function PlanLimitsGroup() {
   const sorted = [...withLimits].sort((a, b) => b.windows.length - a.windows.length);
   const wide = sorted.length === 1 || (sorted[0]?.windows.length ?? 0) > 2 ? sorted.slice(0, 1) : [];
   const rest = sorted.filter((l) => !wide.includes(l));
+  // when the numbers were last read (a card whose read failed says so itself)
+  const updatedAt = withLimits.reduce<number | undefined>((m, l) => (m === undefined || l.updatedAt > m ? l.updatedAt : m), undefined);
   const quiet = without.map((l) => `${name(l.providerId)}: ${l.message ?? limitsStatusText(l, now).toLowerCase()}`).join(' · ');
   return (
     <SettingsGroup
       title={USAGE_LIMITS_TITLE}
-      action={<Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={() => void refresh()}>{t('prefs.common.refresh')}</Button>}
+      action={(
+        <div className="flex items-center gap-2">
+          {updatedAt ? <span className="text-note text-muted tabular-nums">{updatedAgoText(updatedAt, now)}</span> : null}
+          <Button size="sm" variant="ghost" icon={RefreshCw} loading={refreshing} onClick={() => void refresh()}>{t('prefs.common.refresh')}</Button>
+        </div>
+      )}
       bare
     >
       {!withLimits.length ? (

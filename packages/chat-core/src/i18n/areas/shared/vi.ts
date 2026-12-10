@@ -732,6 +732,7 @@ export default {
   'shared.limit.launchBonusEnded': 'Claude đi kèm đã kết thúc.',
   'shared.limit.left': 'Còn {percent}%',
   'shared.limit.used': 'Đã dùng {percent}%',
+  'shared.limit.runsOut': 'Hết sau ~{time}',
   'shared.limit.backIn': 'Có lại sau {time}',
   'shared.limit.usedUp': 'Đã hết',
   'shared.limit.resetsSoon': 'Sắp đặt lại',

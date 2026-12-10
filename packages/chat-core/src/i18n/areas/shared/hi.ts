@@ -785,6 +785,7 @@ export default {
   'shared.limit.launchBonusEnded': 'शामिल Claude खत्म हो गया है।',
   'shared.limit.left': '{percent}% बाकी',
   'shared.limit.used': '{percent}% इस्तेमाल हुआ',
+  'shared.limit.runsOut': '~{time} में खत्म होगा',
   'shared.limit.backIn': '{time} में वापस',
   'shared.limit.usedUp': 'खत्म',
   'shared.limit.resetsSoon': 'जल्द रीसेट होगा',

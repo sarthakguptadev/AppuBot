@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import type { LimitWindow, ProviderLimits } from '@appubot/protocol';
-import { backInText, limitLeftText, modelLimitText, planLine, resetText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
+import { PACE_MIN_ELAPSED, backInText, limitLeftText, modelLimitText, planLine, resetText, runsOutText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, windowPace, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
 import { RefreshCw } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -15,12 +15,17 @@ export const TONE_TEXT: Record<LimitTone, string> = { ok: 'text-muted', low: 'te
 const TONE_FILL: Record<LimitTone, string> = { ok: 'bg-[color-mix(in_srgb,var(--ab-fg)_42%,transparent)]', low: 'bg-attention', out: 'bg-danger', extra: 'bg-attention' };
 const TRACK = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
-/** A bar filled with what's left. */
-export function LimitMeter({ left, tone, className, style }: { left: number; tone: LimitTone; className?: string; style?: React.CSSProperties }) {
+/**
+ * A bar filled with what's left. `pace` (0..1, how much of the window's time has gone): a tick where using it evenly would
+ * leave it now, so a fill short of the tick is going faster than that.
+ */
+export function LimitMeter({ left, tone, pace, className, style }: { left: number; tone: LimitTone; pace?: number; className?: string; style?: React.CSSProperties }) {
   const pct = Math.max(0, Math.min(100, left));
+  const tick = pace === undefined ? undefined : Math.max(0, Math.min(100, (1 - pace) * 100));
   return (
-    <span aria-hidden className={cn('relative inline-block h-1 w-6 shrink-0 overflow-hidden rounded-full', TRACK, className)} style={style}>
+    <span aria-hidden className={cn('relative inline-block h-1 w-6 shrink-0 rounded-full', tick === undefined && 'overflow-hidden', TRACK, className)} style={style}>
       <span className={cn('absolute inset-y-0 start-0 rounded-full', TONE_FILL[tone])} style={{ width: `${pct}%`, minWidth: pct > 0 ? 2 : 0 }} />
+      {tick !== undefined ? <span className="absolute -inset-y-[2px] w-[2px] -translate-x-1/2 rounded-full bg-fg-2 rtl:translate-x-1/2" style={{ insetInlineStart: `${tick}%` }} /> : null}
     </span>
   );
 }
@@ -82,6 +87,10 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
   const tone = limitTone(left, out, carriesOn(limits));
   const reset = out && !carriesOn(limits) ? backInText(w.resetsAt, now) : resetText(w.resetsAt, now);
   const who = models ? windowModelsText(w, models) : undefined;
+  const elapsed = out ? undefined : windowPace(w, now);
+  // the tick says nothing at a window's very start
+  const pace = elapsed !== undefined && elapsed >= PACE_MIN_ELAPSED ? elapsed : undefined;
+  const runsOut = runsOutText(w, now);
   if (compact) {
     return (
       <div className={cn('flex flex-col gap-1 py-1.5', !card && 'px-4 py-2.5')}>
@@ -90,8 +99,8 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
           {tight ? <span className="ab-pill shrink-0 rounded-[5px] bg-attention/15 px-1 text-[10px] text-attention">{t('agents.limits.tightest')}</span> : null}
           <span className={cn('shrink-0 tabular-nums', tone === 'ok' ? 'text-fg-2' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? t('agents.limits.extra') : t('agents.limits.usedUp')) : limitLeftText(left)}</span>
         </div>
-        <LimitMeter left={out ? 0 : left} tone={tone} className="h-[3px] w-full" />
-        {reset ? <div className="text-[11px] text-muted">{reset}</div> : null}
+        <LimitMeter left={out ? 0 : left} tone={tone} pace={card ? undefined : pace} className="h-[3px] w-full" />
+        {reset || runsOut ? <div className="text-[11px] text-muted">{reset}{reset && runsOut ? ' · ' : ''}{runsOut ? <span className="text-attention">{runsOut}</span> : null}</div> : null}
       </div>
     );
   }
@@ -105,9 +114,12 @@ export function LimitWindowRow({ w, limits, models, now, tight, compact, card }:
         </div>
         {who ? <div className="truncate text-note text-muted">{who}</div> : null}
       </div>
-      <LimitMeter left={out ? 0 : left} tone={tone} className="h-1.5 w-full" />
+      <LimitMeter left={out ? 0 : left} tone={tone} pace={pace} className="h-1.5 w-full" />
       <span className={cn('text-end text-copy whitespace-nowrap tabular-nums', tone === 'ok' ? 'text-fg' : TONE_TEXT[tone])}>{out ? (tone === 'extra' ? t('agents.limits.billed') : backInText(w.resetsAt, now)) : limitLeftText(left)}</span>
-      <span className="truncate text-end text-note text-muted tabular-nums">{out && tone !== 'extra' ? '' : reset}</span>
+      <div className="min-w-0 text-end text-note tabular-nums">
+        <div className="truncate text-muted">{out && tone !== 'extra' ? '' : reset}</div>
+        {runsOut ? <div className="truncate text-attention">{runsOut}</div> : null}
+      </div>
     </div>
   );
 }

@@ -44,6 +44,15 @@ describe('Settings › Usage › Plan limits', async () => {
     expect(html).toContain('Back in 1h 1');
   });
 
+  it('says when a window runs out before its reset at its pace so far, and when the numbers were read', () => {
+    // Codex's 5-hour window, 82% used with 1h 5m to go: the rest goes in about 51 minutes
+    const html = render(undefined);
+    expect(html).toMatch(/Runs out in ~5\dm/);
+    expect(html).toContain('updated 2 min ago');
+    // Claude's, 85% used with 3h 10m to go: in about 19 minutes
+    expect(render('low')).toMatch(/Runs out in ~19m/);
+  });
+
   it('says low and used up where it is', () => {
     expect(render('low')).toContain('Running low');
     const out = render('out');

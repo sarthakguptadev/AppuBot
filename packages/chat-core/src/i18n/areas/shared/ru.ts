@@ -891,6 +891,7 @@ export default {
   'shared.limit.launchBonusEnded': 'Включённый Claude закончился.',
   'shared.limit.left': 'Осталось {percent}%',
   'shared.limit.used': 'Использовано {percent}%',
+  'shared.limit.runsOut': 'Закончится через ~{time}',
   'shared.limit.backIn': 'Вернётся через {time}',
   'shared.limit.usedUp': 'Израсходовано',
   'shared.limit.resetsSoon': 'Скоро обновится',

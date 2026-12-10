@@ -785,6 +785,7 @@ export default {
   'shared.limit.launchBonusEnded': 'Dahil olan Claude sona erdi.',
   'shared.limit.left': '%{percent} kaldı',
   'shared.limit.used': '%{percent} kullanıldı',
+  'shared.limit.runsOut': '~{time} içinde biter',
   'shared.limit.backIn': '{time} sonra geri gelir',
   'shared.limit.usedUp': 'Tükendi',
   'shared.limit.resetsSoon': 'Yakında sıfırlanır',

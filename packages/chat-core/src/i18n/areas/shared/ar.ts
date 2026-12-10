@@ -997,6 +997,7 @@ export default {
   'shared.limit.launchBonusEnded': 'انتهى Claude المشمول.',
   'shared.limit.left': 'متبقٍ {percent}%',
   'shared.limit.used': 'مُستخدَم {percent}%',
+  'shared.limit.runsOut': 'ينفد خلال ~{time}',
   'shared.limit.backIn': 'يعود خلال {time}',
   'shared.limit.usedUp': 'استُنفد',
   'shared.limit.resetsSoon': 'يُعاد ضبطه قريبًا',
