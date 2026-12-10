@@ -858,6 +858,7 @@ export default {
   'main.agentBridge.was': '(كان {was})',
   'main.agentBridge.none': '(لا شيء)',
   'main.agentBridge.label.name': 'الاسم',
+  'main.agentBridge.label.title': 'المسمى',
   'main.agentBridge.label.job': 'المهمة',
   'main.agentBridge.label.instructions': 'التعليمات',
   'main.agentBridge.label.computerUse': 'استخدام الكمبيوتر',

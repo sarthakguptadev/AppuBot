@@ -823,6 +823,7 @@ export default {
   'main.agentBridge.was': '(เดิม: {was})',
   'main.agentBridge.none': '(ไม่มี)',
   'main.agentBridge.label.name': 'ชื่อ',
+  'main.agentBridge.label.title': 'ตำแหน่ง',
   'main.agentBridge.label.job': 'หน้าที่',
   'main.agentBridge.label.instructions': 'คำแนะนำ',
   'main.agentBridge.label.computerUse': 'การใช้คอมพิวเตอร์',

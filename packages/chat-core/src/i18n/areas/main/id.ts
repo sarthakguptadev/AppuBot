@@ -823,6 +823,7 @@ export default {
   'main.agentBridge.was': '(sebelumnya {was})',
   'main.agentBridge.none': '(tidak ada)',
   'main.agentBridge.label.name': 'Nama',
+  'main.agentBridge.label.title': 'Jabatan',
   'main.agentBridge.label.job': 'Tugas',
   'main.agentBridge.label.instructions': 'Instruksi',
   'main.agentBridge.label.computerUse': 'Penggunaan komputer',

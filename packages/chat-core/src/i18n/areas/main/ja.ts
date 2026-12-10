@@ -823,6 +823,7 @@ export default {
   'main.agentBridge.was': '（変更前: {was}）',
   'main.agentBridge.none': '（なし）',
   'main.agentBridge.label.name': '名前',
+  'main.agentBridge.label.title': '肩書き',
   'main.agentBridge.label.job': '役割',
   'main.agentBridge.label.instructions': '指示',
   'main.agentBridge.label.computerUse': 'コンピュータ操作',

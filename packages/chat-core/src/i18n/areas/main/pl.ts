@@ -844,6 +844,7 @@ export default {
   'main.agentBridge.was': '(było: {was})',
   'main.agentBridge.none': '(brak)',
   'main.agentBridge.label.name': 'Nazwa',
+  'main.agentBridge.label.title': 'Stanowisko',
   'main.agentBridge.label.job': 'Zadanie',
   'main.agentBridge.label.instructions': 'Instrukcje',
   'main.agentBridge.label.computerUse': 'Użycie komputera',

@@ -252,13 +252,13 @@ export function mockGroupMessages(film = false): GroupMessage[] {
 /* ---------- entities ---------- */
 const bots: Bot[] = [
   {
-    id: IDS.appu, slug: 'appu', name: 'Appu', emoji: '🪔', color: '#F28327', shape: 'circle', job: 'Your teammate on this Mac',
+    id: IDS.appu, slug: 'appu', name: 'Appu', title: 'Team lead', emoji: '🪔', color: '#F28327', shape: 'circle', job: 'Your teammate on this Mac',
     instructions: 'You are Appu, Sarthak\'s helpful teammate on his Mac. Be concise, ask before deleting anything, and keep invoices in ~/AppuBot/appu/invoices.',
     providerId: 'claude-code', modelId: 'sonnet', modeId: 'auto', effort: 'medium', fast: false, workspace: APPU_WS, computerUse: true, autoApprove: 'safe', appsOff: [], pinned: true, chief: true, passwordVaults: ['onepassword:work'],
     createdAt: ago(40 * DAY), updatedAt: ago(2 * DAY),
   },
   {
-    id: IDS.ledger, slug: 'ledger', name: 'Ledger', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', job: 'Bookkeeping and invoices',
+    id: IDS.ledger, slug: 'ledger', name: 'Ledger', title: 'Finance', emoji: '🧾', color: '#2E8EFF', shape: 'squircle', job: 'Bookkeeping and invoices',
     instructions: 'You keep the books for AppGrowthKit. Categorise expenses, track GST and prepare monthly summaries.',
     // the bookkeeper has no business in the code
     providerId: 'codex', modelId: 'opus', modeId: 'auto', effort: 'high', fast: false, workspace: LEDGER_WS, computerUse: false, autoApprove: 'never', appsOff: ['github'], pinned: false, chief: false,
@@ -447,6 +447,7 @@ const system: SystemInfo = {
   backupModels: true,
   globalDefaults: true,
   groupPins: true,
+  botTitles: true,
   messageSearch: true,
   version: '0.1.0', hostName: HOST_NAME, platform: 'darwin', arch: 'arm64', homeDir: '/Users/sarthak',
   dataDir: '/Users/sarthak/Library/Application Support/AppuBot',

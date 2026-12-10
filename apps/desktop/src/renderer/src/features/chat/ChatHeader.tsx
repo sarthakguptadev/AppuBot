@@ -6,7 +6,7 @@
 import { useState, type FocusEvent } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
-import { BotAvatar, Button, Icon, Tooltip, cn, contextMenu } from '../../components/ui';
+import { BotAvatar, Button, Icon, TitleTag, Tooltip, cn, contextMenu } from '../../components/ui';
 import { headerMenuItems } from './chatMenus';
 import { openFind } from './ThreadSearch';
 import { ChevronLeft, ChevronRight, GlobeSimple } from '../../components/ui/icons';
@@ -101,6 +101,7 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
             className="ab-bot-calm"
           />
           <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{bot.name}</span>
+          <TitleTag title={bot.title} />
           {unreadDot}
           <span aria-hidden className={CRUMB_CHEVRON_SLOT}>
             <Icon icon={ChevronRight} size={18} className={CRUMB_CHEVRON} />

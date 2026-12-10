@@ -823,6 +823,7 @@ export default {
   'main.agentBridge.was': '(이전: {was})',
   'main.agentBridge.none': '(없음)',
   'main.agentBridge.label.name': '이름',
+  'main.agentBridge.label.title': '직함',
   'main.agentBridge.label.job': '역할',
   'main.agentBridge.label.instructions': '지시 사항',
   'main.agentBridge.label.computerUse': '컴퓨터 제어',

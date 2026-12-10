@@ -830,6 +830,7 @@ export default {
   'main.agentBridge.was': '(was {was})',
   'main.agentBridge.none': '(geen)',
   'main.agentBridge.label.name': 'Naam',
+  'main.agentBridge.label.title': 'Functie',
   'main.agentBridge.label.job': 'Taak',
   'main.agentBridge.label.instructions': 'Instructies',
   'main.agentBridge.label.computerUse': 'Computergebruik',

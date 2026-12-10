@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElemen
 import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, groupTileLayout, rosterPreview, type ComputerLists } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Plus, Search, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type BotPresence, type MenuItem, type MenuItems } from '../ui';
+import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItem, type MenuItems } from '../ui';
 import { botMenuItems, groupMenuItems } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
@@ -48,8 +48,8 @@ const AVATAR = 36;
 /** a pinned bot's picture on its tile: three tiles across the default sidebar, each about 95×92 */
 const PINNED_AVATAR = 56;
 /** a pinned tile: no fill at rest, the avatar and name on the sidebar itself; under the pointer and when open, a row's wash */
-const TILE = 'squircle relative min-w-0 rounded-[12px]';
-const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const TILE = 'squircle relative h-full min-w-0 rounded-[12px]';
+const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-full min-h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 py-1.5 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
 /** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
 const TILE_UNREAD = 'absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
@@ -318,6 +318,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
           <span className="flex min-w-0 items-center gap-2">
             <span className="flex min-w-0 items-center gap-px">
               <span dir="auto" className={ROW_NAME}>{bot.name}</span>
+              <TitleTag title={bot.title} className="ms-1.5" />
               {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-7 shrink-0 [anchor-name:--bot-chevron]" />}
             </span>
             <span className="min-w-1 flex-1" />
@@ -426,8 +427,9 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
           ) : null}
           {where ? <DeviceBadge where={where} size={PINNED_AVATAR} /> : null}
         </span>
-        <span className="flex max-w-full min-w-0 items-center">
-          <span className={TILE_NAME}>{bot.name}</span>
+        <span className="flex max-w-full min-w-0 flex-col items-center gap-0.5">
+          <span className={cn(TILE_NAME, 'max-w-full')}>{bot.name}</span>
+          <TitleTag title={bot.title} className="max-w-full" />
         </span>
       </button>
       </OutTip>

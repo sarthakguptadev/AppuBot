@@ -247,6 +247,9 @@ export const BotThreadsSchema = z.object({
 });
 export type BotThreads = z.infer<typeof BotThreadsSchema>;
 
+/** how long a bot's title may be (`Bot.title`) */
+export const BOT_TITLE_MAX = 40;
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -255,6 +258,8 @@ export const BotSchema = z.object({
   color: z.string().overwrite(currentBotColor).default(BOT_COLORS[1]),
   shape: BotShape.default('circle'),
   job: z.string().default(''),            // one-line primary job
+  /** its title on the team ("Team lead"), a small tag beside its name; absent: none. Older computers leave it out. */
+  title: z.string().max(BOT_TITLE_MAX).optional().catch(undefined),
   instructions: z.string().default(''),   // system prompt / CLAUDE.md body
   providerId: Id,
   modelId: z.string().optional(),
@@ -1767,6 +1772,8 @@ export const SystemInfoSchema = z.object({
   transfer: TransferTakesSchema.optional(),
   /** it keeps a group's pin (`groups.update {pinned}`): absent from computers that predate it, where the apps don't offer Pin */
   groupPins: z.boolean().optional(),
+  /** it keeps a bot's title (`Bot.title`): absent from computers that predate it, where the apps don't offer one */
+  botTitles: z.boolean().optional(),
   /** the bot shapes it takes (absent from computers that predate it: only `BOT_SHAPES_V1`) */
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */

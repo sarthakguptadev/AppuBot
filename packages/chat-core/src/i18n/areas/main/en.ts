@@ -855,6 +855,7 @@ export const en = {
   'main.agentBridge.was': '(was {was})',
   'main.agentBridge.none': '(none)',
   'main.agentBridge.label.name': 'Name',
+  'main.agentBridge.label.title': 'Title',
   'main.agentBridge.label.job': 'Job',
   'main.agentBridge.label.instructions': 'Instructions',
   'main.agentBridge.label.computerUse': 'Computer use',

@@ -823,6 +823,7 @@ export default {
   'main.agentBridge.was': '(trước đây: {was})',
   'main.agentBridge.none': '(không có)',
   'main.agentBridge.label.name': 'Tên',
+  'main.agentBridge.label.title': 'Chức danh',
   'main.agentBridge.label.job': 'Công việc',
   'main.agentBridge.label.instructions': 'Chỉ dẫn',
   'main.agentBridge.label.computerUse': 'Sử dụng máy tính',

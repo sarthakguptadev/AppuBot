@@ -217,10 +217,10 @@ const HistoryCursor = z.object({ id: Id, createdAt: Timestamp, role: z.enum(['us
  * and another bot's name/job/instructions wait for the user's "Allow" in the caller's chat.
  */
 export const AgentBotPatch = patchOf(BotSchema.pick({
-  name: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, fast: true, computerUse: true, chief: true,
+  name: true, title: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, fast: true, computerUse: true, chief: true,
 })).extend({ appsTurnOn: z.array(z.string()).optional(), appsTurnOff: z.array(z.string()).optional() });
 export const AgentBotSummarySchema = z.object({
-  id: Id, name: z.string(), job: z.string(), providerId: Id, /** its agent as the apps name it ("Claude Code · Work") */ agent: z.string(), isYou: z.boolean(),
+  id: Id, name: z.string(), title: z.string().optional(), job: z.string(), providerId: Id, /** its agent as the apps name it ("Claude Code · Work") */ agent: z.string(), isYou: z.boolean(),
   status: ThreadStatus, lastMessagePreview: z.string().optional(),
   /** a chief: may message every bot at once and leads its groups */
   chief: z.boolean().default(false),
@@ -317,7 +317,7 @@ export const Methods = {
    * `greet`: the new bot speaks first: it says hello and asks what you'd like it to do and how (a turn with no user
    * message). Only the bot editors send it; a create without it starts nothing. `fast` unsent is `settings.defaultFast`.
    */
-  'bots.create': { params: BotSchema.pick({ name: true, emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
+  'bots.create': { params: BotSchema.pick({ name: true, title: true, emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, providerId: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).partial({ title: true, emoji: true, color: true, shape: true, characterId: true, job: true, instructions: true, modelId: true, modeId: true, effort: true, computerUse: true, autoApprove: true, appsOff: true, chief: true }).extend({ greet: z.boolean().optional(), /** unsent: Settings' `defaultFast` (no default here, so that can apply) */ fast: z.boolean().optional() }), result: BotSchema },
   /** `patch.appsOff` replaces the bot's whole list of apps turned off (see `appsOn`) */
   'bots.update': { params: z.object({ id: Id, patch: patchOf(BotSchema.omit({ id: true, createdAt: true })) }), result: BotSchema },
   'bots.delete': { params: z.object({ id: Id, deleteWorkspace: z.boolean().default(false) }), result: z.object({ ok: z.literal(true) }) },

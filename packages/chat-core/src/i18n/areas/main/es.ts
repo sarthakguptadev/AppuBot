@@ -813,6 +813,7 @@ export default {
   'main.agentBridge.was': '(antes: {was})',
   'main.agentBridge.none': '(nada)',
   'main.agentBridge.label.name': 'Nombre',
+  'main.agentBridge.label.title': 'Cargo',
   'main.agentBridge.label.job': 'Función',
   'main.agentBridge.label.instructions': 'Instrucciones',
   'main.agentBridge.label.computerUse': 'Uso del ordenador',

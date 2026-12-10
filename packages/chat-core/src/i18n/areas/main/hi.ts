@@ -830,6 +830,7 @@ export default {
   'main.agentBridge.was': '(पहले {was})',
   'main.agentBridge.none': '(कोई नहीं)',
   'main.agentBridge.label.name': 'नाम',
+  'main.agentBridge.label.title': 'पद',
   'main.agentBridge.label.job': 'काम',
   'main.agentBridge.label.instructions': 'निर्देश',
   'main.agentBridge.label.computerUse': 'कंप्यूटर का उपयोग',

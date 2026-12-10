@@ -830,6 +830,7 @@ export default {
   'main.agentBridge.was': '(önceki: {was})',
   'main.agentBridge.none': '(yok)',
   'main.agentBridge.label.name': 'Ad',
+  'main.agentBridge.label.title': 'Unvan',
   'main.agentBridge.label.job': 'Görev',
   'main.agentBridge.label.instructions': 'Talimatlar',
   'main.agentBridge.label.computerUse': 'Bilgisayar kullanımı',

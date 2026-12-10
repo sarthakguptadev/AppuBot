@@ -844,6 +844,7 @@ export default {
   'main.agentBridge.was': '(було: {was})',
   'main.agentBridge.none': '(немає)',
   'main.agentBridge.label.name': 'Ім’я',
+  'main.agentBridge.label.title': 'Посада',
   'main.agentBridge.label.job': 'Завдання',
   'main.agentBridge.label.instructions': 'Інструкції',
   'main.agentBridge.label.computerUse': 'Керування комп’ютером',

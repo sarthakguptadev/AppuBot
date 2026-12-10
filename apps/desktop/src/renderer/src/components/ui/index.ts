@@ -6,6 +6,7 @@ export { Input, Textarea, Select, Field, FIELD_CLASS, FIELD_SHAPE, FIELD_LABEL, 
 export { Switch } from './Switch';
 export { Card } from './Card';
 export { Badge, StatusDot, type BadgeTone } from './Badge';
+export { TitleTag } from './TitleTag';
 export { Kbd } from './Kbd';
 export { BotAvatar, type BotPresence } from './BotAvatar';
 export { FlatLogo, Logo, LogoMark } from './Logo';
