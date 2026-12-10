@@ -13,16 +13,18 @@ import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
 
 /**
- * The rail's round buttons: quiet on the window's coat (no fill at rest), a light fill under the pointer, the darker
- * one while pressed and for what is on screen or open, the app's focus ring for the keyboard only.
+ * The rail's buttons, rounded squares: quiet on the window's coat (no fill at rest), a light fill under the pointer, the darker
+ * one while pressed and for what is on screen or open, the app's focus ring for the keyboard only. 36px, 6px apart.
  */
-const RAIL_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const RAIL_BUTTON = 'ab-press squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const RAIL_ON = 'ab-edge bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+/** the rail's icons: 20px, with a 1.67px line */
+const RAIL_ICON = { size: 20, strokeWidth: 2 } as const;
 /** a dot on a circle's bottom-right edge, ringed in the window's colour like an avatar's presence dot */
-const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
+const RAIL_DOT = 'pointer-events-none absolute -end-px -bottom-px size-2.5 rounded-full ring-2 ring-[var(--ab-rail-solid,var(--ab-bg))]';
 
 /**
- * One of the rail's tabs (railTabs.ts): its icon in a circle, its name in the tooltip beside it; the one picked is
+ * One of the rail's tabs (railTabs.ts): its icon in a rounded square, its name in the tooltip beside it; the one picked is
  * filled, unless the Dashboard is open in its place. A click shows its view in the sidebar, and leaves the Dashboard.
  */
 function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
@@ -42,20 +44,20 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
         ])}
         className={cn(RAIL_BUTTON, on && RAIL_ON)}
       >
-        <Icon icon={tab.icon} size={17} />
+        <Icon icon={tab.icon} {...RAIL_ICON} />
       </button>
     </Tooltip>
   );
 }
 
-/** The Dashboard (features/dashboard), under the tabs: a circle like theirs, filled while the page is open. */
+/** The Dashboard (features/dashboard), under the tabs: a square like theirs, filled while the page is open. */
 export function DashboardButton({ on }: { on: boolean }) {
   const t = useT();
   const label = t('dashboard.title');
   return (
     <Tooltip label={label} side="right" always>
       <button type="button" aria-label={label} aria-pressed={on} onClick={() => ui.openPage('dashboard')} className={cn(RAIL_BUTTON, on && RAIL_ON)}>
-        <Icon icon={LayoutDashboard} size={17} />
+        <Icon icon={LayoutDashboard} {...RAIL_ICON} />
       </button>
     </Tooltip>
   );
@@ -78,7 +80,7 @@ function SupportButton() {
           { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
           { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
         ])}
-        className={cn('ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, open && RAISED_ON)}>
+        className={cn('ab-press ab-pill squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, open && RAISED_ON)}>
         <Icon icon={SupportBubble} size={16} />
         {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}
       </button>
@@ -138,11 +140,11 @@ function AccountButton() {
             type="button"
             aria-label={label}
             // Connect apps' fill and edge (RAISED), so the foot's two controls read as a pair
-            className={cn('group/account ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, p['aria-expanded'] && RAISED_ON)}
+            className={cn('group/account ab-press ab-pill squircle no-drag relative grid size-[36px] shrink-0 place-items-center rounded-control text-fg-2 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', RAISED, p['aria-expanded'] && RAISED_ON)}
           >
             {email ? (
               <>
-                <PersonAvatar email={email} name={view?.account?.name} size={35} photoUrl={view?.account?.photoUrl} />
+                <PersonAvatar email={email} name={view?.account?.name} size={36} photoUrl={view?.account?.photoUrl} />
                 {/* over a picture: the same edge, and the hover and open shades laid on it */}
                 <span aria-hidden className="ab-edge pointer-events-none absolute inset-0 rounded-full group-hover/account:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] group-active/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] group-aria-expanded/account:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" />
               </>
@@ -155,7 +157,7 @@ function AccountButton() {
 }
 
 /**
- * The window's left edge, a quiet column of circles beside the sidebar: AppuBot's icon at the top, drawn flat (under
+ * The window's left edge, a quiet column of buttons on a strip darker than the sidebar beside it (index.css): AppuBot's icon at the top, drawn flat (under
  * macOS's traffic lights, which share the column's top), then the tabs (railTabs.ts: Bots, for now), the one picked
  * filled, and the Dashboard below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
@@ -165,16 +167,16 @@ export function Rail() {
   const picked = useRailTab((s) => s.tab);
   const dashboard = useStore((s) => s.mainPage === 'dashboard');
   return (
-    <div className={cn('drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[52px]' : 'pt-[18px]')} style={{ width: RAIL_WIDTH }}>
-      <FlatLogo size={28} className="pointer-events-none select-none" />
-      <div role="tablist" aria-orientation="vertical" className="mt-[18px] flex flex-col items-center gap-2">
+    <div className={cn('app-rail drag flex h-full shrink-0 flex-col items-center pb-4', MAC_WINDOW ? 'pt-[42px]' : 'pt-3')} style={{ width: RAIL_WIDTH }}>
+      <div className="grid size-[36px] shrink-0 place-items-center"><FlatLogo size={24} className="pointer-events-none select-none" /></div>
+      <div role="tablist" aria-orientation="vertical" className="mt-1.5 flex flex-col items-center gap-1.5">
         {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !dashboard} />)}
       </div>
-      <div className="mt-2 flex flex-col items-center">
+      <div className="mt-1.5 flex flex-col items-center">
         <DashboardButton on={dashboard} />
       </div>
       <div className="min-h-2 flex-1" />
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex flex-col items-center gap-1.5">
         <SupportButton />
         <AccountButton />
       </div>

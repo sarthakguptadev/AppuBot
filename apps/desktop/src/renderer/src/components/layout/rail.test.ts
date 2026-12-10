@@ -79,7 +79,7 @@ describe('rail', async () => {
   };
   const strip = (html: string) => html.split('<nav')[0]!;
 
-  it('has one tab, Bots, picked, in a circle, where the computers were', async () => {
+  it('has one tab, Bots, picked, in a rounded square, where the computers were', async () => {
     show(await mockCloudView('personal-team'), { computer: 'cloud' });
     const html = rail();
     const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
@@ -87,11 +87,12 @@ describe('rail', async () => {
     expect(tabs[0]).toContain('aria-label="Bots"');
     expect(tabs[0]).toContain('aria-selected="true"');
     expect(tabs[0]).toContain('rounded-control');
+    expect(tabs[0]).not.toContain('ab-pill');
     expect(html).not.toContain('Cloud Computer');
     expect(html).not.toContain('aria-label="Add a');
   });
 
-  it('has the Dashboard right under the Bots tab, a circle dressed as the tab is, filled while the page is open', async () => {
+  it('has the Dashboard right under the Bots tab, a rounded square dressed as the tab is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     const html = rail();
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
@@ -100,8 +101,9 @@ describe('rail', async () => {
     expect(dash).toContain('aria-label="Dashboard"');
     expect(dash).toContain('aria-pressed="false"');
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
-    // a circle at rest, like the rail's other buttons; open, it is filled exactly as the picked tab is
-    expect(classOf(dash)).toEqual(expect.arrayContaining(['ab-pill', 'size-[35px]', 'rounded-control']));
+    // a rounded square at rest, like the tab, in the Round look too; open, it is filled exactly as the picked tab is
+    expect(classOf(dash)).toEqual(expect.arrayContaining(['squircle', 'size-[36px]', 'rounded-control']));
+    expect(classOf(dash)).not.toContain('ab-pill');
     expect(classOf(dash)).not.toContain('ab-edge');
     const on = renderToStaticMarkup(createElement(DashboardButton, { on: true }));
     expect(on).toContain('aria-pressed="true"');
