@@ -1104,4 +1104,11 @@ export default {
   'library.kind.video': '视频',
   'library.kind.audio': '音频',
   'library.kind.file': '文件',
+  'planning.title': '计划',
+  'planning.month': '月',
+  'planning.week': '周',
+  'planning.today': '今天',
+  'planning.previous': '上一个',
+  'planning.next': '下一个',
+  'planning.empty': '没有计划',
 } satisfies Translation<typeof en>;

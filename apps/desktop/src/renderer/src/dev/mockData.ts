@@ -22,8 +22,8 @@ import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, 
 /* ---------- URL switches ---------- */
 export interface MockOptions {
   onboarded: boolean;
-  /** `?main=search&q=…` opens Search with that query; `?main=dashboard` the Dashboard (`&dashboard=empty|ask`, dev/mockDashboard.ts); `?main=library` the Library (`&library=empty`, dev/mockLibrary.ts) */
-  main?: 'search' | 'dashboard' | 'library';
+  /** `?main=search&q=…` opens Search with that query; `?main=dashboard` the Dashboard (`&dashboard=empty|ask`, dev/mockDashboard.ts); `?main=library` the Library (`&library=empty`, dev/mockLibrary.ts); `?main=planning` Planning */
+  main?: 'search' | 'dashboard' | 'library' | 'planning';
   search?: string;
   theme?: 'light' | 'dark';
   panel?: RightTab;
@@ -151,7 +151,7 @@ export function readOptions(): MockOptions {
   const panel = q.get('panel');
   return {
     onboarded: q.get('onboarding') !== '1',
-    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : undefined,
+    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : q.get('main') === 'planning' ? 'planning' : undefined,
     search: q.get('q') ?? undefined,
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
@@ -376,6 +376,13 @@ const routines: Routine[] = [
     schedule: '0 10 * * 1', enabled: true, deliverTo: 'thread', lastRunAt: ago(7 * DAY), nextRunAt: nextAt(10, [1]), lastThreadId: IDS.ledgerChat,
     createdAt: ago(20 * DAY), updatedAt: ago(20 * DAY),
   },
+  // Planning's preview (`?main=planning`): a fuller month
+  ...(typeof location !== 'undefined' && new URLSearchParams(location.search).get('main') === 'planning' ? [
+    { id: 'rt_gst', botId: IDS.ledger, name: 'GSTR-1 draft', prompt: 'Draft this month’s GSTR-1 from the sales sheet.', schedule: '0 11 8 * *', enabled: true, deliverTo: 'thread', createdAt: ago(60 * DAY), updatedAt: ago(60 * DAY) },
+    { id: 'rt_backup', botId: IDS.appu, name: 'Back up the photo library', prompt: 'Copy new photos to the backup drive.', schedule: '30 7 * * 0,3', enabled: true, deliverTo: 'notify', createdAt: ago(40 * DAY), updatedAt: ago(40 * DAY) },
+    { id: 'rt_build', botId: IDS.appu, name: 'Watch the build', prompt: 'Check the CI run and tell me if it failed.', schedule: '*/15 9-18 * * 1-5', enabled: true, deliverTo: 'notify', createdAt: ago(10 * DAY), updatedAt: ago(10 * DAY) },
+    { id: 'rt_spend', botId: IDS.ledger, name: 'Weekly spending', prompt: 'Summarise the week’s spending in five lines.', schedule: '0 17 * * 4', enabled: true, deliverTo: 'notify', createdAt: ago(25 * DAY), updatedAt: ago(25 * DAY) },
+  ] satisfies Routine[] : []),
 ];
 
 const channels: Channel[] = [

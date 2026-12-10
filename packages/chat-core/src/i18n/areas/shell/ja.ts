@@ -1104,4 +1104,11 @@ export default {
   'library.kind.video': '動画',
   'library.kind.audio': '音声',
   'library.kind.file': 'ファイル',
+  'planning.title': '予定',
+  'planning.month': '月',
+  'planning.week': '週',
+  'planning.today': '今日',
+  'planning.previous': '前へ',
+  'planning.next': '次へ',
+  'planning.empty': '予定はありません',
 } satisfies Translation<typeof en>;

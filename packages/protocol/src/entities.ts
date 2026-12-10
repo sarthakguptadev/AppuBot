@@ -1782,5 +1782,7 @@ export const SystemInfoSchema = z.object({
   globalDefaults: z.boolean().optional(),
   /** it searches every chat's messages (`search.messages`): absent from computers that predate it */
   messageSearch: z.boolean().optional(),
+  /** the time zone its clock runs in, which routines are scheduled in (an IANA name): absent from computers that predate it */
+  timeZone: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;

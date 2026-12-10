@@ -1239,4 +1239,11 @@ export default {
   'library.kind.video': 'المقاطع',
   'library.kind.audio': 'الصوت',
   'library.kind.file': 'الملفات',
+  'planning.title': 'التخطيط',
+  'planning.month': 'شهر',
+  'planning.week': 'أسبوع',
+  'planning.today': 'اليوم',
+  'planning.previous': 'السابق',
+  'planning.next': 'التالي',
+  'planning.empty': 'لا شيء مخطط',
 } satisfies Translation<typeof en>;

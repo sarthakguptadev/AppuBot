@@ -1131,4 +1131,11 @@ export default {
   'library.kind.video': 'Vídeos',
   'library.kind.audio': 'Som',
   'library.kind.file': 'Arquivos',
+  'planning.title': 'Planejamento',
+  'planning.month': 'Mês',
+  'planning.week': 'Semana',
+  'planning.today': 'Hoje',
+  'planning.previous': 'Anterior',
+  'planning.next': 'Próximo',
+  'planning.empty': 'Nada planejado',
 } satisfies Translation<typeof en>;

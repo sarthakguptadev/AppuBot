@@ -1104,4 +1104,11 @@ export default {
   'library.kind.video': 'คลิป',
   'library.kind.audio': 'เสียง',
   'library.kind.file': 'ไฟล์',
+  'planning.title': 'การวางแผน',
+  'planning.month': 'เดือน',
+  'planning.week': 'สัปดาห์',
+  'planning.today': 'วันนี้',
+  'planning.previous': 'ก่อนหน้า',
+  'planning.next': 'ถัดไป',
+  'planning.empty': 'ไม่มีแผน',
 } satisfies Translation<typeof en>;

@@ -177,6 +177,7 @@ export class SystemService {
       backupModels: true,
       globalDefaults: true,
       messageSearch: true,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }
 

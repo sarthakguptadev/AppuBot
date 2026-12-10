@@ -6,7 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { Album02Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -165,6 +165,8 @@ export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
 export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
 // the Library page: pictures stacked on one another
 export const Library = createIcon(Album02Icon, 'Library');
+// the Planning page: a calendar's page
+export const Calendar = createIcon(Calendar03Icon, 'Calendar');
 export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
 export const Headset = createIcon(CustomerSupportIcon, 'Headset');
 /**

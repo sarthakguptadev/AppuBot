@@ -1131,4 +1131,11 @@ export default {
   'library.kind.video': 'Klipler',
   'library.kind.audio': 'Ses',
   'library.kind.file': 'Dosyalar',
+  'planning.title': 'Planlama',
+  'planning.month': 'Ay',
+  'planning.week': 'Hafta',
+  'planning.today': 'Bugün',
+  'planning.previous': 'Önceki',
+  'planning.next': 'Sonraki',
+  'planning.empty': 'Planlanmış bir şey yok',
 } satisfies Translation<typeof en>;

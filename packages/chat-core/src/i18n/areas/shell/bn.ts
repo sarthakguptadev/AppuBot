@@ -1131,4 +1131,11 @@ export default {
   'library.kind.video': 'ক্লিপ',
   'library.kind.audio': 'অডিও',
   'library.kind.file': 'ফাইল',
+  'planning.title': 'পরিকল্পনা',
+  'planning.month': 'মাস',
+  'planning.week': 'সপ্তাহ',
+  'planning.today': 'আজ',
+  'planning.previous': 'আগের',
+  'planning.next': 'পরের',
+  'planning.empty': 'কিছু পরিকল্পিত নেই',
 } satisfies Translation<typeof en>;

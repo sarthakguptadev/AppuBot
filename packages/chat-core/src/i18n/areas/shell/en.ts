@@ -1184,4 +1184,12 @@ export const en = {
   'library.kind.video': 'Clips',
   'library.kind.audio': 'Audio',
   'library.kind.file': 'Files',
+  // Planning: every routine on a calendar
+  'planning.title': 'Planning',
+  'planning.month': 'Month',
+  'planning.week': 'Week',
+  'planning.today': 'Today',
+  'planning.previous': 'Previous',
+  'planning.next': 'Next',
+  'planning.empty': 'Nothing planned',
 } as const;

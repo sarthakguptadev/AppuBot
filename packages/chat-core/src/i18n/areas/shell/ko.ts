@@ -1104,4 +1104,11 @@ export default {
   'library.kind.video': '클립',
   'library.kind.audio': '오디오',
   'library.kind.file': '파일',
+  'planning.title': '일정',
+  'planning.month': '월',
+  'planning.week': '주',
+  'planning.today': '오늘',
+  'planning.previous': '이전',
+  'planning.next': '다음',
+  'planning.empty': '예정된 항목 없음',
 } satisfies Translation<typeof en>;

@@ -5,5 +5,5 @@ import type { LocaleCode } from '../../locales';
  * which the check for English left untranslated would otherwise flag. Keep it short: most strings translate.
  */
 export const same: Partial<Record<LocaleCode, string[]>> = {
-  nl: ['nav.computers'],
+  nl: ['nav.computers', 'planning.title', 'planning.week'],
 };

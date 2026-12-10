@@ -1104,4 +1104,11 @@ export default {
   'library.kind.video': 'Klip',
   'library.kind.audio': 'Suara',
   'library.kind.file': 'Berkas',
+  'planning.title': 'Perencanaan',
+  'planning.month': 'Bulan',
+  'planning.week': 'Minggu',
+  'planning.today': 'Hari ini',
+  'planning.previous': 'Sebelumnya',
+  'planning.next': 'Berikutnya',
+  'planning.empty': 'Tidak ada rencana',
 } satisfies Translation<typeof en>;

@@ -81,6 +81,7 @@ function useChatInFront(): void {
 // after launch, or at once when it is opened first
 const DashboardView = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
 const LibraryView = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
+const PlanningView = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
 const SettingsModal = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsModal));
 
 function SettingsHost() {
@@ -146,7 +147,7 @@ export function MainLayout() {
             <CloudPane />
           ) : mainPage ? (
             <div className="flex min-h-0 flex-1">
-              {mainPage === 'dashboard' ? <DashboardView /> : mainPage === 'library' ? <LibraryView /> : <SearchView />}
+              {mainPage === 'dashboard' ? <DashboardView /> : mainPage === 'library' ? <LibraryView /> : mainPage === 'planning' ? <PlanningView /> : <SearchView />}
             </div>
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">

@@ -1185,4 +1185,11 @@ export default {
   'library.kind.video': 'Відео',
   'library.kind.audio': 'Аудіо',
   'library.kind.file': 'Файли',
+  'planning.title': 'Планування',
+  'planning.month': 'Місяць',
+  'planning.week': 'Тиждень',
+  'planning.today': 'Сьогодні',
+  'planning.previous': 'Назад',
+  'planning.next': 'Далі',
+  'planning.empty': 'Нічого не заплановано',
 } satisfies Translation<typeof en>;

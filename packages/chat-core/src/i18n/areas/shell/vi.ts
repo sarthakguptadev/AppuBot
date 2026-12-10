@@ -1104,4 +1104,11 @@ export default {
   'library.kind.video': 'Clip',
   'library.kind.audio': 'Âm thanh',
   'library.kind.file': 'Tệp',
+  'planning.title': 'Kế hoạch',
+  'planning.month': 'Tháng',
+  'planning.week': 'Tuần',
+  'planning.today': 'Hôm nay',
+  'planning.previous': 'Trước',
+  'planning.next': 'Sau',
+  'planning.empty': 'Không có kế hoạch',
 } satisfies Translation<typeof en>;
