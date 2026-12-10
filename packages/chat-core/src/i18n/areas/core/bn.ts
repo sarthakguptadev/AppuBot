@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'গোল',
   'appearance.shape.squircle': 'স্কোয়ার্কল',
   'sidebar.newBot': 'নতুন বট',
-  'sidebar.fold': 'সাইডবার গুটিয়ে নিন',
   'sidebar.new': 'নতুন',
   'sidebar.newGroup': 'নতুন গ্রুপ',
   'sidebar.newFolder': 'নতুন ফোল্ডার',

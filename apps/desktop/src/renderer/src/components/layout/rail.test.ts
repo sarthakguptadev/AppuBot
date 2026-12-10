@@ -308,14 +308,14 @@ describe('rail', async () => {
     expect(rail()).toContain('aria-label="Settings"');
   });
 
-  it('keeps fold, this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
+  it('keeps this Mac\'s button, search and + in the top strip with one computer, Connect apps at the foot, and no account button in the sidebar', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
     // a build without the account service lists this Mac alone: its icon, no All, no Add
     cloudState.supported = false;
     const html = sidebar();
     const strip = html.split('<nav')[0]!;
-    expect(strip.match(/<button/g)?.length).toBe(4);
-    expect(strip.indexOf('aria-label="Collapse sidebar"')).toBeLessThan(strip.indexOf('data-computer-filter'));
+    expect(strip.match(/<button/g)?.length).toBe(3);
+    expect(strip).not.toContain('aria-keyshortcuts="Meta+B Control+B"');
     expect(button(strip)).toEqual([expect.stringMatching(/^Computer: /), 'local', null]);
     expect(strip).toMatch(/class="[^"]*\bpl-6\b/);
     expect(strip).not.toContain('aria-label="Dashboard"');
@@ -330,7 +330,7 @@ describe('rail', async () => {
   });
 
   it('folds the sidebar to a strip of avatars with the button to open it again, and opens it again', async () => {
-    expect(sidebar()).toContain('aria-label="Collapse sidebar"');
+    expect(sidebar()).not.toContain('aria-label="Expand sidebar"');
     fold.folded = true;
     try {
       const html = sidebar();
@@ -341,7 +341,8 @@ describe('rail', async () => {
     } finally {
       fold.folded = false;
     }
-    expect(sidebar()).toContain('aria-label="Collapse sidebar"');
+    expect(sidebar()).not.toContain('aria-label="Expand sidebar"');
+    expect(sidebar()).toContain('aria-label="Search"');
   });
 });
 

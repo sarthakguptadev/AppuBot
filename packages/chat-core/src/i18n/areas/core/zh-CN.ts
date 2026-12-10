@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': '圆形',
   'appearance.shape.squircle': '圆角方形',
   'sidebar.newBot': '新建机器人',
-  'sidebar.fold': '收起侧边栏',
   'sidebar.new': '新建',
   'sidebar.newGroup': '新建群组',
   'sidebar.newFolder': '新建文件夹',

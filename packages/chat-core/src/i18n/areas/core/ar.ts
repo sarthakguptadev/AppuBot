@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'دائرية',
   'appearance.shape.squircle': 'مربعة مستديرة',
   'sidebar.newBot': 'روبوت جديد',
-  'sidebar.fold': 'طي الشريط الجانبي',
   'sidebar.new': 'جديد',
   'sidebar.newGroup': 'مجموعة جديدة',
   'sidebar.newFolder': 'مجلد جديد',

@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Yuvarlak',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Yeni bot',
-  'sidebar.fold': 'Kenar çubuğunu daralt',
   'sidebar.new': 'Yeni',
   'sidebar.newGroup': 'Yeni grup',
   'sidebar.newFolder': 'Yeni klasör',

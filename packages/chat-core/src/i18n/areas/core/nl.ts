@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Rond',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Nieuwe bot',
-  'sidebar.fold': 'Zijbalk inklappen',
   'sidebar.new': 'Nieuw',
   'sidebar.newGroup': 'Nieuwe groep',
   'sidebar.newFolder': 'Nieuwe map',

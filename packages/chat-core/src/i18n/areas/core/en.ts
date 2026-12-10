@@ -230,7 +230,6 @@ export const en = {
 
   // the sidebar
   'sidebar.newBot': 'New bot',
-  'sidebar.fold': 'Collapse sidebar',
   'sidebar.new': 'New',
   'sidebar.newGroup': 'New group',
   'sidebar.newFolder': 'New folder',

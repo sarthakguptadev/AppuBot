@@ -204,7 +204,6 @@ export default {
   'appearance.shape.round': 'Bulat',
   'appearance.shape.squircle': 'Squircle',
   'sidebar.newBot': 'Bot baru',
-  'sidebar.fold': 'Ciutkan bilah samping',
   'sidebar.new': 'Baru',
   'sidebar.newGroup': 'Grup baru',
   'sidebar.newFolder': 'Folder baru',
