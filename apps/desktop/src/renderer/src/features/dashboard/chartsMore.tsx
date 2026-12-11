@@ -60,13 +60,28 @@ export function Sankey({ data, width, height, title }: BodyProps) {
   const last = Math.max(...[...names].map((n) => textW(n)), 0) + 48;
   const lay = useMemo(() => sankeyLayout(data.links ?? [], Math.max(40, width - last), Math.max(20, height - 8)), [data.links, width, height, last]);
   const at = (e: PointerEvent, kind: 'link' | 'node', i: number) => { const b = box.current!.getBoundingClientRect(); setHot({ kind, i, x: e.clientX - b.left, y: e.clientY - b.top }); };
+  // the keys step through the flows, the tooltip at each band's middle
+  const step = (e: KeyboardEvent) => {
+    const n = lay.links.length;
+    if (!n) return;
+    if (e.key === 'Escape') { setHot(null); return; }
+    const was = hot?.kind === 'link' ? hot.i : null;
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const i = d ? Math.max(0, Math.min(n - 1, (was ?? (d > 0 ? -1 : n)) + d)) : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
+    if (i === null) return;
+    e.preventDefault();
+    const l = lay.links[i]!;
+    const x0 = lay.nodes[l.source]!.x + 16;
+    const x1 = lay.nodes[l.target]!.x;
+    setHot({ kind: 'link', i, x: (x0 + x1) / 2, y: 4 + (l.sy + l.ty) / 2 + l.w / 2 });
+  };
   const outOf = (i: number) => lay.links.filter((l) => l.source === i).reduce((a, l) => a + l.value, 0);
   const link = hot?.kind === 'link' ? lay.links[hot.i] : undefined;
   const node = hot?.kind === 'node' ? lay.nodes[hot.i] : undefined;
   return (
-    <div ref={box} className={PLOT} role="img" aria-label={title} onPointerLeave={() => setHot(null)}>
+    <div ref={box} className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerLeave={() => setHot(null)} onKeyDown={step} onBlur={() => setHot(null)}>
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
-        <g transform="translate(0, 4)">
+        <g transform="translate(0, 4)" className="dash-reveal">
           {lay.links.map((l, i) => {
             const s = lay.nodes[l.source]!;
             const d = lay.nodes[l.target]!;
@@ -150,7 +165,7 @@ export function Candles({ data, width, height, title }: BodyProps) {
           </g>
         ))}
         {at ? <rect x={left + band * at.i + 1} y={top} width={Math.max(0, band - 2)} height={h} rx={6} className="dash-band" /> : null}
-        {candles.map((k, i) => {
+        <g className="dash-reveal">{candles.map((k, i) => {
           const up = k.close >= k.open;
           const colour = up ? seriesColor(2) : seriesColor(7);
           const x = xAt(i);
@@ -162,7 +177,7 @@ export function Candles({ data, width, height, title }: BodyProps) {
               <rect x={x - body / 2} y={y(Math.max(k.open, k.close))} width={body} height={Math.max(1, Math.abs(y(k.open) - y(k.close)))} rx={Math.min(2, body / 4)} fill={colour} />
             </g>
           );
-        })}
+        })}</g>
         {short.map((l, i) => (i % every === 0 ? <text key={i} x={xAt(i)} y={height - 6} textAnchor="middle" className={AXIS}>{l}</text> : null))}
       </svg>
       {at && c ? (
@@ -265,7 +280,7 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
                   const x1 = x(dayOf(k.end) + DAY);
                   return (
                     <rect key={i} x={x0} y={24 + row * 44 + 12} width={Math.max(4, x1 - x0)} height={20} rx={5} fill={seriesColor(g)} opacity={hot && hot.i !== i ? 0.45 : 1}
-                      className="transition-opacity duration-150"
+                      className="dash-gantt-bar transition-opacity duration-150" style={{ animationDelay: `${Math.round((row / Math.max(1, shown.length - 1)) * 1600)}ms` }}
                       onPointerMove={(e) => { const b = scroller.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + scroller.current!.scrollLeft, y: e.clientY - b.top + scroller.current!.scrollTop }); }} />
                   );
                 })}

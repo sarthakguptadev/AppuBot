@@ -341,7 +341,7 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
         const yb = y(Math.min(from, v));
         const gap = stacked && from > 0 ? 2 : 0;
         const far = !stacked || k === last;
-        marks.push(<path key={`${i}-${k}`} d={barPath(x, ya, thick, Math.max(0, yb - ya - gap), far ? Math.min(8, thick / 2) : 0, v >= 0 ? 'top' : 'bottom')} fill={seriesColor(k)} opacity={dim(k)} />);
+        marks.push(<path key={`${i}-${k}`} d={barPath(x, ya, thick, Math.max(0, yb - ya - gap), far ? Math.min(8, thick / 2) : 0, v >= 0 ? 'top' : 'bottom')} fill={seriesColor(k)} opacity={dim(k)} className="dash-grow" style={{ animationDelay: `${Math.min(i * 35, 400)}ms` }} />);
       });
     }
   } else {
@@ -391,7 +391,7 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
         ))}
         {bar && idx !== null ? <rect x={left + band * idx + 2} y={top} width={Math.max(0, band - 4)} height={h} rx={6} className="dash-band" /> : null}
         {bar ? <line x1={left} x2={width} y1={zero} y2={zero} className="dash-baseline" /> : null}
-        {bar ? marks : <g mask={`url(#${ids}m)`}>{marks}</g>}
+        {bar ? marks : <g mask={`url(#${ids}m)`}><g className="dash-reveal">{marks}</g></g>}
         {!bar && idx !== null ? (
           <g>
             <line x1={xAt(idx)} x2={xAt(idx)} y1={top} y2={top + h} className="dash-cross" />
@@ -488,7 +488,7 @@ function BarsAcross({ data, width, height, hidden, hot, title }: BodyProps) {
             const xb = x(Math.max(from, to));
             const gap = stacked && from > 0 ? 2 : 0;
             const far = !stacked || k === last;
-            return <path key={`${i}-${k}`} d={barPath(xa + gap, stacked ? y0 : y0 + j * (thick + 4), Math.max(0, xb - xa - gap), thick, far ? Math.min(8, thick / 2) : 0, 'right')} fill={seriesColor(k)} opacity={hot !== null && hot !== k ? 0.3 : 1} />;
+            return <path key={`${i}-${k}`} d={barPath(xa + gap, stacked ? y0 : y0 + j * (thick + 4), Math.max(0, xb - xa - gap), thick, far ? Math.min(8, thick / 2) : 0, 'right')} fill={seriesColor(k)} opacity={hot !== null && hot !== k ? 0.3 : 1} className="dash-grow-x" style={{ animationDelay: `${Math.min(i * 35, 400)}ms` }} />;
           });
         })}
       </svg>
@@ -545,7 +545,7 @@ export function Radar({ data, width, height, hidden, hot, title }: BodyProps) {
           );
         })}
         {shown.map(({ s, k }) => (
-          <g key={k} opacity={hot !== null && hot !== k ? 0.3 : 1}>
+          <g key={k} opacity={hot !== null && hot !== k ? 0.3 : 1} className="dash-pop" style={{ transformOrigin: `${cx}px ${cy}px` }}>
             <polygon points={data.labels.map((_, i) => pt(i, Math.max(0, num(s.values[i]) ?? 0)).map((p) => p.toFixed(1)).join(',')).join(' ')} fill={seriesColor(k)} fillOpacity={0.16} stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" />
             {data.labels.map((_, i) => {
               const [x, y] = pt(i, Math.max(0, num(s.values[i]) ?? 0));
@@ -593,7 +593,7 @@ export function Funnel({ data, width, height, title }: BodyProps) {
     <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
         {values.map((v, i) => (
-          <g key={i} opacity={at && at.i !== i ? 0.55 : 1} className="transition-opacity duration-150">
+          <g key={i} opacity={at && at.i !== i ? 0.55 : 1} className="dash-reveal transition-opacity duration-150">
             <path d={shape(i, 1)} fill={seriesColor(0)} opacity={0.3} />
             <path d={shape(i, 0.8)} fill={seriesColor(0)} opacity={0.5} />
             <path d={shape(i, 0.6)} fill={seriesColor(0)} />
@@ -655,7 +655,7 @@ export function Scatter({ data, width, height, hidden, hot, title }: BodyProps) 
         {data.axes?.x ? <text x={left + w / 2} y={height - 4} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.x}</text> : null}
         {data.axes?.y ? <text transform={`translate(12, ${8 + h / 2}) rotate(-90)`} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.y}</text> : null}
         {pts.map((p, i) => (
-          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} />
+          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} className="dash-fade" style={{ animationDelay: `${Math.min(i * 8, 400)}ms` }} />
         ))}
       </svg>
       {at && cur ? (
@@ -700,7 +700,7 @@ function Donut({ data, width, height, title }: BodyProps) {
   return (
     <div ref={box} className={cn('absolute inset-0 flex items-center', wide ? 'flex-row gap-8' : 'flex-col gap-3')} role="img" aria-label={title} onPointerLeave={() => setHot(null)}>
       <div className="relative flex min-w-0 flex-1 items-center justify-center self-stretch">
-        <svg width={size} height={size} className="block shrink-0 overflow-visible" aria-hidden>
+        <svg width={size} height={size} className="dash-sweep block shrink-0 overflow-visible" aria-hidden>
           {total > 0 ? values.map((v, i) => (v > 0 ? (
             <path key={i} d={ringSlice(r1, r1, r0, r1, slices[i]![0], slices[i]![1])} fill={seriesColor(i)} opacity={hot && hot.i !== i ? 0.4 : 1} className="transition-opacity duration-150"
               onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left, y: e.clientY - b.top }); }} />

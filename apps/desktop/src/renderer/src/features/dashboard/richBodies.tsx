@@ -97,7 +97,7 @@ export function GaugeBody({ data, title = '' }: { data: Data<'gauge'>; title?: s
             const done = k < filled;
             return (
               <path key={k} d={ringSlice(cx, cy, r * 0.68, r, rad(a0), rad(a0 + step * 0.64))} fill={done ? colour : 'var(--dash-track)'}
-                opacity={hot && (hot.part === 'done') !== done ? 0.45 : 1} className="transition-opacity duration-150"
+                opacity={hot && (hot.part === 'done') !== done ? 0.45 : 1} className={done ? 'dash-notch transition-opacity duration-150' : 'transition-opacity duration-150'} style={done ? { animationDelay: `${120 + k * 22}ms` } : undefined}
                 onPointerMove={(e) => { const b = e.currentTarget.ownerSVGElement!.getBoundingClientRect(); setHot({ part: done ? 'done' : 'left', x: e.clientX - b.left, y: e.clientY - b.top }); }} />
             );
           })}
@@ -177,7 +177,7 @@ export function HeatmapBody({ data, title = '' }: { data: Data<'heatmap'>; title
             {months.map((c) => <text key={c.date} x={at(c.week)} y={12} className="fill-[var(--ab-muted)] text-[12px]">{monthName.format(new Date(`${c.date}T00:00:00Z`))}</text>)}
             {days.map((d, i) => (cell >= 14 || i % 2 === 0 ? <text key={i} x={0} y={head + i * (cell + gap) + cell / 2} dy="0.32em" className="fill-[var(--ab-muted)] text-[12px]">{d}</text> : null))}
             {cells.map((c, i) => (
-              <rect key={c.date} x={at(c.week)} y={head + c.weekday * (cell + gap)} width={cell} height={cell} rx={2} fill={LEVEL[c.level]}
+              <rect key={c.date} x={at(c.week)} y={head + c.weekday * (cell + gap)} width={cell} height={cell} rx={2} fill={LEVEL[c.level]} className="dash-fade" style={{ animationDelay: `${c.weekday * 70}ms` }}
                 onPointerMove={(e) => { const b = ref.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + ref.current!.scrollLeft, y: e.clientY - b.top + ref.current!.scrollTop }); }} />
             ))}
           </svg>

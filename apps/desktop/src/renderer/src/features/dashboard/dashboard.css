@@ -13,11 +13,11 @@
 .dark:has(#ab-palette) .dash-board { --dash-card: var(--ab-tone-raised); }
 
 .dash-board {
-  --dash-border: color-mix(in srgb, var(--ab-fg) 7%, transparent);
+  --dash-border: rgb(20 20 20 / 7%);
   --dash-border-strong: color-mix(in srgb, var(--ab-fg) 10%, transparent);
 }
 .dark .dash-board {
-  --dash-border: color-mix(in srgb, var(--ab-fg) 3.5%, transparent);
+  --dash-border: rgb(255 255 255 / 3.5%);
   --dash-border-strong: color-mix(in srgb, var(--ab-fg) 4.5%, transparent);
 }
 
@@ -168,3 +168,36 @@ html[data-platform="darwin"] .dash-window .page-frame > .app-header { padding-in
 .dash-head-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--ab-fg-2); outline: none; }
 .dash-head-icon:hover, .dash-head-icon:focus-visible { background: #f0f0f2; color: var(--ab-fg); }
 .dark .dash-head-icon:hover, .dark .dash-head-icon:focus-visible { background: #242424; }
+/* a chart's intro as its card first appears: lines and areas draw on, bars grow one after another, the donut sweeps
+   round, the gauge's notches fill, the heatmap comes in row by row and a plan's tasks one after another over 2.6s */
+@property --dash-sweep { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
+.dash-reveal { animation: dash-reveal 1150ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.dash-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: dash-grow 650ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-grow { from { transform: scaleY(0); } }
+.dash-grow-x, .dash-gantt-bar { transform-box: fill-box; transform-origin: 0 50%; animation: dash-grow-x 650ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+.dash-gantt-bar { animation-duration: 1000ms; }
+@keyframes dash-grow-x { from { transform: scaleX(0); } }
+.dash-sweep { mask-image: conic-gradient(#000 var(--dash-sweep), transparent 0); animation: dash-sweep 1100ms 100ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-sweep { from { --dash-sweep: 0deg; } to { --dash-sweep: 360deg; } }
+.dash-notch { animation: dash-notch 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; transform-box: fill-box; transform-origin: center; }
+@keyframes dash-notch { from { opacity: 0; transform: scale(0.6); } }
+.dash-fade { animation: dash-fade 420ms ease-out both; }
+@keyframes dash-fade { from { opacity: 0; } }
+.dash-pop { transform-box: view-box; animation: dash-pop 650ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-pop { from { opacity: 0; transform: scale(0.4); } }
+/* reduced motion: no intros and no transitions in the charts (the cards' slide and settle are skipped in DashboardView) */
+@media (prefers-reduced-motion: reduce) {
+  .dash-board :is(.dash-reveal, .dash-grow, .dash-grow-x, .dash-gantt-bar, .dash-sweep, .dash-notch, .dash-fade, .dash-pop) { animation: none; }
+  .dash-board .dash-plot, .dash-board .dash-plot *, .dash-board svg, .dash-board svg * { transition: none !important; }
+}
+/* a ```chart block in a note: a chart 220px tall in the note's flow */
+.dash-note-chart { position: relative; display: flex; flex-direction: column; height: 220px; margin: 8px 0; }
+/* without the desktop frame (the web app, or a window 720px wide or less) the header is the plain page header: a 15px
+   semibold title, the controls wrapping under it 12px apart */
+@media (max-width: 720px) {
+  .dash-board > .app-header { column-gap: 12px; }
+  .dash-board > .app-header > h1 { font-size: 15px; font-weight: 600; }
+}
+html[data-platform="web"] .dash-board > .app-header { column-gap: 12px; }
+html[data-platform="web"] .dash-board > .app-header > h1 { font-size: 15px; font-weight: 600; }

@@ -339,7 +339,7 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
         className={cn('dash-card squircle flex min-w-0 flex-col gap-1', moving && 'dash-moving', float && 'dash-floating')}
         style={float ? { width: float.width, height: float.height } : undefined}
       >
-        <header className="flex min-h-7 shrink-0 items-center gap-1">
+        <header className={cn('flex shrink-0 items-center gap-1', card.kind === 'chart' ? 'min-h-[38px]' : 'min-h-7')}>
           <button
             type="button"
             className="dash-grip dash-control -ms-1 grid h-7 w-5 shrink-0 place-items-center rounded-full"
