@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { cn } from '../../components/ui';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { useT } from '../../lib/i18n';
-import { Tip, dateLabels, keyStep, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
+import { Glide, HeldTip, Tip, dateLabels, keyStep, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -104,12 +104,12 @@ export function Sankey({ data, width, height, title }: BodyProps) {
           ))}
         </g>
       </svg>
-      {link ? (
+      <HeldTip tip={link ? (
         <Tip x={hot!.x} y={hot!.y} width={width} height={height} title={`${lay.nodes[link.source]!.name} → ${lay.nodes[link.target]!.name}`}
           rows={[{ color: lay.nodes[link.source]!.colour, name: data.series[0]?.name ?? lay.nodes[link.source]!.name, value: fmt(link.value) }, { name: t('dashboard.chart.share'), value: `${Math.round((link.value / (outOf(link.source) || 1)) * 100)}%` }]} />
       ) : node ? (
         <Tip x={hot!.x} y={hot!.y} width={width} height={height} title={node.name} rows={[{ color: node.colour, name: data.series[0]?.name ?? node.name, value: fmt(node.value) }]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -164,7 +164,7 @@ export function Candles({ data, width, height, title }: BodyProps) {
             <text x={left - 12} y={y(v)} dy="0.32em" textAnchor="end" className={AXIS}>{fmt(v, true)}</text>
           </g>
         ))}
-        {at ? <rect x={left + band * at.i + 1} y={top} width={Math.max(0, band - 2)} height={h} rx={6} className="dash-band" /> : null}
+        {at ? <Glide to={[left + band * at.i + 1]} on>{([bx]) => <rect x={bx} y={top} width={Math.max(0, band - 2)} height={h} rx={6} className="dash-band" />}</Glide> : null}
         <g className="dash-reveal">{candles.map((k, i) => {
           const up = k.close >= k.open;
           const colour = up ? seriesColor(2) : seriesColor(7);
@@ -180,14 +180,14 @@ export function Candles({ data, width, height, title }: BodyProps) {
         })}</g>
         {short.map((l, i) => (i % every === 0 ? <text key={i} x={xAt(i)} y={height - 6} textAnchor="middle" className={AXIS}>{l}</text> : null))}
       </svg>
-      {at && c ? (
-        <Tip x={at.x} y={at.y} width={width} height={height} title={long[at.i]}
+      <HeldTip tip={at && c ? (
+        <Tip x={xAt(at.i)} y={y(c.high)} width={width} height={height} title={long[at.i]}
           rows={[
             { name: t('dashboard.chart.open'), value: fmt(c.open) }, { name: t('dashboard.chart.high'), value: fmt(c.high) },
             { name: t('dashboard.chart.low'), value: fmt(c.low) }, { color: c.close >= c.open ? seriesColor(2) : seriesColor(7), name: t('dashboard.chart.close'), value: fmt(c.close) },
             ...(c.volume !== undefined ? [{ name: t('dashboard.chart.volume'), value: unitFormat()(c.volume, true) }] : []),
           ]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -299,10 +299,10 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
                 })}
                 {inRange ? <line x1={x(today)} x2={x(today)} y1={18} y2={tall} stroke="var(--ab-fg)" strokeWidth={1} /> : null}
               </svg>
-              {hot ? (
+              <HeldTip tip={hot ? (
                 <Tip x={hot.x} y={hot.y} width={labelW + timeW} height={tall} title={tasks[hot.i]!.name}
                   rows={[{ color: seriesColor(groups.indexOf(tasks[hot.i]!.group ?? '')), name: tasks[hot.i]!.group || title, value: `${fmtDay.format(new Date(dayOf(tasks[hot.i]!.start)))} – ${fmtDay.format(new Date(dayOf(tasks[hot.i]!.end)))}` }]} />
-              ) : null}
+              ) : null} />
             </div>
           ) : null}
         </div>

@@ -8,7 +8,7 @@ import { Icon, Tooltip, cn } from '../../components/ui';
 import { CodeView } from '../chat/Markdown';
 import { MermaidSvg, useMermaid } from '../chat/MermaidDiagram';
 import { fileUrl } from '../../lib/gateway';
-import { Tip, keyStep, ringSlice, seriesColor, unitFormat, useSize } from './charts';
+import { HeldTip, Tip, keyStep, ringSlice, seriesColor, unitFormat, useSize } from './charts';
 import { useT } from '../../lib/i18n';
 import { formatNumber } from './dashboardLayout';
 
@@ -119,14 +119,14 @@ export function GaugeBody({ data, title = '' }: { data: Data<'gauge'>; title?: s
         <span className="max-w-[70%] truncate leading-tight font-semibold tabular-nums text-fg" style={{ fontSize: Math.max(14, Math.min(28, r * 0.24)) }}>{centre.value}</span>
         {centre.name ? <span dir="auto" className="max-w-[60%] truncate text-[12px] text-muted">{centre.name}</span> : null}
       </div>
-      {hot ? (
+      <HeldTip tip={hot ? (
         <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.label ?? title}
           rows={[
             { color: hot.part === 'done' ? colour : 'var(--dash-track)', name: hot.part === 'done' ? (data.label ?? title) : t('dashboard.chart.remaining'), value: fmt(hot.part === 'done' ? data.value : left) },
             { name: t('dashboard.chart.share'), value: pct(hot.part === 'done' ? data.value - min : left) },
             { name: t('dashboard.chart.max'), value: fmt(max) },
           ]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -208,7 +208,7 @@ export function HeatmapBody({ data, title = '' }: { data: Data<'heatmap'>; title
             {LEVEL.map((c, i) => <span key={i} aria-hidden className="size-2.5 rounded-[2px]" style={{ background: c }} />)}
             <span>{t('dashboard.chart.more')}</span>
           </div>
-          {hot ? <Tip x={hot.x} y={hot.y} width={gridW} height={gridH + foot} title={long.format(new Date(`${cells[hot.i]!.date}T00:00:00Z`))} rows={[{ color: LEVEL[cells[hot.i]!.level], name: title, value: fmt(cells[hot.i]!.value) }]} /> : null}
+          <HeldTip tip={hot ? <Tip x={hot.x} y={hot.y} width={gridW} height={gridH + foot} title={long.format(new Date(`${cells[hot.i]!.date}T00:00:00Z`))} rows={[{ color: LEVEL[cells[hot.i]!.level], name: title, value: fmt(cells[hot.i]!.value) }]} /> : null} />
         </div>
       ) : null}
     </div>

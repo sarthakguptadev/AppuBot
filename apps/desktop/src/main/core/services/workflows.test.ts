@@ -283,7 +283,8 @@ describe('workflows after a restart', () => {
     const root = mkdtempSync(join(tmpdir(), 'appubot-workflows-restart-'));
     const data = join(root, 'data');
     mkdirSync(data, { recursive: true });
-    let core = makeCore(root, () => undefined);
+    let runtime!: FakeRuntime;
+    let core = makeCore(root, (r) => (runtime = r));
     await core.start();
     await core.services.providers.refresh();
     const bot = core.services.bots.list()[0]!;
@@ -296,8 +297,8 @@ describe('workflows after a restart', () => {
       stepRuns: [{ stepId: w.nodes[0]!.id, status: 'running', attempts: [{ startedAt: now }] }, { stepId: w.nodes[1]!.id, status: 'pending', attempts: [] }, { stepId: w.nodes[2]!.id, status: 'pending', attempts: [] }],
     };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([cut]));
-    // the bot's answer is in place before the start: the step's next try is due 50 ms after it, which a slow start passes
-    core = makeCore(root, (r) => { r.reply = (text) => (text.startsWith('(Workflow') ? 'finished' : undefined); });
+    // the step is tried again as the app starts: the agent knows its answer before then
+    core = makeCore(root, (r) => { runtime = r; runtime.reply = (text) => (text.startsWith('(Workflow') ? 'finished' : undefined); });
     await core.start();
     await core.services.providers.refresh();
     const get = () => core.services.workflows.runs(w.id)[0]!;
@@ -309,7 +310,7 @@ describe('workflows after a restart', () => {
     // the wait ran out while the app was closed: it ends on the next start, passing its input on
     const saved = { ...get(), stepRuns: get().stepRuns.map((s, i) => (i === 1 ? { ...s, wakeAt: Date.now() - 1000 } : s)) };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([saved]));
-    core = makeCore(root, () => undefined);
+    core = makeCore(root, (r) => (runtime = r));
     await core.start();
     await until(() => get().status === 'done');
     expect(get().stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done']);

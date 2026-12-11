@@ -41,6 +41,8 @@ export interface BoardHandle {
   /** the add menu, opened from the tool bar */
   openAdd: () => void;
   openSearch: () => void;
+  /** flies the camera to centre a step */
+  centerOn: (id: string) => void;
 }
 
 /** a new step of `kind` at `at`, with its kind's defaults (an agent step asks the first bot) */
@@ -293,6 +295,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
 
   useImperativeHandle(ref, () => ({
     camera: cam, view, setCamera: setCam, fit, addAt: (k, at) => addAt(k, at), tidy: runTidy, canTidy, openSearch: () => setSearching(true),
+    centerOn: (id) => { const n = byId.get(id); if (n) centerOn(n); },
     openAdd: () => { if (!readOnly) setAddMenu((m) => (m?.bar ? null : { screen: { x: view.w / 2, y: view.h }, bar: true })); },
     zoomBy: (f) => flyTo(zoomAt(camRef.current, camRef.current.zoom * f, { x: view.w / 2, y: view.h / 2 }), 'step'),
     zoomTo: (z) => flyTo(zoomAt(camRef.current, z, { x: view.w / 2, y: view.h / 2 }), 'step'),

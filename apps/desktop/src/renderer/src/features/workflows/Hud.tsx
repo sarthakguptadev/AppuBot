@@ -1,6 +1,6 @@
 // The bars over the board: the tools (pick, pan, search, add a step) at the bottom, the zoom bar at the bottom left (zoom, fit,
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
 import { AlertCircle, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
 import { Icon, Kbd, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
@@ -22,8 +22,8 @@ export function Tip({ label, keys, side, children }: { label: string; keys?: str
   );
 }
 
-function Bar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div data-hud className={cn('wf-bar absolute z-10', className)}>{children}</div>;
+function Bar({ children, className, style, mark }: { children: ReactNode; className?: string; style?: CSSProperties; mark?: 'tools' | 'zoom' }) {
+  return <div data-hud data-wf-tools={mark === 'tools' ? '' : undefined} data-wf-zoom={mark === 'zoom' ? '' : undefined} style={style} className={cn('wf-bar absolute z-10', className)}>{children}</div>;
 }
 
 function ToolButton({ label, keys, icon, on, onClick, disabled, side = 'top' }: { label: string; keys?: string[]; icon: typeof Play; on?: boolean; onClick: () => void; disabled?: boolean; side?: 'top' | 'bottom' }) {
@@ -35,10 +35,10 @@ function ToolButton({ label, keys, icon, on, onClick, disabled, side = 'top' }: 
 }
 
 /** the tools at the bottom: pick, pan, search, and add a step */
-export function ToolBar({ tool, onTool, onSearch, onAdd, compact, readOnly }: { tool: Tool; onTool: (t: Tool) => void; onSearch: () => void; onAdd: () => void; compact: boolean; readOnly: boolean }) {
+export function ToolBar({ tool, onTool, onSearch, onAdd, compact, readOnly, shift = 0 }: { tool: Tool; onTool: (t: Tool) => void; onSearch: () => void; onAdd: () => void; compact: boolean; readOnly: boolean; /** moved sideways to make room (the workflow chat) */ shift?: number }) {
   const t = useT();
   return (
-    <Bar className="bottom-2.5 left-1/2 -translate-x-1/2">
+    <Bar mark="tools" style={shift ? { translate: `calc(-50% + ${shift}px) 0` } : undefined} className="bottom-2.5 left-1/2 -translate-x-1/2">
       <ToolButton label={t('workflows.tool.select')} keys={['V']} icon={MousePointer2} on={tool === 'select'} onClick={() => onTool('select')} />
       <ToolButton label={t('workflows.tool.pan')} keys={['H']} icon={Hand} on={tool === 'pan'} onClick={() => onTool('pan')} />
       <ToolButton label={t('workflows.search')} keys={[MOD, 'F']} icon={Search} onClick={onSearch} />
@@ -196,7 +196,7 @@ export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, onTidy, canTidy, minim
     { label: t('workflows.zoomReset'), shortcut: shortcut('0'), onSelect: () => onZoomTo(1) },
   ];
   return (
-    <Bar className="bottom-2.5 left-2">
+    <Bar mark="zoom" className="bottom-2.5 left-2">
       <ToolButton label={t('workflows.zoomOut')} keys={[MOD, '−']} icon={Minus} disabled={cam.zoom <= ZOOM_MIN + 0.001} onClick={() => onZoomBy(1 / 1.2)} />
       <Menu align="start" side="bottom" items={items} trigger={(p) => (
         <button {...p} type="button" aria-label={t('workflows.zoom')} className="wf-tool min-w-[7ch] px-1 text-[15px] tabular-nums">{Math.round(cam.zoom * 100)}%</button>

@@ -73,6 +73,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
   'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs',
+  'agent.library.folders', 'agent.library.organize',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.threads.start', 'agent.threads.list', 'agent.threads.read', 'agent.threads.message', 'agent.threads.update', 'agent.threads.stop', 'agent.threads.wait', 'agent.threads.agents', 'agent.threads.report', 'agent.threads.ask',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
@@ -244,7 +245,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'characters.rename': (p) => s.characters.rename(p.id, p.name),
     'characters.delete': (p) => s.characters.delete(p.id),
 
-    'threads.list': (p) => s.threads.list({ botId: p.botId, side: p.side, limit: p.limit }),
+    'threads.list': (p) => s.threads.list({ botId: p.botId, limit: p.limit }),
     // older phones call this whenever they open a bot: they get its current thread, never a new one
     'threads.create': (p) => s.threads.chatFor(s.bots.require(p.botId).id),
     'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile'),
@@ -650,6 +651,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.workflows.edit': (p, cx) => s.workflowChat.edit(agentCtx(cx), p),
     'agent.workflows.run': (p, cx) => s.workflowTools.run(agentCtx(cx), p),
     'agent.workflows.runs': (p) => s.workflowTools.runs(p.id, p.limit),
+    'agent.library.folders': (p, cx) => s.libraryTools.folders(agentCtx(cx), p),
+    'agent.library.organize': (p, cx) => s.libraryTools.organize(agentCtx(cx), p),
     'agent.bots.message': (p, cx) => s.agentBridge.messageBot(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.bots.broadcast': (p, cx) => s.agentBridge.broadcast(agentCtx(cx), { ...p, text: stripCitations(p.text) }),
     'agent.groups.list': (_p, cx) => s.agentBridge.listGroups(agentCtx(cx)),
