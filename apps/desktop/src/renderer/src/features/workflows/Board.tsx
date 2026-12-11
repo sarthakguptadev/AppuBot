@@ -176,7 +176,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     return () => obs.disconnect();
   }, []);
   const contentBox = () => around([...shown.map(boxOfN), ...frames.map((f) => (f.g.collapsed ? { ...f.box, w: FOLDED_W, h: FOLDED_H } : f.box))]);
-  useEffect(() => {
+  // the first fit lands before the board is painted, so its steps never show at the board's origin first
+  useLayoutEffect(() => {
     if (fitted.current || !view.w) return;
     fitted.current = true;
     setCam(fitBox(contentBox(), view));

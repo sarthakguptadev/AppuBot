@@ -44,13 +44,13 @@ export function TextBox({ text: x, selected, readOnly, onDown, onMenu, onText }:
 }) {
   const t = useT();
   return (
-    <div data-mark={x.id} className="wf-text" data-selected={selected} data-sized={x.w ? '' : undefined} style={{ left: x.x, top: x.y, width: x.w }} onPointerDown={onDown} onContextMenu={onMenu}>
+    <div data-mark={x.id} className="wf-textmark" data-selected={selected} data-sized={x.w ? '' : undefined} style={{ left: x.x, top: x.y, width: x.w }} onPointerDown={onDown} onContextMenu={onMenu}>
       <MarkText
         value={x.text}
         label={t('workflows.tool.text')}
         placeholder={t('workflows.text.placeholder')}
         readOnly={readOnly || !!x.locked}
-        className="wf-text-area"
+        className="wf-textmark-area"
         style={{
           fontFamily: x.font === 'mono' ? MONO : undefined,
           fontSize: x.size,

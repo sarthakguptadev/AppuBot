@@ -1,13 +1,15 @@
 // The Dashboard's flow, market and schedule charts: a sankey of flows between named nodes, candlesticks over dates,
-// and a gantt of tasks over days, weeks or months that scrolls inside its card. They share charts.tsx's colours,
+// and a gantt of tasks over days, weeks or months, dragged through time. They share charts.tsx's colours,
 // tooltip, key stepping and number formats.
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import type { DashboardChartSchema } from '@appubot/protocol';
 import type { z } from 'zod';
-import { cn } from '../../components/ui';
+import { Icon, cn } from '../../components/ui';
+import { ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { useT } from '../../lib/i18n';
-import { Glide, HeldTip, Tip, dateLabels, keyStep, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
+import { reducedMotion, useMorph, useSpring } from './motion';
+import { Glide, HeldTip, Tip, dateLabels, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -195,115 +197,271 @@ export function Candles({ data, width, height, title }: BodyProps) {
 type Scale = 'day' | 'week' | 'month';
 const DAY = 86_400_000;
 const dayOf = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
-const PX: Record<Scale, number> = { day: 40, week: 16, month: 4 };
 const todayUtc = () => { const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
 
 /** the scale a span of days opens at: by day up to 21 days, by week up to 120, else by month */
 export const ganttScale = (days: number): Scale => (days <= 21 ? 'day' : days <= 120 ? 'week' : 'month');
 
+/** how many days each scale shows from today, and how far back "earlier days" reaches (a month: to last month's 1st) */
+const SPAN: Record<Scale, number> = { day: 7, week: 14, month: 28 };
+const backOf = (scale: Scale, today: number): number => {
+  if (scale === 'day') return 3;
+  if (scale === 'week') return 7;
+  const d = new Date(today);
+  return Math.round((today - Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)) / DAY);
+};
+/** the window of days on show, relative to today, and how far "earlier days" is open (0 to 1) */
+export interface GanttView { t0: number; t1: number; open: number }
+export const ganttView = (scale: Scale, today: number, earlier: boolean): GanttView => ({ t0: earlier ? -backOf(scale, today) : 0, t1: SPAN[scale], open: earlier ? 1 : 0 });
+const mixView = (a: GanttView, b: GanttView, p: number): GanttView => ({ t0: a.t0 + (b.t0 - a.t0) * p, t1: a.t1 + (b.t1 - a.t1) * p, open: a.open + (b.open - a.open) * p });
+/** how far the view may be dragged: a week past the first and last task, and always back to today */
+export const ganttBounds = (first: number, last: number, view: GanttView): [number, number] => [Math.min(0, first - 7 - view.t0), Math.max(0, last + 7 - view.t1)];
+
+type Tier = 'day' | 'week' | 'month';
+const TIER_DAYS: Record<Tier, number> = { day: 1, week: 7, month: 30 };
+/** a tier's marks fade in as its unit grows past `min` px */
+const tierOpacity = (pxPerDay: number, tier: Tier, min: number) => (min <= 0 ? 1 : Math.max(0, Math.min(1, (pxPerDay * TIER_DAYS[tier] - min) / (min * 0.25))));
+
+const ROW = 44;
+const HEAD = 64;
+const FOOT = 40;
+const DRAG_PX = 4;
+const GLIDE_MS = 260;
+const BACK_MS = 450;
+const ADJUSTED = 0.25;
+const INTRO_MS = 2600;
+
 /**
- * Tasks as 20px bars on 44px rows over a time scale (day, week or month, picked for the span and switchable), the
- * names in a column at the start, today as a line with a button that brings it into view, and earlier days hidden
- * until asked for. Groups take the series colours, with a legend when there are two or more. It scrolls in its card.
+ * Tasks as 20px bars on 44px rows over a window of days from today (a week by day, two by week, four by month), the
+ * names in a column at the start, the months over it and the days under it. The window is dragged (or wheeled
+ * sideways) through time, with a glide after a flick; the today button brings it back, or opens and closes the days
+ * before today. Weekends are shaded, a task outside the window shows its dates at that edge, and the hovered row and
+ * day are marked. Groups take the series colours, with a legend when there are two or more.
  */
 export function Gantt({ data, title }: { data: ChartData; title: string }) {
   const t = useT();
   const tasks = data.tasks ?? [];
-  const [ref, { width }] = useSize<HTMLDivElement>();
-  const groups = [...new Set(tasks.map((k) => k.group ?? ''))];
-  const first = Math.min(...tasks.map((k) => dayOf(k.start)));
-  const end = Math.max(...tasks.map((k) => dayOf(k.end))) + DAY;
-  const [scale, setScale] = useState<Scale>(() => ganttScale((end - first) / DAY));
-  const [earlier, setEarlier] = useState(false);
-  const [hot, setHot] = useState<{ i: number; x: number; y: number } | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   const today = todayUtc();
-  const inRange = today >= first && today < end;
-  const from = earlier || !inRange ? first : today;
-  const shown = tasks.map((k, i) => ({ k, i })).filter(({ k }) => dayOf(k.end) + DAY > from);
-  const labelW = Math.max(96, Math.min(232, Math.round(width / 3)));
-  const span = Math.max(DAY, end - from);
-  const px = Math.max(PX[scale], (width - labelW) / (span / DAY));
-  const x = (d: number) => ((d - from) / DAY) * px;
-  const timeW = (span / DAY) * px;
-  const tall = 24 + shown.length * 44;
-  const fmtDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-  const head = new Intl.DateTimeFormat(undefined, scale === 'month' ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : scale === 'week' ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { day: 'numeric', timeZone: 'UTC' });
-  const ticks: number[] = [];
-  for (let d = from; d < end; d += DAY) {
-    const date = new Date(d);
-    if (scale === 'day' || (scale === 'week' && date.getUTCDay() === 1) || (scale === 'month' && date.getUTCDate() === 1)) ticks.push(d);
-  }
-  if (ticks[0] !== from && (ticks.length === 0 || x(ticks[0]!) >= 64)) ticks.unshift(from);
-  useLayoutEffect(() => { scroller.current?.scrollTo({ left: 0 }); }, [scale, earlier]);
-  const scales: Scale[] = ['day', 'week', 'month'];
-  const onKey = (e: KeyboardEvent) => {
-    const k = keyStep(e.key, hot ? shown.findIndex((r) => r.i === hot.i) : null, shown.length);
-    if (k === undefined) return;
-    if (k === null) { setHot(null); return; }
-    e.preventDefault();
-    const { k: task, i } = shown[k]!;
-    const x0 = Math.max(x(dayOf(task.start)), 0);
-    const x1 = x(dayOf(task.end) + DAY);
-    const box = scroller.current!;
-    const left = labelW + x0;
-    if (left < box.scrollLeft + labelW || labelW + x1 > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, x0 - 24);
-    setHot({ i, x: labelW + (x0 + Math.min(x1, x0 + box.clientWidth - labelW)) / 2, y: 24 + k * 44 + 22 });
+  const rows = useMemo(() => (data.tasks ?? []).map((k) => ({ ...k, from: Math.round((dayOf(k.start) - todayUtc()) / DAY), to: Math.round((dayOf(k.end) - todayUtc()) / DAY) + 1 })), [data.tasks]);
+  const first = Math.min(...rows.map((r) => r.from));
+  const last = Math.max(...rows.map((r) => r.to));
+  const groups = [...new Set(tasks.map((k) => k.group ?? ''))];
+  const colour = (g: string | undefined) => seriesColor(Math.max(0, groups.indexOf(g ?? '')));
+  const [ref, { width }] = useSize<HTMLDivElement>();
+  const [scale, setScale] = useState<Scale>(() => ganttScale(last - first));
+  const [earlier, setEarlier] = useState(false);
+  const target = useMemo(() => ganttView(scale, today, earlier), [scale, earlier, today]);
+  const base = useMorph(target, 'view', mixView);
+  const [pan, setPanState] = useState(() => (first > 0 || last < 0 ? first - SPAN[ganttScale(last - first)] * 0.08 : 0));
+  const panNow = useRef(pan);
+  const anim = useRef(0);
+  const setPan = (v: number) => { panNow.current = v; setPanState(v); };
+  const [hover, setHover] = useState<{ row: number; x: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+  const drag = useRef<{ id: number; x: number; pan: number; moved: boolean; samples: { pan: number; at: number }[] } | null>(null);
+  const [entering, setEntering] = useState(true);
+  useEffect(() => { const id = setTimeout(() => setEntering(false), INTRO_MS); return () => clearTimeout(id); }, []);
+  useEffect(() => () => cancelAnimationFrame(anim.current), []);
+  const labelW = Math.max(96, Math.min(232, Math.round(width * 0.32)));
+  const bodyW = Math.max(1, width - labelW - 2);
+  const v0 = base.t0 + pan;
+  const v1 = base.t1 + pan;
+  const pxd = bodyW / Math.max(1, v1 - v0);
+  const X = (d: number) => (d - v0) * pxd;
+  const [lo, hi] = ganttBounds(first, last, base);
+  const clampPan = (v: number) => Math.max(lo, Math.min(hi, v));
+  const stop = () => { cancelAnimationFrame(anim.current); anim.current = 0; };
+  const tweenPan = (to: number) => {
+    stop();
+    const from = panNow.current;
+    if (from === to) return;
+    if (reducedMotion()) { setPan(to); return; }
+    const start = performance.now();
+    const step = (now: number) => {
+      const p = Math.min(1, (now - start) / BACK_MS);
+      setPan(from + (to - from) * (1 - (1 - p) ** 4));
+      anim.current = p < 1 ? requestAnimationFrame(step) : 0;
+    };
+    anim.current = requestAnimationFrame(step);
   };
+  const glide = (perMs: number) => {
+    stop();
+    if (reducedMotion()) return;
+    const from = panNow.current;
+    const to = clampPan(from + perMs * GLIDE_MS * 0.8);
+    if (Math.abs(to - from) < 0.01) return;
+    const start = performance.now();
+    const step = (now: number) => {
+      const left = Math.exp(-(now - start) / GLIDE_MS);
+      setPan(to - (to - from) * left);
+      anim.current = Math.abs(to - from) * left > 0.002 ? requestAnimationFrame(step) : 0;
+    };
+    anim.current = requestAnimationFrame(step);
+  };
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const across = e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
+      const down = e.shiftKey ? 0 : e.deltaY;
+      if (across === 0 || Math.abs(across) <= Math.abs(down)) return;
+      e.preventDefault();
+      stop();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? bodyW : 1;
+      setPan(clampPan(panNow.current + (across * unit) / pxd));
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  });
+  const rowAt = (e: PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const row = Math.floor((e.clientY - b.top) / ROW);
+    return row >= 0 && row < rows.length ? { row, x: e.clientX - b.left } : null;
+  };
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || e.pointerType === 'touch') return;
+    stop();
+    drag.current = { id: e.pointerId, x: e.clientX, pan: panNow.current, moved: false, samples: [] };
+  };
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d && d.id === e.pointerId) {
+      const dx = e.clientX - d.x;
+      if (!d.moved && Math.abs(dx) >= DRAG_PX) { d.moved = true; setPanning(true); setHover(null); e.currentTarget.setPointerCapture(e.pointerId); }
+      if (d.moved) {
+        setPan(clampPan(d.pan - dx / pxd));
+        const now = performance.now();
+        d.samples = [...d.samples.filter((s) => now - s.at < 100), { pan: panNow.current, at: now }];
+        return;
+      }
+    }
+    setHover(rowAt(e));
+  };
+  const onUp = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    drag.current = null;
+    if (!d.moved) return;
+    setPanning(false);
+    const a = d.samples[0];
+    const b = d.samples.at(-1);
+    if (a && b && b.at > a.at && performance.now() - b.at < 100) glide((b.pan - a.pan) / (b.at - a.at));
+  };
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!rows.length) return;
+    if (e.key === 'Escape') { setHover(null); return; }
+    const row = hover?.row ?? 0;
+    const day = hover ? Math.floor(v0 + hover.x / pxd) : Math.max(0, Math.ceil(v0));
+    const to = e.key === 'ArrowDown' ? [hover ? row + 1 : row, day] : e.key === 'ArrowUp' ? [row - 1, day] : e.key === 'ArrowRight' ? [row, hover ? day + 1 : day] : e.key === 'ArrowLeft' ? [row, day - 1] : null;
+    if (!to) return;
+    e.preventDefault();
+    const d = Math.min(Math.ceil(v1) - 1, Math.max(Math.floor(v0), to[1]!));
+    setHover({ row: Math.min(rows.length - 1, Math.max(0, to[0]!)), x: (d + 0.5 - v0) * pxd });
+  };
+  const adjusted = Math.abs(pan) >= ADJUSTED;
+  const toToday = () => { if (adjusted) tweenPan(0); else setEarlier((v) => !v); };
+  const pickScale = (next: Scale) => { if (next === scale) return; setScale(next); tweenPan(0); };
+  const hoverDay = hover ? Math.floor(v0 + hover.x / pxd) : null;
+  const hit = hover && hoverDay !== null ? rows[hover.row] : undefined;
+  const onBar = hit && hover && v0 + hover.x / pxd >= hit.from - 4 / pxd && v0 + hover.x / pxd <= hit.to + 4 / pxd ? hit : undefined;
+  const fmtDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const fmtNum = new Intl.DateTimeFormat(undefined, { day: 'numeric', timeZone: 'UTC' });
+  const fmtMonth = new Intl.DateTimeFormat(undefined, { month: 'long', timeZone: 'UTC' });
+  const dateAt = (d: number) => new Date(today + d * DAY);
+  const days: number[] = [];
+  for (let d = Math.floor(v0) - 1; d <= Math.ceil(v1) + 1; d++) days.push(d);
+  const tierOf = (d: number): Tier => { const x = dateAt(d); return x.getUTCDate() === 1 ? 'month' : x.getUTCDay() === 1 ? 'week' : 'day'; };
+  const months = [days[0]!, ...days.filter((d, i) => i > 0 && dateAt(d).getUTCDate() === 1)].map((d) => {
+    const x = dateAt(d);
+    const start = Math.round((Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), 1) - today) / DAY);
+    const next = Math.round((Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 1) - today) / DAY);
+    return { start, next, label: fmtMonth.format(x) };
+  });
+  const open = base.open;
+  const away = v0 > ADJUSTED ? 1 : v1 < 1 - ADJUSTED ? -1 : 0;
+  const chevron = away === 1 ? 180 : away === -1 ? 0 : 180 + open * 180;
+  const todayLabel = adjusted ? t('dashboard.chart.backToToday') : earlier ? t('dashboard.chart.hideEarlier') : t('dashboard.chart.earlier');
+  const range = (r: (typeof rows)[number]) => (r.start === r.end ? fmtDay.format(new Date(dayOf(r.start))) : `${fmtDay.format(new Date(dayOf(r.start)))} – ${fmtDay.format(new Date(dayOf(r.end)))}`);
+  const bandY = useSpring([(hover?.row ?? 0) * ROW], hover !== null);
+  const scales: Scale[] = ['day', 'week', 'month'];
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+    <div className={cn('dash-gantt flex h-full min-h-0 flex-col gap-2', entering && 'dash-gantt-in', panning && 'dash-gantt-panning')}>
+      <div className="flex shrink-0 flex-wrap items-center gap-3">
         <div role="radiogroup" aria-label={title} className={SEGMENT_TRACK_RECT}>
           {scales.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={scale === s} onClick={() => setScale(s)} className={cn(SEGMENT_RECT, SEGMENT_SIZE.sm, scale === s ? 'text-fg' : 'text-muted hover:text-fg')}>
+            <button key={s} type="button" role="radio" aria-checked={scale === s} onClick={() => pickScale(s)} className={cn(SEGMENT_RECT, SEGMENT_SIZE.sm, scale === s ? 'text-fg' : 'text-muted hover:text-fg')}>
               {scale === s ? <SegmentChip rect /> : null}
               <span className="relative">{t(`planning.${s}`)}</span>
             </button>
           ))}
         </div>
-        <button type="button" disabled={!inRange} onClick={() => { setEarlier(false); scroller.current?.scrollTo({ left: 0, behavior: 'smooth' }); }} className={cn(SEGMENT_TRACK_RECT, 'h-[30px] px-2.5 text-note font-semibold text-fg disabled:opacity-40')}>
-          {t('planning.today')} · {fmtDay.format(new Date(today))}
-        </button>
-        <button type="button" aria-pressed={earlier} disabled={!inRange} onClick={() => setEarlier((v) => !v)} className={cn(SEGMENT_TRACK_RECT, 'h-[30px] px-2.5 text-note font-semibold disabled:opacity-40', earlier ? 'text-fg' : 'text-muted hover:text-fg')}>
-          {t('dashboard.chart.earlier')}
-        </button>
         {groups.length > 1 ? (
           <div className="ms-auto flex flex-wrap gap-x-3 gap-y-1">
             {groups.map((g, i) => <span key={i} className="flex items-center gap-1.5 text-[12px] font-medium text-fg"><span aria-hidden className="size-2.5 rounded-full" style={{ background: seriesColor(i) }} />{g}</span>)}
           </div>
         ) : null}
       </div>
-      <div ref={ref} className="relative min-h-0 flex-1">
-        <div ref={scroller} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)} onKeyDown={onKey} onBlur={() => setHot(null)}>
+      <div className="dash-scroll relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div ref={ref} className="dash-gantt-frame" style={{ gridTemplateColumns: `${labelW}px minmax(0, 1fr)`, gridTemplateRows: `${HEAD}px ${rows.length * ROW}px ${FOOT}px` }}>
           {width > 0 ? (
-            <div className="relative flex" style={{ width: labelW + timeW, height: tall }}>
-              <div className="dash-gantt-names flex shrink-0 flex-col" style={{ width: labelW, paddingTop: 24 }}>
-                {shown.map(({ k, i }) => <span key={i} dir="auto" className="flex h-11 items-center truncate pe-3 text-[12px] font-medium text-fg">{k.name}</span>)}
-              </div>
-              <svg width={timeW} height={tall} className="block shrink-0" aria-hidden>
-                {ticks.map((d) => (
-                  <g key={d}>
-                    <line x1={x(d)} x2={x(d)} y1={22} y2={tall} className="dash-gridline" />
-                    <text x={x(d) + 4} y={14} className={AXIS}>{head.format(new Date(d))}</text>
-                  </g>
+            <>
+              <div className="dash-gantt-corner" aria-hidden>{t('dashboard.chart.task')}</div>
+              <div className="dash-gantt-head">
+                {months.map((m, i) => (
+                  <span key={m.start} className="dash-gantt-month" style={{ left: Math.min(Math.max(X(m.start), 0), X(m.next) - 56), animationDelay: `${300 + i * 80}ms` }}>{m.label}</span>
                 ))}
-                {shown.map(({ k, i }, row) => {
-                  const g = groups.indexOf(k.group ?? '');
-                  const x0 = Math.max(x(dayOf(k.start)), 0);
-                  const x1 = x(dayOf(k.end) + DAY);
-                  return (
-                    <rect key={i} x={x0} y={24 + row * 44 + 12} width={Math.max(4, x1 - x0)} height={20} rx={5} fill={seriesColor(g)} opacity={hot && hot.i !== i ? 0.45 : 1}
-                      className="dash-gantt-bar transition-opacity duration-150" style={{ animationDelay: `${Math.round((row / Math.max(1, shown.length - 1)) * 1600)}ms` }}
-                      onPointerMove={(e) => { const b = scroller.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + scroller.current!.scrollLeft, y: e.clientY - b.top + scroller.current!.scrollTop }); }} />
-                  );
-                })}
-                {inRange ? <line x1={x(today)} x2={x(today)} y1={18} y2={tall} stroke="var(--ab-fg)" strokeWidth={1} /> : null}
-              </svg>
-              <HeldTip tip={hot ? (
-                <Tip x={hot.x} y={hot.y} width={labelW + timeW} height={tall} title={tasks[hot.i]!.name}
-                  rows={[{ color: seriesColor(groups.indexOf(tasks[hot.i]!.group ?? '')), name: tasks[hot.i]!.group || title, value: `${fmtDay.format(new Date(dayOf(tasks[hot.i]!.start)))} – ${fmtDay.format(new Date(dayOf(tasks[hot.i]!.end)))}` }]} />
+                <button type="button" aria-label={todayLabel} onClick={toToday} className="dash-gantt-today"
+                  style={{ left: Math.max(0, Math.min(X(0), bodyW - 128)), translate: `calc(${open} * -50% + ${(1 - open) * 6}px) 0`, '--open': open } as CSSProperties}>
+                  <span className="dash-gantt-chevron" style={{ rotate: `${chevron}deg` }}><Icon icon={ChevronRight} size={14} /></span>
+                  <span>{t('planning.today')}</span>
+                  <span className="dash-gantt-today-date">{fmtDay.format(new Date(today))}</span>
+                </button>
+              </div>
+              <div className="dash-gantt-labels" aria-hidden>
+                {rows.map((r, i) => (
+                  <div key={i} dir="auto" className={cn('dash-gantt-label', hover && hover.row !== i && 'dash-dimmed')} style={{ animationDelay: `${100 + Math.min(i, 24) * 35}ms` }}>
+                    <span className="truncate">{r.name}</span>
+                  </div>
+                ))}
+              </div>
+              <div ref={body} className="dash-gantt-body dash-plot" role="img" aria-label={title} tabIndex={0}
+                onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+                onPointerLeave={() => { if (!drag.current) setHover(null); }} onBlur={() => setHover(null)} onKeyDown={onKey}>
+                <div className={cn('dash-gantt-band', hover && 'dash-on')} style={{ transform: `translateY(${bandY[0]}px)` }} />
+                <div className="absolute inset-0" style={{ opacity: tierOpacity(pxd, 'day', 12) }}>
+                  {days.filter((d) => dateAt(d).getUTCDay() === 6 || (d === days[0] && dateAt(d).getUTCDay() === 0)).map((d) => (
+                    <span key={d} className="dash-gantt-weekend" style={{ left: X(d), width: (dateAt(d).getUTCDay() === 6 ? 2 : 1) * pxd }} />
+                  ))}
+                </div>
+                {days.map((d) => { const tier = tierOf(d); return <span key={d} className={`dash-gantt-line dash-${tier}`} style={{ left: X(d), opacity: tierOpacity(pxd, tier, tier === 'month' ? 0 : tier === 'week' ? 32 : 28) }} />; })}
+                {rows.map((r, i) => (
+                  <div key={i} className={cn('dash-gantt-row', hover && hover.row !== i && 'dash-dimmed')} style={{ top: i * ROW, animationDelay: `${150 + Math.min(i, 24) * 35}ms` }}>
+                    <span className="dash-gantt-track" style={{ left: X(r.from) + 1 - 3, width: (r.to - r.from) * pxd - 2 + 6 }} />
+                    <span className={cn('dash-gantt-bar', onBar === r && 'dash-on')} style={{ left: X(r.from) + 1, width: Math.max(4, (r.to - r.from) * pxd - 2), background: colour(r.group) }} />
+                    <span className="dash-gantt-off dash-before" style={{ opacity: Math.max(0, Math.min(1, (v0 - r.to) * 2)) }}><Icon icon={ChevronLeft} size={12} />{range(r)}</span>
+                    <span className="dash-gantt-off dash-after" style={{ opacity: Math.max(0, Math.min(1, (r.from - v1) * 2)) }}>{range(r)}<Icon icon={ChevronRight} size={12} /></span>
+                  </div>
+                ))}
+                <span className={cn('dash-gantt-cross', hover && !panning && 'dash-on')} style={{ left: X((hoverDay ?? 0) + 0.5) }} />
+              </div>
+              <div className="dash-gantt-foot-corner" aria-hidden />
+              <div className="dash-gantt-foot" aria-hidden>
+                <div className="dash-gantt-ticks">
+                  {days.map((d) => {
+                    const tier = dateAt(d).getUTCDay() === 1 ? 'week' : 'day';
+                    const near = hoverDay !== null && Math.abs(d - hoverDay) * pxd < 80;
+                    return <span key={d} className={`dash-gantt-tick dash-${tier}`} style={{ left: X(d + 0.5), opacity: tierOpacity(pxd, tier, tier === 'day' ? 40 : 56) }}><span className={cn(near && 'opacity-0', 'transition-opacity duration-200')}>{tier === 'week' ? fmtDay.format(dateAt(d)) : fmtNum.format(dateAt(d))}</span></span>;
+                  })}
+                </div>
+                <span className={cn('dash-gantt-pill', hover && !panning && 'dash-on')} style={{ left: X((hoverDay ?? 0) + 0.5) }}>{fmtDay.format(dateAt(hoverDay ?? 0))}</span>
+              </div>
+              <div className="dash-gantt-over" aria-hidden><span className="dash-gantt-now" style={{ left: X(0), opacity: open }} /></div>
+              <HeldTip tip={onBar && hover && !panning ? (
+                <Tip x={labelW + hover.x} y={HEAD + (hover.row + 0.5) * ROW} width={width} height={HEAD + rows.length * ROW + FOOT} title={onBar.name}
+                  rows={[{ color: colour(onBar.group), name: onBar.group || title, value: range(onBar) }]} />
               ) : null} />
-            </div>
+            </>
           ) : null}
         </div>
       </div>

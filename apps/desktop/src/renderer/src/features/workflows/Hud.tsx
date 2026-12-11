@@ -1,6 +1,6 @@
 // The bars over the board: the tools (pick, pan, search, add a step) at the bottom, the zoom bar at the bottom left (zoom, fit,
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
 import { AlertCircle, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
 import { Icon, Kbd, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
@@ -108,6 +108,12 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
   const open = real.filter(isLiveRun);
   const past = real.filter((r) => !isLiveRun(r));
   const going = viewing && current && isLiveRun(current) ? current : (open.find((r) => r.status !== 'queued') ?? open[0]);
+  // Run and Stop morph into each other when a run starts or ends, never when the page (another tab's) first shows them
+  const mode = going ? 'stop' : canRun ? 'run' : 'none';
+  const was = useRef(mode);
+  const [morphed, setMorphed] = useState<string | null>(null);
+  useLayoutEffect(() => { if (was.current !== mode) { was.current = mode; setMorphed(mode); } }, [mode]);
+  const morph = (m: string) => (morphed === m ? 'wf-morph' : undefined);
   const focusRun = going ?? (viewing ? undefined : current && !current.dryRun ? current : real[0]);
   const focus = focusRun ? runFocus(focusRun) : undefined;
   const progress = going ? runProgress(going) : { done: 0, total: 0 };
@@ -179,11 +185,11 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
             <ProgressRing done={progress.done} total={progress.total} label={t('workflows.progress')} />
             {progress.done}/{progress.total}
           </span>
-          <button key="stop" type="button" onClick={() => onStop(going.id)} className="wf-stop wf-morph"><Icon icon={Square} size={13} />{t('workflows.stop')}</button>
+          <button key="stop" type="button" onClick={() => onStop(going.id)} className={cn('wf-stop', morph('stop'))}><Icon icon={Square} size={13} />{t('workflows.stop')}</button>
         </>
       ) : canRun ? (
         <Tip label={t('workflows.runWorkflow')} keys={[MOD, '↵']} side="bottom">
-          <button key="run" type="button" onClick={onRun} className="wf-cta wf-morph h-[26px] px-3 text-[14px]">
+          <button key="run" type="button" onClick={onRun} className={cn('wf-cta h-[26px] px-3 text-[14px]', morph('run'))}>
             <Icon icon={Play} size={14} />{t('workflows.runWorkflow')}
           </button>
         </Tip>

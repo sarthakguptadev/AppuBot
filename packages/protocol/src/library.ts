@@ -49,8 +49,10 @@ export const LibraryItemSchema = z.object({
   picture: z.object({ mimeType: z.string() }).optional(),
   /** a file on the web the message links to (a PDF, a picture): its address, and its label or file name */
   link: z.object({ url: z.string(), name: z.string() }).optional(),
-  /** the folder of its bot's it is in */
+  /** the folder it is in */
   folderId: Id.optional(),
+  /** a workflow's output (shared in one of its runs' chats): the workflow, and its name ('' for none) */
+  workflow: z.object({ id: Id, name: z.string() }).optional(),
 });
 export type LibraryItem = z.infer<typeof LibraryItemSchema>;
 
@@ -114,7 +116,12 @@ export const LibraryQuerySchema = z.object({
   cursor: z.string().max(100).optional(),
   limit: z.number().int().min(1).max(LIBRARY_PAGE_MAX).default(60),
   from: z.enum(['you', 'bot']).optional(),
+  /** the bot's: its chats' files, a workflow's outputs only once in one of its folders */
   botId: Id.optional(),
+  /** a workflow's outputs */
+  workflowId: Id.optional(),
+  /** only the bots' files: a workflow's outputs in no bot's folder are left out */
+  held: z.boolean().optional(),
   kinds: z.array(LibraryKind).max(4).optional(),
   types: z.array(LibraryType).max(6).optional(),
   /** shared at or after this time */
@@ -156,8 +163,10 @@ export const LibraryMethods = {
       total: z.number().int().nonnegative(),
       recent: z.number().int().nonnegative(),
       bots: z.array(z.object({ botId: Id, count: z.number().int().nonnegative(), latest: Timestamp })),
-      /** the files in no folder (a computer from before folders sends none) */
+      /** the bots' files in no folder (a computer from before folders sends none) */
       unsorted: z.number().int().nonnegative().optional(),
+      /** each workflow with outputs: how many, and its name ('' for none; a computer from before sends none) */
+      workflows: z.array(z.object({ workflowId: Id, name: z.string(), count: z.number().int().nonnegative() })).optional(),
     }),
   },
   /**

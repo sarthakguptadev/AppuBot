@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LibraryQuerySchema, type Bot, type FileAttachment, type LibraryItem, type LibraryQuery, type Message, type Part } from '@appubot/protocol';
+import { LibraryQuerySchema, WORKFLOW_CHAT_RUN, type Bot, type FileAttachment, type LibraryItem, type LibraryQuery, type Message, type Part } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -380,5 +380,43 @@ describe("a bot's Library folder tools", () => {
     expect(() => tools.organize(me, { action: 'place', to: 'Music', files: ['msg_nope:0'] })).toThrow('A file key is not in the Library');
     expect(tools.folders(me, {}).text).not.toContain('Music');
     expect(tools.folders(me, {}).text).not.toContain('Mixes');
+  });
+});
+
+describe("a workflow's outputs", () => {
+  it('list apart, count for a bot only once in its folder, and leave the workflow\'s own chat out', () => {
+    const w = core.services.workflows.create({ name: 'Morning brief', nodes: [], edges: [] });
+    const run = core.services.threads.create({ botId: ada.id, title: 'Morning brief', workflow: { id: w.id, runId: 'wfr_1' } } as never);
+    const old = core.services.threads.create({ botId: ada.id, title: 'Gone flow', workflow: { id: 'wf_gone', runId: 'wfr_2' } } as never);
+    const builder = core.services.threads.create({ botId: ada.id, title: 'Morning brief', workflow: { id: w.id, runId: WORKFLOW_CHAT_RUN } } as never);
+    const a = upload('brief.pdf', 'application/pdf', run.id);
+    const b = upload('old.txt', 'text/plain', old.id);
+    const c = upload('draft.md', 'text/markdown', builder.id);
+    core.services.threads.addMessage(message(run.id, 1000, 'agent', [{ type: 'file', file: a }]));
+    core.services.threads.addMessage(message(old.id, 1001, 'agent', [{ type: 'file', file: b }]));
+    core.services.threads.addMessage(message(builder.id, 1002, 'agent', [{ type: 'file', file: c }]));
+    const names = (q: LibraryQuery) => everything(q).map((i) => i.file?.name);
+    const brief = everything({}).find((i) => i.file?.id === a.id)!;
+    expect(brief.workflow).toEqual({ id: w.id, name: 'Morning brief' });
+    expect(everything({}).find((i) => i.file?.id === b.id)?.workflow).toEqual({ id: 'wf_gone', name: 'Gone flow' });
+    expect(everything({}).find((i) => i.file?.id === c.id)?.workflow).toBeUndefined();
+    expect(names({ workflowId: w.id })).toEqual(['brief.pdf']);
+    // not the bot's, not in Recent's held files, not in no folder
+    expect(names({ botId: ada.id })).not.toContain('brief.pdf');
+    expect(names({ botId: ada.id })).toContain('draft.md');
+    expect(names({ held: true })).not.toContain('brief.pdf');
+    expect(names({ unsorted: true })).not.toContain('brief.pdf');
+    const before = core.services.search.libraryPlaces(0);
+    expect(before.workflows).toEqual(expect.arrayContaining([{ workflowId: w.id, name: 'Morning brief', count: 1 }, { workflowId: 'wf_gone', name: 'Gone flow', count: 1 }]));
+    // in one of the bot's folders it counts as the bot's
+    core.services.libraryFolders.change({ type: 'create', folder: { id: 'fld_briefs', botId: ada.id, parentId: null, name: 'Briefs', createdAt: T0 }, keys: [brief.key] });
+    expect(names({ botId: ada.id })).toContain('brief.pdf');
+    expect(names({ held: true })).toContain('brief.pdf');
+    expect(names({ folderId: 'fld_briefs' })).toEqual(['brief.pdf']);
+    expect(names({ workflowId: w.id })).toEqual(['brief.pdf']);
+    const after = core.services.search.libraryPlaces(0);
+    expect(after.bots.find((x) => x.botId === ada.id)!.count).toBe(before.bots.find((x) => x.botId === ada.id)!.count + 1);
+    expect(after.unsorted).toBe(before.unsorted);
+    expect(after.total).toBe(before.total);
   });
 });
