@@ -1,17 +1,19 @@
 /**
- * Workflows (protocol `workflows.ts`): named lists of steps that run on their own, kept in `<dataDir>/workflows.json`
- * with their runs in `<dataDir>/workflow-runs.json` (`JsonFile`: atomic writes), the newest `WORKFLOW_RUNS_KEPT` a
- * workflow.
+ * Workflows (protocol `workflows.ts`): boards of steps that run on their own, kept in `<dataDir>/workflows.json` with
+ * their runs in `<dataDir>/workflow-runs.json` (`JsonFile`: atomic writes), the newest `WORKFLOW_RUNS_KEPT` a workflow.
  *
- * A run starts by hand, on its workflow's schedule (croner, as routines), or again from where it ended (retry). One run
- * of a workflow goes at a time; one started meanwhile waits its turn (`queued`), up to `WORKFLOW_QUEUE_MAX`, and is
- * never dropped. Its steps run in order, each status move through workflowMachine.ts:
- * - `ask`: a turn of the bot in a thread of the step's own (`Thread.workflow`: never the bot's current chat), its
+ * A run starts by hand (the whole board, a trigger, one step, or one step and what follows it), on a schedule trigger's
+ * time (croner, as routines), or again from where it ended (retry). One run of a workflow goes at a time; one started
+ * meanwhile waits its turn (`queued`), up to `WORKFLOW_QUEUE_MAX`, and is never dropped. A step starts once every
+ * step feeding it has settled and at least one of them passed its result on; one whose feeds all failed or were skipped
+ * is skipped. Each status move goes through workflowMachine.ts:
+ * - `trigger`: passes the run's input on. `prompt`: its text, filled in.
+ * - `agent`: a turn of the bot in a thread of the step's own (`Thread.workflow`: never the bot's current chat), its
  *   prompt named after the workflow and quiet (no notice when it ends). The reply is the step's output. A turn that
  *   errs or runs past its timeout fails the try; the step tries again after `WORKFLOW_RETRY_WAIT_MS` while it has
  *   retries left, then fails, and the run stops there unless the step carries on (`onFail`).
- * - `approval`: the run waits for the person (a notice, and the Workflows page), until it expires if it may.
- * - `notify`: a notice to the person. `wait`: a timer.
+ * - `approval`: the run waits for the person (a notice, and the board), until it expires if it may; it passes its
+ *   input on. `output`: a notice to the person. `wait`: a timer, then its input passes on.
  * A run that ends archives its steps' threads, and a failed one tells the person once. After a restart a step that
  * was mid-turn counts as a failed try, and waits, tries again and approvals' expiries go on from their saved times.
  */
@@ -20,9 +22,9 @@ import { Cron } from 'croner';
 import {
   WORKFLOWS_MAX, WORKFLOW_OUTPUT_MAX, WORKFLOW_QUEUE_MAX, WORKFLOW_RETRY_WAIT_MS, WORKFLOW_RUNS_KEPT, WORKFLOW_TIMEOUT_DEFAULT_MIN,
   WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
-  type MethodParams, type Workflow, type WorkflowRun, type WorkflowStep, type WorkflowStepRun, type WorkflowTokens,
+  type MethodParams, type Workflow, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
-import { dryRunSteps, replyTextOf, workflowStepProblem, workflowStepText } from '@appubot/chat-core';
+import { connectionProblem, dryRunBoard, feedsOf, replyTextOf, runScope, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -35,20 +37,24 @@ const FILE = 'workflows.json';
 const RUNS_FILE = 'workflow-runs.json';
 
 type Timer = ReturnType<typeof setTimeout>;
-/** an ask step's turn going: which run and step it is for */
+/** an agent step's turn going: which run and step it is for */
 interface Turn { runId: string; index: number; threadId: string; timer: Timer; timedOut?: boolean }
 
 const clip = (s: string): string => (s.length > WORKFLOW_OUTPUT_MAX ? s.slice(0, WORKFLOW_OUTPUT_MAX) : s);
 const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined): WorkflowTokens | undefined =>
   (a || b ? { input: (a?.input ?? 0) + (b?.input ?? 0), output: (a?.output ?? 0) + (b?.output ?? 0) } : undefined);
+const SETTLED = new Set<WorkflowStepRun['status']>(['done', 'failed', 'skipped', 'stopped']);
+/** a step's name in words: the person's, else its kind's */
+export const stepName = (n: WorkflowNode): string => n.name?.trim() || t(`main.workflows.kind.${n.kind}`);
 
 export class WorkflowsService {
   private file: JsonFile<Workflow[]>;
   private runsFile: JsonFile<WorkflowRun[]>;
+  /** schedule triggers' jobs, by `<workflowId>:<nodeId>` */
   private jobs = new Map<string, Cron>();
   /** a step's timer (a wait's end, a try again, an approval's expiry), by `<runId>:<index>` */
   private timers = new Map<string, Timer>();
-  /** ask steps' turns going, by the reply's message id */
+  /** agent steps' turns going, by the reply's message id */
   private turns = new Map<string, Turn>();
   private started = false;
   private offTurn: (() => void) | null = null;
@@ -76,19 +82,27 @@ export class WorkflowsService {
     return w;
   }
 
-  private check(w: Pick<Workflow, 'trigger' | 'steps'>): void {
-    if (w.trigger.kind === 'schedule') validateCron(w.trigger.cron);
+  /** The board holds together: ids are unique, schedules are valid, and every connection is one the board allows. */
+  private check(w: Pick<Workflow, 'nodes' | 'edges'>): void {
     const ids = new Set<string>();
-    for (const s of w.steps) {
-      if (ids.has(s.id)) throw new RpcError('invalid_params', `Two steps have the id ${s.id}`);
-      ids.add(s.id);
+    for (const n of w.nodes) {
+      if (ids.has(n.id)) throw new RpcError('invalid_params', `Two steps have the id ${n.id}`);
+      ids.add(n.id);
+      if (n.kind === 'trigger' && n.trigger.type === 'schedule') validateCron(n.trigger.cron);
     }
+    const edgeIds = new Set<string>();
+    w.edges.forEach((e, i) => {
+      if (edgeIds.has(e.id)) throw new RpcError('invalid_params', `Two connections have the id ${e.id}`);
+      edgeIds.add(e.id);
+      const problem = connectionProblem(w.nodes, w.edges.slice(0, i), e.from, e.to);
+      if (problem) throw new RpcError('invalid_params', problem);
+    });
   }
 
   create(p: MethodParams<'workflows.create'>): Workflow {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
     const now = Date.now();
-    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.trigger ? { trigger: p.trigger } : {}), steps: p.steps ?? [], id: newId('wfl'), createdAt: now, updatedAt: now });
+    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
     this.save(w, false);
     return this.schedule(w, true);
@@ -105,26 +119,32 @@ export class WorkflowsService {
   delete(id: string): { ok: true } {
     this.require(id);
     for (const r of this.runsOf(id)) if (isLiveRun(r)) this.stopRun(r.id, false);
-    this.jobs.get(id)?.stop();
-    this.jobs.delete(id);
+    this.unschedule(id);
     this.file.update((l) => l.filter((x) => x.id !== id));
     this.runsFile.update((l) => l.filter((r) => r.workflowId !== id));
     this.ctx.bus.emit('workflow.deleted', { id });
     return { ok: true };
   }
 
-  /** (Re)schedules a workflow's trigger and saves when it runs next. */
+  private unschedule(id: string): void {
+    for (const [key, job] of this.jobs) if (key.startsWith(`${id}:`)) { job.stop(); this.jobs.delete(key); }
+  }
+
+  /** (Re)schedules a workflow's schedule triggers and saves when it runs next. */
   private schedule(w: Workflow, emit = false): Workflow {
-    this.jobs.get(w.id)?.stop();
-    this.jobs.delete(w.id);
+    this.unschedule(w.id);
     let nextRunAt: number | undefined;
-    if (this.started && w.enabled && w.trigger.kind === 'schedule') {
-      try {
-        const job = new Cron(w.trigger.cron.trim(), { protect: true, catch: (e) => this.ctx.log.error(`workflow ${w.name} failed to start`, errMsg(e)) }, () => this.due(w.id));
-        this.jobs.set(w.id, job);
-        nextRunAt = job.nextRun()?.getTime();
-      } catch (e) {
-        this.ctx.log.warn(`workflow ${w.name} has an invalid schedule`, errMsg(e));
+    if (this.started && w.enabled) {
+      for (const n of w.nodes) {
+        if (n.kind !== 'trigger' || n.trigger.type !== 'schedule' || n.locked) continue;
+        try {
+          const job = new Cron(n.trigger.cron.trim(), { protect: true, catch: (e) => this.ctx.log.error(`workflow ${w.name} failed to start`, errMsg(e)) }, () => this.due(w.id, n.id));
+          this.jobs.set(`${w.id}:${n.id}`, job);
+          const at = job.nextRun()?.getTime();
+          if (at !== undefined && (nextRunAt === undefined || at < nextRunAt)) nextRunAt = at;
+        } catch (e) {
+          this.ctx.log.warn(`workflow ${w.name} has an invalid schedule`, errMsg(e));
+        }
       }
     }
     if (w.nextRunAt !== nextRunAt) {
@@ -135,17 +155,18 @@ export class WorkflowsService {
     return w;
   }
 
-  /** A workflow's time came (croner): a run, unless the computer is paused or its queue is full. */
-  due(id: string): void {
+  /** A schedule trigger's time came (croner): a run from it, unless the computer is paused or the queue is full. */
+  due(id: string, nodeId: string): void {
     const w = this.list().find((x) => x.id === id);
     if (!w) return;
     try {
       if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
-      else this.enqueue(w, { trigger: 'schedule' });
+      else this.enqueue(w, { trigger: 'schedule', from: nodeId });
     } catch (e) {
       this.ctx.log.warn(`workflow ${w.name}: its scheduled run didn't start`, errMsg(e));
     }
-    const next = this.jobs.get(id)?.nextRun()?.getTime();
+    const times = [...this.jobs].filter(([k]) => k.startsWith(`${id}:`)).map(([, j]) => j.nextRun()?.getTime()).filter((x): x is number => x !== undefined);
+    const next = times.length ? Math.min(...times) : undefined;
     const now = this.list().find((x) => x.id === id);
     if (now && now.nextRunAt !== next) this.save({ ...now, nextRunAt: next });
   }
@@ -184,25 +205,31 @@ export class WorkflowsService {
     return this.putRun({ ...r, stepRuns, tokens: stepRuns.reduce<WorkflowTokens | undefined>((n, x) => addTokens(n, x.tokens), undefined) });
   }
 
-  /** Run a workflow now (`dryRun`: walk it, asking nobody). */
-  run(id: string, o: { input?: string; dryRun?: boolean } = {}): WorkflowRun {
+  /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. */
+  run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean } = {}): WorkflowRun {
     const w = this.require(id);
-    if (!w.steps.length) throw new RpcError('invalid_params', t('main.workflows.noSteps'));
-    return o.dryRun ? this.dryRun(w, o.input) : this.enqueue(w, { trigger: 'manual', input: o.input });
+    if (!w.nodes.length) throw new RpcError('invalid_params', t('main.workflows.noSteps'));
+    if (o.from) {
+      const node = w.nodes.find((n) => n.id === o.from);
+      if (!node) throw notFound('Step', o.from);
+      if (node.locked) throw new RpcError('invalid_params', t('shared.workflow.locked'));
+    }
+    return o.dryRun ? this.dryRun(w, o) : this.enqueue(w, { trigger: 'manual', input: o.input, from: o.from, only: o.only });
   }
 
   private nextNumber(workflowId: string): number {
     return this.runsOf(workflowId).reduce((n, r) => Math.max(n, r.number), 0) + 1;
   }
 
-  private dryRun(w: Workflow, input?: string): WorkflowRun {
+  private dryRun(w: Workflow, o: { input?: string; from?: string; only?: boolean }): WorkflowRun {
     const now = Date.now();
     const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
-    const stepRuns = dryRunSteps(w.steps, { workflow: w.name, input, now, botName: (id) => bots.get(id) });
-    const failed = stepRuns.some((s, i) => s.status === 'failed' && w.steps[i]!.onFail === 'stop');
+    const stepRuns = dryRunBoard(w.nodes, w.edges, { workflow: w.name, input: o.input, now, botName: (id) => bots.get(id), scope: runScope(w.nodes, w.edges, o.from, o.only) });
+    const failed = stepRuns.some((s, i) => s.status === 'failed' && w.nodes[i]!.onFail === 'stop');
     const run = WorkflowRunSchema.parse({
-      id: newId('wfr'), workflowId: w.id, number: this.nextNumber(w.id), trigger: 'manual', ...(input ? { input } : {}), dryRun: true,
-      status: failed ? 'failed' : 'done', name: w.name, steps: w.steps, stepRuns, createdAt: now, startedAt: now, endedAt: now,
+      id: newId('wfr'), workflowId: w.id, number: this.nextNumber(w.id), trigger: 'manual', ...(o.input ? { input: o.input } : {}), dryRun: true,
+      ...(o.from ? { from: { nodeId: o.from, ...(o.only ? { only: true } : {}) } } : {}),
+      status: failed ? 'failed' : 'done', name: w.name, nodes: w.nodes, edges: w.edges, stepRuns, createdAt: now, startedAt: now, endedAt: now,
       ...(failed ? { error: stepRuns.find((s) => s.status === 'failed')?.attempts[0]?.error } : {}),
     });
     this.putRun(run);
@@ -210,13 +237,34 @@ export class WorkflowsService {
     return run;
   }
 
-  private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string }): WorkflowRun {
+  /**
+   * The newest result of each step feeding the run's first steps from outside it, for a run from one step: a step
+   * before it that has never given a result refuses the run.
+   */
+  private reused(w: Workflow, scope: Set<string>): Map<string, WorkflowStepRun> {
+    const out = new Map<string, WorkflowStepRun>();
+    const need = new Set(w.nodes.filter((n) => scope.has(n.id)).flatMap((n) => feedsOf(w.edges, n.id)).filter((f) => !scope.has(f)));
+    const runs = this.runsOf(w.id).filter((r) => !r.dryRun).sort((a, b) => b.number - a.number);
+    for (const id of need) {
+      const found = runs.map((r) => r.stepRuns[r.nodes.findIndex((n) => n.id === id)]).find((s) => s?.status === 'done');
+      if (!found) throw new RpcError('invalid_params', t('shared.workflow.runEarlier'));
+      out.set(id, { ...found, reused: true, threadId: undefined });
+    }
+    return out;
+  }
+
+  private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string; from?: string; only?: boolean }): WorkflowRun {
     const live = this.runsOf(w.id).filter(isLiveRun);
     if (live.length > WORKFLOW_QUEUE_MAX) throw new RpcError('busy', t('main.workflows.queueFull', { max: WORKFLOW_QUEUE_MAX }));
+    const scope = runScope(w.nodes, w.edges, o.from, o.only);
+    const reused = o.from ? this.reused(w, scope) : new Map<string, WorkflowStepRun>();
     const now = Date.now();
     const run = WorkflowRunSchema.parse({
       id: newId('wfr'), workflowId: w.id, number: this.nextNumber(w.id), trigger: o.trigger, ...(o.input ? { input: o.input } : {}),
-      status: 'queued', name: w.name, steps: w.steps, stepRuns: w.steps.map((s) => ({ stepId: s.id, status: 'pending', attempts: [] })), createdAt: now,
+      ...(o.from ? { from: { nodeId: o.from, ...(o.only ? { only: true } : {}) } } : {}),
+      status: 'queued', name: w.name, nodes: w.nodes, edges: w.edges,
+      stepRuns: w.nodes.map((n) => reused.get(n.id) ?? { stepId: n.id, status: scope.has(n.id) ? 'pending' : 'skipped', attempts: [] }),
+      createdAt: now,
     });
     this.putRun(run);
     this.noteLast(run);
@@ -235,36 +283,72 @@ export class WorkflowsService {
     this.advance(next.id);
   }
 
-  /** The run's next pending step starts; with none left the run is done. */
+  /** a step's result passes on: it's done, or failed in a way that lets the run carry on */
+  private passes(r: WorkflowRun, id: string): boolean {
+    const i = r.nodes.findIndex((n) => n.id === id);
+    const s = r.stepRuns[i];
+    return s?.status === 'done' || (s?.status === 'failed' && r.nodes[i]!.onFail === 'continue');
+  }
+
+  /** The next step whose feeds have all settled starts (one whose feeds all failed or were skipped is skipped); with none left the run is done. */
   private advance(runId: string): void {
-    const r = this.getRun(runId);
-    if (r.status !== 'running') return;
-    if (r.stepRuns.some((s) => s.status === 'running' || s.status === 'waiting')) return;
-    const index = r.stepRuns.findIndex((s) => s.status === 'pending');
-    if (index < 0) { this.end(runId, 'done'); return; }
-    this.startStep(runId, index);
+    for (;;) {
+      const r = this.getRun(runId);
+      if (r.status !== 'running') return;
+      if (r.stepRuns.some((s) => s.status === 'running' || s.status === 'waiting')) return;
+      const status = (id: string) => r.stepRuns[r.nodes.findIndex((n) => n.id === id)]?.status;
+      let skipped = false;
+      for (let i = 0; i < r.nodes.length; i++) {
+        if (r.stepRuns[i]!.status !== 'pending') continue;
+        const feeds = feedsOf(r.edges, r.nodes[i]!.id);
+        if (feeds.some((f) => !SETTLED.has(status(f)!))) continue;
+        if (feeds.length && !feeds.some((f) => this.passes(r, f))) { this.moveStep(runId, i, 'skip'); skipped = true; break; }
+        this.startStep(runId, i);
+        return;
+      }
+      if (!skipped) { this.end(runId, 'done'); return; }
+    }
+  }
+
+  /** what the steps feeding step `index` gave, joined */
+  private previousOf(r: WorkflowRun, index: number): string | undefined {
+    const outs = feedsOf(r.edges, r.nodes[index]!.id).map((f) => r.stepRuns[r.nodes.findIndex((n) => n.id === f)]).filter((s) => s?.status === 'done' && s.output).map((s) => s!.output!.trim());
+    return outs.length ? outs.join('\n\n') : undefined;
   }
 
   private textOf(r: WorkflowRun, index: number): string | undefined {
-    return workflowStepText(r.steps[index]!, { workflow: r.name, steps: r.steps.length, input: r.input, outputs: r.stepRuns.map((s) => s.output), index, now: Date.now() });
+    const node = r.nodes[index]!;
+    return workflowNodeText(node, { workflow: r.name, step: stepName(node), input: r.input, previous: this.previousOf(r, index), now: Date.now() });
   }
 
   private startStep(runId: string, index: number): void {
     const r = this.moveStep(runId, index, 'start', { startedAt: Date.now() });
-    const step = r.steps[index]!;
-    switch (step.kind) {
-      case 'ask': this.attempt(runId, index); return;
-      case 'notify': {
+    const node = r.nodes[index]!;
+    const instant = (output: string | undefined, sent?: string) => {
+      this.moveStep(runId, index, 'done', { ...(output !== undefined ? { output: clip(output) } : {}), ...(sent !== undefined ? { sent: clip(sent) } : {}), attempts: [{ startedAt: Date.now(), endedAt: Date.now() }], endedAt: Date.now() });
+      this.advance(runId);
+    };
+    switch (node.kind) {
+      case 'agent': this.attempt(runId, index); return;
+      case 'trigger': instant(r.input ?? ''); return;
+      case 'prompt': {
         const text = this.textOf(r, index) ?? '';
-        this.moveStep(runId, index, null, { sent: clip(text), attempts: [{ startedAt: Date.now(), endedAt: Date.now() }] });
-        if (!text) { this.failed(runId, index, t('shared.workflow.empty'), true); return; }
-        this.ctx.s.notifications.notify({ title: r.name, body: text, level: 'info' });
+        if (!text) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, t('shared.workflow.noPrompt'), true); return; }
+        instant(text);
+        return;
+      }
+      case 'output': {
+        const text = this.textOf(r, index) ?? '';
+        this.moveStep(runId, index, null, { sent: clip(text), attempts: [{ startedAt: Date.now() }] });
+        if (!text) { this.failed(runId, index, t('shared.workflow.needsInput'), true); return; }
+        this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info' });
+        this.endAttempt(runId, index);
         this.moveStep(runId, index, 'done', { endedAt: Date.now() });
         this.advance(runId);
         return;
       }
       case 'wait': {
-        const wakeAt = Date.now() + step.minutes * 60_000;
+        const wakeAt = Date.now() + node.minutes * 60_000;
         this.moveStep(runId, index, 'wait', { wakeAt, attempts: [{ startedAt: Date.now() }] });
         this.moveRun(runId, 'wait');
         this.timer(runId, index, wakeAt);
@@ -272,7 +356,7 @@ export class WorkflowsService {
       }
       case 'approval': {
         const text = this.textOf(r, index) ?? '';
-        const wakeAt = step.expireHours ? Date.now() + step.expireHours * 3_600_000 : undefined;
+        const wakeAt = node.expireHours ? Date.now() + node.expireHours * 3_600_000 : undefined;
         this.moveStep(runId, index, 'wait', { sent: clip(text), attempts: [{ startedAt: Date.now() }], ...(wakeAt ? { wakeAt } : {}) });
         this.moveRun(runId, 'wait');
         if (wakeAt) this.timer(runId, index, wakeAt);
@@ -281,18 +365,18 @@ export class WorkflowsService {
     }
   }
 
-  /** One try of an ask step: its bot's turn in the step's thread. */
+  /** One try of an agent step: its bot's turn in the step's thread. */
   private attempt(runId: string, index: number): void {
     const r = this.getRun(runId);
-    const step = r.steps[index] as Extract<WorkflowStep, { kind: 'ask' }>;
+    const node = r.nodes[index] as Extract<WorkflowNode, { kind: 'agent' }>;
     const s = r.stepRuns[index]!;
     this.moveStep(runId, index, null, { attempts: [...s.attempts, { startedAt: Date.now() }], wakeAt: undefined });
     const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
-    const problem = workflowStepProblem(step, index, (id) => bots.get(id));
+    const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id));
     if (problem) { this.failed(runId, index, problem, true); return; }
     const text = this.textOf(r, index)!;
     try {
-      const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId: step.botId, title: r.name, workflow: { id: r.workflowId, runId } }).id;
+      const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId: node.botId!, title: r.name, workflow: { id: r.workflowId, runId } }).id;
       this.moveStep(runId, index, null, { threadId, sent: clip(text) });
       const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: [], images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
       const turn: Turn = {
@@ -300,7 +384,7 @@ export class WorkflowsService {
         timer: setTimeout(() => {
           turn.timedOut = true;
           try { void this.ctx.s.chat.cancel(threadId); } catch (e) { this.ctx.log.warn('workflow: stopping a turn that ran out of time failed', errMsg(e)); }
-        }, (step.timeoutMin ?? WORKFLOW_TIMEOUT_DEFAULT_MIN) * 60_000),
+        }, (node.timeoutMin ?? WORKFLOW_TIMEOUT_DEFAULT_MIN) * 60_000),
       };
       turn.timer.unref?.();
       this.turns.set(agentMessageId, turn);
@@ -345,10 +429,10 @@ export class WorkflowsService {
   private failed(runId: string, index: number, error: string, final = false): void {
     this.endAttempt(runId, index, error);
     const r = this.getRun(runId);
-    const step = r.steps[index]!;
+    const node = r.nodes[index]!;
     const s = r.stepRuns[index]!;
     const tries = s.attempts.filter((a) => a.startedAt >= (s.resetAt ?? 0)).length;
-    if (!final && step.kind === 'ask' && tries <= step.retries) {
+    if (!final && node.kind === 'agent' && tries <= node.retries) {
       const wakeAt = Date.now() + this.retryWait(tries - 1);
       this.moveStep(runId, index, 'wait', { wakeAt });
       if (r.status === 'running') this.moveRun(runId, 'wait');
@@ -356,7 +440,7 @@ export class WorkflowsService {
       return;
     }
     this.moveStep(runId, index, 'fail', { endedAt: Date.now(), wakeAt: undefined });
-    if (step.onFail === 'continue') {
+    if (node.onFail === 'continue') {
       if (this.getRun(runId).status === 'waiting') this.moveRun(runId, 'resume');
       this.advance(runId);
       return;
@@ -387,12 +471,12 @@ export class WorkflowsService {
   private woke(runId: string, index: number): void {
     const r = this.allRuns().find((x) => x.id === runId);
     if (!r || r.status !== 'waiting' || r.stepRuns[index]?.status !== 'waiting') return;
-    const step = r.steps[index]!;
-    if (step.kind === 'approval') { this.answered(runId, index, 'expired'); return; }
+    const node = r.nodes[index]!;
+    if (node.kind === 'approval') { this.answered(runId, index, 'expired'); return; }
     this.moveRun(runId, 'resume');
-    if (step.kind === 'wait') {
+    if (node.kind === 'wait') {
       this.endAttempt(runId, index);
-      this.moveStep(runId, index, 'done', { endedAt: Date.now(), wakeAt: undefined });
+      this.moveStep(runId, index, 'done', { output: this.previousOf(r, index), endedAt: Date.now(), wakeAt: undefined });
       this.advance(runId);
       return;
     }
@@ -400,10 +484,10 @@ export class WorkflowsService {
     this.attempt(runId, index);
   }
 
-  /** The person's answer to the approval the run waits on. */
+  /** The person's answer to the approval the run waits on (`nodeId`: that one). */
   answer(p: MethodParams<'workflows.answer'>): WorkflowRun {
     const r = this.getRun(p.runId);
-    const index = r.stepRuns.findIndex((s, i) => s.status === 'waiting' && r.steps[i]!.kind === 'approval');
+    const index = r.stepRuns.findIndex((s, i) => s.status === 'waiting' && r.nodes[i]!.kind === 'approval' && (!p.nodeId || r.nodes[i]!.id === p.nodeId));
     if (r.status !== 'waiting' || index < 0) throw new RpcError('invalid_params', t('main.workflows.noApproval'));
     this.answered(r.id, index, p.approve ? 'approved' : 'declined', p.note?.trim() || undefined);
     return this.getRun(r.id);
@@ -414,10 +498,11 @@ export class WorkflowsService {
     const timer = this.timers.get(key);
     if (timer) { clearTimeout(timer); this.timers.delete(key); }
     const r = this.getRun(runId);
-    const step = r.steps[index] as Extract<WorkflowStep, { kind: 'approval' }>;
+    const node = r.nodes[index] as Extract<WorkflowNode, { kind: 'approval' }>;
     this.endAttempt(runId, index);
-    this.moveStep(runId, index, 'done', { answer, ...(note ? { output: clip(note) } : {}), endedAt: Date.now(), wakeAt: undefined });
-    if (answer !== 'approved' && step.onDecline === 'stop') { this.end(runId, 'declined'); return; }
+    const previous = this.previousOf(r, index);
+    this.moveStep(runId, index, 'done', { answer, ...(note ? { note: clip(note) } : {}), ...(previous !== undefined ? { output: previous } : {}), endedAt: Date.now(), wakeAt: undefined });
+    if (answer !== 'approved' && node.onDecline === 'stop') { this.end(runId, 'declined'); return; }
     this.moveRun(runId, 'resume');
     this.advance(runId);
   }
@@ -444,18 +529,18 @@ export class WorkflowsService {
     this.end(runId, 'stopped');
   }
 
-  /** A run that ended other than done goes on from where it ended, once it is its turn. */
+  /** A run that ended other than done goes on from the steps it ended at, once it is its turn; what was done stays. */
   retry(runId: string): WorkflowRun {
     const r = this.getRun(runId);
     if (r.dryRun || isLiveRun(r) || r.status === 'done') throw new RpcError('invalid_params', t('main.workflows.cantRetry'));
-    // the step it ended at: stopped, or failed or declined in a way that stops it, or the first it never got to
-    const from = r.stepRuns.findIndex((s, i) => {
-      const step = r.steps[i]!;
-      return s.status === 'stopped' || s.status === 'skipped' || (s.status === 'failed' && step.onFail === 'stop')
-        || (step.kind === 'approval' && !!s.answer && s.answer !== 'approved' && step.onDecline === 'stop');
-    });
+    const scope = runScope(r.nodes, r.edges, r.from?.nodeId, r.from?.only);
     const at = Date.now();
-    const stepRuns = r.stepRuns.map((s, i) => (from >= 0 && i >= from && s.status !== 'pending' ? { ...s, status: nextStepStatus(s.status, 'retry'), resetAt: at, wakeAt: undefined, endedAt: undefined, ...(s.answer ? { answer: undefined, output: undefined } : {}) } : s));
+    const stepRuns = r.stepRuns.map((s, i) => {
+      const node = r.nodes[i]!;
+      const again = scope.has(node.id) && !s.reused && (s.status === 'stopped' || s.status === 'skipped' || s.status === 'failed'
+        || (node.kind === 'approval' && !!s.answer && s.answer !== 'approved' && node.onDecline === 'stop'));
+      return again ? { ...s, status: nextStepStatus(s.status, 'retry'), resetAt: at, wakeAt: undefined, endedAt: undefined, ...(s.answer ? { answer: undefined, note: undefined, output: undefined } : {}) } : s;
+    });
     this.putRun({ ...r, stepRuns, status: nextRunStatus(r.status, 'retry'), error: undefined, endedAt: undefined });
     this.noteLast(this.getRun(runId));
     this.pump(r.workflowId);
@@ -465,24 +550,24 @@ export class WorkflowsService {
   private end(runId: string, how: 'done' | 'failed' | 'declined' | 'stopped', error?: string): void {
     const event: RunEvent = how === 'failed' ? 'fail' : how === 'declined' ? 'decline' : how === 'stopped' ? 'stop' : 'done';
     const r = this.getRun(runId);
-    const stepRuns = r.stepRuns.map((s) => (s.status === 'pending' && event !== 'done' ? { ...s, status: nextStepStatus(s.status, 'skip') } : s));
+    const stepRuns = r.stepRuns.map((s) => (s.status === 'pending' ? { ...s, status: nextStepStatus(s.status, 'skip') } : s));
     this.putRun({ ...r, stepRuns, status: nextRunStatus(r.status, event), endedAt: Date.now(), ...(error ? { error } : {}) });
     const ended = this.getRun(runId);
     // the steps' chats go to Archived: the run keeps their links
     for (const s of ended.stepRuns) {
-      if (!s.threadId) continue;
+      if (!s.threadId || s.reused) continue;
       try { if (this.ctx.s.threads.get(s.threadId)) this.ctx.s.threads.archive(s.threadId, true); } catch (e) { this.ctx.log.warn('workflow: archiving a step\'s chat failed', errMsg(e)); }
     }
     this.noteLast(ended);
     if (ended.status === 'failed') {
       const at = ended.stepRuns.findIndex((s) => s.status === 'failed');
-      this.ctx.s.notifications.notify({ title: ended.name, body: t('main.workflows.failedAt', { n: at + 1 }), level: 'error' });
+      this.ctx.s.notifications.notify({ title: ended.name, body: t('main.workflows.failedAtStep', { step: at >= 0 ? stepName(ended.nodes[at]!) : ended.name }), level: 'error' });
     }
     this.prune(ended.workflowId);
     this.pump(ended.workflowId);
   }
 
-  /** The workflow's list row follows its newest real run. */
+  /** The workflow's switcher row follows its newest real run. */
   private noteLast(r: WorkflowRun): void {
     const w = this.list().find((x) => x.id === r.workflowId);
     if (!w || r.dryRun) return;
@@ -512,9 +597,9 @@ export class WorkflowsService {
       if (r.status !== 'running' && r.status !== 'waiting') continue;
       r.stepRuns.forEach((s, i) => {
         if (s.status === 'waiting' && s.wakeAt) this.timer(r.id, i, s.wakeAt);
-        else if (s.status === 'running' && r.steps[i]!.kind === 'ask') this.failed(r.id, i, t('main.workflows.restarted'));
+        else if (s.status === 'running' && r.nodes[i]!.kind === 'agent') this.failed(r.id, i, t('main.workflows.restarted'));
         else if (s.status === 'running') {
-          // a notice cut off by the restart is sent again
+          // a step cut off by the restart (a notice) is done again
           this.moveStep(r.id, i, 'stop');
           this.moveStep(r.id, i, 'retry', { attempts: [] });
         }

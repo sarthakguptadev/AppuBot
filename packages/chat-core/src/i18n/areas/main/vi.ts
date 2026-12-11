@@ -862,6 +862,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. Bạn đồng ý: {text}',
   'main.agentBridge.wfNotify': '{n}. Thông báo cho bạn: {text}',
   'main.agentBridge.wfWait': '{n}. Chờ {minutes} phút',
+  'main.agentBridge.wfTrigger': '{n}. Bắt đầu: {when}',
+  'main.agentBridge.wfPrompt': '{n}. Lời nhắc: {text}',
+  'main.agentBridge.wfPaused': 'Đã tạm dừng: kích hoạt sẽ không chạy nó',
   'main.agentBridge.label.steps': 'Các bước',
   'main.agentBridge.label.input': 'Đầu vào',
   // what a bot did on the screen, as the live feed shows it
@@ -1006,6 +1009,12 @@ export default {
   'main.workflows.notGoing': 'Lượt chạy này đã kết thúc',
   'main.workflows.stopped': 'Đã dừng',
   'main.workflows.cantRetry': 'Không thể chạy lại lượt này',
-  'main.workflows.failedAt': 'Thất bại ở bước {n}',
   'main.workflows.restarted': 'AppuBot đã khởi động lại trong bước này',
+  'main.workflows.kind.trigger': 'Kích hoạt',
+  'main.workflows.kind.prompt': 'Lời nhắc',
+  'main.workflows.kind.agent': 'Tác tử',
+  'main.workflows.kind.approval': 'Phê duyệt',
+  'main.workflows.kind.output': 'Đầu ra',
+  'main.workflows.kind.wait': 'Chờ',
+  'main.workflows.failedAtStep': 'Lỗi ở {step}',
 } satisfies Translation<typeof en>;

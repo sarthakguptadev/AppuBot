@@ -869,6 +869,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. Onayın: {text}',
   'main.agentBridge.wfNotify': '{n}. Sana bildir: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} dk bekle',
+  'main.agentBridge.wfTrigger': '{n}. Başlangıç: {when}',
+  'main.agentBridge.wfPrompt': '{n}. İstem: {text}',
+  'main.agentBridge.wfPaused': 'Duraklatıldı: tetikleyiciler onu başlatmaz',
   'main.agentBridge.label.steps': 'Adımlar',
   'main.agentBridge.label.input': 'Girdi',
   // what a bot did on the screen, as the live feed shows it
@@ -1013,6 +1016,12 @@ export default {
   'main.workflows.notGoing': 'Bu çalıştırma zaten bitti',
   'main.workflows.stopped': 'Durduruldu',
   'main.workflows.cantRetry': 'Bu çalıştırma yeniden denenemez',
-  'main.workflows.failedAt': '{n}. adımda başarısız oldu',
   'main.workflows.restarted': 'AppuBot bu adım sırasında yeniden başladı',
+  'main.workflows.kind.trigger': 'Tetikleyici',
+  'main.workflows.kind.prompt': 'İstem',
+  'main.workflows.kind.agent': 'Ajan',
+  'main.workflows.kind.approval': 'Onay',
+  'main.workflows.kind.output': 'Çıktı',
+  'main.workflows.kind.wait': 'Bekleme',
+  'main.workflows.failedAtStep': '{step} adımında başarısız',
 } satisfies Translation<typeof en>;

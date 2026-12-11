@@ -862,6 +862,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. 你的批准：{text}',
   'main.agentBridge.wfNotify': '{n}. 通知你：{text}',
   'main.agentBridge.wfWait': '{n}. 等待 {minutes} 分钟',
+  'main.agentBridge.wfTrigger': '{n}. 开始：{when}',
+  'main.agentBridge.wfPrompt': '{n}. 提示词：{text}',
+  'main.agentBridge.wfPaused': '已暂停：触发器不会启动它',
   'main.agentBridge.label.steps': '步骤',
   'main.agentBridge.label.input': '输入',
   // what a bot did on the screen, as the live feed shows it
@@ -1006,6 +1009,12 @@ export default {
   'main.workflows.notGoing': '此运行已结束',
   'main.workflows.stopped': '已停止',
   'main.workflows.cantRetry': '此运行无法重试',
-  'main.workflows.failedAt': '在第 {n} 步失败',
   'main.workflows.restarted': 'AppuBot 在此步骤中重新启动了',
+  'main.workflows.kind.trigger': '触发器',
+  'main.workflows.kind.prompt': '提示词',
+  'main.workflows.kind.agent': '智能体',
+  'main.workflows.kind.approval': '审批',
+  'main.workflows.kind.output': '输出',
+  'main.workflows.kind.wait': '等待',
+  'main.workflows.failedAtStep': '在 {step} 失败',
 } satisfies Translation<typeof en>;

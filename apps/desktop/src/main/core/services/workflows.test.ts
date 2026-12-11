@@ -1,13 +1,14 @@
 /**
- * Workflows: steps run in order (a bot's turn in a thread of its own, approvals, notices, waits), a step tries again
- * on its own and the run stops or carries on when it fails for good, runs wait their turn and never drop, a dry run
- * asks nobody, a schedule starts runs, and a run picks up where it was after a restart.
+ * Workflows: a board's steps run once what feeds them is done (a bot's turn in a thread of its own, approvals, notices,
+ * waits), a step tries again on its own and the run stops or carries on when it fails for good, a run can start from
+ * one step and reuse the results before it, runs wait their turn and never drop, a dry run asks nobody, a schedule
+ * trigger starts runs, and a run picks up where it was after a restart.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { newId, type Bot, type Workflow, type WorkflowRun, type WorkflowStep } from '@appubot/protocol';
+import { newId, type Bot, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -24,10 +25,17 @@ function makeCore(root: string, set: (r: FakeRuntime) => void): Core {
   });
 }
 
-const ask = (botId: string, prompt: string, more: Partial<Extract<WorkflowStep, { kind: 'ask' }>> = {}): WorkflowStep => ({ id: newId('wfs'), kind: 'ask', botId, prompt, passPrevious: true, retries: 0, onFail: 'stop', ...more });
-const approval = (question: string, more: Partial<Extract<WorkflowStep, { kind: 'approval' }>> = {}): WorkflowStep => ({ id: newId('wfs'), kind: 'approval', question, onDecline: 'stop', retries: 0, onFail: 'stop', ...more });
-const notify = (text: string): WorkflowStep => ({ id: newId('wfs'), kind: 'notify', text, retries: 0, onFail: 'stop' });
-const wait = (minutes: number): WorkflowStep => ({ id: newId('wfs'), kind: 'wait', minutes, retries: 0, onFail: 'stop' });
+type Of<K extends WorkflowNode['kind']> = Partial<Extract<WorkflowNode, { kind: K }>>;
+const at = { x: 0, y: 0, retries: 0, onFail: 'stop' as const };
+const agent = (botId: string, task: string, more: Of<'agent'> = {}): WorkflowNode => ({ ...at, id: newId('wfn'), kind: 'agent', botId, task, ...more } as WorkflowNode);
+const approval = (question: string, more: Of<'approval'> = {}): WorkflowNode => ({ ...at, id: newId('wfn'), kind: 'approval', question, onDecline: 'stop', ...more } as WorkflowNode);
+const notify = (message: string, more: Of<'output'> = {}): WorkflowNode => ({ ...at, id: newId('wfn'), kind: 'output', target: 'notify', title: '', message, ...more } as WorkflowNode);
+const wait = (minutes: number): WorkflowNode => ({ ...at, id: newId('wfn'), kind: 'wait', minutes });
+const prompt = (text: string): WorkflowNode => ({ ...at, id: newId('wfn'), kind: 'prompt', text });
+const trigger = (cron?: string): WorkflowNode => ({ ...at, id: newId('wfn'), kind: 'trigger', trigger: cron ? { type: 'schedule', cron } : { type: 'manual' } });
+const link = (from: WorkflowNode, to: WorkflowNode): WorkflowEdge => ({ id: newId('wfe'), from: from.id, to: to.id });
+/** steps joined one after another */
+const chain = (...nodes: WorkflowNode[]) => ({ nodes, edges: nodes.slice(1).map((n, i) => link(nodes[i]!, n)) });
 
 describe('workflows', () => {
   let core: Core;
@@ -40,7 +48,7 @@ describe('workflows', () => {
   let answer: (text: string) => string = (text) => `Reply to: ${text.split('\n\n')[1] ?? ''}`;
   const notices: { title: string; body?: string; level?: string }[] = [];
   const run = (id: string): WorkflowRun => core.services.workflows.runs(core.services.workflows.list().find((w) => core.services.workflows.runs(w.id).some((r) => r.id === id))!.id).find((r) => r.id === id)!;
-  const settled = (id: string) => until(() => !['queued', 'running'].includes(run(id).status) && !(run(id).status === 'waiting' && run(id).stepRuns.some((s, i) => s.status === 'waiting' && run(id).steps[i]!.kind === 'ask')));
+  const settled = (id: string) => until(() => !['queued', 'running'].includes(run(id).status) && !(run(id).status === 'waiting' && run(id).stepRuns.some((s, i) => s.status === 'waiting' && run(id).nodes[i]!.kind === 'agent')));
 
   beforeAll(async () => {
     root = mkdtempSync(join(tmpdir(), 'appubot-workflows-'));
@@ -62,46 +70,59 @@ describe('workflows', () => {
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
-  it('runs its steps in order, each bot step in a chat of its own that the next step builds on', async () => {
+  it('runs its steps once what feeds them is done, each bot step in a chat of its own that the next builds on', async () => {
     const main = core.services.threads.chatFor(ada.id);
-    const w = core.services.workflows.create({ name: 'Morning brief', steps: [ask(ada.id, 'List the news about {{input}}'), ask(ada.id, 'Sum up step 1: {{step 1}}', { passPrevious: false }), notify('Brief ready: {{previous}}')] });
+    const t = trigger();
+    const first = agent(ada.id, 'List the news about {{input}}');
+    const second = agent(ada.id, 'Sum up: {{previous}}');
+    const out = notify('Brief ready: {{previous}}', { title: 'Brief' });
+    const w = core.services.workflows.create({ name: 'Morning brief', ...chain(t, first, second, out) });
     const r = core.services.workflows.run(w.id, { input: 'robots' });
     expect(r.number).toBe(1);
     await settled(r.id);
     const done = run(r.id);
     expect(done.status).toBe('done');
-    expect(done.stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done']);
+    expect(done.stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done', 'done']);
     expect(sent[0]).toContain('List the news about robots');
-    expect(sent[1]).toContain('Sum up step 1: Reply to: List the news about robots');
-    expect(sent[1]).not.toContain('The step before this one gave');
-    expect(done.stepRuns[0]!.output).toBe('Reply to: List the news about robots');
-    expect(notices.some((n) => n.title === 'Morning brief' && n.body?.startsWith('Brief ready: Reply to: Sum up step 1'))).toBe(true);
+    expect(sent[1]).toContain('Sum up: Reply to: List the news about robots');
+    expect(sent[1]).not.toContain('Its input');
+    expect(done.stepRuns[1]!.output).toBe('Reply to: List the news about robots');
+    expect(notices.some((n) => n.title === 'Brief' && n.body?.startsWith('Brief ready: Reply to: Sum up'))).toBe(true);
     expect(done.tokens).toEqual({ input: 200, output: 40 });
     // each bot step had a chat of its own, never the bot's current one, archived once the run ended
-    const threads = done.stepRuns.slice(0, 2).map((s) => core.services.threads.require(s.threadId!));
-    expect(new Set(threads.map((t) => t.id)).size).toBe(2);
-    for (const t of threads) {
-      expect(t.workflow).toEqual({ id: w.id, runId: r.id });
-      expect(t.archivedAt).toBeTypeOf('number');
+    const threads = done.stepRuns.slice(1, 3).map((s) => core.services.threads.require(s.threadId!));
+    expect(new Set(threads.map((x) => x.id)).size).toBe(2);
+    for (const x of threads) {
+      expect(x.workflow).toEqual({ id: w.id, runId: r.id });
+      expect(x.archivedAt).toBeTypeOf('number');
     }
     expect(core.services.threads.chatFor(ada.id).id).toBe(main.id);
     expect(core.services.workflows.list().find((x) => x.id === w.id)?.lastRun).toMatchObject({ id: r.id, status: 'done' });
   });
 
-  it('passes the step before\'s result on unless the prompt places it', async () => {
+  it('joins what two steps gave into the next one\'s input, and passes a prompt\'s text on', async () => {
     sent.length = 0;
-    const w = core.services.workflows.create({ name: 'Chain', steps: [ask(ada.id, 'First'), ask(ada.id, 'Second'), ask(ada.id, 'Third: {{previous}}')] });
+    const p = prompt('Topics: cats');
+    const a = agent(ada.id, 'First');
+    const b = agent(ada.id, 'Both');
+    const w = core.services.workflows.create({ name: 'Join', nodes: [p, a, b], edges: [link(p, b), link(a, b)] });
     const r = core.services.workflows.run(w.id);
     await settled(r.id);
-    expect(sent[1]).toContain('The step before this one gave:\n\nReply to: First');
-    expect(sent[2]).toContain('Third: Reply to: Second');
-    expect(sent[2]).not.toContain('The step before this one gave');
+    expect(run(r.id).status).toBe('done');
+    expect(sent.at(-1)).toContain('Its input:\n\nTopics: cats\n\nReply to: First');
+  });
+
+  it('refuses a connection the board doesn\'t allow', () => {
+    const a = agent(ada.id, 'A');
+    const b = agent(ada.id, 'B');
+    expect(() => core.services.workflows.create({ name: 'Loop', nodes: [a, b], edges: [link(a, b), link(b, a)] })).toThrow(/loop/);
+    expect(() => core.services.workflows.create({ name: 'Self', nodes: [a], edges: [link(a, a)] })).toThrow(/itself/);
   });
 
   it('tries a failing step again on its own, then carries on', async () => {
     let n = 0;
     answer = (text) => { if (text.includes('Flaky') && n++ < 2) throw new Error('provider busy'); return 'fine'; };
-    const w = core.services.workflows.create({ name: 'Flaky', steps: [ask(ada.id, 'Flaky job', { retries: 2 }), notify('done: {{previous}}')] });
+    const w = core.services.workflows.create({ name: 'Flaky', ...chain(agent(ada.id, 'Flaky job', { retries: 2 }), notify('done: {{previous}}')) });
     const r = core.services.workflows.run(w.id);
     await settled(r.id);
     const done = run(r.id);
@@ -116,15 +137,16 @@ describe('workflows', () => {
   it('fails when its tries run out: the run stops there and says so, or carries on when the step may', async () => {
     answer = (text) => { if (text.includes('Broken')) throw new Error('nope'); return 'ok'; };
     notices.length = 0;
-    const w = core.services.workflows.create({ name: 'Breaks', steps: [ask(ada.id, 'Broken', { retries: 1 }), notify('never')] });
+    const broken = agent(ada.id, 'Broken', { retries: 1, name: 'Fetch' });
+    const w = core.services.workflows.create({ name: 'Breaks', ...chain(broken, notify('never')) });
     const r = core.services.workflows.run(w.id);
     await settled(r.id);
     expect(run(r.id)).toMatchObject({ status: 'failed' });
     expect(run(r.id).stepRuns.map((s) => s.status)).toEqual(['failed', 'skipped']);
     expect(run(r.id).stepRuns[0]!.attempts).toHaveLength(2);
-    expect(notices.filter((n) => n.title === 'Breaks')).toEqual([expect.objectContaining({ level: 'error' })]);
+    expect(notices.filter((x) => x.title === 'Breaks')).toEqual([expect.objectContaining({ level: 'error', body: 'Failed at Fetch' })]);
 
-    const soft = core.services.workflows.create({ name: 'Soft', steps: [ask(ada.id, 'Broken', { onFail: 'continue' }), ask(ada.id, 'Next')] });
+    const soft = core.services.workflows.create({ name: 'Soft', ...chain(agent(ada.id, 'Broken', { onFail: 'continue' }), agent(ada.id, 'Next')) });
     const s = core.services.workflows.run(soft.id);
     await settled(s.id);
     expect(run(s.id).status).toBe('done');
@@ -139,10 +161,31 @@ describe('workflows', () => {
     expect(run(r.id).stepRuns[0]!.output).toBe('fixed');
   });
 
-  it('waits for an approval, passes its note on, and stops when declined', async () => {
+  it('runs one step, or one step and what follows, reusing the newest results before it', async () => {
     answer = (text) => `Reply to: ${text.split('\n\n')[1] ?? ''}`;
     sent.length = 0;
-    const w = core.services.workflows.create({ name: 'Post', steps: [ask(ada.id, 'Draft a post'), approval('Post this? {{previous}}'), ask(ada.id, 'Publish it. Note: {{previous}}')] });
+    const a = agent(ada.id, 'Gather');
+    const b = agent(ada.id, 'Write');
+    const c = notify('{{previous}}');
+    const w = core.services.workflows.create({ name: 'Partial', ...chain(a, b, c) });
+    // nothing before it has run yet
+    expect(() => core.services.workflows.run(w.id, { from: b.id })).toThrow(/before it/);
+    expect(() => core.services.workflows.run(w.id, { from: a.id, only: true })).not.toThrow();
+    await until(() => core.services.workflows.runs(w.id)[0]!.status === 'done');
+    const one = core.services.workflows.runs(w.id)[0]!;
+    expect(one.stepRuns.map((s) => s.status)).toEqual(['done', 'skipped', 'skipped']);
+    sent.length = 0;
+    const r = core.services.workflows.run(w.id, { from: b.id });
+    await settled(r.id);
+    expect(run(r.id).stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done']);
+    expect(run(r.id).stepRuns[0]!.reused).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('Its input:\n\nReply to: Gather');
+  });
+
+  it('waits for an approval, passes its input on with the note beside it, and stops when declined', async () => {
+    sent.length = 0;
+    const w = core.services.workflows.create({ name: 'Post', ...chain(agent(ada.id, 'Draft a post'), approval('Post this? {{previous}}'), agent(ada.id, 'Publish: {{previous}}')) });
     const r = core.services.workflows.run(w.id);
     await until(() => run(r.id).status === 'waiting');
     expect(run(r.id).stepRuns[1]).toMatchObject({ status: 'waiting', sent: 'Post this? Reply to: Draft a post' });
@@ -150,8 +193,8 @@ describe('workflows', () => {
     core.services.workflows.answer({ runId: r.id, approve: true, note: 'Shorter title' });
     await settled(r.id);
     expect(run(r.id).status).toBe('done');
-    expect(run(r.id).stepRuns[1]).toMatchObject({ answer: 'approved', output: 'Shorter title' });
-    expect(sent.at(-1)).toContain('Publish it. Note: Shorter title');
+    expect(run(r.id).stepRuns[1]).toMatchObject({ answer: 'approved', note: 'Shorter title', output: 'Reply to: Draft a post' });
+    expect(sent.at(-1)).toContain('Publish: Reply to: Draft a post');
 
     const d = core.services.workflows.run(w.id);
     await until(() => run(d.id).status === 'waiting');
@@ -166,8 +209,8 @@ describe('workflows', () => {
     expect(run(d.id).status).toBe('stopped');
   });
 
-  it('carries on past a declined approval when the step says so, and an approval can expire', async () => {
-    const w = core.services.workflows.create({ name: 'Optional', steps: [approval('Extra step?', { onDecline: 'continue' }), notify('went on')] });
+  it('carries on past a declined approval when the step says so', async () => {
+    const w = core.services.workflows.create({ name: 'Optional', ...chain(approval('Extra step?', { onDecline: 'continue' }), notify('went on')) });
     const r = core.services.workflows.run(w.id);
     expect(run(r.id).status).toBe('waiting');
     core.services.workflows.answer({ runId: r.id, approve: false });
@@ -176,7 +219,7 @@ describe('workflows', () => {
   });
 
   it('queues a run started while another is going, and never drops it', async () => {
-    const w = core.services.workflows.create({ name: 'Queue', steps: [approval('Go?'), ask(ada.id, 'Work')] });
+    const w = core.services.workflows.create({ name: 'Queue', ...chain(approval('Go?'), agent(ada.id, 'Work')) });
     const a = core.services.workflows.run(w.id);
     const b = core.services.workflows.run(w.id);
     const c = core.services.workflows.run(w.id);
@@ -196,38 +239,38 @@ describe('workflows', () => {
   it('dry-runs without asking a bot or telling anyone, and shows what each step would get', async () => {
     sent.length = 0;
     notices.length = 0;
-    const w = core.services.workflows.create({ name: 'Dry', steps: [ask(ada.id, 'Find {{input}}'), approval('OK? {{previous}}'), notify('Done {{step 1}}'), ask('bot_gone', 'Hi')] });
+    const w = core.services.workflows.create({ name: 'Dry', ...chain(agent(ada.id, 'Find {{input}}'), approval('OK? {{previous}}'), agent('bot_gone', 'Hi'), notify('Done {{previous}}')) });
     const r = core.services.workflows.run(w.id, { input: 'flights', dryRun: true });
     expect(r).toMatchObject({ dryRun: true, status: 'failed' });
-    expect(r.stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done', 'failed']);
+    expect(r.stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'failed', 'skipped']);
     expect(r.stepRuns[0]!.sent).toContain('Find flights');
     expect(r.stepRuns[1]!.sent).toBe('OK? Ada’s reply');
-    expect(r.stepRuns[2]!.sent).toBe('Done Ada’s reply');
-    expect(r.stepRuns[3]!.attempts[0]!.error).toBe('Pick a bot');
+    expect(r.stepRuns[2]!.attempts[0]!.error).toMatch(/removed/);
     expect(sent).toEqual([]);
     expect(notices).toEqual([]);
     // a dry run isn't the workflow's last run
     expect(core.services.workflows.list().find((x) => x.id === w.id)?.lastRun).toBeUndefined();
   });
 
-  it('runs on its schedule while on, and not once off', async () => {
-    const w = core.services.workflows.create({ name: 'Every second', trigger: { kind: 'schedule', cron: '* * * * * *' }, steps: [notify('tick')] });
+  it('runs from a schedule trigger while on, and not once paused', async () => {
+    const t = trigger('* * * * * *');
+    const w = core.services.workflows.create({ name: 'Every second', ...chain(t, notify('tick')) });
     expect(core.services.workflows.list().find((x) => x.id === w.id)?.nextRunAt).toBeTypeOf('number');
     await until(() => core.services.workflows.runs(w.id).length >= 1, 5000);
-    expect(core.services.workflows.runs(w.id)[0]).toMatchObject({ trigger: 'schedule' });
+    expect(core.services.workflows.runs(w.id)[0]).toMatchObject({ trigger: 'schedule', from: { nodeId: t.id } });
     const off = core.services.workflows.update(w.id, { enabled: false });
     expect(off.nextRunAt).toBeUndefined();
     const count = core.services.workflows.runs(w.id).length;
     await new Promise((r) => setTimeout(r, 1500));
     expect(core.services.workflows.runs(w.id)).toHaveLength(count);
-    expect(() => core.services.workflows.update(w.id, { trigger: { kind: 'schedule', cron: 'not a time' } })).toThrow();
+    expect(() => core.services.workflows.update(w.id, { nodes: [{ ...t, trigger: { type: 'schedule', cron: 'not a time' } } as WorkflowNode] , edges: [] })).toThrow();
   });
 
   it('refuses a run with no steps, and deletes a workflow with its runs', async () => {
     const w = core.services.workflows.create({});
     expect(w.name).toBe('New workflow');
     expect(() => core.services.workflows.run(w.id)).toThrow(/Add a step/);
-    const x = core.services.workflows.create({ name: 'Gone', steps: [approval('?')] });
+    const x = core.services.workflows.create({ name: 'Gone', ...chain(approval('?')) });
     core.services.workflows.run(x.id);
     core.services.workflows.delete(x.id);
     expect(core.services.workflows.list().some((y) => y.id === x.id)).toBe(false);
@@ -245,13 +288,13 @@ describe('workflows after a restart', () => {
     await core.start();
     await core.services.providers.refresh();
     const bot = core.services.bots.list()[0]!;
-    const w: Workflow = core.services.workflows.create({ name: 'Survives', steps: [ask(bot.id, 'Long job', { retries: 1 }), wait(5), notify('after')] });
+    const w: Workflow = core.services.workflows.create({ name: 'Survives', ...chain(agent(bot.id, 'Long job', { retries: 1 }), wait(5), notify('after')) });
     await core.stop();
     // as the app left it: the bot step mid-turn on its first try
     const now = Date.now();
     const cut: WorkflowRun = {
-      id: 'wfr_cut', workflowId: w.id, number: 1, trigger: 'manual', dryRun: false, status: 'running', name: w.name, steps: w.steps, createdAt: now, startedAt: now,
-      stepRuns: [{ stepId: w.steps[0]!.id, status: 'running', attempts: [{ startedAt: now }] }, { stepId: w.steps[1]!.id, status: 'pending', attempts: [] }, { stepId: w.steps[2]!.id, status: 'pending', attempts: [] }],
+      id: 'wfr_cut', workflowId: w.id, number: 1, trigger: 'manual', dryRun: false, status: 'running', name: w.name, nodes: w.nodes, edges: w.edges, createdAt: now, startedAt: now,
+      stepRuns: [{ stepId: w.nodes[0]!.id, status: 'running', attempts: [{ startedAt: now }] }, { stepId: w.nodes[1]!.id, status: 'pending', attempts: [] }, { stepId: w.nodes[2]!.id, status: 'pending', attempts: [] }],
     };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([cut]));
     core = makeCore(root, (r) => (runtime = r));
@@ -264,13 +307,34 @@ describe('workflows after a restart', () => {
     expect(get().stepRuns[0]!.attempts[0]!.error).toBe('AppuBot restarted during this step');
     expect(get().status).toBe('waiting');
     await core.stop();
-    // the wait ran out while the app was closed: it ends on the next start
+    // the wait ran out while the app was closed: it ends on the next start, passing its input on
     const saved = { ...get(), stepRuns: get().stepRuns.map((s, i) => (i === 1 ? { ...s, wakeAt: Date.now() - 1000 } : s)) };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([saved]));
     core = makeCore(root, (r) => (runtime = r));
     await core.start();
     await until(() => get().status === 'done');
     expect(get().stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done']);
+    expect(get().stepRuns[1]!.output).toBe('finished');
+    await core.stop();
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  });
+
+  it('reads a workflow saved as a list, and its runs, as a board', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'appubot-workflows-old-'));
+    const data = join(root, 'data');
+    mkdirSync(data, { recursive: true });
+    const old = { id: 'wfl_old', name: 'Old', enabled: true, trigger: { kind: 'manual' }, steps: [{ id: 's1', kind: 'notify', text: 'hi', retries: 0, onFail: 'stop' }], createdAt: 1, updatedAt: 1 };
+    const oldRun = { id: 'wfr_old', workflowId: 'wfl_old', number: 1, trigger: 'manual', status: 'done', name: 'Old', steps: old.steps, stepRuns: [{ stepId: 's1', status: 'done', attempts: [] }], createdAt: 1 };
+    writeFileSync(join(data, 'workflows.json'), JSON.stringify([old]));
+    writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([oldRun]));
+    const core = makeCore(root, () => undefined);
+    await core.start();
+    const w = core.services.workflows.list()[0]!;
+    expect(w.nodes.map((n) => n.kind)).toEqual(['trigger', 'output']);
+    expect(w.edges).toHaveLength(1);
+    const r = core.services.workflows.runs(w.id)[0]!;
+    expect(r).toMatchObject({ trigger: 'manual', status: 'done' });
+    expect(r.nodes.map((n) => n.kind)).toEqual(['output']);
     await core.stop();
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });

@@ -883,6 +883,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. Ваше одобрение: {text}',
   'main.agentBridge.wfNotify': '{n}. Уведомить вас: {text}',
   'main.agentBridge.wfWait': '{n}. Ждать {minutes} мин',
+  'main.agentBridge.wfTrigger': '{n}. Запуск: {when}',
+  'main.agentBridge.wfPrompt': '{n}. Промпт: {text}',
+  'main.agentBridge.wfPaused': 'На паузе: триггеры его не запускают',
   'main.agentBridge.label.steps': 'Шаги',
   'main.agentBridge.label.input': 'Входные данные',
   // what a bot did on the screen, as the live feed shows it
@@ -1027,6 +1030,12 @@ export default {
   'main.workflows.notGoing': 'Этот запуск уже завершён',
   'main.workflows.stopped': 'Остановлено',
   'main.workflows.cantRetry': 'Этот запуск нельзя повторить',
-  'main.workflows.failedAt': 'Ошибка на шаге {n}',
   'main.workflows.restarted': 'AppuBot перезапустился во время этого шага',
+  'main.workflows.kind.trigger': 'Триггер',
+  'main.workflows.kind.prompt': 'Промпт',
+  'main.workflows.kind.agent': 'Агент',
+  'main.workflows.kind.approval': 'Одобрение',
+  'main.workflows.kind.output': 'Вывод',
+  'main.workflows.kind.wait': 'Ожидание',
+  'main.workflows.failedAtStep': 'Ошибка на шаге {step}',
 } satisfies Translation<typeof en>;

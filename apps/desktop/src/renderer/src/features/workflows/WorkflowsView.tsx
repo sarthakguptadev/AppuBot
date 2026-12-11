@@ -1,25 +1,30 @@
-// Workflows: lists of steps that run on their own (protocol workflows.ts), in the chat's place. The workflows on the
-// left, the one picked on the right: its name, On, Dry run and Run now, then its Steps (what starts it and each step,
-// edited in place and saved as typed) or its Runs. Running one shows its run as it goes.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Workflow, WorkflowStep, WorkflowTrigger } from '@appubot/protocol';
-import { cronToHuman } from '@appubot/chat-core';
-import { Copy, FlaskConical, MoreHorizontal, Play, Plus, Trash2, Workflow as WorkflowIcon } from '../../components/ui/icons';
-import { Button, EmptyState, Menu, ROW_ON, SettingsSegmented, StatusDot, Switch, Tooltip, cn } from '../../components/ui';
-import { PAGE_ROW, PageStrip } from '../../components/layout/PageHeader';
+// Workflows: each one a board of steps joined by connections (protocol workflows.ts), filling the chat's place. The
+// board fills the page; over it float the workflow's name (a menu to switch, make, rename, pause or delete), the tools,
+// the run cluster with its history, and the zoom bar with the minimap. Picking a past run shows it on the board,
+// read-only, until Back to latest.
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { WorkflowNodeSchema, newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { ChevronDown, Copy, FlaskConical, Pause, Pencil, Play, Plus, Trash2, Waypoints } from '../../components/ui/icons';
+import { Button, EmptyState, Icon, Menu, StatusDot, cn, type MenuItems } from '../../components/ui';
+import { PageStrip } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { confirm } from '../../lib/actions';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { StepsEditor, TriggerCard } from './StepsEditor';
-import { RUN_TONE, RunsList } from './RunsList';
-import { WORKFLOWS_KEY, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, runWorkflow, saveWorkflow, useRuns } from './workflowsClient';
+import { useBoard } from './useBoard';
+import { BoardCanvas, type BoardHandle, type Tool } from './Board';
+import { Minimap, RunCluster, ToolBar, ZoomBar, useCompact } from './Hud';
+import type { Camera } from './geometry';
+import { WORKFLOWS_KEY, answerRun, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import './workflows.css';
 
-type Tab = 'steps' | 'runs';
-/** what the page shows, kept while the app runs */
-let kept: { id: string | null; tab: Tab } = { id: null, tab: 'steps' };
-/** edits wait this long for more before they are saved */
-const SAVE_MS = 450;
+/** the workflow on screen and the HUD's choices, kept while the app runs */
+let kept: { id: string | null; minimap: boolean; hud: boolean } = { id: null, minimap: false, hud: true };
+
+/** a run's outcome as a status dot's tone */
+export const RUN_TONE: Record<WorkflowRun['status'], 'online' | 'busy' | 'idle' | 'error' | 'warn'> = {
+  queued: 'idle', running: 'busy', waiting: 'warn', done: 'online', failed: 'error', stopped: 'idle', declined: 'idle',
+};
 
 export function WorkflowsView() {
   const t = useT();
@@ -28,138 +33,187 @@ export function WorkflowsView() {
   const [picked, setPicked] = useState<string | null>(kept.id);
   const current = list.find((w) => w.id === picked) ?? list[0];
   const pick = (id: string) => { kept = { ...kept, id }; setPicked(id); };
-  const bots = useStore((s) => s.bots);
 
   const make = async () => {
-    const w = await createWorkflow({ steps: bots[0] ? [{ id: `wfs_${Date.now().toString(36)}`, kind: 'ask', botId: bots[0].id, prompt: '', passPrevious: true, retries: 0, onFail: 'stop' }] : [] });
-    if (w) { kept = { id: w.id, tab: 'steps' }; setPicked(w.id); }
+    const trigger = WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } });
+    const w = await createWorkflow({ nodes: [trigger] });
+    if (w) pick(w.id);
   };
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className={cn('flex min-w-0 flex-1 flex-col', current && 'wf-root')}>
       <PageStrip title={t('workflows.title')} />
-      {list.length ? (
-        <div className="mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 gap-6 px-6 pb-6">
-          <aside aria-label={t('workflows.title')} className="flex w-[264px] shrink-0 flex-col gap-2 overflow-y-auto pt-1">
-            <Button variant="secondary" size="md" icon={Plus} onClick={() => void make()} className="w-full justify-center">{t('workflows.new')}</Button>
-            <ul className="flex flex-col gap-0.5">
-              {list.map((w) => <ListRow key={w.id} workflow={w} on={w.id === current?.id} onPick={() => pick(w.id)} />)}
-            </ul>
-          </aside>
-          {current ? <Pane key={current.id} workflow={current} /> : null}
-        </div>
+      {current ? (
+        <Page key={current.id} workflow={current} list={list} onPick={pick} onNew={() => void make()} />
       ) : data || failed ? (
-        <EmptyState icon={WorkflowIcon} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} />
+        <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} />
       ) : null}
     </div>
   );
 }
 
-/** what starts it, in words */
-export function triggerText(w: Pick<Workflow, 'trigger' | 'enabled'>, t: (k: string) => string): string {
-  if (w.trigger.kind === 'manual') return t('workflows.trigger.manual');
-  return w.enabled ? cronToHuman(w.trigger.cron) : t('workflows.off');
-}
+function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: Workflow[]; onPick: (id: string) => void; onNew: () => void }) {
+  const bots = useStore((s) => s.bots);
+  const board = useBoard(w);
+  const runs = useRuns((s) => s.byWorkflow[w.id]) ?? [];
+  const handle = useRef<BoardHandle>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [cam, setCam] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
+  const [tool, setTool] = useState<Tool>('select');
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [minimap, setMinimapState] = useState(kept.minimap);
+  const [hud, setHudState] = useState(kept.hud);
+  const setMinimap = (on: boolean) => { kept = { ...kept, minimap: on }; setMinimapState(on); };
+  const setHud = (on: boolean) => { kept = { ...kept, hud: on }; setHudState(on); };
+  const compact = useCompact(size.w);
 
-function ListRow({ workflow: w, on, onPick }: { workflow: Workflow; on: boolean; onPick: () => void }) {
-  const t = useT();
+  useEffect(() => { void loadRuns(w.id); }, [w.id]);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const past = viewing ? runs.find((r) => r.id === viewing) : undefined;
+  const run = past ?? runs[0];
+  const viewingPast = !!past && past.id !== runs[0]?.id;
+  const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
+  const paused = !w.enabled && hasSchedule;
+
+  const start = async (o: { from?: string; only?: boolean; dryRun?: boolean } = {}) => {
+    board.flush();
+    setViewing(null);
+    await runWorkflow(w.id, o);
+  };
+  const onCamera = useCallback((c: Camera) => setCam(c), []);
+
   return (
-    <li>
-      <button type="button" onClick={onPick} aria-current={on || undefined} className={cn(PAGE_ROW, 'gap-2.5', on && ROW_ON, on && 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]')}>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-copy font-medium text-fg">{w.name}</span>
-          <span className="block truncate text-note text-muted">{triggerText(w, t)}</span>
-        </span>
-        {w.lastRun ? <StatusDot tone={RUN_TONE[w.lastRun.status]} title={t(`workflows.status.${w.lastRun.status}`)} /> : null}
-      </button>
-    </li>
+    <div
+      ref={root}
+      className="relative min-h-0 flex-1 overflow-hidden"
+      aria-label={w.name}
+      onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
+        const mod = e.metaKey || e.ctrlKey;
+        if (mod && e.key === '/') { e.preventDefault(); setHud(!hud); return; }
+        if (mod || e.altKey) return;
+        if (e.key === 'v' || e.key === 'V') setTool('select');
+        if (e.key === 'h' || e.key === 'H') setTool('pan');
+      }}
+    >
+      <BoardCanvas
+        ref={handle}
+        board={board}
+        bots={bots}
+        tool={tool}
+        run={run}
+        viewingPast={viewingPast}
+        onCamera={onCamera}
+        onRunStep={(id, only) => void start({ from: id, only })}
+        onRunAll={() => { if (board.doc.nodes.length && !viewingPast) void start(); }}
+        onStop={() => { if (run) void stopRun(run.id); }}
+        onRetry={() => { if (run) void retryRun(run.id); }}
+        onAnswer={(nodeId, approve, note) => { if (run) void answerRun(run.id, approve, note, nodeId); }}
+      />
+      {hud ? (
+        <>
+          <TitleMenu workflow={w} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
+          <RunCluster
+            runs={runs}
+            current={run}
+            viewing={viewingPast}
+            paused={paused}
+            canRun={board.doc.nodes.length > 0}
+            onRun={() => void start()}
+            onStop={(id) => void stopRun(id)}
+            onView={setViewing}
+            onResume={() => void saveWorkflow(w.id, { enabled: true })}
+          />
+          <ToolBar tool={tool} onTool={setTool} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
+          <ZoomBar
+            cam={cam}
+            onZoomBy={(f) => handle.current?.zoomBy(f)}
+            onZoomTo={(z) => handle.current?.zoomTo(z)}
+            onFit={() => handle.current?.fit()}
+            minimap={minimap}
+            onMinimap={() => setMinimap(!minimap)}
+          />
+          {minimap && !compact ? <Minimap nodes={board.doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
+        </>
+      ) : null}
+    </div>
   );
 }
 
-interface Draft { name: string; enabled: boolean; trigger: WorkflowTrigger; steps: WorkflowStep[] }
-const draftOf = (w: Workflow): Draft => ({ name: w.name, enabled: w.enabled, trigger: w.trigger, steps: w.steps });
-
-function Pane({ workflow: w }: { workflow: Workflow }) {
+/** the workflow's name over the board: a menu of every workflow and this one's actions; Rename edits it in place */
+function TitleMenu({ workflow: w, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
+  workflow: Workflow; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
+}) {
   const t = useT();
-  const bots = useStore((s) => s.bots);
-  const [tab, setTabState] = useState<Tab>(kept.tab);
-  const setTab = (x: Tab) => { kept = { ...kept, tab: x }; setTabState(x); };
-  const [draft, setDraft] = useState<Draft>(() => draftOf(w));
-  const [openRun, setOpenRun] = useState<string | null>(null);
-  const runs = useRuns((s) => s.byWorkflow[w.id]);
-  const pending = useRef<Partial<Draft>>({});
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => { void loadRuns(w.id); }, [w.id]);
-  // the computer's copy wins while nothing typed here waits to be saved
-  useEffect(() => { if (!timer.current) setDraft(draftOf(w)); }, [w]);
-  const flush = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const patch = pending.current;
-    pending.current = {};
-    if (Object.keys(patch).length) void saveWorkflow(w.id, patch);
-  };
-  useEffect(() => () => flush(), []);
-  const edit = (p: Partial<Draft>, now = false) => {
-    setDraft((d) => ({ ...d, ...p }));
-    pending.current = { ...pending.current, ...p };
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, now ? 0 : SAVE_MS);
-  };
-
-  const run = async (dry: boolean) => {
-    flush();
-    const r = await runWorkflow(w.id, dry);
-    if (r) { setTab('runs'); setOpenRun(r.id); }
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(w.name);
+  useEffect(() => { if (!editing) setName(w.name); }, [w.name, editing]);
+  const commit = () => {
+    setEditing(false);
+    const v = name.trim();
+    if (v && v !== w.name) void saveWorkflow(w.id, { name: v });
+    else setName(w.name);
   };
   const duplicate = async () => {
-    const copy = await createWorkflow({ name: t('workflows.copyOf', { name: draft.name }), enabled: false, trigger: draft.trigger, steps: draft.steps });
-    if (copy) kept = { ...kept, id: copy.id };
+    const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges });
+    if (copy) onPick(copy.id);
   };
-  const remove = () => confirm({ title: t('workflows.deleteTitle', { name: draft.name }), body: '', confirmLabel: t('common.delete'), danger: true, onConfirm: () => deleteWorkflow(w.id) });
-
+  const remove = () => confirm({ title: t('workflows.deleteTitle', { name: w.name }), body: '', confirmLabel: t('common.delete'), danger: true, onConfirm: () => deleteWorkflow(w.id) });
+  const items: MenuItems = [
+    ...list.map((x) => ({
+      label: x.name,
+      current: x.id === w.id,
+      checked: x.id === w.id,
+      leading: <StatusDot tone={x.lastRun ? RUN_TONE[x.lastRun.status] : 'idle'} />,
+      onSelect: () => onPick(x.id),
+    })),
+    'separator',
+    { label: t('workflows.new'), icon: Plus, onSelect: onNew },
+    { label: t('workflows.rename'), icon: Pencil, onSelect: () => setEditing(true) },
+    { label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() },
+    { label: t('workflows.dryRun'), icon: FlaskConical, disabled: !canRun, onSelect: onDryRun },
+    ...(hasSchedule ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => void saveWorkflow(w.id, { enabled: !w.enabled }) }] : []),
+    'separator',
+    { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove },
+  ];
   return (
-    <section aria-label={draft.name} className="flex min-w-0 flex-1 flex-col overflow-y-auto pt-1">
-      <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 pb-10">
-        <div className="flex items-center gap-2">
-          <input
-            aria-label={t('workflows.name')}
-            value={draft.name}
-            maxLength={80}
-            onChange={(e) => edit({ name: e.target.value })}
-            onBlur={() => { if (!draft.name.trim()) edit({ name: w.name }, true); }}
-            className="squircle min-w-0 flex-1 rounded-control bg-transparent px-2 py-1 text-lead font-semibold text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]"
-          />
-          {draft.trigger.kind === 'schedule' ? (
-            <Tooltip label={t('workflows.on')}>
-              <span className="flex items-center"><Switch checked={draft.enabled} onChange={(enabled) => edit({ enabled }, true)} label={t('workflows.on')} /></span>
-            </Tooltip>
-          ) : null}
-          <Button variant="secondary" size="md" icon={FlaskConical} disabled={!draft.steps.length} onClick={() => void run(true)}>{t('workflows.dryRun')}</Button>
-          <Button variant="primary" size="md" icon={Play} disabled={!draft.steps.length} onClick={() => void run(false)}>{t('workflows.runNow')}</Button>
-          <Menu
-            align="end"
-            items={[
-              { label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() },
-              'separator',
-              { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove },
-            ]}
-            trigger={(p) => <Button {...p} variant="ghost" size="icon" icon={MoreHorizontal} aria-label={t('workflows.more')} className="rounded-full" />}
-          />
-        </div>
-        <div className="flex">
-          <SettingsSegmented<Tab> label={t('workflows.title')} value={tab} onChange={setTab} options={[{ value: 'steps', label: t('workflows.steps') }, { value: 'runs', label: t('workflows.runs') }]} />
-        </div>
-        {tab === 'steps' ? (
-          <div className="flex flex-col">
-            <TriggerCard trigger={draft.trigger} enabled={draft.enabled} onChange={(trigger) => edit({ trigger })} />
-            <StepsEditor steps={draft.steps} bots={bots} onChange={(steps) => edit({ steps })} />
-          </div>
-        ) : (
-          <RunsList runs={runs} bots={bots} open={openRun} onOpen={setOpenRun} />
-        )}
-      </div>
-    </section>
+    <div data-hud className="wf-glass wf-bar absolute left-2 top-2 z-10 max-w-[min(360px,calc(100%-16px))]">
+      {editing ? (
+        <input
+          autoFocus
+          aria-label={t('workflows.name')}
+          value={name}
+          maxLength={160}
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setName(w.name); setEditing(false); } e.stopPropagation(); }}
+          className="wf-input h-8 min-w-[160px] text-[13px] font-medium"
+        />
+      ) : (
+        <Menu
+          align="start"
+          scrollAfter={10}
+          items={items}
+          trigger={(p) => (
+            <button {...p} type="button" aria-label={t('workflows.switch')} className="wf-tool min-w-0 gap-1.5 px-3" onDoubleClick={() => setEditing(true)}>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[13px] font-medium text-[var(--wf-fg)]">{w.name}</span>
+                {!w.enabled && hasSchedule ? <span className={cn('rounded-full bg-[var(--wf-hover)] px-1.5 text-[11px] text-[var(--wf-muted)]')}>{t('workflows.paused')}</span> : null}
+                <Icon icon={ChevronDown} size={14} className="shrink-0 text-[var(--wf-muted)]" />
+              </span>
+            </button>
+          )}
+        />
+      )}
+    </div>
   );
 }

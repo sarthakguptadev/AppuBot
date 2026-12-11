@@ -1,19 +1,21 @@
 /**
- * Workflows: a named list of steps that runs on its own. A run starts by hand (Run now), on a schedule (a cron, as
- * routines use), or again from where it failed (retry). Its steps run in order: an `ask` step is a turn of one bot in
- * a thread of its own (never the bot's current chat), an `approval` waits for the person, a `notify` step tells them
- * something, a `wait` step waits. A step may be tried again on its own (`retries`, with longer waits each time) and
- * may let the run carry on when it fails (`onFail`). A run that starts while another of the same workflow is going
- * waits its turn, never dropped (up to `WORKFLOW_QUEUE_MAX`). A dry run walks the steps without asking any bot or
- * telling anyone: it shows what each step would get. Methods and events only: `wire.ts` wires them in.
+ * Workflows: a board of steps joined by connections, that runs on its own. Each step is a node at a place on the board
+ * with an output on its right and an input on its left; a connection carries one step's result into the next. A run
+ * starts from a trigger (by hand, or on its schedule), from Run on the board, or from one step; its steps run once
+ * every step feeding them is done. An `agent` step is a turn of one bot in a thread of its own (never the bot's current
+ * chat), an `approval` waits for the person, an `output` sends the result on, a `wait` waits, a `prompt` is text
+ * that feeds the next step. A step may be tried again on its own (`retries`, with longer waits each time) and may let
+ * the run carry on when it fails (`onFail`). A run that starts while another of the same workflow is going waits its
+ * turn, never dropped (up to `WORKFLOW_QUEUE_MAX`). Methods and events only: `wire.ts` wires them in.
  */
 import { z } from 'zod';
 import { Id, Timestamp } from './entities';
 
 export const WORKFLOWS_MAX = 200;
-export const WORKFLOW_STEPS_MAX = 30;
-export const WORKFLOW_NAME_MAX = 80;
-/** a prompt, at most */
+export const WORKFLOW_NODES_MAX = 200;
+export const WORKFLOW_EDGES_MAX = 400;
+export const WORKFLOW_NAME_MAX = 160;
+/** a step's text, at most */
 export const WORKFLOW_TEXT_MAX = 20_000;
 /** a question or a notice, at most */
 export const WORKFLOW_NOTE_MAX = 2_000;
@@ -23,10 +25,10 @@ export const WORKFLOW_QUEUE_MAX = 20;
 /** runs kept per workflow, newest first */
 export const WORKFLOW_RUNS_KEPT = 50;
 /** a step's output kept on its run, at most */
-export const WORKFLOW_OUTPUT_MAX = 20_000;
+export const WORKFLOW_OUTPUT_MAX = 32_000;
 /** how long before each try again of a step, in turn (the last repeats) */
 export const WORKFLOW_RETRY_WAIT_MS = [30_000, 120_000, 600_000, 1_800_000, 3_600_000] as const;
-/** an ask step gives up after this unless it says otherwise */
+/** an agent step gives up after this unless it says otherwise */
 export const WORKFLOW_TIMEOUT_DEFAULT_MIN = 30;
 export const WORKFLOW_TIMEOUT_MAX_MIN = 24 * 60;
 /** a wait step, at most: a week */
@@ -34,50 +36,96 @@ export const WORKFLOW_WAIT_MAX_MIN = 7 * 24 * 60;
 /** an approval that expires does so within a week */
 export const WORKFLOW_EXPIRE_MAX_H = 7 * 24;
 
-export const WorkflowTriggerSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('manual') }),
+/** the board: positions snap to this grid */
+export const WORKFLOW_GRID = 8;
+/** a new step's size, and the bounds a step of each kind may be resized within (w × h; null: the height follows) */
+export const WORKFLOW_NODE_SIZE = { w: 300, h: 240 } as const;
+export const WORKFLOW_NODE_BOUNDS: Record<WorkflowNodeKind, { w: [number, number]; h: [number, number] | null; default: { w: number; h: number } }> = {
+  trigger: { w: [240, 480], h: null, default: { w: 300, h: 160 } },
+  prompt: { w: [240, 640], h: [151, 640], default: { w: 300, h: 151 } },
+  agent: { w: [304, 720], h: [160, 960], default: { w: 320, h: 240 } },
+  approval: { w: [240, 480], h: null, default: { w: 300, h: 180 } },
+  output: { w: [240, 480], h: null, default: { w: 300, h: 200 } },
+  wait: { w: [240, 480], h: null, default: { w: 300, h: 120 } },
+};
+
+export const WorkflowTriggerSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('manual') }),
   /** `cron`: 5 or 6 fields, in the computer's own time zone */
-  z.object({ kind: z.literal('schedule'), cron: z.string().min(1).max(120) }),
+  z.object({ type: z.literal('schedule'), cron: z.string().min(1).max(120) }),
 ]);
 export type WorkflowTrigger = z.infer<typeof WorkflowTriggerSchema>;
 
-const StepBase = {
+const NodeBase = {
   id: Id,
-  /** what the person calls it (absent: named after what it does) */
+  /** its top-left corner on the board */
+  x: z.number().finite(),
+  y: z.number().finite(),
+  /** its size when resized (absent: its kind's default) */
+  w: z.number().positive().optional(),
+  h: z.number().positive().optional(),
+  /** what the person calls it (absent: named after its kind) */
   name: z.string().max(WORKFLOW_NAME_MAX).optional(),
+  /** locked: it can't be moved, resized, edited or run */
+  locked: z.boolean().optional(),
+};
+const StepBase = {
+  ...NodeBase,
   /** tries again on its own this many times when it fails */
   retries: z.number().int().min(0).max(WORKFLOW_RETRIES_MAX).default(0),
-  /** an ask step's turn is stopped and counted as failed after this many minutes */
+  /** an agent step's turn is stopped and counted as failed after this many minutes */
   timeoutMin: z.number().int().min(1).max(WORKFLOW_TIMEOUT_MAX_MIN).optional(),
-  /** once it has failed for good: the run stops (failed), or carries on with the next step */
+  /** once it has failed for good: the run stops (failed), or carries on past it */
   onFail: z.enum(['stop', 'continue']).default('stop'),
 };
 
-export const WorkflowAskStepSchema = z.object({
+export const WorkflowTriggerNodeSchema = z.object({ ...StepBase, kind: z.literal('trigger'), trigger: WorkflowTriggerSchema.default({ type: 'schedule', cron: '0 9 * * *' }) });
+export const WorkflowPromptNodeSchema = z.object({ ...StepBase, kind: z.literal('prompt'), text: z.string().max(WORKFLOW_TEXT_MAX).default('') });
+export const WorkflowAgentNodeSchema = z.object({
   ...StepBase,
-  kind: z.literal('ask'),
-  botId: Id,
-  /** what the bot is asked; `{{input}}`, `{{previous}}`, `{{step 2}}`, `{{date}}` and `{{time}}` are filled in */
-  prompt: z.string().max(WORKFLOW_TEXT_MAX),
-  /** the step before's result goes with the prompt (unless the prompt places it with `{{previous}}`) */
-  passPrevious: z.boolean().default(true),
+  kind: z.literal('agent'),
+  /** the bot that does it (absent: none chosen yet, so it can't run) */
+  botId: Id.optional(),
+  /** what the bot is asked; `{{input}}`, `{{previous}}`, `{{date}}` and `{{time}}` are filled in */
+  task: z.string().max(WORKFLOW_TEXT_MAX).default(''),
 });
-export const WorkflowApprovalStepSchema = z.object({
+export const WorkflowApprovalNodeSchema = z.object({
   ...StepBase,
   kind: z.literal('approval'),
-  question: z.string().max(WORKFLOW_NOTE_MAX),
+  question: z.string().max(WORKFLOW_NOTE_MAX).default(''),
   /** declined: the run stops (declined), or carries on */
   onDecline: z.enum(['stop', 'continue']).default('stop'),
   /** unanswered this long, it counts as declined */
   expireHours: z.number().int().min(1).max(WORKFLOW_EXPIRE_MAX_H).optional(),
 });
-export const WorkflowNotifyStepSchema = z.object({ ...StepBase, kind: z.literal('notify'), text: z.string().max(WORKFLOW_NOTE_MAX) });
-export const WorkflowWaitStepSchema = z.object({ ...StepBase, kind: z.literal('wait'), minutes: z.number().int().min(1).max(WORKFLOW_WAIT_MAX_MIN) });
+export const WorkflowOutputNodeSchema = z.object({
+  ...StepBase,
+  kind: z.literal('output'),
+  /** where the result goes: a notification on the person's computer and phone */
+  target: z.literal('notify').default('notify'),
+  title: z.string().max(WORKFLOW_NAME_MAX).default(''),
+  /** empty: the step's input is sent */
+  message: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+});
+export const WorkflowWaitNodeSchema = z.object({ ...StepBase, kind: z.literal('wait'), minutes: z.number().int().min(1).max(WORKFLOW_WAIT_MAX_MIN).default(5) });
 
-export const WorkflowStepSchema = z.discriminatedUnion('kind', [WorkflowAskStepSchema, WorkflowApprovalStepSchema, WorkflowNotifyStepSchema, WorkflowWaitStepSchema]);
-export type WorkflowStep = z.infer<typeof WorkflowStepSchema>;
-export type WorkflowStepKind = WorkflowStep['kind'];
-export const WORKFLOW_STEP_KINDS = ['ask', 'approval', 'notify', 'wait'] as const satisfies readonly WorkflowStepKind[];
+export const WorkflowNodeSchema = z.discriminatedUnion('kind', [WorkflowTriggerNodeSchema, WorkflowPromptNodeSchema, WorkflowAgentNodeSchema, WorkflowApprovalNodeSchema, WorkflowOutputNodeSchema, WorkflowWaitNodeSchema]);
+export type WorkflowNode = z.infer<typeof WorkflowNodeSchema>;
+export type WorkflowNodeKind = WorkflowNode['kind'];
+export const WORKFLOW_NODE_KINDS = ['trigger', 'prompt', 'agent', 'approval', 'output', 'wait'] as const satisfies readonly WorkflowNodeKind[];
+/** what each kind takes in and gives out (no input: it starts a run, or is ready on its own) */
+export const WORKFLOW_PORTS: Record<WorkflowNodeKind, { input: boolean; output: boolean }> = {
+  trigger: { input: false, output: true },
+  prompt: { input: false, output: true },
+  agent: { input: true, output: true },
+  approval: { input: true, output: true },
+  output: { input: true, output: false },
+  wait: { input: true, output: true },
+};
+
+/** one step's result into another's input */
+export const WorkflowEdgeSchema = z.object({ id: Id, from: Id, to: Id });
+export type WorkflowEdge = z.infer<typeof WorkflowEdgeSchema>;
 
 export const WorkflowRunStatus = z.enum(['queued', 'running', 'waiting', 'done', 'failed', 'stopped', 'declined']);
 export type WorkflowRunStatus = z.infer<typeof WorkflowRunStatus>;
@@ -87,20 +135,44 @@ export type WorkflowStepStatus = z.infer<typeof WorkflowStepStatus>;
 export const WorkflowTokensSchema = z.object({ input: z.number().int().nonnegative(), output: z.number().int().nonnegative() });
 export type WorkflowTokens = z.infer<typeof WorkflowTokensSchema>;
 
-export const WorkflowSchema = z.object({
+/**
+ * A workflow saved before steps had places on a board (an ordered list, with the trigger beside it) becomes a board:
+ * its trigger first, then each step to its right, each joined to the one before.
+ */
+function fromList(raw: Record<string, unknown>, withTrigger: boolean): Record<string, unknown> {
+  const steps = Array.isArray(raw.steps) ? (raw.steps as Record<string, unknown>[]) : [];
+  const nodes: Record<string, unknown>[] = [];
+  const old = withTrigger ? (raw.trigger as { kind?: string; cron?: string } | undefined) : undefined;
+  if (withTrigger) nodes.push({ id: `${String(raw.id ?? 'wf')}-trigger`, kind: 'trigger', x: 0, y: 0, trigger: old?.kind === 'schedule' && old.cron ? { type: 'schedule', cron: old.cron } : { type: 'manual' } });
+  for (const s of steps) {
+    const at = { x: nodes.length * (WORKFLOW_NODE_SIZE.w + 64), y: 0 };
+    const { kind, prompt, passPrevious: _p, text, ...rest } = s as Record<string, unknown> & { kind?: string };
+    if (kind === 'ask') nodes.push({ ...rest, ...at, kind: 'agent', task: prompt ?? '' });
+    else if (kind === 'notify') nodes.push({ ...rest, ...at, kind: 'output', target: 'notify', message: text ?? '' });
+    else nodes.push({ ...rest, ...at, kind, ...(text !== undefined ? { text } : {}) });
+  }
+  const edges = nodes.slice(1).map((n, i) => ({ id: `${String(nodes[i]!.id)}-${String(n.id)}`, from: nodes[i]!.id, to: n.id }));
+  const { steps: _s, ...keep } = raw;
+  if (withTrigger) delete keep.trigger;
+  return { ...keep, nodes, edges };
+}
+const boardOf = (withTrigger: boolean) => (raw: unknown) =>
+  (raw && typeof raw === 'object' && Array.isArray((raw as Record<string, unknown>).steps) && !Array.isArray((raw as Record<string, unknown>).nodes) ? fromList(raw as Record<string, unknown>, withTrigger) : raw);
+
+export const WorkflowSchema = z.preprocess(boardOf(true), z.object({
   id: Id,
   name: z.string().min(1).max(WORKFLOW_NAME_MAX),
-  /** off: its schedule doesn't run it (Run now still does) */
+  /** paused: its triggers don't start it (Run still does) */
   enabled: z.boolean().default(true),
-  trigger: WorkflowTriggerSchema.default({ kind: 'manual' }),
-  steps: z.array(WorkflowStepSchema).max(WORKFLOW_STEPS_MAX).default([]),
-  /** when its schedule runs it next (on and scheduled only) */
+  nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX).default([]),
+  edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX).default([]),
+  /** when a schedule trigger runs it next (on and scheduled only) */
   nextRunAt: Timestamp.optional(),
-  /** its newest run, for the list */
+  /** its newest run, for the switcher */
   lastRun: z.object({ id: Id, number: z.number().int(), status: WorkflowRunStatus, at: Timestamp, dryRun: z.boolean().optional() }).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
-});
+}));
 export type Workflow = z.infer<typeof WorkflowSchema>;
 
 export const WorkflowAttemptSchema = z.object({ startedAt: Timestamp, endedAt: Timestamp.optional(), error: z.string().optional() });
@@ -110,13 +182,14 @@ export const WorkflowStepRunSchema = z.object({
   stepId: Id,
   status: WorkflowStepStatus,
   attempts: z.array(WorkflowAttemptSchema).default([]),
-  /** what the step was given: an ask step's prompt as sent, an approval's question, a notice's text */
+  /** what the step was given: an agent step's task as sent, an approval's question, a notice's text */
   sent: z.string().optional(),
-  /** what it gave: a bot's reply, an approval's note */
+  /** what it gave: a bot's reply, a prompt's text, the input an approval or a wait passes on */
   output: z.string().optional(),
-  /** an approval's answer */
+  /** an approval's answer, and the person's note with it */
   answer: z.enum(['approved', 'declined', 'expired']).optional(),
-  /** an ask step's thread (archived once the run is over) */
+  note: z.string().optional(),
+  /** an agent step's thread (archived once the run is over) */
   threadId: Id.optional(),
   tokens: WorkflowTokensSchema.optional(),
   /** a wait step's end, a try again's time, or an approval's expiry */
@@ -125,82 +198,100 @@ export const WorkflowStepRunSchema = z.object({
   endedAt: Timestamp.optional(),
   /** when a retry of the run last put it back to pending: its own tries again count from here */
   resetAt: Timestamp.optional(),
+  /** taken as it was from an earlier run (a run from one step reuses the results before it) */
+  reused: z.boolean().optional(),
 });
 export type WorkflowStepRun = z.infer<typeof WorkflowStepRunSchema>;
 
-export const WorkflowRunSchema = z.object({
+export const WorkflowRunSchema = z.preprocess(boardOf(false), z.object({
   id: Id,
   workflowId: Id,
   /** 1, 2, 3… per workflow */
   number: z.number().int().positive(),
   trigger: z.enum(['manual', 'schedule']),
+  /** what it started from: the whole board, a trigger, one step (`only`) or one step and everything after it */
+  from: z.object({ nodeId: Id, only: z.boolean().optional() }).optional(),
   /** what it was started with (`{{input}}`) */
   input: z.string().max(WORKFLOW_TEXT_MAX).optional(),
   dryRun: z.boolean().default(false),
   status: WorkflowRunStatus,
   /** the workflow as it was when the run started: later edits don't change a run */
   name: z.string(),
-  steps: z.array(WorkflowStepSchema),
+  nodes: z.array(WorkflowNodeSchema),
+  edges: z.array(WorkflowEdgeSchema).default([]),
+  /** one per node, in the same order; a node the run doesn't reach is skipped */
   stepRuns: z.array(WorkflowStepRunSchema),
   tokens: WorkflowTokensSchema.optional(),
   error: z.string().optional(),
   createdAt: Timestamp,
   startedAt: Timestamp.optional(),
   endedAt: Timestamp.optional(),
-});
+}));
 export type WorkflowRun = z.infer<typeof WorkflowRunSchema>;
 
 /** a run that is still going (or waiting its turn) */
 export const isLiveRun = (r: Pick<WorkflowRun, 'status'>): boolean => r.status === 'queued' || r.status === 'running' || r.status === 'waiting';
 
-const WorkflowFields = WorkflowSchema.pick({ name: true, enabled: true, trigger: true, steps: true });
+const WorkflowFields = z.object({
+  name: z.string().min(1).max(WORKFLOW_NAME_MAX),
+  enabled: z.boolean(),
+  nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX),
+  edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX),
+});
 
 export const WorkflowMethods = {
   'workflows.list': { params: z.object({}).default({}), result: z.array(WorkflowSchema) },
   'workflows.create': { params: WorkflowFields.partial(), result: WorkflowSchema },
   'workflows.update': { params: z.object({ id: Id, patch: WorkflowFields.partial() }), result: WorkflowSchema },
   'workflows.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
-  /** run it now; `dryRun` walks it without asking a bot or telling anyone */
-  'workflows.run': { params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional() }), result: WorkflowRunSchema },
+  /**
+   * Run it now: the whole board, or from `from` (a trigger and what follows it; a step and what follows it, reusing
+   * the newest results before it; with `only`, that step alone). `dryRun` walks it without asking a bot or telling anyone.
+   */
+  'workflows.run': {
+    params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional(), from: Id.optional(), only: z.boolean().optional() }),
+    result: WorkflowRunSchema,
+  },
   /** a workflow's runs, newest first */
   'workflows.runs': { params: z.object({ id: Id, limit: z.number().int().min(1).max(WORKFLOW_RUNS_KEPT).optional() }), result: z.array(WorkflowRunSchema) },
   /** stop a run going or waiting its turn */
   'workflows.stop': { params: z.object({ runId: Id }), result: WorkflowRunSchema },
-  /** a failed, stopped or declined run goes on from the step it ended at, keeping what the steps before gave */
+  /** a failed, stopped or declined run goes on from the steps it ended at, keeping what the steps before gave */
   'workflows.retry': { params: z.object({ runId: Id }), result: WorkflowRunSchema },
-  /** the person's answer to the approval a run waits on; `note` goes to the next step */
-  'workflows.answer': { params: z.object({ runId: Id, approve: z.boolean(), note: z.string().max(WORKFLOW_NOTE_MAX).optional() }), result: WorkflowRunSchema },
+  /** the person's answer to the approval a run waits on; `note` goes with it */
+  'workflows.answer': { params: z.object({ runId: Id, approve: z.boolean(), note: z.string().max(WORKFLOW_NOTE_MAX).optional(), nodeId: Id.optional() }), result: WorkflowRunSchema },
 } as const;
 
 /**
- * A step as a bot writes it (the same JSON the page's editor saves): a step without an id gets one, and an ask step
- * without a bot asks the bot that wrote it.
+ * A step as a bot writes it (the same JSON the board saves): one without an id gets one, one without a place is put
+ * after the others, and an agent step without a bot asks the bot that wrote it.
  */
-export const AgentWorkflowStepSchema = z.discriminatedUnion('kind', [
-  WorkflowAskStepSchema.extend({ id: Id.optional(), botId: Id.optional() }),
-  WorkflowApprovalStepSchema.extend({ id: Id.optional() }),
-  WorkflowNotifyStepSchema.extend({ id: Id.optional() }),
-  WorkflowWaitStepSchema.extend({ id: Id.optional() }),
+const agentNode = <T extends z.ZodRawShape>(s: z.ZodObject<T>) => s.extend({ id: Id.optional(), x: z.number().finite().optional(), y: z.number().finite().optional() });
+export const AgentWorkflowNodeSchema = z.discriminatedUnion('kind', [
+  agentNode(WorkflowTriggerNodeSchema), agentNode(WorkflowPromptNodeSchema), agentNode(WorkflowAgentNodeSchema),
+  agentNode(WorkflowApprovalNodeSchema), agentNode(WorkflowOutputNodeSchema), agentNode(WorkflowWaitNodeSchema),
 ]);
-export type AgentWorkflowStep = z.infer<typeof AgentWorkflowStepSchema>;
+export type AgentWorkflowNode = z.infer<typeof AgentWorkflowNodeSchema>;
+/** a connection as a bot writes it: by the steps' ids */
+export const AgentWorkflowEdgeSchema = z.object({ from: Id, to: Id });
 
 const AgentWorkflowFields = z.object({
   name: z.string().min(1).max(WORKFLOW_NAME_MAX),
-  /** a cron runs it on a schedule; null: by hand only */
-  schedule: z.string().min(1).max(120).nullable(),
   enabled: z.boolean(),
-  steps: z.array(AgentWorkflowStepSchema).min(1).max(WORKFLOW_STEPS_MAX),
+  nodes: z.array(AgentWorkflowNodeSchema).min(1).max(WORKFLOW_NODES_MAX),
+  /** absent: each step joined to the one before, in the order given */
+  edges: z.array(AgentWorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX),
 });
 const AgentText = z.object({ text: z.string() });
 
 /**
- * A bot's workflow tools: each answers in words for the bot. Making one, changing its steps or when it runs, turning
- * it on and a real run wait for the person's Allow in the bot's chat; a new name, turning it off and a dry run don't.
+ * A bot's workflow tools: each answers in words for the bot. Making one, changing its steps, connections or schedule,
+ * turning it on and a real run wait for the person's Allow in the bot's chat; a new name, pausing it and a dry run don't.
  */
 export const AgentWorkflowMethods = {
   'agent.workflows.list': { params: z.object({}).default({}), result: AgentText },
   'agent.workflows.get': { params: z.object({ id: Id }), result: AgentText },
-  'agent.workflows.create': { params: AgentWorkflowFields.partial({ schedule: true, enabled: true }), result: AgentText.extend({ id: Id }) },
+  'agent.workflows.create': { params: AgentWorkflowFields.partial({ enabled: true, edges: true }), result: AgentText.extend({ id: Id }) },
   'agent.workflows.update': { params: z.object({ id: Id, patch: AgentWorkflowFields.partial() }), result: AgentText.extend({ id: Id }) },
   'agent.workflows.run': { params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional() }), result: AgentText.extend({ runId: Id }) },
   'agent.workflows.runs': { params: z.object({ id: Id, limit: z.number().int().min(1).max(10).optional() }), result: AgentText },

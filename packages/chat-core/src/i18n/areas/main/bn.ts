@@ -869,6 +869,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. আপনার সম্মতি: {text}',
   'main.agentBridge.wfNotify': '{n}. আপনাকে জানান: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} মিনিট অপেক্ষা',
+  'main.agentBridge.wfTrigger': '{n}. শুরু: {when}',
+  'main.agentBridge.wfPrompt': '{n}. প্রম্পট: {text}',
+  'main.agentBridge.wfPaused': 'থামানো: ট্রিগার এটি শুরু করবে না',
   'main.agentBridge.label.steps': 'ধাপ',
   'main.agentBridge.label.input': 'ইনপুট',
   // what a bot did on the screen, as the live feed shows it
@@ -1013,6 +1016,12 @@ export default {
   'main.workflows.notGoing': 'এই রান ইতিমধ্যে শেষ',
   'main.workflows.stopped': 'থামানো হয়েছে',
   'main.workflows.cantRetry': 'এই রান আবার চালানো যাবে না',
-  'main.workflows.failedAt': 'ধাপ {n}-এ ব্যর্থ',
   'main.workflows.restarted': 'এই ধাপে AppuBot আবার চালু হয়েছে',
+  'main.workflows.kind.trigger': 'ট্রিগার',
+  'main.workflows.kind.prompt': 'প্রম্পট',
+  'main.workflows.kind.agent': 'এজেন্ট',
+  'main.workflows.kind.approval': 'অনুমোদন',
+  'main.workflows.kind.output': 'আউটপুট',
+  'main.workflows.kind.wait': 'অপেক্ষা',
+  'main.workflows.failedAtStep': '{step}-এ ব্যর্থ',
 } satisfies Translation<typeof en>;

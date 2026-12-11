@@ -862,6 +862,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. การอนุมัติของคุณ: {text}',
   'main.agentBridge.wfNotify': '{n}. แจ้งคุณ: {text}',
   'main.agentBridge.wfWait': '{n}. รอ {minutes} นาที',
+  'main.agentBridge.wfTrigger': '{n}. เริ่มเมื่อ: {when}',
+  'main.agentBridge.wfPrompt': '{n}. พรอมต์: {text}',
+  'main.agentBridge.wfPaused': 'หยุดชั่วคราว: ทริกเกอร์จะไม่เริ่มมัน',
   'main.agentBridge.label.steps': 'ขั้นตอน',
   'main.agentBridge.label.input': 'อินพุต',
   // what a bot did on the screen, as the live feed shows it
@@ -1006,6 +1009,12 @@ export default {
   'main.workflows.notGoing': 'การรันนี้จบไปแล้ว',
   'main.workflows.stopped': 'หยุดแล้ว',
   'main.workflows.cantRetry': 'ลองรันนี้ใหม่ไม่ได้',
-  'main.workflows.failedAt': 'ล้มเหลวที่ขั้นตอน {n}',
   'main.workflows.restarted': 'AppuBot รีสตาร์ตระหว่างขั้นตอนนี้',
+  'main.workflows.kind.trigger': 'ทริกเกอร์',
+  'main.workflows.kind.prompt': 'พรอมต์',
+  'main.workflows.kind.agent': 'เอเจนต์',
+  'main.workflows.kind.approval': 'การอนุมัติ',
+  'main.workflows.kind.output': 'เอาต์พุต',
+  'main.workflows.kind.wait': 'รอ',
+  'main.workflows.failedAtStep': 'ล้มเหลวที่ {step}',
 } satisfies Translation<typeof en>;

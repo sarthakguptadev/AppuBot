@@ -862,6 +862,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. Persetujuanmu: {text}',
   'main.agentBridge.wfNotify': '{n}. Beri tahu kamu: {text}',
   'main.agentBridge.wfWait': '{n}. Tunggu {minutes} mnt',
+  'main.agentBridge.wfTrigger': '{n}. Mulai: {when}',
+  'main.agentBridge.wfPrompt': '{n}. Prompt: {text}',
+  'main.agentBridge.wfPaused': 'Dijeda: pemicunya tidak memulainya',
   'main.agentBridge.label.steps': 'Langkah',
   'main.agentBridge.label.input': 'Masukan',
   // what a bot did on the screen, as the live feed shows it
@@ -1006,6 +1009,12 @@ export default {
   'main.workflows.notGoing': 'Jalannya ini sudah selesai',
   'main.workflows.stopped': 'Dihentikan',
   'main.workflows.cantRetry': 'Jalannya ini tidak bisa diulang',
-  'main.workflows.failedAt': 'Gagal di langkah {n}',
   'main.workflows.restarted': 'AppuBot dimulai ulang selama langkah ini',
+  'main.workflows.kind.trigger': 'Pemicu',
+  'main.workflows.kind.prompt': 'Prompt',
+  'main.workflows.kind.agent': 'Agen',
+  'main.workflows.kind.approval': 'Persetujuan',
+  'main.workflows.kind.output': 'Keluaran',
+  'main.workflows.kind.wait': 'Tunggu',
+  'main.workflows.failedAtStep': 'Gagal di {step}',
 } satisfies Translation<typeof en>;

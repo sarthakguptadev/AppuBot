@@ -25,19 +25,19 @@ describe('the Workflows tools in the bridge', () => {
     for (const n of ['create_workflow', 'update_workflow', 'run_workflow']) expect(by(n).description).toMatch(/Allow/);
     expect(by('run_workflow').description).toMatch(/dry_run/);
     // every kind of step is described, with the placeholders
-    for (const kind of ['ask', 'approval', 'notify', 'wait']) expect(by('create_workflow').description).toContain(`kind: "${kind}"`);
+    for (const kind of ['trigger', 'prompt', 'agent', 'approval', 'output', 'wait']) expect(by('create_workflow').description).toContain(`kind: "${kind}"`);
     expect(by('create_workflow').description).toContain('{{previous}}');
   });
 
   it('passes calls to the computer in its own words and hands back its answer', async () => {
     const { client, calls } = await connect((method) => ({ id: 'wfl_1', runId: 'wfr_1', text: `answered ${method}` }));
-    const steps = [{ kind: 'ask', prompt: 'Gather the news.' }, { kind: 'wait', minutes: 5 }];
-    const made = await client.callTool({ name: 'create_workflow', arguments: { name: 'News', steps, schedule: '0 9 * * *' } });
+    const nodes = [{ id: 't', kind: 'trigger', trigger: { type: 'schedule', cron: '0 9 * * *' } }, { id: 'a', kind: 'agent', task: 'Gather the news.' }, { kind: 'wait', minutes: 5 }];
+    const made = await client.callTool({ name: 'create_workflow', arguments: { name: 'News', nodes, edges: [{ from: 't', to: 'a' }] } });
     expect(textOf(made)).toBe('answered agent.workflows.create');
     expect(calls[0]!.method).toBe('agent.workflows.create');
-    expect(calls[0]!.params).toMatchObject({ name: 'News', schedule: '0 9 * * *', steps: [{ kind: 'ask', prompt: 'Gather the news.' }, { kind: 'wait', minutes: 5 }] });
-    await client.callTool({ name: 'update_workflow', arguments: { workflow_id: 'wfl_1', schedule: null, enabled: false } });
-    expect(calls[1]).toEqual({ method: 'agent.workflows.update', params: { id: 'wfl_1', patch: { schedule: null, enabled: false } } });
+    expect(calls[0]!.params).toMatchObject({ name: 'News', nodes: [{ id: 't', kind: 'trigger', trigger: { type: 'schedule', cron: '0 9 * * *' } }, { id: 'a', kind: 'agent', task: 'Gather the news.' }, { kind: 'wait', minutes: 5 }], edges: [{ from: 't', to: 'a' }] });
+    await client.callTool({ name: 'update_workflow', arguments: { workflow_id: 'wfl_1', enabled: false } });
+    expect(calls[1]).toEqual({ method: 'agent.workflows.update', params: { id: 'wfl_1', patch: { enabled: false } } });
     await client.callTool({ name: 'run_workflow', arguments: { workflow_id: 'wfl_1', input: 'today', dry_run: true } });
     expect(calls[2]).toEqual({ method: 'agent.workflows.run', params: { id: 'wfl_1', input: 'today', dryRun: true } });
     await client.callTool({ name: 'list_workflow_runs', arguments: { workflow_id: 'wfl_1', limit: 2 } });

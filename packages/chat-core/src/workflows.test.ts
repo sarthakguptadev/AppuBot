@@ -1,52 +1,90 @@
 import { describe, expect, it } from 'vitest';
-import type { WorkflowStep } from '@appubot/protocol';
-import { badStepRefs, dryRunSteps, fillWorkflowText, previousOutput, workflowAskPrompt } from './workflows';
+import { WorkflowSchema, type WorkflowEdge, type WorkflowNode } from '@appubot/protocol';
+import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, nodeSize, runScope, upstreamOf, workflowAgentPrompt, workflowNodeProblem } from './workflows';
 
 const now = new Date(2026, 11, 10, 9, 5).getTime();
+const base = { retries: 0, onFail: 'stop' as const, x: 0, y: 0 };
+const trigger: WorkflowNode = { ...base, id: 't', kind: 'trigger', trigger: { type: 'manual' } };
+const prompt: WorkflowNode = { ...base, id: 'p', kind: 'prompt', text: 'Topics: {{input}}' };
+const agent: WorkflowNode = { ...base, id: 'a', kind: 'agent', botId: 'bot_1', task: 'Find news on {{previous}}' };
+const approval: WorkflowNode = { ...base, id: 'ok', kind: 'approval', question: 'Send it?', onDecline: 'stop' };
+const out: WorkflowNode = { ...base, id: 'o', kind: 'output', target: 'notify', title: '', message: '' };
+const nodes = [trigger, prompt, agent, approval, out];
+const edge = (from: string, to: string): WorkflowEdge => ({ id: `${from}-${to}`, from, to });
+const edges = [edge('t', 'a'), edge('p', 'a'), edge('a', 'ok'), edge('ok', 'o')];
+const bots = (id: string) => (id === 'bot_1' ? 'Scout' : undefined);
 
 describe('workflow text', () => {
-  it('fills in the input, the step before, a step by number, the date and the time', () => {
-    const c = { input: 'robots', outputs: ['one', undefined, 'three'], index: 3, now };
-    expect(fillWorkflowText('{{input}} | {{ Previous }} | {{step 1}} | {{STEP 2}} | {{date}} {{time}}', c)).toBe('robots | three | one |  | 2026-12-10 09:05');
-    // a step that comes later is left empty
-    expect(fillWorkflowText('{{step 4}}', c)).toBe('');
-    expect(previousOutput(['a', undefined, undefined], 3)).toBe('a');
+  it('fills in the input, what fed the step, the date and the time', () => {
+    expect(fillWorkflowText('{{input}} / {{ Previous }} / {{date}} {{time}}', { input: 'ai', previous: 'x', now })).toBe('ai / x / 2026-12-10 09:05');
   });
-
-  it('names the steps a text can\'t use', () => {
-    expect(badStepRefs('{{step 1}} {{step 3}} {{step 0}} {{step 3}}', 2)).toEqual([3, 0]);
-    expect(badStepRefs('{{input}}', 0)).toEqual([]);
-  });
-
-  it('sends the step before\'s result with the prompt unless it places it', () => {
-    const c = { outputs: ['Draft'], index: 1, now, workflow: 'Post', steps: 2 };
-    expect(workflowAskPrompt({ prompt: 'Polish it', passPrevious: true }, c)).toBe('(Workflow "Post", step 2 of 2. Your reply is this step\'s result: the next step gets it, so reply with the result itself.)\n\nPolish it\n\nThe step before this one gave:\n\nDraft');
-    expect(workflowAskPrompt({ prompt: 'Polish: {{previous}}', passPrevious: true }, c)).not.toContain('The step before');
-    expect(workflowAskPrompt({ prompt: 'Fresh', passPrevious: false }, c)).not.toContain('Draft');
+  it('gives an agent step its task, and its input unless the task places it', () => {
+    const plain = workflowAgentPrompt({ ...agent, task: 'Sum up' } as Extract<WorkflowNode, { kind: 'agent' }>, { workflow: 'News', step: 'Scout', previous: 'the feed', now });
+    expect(plain).toContain('Workflow "News", step "Scout"');
+    expect(plain).toContain('Its input:\n\nthe feed');
+    const placed = workflowAgentPrompt(agent as Extract<WorkflowNode, { kind: 'agent' }>, { workflow: 'News', step: 'Scout', previous: 'the feed', now });
+    expect(placed).toContain('Find news on the feed');
+    expect(placed).not.toContain('Its input');
   });
 });
 
-describe('dry runs', () => {
-  const step = (s: Partial<WorkflowStep> & Pick<WorkflowStep, 'kind'>): WorkflowStep => ({ id: `s${Math.random()}`, retries: 0, onFail: 'stop', ...s } as WorkflowStep);
-  it('walks every step, with a stand-in for each reply, and stops at a step that can\'t run', () => {
-    const runs = dryRunSteps([
-      step({ kind: 'ask', botId: 'ada', prompt: 'Hi {{input}}', passPrevious: true }),
-      step({ kind: 'notify', text: 'Got {{previous}}' }),
-      step({ kind: 'ask', botId: 'gone', prompt: 'x', passPrevious: true }),
-      step({ kind: 'wait', minutes: 5 }),
-    ], { workflow: 'W', input: 'there', now, botName: (id) => (id === 'ada' ? 'Ada' : undefined) });
-    expect(runs.map((r) => r.status)).toEqual(['done', 'done', 'failed', 'skipped']);
-    expect(runs[1]!.sent).toBe('Got Ada’s reply');
-    expect(runs[2]!.attempts[0]!.error).toBe('Pick a bot');
+describe('the board', () => {
+  it('knows what comes before and after a step', () => {
+    expect([...downstreamOf(edges, 't')].sort()).toEqual(['a', 'o', 'ok']);
+    expect([...upstreamOf(edges, 'ok')].sort()).toEqual(['a', 'p', 't']);
   });
+  it('reaches the whole board, a trigger and what it needs, or one step', () => {
+    expect(runScope(nodes, edges).size).toBe(5);
+    expect([...runScope(nodes, edges, 't')].sort()).toEqual(['a', 'o', 'ok', 'p', 't']);
+    expect([...runScope(nodes, edges, 'ok')].sort()).toEqual(['o', 'ok']);
+    expect([...runScope(nodes, edges, 'ok', true)]).toEqual(['ok']);
+  });
+  it('refuses a connection to itself, a repeat, a loop, and ends that take or give nothing', () => {
+    expect(connectionProblem(nodes, edges, 'a', 'a')).toMatch(/itself/);
+    expect(connectionProblem(nodes, edges, 'a', 'ok')).toMatch(/already/);
+    expect(connectionProblem(nodes, edges, 'o', 'a')).toMatch(/output/i);
+    expect(connectionProblem(nodes, edges, 'ok', 't')).toMatch(/input/i);
+    expect(connectionProblem(nodes, [...edges, edge('ok', 'p')].slice(0, 4), 'ok', 'a')).toMatch(/loop/);
+    expect(connectionProblem(nodes, edges, 'p', 'ok')).toBeNull();
+  });
+  it('sizes a step by its kind unless it was resized', () => {
+    expect(nodeSize(prompt)).toEqual({ w: 300, h: 151 });
+    expect(nodeSize({ ...prompt, w: 400 })).toEqual({ w: 400, h: 151 });
+  });
+  it('says why a step can\'t run', () => {
+    expect(workflowNodeProblem({ ...agent, botId: undefined } as WorkflowNode, bots)).toBe('Pick a bot');
+    expect(workflowNodeProblem({ ...agent, botId: 'bot_gone' } as WorkflowNode, bots)).toMatch(/removed/);
+    expect(workflowNodeProblem({ ...agent, locked: true } as WorkflowNode, bots)).toMatch(/Unlock/);
+    expect(workflowNodeProblem(out, bots, false)).toMatch(/input/);
+    expect(workflowNodeProblem(agent, bots)).toBeNull();
+  });
+});
 
-  it('goes on past a failing step that carries on, and flags an empty one', () => {
-    const runs = dryRunSteps([
-      step({ kind: 'approval', question: '  ', onDecline: 'stop', onFail: 'continue' }),
-      step({ kind: 'notify', text: '{{step 2}}' }),
-    ], { workflow: 'W', now, botName: () => 'Ada' });
-    expect(runs.map((r) => r.status)).toEqual(['failed', 'failed']);
-    expect(runs[0]!.attempts[0]!.error).toBe('Add some text');
-    expect(runs[1]!.attempts[0]!.error).toBe('Step 2 doesn’t come before this one');
+describe('a dry run of the board', () => {
+  it('walks the steps in order, each with the text it would get', () => {
+    const runs = dryRunBoard(nodes, edges, { workflow: 'News', input: 'ai', now, botName: bots });
+    const by = (id: string) => runs[nodes.findIndex((n) => n.id === id)]!;
+    expect(by('p')).toMatchObject({ status: 'done', output: 'Topics: ai' });
+    expect(by('a').sent).toContain('Find news on ai\n\nTopics: ai');
+    expect(by('ok')).toMatchObject({ status: 'done', sent: 'Send it?', answer: 'approved', output: 'Scout’s reply' });
+    expect(by('o')).toMatchObject({ status: 'done', sent: 'Scout’s reply' });
+  });
+  it('fails a step that can\'t run and skips what comes after it', () => {
+    const runs = dryRunBoard(nodes.map((n) => (n.id === 'a' ? { ...n, botId: 'bot_gone' } : n)) as WorkflowNode[], edges, { workflow: 'News', now, botName: bots });
+    expect(runs.map((r) => r.status)).toEqual(['done', 'done', 'failed', 'skipped', 'skipped']);
+  });
+});
+
+describe('a workflow saved as a list', () => {
+  it('becomes a board: its trigger, then each step joined to the one before', () => {
+    const w = WorkflowSchema.parse({
+      id: 'wfl_1', name: 'Old', createdAt: 1, updatedAt: 1, trigger: { kind: 'schedule', cron: '0 9 * * *' },
+      steps: [{ id: 's1', kind: 'ask', botId: 'bot_1', prompt: 'Hi', passPrevious: true, retries: 1, onFail: 'stop' }, { id: 's2', kind: 'notify', text: 'Done' }],
+    });
+    expect(w.nodes.map((n) => n.kind)).toEqual(['trigger', 'agent', 'output']);
+    expect(w.nodes[0]).toMatchObject({ trigger: { type: 'schedule', cron: '0 9 * * *' } });
+    expect(w.nodes[1]).toMatchObject({ id: 's1', task: 'Hi', botId: 'bot_1', retries: 1 });
+    expect(w.nodes[2]).toMatchObject({ id: 's2', message: 'Done' });
+    expect(w.edges.map((e) => [e.from, e.to])).toEqual([['wfl_1-trigger', 's1'], ['s1', 's2']]);
   });
 });

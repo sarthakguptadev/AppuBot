@@ -894,6 +894,9 @@ export const en = {
   'main.agentBridge.wfApproval': '{n}. Your OK: {text}',
   'main.agentBridge.wfNotify': '{n}. Notify you: {text}',
   'main.agentBridge.wfWait': '{n}. Wait {minutes} min',
+  'main.agentBridge.wfTrigger': '{n}. Starts: {when}',
+  'main.agentBridge.wfPrompt': '{n}. Prompt: {text}',
+  'main.agentBridge.wfPaused': 'Paused: its triggers won’t start it',
   'main.agentBridge.label.steps': 'Steps',
   'main.agentBridge.label.input': 'Input',
   // what a bot did on the screen, as the live feed shows it
@@ -1017,6 +1020,12 @@ export const en = {
   'main.workflows.notGoing': 'This run has already ended',
   'main.workflows.stopped': 'Stopped',
   'main.workflows.cantRetry': 'This run can’t be retried',
-  'main.workflows.failedAt': 'Failed at step {n}',
   'main.workflows.restarted': 'AppuBot restarted during this step',
+  'main.workflows.kind.trigger': 'Trigger',
+  'main.workflows.kind.prompt': 'Prompt',
+  'main.workflows.kind.agent': 'Agent',
+  'main.workflows.kind.approval': 'Approval',
+  'main.workflows.kind.output': 'Output',
+  'main.workflows.kind.wait': 'Wait',
+  'main.workflows.failedAtStep': 'Failed at {step}',
 } as const;

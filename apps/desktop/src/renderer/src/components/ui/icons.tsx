@@ -11,6 +11,7 @@ import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-f
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { ChartAreaIcon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
+import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -165,6 +166,21 @@ export const Zap = createIcon(FlashIcon, 'Zap');
 export const Workflow = createIcon(WorkflowSquare01Icon, 'Workflow');
 // the Workflows page: a step that waits, one that waits for an OK, and a dry run
 export const Hourglass = createIcon(HourglassIcon, 'Hourglass');
+export const Waypoints = createIcon(Route01Icon, 'Waypoints');
+export const MessageSquareText = createIcon(MessageEdit01Icon, 'MessageSquareText');
+export const Split = createIcon(GitForkIcon, 'Split');
+export const UserCheck = createIcon(UserCheck01Icon, 'UserCheck');
+export const MousePointer2 = createIcon(Cursor01Icon, 'MousePointer2');
+export const StickyNote = createIcon(Note01Icon, 'StickyNote');
+export const Shapes = createIcon(ShapesIcon, 'Shapes');
+export const Type = createIcon(TextFontIcon, 'Type');
+export const Undo2 = createIcon(Undo02Icon, 'Undo2');
+export const Redo2 = createIcon(Redo02Icon, 'Redo2');
+export const MapIcon = createIcon(MapsIcon, 'Map');
+export const Scan = createIcon(FitToScreenIcon, 'Scan');
+export const History = createIcon(HistoryIcon, 'History');
+export const Lock = createIcon(SquareLock01Icon, 'Lock');
+export const Unlock = createIcon(SquareUnlock01Icon, 'Unlock');
 export const ThumbsUp = createIcon(ThumbsUpIcon, 'ThumbsUp');
 export const FlaskConical = createIcon(FlaskConicalIcon, 'FlaskConical');
 export const SlidersHorizontal = createIcon(FilterHorizontalIcon, 'SlidersHorizontal');

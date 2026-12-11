@@ -1,0 +1,99 @@
+/* The Workflows board: its own surfaces in light and dark, the dot grid, the floating glass bars, the step cards and
+   the connections' moods (idle, flowing, done, failed). Every motion stops under reduced motion. */
+.wf-root {
+  --wf-canvas: #f5f5f6;
+  --wf-frame: #e8e8eb;
+  --wf-surface: #ffffff;
+  --wf-raised: #fcfcfc;
+  --wf-control: #ffffff;
+  --wf-control-hover: #f0f0f2;
+  --wf-control-active: #e8e8eb;
+  --wf-glass: rgba(255, 255, 255, 0.76);
+  --wf-fg: #141414;
+  --wf-fg-2: #3a3a3c;
+  --wf-muted: #6b6b70;
+  --wf-dim: #8e8e93;
+  --wf-placeholder: #5c5c61;
+  --wf-accent: #007cf7;
+  --wf-danger: #e8222d;
+  --wf-success: #1fa85a;
+  --wf-done: #6f62d6;
+  --wf-ring: color-mix(in srgb, var(--wf-fg) 6%, transparent);
+  --wf-ring-strong: color-mix(in srgb, var(--wf-fg) 10%, transparent);
+  --wf-hover: color-mix(in srgb, var(--wf-fg) 6%, transparent);
+  --wf-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  position: relative;
+  color: var(--wf-fg);
+  background: var(--wf-frame);
+}
+.dark .wf-root {
+  --wf-canvas: #1a1a1a;
+  --wf-frame: #0d0d0d;
+  --wf-surface: #212121;
+  --wf-raised: #242424;
+  --wf-control: #212121;
+  --wf-control-hover: #242424;
+  --wf-control-active: #2a2a2a;
+  --wf-glass: rgba(38, 38, 40, 0.96);
+  --wf-fg: #ededed;
+  --wf-fg-2: #c7c7cc;
+  --wf-muted: #98989d;
+  --wf-dim: #7c7c80;
+  --wf-placeholder: #8e8e93;
+  --wf-danger: #fd2f3b;
+  --wf-success: #31cf76;
+  --wf-done: #9085e9;
+}
+
+.wf-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; outline: none; }
+.wf-dots { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(circle, color-mix(in srgb, var(--wf-fg) 9%, transparent) 1px, transparent 1.2px); }
+.wf-board { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+
+/* glass: the floating bars, the menus on the board */
+.wf-glass { background: var(--wf-glass); -webkit-backdrop-filter: blur(40px) saturate(1.4); backdrop-filter: blur(40px) saturate(1.4); box-shadow: 0 0 0 1px var(--wf-ring-strong), 0 6px 24px rgba(0, 0, 0, 0.06); }
+.wf-bar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 4px; border-radius: 9999px; }
+.wf-tool { display: grid; place-items: center; height: 32px; min-width: 32px; border-radius: 9999px; color: var(--wf-fg-2); }
+.wf-tool:hover { background: var(--wf-hover); color: var(--wf-fg); }
+.wf-tool[aria-pressed='true'], .wf-tool[aria-expanded='true'], .wf-tool:active { background: color-mix(in srgb, var(--wf-fg) 10%, transparent); color: var(--wf-fg); }
+.wf-tool:disabled { opacity: 0.4; pointer-events: none; }
+
+/* a step's card */
+.wf-node { position: absolute; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 16px; background: var(--wf-canvas); box-shadow: 0 0 0 1px var(--wf-ring), 0 1px 2px rgba(0, 0, 0, 0.04); font-size: 13px; transition: width 200ms var(--wf-ease); }
+.wf-node[data-selected='true']::after { content: ''; position: absolute; inset: calc(-3.5px / var(--wf-zoom, 1)); border-radius: calc(16px + 3.5px / var(--wf-zoom, 1)); box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) var(--wf-accent); pointer-events: none; }
+.wf-node[data-invalid='true'] { box-shadow: 0 0 0 1px var(--wf-danger); }
+.wf-node[data-status='running'] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-accent) 56%, transparent); }
+.wf-field { background: var(--wf-raised); border-radius: 10px; box-shadow: 0 0 0 1px var(--wf-ring); }
+.wf-rows { display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 8px; background: var(--wf-raised); box-shadow: 0 0 0 1px var(--wf-ring); }
+.wf-row { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 36px; padding: 0 6px; border-radius: 6px; }
+.wf-row > :first-child { color: var(--wf-muted); font-size: 12px; }
+.wf-text { width: 100%; resize: none; background: transparent; padding: 8px 10px; font-size: 13px; line-height: 1.45; color: var(--wf-fg); outline: none; }
+.wf-text::placeholder { color: var(--wf-placeholder); opacity: 0.7; }
+.wf-input { width: 100%; height: 28px; background: transparent; padding: 0 8px; border-radius: 9999px; font-size: 13px; color: var(--wf-fg); outline: none; }
+.wf-input:hover, .wf-input:focus { background: var(--wf-hover); }
+.wf-input::placeholder { color: var(--wf-placeholder); opacity: 0.7; }
+
+/* ports: hidden until the step is hovered or picked, or a connection is being drawn */
+.wf-port { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 9999px; display: grid; place-items: center; opacity: 0; transition: opacity 120ms var(--wf-ease); cursor: crosshair; }
+.wf-port::before { content: ''; width: 12px; height: 12px; border-radius: 9999px; background: color-mix(in srgb, var(--wf-fg) 10%, var(--wf-canvas)); box-shadow: 0 0 0 1px var(--wf-ring-strong); }
+.wf-port:hover::before, .wf-port[data-hot='true']::before { background: var(--wf-accent); box-shadow: none; }
+.wf-node:hover .wf-port, .wf-node[data-selected='true'] .wf-port, .wf-connecting .wf-port { opacity: 1; }
+
+/* connections */
+.wf-edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.wf-edge { fill: none; stroke: color-mix(in srgb, var(--wf-fg) 32%, transparent); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.wf-edge[data-tone='running'] { stroke: var(--wf-accent); stroke-dasharray: 5 5; animation: wf-march 1.2s linear infinite; }
+.wf-edge[data-tone='done'] { stroke: color-mix(in srgb, var(--wf-done) 72%, transparent); stroke-dasharray: none; }
+.wf-edge[data-tone='failed'] { stroke: var(--wf-danger); stroke-dasharray: none; }
+.wf-edge-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.wf-draft { fill: none; stroke: var(--wf-muted); stroke-width: 2; stroke-dasharray: 5 5; }
+.wf-edge-x { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 9999px; display: grid; place-items: center; color: var(--wf-danger); background: color-mix(in srgb, var(--wf-danger) 14%, var(--wf-canvas)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-danger) 40%, transparent); animation: wf-pop 160ms var(--wf-ease); }
+@keyframes wf-march { to { stroke-dashoffset: -20; } }
+@keyframes wf-pop { from { transform: scale(0.6); opacity: 0; } }
+
+.wf-marquee { position: absolute; border-radius: 4px; background: color-mix(in srgb, var(--wf-accent) 8%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-accent) 50%, transparent); pointer-events: none; }
+.wf-hint { position: absolute; padding: 4px 10px; border-radius: 9999px; font-size: 12px; white-space: nowrap; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-edge[data-tone='running'] { animation: none; stroke-dasharray: none; }
+  .wf-node, .wf-port, .wf-edge-x { transition: none; animation: none; }
+}

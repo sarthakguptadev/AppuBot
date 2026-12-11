@@ -862,6 +862,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. 내 승인: {text}',
   'main.agentBridge.wfNotify': '{n}. 나에게 알림: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes}분 기다리기',
+  'main.agentBridge.wfTrigger': '{n}. 시작: {when}',
+  'main.agentBridge.wfPrompt': '{n}. 프롬프트: {text}',
+  'main.agentBridge.wfPaused': '일시정지됨: 트리거가 시작하지 않아요',
   'main.agentBridge.label.steps': '단계',
   'main.agentBridge.label.input': '입력',
   // what a bot did on the screen, as the live feed shows it
@@ -1006,6 +1009,12 @@ export default {
   'main.workflows.notGoing': '이 실행은 이미 끝났습니다',
   'main.workflows.stopped': '중지됨',
   'main.workflows.cantRetry': '이 실행은 다시 시도할 수 없습니다',
-  'main.workflows.failedAt': '{n}단계에서 실패했습니다',
   'main.workflows.restarted': '이 단계 도중 AppuBot이 다시 시작되었습니다',
+  'main.workflows.kind.trigger': '트리거',
+  'main.workflows.kind.prompt': '프롬프트',
+  'main.workflows.kind.agent': '에이전트',
+  'main.workflows.kind.approval': '승인',
+  'main.workflows.kind.output': '출력',
+  'main.workflows.kind.wait': '대기',
+  'main.workflows.failedAtStep': '{step}에서 실패',
 } satisfies Translation<typeof en>;

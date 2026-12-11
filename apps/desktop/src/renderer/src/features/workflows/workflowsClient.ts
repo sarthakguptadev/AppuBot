@@ -1,4 +1,4 @@
-// Workflows in the app: the list (remembered per computer, like the Dashboard's board) and the runs of the workflows
+// Workflows in the app: the boards (remembered per computer, like the Dashboard's board) and the runs of the workflows
 // opened, kept up to date by the computer's events (lib/events.ts). Runs aren't remembered across launches: they come
 // fresh from the computer each time a workflow opens.
 import { create } from 'zustand';
@@ -77,8 +77,9 @@ export async function deleteWorkflow(id: string): Promise<void> {
   if (await call('workflows.delete', { id })) workflowDeleted(id);
 }
 
-export async function runWorkflow(id: string, dryRun = false): Promise<WorkflowRun | undefined> {
-  const r = await call('workflows.run', { id, dryRun });
+/** run it now: the whole board, from one step and what follows it, or (\`only\`) that step alone */
+export async function runWorkflow(id: string, o: { from?: string; only?: boolean; dryRun?: boolean } = {}): Promise<WorkflowRun | undefined> {
+  const r = await call('workflows.run', { id, ...(o.from ? { from: o.from } : {}), ...(o.only ? { only: true } : {}), ...(o.dryRun ? { dryRun: true } : {}) });
   if (r) putRun(r);
   return r;
 }
@@ -93,8 +94,8 @@ export async function retryRun(runId: string): Promise<void> {
   if (r) putRun(r);
 }
 
-export async function answerRun(runId: string, approve: boolean, note?: string): Promise<void> {
-  const r = await call('workflows.answer', { runId, approve, ...(note?.trim() ? { note: note.trim() } : {}) });
+export async function answerRun(runId: string, approve: boolean, note?: string, nodeId?: string): Promise<void> {
+  const r = await call('workflows.answer', { runId, approve, ...(note?.trim() ? { note: note.trim() } : {}), ...(nodeId ? { nodeId } : {}) });
   if (r) putRun(r);
 }
 

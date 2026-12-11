@@ -862,6 +862,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. あなたの承認: {text}',
   'main.agentBridge.wfNotify': '{n}. あなたに通知: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} 分待つ',
+  'main.agentBridge.wfTrigger': '{n}. 開始: {when}',
+  'main.agentBridge.wfPrompt': '{n}. プロンプト: {text}',
+  'main.agentBridge.wfPaused': '一時停止中: トリガーでは開始しません',
   'main.agentBridge.label.steps': 'ステップ',
   'main.agentBridge.label.input': '入力',
   // what a bot did on the screen, as the live feed shows it
@@ -1006,6 +1009,12 @@ export default {
   'main.workflows.notGoing': 'この実行はすでに終了しています',
   'main.workflows.stopped': '停止しました',
   'main.workflows.cantRetry': 'この実行は再試行できません',
-  'main.workflows.failedAt': 'ステップ {n} で失敗しました',
   'main.workflows.restarted': 'このステップ中に AppuBot が再起動しました',
+  'main.workflows.kind.trigger': 'トリガー',
+  'main.workflows.kind.prompt': 'プロンプト',
+  'main.workflows.kind.agent': 'エージェント',
+  'main.workflows.kind.approval': '承認',
+  'main.workflows.kind.output': '出力',
+  'main.workflows.kind.wait': '待機',
+  'main.workflows.failedAtStep': '{step} で失敗',
 } satisfies Translation<typeof en>;

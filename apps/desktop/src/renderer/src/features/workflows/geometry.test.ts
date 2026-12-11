@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import type { WorkflowNode } from '@appubot/protocol';
+import { boundsOf, dotPitch, fitBox, freeSpot, portAt, snap, toBoard, toScreen, wheelZoom, zoomAt } from './geometry';
+
+const node = (id: string, x: number, y: number, kind: WorkflowNode['kind'] = 'agent'): WorkflowNode => ({ id, x, y, kind, retries: 0, onFail: 'stop', task: '' } as WorkflowNode);
+
+describe('the board camera', () => {
+  it('zooms around the pointer, within 25% and 200%', () => {
+    const c = zoomAt({ x: 0, y: 0, zoom: 1 }, 2, { x: 100, y: 50 });
+    expect(toBoard(c, { x: 100, y: 50 })).toEqual({ x: 100, y: 50 });
+    expect(zoomAt(c, 9, { x: 0, y: 0 }).zoom).toBe(2);
+    expect(zoomAt(c, 0.01, { x: 0, y: 0 }).zoom).toBe(0.25);
+    expect(toScreen(c, toBoard(c, { x: 7, y: 9 }))).toEqual({ x: 7, y: 9 });
+  });
+  it('moves at most one step per wheel event', () => {
+    expect(wheelZoom(1, -1000)).toBeCloseTo(1.2);
+    expect(wheelZoom(1, 1000)).toBeCloseTo(1 / 1.2);
+  });
+  it('fits everything with a margin, never past 100%', () => {
+    const c = fitBox({ x: 0, y: 0, w: 1000, h: 500 }, { w: 628, h: 400 });
+    expect(c.zoom).toBeCloseTo(0.5);
+    expect(fitBox({ x: 0, y: 0, w: 10, h: 10 }, { w: 800, h: 600 }).zoom).toBe(1);
+  });
+  it('keeps the dots apart when zoomed out', () => {
+    expect(dotPitch(1)).toBe(20);
+    expect(dotPitch(0.25)).toBeGreaterThanOrEqual(12);
+  });
+});
+
+describe('the board', () => {
+  it('snaps to an 8px grid', () => { expect(snap(13)).toBe(16); expect(snap(-3)).toBe(-0); });
+  it('puts an input on the left and an output on the right, and none where a kind has none', () => {
+    expect(portAt(node('a', 0, 0), 'in')).toEqual({ x: 0, y: 28 });
+    expect(portAt(node('a', 0, 0), 'out')).toEqual({ x: 320, y: 28 });
+    expect(portAt(node('t', 0, 0, 'trigger'), 'in')).toBeNull();
+  });
+  it('boxes everything, and steps a new place along while one is taken', () => {
+    expect(boundsOf([node('a', 0, 0), node('b', 400, 100)])).toEqual({ x: 0, y: 0, w: 720, h: 340 });
+    expect(freeSpot([node('a', 0, 0)], { x: 0, y: 0 })).toEqual({ x: 40, y: 40 });
+  });
+});

@@ -869,6 +869,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. Sua aprovação: {text}',
   'main.agentBridge.wfNotify': '{n}. Avisar você: {text}',
   'main.agentBridge.wfWait': '{n}. Esperar {minutes} min',
+  'main.agentBridge.wfTrigger': '{n}. Começa: {when}',
+  'main.agentBridge.wfPrompt': '{n}. Prompt: {text}',
+  'main.agentBridge.wfPaused': 'Pausado: seus gatilhos não o iniciam',
   'main.agentBridge.label.steps': 'Etapas',
   'main.agentBridge.label.input': 'Entrada',
   // what a bot did on the screen, as the live feed shows it
@@ -1013,6 +1016,12 @@ export default {
   'main.workflows.notGoing': 'Esta execução já terminou',
   'main.workflows.stopped': 'Parado',
   'main.workflows.cantRetry': 'Esta execução não pode ser repetida',
-  'main.workflows.failedAt': 'Falhou na etapa {n}',
   'main.workflows.restarted': 'O AppuBot reiniciou durante esta etapa',
+  'main.workflows.kind.trigger': 'Gatilho',
+  'main.workflows.kind.prompt': 'Prompt',
+  'main.workflows.kind.agent': 'Agente',
+  'main.workflows.kind.approval': 'Aprovação',
+  'main.workflows.kind.output': 'Saída',
+  'main.workflows.kind.wait': 'Espera',
+  'main.workflows.failedAtStep': 'Falhou em {step}',
 } satisfies Translation<typeof en>;

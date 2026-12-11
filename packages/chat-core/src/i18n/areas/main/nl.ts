@@ -869,6 +869,9 @@ export default {
   'main.agentBridge.wfApproval': '{n}. Jouw akkoord: {text}',
   'main.agentBridge.wfNotify': '{n}. Jou melden: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} min wachten',
+  'main.agentBridge.wfTrigger': '{n}. Start: {when}',
+  'main.agentBridge.wfPrompt': '{n}. Prompt: {text}',
+  'main.agentBridge.wfPaused': 'Gepauzeerd: triggers starten hem niet',
   'main.agentBridge.label.steps': 'Stappen',
   'main.agentBridge.label.input': 'Invoer',
   // what a bot did on the screen, as the live feed shows it
@@ -1013,6 +1016,12 @@ export default {
   'main.workflows.notGoing': 'Deze run is al afgelopen',
   'main.workflows.stopped': 'Gestopt',
   'main.workflows.cantRetry': 'Deze run kan niet opnieuw',
-  'main.workflows.failedAt': 'Mislukt bij stap {n}',
   'main.workflows.restarted': 'AppuBot is tijdens deze stap herstart',
+  'main.workflows.kind.trigger': 'Trigger',
+  'main.workflows.kind.prompt': 'Prompt',
+  'main.workflows.kind.agent': 'Agent',
+  'main.workflows.kind.approval': 'Goedkeuring',
+  'main.workflows.kind.output': 'Uitvoer',
+  'main.workflows.kind.wait': 'Wachten',
+  'main.workflows.failedAtStep': 'Mislukt bij {step}',
 } satisfies Translation<typeof en>;
