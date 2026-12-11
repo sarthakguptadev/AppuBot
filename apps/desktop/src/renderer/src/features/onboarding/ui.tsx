@@ -17,13 +17,13 @@ export const StepContext = createContext<OnboardingStep>('welcome');
 const LEFT = MAC_WINDOW ? 'left-[92px]' : 'left-5';
 const RIGHT = IS_MAC || IS_WEB ? 'right-5' : 'right-[150px]';
 
-/** The stage dots: the current one a short capsule, the rest small dots. */
+/** The stage dots: the current one a short capsule, the ones already done in muted text, the rest faint. */
 export function PageDots({ index, count }: { index: number; count: number }) {
   const t = useT();
   return (
     <div className="flex items-center gap-1.5" role="progressbar" aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1} aria-label={t('onboarding.step', { at: index + 1, of: count })}>
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={cn('h-1.5 rounded-full transition-[width,background-color] duration-300 ease-out', i === index ? 'w-[18px] bg-fg' : 'w-1.5 bg-[color-mix(in_srgb,var(--ab-fg)_20%,transparent)]')} />
+        <span key={i} className={cn('h-1.5 rounded-full transition-[width,background-color] duration-[160ms] ease-out', i === index ? 'w-[22px] bg-fg' : i < index ? 'w-1.5 bg-muted' : 'w-1.5 bg-[color-mix(in_srgb,var(--ab-fg)_20%,transparent)]')} />
       ))}
     </div>
   );
@@ -83,7 +83,7 @@ export function Cta({ title, onClick, icon, mark, loading, disabled, variant = '
     <button
       type="button" onClick={onClick} disabled={off} autoFocus={autoFocus} aria-busy={loading || undefined}
       className={cn(
-        'ab-press squircle no-drag flex h-12 w-[340px] max-w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-[16px] font-semibold tracking-ui transition-colors',
+        'ab-press ab-pill squircle no-drag flex h-12 w-[340px] max-w-full items-center justify-center gap-2.5 rounded-[16px] px-6 text-[16px] font-semibold tracking-ui transition-colors',
         'focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
         disabled && !loading ? 'bg-surface-2 text-muted'
           : variant === 'ink' ? 'bg-fg text-bg hover:bg-[color-mix(in_srgb,var(--ab-fg)_86%,var(--ab-bg))]'
@@ -101,7 +101,7 @@ export function QuietButton({ title, onClick, icon, disabled }: { title: string;
   return (
     <button
       type="button" onClick={onClick} disabled={disabled}
-      className="ab-press squircle no-drag flex h-10 items-center justify-center gap-2 rounded-[12px] px-4 text-[15px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      className="ab-press ab-pill squircle no-drag flex h-10 items-center justify-center gap-2 rounded-[12px] px-4 text-[15px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
     >
       {icon ? <Icon icon={icon} size={17} /> : null}
       {title}
