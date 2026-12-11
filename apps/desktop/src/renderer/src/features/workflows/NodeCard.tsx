@@ -336,7 +336,7 @@ function AgentBody({ node: n, bots, locked, nodes, edges, onChange }: { node: Ex
             label={t('workflows.field.agent')}
             items={options.map((o) => ({ label: o.label, leading: o.leading, current: o.value === (n.botId ?? ''), checked: o.value === (n.botId ?? ''), onSelect: () => onChange({ botId: o.value || undefined }) }))}
             trigger={(p) => (
-              <button {...p} type="button" aria-label={t('workflows.field.agent')} disabled={locked} className="wf-pick shrink-0">
+              <button {...p} type="button" aria-label={t('workflows.field.agent')} disabled={locked} data-gone={!bot && !!n.botId} className="wf-pick shrink-0">
                 {bot ? <BotAvatar bot={bot} size={18} still /> : null}
                 <span className="truncate">{bot?.name ?? (n.botId ? t('workflows.botGone') : t('workflows.pickBot'))}</span>
                 {!locked ? <Icon icon={ChevronDown} size={13} className="shrink-0 text-[var(--wf-muted)]" /> : null}
