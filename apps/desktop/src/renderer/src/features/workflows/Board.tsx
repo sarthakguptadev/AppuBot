@@ -52,7 +52,7 @@ const FOLDED_W = 240;
 const FOLDED_H = 88;
 /** room a group's frame leaves around its steps, and above them for its name */
 const GROUP_PAD = 24;
-const GROUP_HEAD = 40;
+const GROUP_HEAD = 72;
 /** camera moves and tidy-up ease over these */
 const FLY_MS = 240;
 const TIDY_MS = 320;
@@ -718,7 +718,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       {hint ? <div className="wf-hint wf-glass" style={{ left: hint.at.x + 14, top: hint.at.y + 14 }}>{hint.text}</div> : null}
       {showBar && pickedBox ? (
         <SelectionBar
-          at={(() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y }); return { x: s.x, y: s.y - 12 }; })()}
+          at={(() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y - 28 }); return { x: s.x, y: s.y - 10 }; })()}
           count={picked.length}
           locked={picked.every((n) => n.locked)}
           grouped={picked.some((n) => groupOf(doc, n.id))}
