@@ -1033,4 +1033,7 @@ export default {
   'main.workflows.kind.output': 'เอาต์พุต',
   'main.workflows.kind.wait': 'รอ',
   'main.workflows.failedAtStep': 'ล้มเหลวที่ {step}',
+  "main.hold.title": "{agent} ใช้งานถึงขีดจำกัดแล้ว",
+  "main.hold.until_other": "บอท {count} ตัวรอถึง {time}",
+  "main.hold.later_other": "บอท {count} ตัวกำลังรอ จะลองอีกครั้งภายหลัง",
 } satisfies Translation<typeof en>;

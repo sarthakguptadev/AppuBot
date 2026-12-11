@@ -1054,4 +1054,13 @@ export default {
   'main.workflows.kind.output': 'Вивід',
   'main.workflows.kind.wait': 'Очікування',
   'main.workflows.failedAtStep': 'Помилка на кроці {step}',
+  "main.hold.title": "{agent} досяг ліміту використання",
+  "main.hold.until_one": "{count} бот чекає до {time}",
+  "main.hold.until_few": "{count} боти чекають до {time}",
+  "main.hold.until_many": "{count} ботів чекають до {time}",
+  "main.hold.until_other": "{count} бота чекають до {time}",
+  "main.hold.later_one": "{count} бот чекає, повторна спроба пізніше",
+  "main.hold.later_few": "{count} боти чекають, повторна спроба пізніше",
+  "main.hold.later_many": "{count} ботів чекають, повторна спроба пізніше",
+  "main.hold.later_other": "{count} бота чекають, повторна спроба пізніше",
 } satisfies Translation<typeof en>;

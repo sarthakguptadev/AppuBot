@@ -21,6 +21,11 @@ export function canBackUp(p: Pick<Provider, 'id' | 'installed' | 'enabled' | 'au
   return p.authStatus !== 'needs_auth' && p.authStatus !== 'not_installed' && p.authStatus !== 'error';
 }
 
+/** whether a message waits for the person's pick at a usage limit (`Bot.backupAsk`): by default, only when there are no backups */
+export function asksFirst(bot: Pick<Bot, 'backupAsk'>, backups: readonly BackupModel[]): boolean {
+  return bot.backupAsk ?? backups.length === 0;
+}
+
 const rank = (p: Pick<Provider, 'id'>): number => {
   const i = PLAN_AGENTS.indexOf(providerBase(p.id));
   return i < 0 ? PLAN_AGENTS.length : i;

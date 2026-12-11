@@ -1033,4 +1033,7 @@ export default {
   'main.workflows.kind.output': '输出',
   'main.workflows.kind.wait': '等待',
   'main.workflows.failedAtStep': '在 {step} 失败',
+  "main.hold.title": "{agent} 已达到使用上限",
+  "main.hold.until_other": "{count} 个机器人等待至 {time}",
+  "main.hold.later_other": "{count} 个机器人正在等待，稍后重试",
 } satisfies Translation<typeof en>;

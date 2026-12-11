@@ -24,7 +24,7 @@ export const RESUME_MAX_AGE_MS = 24 * 3600_000;
  * calls `voice.warm` every 20 s while it's open, so it counts as long as it lasts).
  */
 export const ACTIVITY_METHODS: ReadonlySet<MethodName> = new Set<MethodName>([
-  'chat.send', 'chat.answer', 'chat.cancel', 'chat.react', 'permissions.respond',
+  'chat.send', 'chat.answer', 'chat.cancel', 'chat.hold', 'chat.react', 'permissions.respond',
   'voice.transcribe', 'voice.speak', 'voice.warm',
   // a person in control of the screen through live view
   'computer.control', 'computer.liveInput',

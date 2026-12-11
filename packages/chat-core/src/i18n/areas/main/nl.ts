@@ -1040,4 +1040,9 @@ export default {
   'main.workflows.kind.output': 'Uitvoer',
   'main.workflows.kind.wait': 'Wachten',
   'main.workflows.failedAtStep': 'Mislukt bij {step}',
+  "main.hold.title": "{agent} heeft zijn gebruikslimiet bereikt",
+  "main.hold.until_one": "{count} bot wacht tot {time}",
+  "main.hold.until_other": "{count} bots wachten tot {time}",
+  "main.hold.later_one": "{count} bot wacht, later opnieuw proberen",
+  "main.hold.later_other": "{count} bots wachten, later opnieuw proberen",
 } satisfies Translation<typeof en>;

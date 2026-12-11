@@ -1033,4 +1033,7 @@ export default {
   'main.workflows.kind.output': '출력',
   'main.workflows.kind.wait': '대기',
   'main.workflows.failedAtStep': '{step}에서 실패',
+  "main.hold.title": "{agent}의 사용 한도에 도달했습니다",
+  "main.hold.until_other": "봇 {count}개가 {time}까지 대기 중",
+  "main.hold.later_other": "봇 {count}개가 대기 중, 나중에 다시 시도합니다",
 } satisfies Translation<typeof en>;

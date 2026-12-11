@@ -1040,4 +1040,9 @@ export default {
   'main.workflows.kind.output': 'আউটপুট',
   'main.workflows.kind.wait': 'অপেক্ষা',
   'main.workflows.failedAtStep': '{step}-এ ব্যর্থ',
+  "main.hold.title": "{agent} তার ব্যবহারের সীমায় পৌঁছেছে",
+  "main.hold.until_one": "{count}টি বট {time} পর্যন্ত অপেক্ষায়",
+  "main.hold.until_other": "{count}টি বট {time} পর্যন্ত অপেক্ষায়",
+  "main.hold.later_one": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
+  "main.hold.later_other": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
 } satisfies Translation<typeof en>;

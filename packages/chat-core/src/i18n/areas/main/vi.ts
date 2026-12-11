@@ -1033,4 +1033,7 @@ export default {
   'main.workflows.kind.output': 'Đầu ra',
   'main.workflows.kind.wait': 'Chờ',
   'main.workflows.failedAtStep': 'Lỗi ở {step}',
+  "main.hold.title": "{agent} đã đạt giới hạn sử dụng",
+  "main.hold.until_other": "{count} bot đang chờ đến {time}",
+  "main.hold.later_other": "{count} bot đang chờ, sẽ thử lại sau",
 } satisfies Translation<typeof en>;

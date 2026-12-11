@@ -1040,4 +1040,9 @@ export default {
   'main.workflows.kind.output': 'आउटपुट',
   'main.workflows.kind.wait': 'इंतज़ार',
   'main.workflows.failedAtStep': '{step} पर विफल',
+  "main.hold.title": "{agent} अपनी उपयोग सीमा तक पहुँच गया",
+  "main.hold.until_one": "{count} बॉट {time} तक प्रतीक्षा में",
+  "main.hold.until_other": "{count} बॉट {time} तक प्रतीक्षा में",
+  "main.hold.later_one": "{count} बॉट प्रतीक्षा में, बाद में फिर कोशिश होगी",
+  "main.hold.later_other": "{count} बॉट प्रतीक्षा में, बाद में फिर कोशिश होगी",
 } satisfies Translation<typeof en>;

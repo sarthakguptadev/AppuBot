@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
+  BackupModelSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
@@ -412,7 +412,11 @@ export const Methods = {
    * thread (`currentChat`) takes turns that name no thread; a new one (`threads.start`) begins a fresh session that
    * knows only the bot's memory, which is what carries over. Telegram chats are threads of their own.
    */
-  'threads.list': { params: z.object({ botId: Id.optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
+  /**
+   * `side`: only side threads, of every bot unless `botId` names one (the Threads page). A computer from before lists
+   * every thread then, so the caller still keeps only the side threads.
+   */
+  'threads.list': { params: z.object({ botId: Id.optional(), side: z.boolean().optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
   /** kept for phones on older builds: returns the bot's current thread (made on first use), never a new one */
   'threads.create': { params: z.object({ botId: Id, title: z.string().optional(), cwd: z.string().optional() }), result: ThreadSchema },
   /**
@@ -506,6 +510,15 @@ export const Methods = {
    * with nothing waiting it does nothing.
    */
   'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * A message on hold (`Thread.held`): `wait` keeps it until the limit resets; `send` moves the chat to `to` and
+   * sends it now, and `remember` lets the bot switch by itself from then on (`Bot.backupAsk` off, `to` added to its
+   * backups). Refused (`not_found`) when nothing is held there.
+   */
+  'chat.hold': {
+    params: z.object({ threadId: Id, action: z.enum(['wait', 'send']), to: BackupModelSchema.optional(), remember: z.boolean().optional() }),
+    result: z.object({ ok: z.literal(true) }),
+  },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
   /**

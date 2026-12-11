@@ -1040,4 +1040,9 @@ export default {
   'main.workflows.kind.output': 'Çıktı',
   'main.workflows.kind.wait': 'Bekleme',
   'main.workflows.failedAtStep': '{step} adımında başarısız',
+  "main.hold.title": "{agent} kullanım sınırına ulaştı",
+  "main.hold.until_one": "{count} bot {time} saatine kadar bekliyor",
+  "main.hold.until_other": "{count} bot {time} saatine kadar bekliyor",
+  "main.hold.later_one": "{count} bot bekliyor, daha sonra yeniden denenecek",
+  "main.hold.later_other": "{count} bot bekliyor, daha sonra yeniden denenecek",
 } satisfies Translation<typeof en>;

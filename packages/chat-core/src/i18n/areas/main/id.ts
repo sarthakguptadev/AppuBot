@@ -1033,4 +1033,7 @@ export default {
   'main.workflows.kind.output': 'Keluaran',
   'main.workflows.kind.wait': 'Tunggu',
   'main.workflows.failedAtStep': 'Gagal di {step}',
+  "main.hold.title": "{agent} mencapai batas penggunaannya",
+  "main.hold.until_other": "{count} bot menunggu hingga {time}",
+  "main.hold.later_other": "{count} bot menunggu, dicoba lagi nanti",
 } satisfies Translation<typeof en>;

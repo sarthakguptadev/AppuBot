@@ -41,9 +41,9 @@ export class ThreadsService {
 
   private get store() { return this.ctx.store.threads; }
 
-  list(o: { botId?: string; limit?: number } = {}): Thread[] {
+  list(o: { botId?: string; side?: boolean; limit?: number } = {}): Thread[] {
     return this.store.list()
-      .filter((t) => !o.botId || t.botId === o.botId)
+      .filter((t) => (!o.botId || t.botId === o.botId) && (!o.side || !!t.task))
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, o.limit ?? 100);
   }

@@ -1054,4 +1054,13 @@ export default {
   'main.workflows.kind.output': 'Вывод',
   'main.workflows.kind.wait': 'Ожидание',
   'main.workflows.failedAtStep': 'Ошибка на шаге {step}',
+  "main.hold.title": "{agent} достиг лимита использования",
+  "main.hold.until_one": "{count} бот ждёт до {time}",
+  "main.hold.until_few": "{count} бота ждут до {time}",
+  "main.hold.until_many": "{count} ботов ждут до {time}",
+  "main.hold.until_other": "{count} бота ждут до {time}",
+  "main.hold.later_one": "{count} бот ждёт, повторная попытка позже",
+  "main.hold.later_few": "{count} бота ждут, повторная попытка позже",
+  "main.hold.later_many": "{count} ботов ждут, повторная попытка позже",
+  "main.hold.later_other": "{count} бота ждут, повторная попытка позже",
 } satisfies Translation<typeof en>;

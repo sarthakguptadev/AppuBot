@@ -1023,4 +1023,9 @@ export default {
   'main.workflows.kind.output': 'Salida',
   'main.workflows.kind.wait': 'Espera',
   'main.workflows.failedAtStep': 'Falló en {step}',
+  "main.hold.title": "{agent} alcanzó su límite de uso",
+  "main.hold.until_one": "{count} bot esperando hasta las {time}",
+  "main.hold.until_other": "{count} bots esperando hasta las {time}",
+  "main.hold.later_one": "{count} bot esperando, se reintentará más tarde",
+  "main.hold.later_other": "{count} bots esperando, se reintentará más tarde",
 } satisfies Translation<typeof en>;

@@ -1054,4 +1054,13 @@ export default {
   'main.workflows.kind.output': 'Wyjście',
   'main.workflows.kind.wait': 'Czekanie',
   'main.workflows.failedAtStep': 'Błąd przy {step}',
+  "main.hold.title": "{agent} osiągnął limit użycia",
+  "main.hold.until_one": "{count} bot czeka do {time}",
+  "main.hold.until_few": "{count} boty czekają do {time}",
+  "main.hold.until_many": "{count} botów czeka do {time}",
+  "main.hold.until_other": "{count} bota czeka do {time}",
+  "main.hold.later_one": "{count} bot czeka, ponowna próba później",
+  "main.hold.later_few": "{count} boty czekają, ponowna próba później",
+  "main.hold.later_many": "{count} botów czeka, ponowna próba później",
+  "main.hold.later_other": "{count} bota czeka, ponowna próba później",
 } satisfies Translation<typeof en>;

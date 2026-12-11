@@ -68,6 +68,11 @@ export class Backups {
     return { reason: 'limit', ...(left.backAt ? { until: left.backAt } : {}) };
   }
 
+  /** when this model's usage limit resets, where its plan's meters know it */
+  limitReset(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>, now = Date.now()): number | undefined {
+    return this.limitOut(scope, m, now)?.until;
+  }
+
   /** a turn on this model just failed this way: pass it over for a while */
   strike(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>, reason: BackupReason, now = Date.now()): void {
     const backAt = reason === 'limit' ? this.limitOut(scope, m, now)?.until : undefined;

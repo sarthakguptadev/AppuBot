@@ -65,6 +65,11 @@ export interface ComposerProps {
   addItems?: (insert: (text: string) => void) => MenuItem[];
   /** who "@" offers in a group's room: its members (and @everyone when there are several); a bot's chat offers the user's other bots */
   mentionable?: readonly Bot[];
+  /**
+   * the Threads page's box: this in the +'s place (its bot picker), text only (pasted pictures and dropped files left
+   * out), and the round button is always Send
+   */
+  lead?: ReactNode;
 }
 
 /** What you sent in this thread, newest first (the text you typed; repeats once): ↑ in an empty box walks back through it. */
@@ -244,7 +249,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   );
 });
 
-export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
+export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable, lead }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);
@@ -354,7 +359,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
-  const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
+  const voiceSlot = voice && !!bot && !lead && !hasDraft && !sending && !dictating;
 
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
@@ -484,12 +489,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
-    if (files.length) { e.preventDefault(); void addFiles(files); }
+    if (files.length && !lead) { e.preventDefault(); void addFiles(files); }
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault(); setDragging(false);
     const files = Array.from(e.dataTransfer.files);
-    if (files.length) void addFiles(files);
+    if (files.length && !lead) void addFiles(files);
   };
 
   return (
@@ -503,13 +508,14 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[border-radius,border-color] duration-200 ease-rare',
             dragging && 'border-accent',
             docked && 'rounded-t-md border-t-transparent',
+            !!lead && 'items-center p-[7px]',
           )}
           data-dragging={dragging ? '' : undefined}
           data-tall={tall ? '' : undefined}
         >
           {/* the parts by grid area (index.css .chat-composer): + | the draft | the buttons, the draft on a row of its own once tall */}
           <div className="flex [grid-area:add]">
-            {plain ? (
+            {lead ? lead : plain ? (
               // a group's room: files by path on this Mac (the bots read them there), and the caller's rows
               <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
             ) : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}

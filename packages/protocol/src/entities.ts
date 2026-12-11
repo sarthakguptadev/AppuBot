@@ -319,6 +319,12 @@ export const BotSchema = z.object({
    * leave it out.
    */
   backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /**
+   * Whether a message waits for the person's pick when the bot's model hits its usage limit (`Thread.held`) instead
+   * of going to a backup by itself. Absent: it asks when the bot has no backups and switches when it has some. Older
+   * computers leave it out (`heldMessages`).
+   */
+  backupAsk: z.boolean().optional(),
   /** password manager vaults whose logins this bot may use (`passwordVaultRef`); absent or empty: none */
   passwordVaults: z.array(z.string()).optional(),
   /**
@@ -459,6 +465,25 @@ export const ThreadFallbackSchema = z.object({
 });
 export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
 
+/**
+ * A person's message that hasn't started because the model it would go to hit its usage limit: it waits for the
+ * person to send it to another model (`chat.hold`), or for the limit to reset, checked again at `until` plus
+ * `HOLD_GRACE_MS` (every `HOLD_RECHECK_MS` while no reset time is known). `waiting`: the person chose to wait.
+ */
+export const ThreadHoldSchema = z.object({
+  messageId: Id,
+  providerId: Id,
+  modelId: z.string().optional(),
+  until: Timestamp.optional(),
+  since: Timestamp,
+  waiting: z.boolean().optional(),
+});
+export type ThreadHold = z.infer<typeof ThreadHoldSchema>;
+/** how long after a limit's reset a held message is checked again */
+export const HOLD_GRACE_MS = 30_000;
+/** how often a held message is checked again while no reset time is known */
+export const HOLD_RECHECK_MS = 15 * 60_000;
+
 export const ThreadSchema = z.object({
   id: Id,
   botId: Id,
@@ -496,6 +521,8 @@ export const ThreadSchema = z.object({
   goal: GoalSchema.optional(),
   /** on a backup model, and what it goes back to (absent: on its own model) */
   fallback: ThreadFallbackSchema.optional(),
+  /** a message waiting on a usage limit (absent: none; older computers never hold one) */
+  held: ThreadHoldSchema.optional().catch(undefined),
   /**
    * Its agent couldn't start for it ahead of a first message (`threads.warm`): the agent's words, the agent it was and
    * when. Gone once a session starts. Absent on older computers.
@@ -1833,6 +1860,8 @@ export const SystemInfoSchema = z.object({
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */
   backupModels: z.boolean().optional(),
+  /** it holds a message whose model hit its usage limit (`Thread.held`, `chat.hold`, `Bot.backupAsk`): absent from computers that predate it */
+  heldMessages: z.boolean().optional(),
   /** its bots take their model and permissions from Settings › Global (`Bot.follows`): absent from computers that predate it */
   globalDefaults: z.boolean().optional(),
   /** it searches every chat's messages (`search.messages`): absent from computers that predate it */

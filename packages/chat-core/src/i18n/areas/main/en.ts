@@ -1044,4 +1044,9 @@ export const en = {
   'main.workflows.kind.output': 'Output',
   'main.workflows.kind.wait': 'Wait',
   'main.workflows.failedAtStep': 'Failed at {step}',
+  'main.hold.title': '{agent} reached its usage limit',
+  'main.hold.until_one': '{count} bot waiting until {time}',
+  'main.hold.until_other': '{count} bots waiting until {time}',
+  'main.hold.later_one': '{count} bot waiting, trying again later',
+  'main.hold.later_other': '{count} bots waiting, trying again later',
 } as const;

@@ -1033,4 +1033,7 @@ export default {
   'main.workflows.kind.output': '出力',
   'main.workflows.kind.wait': '待機',
   'main.workflows.failedAtStep': '{step} で失敗',
+  "main.hold.title": "{agent}の使用上限に達しました",
+  "main.hold.until_other": "{count}個のボットが{time}まで待機中",
+  "main.hold.later_other": "{count}個のボットが待機中、後で再試行します",
 } satisfies Translation<typeof en>;
