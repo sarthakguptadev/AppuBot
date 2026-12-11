@@ -19,6 +19,7 @@ import { ARCHIVED_SHOWN, boardRows, statusTone, type BoardGroup, type BoardRow, 
 import { BotPick } from './BotPick';
 import { TaskGlyph } from './TaskGlyph';
 import { ThreadPanel } from './ThreadPanel';
+import { ThreadsEmpty } from './ThreadsEmpty';
 import { loadPanelWidth, savePanelWidth } from './panelSize';
 import { START_DRAFT, commitStart, dismissStartError, dismissTook, isPendingId, pendingThread, queueStart, reassignStart, undoStart, useStarts } from './starts';
 import './threads.css';
@@ -222,10 +223,11 @@ export function ThreadsPage() {
     return () => ro.disconnect();
   }, []);
 
-  // the ended side threads past the hello's newest, once a connection is up
+  // the ended side threads past the hello's newest, once a connection is up; the page says it is empty only after
+  const [listed, setListed] = useState(false);
   useEffect(() => {
     if (conn !== 'connected') return;
-    void rpc('threads.list', { side: true, limit: LIST_LIMIT }).then((l) => upsertThreads(l.filter((x) => !!x.task))).catch(() => undefined);
+    void rpc('threads.list', { side: true, limit: LIST_LIMIT }).then((l) => upsertThreads(l.filter((x) => !!x.task))).catch(() => undefined).finally(() => setListed(true));
   }, [conn]);
 
   // undo: what was typed and its bot back in the box
@@ -239,6 +241,8 @@ export function ThreadsPage() {
     return boardRows(pending ? [...threads, pendingThread(pending)] : threads, waitingOn);
   }, [threads, approvals, pending]);
 
+  const empty = listed && groups.length === 0;
+
   // the box marks itself stuck once rows scroll under it
   const sentinel = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
@@ -248,7 +252,7 @@ export function ThreadsPage() {
     const io = new IntersectionObserver(([e]) => setStuck(!e!.isIntersecting), { threshold: 0 });
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [empty]);
 
   // leaving the page sends a start still waiting
   useEffect(() => () => { void commitStart(); }, []);
@@ -259,28 +263,36 @@ export function ThreadsPage() {
     return queueStart(bot.id, text, names);
   }, [bot]);
 
+  const box = (
+    <>
+      <StartError />
+      <Composer
+        key={`start-${restore?.n ?? 0}`}
+        bot={bot}
+        draftKey={START_DRAFT}
+        placeholder={t('threads.placeholder')}
+        onSend={send}
+        lead={<BotPick bots={bots} bot={bot} onPick={pickBot} />}
+      />
+    </>
+  );
+
   return (
     <PageFrame title={t('threads.title')}>
       <div ref={row} className="threads-page flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        {empty ? <ThreadsEmpty bots={bots} box={box} /> : (
         <div className="mx-auto flex w-full max-w-[624px] flex-col gap-1 px-6 pt-6 pb-8">
           <div ref={sentinel} aria-hidden className="-mb-1 h-0" />
           <div data-stuck={stuck ? '' : undefined} className="threads-box sticky top-0 z-10 -mx-2 mb-2 px-2 pt-1">
-            <StartError />
-            <Composer
-              key={`start-${restore?.n ?? 0}`}
-              bot={bot}
-              draftKey={START_DRAFT}
-              placeholder={t('threads.placeholder')}
-              onSend={send}
-              lead={<BotPick bots={bots} bot={bot} onPick={pickBot} />}
-            />
+            {box}
           </div>
           <TookLine bots={bots} onOpen={show} />
           <div className="flex flex-col gap-4">
             {groups.map((g) => <Group key={g.group} group={g.group} rows={g.rows} bots={byId} flash={flash} openId={openId} onToggle={toggle} />)}
           </div>
         </div>
+        )}
       </div>
       <ThreadPanel thread={opened} bot={opened ? byId.get(opened.botId) : undefined} width={panelWidth} onWidth={onWidth} onClose={close} pageWidth={pageWidth} />
       </div>
