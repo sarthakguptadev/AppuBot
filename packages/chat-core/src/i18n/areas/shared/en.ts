@@ -1430,4 +1430,7 @@ export const en = {
   'shared.workflow.conn.noInput': 'This step takes no input',
   'shared.workflow.conn.noOutput': 'This step gives no output',
   'shared.workflow.conn.loop': 'That would make a loop',
+  'shared.limit.windowResets': '{window} limit · resets {when}',
+  'shared.limit.limitResets': 'Limit · resets {when}',
+  'shared.limit.reached': 'Limit reached',
 } as const;

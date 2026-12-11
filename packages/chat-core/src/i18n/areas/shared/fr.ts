@@ -1209,4 +1209,7 @@ export default {
   'shared.workflow.conn.noInput': 'Cette étape ne prend pas d’entrée',
   'shared.workflow.conn.noOutput': 'Cette étape ne donne pas de sortie',
   'shared.workflow.conn.loop': 'Cela créerait une boucle',
+  "shared.limit.windowResets": "Limite {window} · réinitialisée {when}",
+  "shared.limit.limitResets": "Limite · réinitialisée {when}",
+  "shared.limit.reached": "Limite atteinte",
 } satisfies Translation<typeof en>;

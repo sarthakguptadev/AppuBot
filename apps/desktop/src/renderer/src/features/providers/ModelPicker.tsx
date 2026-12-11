@@ -30,7 +30,7 @@ import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, FAST_MODE_OPTION_IDS, 
 import {
   DEFAULT_MODEL_PICKER_SETTINGS, adjacentModelPickerProvider, agentInstanceEntries, buildModelPickerList, columnControls, describeComposerEffort, describeModelPickerSidebarItem,
   effortText, getAppModelOptionsForInstance, getDisplayModelName, getTraitsSelection, getTriggerDisplayModelName, giftModelName, resolveModelPickerInitialState,
-  selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, modelRowLimits, planLine, limitsForModel, modelLimitText, modelMarkId, providerInitials, providerLogin, providerMark, formatTokens,
+  selectableProviderOptionChoices, splitSpeed, toggleModelPickerSection, agentOutText, modelRowLimits, planLine, resetText, limitsForModel, modelLimitText, modelMarkId, providerInitials, providerLogin, providerMark, formatTokens,
   type MessageResolver, type ModelLimits, type ModelPickerInput, type ModelPickerRow, type ModelPickerTab, type ModelPickerViewState, type TraitsSelectionInput,
 } from '@appubot/chat-core';
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, Star, Workflow, Zap } from '../../components/ui/icons';
@@ -1208,7 +1208,8 @@ export function ModelPicker({
 
   const railItems = [
     { id: 'favorites', label: tr('agents.model.favourites'), disabled: false, mark: <Icon icon={Star} size={17} className={cn(tab === 'favorites' ? 'text-accent' : 'text-fg-2', '[&_path]:fill-current')} /> },
-    ...agents.map((a) => ({ id: a.id, label: agentTitle(a, providers), disabled: railDisabled(a.id), mark: <AgentMark agent={a} all={providers} size={18} /> })),
+    // an agent past its limit on every model says so in its name (tooltip and screen reader)
+    ...agents.map((a) => ({ id: a.id, label: [agentTitle(a, providers), agentOutText(limitsOf(a.id), now)].filter(Boolean).join(' · '), disabled: railDisabled(a.id), mark: <AgentMark agent={a} all={providers} size={18} /> })),
   ];
   const showRail = !searching && agents.length > 0;
   const why = tabAgent ? unavailableWhy(tabAgent) : '';
@@ -1349,6 +1350,8 @@ export function ModelPicker({
                     >
                       {name}
                       {mixed && rowAgent ? <span className="sr-only">, {agentName(rowAgent, providers)}</span> : null}
+                      {/* still pickable: a used-up model says so, and when it's back, even where the plan line carries the meter */}
+                      {lim?.tone === 'out' ? <span className="sr-only">, {[tr('chat.limit.out'), resetText(lim.backAt, now)].filter(Boolean).join(', ')}</span> : null}
                     </span>
                     {model ? (
                       <span className="flex min-w-0 flex-1 items-center gap-2">
