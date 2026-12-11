@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} bertanya',
   'chat.question.expired': 'Pertanyaan ini berakhir tanpa jawaban.',
   'chat.quote': 'Kutip',
+  'chat.rail.label': 'Pesan Anda',
   'chat.react.failed': 'Tidak dapat memberi reaksi',
   'chat.react.label': 'Beri reaksi',
   'chat.react.with': 'Beri reaksi {emoji}',

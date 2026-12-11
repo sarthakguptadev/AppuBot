@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} ถาม',
   'chat.question.expired': 'คำถามนี้สิ้นสุดลงโดยไม่มีคำตอบ',
   'chat.quote': 'อ้างอิง',
+  'chat.rail.label': 'ข้อความของคุณ',
   'chat.react.failed': 'แสดงความรู้สึกไม่ได้',
   'chat.react.label': 'แสดงความรู้สึก',
   'chat.react.with': 'แสดงความรู้สึกด้วย {emoji}',

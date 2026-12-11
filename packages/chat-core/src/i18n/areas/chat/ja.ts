@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} からの質問',
   'chat.question.expired': 'この質問は回答のないまま終了しました。',
   'chat.quote': '引用',
+  'chat.rail.label': 'あなたのメッセージ',
   'chat.react.failed': 'リアクションできませんでした',
   'chat.react.label': 'リアクション',
   'chat.react.with': '{emoji} でリアクション',

@@ -142,6 +142,7 @@ export default {
   'chat.question.asks': '{name} запитує',
   'chat.question.expired': 'Час на відповідь на це запитання минув.',
   'chat.quote': 'Цитувати',
+  'chat.rail.label': 'Ваші повідомлення',
   'chat.react.failed': 'Не вдалося поставити реакцію',
   'chat.react.label': 'Реакція',
   'chat.react.with': 'Реакція {emoji}',

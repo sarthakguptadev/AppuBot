@@ -142,6 +142,7 @@ export default {
   'chat.question.asks': '{name} pyta',
   'chat.question.expired': 'To pytanie zakończyło się bez odpowiedzi.',
   'chat.quote': 'Cytuj',
+  'chat.rail.label': 'Twoje wiadomości',
   'chat.react.failed': 'Nie udało się zareagować',
   'chat.react.label': 'Zareaguj',
   'chat.react.with': 'Zareaguj: {emoji}',

@@ -136,6 +136,7 @@ export default {
   'chat.question.asks': '{name} पूछ रहा है',
   'chat.question.expired': 'यह सवाल बिना जवाब के ख़त्म हो गया।',
   'chat.quote': 'उद्धृत करें',
+  'chat.rail.label': 'आपके संदेश',
   'chat.react.failed': 'प्रतिक्रिया नहीं दी जा सकी',
   'chat.react.label': 'प्रतिक्रिया दें',
   'chat.react.with': '{emoji} से प्रतिक्रिया दें',

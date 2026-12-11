@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} hỏi',
   'chat.question.expired': 'Câu hỏi này đã kết thúc mà không có câu trả lời.',
   'chat.quote': 'Trích dẫn',
+  'chat.rail.label': 'Tin nhắn của bạn',
   'chat.react.failed': 'Không bày tỏ cảm xúc được',
   'chat.react.label': 'Bày tỏ cảm xúc',
   'chat.react.with': 'Bày tỏ bằng {emoji}',

@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} 在问',
   'chat.question.expired': '这个问题未得到回答就结束了。',
   'chat.quote': '引用',
+  'chat.rail.label': '你的消息',
   'chat.react.failed': '无法回应',
   'chat.react.label': '回应',
   'chat.react.with': '用 {emoji} 回应',

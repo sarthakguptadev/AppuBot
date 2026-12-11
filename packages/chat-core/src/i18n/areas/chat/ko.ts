@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name}이(가) 묻습니다',
   'chat.question.expired': '이 질문은 답변 없이 종료되었습니다.',
   'chat.quote': '인용',
+  'chat.rail.label': '내 메시지',
   'chat.react.failed': '반응을 남길 수 없습니다',
   'chat.react.label': '반응',
   'chat.react.with': '{emoji}(으)로 반응',

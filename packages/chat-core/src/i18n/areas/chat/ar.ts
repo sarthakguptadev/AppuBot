@@ -148,6 +148,7 @@ export default {
   'chat.question.asks': 'يسأل {name}',
   'chat.question.expired': 'انتهى هذا السؤال دون رد.',
   'chat.quote': 'اقتباس',
+  'chat.rail.label': 'رسائلك',
   'chat.react.failed': 'تعذّر التفاعل',
   'chat.react.label': 'تفاعل',
   'chat.react.with': 'تفاعل بـ{emoji}',

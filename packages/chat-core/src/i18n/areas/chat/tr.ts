@@ -136,6 +136,7 @@ export default {
   'chat.question.asks': '{name} soruyor',
   'chat.question.expired': 'Bu soru yanıt verilmeden sona erdi.',
   'chat.quote': 'Alıntıla',
+  'chat.rail.label': 'Mesajların',
   'chat.react.failed': 'Tepki verilemedi',
   'chat.react.label': 'Tepki ver',
   'chat.react.with': '{emoji} ile tepki ver',
