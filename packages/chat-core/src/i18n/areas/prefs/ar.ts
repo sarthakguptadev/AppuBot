@@ -959,4 +959,6 @@ export default {
   "prefs.usage.machine.cores_few": "{count} أنوية",
   "prefs.usage.machine.cores_many": "{count} نواة",
   "prefs.usage.machine.cores_other": "{count} نواة",
+  "prefs.providers.pool": "تبديل الحساب عند الحد",
+  "prefs.providers.poolFor": "تبديل حساب {agent} عند الحد",
 } satisfies Translation<typeof en>;

@@ -867,4 +867,6 @@ export default {
   "prefs.usage.machine.label": "CPU {cpu}, মেমরি {memory}",
   "prefs.usage.machine.cores_one": "{count}টি কোর",
   "prefs.usage.machine.cores_other": "{count}টি কোর",
+  "prefs.providers.pool": "সীমায় পৌঁছালে অ্যাকাউন্ট বদলান",
+  "prefs.providers.poolFor": "সীমায় পৌঁছালে {agent} অ্যাকাউন্ট বদলান",
 } satisfies Translation<typeof en>;

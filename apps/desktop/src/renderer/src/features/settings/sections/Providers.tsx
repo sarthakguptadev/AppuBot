@@ -15,6 +15,7 @@ import { AddCustomDialog, type AddCustomStep } from '../../providers/AddCustomDi
 import { DeleteButton } from '../../../components/rare/DeleteButton';
 import { reloadEndpoints, useEndpoints } from '../../providers/endpoints';
 import { RegistryCatalog, useRegistry, type Registry } from '../../providers/RegistryCatalog';
+import { AccountPools } from '../../providers/AccountPools';
 import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfiles } from '../../providers/ProfilesGroup';
 import { ACP_REGISTRY, PROFILE_HOME_ENV } from '@appubot/protocol';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
@@ -312,6 +313,8 @@ export function ProvidersSection() {
           <SettingsEmptyState>{t('prefs.providers.empty')}</SettingsEmptyState>
         )}
       </SettingsGroup>
+
+      <AccountPools />
 
       {ACP_REGISTRY ? <RegistryCatalog registry={registry} /> : null}
 

@@ -1037,4 +1037,6 @@ export default {
   "main.hold.title": "{agent}の使用上限に達しました",
   "main.hold.until_other": "{count}個のボットが{time}まで待機中",
   "main.hold.later_other": "{count}個のボットが待機中、後で再試行します",
+  "main.hold.channel": "{bot}は{time}まで使用上限に達しています。メッセージはその時に送られます。",
+  "main.hold.channelLater": "{bot}は使用上限に達しています。メッセージはリセット後に送られます。",
 } satisfies Translation<typeof en>;

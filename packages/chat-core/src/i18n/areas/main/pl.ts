@@ -1064,4 +1064,6 @@ export default {
   "main.hold.later_few": "{count} boty czekają, ponowna próba później",
   "main.hold.later_many": "{count} botów czeka, ponowna próba później",
   "main.hold.later_other": "{count} bota czeka, ponowna próba później",
+  "main.hold.channel": "{bot} osiągnął limit użycia do {time}. Twoja wiadomość zostanie wtedy wysłana.",
+  "main.hold.channelLater": "{bot} osiągnął limit użycia. Twoja wiadomość zostanie wysłana po jego odnowieniu.",
 } satisfies Translation<typeof en>;

@@ -7,7 +7,7 @@
  * or outage error (`STRIKE_MS`; a limit until its reset when the meters know it). The next turns then go straight to
  * a backup instead of failing again, and the chat's own model is tried again once none of that holds.
  */
-import { agentDisplayName, failureKind, limitsForModel } from '@appubot/chat-core';
+import { agentDisplayName, failureKind, limitsForModel, poolOf } from '@appubot/chat-core';
 import type { BackupModel, BackupReason, Bot, Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { LoginScope } from './logins';
@@ -84,16 +84,24 @@ export class Backups {
     this.strikes.delete(keyOf(scope, m));
   }
 
-  /** the chat's own model, then the bot's backups, each once */
-  candidates(bot: Pick<Bot, 'backups'>, own: BackupModel): BackupModel[] {
+  /**
+   * The same model on the other plan accounts of its agent a turn carries on with at a usage limit (Settings › Agents
+   * › Switch accounts), in the person's order; none when switched off.
+   */
+  pool(scope: LoginScope, own: BackupModel): BackupModel[] {
+    return poolOf(own, this.ctx.s.providers.list(scope), this.ctx.s.settings.get());
+  }
+
+  /** the chat's own model, the same model on its agent's other accounts (`pool`), then the bot's backups, each once */
+  candidates(bot: Pick<Bot, 'backups'>, own: BackupModel, scope: LoginScope): BackupModel[] {
     const out: BackupModel[] = [own];
-    for (const b of bot.backups ?? []) if (!out.some((c) => sameModel(c, b))) out.push(b);
+    for (const b of [...this.pool(scope, own), ...bot.backups ?? []]) if (!out.some((c) => sameModel(c, b))) out.push(b);
     return out;
   }
 
   /** The first of them that can answer, passing over those this turn already tried; undefined when none can. */
   pick(bot: Pick<Bot, 'backups'>, own: BackupModel, scope: LoginScope, tried: readonly Pick<BackupModel, 'providerId' | 'modelId'>[] = [], now = Date.now()): BackupModel | undefined {
-    return this.candidates(bot, own).find((c) => !tried.some((t) => sameModel(t, c)) && !this.blocked(scope, c, now));
+    return this.candidates(bot, own, scope).find((c) => !tried.some((t) => sameModel(t, c)) && !this.blocked(scope, c, now));
   }
 
   /** the model's name (`Opus 5.5`), or the agent's (`Codex · Work`) on its own default model */

@@ -913,4 +913,6 @@ export default {
   "prefs.usage.machine.cores_few": "{count} rdzenie",
   "prefs.usage.machine.cores_many": "{count} rdzeni",
   "prefs.usage.machine.cores_other": "{count} rdzenia",
+  "prefs.providers.pool": "Zmieniaj konto po osiągnięciu limitu",
+  "prefs.providers.poolFor": "Zmieniaj konto {agent} po osiągnięciu limitu",
 } satisfies Translation<typeof en>;

@@ -867,4 +867,6 @@ export default {
   "prefs.usage.machine.label": "CPU {cpu}, memoria {memory}",
   "prefs.usage.machine.cores_one": "{count} core",
   "prefs.usage.machine.cores_other": "{count} core",
+  "prefs.providers.pool": "Cambia account al limite",
+  "prefs.providers.poolFor": "Cambia account {agent} al limite",
 } satisfies Translation<typeof en>;

@@ -867,4 +867,6 @@ export default {
   "prefs.usage.machine.label": "Processeur {cpu}, mémoire {memory}",
   "prefs.usage.machine.cores_one": "{count} cœur",
   "prefs.usage.machine.cores_other": "{count} cœurs",
+  "prefs.providers.pool": "Changer de compte à la limite",
+  "prefs.providers.poolFor": "Changer de compte {agent} à la limite",
 } satisfies Translation<typeof en>;

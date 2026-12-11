@@ -1029,4 +1029,6 @@ export default {
   "main.hold.until_other": "{count} bots en attente jusqu’à {time}",
   "main.hold.later_one": "{count} bot en attente, nouvel essai plus tard",
   "main.hold.later_other": "{count} bots en attente, nouvel essai plus tard",
+  "main.hold.channel": "{bot} a atteint sa limite d’utilisation jusqu’à {time}. Ton message partira à ce moment-là.",
+  "main.hold.channelLater": "{bot} a atteint sa limite d’utilisation. Ton message partira à sa réinitialisation.",
 } satisfies Translation<typeof en>;

@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "Plan sınırı doldu. {time} saatine kadar kredi.",
   "chat.limit.extraLater": "Plan sınırı doldu. Şimdilik kredi kullanılıyor.",
   "chat.limit.dismiss": "Kapat",
+  "chat.hold.detailChannel": "Henüz başlamadı. {agent} adlı botu başka bir modele geçir ya da {time} saatine kadar bekle.",
+  "chat.hold.detailChannelLater": "Henüz başlamadı. {agent} adlı botu başka bir modele geçir ya da sınırın bitmesini bekle.",
 } satisfies Translation<typeof en>;

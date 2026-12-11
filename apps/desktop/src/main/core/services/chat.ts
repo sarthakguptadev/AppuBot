@@ -1001,9 +1001,9 @@ export class ChatService {
     const thread = this.ctx.s.threads.require(run.threadId);
     const bot = this.ctx.s.bots.require(thread.botId);
     const list = { backups: backupsOf(bot, this.ctx.s.settings.get()) };
-    if (!thread.fallback && !list.backups.length) return;
     const scope = this.ctx.s.logins.scopeOfBot(bot);
     const own = ownModel(thread);
+    if (!thread.fallback && !list.backups.length && !this.backups.pool(scope, own).length) return;
     // asking first: a backup the person sent it to stays until the chat's own model can answer again
     if (asksFirst(bot, list.backups) && thread.fallback && this.backups.blocked(scope, own) && !this.backups.blocked(scope, thread)) return;
     const want = this.backups.pick(list, own, scope);
@@ -1031,11 +1031,11 @@ export class ChatService {
     // when its limit comes back is read now, so the chat returns to it on time
     if (reason === 'limit') void this.ctx.s.limits.request(scope, [thread.providerId], 'force').catch(() => undefined);
     const list = { backups: backupsOf(bot, this.ctx.s.settings.get()) };
-    if (!list.backups.length) return undefined;
     const own = ownModel(thread);
+    if (!list.backups.length && !this.backups.pool(scope, own).length) return undefined;
     const next = this.backups.pick(list, own, scope, tried);
     if (!next) {
-      const why = this.backups.candidates(list, own).flatMap((c) => {
+      const why = this.backups.candidates(list, own, scope).flatMap((c) => {
         const r = tried.find((x) => sameModel(x, c))?.reason ?? this.backups.blocked(scope, c)?.reason;
         return r ? [t(`main.backup.why.${REASON_KEY[r]}`, { model: this.backups.label(scope, c) })] : [];
       });
@@ -1054,7 +1054,8 @@ export class ChatService {
 
   /**
    * The usage limit a person's message would wait on (`Thread.held`): its bot asks first (`asksFirst`) and the model
-   * the chat is on is at its limit. A bot's side threads, groups and AppuBot's own turns never wait.
+   * the chat is on is at its limit, with no other account of its agent able to answer (`Backups.pool`). A bot's side
+   * threads, groups and AppuBot's own turns never wait.
    */
   private heldBy(job: Job, thread: Thread): Blocked | undefined {
     if (!job.userMsg || job.stay || !HOLD_VIA.has(job.via) || thread.task || thread.source === 'group') return undefined;
@@ -1064,7 +1065,9 @@ export class ChatService {
     // back on its own model once that can answer (`toAnsweringModel`)
     if (thread.fallback && !this.backups.blocked(scope, ownModel(thread))) return undefined;
     const by = this.backups.blocked(scope, thread);
-    return by?.reason === 'limit' ? by : undefined;
+    if (by?.reason !== 'limit') return undefined;
+    // another account of the same agent can answer: the turn carries on there (`toAnsweringModel`), nothing waits
+    return this.backups.pool(scope, ownModel(thread)).some((c) => !this.backups.blocked(scope, c)) ? undefined : by;
   }
 
   /** The message waits: the chat shows it held, the person hears of it once per agent, and the limit is checked again at its reset. */
@@ -1089,6 +1092,11 @@ export class ChatService {
     this.armHold(run, by.until && by.until + HOLD_GRACE_MS > now ? by.until + HOLD_GRACE_MS : now + HOLD_RECHECK_MS);
     this.ctx.log.info(`thread ${thread.id}: ${thread.providerId} is at its usage limit; the message waits${by.until ? ` until ${new Date(by.until).toISOString()}` : ''}`);
     this.noticeHold(thread, held);
+    // whoever wrote from a channel hears it waits, once a message
+    if (job.via === 'channel' && !prev) {
+      const bot = this.ctx.s.bots.require(thread.botId);
+      this.ctx.s.channels.said(job.agentMessageId, `⏳ ${reset ? t('main.hold.channel', { bot: bot.name, time: holdTime(reset) }) : t('main.hold.channelLater', { bot: bot.name })}`);
+    }
   }
 
   private armHold(run: ThreadRun, at: number): void {

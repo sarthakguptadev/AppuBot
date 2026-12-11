@@ -1037,4 +1037,6 @@ export default {
   "main.hold.title": "{agent} ใช้งานถึงขีดจำกัดแล้ว",
   "main.hold.until_other": "บอท {count} ตัวรอถึง {time}",
   "main.hold.later_other": "บอท {count} ตัวกำลังรอ จะลองอีกครั้งภายหลัง",
+  "main.hold.channel": "{bot} ใช้งานถึงขีดจำกัดจนถึง {time} ข้อความของคุณจะส่งเมื่อถึงเวลานั้น",
+  "main.hold.channelLater": "{bot} ใช้งานถึงขีดจำกัดแล้ว ข้อความของคุณจะส่งเมื่อรีเซ็ต",
 } satisfies Translation<typeof en>;

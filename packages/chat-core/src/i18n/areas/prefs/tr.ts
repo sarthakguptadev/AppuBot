@@ -867,4 +867,6 @@ export default {
   "prefs.usage.machine.label": "CPU {cpu}, bellek {memory}",
   "prefs.usage.machine.cores_one": "{count} çekirdek",
   "prefs.usage.machine.cores_other": "{count} çekirdek",
+  "prefs.providers.pool": "Sınırda hesap değiştir",
+  "prefs.providers.poolFor": "Sınırda {agent} hesabını değiştir",
 } satisfies Translation<typeof en>;

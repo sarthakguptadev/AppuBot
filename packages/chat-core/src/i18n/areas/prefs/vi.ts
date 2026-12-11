@@ -844,4 +844,6 @@ export default {
   "prefs.usage.machine.usedOf": "{used} / {total}",
   "prefs.usage.machine.label": "CPU {cpu}, bộ nhớ {memory}",
   "prefs.usage.machine.cores_other": "{count} lõi",
+  "prefs.providers.pool": "Đổi tài khoản khi chạm giới hạn",
+  "prefs.providers.poolFor": "Đổi tài khoản {agent} khi chạm giới hạn",
 } satisfies Translation<typeof en>;
