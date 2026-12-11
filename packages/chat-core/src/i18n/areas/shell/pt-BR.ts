@@ -1236,6 +1236,7 @@ export default {
   'library.favourites.add': 'Adicionar aos favoritos',
   'library.favourites.remove': 'Remover dos favoritos',
   'library.moveTo': 'Mover para',
+  'library.moveToBot': 'Mover para {name}',
   'library.move': 'Mover',
   'library.takeOut': 'Tirar da pasta',
   'library.undo': 'Desfazer',

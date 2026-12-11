@@ -589,28 +589,30 @@ export function Radar({ data, width, height, hidden, hot, title }: BodyProps) {
   return (
     <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
-        {[1, 2, 3, 4, 5].map((k) => <polygon key={k} points={ring((hi / 5) * k)} fill="none" className="dash-gridline dash-solid" />)}
+        {[1, 2, 3, 4, 5].map((k) => <polygon key={k} points={ring((hi / 5) * k)} fill="none" className="dash-gridline dash-solid dash-ring" style={{ transformOrigin: `${cx}px ${cy}px`, animationDelay: `${(k - 1) * 80}ms` }} />)}
         {data.labels.map((l, i) => {
           const [x, y] = pt(i, hi);
           const [lx, ly] = pt(i, hi * 1.1);
           const side = Math.abs(lx - cx) < 4 ? 'middle' : lx > cx ? 'start' : 'end';
           return (
             <g key={i}>
-              <line x1={cx} y1={cy} x2={x} y2={y} className="dash-gridline dash-solid" />
-              <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={cn(AXIS, at?.i === i && 'fill-[var(--ab-fg)]')}>{clip(l, pad)}</text>
+              <line x1={cx} y1={cy} x2={x} y2={y} className="dash-gridline dash-solid dash-ring" style={{ transformOrigin: `${cx}px ${cy}px`, animationDelay: `${i * 50}ms` }} />
+              <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={cn(AXIS, 'dash-fade', at?.i === i && 'fill-[var(--ab-fg)]')} style={{ animationDelay: `${1100 + Math.min(i, 12) * 30}ms` }}>{clip(l, pad)}</text>
             </g>
           );
         })}
-        {shown.map(({ s, k }) => (
-          <g key={k} opacity={hot !== null && hot !== k ? 0.3 : 1} className="dash-pop" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+      </svg>
+      {shown.map(({ s, k }, j) => (
+        <svg key={k} width={width} height={height} className="dash-sweep absolute inset-0 overflow-visible" style={{ animationDelay: `${200 + j * 150}ms` }} aria-hidden>
+          <g opacity={hot !== null && hot !== k ? 0.3 : 1} className="transition-opacity duration-150">
             <polygon points={data.labels.map((_, i) => pt(i, Math.max(0, num(s.values[i]) ?? 0)).map((p) => p.toFixed(1)).join(',')).join(' ')} fill={seriesColor(k)} fillOpacity={0.16} stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" />
             {data.labels.map((_, i) => {
               const [x, y] = pt(i, Math.max(0, num(s.values[i]) ?? 0));
               return <circle key={i} cx={x} cy={y} r={at?.i === i ? 3 : 2} fill={seriesColor(k)} />;
             })}
           </g>
-        ))}
-      </svg>
+        </svg>
+      ))}
       <HeldTip tip={at ? <Tip x={place(at.i).x} y={place(at.i).y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null} />
     </div>
   );
@@ -718,7 +720,7 @@ export function Scatter({ data, width, height, hidden, hot, title }: BodyProps) 
         {data.axes?.x ? <text x={left + w / 2} y={height - 4} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.x}</text> : null}
         {data.axes?.y ? <text transform={`translate(12, ${8 + h / 2}) rotate(-90)`} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.y}</text> : null}
         {pts.map((p, i) => (
-          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} className="dash-fade" style={{ animationDelay: `${Math.min(i * 8, 400)}ms` }} />
+          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} className="dash-dot-in" style={{ animationDelay: `${Math.round((Math.max(0, x(p.x) - left) / Math.max(1, w)) * 600)}ms` }} />
         ))}
       </svg>
       <HeldTip tip={at && cur ? (

@@ -1290,6 +1290,7 @@ export const en = {
   'library.favourites.add': 'Add to favourites',
   'library.favourites.remove': 'Remove from favourites',
   'library.moveTo': 'Move to',
+  'library.moveToBot': 'Move to {name}',
   'library.move': 'Move',
   'library.takeOut': 'Take out of folder',
   'library.undo': 'Undo',

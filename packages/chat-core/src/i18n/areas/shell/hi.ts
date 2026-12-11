@@ -1236,6 +1236,7 @@ export default {
   'library.favourites.add': 'पसंदीदा में जोड़ें',
   'library.favourites.remove': 'पसंदीदा से हटाएँ',
   'library.moveTo': 'यहाँ ले जाएँ',
+  'library.moveToBot': '{name} में ले जाएँ',
   'library.move': 'ले जाएँ',
   'library.takeOut': 'फ़ोल्डर से बाहर निकालें',
   'library.undo': 'पहले जैसा करें',

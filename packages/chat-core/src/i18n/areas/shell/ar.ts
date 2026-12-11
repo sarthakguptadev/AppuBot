@@ -1344,6 +1344,7 @@ export default {
   'library.favourites.add': 'إضافة إلى المفضلة',
   'library.favourites.remove': 'إزالة من المفضلة',
   'library.moveTo': 'نقل إلى',
+  'library.moveToBot': 'نقل إلى {name}',
   'library.move': 'نقل',
   'library.takeOut': 'إخراج من المجلد',
   'library.undo': 'تراجع',

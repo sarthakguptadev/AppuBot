@@ -1236,6 +1236,7 @@ export default {
   'library.favourites.add': 'পছন্দের তালিকায় যোগ করুন',
   'library.favourites.remove': 'পছন্দের তালিকা থেকে সরান',
   'library.moveTo': 'সরান…',
+  'library.moveToBot': '{name}-এ সরান',
   'library.move': 'সরান',
   'library.takeOut': 'ফোল্ডার থেকে বের করুন',
   'library.undo': 'আগের অবস্থায় ফেরান',

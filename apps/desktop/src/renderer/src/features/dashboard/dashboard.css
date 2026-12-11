@@ -176,7 +176,9 @@ html[data-platform="darwin"] .dash-window .page-frame > .app-header { padding-in
 .dash-head-icon:hover, .dash-head-icon:focus-visible { background: #f0f0f2; color: var(--ab-fg); }
 .dark .dash-head-icon:hover, .dark .dash-head-icon:focus-visible { background: #242424; }
 /* a chart's intro as its card first appears: lines and areas draw on, bars grow one after another, the donut sweeps
-   round, the gauge's notches fill, the heatmap comes in row by row and a plan's tasks one after another over 2.6s */
+   round, the gauge's notches fill, the heatmap comes in row by row and a plan's tasks one after another over 2.6s; a
+   radar's rings and spokes spring out before each series sweeps round, a scatter's points pop in from left to right,
+   and a sankey's flows draw on before its nodes grow and its names fade in */
 @property --dash-sweep { syntax: '<angle>'; inherits: false; initial-value: 360deg; }
 .dash-reveal { animation: dash-reveal 1150ms cubic-bezier(0.33, 1, 0.68, 1) both; }
 @keyframes dash-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -190,11 +192,15 @@ html[data-platform="darwin"] .dash-window .page-frame > .app-header { padding-in
 @keyframes dash-notch { from { opacity: 0; transform: scale(0.6); } }
 .dash-fade { animation: dash-fade 420ms ease-out both; }
 @keyframes dash-fade { from { opacity: 0; } }
-.dash-pop { transform-box: view-box; animation: dash-pop 650ms cubic-bezier(0.33, 1, 0.68, 1) both; }
-@keyframes dash-pop { from { opacity: 0; transform: scale(0.4); } }
+.dash-ring { transform-box: view-box; animation: dash-ring 600ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes dash-ring { from { opacity: 0; transform: scale(0); } }
+.dash-dot-in { transform-box: fill-box; transform-origin: center; animation: dash-dot-in 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@keyframes dash-dot-in { from { opacity: 0; transform: scale(0); } }
+.dash-node-in { transform-box: fill-box; transform-origin: center; animation: dash-node-in 400ms cubic-bezier(0.33, 1, 0.68, 1) both; }
+@keyframes dash-node-in { from { opacity: 0; transform: scaleY(0); } }
 /* reduced motion: no intros and no transitions in the charts (the cards' slide and settle are skipped in DashboardView) */
 @media (prefers-reduced-motion: reduce) {
-  .dash-board :is(.dash-reveal, .dash-grow, .dash-grow-x, .dash-sweep, .dash-notch, .dash-fade, .dash-pop, .dash-gantt-in *) { animation: none !important; }
+  .dash-board :is(.dash-reveal, .dash-grow, .dash-grow-x, .dash-sweep, .dash-notch, .dash-fade, .dash-ring, .dash-dot-in, .dash-node-in, .dash-gantt-in *) { animation: none !important; }
   .dash-board .dash-plot, .dash-board .dash-plot *, .dash-board svg, .dash-board svg * { transition: none !important; }
 }
 /* a ```chart block in a note: a chart 220px tall in the note's flow */

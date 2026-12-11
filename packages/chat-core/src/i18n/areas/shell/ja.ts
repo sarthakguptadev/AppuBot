@@ -1209,6 +1209,7 @@ export default {
   'library.favourites.add': 'お気に入りに追加',
   'library.favourites.remove': 'お気に入りから削除',
   'library.moveTo': '移動先',
+  'library.moveToBot': '{name} に移動',
   'library.move': '移動',
   'library.takeOut': 'フォルダから出す',
   'library.undo': '元に戻す',

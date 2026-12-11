@@ -1209,6 +1209,7 @@ export default {
   'library.favourites.add': '즐겨찾기에 추가',
   'library.favourites.remove': '즐겨찾기에서 삭제',
   'library.moveTo': '이동할 위치',
+  'library.moveToBot': '{name}(으)로 이동',
   'library.move': '이동',
   'library.takeOut': '폴더에서 빼기',
   'library.undo': '실행 취소',

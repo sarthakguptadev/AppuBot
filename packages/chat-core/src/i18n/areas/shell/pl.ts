@@ -1290,6 +1290,7 @@ export default {
   'library.favourites.add': 'Dodaj do ulubionych',
   'library.favourites.remove': 'Usuń z ulubionych',
   'library.moveTo': 'Przenieś do',
+  'library.moveToBot': 'Przenieś do {name}',
   'library.move': 'Przenieś',
   'library.takeOut': 'Wyjmij z folderu',
   'library.undo': 'Cofnij',
