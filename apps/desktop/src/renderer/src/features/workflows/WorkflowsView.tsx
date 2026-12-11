@@ -6,11 +6,11 @@
 // saved once it is changed, run or renamed.
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow } from '@appubot/protocol';
-import { nodeSize } from '@appubot/chat-core';
-import { Button } from '../../components/ui';
+import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowTemplate } from '@appubot/chat-core';
+import { Button, Spinner } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
-import { useStore } from '../../lib/store';
+import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { activeComputer } from '../../lib/gateway';
 import { useBoard, type BoardDoc } from './useBoard';
@@ -20,7 +20,8 @@ import type { Camera } from './geometry';
 import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
 import { Switcher } from './Switcher';
-import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { StartPicker } from './StartPicker';
+import { WORKFLOWS_KEY, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import './workflows.css';
 
@@ -36,7 +37,12 @@ const opened = (computer: string) => ({ computer, ids: readTabs(store(), compute
 
 export function WorkflowsView() {
   const t = useT();
-  const { data, failed } = useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
+  const { data, failed, loading, reload } = useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
+  const old = useWorkflowSupport((s) => s.old.includes(activeComputer()));
+  useEffect(() => {
+    if (!failed || data || old) return;
+    const id = pushToast({ id: 'workflows-load', title: t('workflows.failed'), level: 'error', actions: [{ label: t('workflows.tryAgain'), primary: true, onClick: () => { dismissToast(id); void reload(); } }] });
+  }, [failed, data, old]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => asWorkflows(data).sort((a, b) => a.createdAt - b.createdAt), [data]);
   const known = useMemo(() => new Set(list.map((w) => w.id)), [list]);
   const computer = activeComputer();
@@ -123,11 +129,33 @@ export function WorkflowsView() {
     onMove: (id: string, index: number) => setTabs(moveTab(drawn, id, index)),
   };
 
+  // a new workflow's start offers the one before it, a step back
+  const before = !current && canGo.back ? step(kept.trail, -1, known) : null;
+  const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
+
+  if (old) return <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   return (
     shown ? (
-      <BoardGuard key={shown.id}><Page workflow={shown} blank={!current} list={list} tabs={tabs} tabActions={tabActions} onPick={pick} onCreated={created} onDeleted={deleted} onGo={go} canGo={canGo} /></BoardGuard>
+      <BoardGuard key={shown.id}>
+        <Page
+          workflow={shown}
+          blank={!current}
+          list={list}
+          tabs={tabs}
+          tabActions={tabActions}
+          onPick={pick}
+          onCreated={created}
+          onDeleted={deleted}
+          onGo={go}
+          canGo={canGo}
+          refreshing={loading && !!data}
+          back={backTo ? { name: backTo.name, onOpen: () => go(-1) } : undefined}
+        />
+      </BoardGuard>
     ) : (
-      <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box" /></PageFrame>
+      <PageFrame title={t('workflows.title')} className="wf-root">
+        <div className="wf-box grid place-items-center"><Spinner size={28} className="wf-opening text-[var(--wf-fg)]" /></div>
+      </PageFrame>
     )
   );
 }
@@ -140,9 +168,13 @@ function blankWorkflow(name: string): Workflow {
   return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], createdAt: now, updatedAt: now } as Workflow;
 }
 
-function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, onDeleted, onGo, canGo }: {
+function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, onDeleted, onGo, canGo, refreshing, back }: {
   workflow: Workflow; blank: boolean; list: Workflow[]; tabs: TabInfo[]; tabActions: Omit<TabActions, 'onRename'>; onPick: (id: string) => void;
   onCreated: (from: string, id: string) => void; onDeleted: (id: string) => void; onGo: (step: -1 | 1) => void; canGo: { back: boolean; forward: boolean };
+  /** the list on screen is the one kept from before, being read again from the computer */
+  refreshing: boolean;
+  /** the workflow a new one was opened from, a click away on its start */
+  back?: { name: string; onOpen: () => void };
 }) {
   const t = useT();
   const bots = useStore((s) => s.bots);
@@ -177,6 +209,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
   const setMinimap = (on: boolean) => { kept = { ...kept, minimap: on }; setMinimapState(on); };
   const setHud = (on: boolean) => { kept = { ...kept, hud: on }; setHudState(on); };
   const compact = useCompact(size.w);
+  const updating = useLater(refreshing, UPDATING_AFTER_MS);
 
   useEffect(() => { if (!blank) void loadRuns(w.id); }, [w.id, blank]);
   useLayoutEffect(() => {
@@ -202,6 +235,21 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
   const canTidy = board.doc.nodes.length > 1;
   const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
   const paused = !w.enabled && hasSchedule;
+  // an empty board (or a new one not yet touched) offers workflows to start from, until Blank is picked
+  const [startDismissed, setStartDismissed] = useState(false);
+  const starting = !startDismissed && !viewingPast && (board.doc.nodes.length === 0 || (blank && board.doc.nodes === w.nodes));
+  const offered = useMemo(() => (starting ? templatesOffered(bots.length > 0) : []), [starting, bots.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const startFrom = (tpl: WorkflowTemplate) => {
+    const made = templateBoard(tpl, { botId: bots[0]?.id });
+    if (!made) return;
+    const doc: BoardDoc = { nodes: made.nodes, edges: made.edges, groups: [] };
+    const patch = { ...(w.name === t('workflows.new') ? { name: templateTitle(tpl) } : {}), ...(templateStartsItself(tpl) && w.enabled ? { enabled: false } : {}) };
+    if (blank) void create(patch, doc);
+    else if (Object.keys(patch).length) void saveWorkflow(w.id, patch);
+    board.change(doc);
+    board.setSelected(new Set());
+    requestAnimationFrame(() => handle.current?.fit());
+  };
 
   const start = async (o: { from?: string; only?: boolean; dryRun?: boolean } = {}) => {
     board.flush();
@@ -263,6 +311,9 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
           onAnswer={(nodeId, approve, note) => { if (run) void answerRun(run.id, approve, note, nodeId); }}
           hud={{ shown: hud, toggle: () => setHud(!hud) }}
         />
+        {starting ? <StartPicker templates={offered} onTemplate={startFrom} onBlank={() => setStartDismissed(true)} open={back} cover={board.doc.nodes.length > 0} /> : null}
+        {updating ? <div data-hud aria-hidden className="wf-updating"><Spinner size={14} />{t('workflows.updating')}</div> : null}
+        <div role="status" className="sr-only">{updating ? t('workflows.updating') : ''}</div>
         {hud ? (
           <>
             <Switcher workflow={w} blank={blank} onSave={save} onRename={() => setRenaming(w.id)} list={list} onPick={onPick} onNew={tabActions.onNew} onDeleted={onDeleted} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
@@ -284,6 +335,20 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
     </div>
     </PageFrame>
   );
+}
+
+/** a refresh that takes longer than this says so on the board */
+const UPDATING_AFTER_MS = 400;
+
+/** `on`, once it has stayed on for `ms` (a quick refresh shows nothing) */
+function useLater(on: boolean, ms: number): boolean {
+  const [later, setLater] = useState(false);
+  useEffect(() => {
+    if (!on) { setLater(false); return; }
+    const id = setTimeout(() => setLater(true), ms);
+    return () => clearTimeout(id);
+  }, [on, ms]);
+  return later;
 }
 
 /** a workflow that fails to draw shows one line and Try again instead of taking the page (and the window) down */

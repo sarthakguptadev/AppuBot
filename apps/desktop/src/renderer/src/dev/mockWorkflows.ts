@@ -2,7 +2,8 @@
  * Dev-only: Workflows in the browser preview (`?main=workflows`): two sample boards with a few past runs, and runs that
  * go step by step on timers (a bot's reply after a moment, an approval that waits for its buttons, a wait of a few
  * seconds; steps whose inputs are all in start together), so the board can be shown being made and run.
- * `&workflows=empty` starts with none; `&workflows=running` opens with a run going. Dry runs use the computer's
+ * `&workflows=empty` starts with none; `&workflows=running` opens with a run going; `old`, `fail` and `slow` show a
+ * computer too old for workflows, a list that can't be read and one still on its way. Dry runs use the computer's
  * own walk (chat-core `dryRunBoard`).
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
@@ -173,7 +174,12 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
   if (mode === 'running' && workflows[0]) start(workflows[0], {});
 
   return {
-    'workflows.list': () => workflows,
+    'workflows.list': () => {
+      if (mode === 'old') throw new GatewayError('unknown_method', 'Unknown method workflows.list');
+      if (mode === 'fail') throw new GatewayError('internal', 'The workflows file could not be read');
+      if (mode === 'slow') return new Promise<Workflow[]>(() => {});
+      return workflows;
+    },
     'workflows.create': (p) => {
       const now = Date.now();
       return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now }));

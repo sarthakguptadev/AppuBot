@@ -4,11 +4,13 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../lib/gateway', () => ({ activeComputer: () => 'mac', rpc: vi.fn() }));
+class GatewayError extends Error { constructor(public code: string, message: string) { super(message); } }
+const rpc = vi.fn();
+vi.mock('../../lib/gateway', () => ({ activeComputer: () => 'mac', rpc, GatewayError }));
 vi.mock('../../lib/actions', () => ({ call: vi.fn() }));
 
 const { setState } = await import('../../lib/store');
-const { WORKFLOWS_KEY, asWorkflows, keepNewestRecords, workflowUpdated, workflowsNow } = await import('./workflowsClient');
+const { WORKFLOWS_KEY, asWorkflows, keepNewestRecords, loadWorkflows, useWorkflowSupport, workflowUpdated, workflowsNow } = await import('./workflowsClient');
 
 const oldShape = {
   id: 'wfl_old', name: 'Morning brief', enabled: true, trigger: { kind: 'schedule', cron: '30 8 * * 1-5' },
@@ -53,5 +55,21 @@ describe('a run\'s step records', () => {
   it('leaves a run under the cap as it is', () => {
     const r = run([[1, 2]]);
     expect(keepNewestRecords(r, 5)).toBe(r);
+  });
+});
+
+describe('whether the computer has workflows', () => {
+  it('marks a computer that doesn\'t know the list as too old, and clears it once the list comes', async () => {
+    rpc.mockRejectedValueOnce(new GatewayError('unknown_method', 'Unknown method workflows.list'));
+    expect(await loadWorkflows()).toBeUndefined();
+    expect(useWorkflowSupport.getState().old).toEqual(['mac']);
+    rpc.mockResolvedValueOnce([board]);
+    expect((await loadWorkflows())?.map((w) => w.id)).toEqual(['wfl_new']);
+    expect(useWorkflowSupport.getState().old).toEqual([]);
+  });
+  it('takes any other failure as a list that couldn\'t be read, not an old computer', async () => {
+    rpc.mockRejectedValueOnce(new GatewayError('internal', 'Disk full'));
+    expect(await loadWorkflows()).toBeUndefined();
+    expect(useWorkflowSupport.getState().old).toEqual([]);
   });
 });

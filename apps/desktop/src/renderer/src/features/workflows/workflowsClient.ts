@@ -5,8 +5,9 @@
 // that can't be read is left out instead of breaking the page.
 import { create } from 'zustand';
 import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
-import { activeComputer, rpc } from '../../lib/gateway';
-import { call } from '../../lib/actions';
+import { GatewayError, activeComputer, rpc, type ComputerId } from '../../lib/gateway';
+import { call as callOn } from '../../lib/actions';
+import { t } from '../../lib/i18n';
 import { getState } from '../../lib/store';
 import { remember } from '../../lib/remembered';
 
@@ -19,6 +20,16 @@ interface RunsState {
   /** the workflows with older runs still to load (the last page came full) */
   older: Record<string, boolean>;
 }
+
+/** the computers whose AppuBot is too old for workflows (they don't know `workflows.list`) */
+export const useWorkflowSupport = create<{ old: readonly ComputerId[] }>(() => ({ old: [] }));
+function markOld(on: ComputerId, old: boolean): void {
+  const list = useWorkflowSupport.getState().old;
+  if (list.includes(on) !== old) useWorkflowSupport.setState({ old: old ? [...list, on] : list.filter((x) => x !== on) });
+}
+
+/** a workflow call; a failure says so in one short line */
+const call: typeof callOn = (method, params, opts = {}) => callOn(method, params, { errorTitle: t('workflows.failed'), ...opts });
 
 export const useRuns = create<RunsState>(() => ({ computer: activeComputer(), byWorkflow: {}, older: {} }));
 
@@ -76,7 +87,13 @@ export function workflowRun(r: WorkflowRun): void { putRun(r); }
 
 /* ---------------------------------------------------------- the calls */
 
-export const loadWorkflows = (): Promise<Workflow[] | undefined> => rpc('workflows.list').then(asWorkflows, () => undefined);
+export function loadWorkflows(): Promise<Workflow[] | undefined> {
+  const from = activeComputer();
+  return rpc('workflows.list').then(
+    (x) => { markOld(from, false); return asWorkflows(x); },
+    (e: unknown) => { if (e instanceof GatewayError && e.code === 'unknown_method') markOld(from, true); return undefined; },
+  );
+}
 
 /** a workflow's newest page of runs */
 export async function loadRuns(id: string): Promise<void> {
