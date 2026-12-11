@@ -42,6 +42,7 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
+import { applyDraftEdit, continueList, nestList } from './listEdit';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
 
@@ -425,6 +426,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (e.key === 'Escape') { e.preventDefault(); setText(text + ' '); return; }
     }
     if (isSendKey(e)) { e.preventDefault(); void send(); return; }
+    // a list: a new line starts its next item, Tab and Shift+Tab nest the items selected
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      const edit = e.key === 'Enter' ? continueList(el.value, el.selectionStart, el.selectionEnd) : nestList(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
+      if (edit) { e.preventDefault(); applyDraftEdit(el, edit); setCaret(edit.selStart); return; }
+    }
     // ↑ in an empty box (or on an unedited recalled prompt's first line) brings back what you sent, ↓ comes forward
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !images.length && !paths.length && !files.length) {
       const el = e.currentTarget;
