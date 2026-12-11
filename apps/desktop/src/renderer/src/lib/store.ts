@@ -246,7 +246,7 @@ export interface AppState {
 }
 
 /** The pages that take the chat's place: every chat searched, and the Dashboard. */
-export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'usage';
+export type MainPage = 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'threads' | 'usage';
 
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;

@@ -624,6 +624,23 @@ describe('side threads at the gateway', () => {
     await expect(old.call('threads.task', { id: before.threadId, action: 'retry' })).rejects.toMatchObject({ code: 'invalid_params' });
   }, 30_000);
 
+  it('lists only side threads, of every bot, when asked for them', async () => {
+    const other = r.core.services.bots.create(Methods['bots.create'].params.parse({ name: 'Other', providerId: r.bot.providerId }));
+    const mine = r.core.services.threads.create({ botId: r.bot.id });
+    const others = r.core.services.threads.create({ botId: other.id });
+    const a = r.core.services.tasks.startSide({ parentId: mine.id, title: 'Side of the first', brief: 'one' }, 'desktop');
+    const b = r.core.services.tasks.startSide({ parentId: others.id, title: 'Side of the other', brief: 'two' }, 'desktop');
+    const c = await open([THREADS_FEATURE]);
+    const side = await c.call('threads.list', { side: true, limit: 500 });
+    expect(side.every((t) => !!t.task)).toBe(true);
+    expect(side.map((t) => t.id)).toEqual(expect.arrayContaining([a.id, b.id]));
+    expect(side.some((t) => t.id === mine.id || t.id === others.id)).toBe(false);
+    const ofOther = await c.call('threads.list', { side: true, botId: other.id, limit: 500 });
+    expect(ofOther.map((t) => t.id)).toEqual([b.id]);
+    // an app that did not name threads still gets none
+    expect(await (await open()).call('threads.list', { side: true, limit: 500 })).toEqual([]);
+  }, 30_000);
+
   it('answers unavailable everywhere, and names no feature, while side threads are off', async () => {
     const offDir = join(dir, 'off', 'data');
     const off = await rig(offDir, () => 'ok', { sideThreads: false });
