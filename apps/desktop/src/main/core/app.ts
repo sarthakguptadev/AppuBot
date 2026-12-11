@@ -50,6 +50,7 @@ import { DashboardService } from './services/dashboard';
 import { WorkflowsService } from './services/workflows';
 import { WorkflowTools } from './services/workflowTools';
 import { WorkflowChatService } from './services/workflowChat';
+import { LibraryTools } from './services/libraryTools';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
@@ -172,6 +173,7 @@ export function createCore(deps: CoreDeps): Core {
   s.workflows = new WorkflowsService(ctx);
   s.workflowTools = new WorkflowTools(ctx);
   s.workflowChat = new WorkflowChatService(ctx);
+  s.libraryTools = new LibraryTools(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);

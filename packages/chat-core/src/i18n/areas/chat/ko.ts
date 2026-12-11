@@ -126,6 +126,7 @@ export default {
   'chat.media.reveal': '보기',
   'chat.media.play': '{name} 재생',
   'chat.plan.progress': '계획 · {total}개 중 {done}개 완료',
+  'chat.plan.title': '계획',
   'chat.page.cantShow': '이 페이지는 여기에서 표시할 수 없습니다.',
   'chat.question.ownAnswer': '직접 답변 입력',
   'chat.question.asked': '{name}의 질문',

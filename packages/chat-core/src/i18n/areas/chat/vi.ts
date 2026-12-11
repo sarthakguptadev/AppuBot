@@ -126,6 +126,7 @@ export default {
   'chat.media.reveal': 'Hiện',
   'chat.media.play': 'Phát {name}',
   'chat.plan.progress': 'Kế hoạch · xong {done} trên {total}',
+  'chat.plan.title': 'Kế hoạch',
   'chat.page.cantShow': 'Không thể hiển thị trang này ở đây.',
   'chat.question.ownAnswer': 'Nhập câu trả lời của bạn',
   'chat.question.asked': '{name} đã hỏi',

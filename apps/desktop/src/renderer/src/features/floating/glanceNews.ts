@@ -18,7 +18,7 @@ import type { Bot, Message, PermissionRequest } from '@appubot/protocol';
 import { loadConversation, usePendingAnswers } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { IN_FRONT_KEY, useStore } from '../../lib/store';
-import { besideChatInFront, newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
+import { besideChatInFront, chatsToLoad, newsReason, rankCells, rankWakes, workState, type BotState, type Cell, type Reason, type Wake } from './glanceModel';
 
 /** the main window's unread marks (lib/store.ts) */
 const UNREAD_KEY = 'appubot:unread:v1';
@@ -169,8 +169,9 @@ export function useGlance(seed?: GlanceSeed): Glance {
   }, []);
 
   // a thread waiting on a question needs its messages to show the question
+  const asked = useRef(new Set<string>());
   useEffect(() => {
-    for (const th of threads) if (th.status === 'waiting' && th.source !== 'group' && !convo[th.id]?.loaded) void loadConversation(th.id);
+    for (const id of chatsToLoad(threads, convo, asked.current)) void loadConversation(id);
   }, [threads, convo]);
 
   const glance = useMemo(() => {

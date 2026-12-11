@@ -126,6 +126,7 @@ export default {
   'chat.media.reveal': 'แสดง',
   'chat.media.play': 'เล่น {name}',
   'chat.plan.progress': 'แผน · เสร็จ {done} จาก {total}',
+  'chat.plan.title': 'แผน',
   'chat.page.cantShow': 'แสดงหน้านี้ที่นี่ไม่ได้',
   'chat.question.ownAnswer': 'พิมพ์คำตอบของคุณเอง',
   'chat.question.asked': '{name} ถาม',

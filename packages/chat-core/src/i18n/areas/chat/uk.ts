@@ -135,6 +135,7 @@ export default {
   'chat.media.reveal': 'Показати',
   'chat.media.play': 'Відтворити {name}',
   'chat.plan.progress': 'План · виконано {done} з {total}',
+  'chat.plan.title': 'План',
   'chat.page.cantShow': 'Цю сторінку не можна показати тут.',
   'chat.question.ownAnswer': 'Введіть власну відповідь',
   'chat.question.asked': '{name} запитав',

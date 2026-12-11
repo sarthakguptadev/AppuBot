@@ -129,6 +129,7 @@ export default {
   'chat.media.reveal': 'দেখান',
   'chat.media.play': '{name} চালান',
   'chat.plan.progress': 'পরিকল্পনা · {total}টির মধ্যে {done}টি শেষ',
+  'chat.plan.title': 'পরিকল্পনা',
   'chat.page.cantShow': 'এই পেজটি এখানে দেখানো যাবে না।',
   'chat.question.ownAnswer': 'নিজের উত্তর লিখুন',
   'chat.question.asked': '{name} জিজ্ঞেস করেছিল',

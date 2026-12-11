@@ -85,10 +85,20 @@
 .chat-new-line:last-child { transform-origin: left center; }
 [dir="rtl"] .chat-new-line:first-child { transform-origin: left center; }
 [dir="rtl"] .chat-new-line:last-child { transform-origin: right center; }
+/* a plan's steps coming back after a fold (Notices.tsx PlanChecklist): one after another, 28ms apart */
+@keyframes chat-plan-row { from { opacity: 0; transform: translateY(-4px) scale(.98); filter: blur(4px); } }
+.chat-plan-row { animation: chat-plan-row 320ms var(--ease-out-quint) both; animation-delay: calc(var(--i, 0) * 28ms); }
 @media (prefers-reduced-motion: reduce) {
   :is(.ab-pop, .ab-tip, .ab-scrim, .ab-sheet, .ab-chip, .ab-dot, .ab-round-in, .chat-sent, .chat-reply) { animation: none; }
   :is(.chat-new-word, .chat-new-line) { animation: none; }
+  .chat-plan-row { animation: none; }
 }
+/* the working row once the reply is in (AgentTurn.tsx): it stays a moment, then folds away, fading, softening and
+   settling 2px as its height closes; with reduced motion it simply goes */
+@keyframes chat-working-leave { to { grid-template-rows: 0fr; opacity: 0; filter: blur(2px); transform: translateY(2px); } }
+.chat-working-leave { display: grid; grid-template-rows: 1fr; animation: chat-working-leave 240ms var(--ease-out-quint) 500ms both; }
+.chat-working-leave > * { min-height: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .chat-working-leave { display: none; } }
 /* grey rows in place of something still being read (components/ui/Skeleton.tsx): they fade in only once the read
    takes a moment, so a quick answer goes straight from nothing to what was read */
 .ab-skeleton { animation: skeleton-in 200ms ease-out 180ms both; }

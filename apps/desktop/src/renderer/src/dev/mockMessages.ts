@@ -565,6 +565,13 @@ function workThread(id: string): Message[] {
   const t1 = ago(50_000);
   const running: Part[] = [
     text('On it, same steps for September.'),
+    {
+      type: 'plan', entries: [
+        { content: 'Check September’s merchants against the rules', priority: 'high', status: 'completed' },
+        { content: 'Build the September PDF', priority: 'high', status: 'in_progress' },
+        { content: 'Compare the totals with Numbers', priority: 'medium', status: 'pending' },
+      ],
+    },
     call('Read inbox/card-statement-september.csv', 'read', t1 + 3_000, 800, { locations: [{ path: `${APPU_WS}/inbox/card-statement-september.csv` }], content: [{ type: 'text', text: STATEMENT_CSV }] }),
     call('grep', 'search', t1 + 5_000, 600, { rawInput: { pattern: 'Other' }, content: [{ type: 'text', text: 'inbox/card-statement-september.csv:9' }] }),
     text('The rules already cover September’s merchants. Building the PDF now.'),

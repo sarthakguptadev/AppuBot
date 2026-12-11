@@ -1106,6 +1106,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.workflows.update': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.workflows.run': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.workflows.runs': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.library.folders': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
+    'agent.library.organize': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.bots.create': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.react': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
     'agent.vault.list': () => { throw new GatewayError('forbidden', 'Not in the mock'); },
