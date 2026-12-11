@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "Planlimiet op. Tegoed tot {time}.",
   "chat.limit.extraLater": "Planlimiet op. Voorlopig wordt tegoed gebruikt.",
   "chat.limit.dismiss": "Sluiten",
+  "chat.hold.detailChannel": "Nog niet gestart. Zet {agent} op een ander model of wacht tot {time}.",
+  "chat.hold.detailChannelLater": "Nog niet gestart. Zet {agent} op een ander model of wacht tot de limiet voorbij is.",
 } satisfies Translation<typeof en>;

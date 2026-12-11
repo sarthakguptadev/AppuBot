@@ -388,4 +388,6 @@ export default {
   "chat.limit.extraDetail": "Limit planu wyczerpany. Środki do {time}.",
   "chat.limit.extraLater": "Limit planu wyczerpany. Na razie używa środków.",
   "chat.limit.dismiss": "Zamknij",
+  "chat.hold.detailChannel": "Jeszcze nie rozpoczęto. Przełącz {agent} na inny model lub poczekaj do {time}.",
+  "chat.hold.detailChannelLater": "Jeszcze nie rozpoczęto. Przełącz {agent} na inny model lub poczekaj na koniec limitu.",
 } satisfies Translation<typeof en>;

@@ -1037,6 +1037,8 @@ export default {
   "main.hold.title": "{agent} mencapai batas penggunaannya",
   "main.hold.until_other": "{count} bot menunggu hingga {time}",
   "main.hold.later_other": "{count} bot menunggu, dicoba lagi nanti",
+  "main.hold.channel": "{bot} mencapai batas pemakaian sampai {time}. Pesanmu dikirim saat itu.",
+  "main.hold.channelLater": "{bot} mencapai batas pemakaian. Pesanmu dikirim saat batasnya direset.",
   "main.machine.alert.cpu": "CPU di {percent}%",
   "main.machine.alert.memory": "Memori {percent}% penuh",
   "main.machine.alert.disk": "Disk {percent}% penuh",

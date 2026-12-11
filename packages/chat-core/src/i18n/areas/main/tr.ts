@@ -1046,6 +1046,8 @@ export default {
   "main.hold.until_other": "{count} bot {time} saatine kadar bekliyor",
   "main.hold.later_one": "{count} bot bekliyor, daha sonra yeniden denenecek",
   "main.hold.later_other": "{count} bot bekliyor, daha sonra yeniden denenecek",
+  "main.hold.channel": "{bot} {time} saatine kadar kullanım sınırında. Mesajın o zaman gidecek.",
+  "main.hold.channelLater": "{bot} kullanım sınırında. Mesajın sınır sıfırlanınca gidecek.",
   "main.machine.alert.cpu": "CPU %{percent} seviyesinde",
   "main.machine.alert.memory": "Bellek %{percent} dolu",
   "main.machine.alert.disk": "Disk %{percent} dolu",

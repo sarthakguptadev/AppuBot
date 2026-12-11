@@ -9,7 +9,7 @@
 // animated clip, so its width, height and corners move together without a layout per frame.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue, type TargetAndTransition } from 'motion/react';
-import { sentBubble, timeAgo } from '@appubot/chat-core';
+import { holdTime, sentBubble, timeAgo } from '@appubot/chat-core';
 import type { BotMood } from '@appubot/chat-core';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
 import { AlertTriangle, ArrowUp, CircleCheck, KeyRound, ListChecks, Mail, MessageCircle, Plus, Repeat, ShieldQuestion, Smile, type IconComponent } from '../../components/ui/icons';
@@ -101,7 +101,10 @@ function stateWord(c: BotCell): string {
     case 'working': return t('floating.working');
     case 'thinking': return t('floating.glance.thinking');
     case 'replied': return t('floating.glance.replied');
-    case 'idle': return timeAgo(c.lastAt);
+    case 'idle': {
+      if (c.heldUntil === undefined) return timeAgo(c.lastAt);
+      return c.heldUntil > Date.now() ? t('sidebar.hold.line', { time: holdTime(c.heldUntil) }) : t('sidebar.hold.lineLater');
+    }
   }
 }
 

@@ -637,6 +637,36 @@ export function windowOut(w: LimitWindow, now = Date.now()): boolean {
   return w.usedPercent >= 100 || w.status === 'rejected';
 }
 
+/**
+ * When a usage-limit error says its limit resets: an epoch in seconds after a bar ("…limit reached|1765432100"), or
+ * "resets 3pm" / "resets 3:30 pm" (the next such time on this computer's clock). Undefined when it doesn't say.
+ */
+export function limitResetFromText(text: string, now = Date.now()): number | undefined {
+  const epoch = /\|(\d{10})\b/.exec(text);
+  if (epoch) return Number(epoch[1]) * 1000;
+  const at = /\bresets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text);
+  if (!at) return undefined;
+  const hour = (Number(at[1]) % 12) + (at[3]!.toLowerCase() === 'pm' ? 12 : 0);
+  const d = new Date(now);
+  d.setHours(hour, Number(at[2] ?? 0), 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+/**
+ * A model held on a usage limit its plan's meters don't show (the agent refused a turn for its limit, but no window
+ * said so): a window of its own, labelled with its name, used up until its reset when the error said.
+ */
+export function heldWindow(model: { id: string; name?: string }, resetsAt?: number): LimitWindow {
+  const name = model.name || model.id;
+  return {
+    id: `held:${model.id}`, label: name ? `${tr('shared.limit.limit')} · ${name}` : tr('shared.limit.limit'), usedPercent: 100, status: 'rejected',
+    scope: model.id ? { kind: 'models', slugs: [model.id] } : { kind: 'all' },
+    ...(name ? { models: name } : {}),
+    ...(resetsAt ? { resetsAt } : {}),
+  };
+}
+
 /** how far into a window it must be before its pace says anything (an early burst says little about the rest) */
 export const PACE_MIN_ELAPSED = 0.1;
 

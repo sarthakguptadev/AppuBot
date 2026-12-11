@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "Limite du forfait épuisée. Crédits jusqu’à {time}.",
   "chat.limit.extraLater": "Limite du forfait épuisée. Crédits utilisés pour l’instant.",
   "chat.limit.dismiss": "Fermer",
+  "chat.hold.detailChannel": "Pas encore commencé. Passe {agent} sur un autre modèle ou attends jusqu’à {time}.",
+  "chat.hold.detailChannelLater": "Pas encore commencé. Passe {agent} sur un autre modèle ou attends la fin de la limite.",
 } satisfies Translation<typeof en>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Provider, ProviderLimits } from '@appubot/protocol';
-import { asksFirst, backupSkip, backupsOf, canBackUp, holdPick, suggestBackups } from './backups';
+import { asksFirst, backupSkip, backupsOf, canBackUp, holdPick, poolAccounts, poolOf, suggestBackups } from './backups';
 
 const agent = (id: string, o: Partial<Provider> = {}): Provider => ({
   id, name: id, description: '', command: id, args: [], env: {}, icon: 'bot', builtin: true, enabled: true, installed: true, authStatus: 'authenticated',
@@ -85,5 +85,32 @@ describe('a held message\u2019s backups', () => {
     expect(holdPick(held, [{ providerId: 'kimi' }, { providerId: 'codex', modelId: 'm1' }, { providerId: 'grok' }], providers, [out('codex')], NOW)).toEqual({ providerId: 'grok' });
     expect(holdPick(held, [held], providers, [], NOW)).toEqual({ providerId: 'codex' });
     expect(holdPick(held, [], [agent('claude-code')], [], NOW)).toBeUndefined();
+  });
+});
+
+describe('switching accounts at a limit', () => {
+  const profile = (id: string, name: string, o: Partial<Provider> = {}) => agent(id, { name, profile: { of: 'claude-code', name, source: 'appubot' } as Provider['profile'], ...o });
+  const providers = [
+    agent('codex'),
+    profile('claude-code@zed', 'Zed'),
+    agent('claude-code'),
+    profile('claude-code@work', 'Work'),
+    profile('claude-code@appubot-ai', 'AppuBot AI', { profile: { of: 'claude-code', name: 'AppuBot AI', source: 'credit' } as Provider['profile'] }),
+    profile('claude-code@key', 'Key', { auth: { state: 'logged_in', plan: 'API key', checkedAt: 0 } }),
+  ];
+  const own = { providerId: 'claude-code', modelId: 'opus', effort: 'high' };
+
+  it('lists the agent’s plan accounts in the person’s order, the rest after in the app’s', () => {
+    expect(poolAccounts('claude-code', providers, null).map((p) => p.id)).toEqual(['claude-code', 'claude-code@work', 'claude-code@zed']);
+    expect(poolAccounts('claude-code', providers, { accountPools: { 'claude-code': { order: ['claude-code@zed', 'gone'] } } }).map((p) => p.id)).toEqual(['claude-code@zed', 'claude-code', 'claude-code@work']);
+  });
+
+  it('carries on with the same model on the others that can run, unless switched off', () => {
+    expect(poolOf(own, providers, null)).toEqual([{ ...own, providerId: 'claude-code@work' }, { ...own, providerId: 'claude-code@zed' }]);
+    const out = providers.map((p) => (p.id === 'claude-code@work' ? { ...p, auth: { state: 'logged_out' as const, checkedAt: 0 } } : p));
+    expect(poolOf(own, out, null).map((b) => b.providerId)).toEqual(['claude-code@zed']);
+    expect(poolOf(own, providers, { accountPools: { 'claude-code': { off: true } } })).toEqual([]);
+    expect(poolOf({ providerId: 'claude-code@key' }, providers, null)).toEqual([]);
+    expect(poolOf({ providerId: 'codex' }, providers, null)).toEqual([]);
   });
 });

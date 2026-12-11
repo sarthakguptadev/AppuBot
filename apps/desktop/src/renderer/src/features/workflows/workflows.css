@@ -98,6 +98,9 @@
 .wf-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: 8px; margin-bottom: -1px; }
 .wf-tabs { position: relative; display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .wf-tabs::-webkit-scrollbar { display: none; }
+.wf-tabs[data-more-before] { mask-image: linear-gradient(to right, transparent, #000 24px); }
+.wf-tabs[data-more-after] { mask-image: linear-gradient(to left, transparent, #000 24px); }
+.wf-tabs[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .wf-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; width: 140px; min-width: 96px; max-width: 140px; height: 34px; padding: 0 8px 0 6px; border-radius: 10px 10px 0 0; font-size: 14px; color: var(--wf-muted); white-space: nowrap; cursor: default; outline: none; transition: transform 200ms var(--wf-ease); animation: wf-tab-in 160ms var(--wf-ease); }
 .wf-tab:not([aria-selected='true'], [data-renaming]) { height: 28px; margin-bottom: 4px; border-radius: 8px; }
 .wf-tab:not([aria-selected='true'], [data-renaming]):is(:hover, [data-menu-open]) { background: var(--wf-hover); color: var(--wf-fg); }

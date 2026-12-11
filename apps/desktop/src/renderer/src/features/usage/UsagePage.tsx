@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { threadTitle, updatedAgoText } from '@appubot/chat-core';
-import type { UsageSummary } from '@appubot/protocol';
+import { USAGE_WORKFLOWS_DIR, type UsageSummary } from '@appubot/protocol';
 import { ArrowLeft, Download, RefreshCw } from '../../components/ui/icons';
 import { Button, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
@@ -74,7 +74,7 @@ export function UsagePage() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { const b = fresh(focus); if (b) setBotId(b); }, [focus]);
   const bot = bots.find((b) => b.id === botId);
-  const dir = bot ? folderName(bot.workspace) : '';
+  const dir = botId === USAGE_WORKFLOWS_DIR ? USAGE_WORKFLOWS_DIR : bot ? folderName(bot.workspace) : '';
 
   const key = dir ? `usage:${period}:bot:${dir}` : `usage:${period}`;
   const { data: own, at, loading, failed, reload } = useRemembered<UsageSummary>(key, async () => {
@@ -95,6 +95,9 @@ export function UsagePage() {
   if (added) last.current = added;
   const data = added ?? (loading ? last.current : null);
   const stale = loading && !!data;
+  // the bot filter offers Workflows once a report has shown workflow steps' use
+  const [workflows, setWorkflows] = useState(false);
+  useEffect(() => { if (data?.bots?.some((b) => b.dir === USAGE_WORKFLOWS_DIR && b.tokens > 0)) setWorkflows(true); }, [data]);
 
   // a reply finishing on this computer (for the bot shown, or any): read again, at most every 15 s
   const reloadRef = useRef(reload);
@@ -103,7 +106,7 @@ export function UsagePage() {
     let lastAt = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const off = onTurnDone((_, from) => {
-      if (botId && from !== botId) return;
+      if (botId && botId !== USAGE_WORKFLOWS_DIR && from !== botId) return;
       if (timer) return;
       timer = setTimeout(() => { timer = null; lastAt = Date.now(); void reloadRef.current(); }, Math.max(0, lastAt + QUIET_EVERY_MS - Date.now()));
     });
@@ -148,7 +151,7 @@ export function UsagePage() {
   const exportCsv = () => {
     if (!data) return;
     const csv = usageCsv(data, {
-      bot: (d) => bots.find((b) => folderName(b.workspace) === d)?.name,
+      bot: (d) => (d === USAGE_WORKFLOWS_DIR ? t('workflows.title') : bots.find((b) => folderName(b.workspace) === d)?.name),
       chat: (id) => { const th = threads.find((x) => x.id === id); return th ? threadTitle(th) : undefined; },
     });
     browserSave(new TextEncoder().encode(csv), usageCsvName(data), 'text/csv');
@@ -167,7 +170,7 @@ export function UsagePage() {
       actions={(
         <>
           <MachineMeter />
-          <UsagePicker variant="header" label={t('prefs.usage.col.bot')} value={botId} onChange={setBotId} options={[{ value: '', label: t('prefs.usage.allBots') }, ...bots.map((b) => ({ value: b.id, label: b.name }))]} />
+          <UsagePicker variant="header" label={t('prefs.usage.col.bot')} value={botId} onChange={setBotId} options={[{ value: '', label: t('prefs.usage.allBots') }, ...bots.map((b) => ({ value: b.id, label: b.name })), ...(workflows || botId === USAGE_WORKFLOWS_DIR ? [{ value: USAGE_WORKFLOWS_DIR, label: t('workflows.title') }] : [])]} />
           <UsagePicker variant="header" label={t('prefs.usage.metric')} value={metric} onChange={setMetric} options={[{ value: 'cost', label: t('prefs.usage.col.cost') }, { value: 'tokens', label: t('prefs.usage.col.tokens') }]} />
           <UsagePicker variant="header" label={t('prefs.usage.range')} value={period} onChange={setPeriod} options={USAGE_PERIODS.map((p) => ({ value: p, label: periods[p] }))} />
           <div className="flex items-center gap-1">
