@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Kropkowane cienie dryfujące powoli za pustym czatem. Kliknij puste miejsce, by wywołać falę. Nieruchome przy włączonym ograniczaniu ruchu.',
   'appearance.tooltips': 'Podpowiedzi',
   'appearance.tooltips.desc': 'Małe etykiety, które pojawiają się, gdy wskaźnik zatrzyma się na przycisku.',
+  'appearance.sounds': 'Dźwięki',
+  'appearance.sounds.desc': 'Delikatne kliknięcie przy wyborze i niski ton przy błędach.',
   'appearance.chatBackground': 'Tło czatu',
   'appearance.chatBackground.none': 'Brak',
   'appearance.chatBackground.mountains': 'Góry',

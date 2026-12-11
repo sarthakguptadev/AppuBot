@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Boş bir sohbetin arkasında yavaşça süzülen noktalı gölgeler. Dalgalanma için boş alana tıklayın. Hareketi azalt açıkken sabit kalır.',
   'appearance.tooltips': 'İpuçları',
   'appearance.tooltips.desc': 'İşaretçi bir düğmenin üzerinde durduğunda beliren küçük etiketler.',
+  'appearance.sounds': 'Sesler',
+  'appearance.sounds.desc': 'Bir şey seçtiğinizde hafif bir tık, hatalarda pes bir ton.',
   'appearance.chatBackground': 'Sohbet arka planı',
   'appearance.chatBackground.none': 'Yok',
   'appearance.chatBackground.mountains': 'Dağlar',
