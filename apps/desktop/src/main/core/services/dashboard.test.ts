@@ -133,7 +133,7 @@ describe('the bots\' chart lines, list and refusals', () => {
     expect(() => svc().agentList(me, 'nope')).toThrow(/List the cards first/);
   });
 
-  it('leaves a card\'s refresh to the bot that made it, and takes a bot\'s cards away with it', async () => {
+  it('leaves a card\'s refresh to the bot that made it, and takes a bot\'s cards away with it', () => {
     const maker = core.services.bots.create({ name: 'Ledger', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
     const other = core.services.bots.create({ name: 'Scout', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
     const me = { threadId: 'thr_1', botId: maker.id };
@@ -147,7 +147,7 @@ describe('the bots\' chart lines, list and refusals', () => {
     svc().agentSet(them, { id: 'leads', title: 'Leads', kind: 'number', data: { value: 7 } });
     expect(svc().agentRemove(me, 'leads').text).toContain('(id leads)');
     svc().agentSet(them, { id: 'leads', title: 'Leads', kind: 'number', data: { value: 7 } });
-    await core.services.bots.delete(maker.id, false);
+    svc().forgetBot(maker.id);
     expect(svc().get().cards.map((c) => c.id)).toEqual(['leads']);
   });
 });
