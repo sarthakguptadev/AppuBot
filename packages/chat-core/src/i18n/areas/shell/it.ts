@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': 'Tieni {name} nella barra',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Chiedi a uno dei tuoi bot di mettere qui un grafico, un numero o una nota.',
+  'dashboard.openImage': 'Apri immagine',
   'dashboard.loadFailed': 'Impossibile caricare la Dashboard',
   'dashboard.remove': 'Elimina',
   'dashboard.allow': 'Consenti',

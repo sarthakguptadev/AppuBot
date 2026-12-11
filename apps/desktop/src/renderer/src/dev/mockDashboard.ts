@@ -132,6 +132,19 @@ const GAME = `<style>
 const PRICES = `<div style="font-size:12px;color:var(--muted)">BTC</div><div id="p" style="font-size:26px;font-weight:600">…</div>
 <script>fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd').then((r) => r.json()).then((d) => { document.getElementById('p').textContent = '$' + d.bitcoin.usd.toLocaleString(); }).catch(() => { document.getElementById('p').textContent = 'Offline'; });</script>`;
 
+/** numbers and notes the way a person's board fills up: two figures, each with a line under it, a note, a table, a list and a self-refreshing note */
+function words(): DashboardCard[] {
+  const ledger = { ...at, botId: IDS.ledger };
+  return [
+    { ...at, id: 'runs', title: 'Runs this week', kind: 'number', w: 1, h: 1, data: { value: 318, caption: 'Up 12% on last week' } },
+    { ...at, id: 'spend', title: 'Spend this month', kind: 'number', w: 1, h: 1, request: 'what did we spend on agents this month', data: { value: '$61.40', caption: 'Of a $100 budget' } },
+    { ...ledger, id: 'replies', title: 'Replies today', kind: 'note', w: 2, h: 1, request: 'Keep an eye on new replies', data: { text: 'Four leads answered today. Two want a demo next week, and one asked about pricing.' } },
+    { ...at, id: 'week', title: 'This week', kind: 'note', w: 4, h: 2, request: 'Lay out my meetings for the week', data: { text: '| Time | Monday | Tuesday | Wednesday |\n| --- | --- | --- | --- |\n| 09:30 | Standup | | **Design review** |\n| 12:00 | **Lunch with Priya** | Invoices | |\n| 16:00 | | Read the [draft](https://example.com/draft) | Gym |' } },
+    { ...ledger, id: 'todo', title: 'Open tasks', kind: 'note', w: 2, h: 1, request: 'Keep my open tasks here', data: { text: '- **Ship the release notes** \u2013 [PR 41](https://example.com/pr/41)\n- **Answer the GST notice** \u2013 [letter](https://example.com/letter)\n- Renew the domain' } },
+    { ...ledger, id: 'disk', title: 'Disk use', kind: 'note', w: 2, h: 1, data: { text: 'Filesystem   Size  Used  Free\n/dev/sda1    145G  129G   16G\n/dev/sdb1    500G  212G  288G\nbackup ok 03:10' }, source: { kind: 'command', target: 'df -h /dev/sda1 /dev/sdb1', everyS: 900, allowed: true }, refreshedAt: ago(4 * MIN) },
+  ];
+}
+
 function apps(): DashboardCard[] {
   return onGrid([
     { ...at, id: 'interest', title: 'Savings', kind: 'app', x: 0, y: 0, w: 5, h: 5, data: { html: INTEREST } },
@@ -155,7 +168,7 @@ const withPage = (c: DashboardCard): DashboardCard => (c.kind === 'app' ? { ...c
 
 export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dashboard') : null;
-  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : sample();
+  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : mode === 'words' ? words() : sample();
   current = cards;
   const board = (): Dashboard => ({ cards: cards.map(withPage) });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };

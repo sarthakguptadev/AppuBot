@@ -1083,6 +1083,7 @@ export default {
   'rail.keep': 'เก็บ {name} ไว้ในแถบ',
   'dashboard.title': 'แดชบอร์ด',
   'dashboard.empty': 'ขอให้บอตของคุณเพิ่มกราฟ ตัวเลข หรือโน้ตไว้ที่นี่',
+  'dashboard.openImage': 'เปิดรูปภาพ',
   'dashboard.loadFailed': 'โหลดแดชบอร์ดไม่ได้',
   'dashboard.remove': 'ลบ',
   'dashboard.allow': 'อนุญาต',

@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': '{name} in der Leiste behalten',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Bitte einen deiner Bots, hier ein Diagramm, eine Zahl oder eine Notiz abzulegen.',
+  'dashboard.openImage': 'Bild öffnen',
   'dashboard.loadFailed': 'Dashboard konnte nicht geladen werden',
   'dashboard.remove': 'Löschen',
   'dashboard.allow': 'Erlauben',

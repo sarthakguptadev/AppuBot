@@ -1083,6 +1083,7 @@ export default {
   'rail.keep': 'Simpan {name} di bilah',
   'dashboard.title': 'Dasbor',
   'dashboard.empty': 'Minta salah satu bot kamu menaruh grafik, angka, atau catatan di sini.',
+  'dashboard.openImage': 'Buka gambar',
   'dashboard.loadFailed': 'Dasbor tidak dapat dimuat',
   'dashboard.remove': 'Hapus',
   'dashboard.allow': 'Izinkan',

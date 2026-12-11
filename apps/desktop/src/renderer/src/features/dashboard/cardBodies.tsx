@@ -1,10 +1,13 @@
 // What each kind of Dashboard card shows inside its frame (DashboardView.tsx draws the frame).
+import { useMemo, type CSSProperties } from 'react';
+import { Link01Icon } from '@hugeicons/core-free-icons';
 import type { DashboardCard } from '@appubot/protocol';
-import { ArrowDown, ArrowUp, Check } from '../../components/ui/icons';
+import { Check } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { ChatMarkdown } from '../chat/Markdown';
 import { fileUrl } from '../../lib/gateway';
-import { Chart, Spark } from './charts';
+import { useT } from '../../lib/i18n';
+import { Chart } from './charts';
 import { formatNumber } from './dashboardLayout';
 import { FramedBody, isLinkCard } from './cardFrame';
 import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';
@@ -13,7 +16,7 @@ export function CardBody({ card }: { card: DashboardCard }) {
   switch (card.kind) {
     case 'number': return <NumberBody data={card.data} />;
     case 'chart': return <Chart data={card.data} />;
-    case 'note': return <div className="dash-scroll h-full overflow-y-auto text-copy"><ChatMarkdown text={card.data.text} /></div>;
+    case 'note': return <NoteBody text={card.data.text} />;
     case 'table': return <TableBody data={card.data} />;
     case 'list': return <ListBody data={card.data} />;
     case 'progress': return <ProgressBody data={card.data} />;
@@ -30,22 +33,23 @@ export function CardBody({ card }: { card: DashboardCard }) {
   }
 }
 
+const LINK_MARK = { '--dash-link-mark': `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'>${(Link01Icon as unknown as [string, { d: string }][]).map(([, a]) => `<path d='${a.d}'/>`).join('')}</svg>`)}")` } as CSSProperties;
+
+/** a note in the chat's Markdown, cut off at the card's foot; a picture in it is a link to it, never drawn */
+function NoteBody({ text }: { text: string }) {
+  const t = useT();
+  const linked = useMemo(() => text.replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (_m, alt: string, url: string) => `[${alt.trim() || t('dashboard.openImage')}](${url})`), [text, t]);
+  return <div className="dash-note h-full overflow-hidden" style={LINK_MARK}><ChatMarkdown text={linked} /></div>;
+}
+
+/** the figure (its unit after it) and, under it, its line in words: a change given without one stands in for it */
 function NumberBody({ data }: { data: Extract<DashboardCard, { kind: 'number' }>['data'] }) {
-  const value = typeof data.value === 'number' ? formatNumber(data.value, true) : data.value;
-  const tone = data.trend === 'up' ? 'text-success' : data.trend === 'down' ? 'text-danger' : 'text-muted';
+  const value = typeof data.value === 'number' ? formatNumber(data.value) : data.value;
+  const caption = data.caption ?? data.change;
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-w-0 items-baseline gap-1.5">
-        <span dir="auto" className="truncate font-display text-[30px] leading-[1.05] font-semibold tracking-[-0.035em] tabular-nums text-fg">{value}</span>
-        {data.unit ? <span dir="auto" className="shrink-0 text-ui text-muted">{data.unit}</span> : null}
-      </div>
-      {data.change ? (
-        <span className={cn('mt-1 inline-flex items-center gap-0.5 text-note font-medium tabular-nums', tone)}>
-          {data.trend === 'up' ? <Icon icon={ArrowUp} size={12} /> : data.trend === 'down' ? <Icon icon={ArrowDown} size={12} /> : null}
-          {data.change}
-        </span>
-      ) : null}
-      {data.spark && data.spark.length > 1 ? <Spark values={data.spark} className="mt-auto h-7 w-full min-h-0" /> : null}
+    <div className="flex flex-col items-start gap-0.5">
+      <span dir="auto" className="w-full truncate text-[18px] leading-[1.1] font-semibold tabular-nums text-fg">{data.unit ? `${value} ${data.unit}` : value}</span>
+      {caption ? <p dir="auto" className="w-full text-[12px] leading-4 break-words text-fg-2">{caption}</p> : null}
     </div>
   );
 }

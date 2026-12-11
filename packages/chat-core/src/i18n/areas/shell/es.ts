@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': 'Mantener {name} en la barra',
   'dashboard.title': 'Panel',
   'dashboard.empty': 'Pide a uno de tus bots que ponga aquí un gráfico, un número o una nota.',
+  'dashboard.openImage': 'Abrir imagen',
   'dashboard.loadFailed': 'No se pudo cargar el panel',
   'dashboard.remove': 'Eliminar',
   'dashboard.allow': 'Permitir',

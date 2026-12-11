@@ -1164,6 +1164,7 @@ export default {
   'rail.keep': 'Оставить {name} на панели',
   'dashboard.title': 'Панель',
   'dashboard.empty': 'Попросите одного из ботов добавить сюда график, число или заметку.',
+  'dashboard.openImage': 'Открыть изображение',
   'dashboard.loadFailed': 'Не удалось загрузить панель',
   'dashboard.remove': 'Удалить',
   'dashboard.allow': 'Разрешить',

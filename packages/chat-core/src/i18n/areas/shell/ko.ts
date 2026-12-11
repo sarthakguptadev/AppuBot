@@ -1083,6 +1083,7 @@ export default {
   'rail.keep': '{name}을(를) 레일에 고정',
   'dashboard.title': '대시보드',
   'dashboard.empty': '봇에게 여기에 차트, 숫자 또는 메모를 추가해 달라고 해 보세요.',
+  'dashboard.openImage': '이미지 열기',
   'dashboard.loadFailed': '대시보드를 불러오지 못했어요',
   'dashboard.remove': '삭제',
   'dashboard.allow': '허용',

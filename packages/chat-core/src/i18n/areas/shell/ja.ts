@@ -1083,6 +1083,7 @@ export default {
   'rail.keep': '{name}をレールに表示',
   'dashboard.title': 'ダッシュボード',
   'dashboard.empty': 'ボットに頼んで、グラフや数値、メモをここに追加しましょう。',
+  'dashboard.openImage': '画像を開く',
   'dashboard.loadFailed': 'ダッシュボードを読み込めませんでした',
   'dashboard.remove': '削除',
   'dashboard.allow': '許可',

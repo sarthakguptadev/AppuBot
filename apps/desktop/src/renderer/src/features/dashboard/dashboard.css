@@ -75,9 +75,6 @@
   border-color: var(--ab-muted);
 }
 
-/* the board with no cards: one dashed row */
-.dash-notice { border: 1px dashed var(--dash-border-strong); border-radius: 12px; }
-
 /* the Allow over a card's body: an inner panel concentric with the card */
 .dash-ask {
   border-radius: 6px;
@@ -101,3 +98,25 @@
 .dash-audio { height: 36px; }
 /* a note's diagrams fit its card instead of scrolling sideways */
 .dash-card .chat-markdown .chat-markdown-mermaid svg { max-width: 100%; }
+
+/* the page in the window's frame: the header on the frame's colour, the board on its own panel below it */
+.dash-frame { background: var(--ab-coat-solid, var(--ab-bg)); --dash-canvas: #f5f5f6; }
+.dark .dash-frame { --dash-canvas: #1a1a1a; }
+.dash-frame > .dash-content {
+  margin: 0 4px 4px 0;
+  border-radius: 12px;
+  background: var(--dash-canvas);
+  box-shadow: 0 0 0 1px var(--dash-border);
+}
+/* a note: 13px text, lines 1.45 apart, a long word broken anywhere */
+.dash-note .chat-markdown { font-size: 13px; line-height: 1.45; color: var(--ab-fg); overflow-wrap: anywhere; }
+/* its lines and spaces kept as the bot wrote them, bold as bold, links in the text's colour, underlined */
+.dash-note .chat-markdown p { white-space: pre-wrap; }
+.dash-note .chat-markdown strong, .dash-note .chat-markdown b { font-weight: 600; }
+.dash-note .chat-markdown a { color: var(--ab-fg); font-weight: 600; text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
+.dash-note .chat-markdown a::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-inline-end: .25em; vertical-align: -.14em; background: var(--ab-fg-2); -webkit-mask: var(--dash-link-mark) center / contain no-repeat; mask: var(--dash-link-mark) center / contain no-repeat; }
+/* a table as a grid in a rounded box: a quiet header row, hairlines between the cells */
+.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--dash-border-strong); border-radius: 8px; overflow: hidden; }
+.dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: 1px solid var(--dash-border-strong); border-top: 1px solid var(--dash-border-strong); padding: 6px 12px; height: 36px; }
+.dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
+.dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }

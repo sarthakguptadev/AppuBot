@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, DashboardCardKind, type MethodName } from '@appubot/protocol';
 
 const DATA_HELP = [
-  'number: {value, unit?, change? ("+12%"), trend? (up|down|flat), spark? (recent values, drawn as a small line)}',
+  'number: {value, unit?, caption? (a line under it, e.g. "Up 12% on last week")}',
   'chart: {type: line|bar|area|pie|scatter|radar|funnel, labels: [...], series: [{name, values: [...]}], stacked?} (pie and funnel use the first series, a radar\'s labels are its 3 or more axes, and a scatter\'s series have points: [[x, y], ...] instead of values) e.g. {"type": "funnel", "labels": ["Visits", "Sign-ups", "Paid"], "series": [{"name": "Users", "values": [4200, 610, 95]}]}',
   'note: {text} (Markdown; ```lang code blocks are highlighted and ```mermaid blocks drawn)',
   'table: {columns: [...], rows: [[...], ...]}',

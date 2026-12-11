@@ -1218,6 +1218,7 @@ export default {
   'rail.keep': 'إبقاء {name} في الشريط',
   'dashboard.title': 'لوحة المعلومات',
   'dashboard.empty': 'اطلب من أحد بوتاتك إضافة رسم بياني أو رقم أو ملاحظة هنا.',
+  'dashboard.openImage': 'فتح الصورة',
   'dashboard.loadFailed': 'تعذّر تحميل لوحة التحكم',
   'dashboard.remove': 'حذف',
   'dashboard.allow': 'السماح',

@@ -1083,6 +1083,7 @@ export default {
   'rail.keep': '将 {name} 保留在侧栏',
   'dashboard.title': '仪表板',
   'dashboard.empty': '让你的某个机器人在这里放一张图表、一个数字或一条笔记。',
+  'dashboard.openImage': '打开图片',
   'dashboard.loadFailed': '无法加载仪表板',
   'dashboard.remove': '删除',
   'dashboard.allow': '允许',

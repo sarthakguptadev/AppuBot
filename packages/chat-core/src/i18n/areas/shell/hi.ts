@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': '{name} को रेल में रखें',
   'dashboard.title': 'डैशबोर्ड',
   'dashboard.empty': 'अपने किसी बॉट से यहाँ एक चार्ट, एक संख्या या एक नोट जोड़ने को कहो।',
+  'dashboard.openImage': 'इमेज खोलें',
   'dashboard.loadFailed': 'डैशबोर्ड लोड नहीं हो सका',
   'dashboard.remove': 'मिटाएँ',
   'dashboard.allow': 'अनुमति दें',

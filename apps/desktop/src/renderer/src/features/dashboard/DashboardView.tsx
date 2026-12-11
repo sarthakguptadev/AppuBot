@@ -70,8 +70,8 @@ export function DashboardView() {
   const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
   return (
-    <section aria-labelledby="dash-title" className="dash-board flex min-w-0 flex-1 flex-col">
-      <header className="app-header drag flex h-[38px] shrink-0 items-center gap-2 pt-[2px] ps-2 pe-3">
+    <section aria-labelledby="dash-title" className="dash-board dash-frame flex min-w-0 flex-1 flex-col">
+      <header className="app-header drag flex h-[38px] shrink-0 items-center gap-2 pt-[2px] ps-[26px] pe-3">
         <h2 id="dash-title" tabIndex={-1} className="min-w-0 truncate text-[14px] leading-5 font-medium text-fg outline-none">{t('dashboard.title')}</h2>
       </header>
       <div className="dash-content flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
@@ -85,7 +85,7 @@ export function DashboardView() {
 
 function Notice({ text }: { text: string }) {
   return (
-    <div className="dash-notice flex items-center gap-2 p-3">
+    <div className="flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
       <p className="min-w-0 text-[13px] leading-[18px] text-fg-2">{text}</p>
     </div>
@@ -327,8 +327,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[13px] leading-[18px] font-semibold text-fg">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-4 text-muted">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-[13px] leading-5 font-semibold text-fg">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-muted">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu

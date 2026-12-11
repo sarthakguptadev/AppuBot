@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': '{name} in de balk houden',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Vraag een van je bots om hier een grafiek, een getal of een notitie te zetten.',
+  'dashboard.openImage': 'Afbeelding openen',
   'dashboard.loadFailed': 'Dashboard kon niet worden geladen',
   'dashboard.remove': 'Verwijderen',
   'dashboard.allow': 'Toestaan',

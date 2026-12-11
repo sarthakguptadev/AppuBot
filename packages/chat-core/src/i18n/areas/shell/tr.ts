@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': '{name} çubukta kalsın',
   'dashboard.title': 'Pano',
   'dashboard.empty': 'Botlarından birinden buraya bir grafik, bir sayı ya da bir not eklemesini iste.',
+  'dashboard.openImage': 'Görseli aç',
   'dashboard.loadFailed': 'Pano yüklenemedi',
   'dashboard.remove': 'Sil',
   'dashboard.allow': 'İzin ver',

@@ -1161,6 +1161,7 @@ export const en = {
   'rail.keep': 'Keep {name} in the rail',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Ask one of your bots to add a chart, a number or a note here.',
+  'dashboard.openImage': 'Open image',
   'dashboard.loadFailed': 'Couldn’t load the Dashboard',
   'dashboard.remove': 'Delete',
   'dashboard.allow': 'Allow',

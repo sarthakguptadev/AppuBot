@@ -1083,6 +1083,7 @@ export default {
   'rail.keep': 'Giữ {name} trên thanh bên',
   'dashboard.title': 'Bảng điều khiển',
   'dashboard.empty': 'Hãy nhờ một bot của bạn thêm biểu đồ, con số hoặc ghi chú vào đây.',
+  'dashboard.openImage': 'Mở hình ảnh',
   'dashboard.loadFailed': 'Không tải được Bảng điều khiển',
   'dashboard.remove': 'Xóa',
   'dashboard.allow': 'Cho phép',

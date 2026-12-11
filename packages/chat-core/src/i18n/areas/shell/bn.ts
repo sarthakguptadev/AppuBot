@@ -1110,6 +1110,7 @@ export default {
   'rail.keep': '{name} রেলে রাখুন',
   'dashboard.title': 'ড্যাশবোর্ড',
   'dashboard.empty': 'তোমার কোনো বটকে এখানে একটি চার্ট, একটি সংখ্যা বা একটি নোট যোগ করতে বলো।',
+  'dashboard.openImage': 'ছবি খুলুন',
   'dashboard.loadFailed': 'ড্যাশবোর্ড লোড করা যায়নি',
   'dashboard.remove': 'মুছুন',
   'dashboard.allow': 'অনুমতি দিন',

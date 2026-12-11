@@ -1164,6 +1164,7 @@ export default {
   'rail.keep': 'Zostaw {name} na pasku',
   'dashboard.title': 'Pulpit',
   'dashboard.empty': 'Poproś jednego ze swoich botów, by dodał tu wykres, liczbę lub notatkę.',
+  'dashboard.openImage': 'Otwórz obraz',
   'dashboard.loadFailed': 'Nie udało się wczytać pulpitu',
   'dashboard.remove': 'Usuń',
   'dashboard.allow': 'Zezwól',

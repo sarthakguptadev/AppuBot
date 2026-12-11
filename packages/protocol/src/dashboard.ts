@@ -50,6 +50,8 @@ const Cell = z.union([z.string().max(200), z.number()]);
 export const DashboardNumberSchema = z.object({
   value: z.union([z.number(), z.string().max(40)]),
   unit: z.string().max(16).optional(),
+  /** a line under it, in words: "Up 12% on last week" */
+  caption: z.string().max(120).optional(),
   /** a change beside it: "+12%", "-3" */
   change: z.string().max(24).optional(),
   trend: z.enum(['up', 'down', 'flat']).optional(),
