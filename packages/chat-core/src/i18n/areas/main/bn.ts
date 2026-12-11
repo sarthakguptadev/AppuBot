@@ -246,6 +246,8 @@ export default {
   'main.bots.noSuchMember': 'এই কম্পিউটারে এই ব্যক্তির কোনো ডিভাইস নেই',
   'main.bots.characterGone': 'সেই চরিত্রটি আর লাইব্রেরিতে নেই',
   'main.routines.promptRequired': 'নির্দেশনা দরকার',
+  'main.routines.oncePassed': 'এই সময়টি ইতিমধ্যে পেরিয়ে গেছে।',
+  'main.routines.badZone': 'অজানা টাইম জোন: {zone}',
   'notify.routines.skippedTitle': 'AppuBot Cloud বিরতিতে থাকার সময় রুটিনগুলো থামানো ছিল',
   'main.goals.notInGroup': 'লক্ষ্য আপনার নিজের চ্যাটে চলে, গ্রুপে নয়',
   'main.goals.noGoal': 'এই চ্যাটে কোনো সক্রিয় লক্ষ্য নেই',

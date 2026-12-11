@@ -246,6 +246,8 @@ export default {
   'main.bots.noSuchMember': 'Essa pessoa não tem nenhum dispositivo neste computador',
   'main.bots.characterGone': 'Esse personagem não está mais na biblioteca',
   'main.routines.promptRequired': 'As instruções são obrigatórias',
+  'main.routines.oncePassed': 'Esse horário já passou.',
+  'main.routines.badZone': 'Fuso horário desconhecido: {zone}',
   'notify.routines.skippedTitle': 'Rotinas pausadas enquanto o AppuBot Cloud estava pausado',
   'main.goals.notInGroup': 'Objetivos rodam na sua própria conversa, não em um grupo',
   'main.goals.noGoal': 'Nenhum objetivo está ativo nesta conversa',

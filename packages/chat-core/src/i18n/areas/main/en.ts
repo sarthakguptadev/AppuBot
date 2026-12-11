@@ -247,6 +247,8 @@ export const en = {
   'main.bots.noSuchMember': 'That person has no device on this computer',
   'main.bots.characterGone': 'That character isn’t in the library any more',
   'main.routines.promptRequired': 'Prompt is required',
+  'main.routines.oncePassed': 'That time has already passed.',
+  'main.routines.badZone': 'Unknown time zone: {zone}',
   'notify.routines.skippedTitle': 'Routines paused while AppuBot Cloud was paused',
   'main.goals.notInGroup': 'Goals run in your own chat, not in a group',
   'main.goals.noGoal': 'No goal is on in this chat',

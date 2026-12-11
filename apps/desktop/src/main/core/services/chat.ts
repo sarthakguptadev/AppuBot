@@ -960,6 +960,21 @@ export class ChatService {
   /* ------------------------------------------------------- backup models */
 
   /**
+   * Whether a turn in this chat can't be answered for a usage limit: its own model is at its limit and none of its
+   * backups can answer. `until`: when the limit resets, when the meters know.
+   */
+  limitedUntil(threadId: string, now = Date.now()): { until?: number } | undefined {
+    const thread = this.ctx.s.threads.require(threadId);
+    const bot = this.ctx.s.bots.require(thread.botId);
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    const own = ownModel(thread);
+    const blocked = this.backups.blocked(scope, own, now);
+    if (blocked?.reason !== 'limit') return undefined;
+    if (this.backups.pick({ backups: backupsOf(bot, this.ctx.s.settings.get()) }, own, scope, [], now)) return undefined;
+    return blocked.until ? { until: blocked.until } : {};
+  }
+
+  /**
    * Before a turn of a bot with backups (its own, or the default list in Settings): the chat goes back to its own model once that can answer again (its limit
    * reset, it is signed in again, its outage has passed), or straight to the first backup that can while its own
    * can't, so the turn isn't sent somewhere known to fail. With nothing able to answer it stays where it is, and the

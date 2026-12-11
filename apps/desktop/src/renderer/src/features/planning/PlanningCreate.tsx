@@ -1,16 +1,16 @@
-// Making a routine from the calendar: a card beside the day or hour picked, for any bot, with its schedule set to that
-// weekday at the time picked (the next whole hour today, 9:00 on a later day). Saved on, the calendar shows it at once.
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+// Making a routine from the calendar: a card beside the day or hour picked, for any bot, with its schedule set to run
+// once that day at the time picked (the next whole hour today, 9:00 on a later day). Saved on, the calendar shows it.
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
-import { ChevronDown, X } from '../../components/ui/icons';
-import { BotAvatar, Button, FIELD_CLASS, Icon, Menu, Spinner, Switch, Textarea, Tooltip, cn } from '../../components/ui';
+import { Check, ChevronDown, ChevronsUpDown, X } from '../../components/ui/icons';
+import { BotAvatar, Button, FIELD_CLASS, Icon, MENU_ITEM, MENU_ITEM_IDLE, Menu, Popover, Spinner, Switch, Textarea, Tooltip, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { byId, setState, upsertBy } from '../../lib/store';
+import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { SchedulePicker } from '../routines/SchedulePicker';
-import { DEFAULT_SENTENCE, cronOfSentence, type Sentence } from '../routines/scheduleSentence';
-import { startTime } from './plan';
+import { DEFAULT_SENTENCE, dateValue, scheduleFields, type Sentence } from '../routines/scheduleSentence';
+import { droppedSettings, localZone, startTime } from './plan';
 
 /** where the card opens: the point (window coordinates) and the day, with the hour when one was picked */
 export interface CreateAt { x: number; y: number; day: number; hour?: number }
@@ -20,6 +20,94 @@ const GAP = 8;
 const EDGE = 16;
 /** the bot last picked, kept while the app runs */
 let lastBot: string | undefined;
+
+const TRIGGER = 'squircle flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-start text-copy text-fg shadow-[inset_0_0_0_1px_var(--ab-border)] outline-none hover:bg-surface-2 aria-expanded:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const LABEL = 'px-1 text-note font-medium text-fg-2';
+
+/** which bot runs it: a list with a search field over it */
+function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: string) => void }) {
+  const t = useT();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const query = q.trim().toLocaleLowerCase();
+  const shown = query ? bots.filter((b) => b.name.toLocaleLowerCase().includes(query)) : bots;
+  const pick = (id: string) => { onPick(id); setOpen(false); };
+  // arrows move between the field and the rows
+  const move = (e: ReactKeyboardEvent) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const rows = [...(list.current?.querySelectorAll<HTMLButtonElement>('[role=option]') ?? [])];
+    const at = rows.indexOf(document.activeElement as HTMLButtonElement);
+    const next = e.key === 'ArrowDown' ? Math.min(at + 1, rows.length - 1) : at - 1;
+    if (next < 0) list.current?.parentElement?.querySelector('input')?.focus();
+    else rows[next]?.focus();
+  };
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`${t('prefs.usage.col.bot')}: ${bot.name}`}
+        onClick={() => { setQ(''); setOpen((o) => !o); }}
+        className={TRIGGER}
+      >
+        <BotAvatar bot={bot} size={18} still />
+        <span className="min-w-0 flex-1 truncate">{bot.name}</span>
+        <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t('prefs.usage.col.bot')} className="w-[336px] p-[5px]">
+        <div onKeyDown={move} className="flex min-h-0 flex-col gap-[5px]">
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (shown[0]) pick(shown[0].id); } }}
+            placeholder={t('planning.create.search')}
+            aria-label={t('planning.create.search')}
+            className={cn(FIELD_CLASS, 'h-8 w-full shrink-0 rounded-[7px] px-2.5')}
+          />
+          <div ref={list} role="listbox" aria-label={t('prefs.usage.col.bot')} className="max-h-[272px] overflow-y-auto overscroll-contain">
+            {shown.map((b) => (
+              <button key={b.id} type="button" role="option" aria-selected={b.id === bot.id} onClick={() => pick(b.id)} className={cn(MENU_ITEM, MENU_ITEM_IDLE)}>
+                <BotAvatar bot={b} size={18} still />
+                <span className="min-w-0 flex-1 truncate">{b.name}</span>
+                {b.id === bot.id ? <Icon icon={Check} size={16} className="shrink-0 text-fg-2" /> : null}
+              </button>
+            ))}
+            {shown.length ? null : <p className="px-2.5 py-2 text-copy text-muted">{t('planning.create.noBots')}</p>}
+          </div>
+        </div>
+      </Popover>
+    </>
+  );
+}
+
+/** a labelled pick of one of a few answers */
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const text = options.find((o) => o.value === value)?.label ?? '';
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className={LABEL}>{label}</span>
+      <Menu
+        align="start"
+        matchWidth
+        anchorClassName="flex w-full"
+        label={label}
+        items={options.map((o) => ({ label: o.label, checked: o.value === value, onSelect: () => onChange(o.value) }))}
+        trigger={(p) => (
+          <button {...p} type="button" aria-label={`${label}: ${text}`} className={TRIGGER}>
+            <span className="min-w-0 flex-1 truncate">{text}</span>
+            <Icon icon={ChevronsUpDown} size={14} className="shrink-0 text-muted" />
+          </button>
+        )}
+      />
+    </div>
+  );
+}
 
 export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot[]; now: number; onClose: () => void }) {
   const t = useT();
@@ -31,9 +119,13 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const [prompt, setPrompt] = useState('');
   const [sched, setSched] = useState<Sentence>(() => {
     const d = new Date(at.day);
-    return { ...DEFAULT_SENTENCE, kind: 'weekly', weekday: d.getDay(), day: d.getDate(), month: d.getMonth() + 1, time: startTime(at.day, now, at.hour) };
+    return { ...DEFAULT_SENTENCE, kind: 'once', date: dateValue(at.day), weekday: d.getDay(), day: d.getDate(), month: d.getMonth() + 1, time: startTime(at.day, now, at.hour) };
   });
-  const [notify, setNotify] = useState(true);
+  const [onLimit, setOnLimit] = useState<'wait' | 'skip'>('wait');
+  // a one-off runs once when the app opens after its time, unless picked otherwise
+  const [missed, setMissed] = useState<'skip' | 'once' | null>(null);
+  const onMissed = missed ?? (sched.kind === 'once' ? 'once' : 'skip');
+  const [newThread, setNewThread] = useState(false);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -74,7 +166,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     };
   }, []);
 
-  const schedule = cronOfSentence(sched);
+  const fields = scheduleFields(sched);
   const noName = !name.trim();
   const noPrompt = !prompt.trim();
 
@@ -82,22 +174,25 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     e?.preventDefault();
     if (saving) return;
     setTried(true);
-    if (noName || noPrompt || !schedule) return;
+    if (noName || noPrompt || !fields) return;
     setSaving(true);
     setFailed(false);
+    const zone = localZone();
+    const sent = { ...fields, onMissed, newThread, ...(fields.once == null ? { onLimit } : {}) };
     const res: Routine | undefined = await call(
       'routines.create',
-      { botId: bot.id, name: name.trim(), prompt: prompt.trim(), schedule, deliverTo: notify ? 'notify' : 'thread', enabled: true },
+      { botId: bot.id, name: name.trim(), prompt: prompt.trim(), ...sent, ...(zone ? { timeZone: zone } : {}), deliverTo: 'notify', enabled: true },
       { errorTitle: t('routines.error.create'), success: t('routines.created') },
     );
     setSaving(false);
     if (!res) { setFailed(true); return; }
+    if (droppedSettings(sent, res)) pushToast({ title: t('planning.create.older'), level: 'warning' });
     setState((s) => ({ routines: upsertBy(s.routines, res, byId) }));
     close.current();
   };
 
   const caption = (on: boolean, text: string) => (on ? <span className="px-1 text-note text-danger">{text}</span> : null);
-  const label = 'px-1 text-note font-medium text-fg-2';
+  const label = LABEL;
 
   return createPortal(
     <>
@@ -119,25 +214,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         </div>
         <div className="flex flex-col gap-1.5">
           <span className={label}>{t('prefs.usage.col.bot')}</span>
-          <Menu
-            align="start"
-            matchWidth
-            anchorClassName="flex w-full"
-            label={t('prefs.usage.col.bot')}
-            items={bots.map((b) => ({ label: b.name, leading: <BotAvatar bot={b} size={18} still />, checked: b.id === bot.id, onSelect: () => { lastBot = b.id; setBotId(b.id); } }))}
-            trigger={(p) => (
-              <button
-                {...p}
-                type="button"
-                aria-label={`${t('prefs.usage.col.bot')}: ${bot.name}`}
-                className="squircle flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-start text-copy text-fg shadow-[inset_0_0_0_1px_var(--ab-border)] outline-none hover:bg-surface-2 aria-expanded:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-              >
-                <BotAvatar bot={bot} size={18} still />
-                <span className="min-w-0 flex-1 truncate">{bot.name}</span>
-                <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />
-              </button>
-            )}
-          />
+          <BotPicker bots={bots} bot={bot} onPick={(id) => { lastBot = id; setBotId(id); }} />
         </div>
         <label className="flex flex-col gap-1.5">
           <span className={label}>{t('routines.dialog.name')}</span>
@@ -170,9 +247,19 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           />
           {caption(tried && noPrompt, t('planning.create.needPrompt'))}
         </label>
+        {sched.kind === 'once' ? null : (
+          <Choice label={t('planning.create.onLimit')} value={onLimit} onChange={setOnLimit} options={[
+            { value: 'wait', label: t('planning.create.onLimit.wait') },
+            { value: 'skip', label: t('planning.create.onLimit.skip') },
+          ]} />
+        )}
+        <Choice label={t('planning.create.onMissed')} value={onMissed} onChange={setMissed} options={[
+          { value: 'skip', label: t('planning.create.onMissed.skip') },
+          { value: 'once', label: t('planning.create.onMissed.once') },
+        ]} />
         <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-note font-medium text-fg-2">{t('routines.dialog.notify')}</span>
-          <Switch checked={notify} onChange={setNotify} label={t('routines.dialog.notify')} />
+          <span className="text-copy font-medium text-fg">{t('planning.create.newThread')}</span>
+          <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
         </div>
         {failed ? <p role="alert" className="px-1 text-note text-danger">{t('routines.error.create')}</p> : null}
         <div className="flex items-center justify-end gap-2">

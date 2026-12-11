@@ -244,6 +244,8 @@ export default {
   'main.bots.noSuchMember': 'この人はこのコンピューターにデバイスを持っていません',
   'main.bots.characterGone': 'そのキャラクターはもうライブラリにありません',
   'main.routines.promptRequired': '指示は必須です',
+  'main.routines.oncePassed': 'その時刻はすでに過ぎています。',
+  'main.routines.badZone': '不明なタイムゾーン: {zone}',
   'notify.routines.skippedTitle': 'AppuBot Cloud の一時停止中、ルーティンは停止していました',
   'main.goals.notInGroup': '目標はグループではなく、あなた自身のチャットで動きます',
   'main.goals.noGoal': 'このチャットに有効な目標はありません',

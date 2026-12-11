@@ -1,9 +1,10 @@
 // A routine's schedule as one sentence (Weekly on Sat at 4:00 PM): its kind, and the parts that kind reads, kept as the
-// person switches kinds. Every kind is a cron the computer runs; one this can't read back stays Custom.
+// person switches kinds. Every repeating kind is a cron the computer runs; one this can't read back stays Custom. Once
+// is a date and a time (the routine's `once`).
 import { parseTimeValue, timeValue } from '@appubot/chat-core';
 
-export type SchedKind = 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
-export const SCHED_KINDS: SchedKind[] = ['hourly', 'daily', 'weekly', 'monthly', 'yearly', 'custom'];
+export type SchedKind = 'once' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+export const SCHED_KINDS: SchedKind[] = ['once', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'custom'];
 
 /** Monday first, as a week reads (cron numbers Sunday 0) */
 export const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -14,8 +15,10 @@ export const CRON_MAX = 255;
 
 export interface Sentence {
   kind: SchedKind;
-  /** HH:MM, for daily, weekly, monthly and yearly */
+  /** HH:MM, for once, daily, weekly, monthly and yearly */
   time: string;
+  /** once: YYYY-MM-DD */
+  date: string;
   /** hourly: the minute past the hour, every `every` hours from `from` to `to` (both whole hours, 0-23) */
   minute: number;
   every: number;
@@ -31,7 +34,10 @@ export interface Sentence {
   cron: string;
 }
 
-export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', minute: 0, every: 1, from: 0, to: 23, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
+/** a day as YYYY-MM-DD, here */
+export const dateValue = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, from: 0, to: 23, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
 
 const num = (s: string, min: number, max: number): number | null => (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max ? Number(s) : null);
 
@@ -99,10 +105,30 @@ export function sentenceFrom(cron: string): Sentence {
   return month === null ? custom : { ...base, kind: 'yearly', time, day, month };
 }
 
-export type SchedProblem = 'pickDay' | 'noDate' | 'cronMissing' | 'cronLong' | 'cronBad';
+/** A routine's schedule as a sentence: a one-off's date and time, else its cron read back. */
+export function sentenceOf(r: { schedule: string; once?: number | null }): Sentence {
+  if (r.once == null) return sentenceFrom(r.schedule);
+  const d = new Date(r.once);
+  return { ...DEFAULT_SENTENCE, kind: 'once', date: dateValue(r.once), time: timeValue(d.getHours(), d.getMinutes()), cron: r.schedule };
+}
+
+/** a one-off's time, here (null for a date that doesn't exist) */
+export function onceAt(s: Pick<Sentence, 'date' | 'time'>): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date);
+  const t = parseTimeValue(s.time);
+  if (!m || !t) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), t.hour, t.minute);
+  return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d.getTime() : null;
+}
+
+export type SchedProblem = 'pickDay' | 'noDate' | 'past' | 'cronMissing' | 'cronLong' | 'cronBad';
 
 /** what keeps a sentence from being a schedule, if anything */
-export function problemOf(s: Sentence): SchedProblem | null {
+export function problemOf(s: Sentence, now = Date.now()): SchedProblem | null {
+  if (s.kind === 'once') {
+    const at = onceAt(s);
+    return at === null ? 'noDate' : at <= now ? 'past' : null;
+  }
   if (s.kind === 'custom') {
     const c = s.cron.trim();
     if (!c) return 'cronMissing';
@@ -123,10 +149,11 @@ export function hintOf(s: Sentence): 'monthSkips' | 'leapDay' | 'cronFields' | n
   return null;
 }
 
-/** The cron for a sentence, or null while it has a problem. */
-export function cronOfSentence(s: Sentence): string | null {
-  if (problemOf(s)) return null;
+/** The cron for a sentence (a one-off's: its minute on its day), or null while it has a problem. */
+export function cronOfSentence(s: Sentence, now = Date.now()): string | null {
+  if (problemOf(s, now)) return null;
   if (s.kind === 'custom') return s.cron.trim();
+  if (s.kind === 'once') { const d = new Date(onceAt(s)!); return `${d.getMinutes()} ${d.getHours()} ${d.getDate()} ${d.getMonth() + 1} *`; }
   if (s.kind === 'hourly') {
     const whole = s.from === 0 && s.to === 23;
     const hours = whole ? (s.every === 1 ? '*' : `*/${s.every}`) : `${s.from}-${s.to}${s.every === 1 ? '' : `/${s.every}`}`;
@@ -139,6 +166,17 @@ export function cronOfSentence(s: Sentence): string | null {
     case 'monthly': return `${t.minute} ${t.hour} ${s.day} * *`;
     case 'yearly': return `${t.minute} ${t.hour} ${s.day} ${s.month} *`;
   }
+}
+
+/**
+ * What a routine is sent: its cron and, for a one-off, its time. `was`: the routine as it was, whose one-off is
+ * cleared (null) when it now repeats. Null while the sentence has a problem.
+ */
+export function scheduleFields(s: Sentence, was?: { once?: number | null }, now = Date.now()): { schedule: string; once?: number | null } | null {
+  const schedule = cronOfSentence(s, now);
+  if (!schedule) return null;
+  if (s.kind === 'once') return { schedule, once: onceAt(s)! };
+  return was?.once != null ? { schedule, once: null } : { schedule };
 }
 
 /** Switching kind keeps what was picked: Custom starts from the cron so far, a day carries between weekly and daily. */

@@ -246,6 +246,8 @@ export default {
   'main.bots.noSuchMember': 'Diese Person hat kein Gerät auf diesem Computer',
   'main.bots.characterGone': 'Diese Figur ist nicht mehr in der Bibliothek',
   'main.routines.promptRequired': 'Die Anweisung ist Pflicht',
+  'main.routines.oncePassed': 'Dieser Zeitpunkt ist schon vorbei.',
+  'main.routines.badZone': 'Unbekannte Zeitzone: {zone}',
   'notify.routines.skippedTitle': 'Routinen pausiert, während AppuBot Cloud pausiert war',
   'main.goals.notInGroup': 'Ziele laufen in deinem eigenen Chat, nicht in einer Gruppe',
   'main.goals.noGoal': 'In diesem Chat ist kein Ziel aktiv',

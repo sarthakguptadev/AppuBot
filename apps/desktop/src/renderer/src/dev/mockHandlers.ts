@@ -804,7 +804,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'routines.create': (p) => {
       bot(p.botId);
       const now = Date.now();
-      return putRoutine(RoutineSchema.parse({ ...p, id: newId('rt'), nextRunAt: now + 86_400_000, createdAt: now, updatedAt: now }));
+      return putRoutine(RoutineSchema.parse({ ...p, id: newId('rt'), nextRunAt: p.once ?? now + 86_400_000, createdAt: now, updatedAt: now }));
     },
     'routines.update': (p) => {
       const prev = g.db.routines.find((r) => r.id === p.id);
