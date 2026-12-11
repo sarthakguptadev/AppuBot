@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "Limite do plano esgotado. Créditos até {time}.",
   "chat.limit.extraLater": "Limite do plano esgotado. Usando créditos por enquanto.",
   "chat.limit.dismiss": "Fechar",
+  "chat.hold.detailChannel": "Ainda não começou. Mude {agent} para outro modelo ou espere até {time}.",
+  "chat.hold.detailChannelLater": "Ainda não começou. Mude {agent} para outro modelo ou espere o limite acabar.",
 } satisfies Translation<typeof en>;

@@ -370,4 +370,6 @@ export default {
   "chat.limit.extraDetail": "ใช้ขีดจำกัดของแพ็กเกจหมดแล้ว ใช้เครดิตถึง {time}",
   "chat.limit.extraLater": "ใช้ขีดจำกัดของแพ็กเกจหมดแล้ว ใช้เครดิตไปก่อน",
   "chat.limit.dismiss": "ปิด",
+  "chat.hold.detailChannel": "ยังไม่เริ่ม ย้าย {agent} ไปใช้โมเดลอื่น หรือรอจนถึง {time}",
+  "chat.hold.detailChannelLater": "ยังไม่เริ่ม ย้าย {agent} ไปใช้โมเดลอื่น หรือรอจนขีดจำกัดสิ้นสุด",
 } satisfies Translation<typeof en>;

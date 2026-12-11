@@ -39,6 +39,8 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const time = held.until && held.until > now ? holdTime(held.until, now) : undefined;
+  // a message from a channel (Telegram, Slack…): what moves is the bot itself, for everyone writing to it there
+  const fromChannel = useStore((s) => s.convo[thread.id]?.byId[held.messageId]?.via === 'channel');
 
   const answer = async (action: 'wait' | 'send') => {
     if (busy || (action === 'send' && !to)) return;
@@ -68,7 +70,9 @@ export function HeldBar({ thread, held, bot }: { thread: Thread; held: ThreadHol
           {held.waiting ? (time ? t('chat.hold.waiting', { time }) : t('chat.hold.waitingLater')) : t('chat.hold.status')}
         </span>
       </div>
-      <p className="mt-1 ps-[22px] text-note leading-snug text-muted">{time ? t('chat.hold.detail', { time }) : t('chat.hold.detailLater')}</p>
+      <p className="mt-1 ps-[22px] text-note leading-snug text-muted">{fromChannel
+          ? time ? t('chat.hold.detailChannel', { agent: bot.name, time }) : t('chat.hold.detailChannelLater', { agent: bot.name })
+          : time ? t('chat.hold.detail', { time }) : t('chat.hold.detailLater')}</p>
       {error ? (
         <p role="alert" className="mt-2 flex items-start gap-1.5 ps-[22px] text-note leading-snug text-danger">
           <Icon icon={AlertCircle} size={13} className="mt-px shrink-0" />

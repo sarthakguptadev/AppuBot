@@ -370,4 +370,6 @@ export default {
   "chat.limit.extraDetail": "Batas paket habis. Kredit hingga {time}.",
   "chat.limit.extraLater": "Batas paket habis. Memakai kredit untuk sementara.",
   "chat.limit.dismiss": "Tutup",
+  "chat.hold.detailChannel": "Belum dimulai. Pindahkan {agent} ke model lain, atau tunggu sampai {time}.",
+  "chat.hold.detailChannelLater": "Belum dimulai. Pindahkan {agent} ke model lain, atau tunggu batasnya berakhir.",
 } satisfies Translation<typeof en>;

@@ -844,5 +844,7 @@ export default {
   "prefs.usage.machine.usedOf": "{used} จาก {total}",
   "prefs.usage.machine.label": "CPU {cpu}, หน่วยความจำ {memory}",
   "prefs.usage.machine.cores_other": "{count} คอร์",
+  "prefs.providers.pool": "สลับบัญชีเมื่อถึงขีดจำกัด",
+  "prefs.providers.poolFor": "สลับบัญชี {agent} เมื่อถึงขีดจำกัด",
   "prefs.storage.alerts": "การแจ้งเตือน",
 } satisfies Translation<typeof en>;

@@ -400,4 +400,6 @@ export default {
   "chat.limit.extraDetail": "نفد حد الخطة. الرصيد حتى {time}.",
   "chat.limit.extraLater": "نفد حد الخطة. يُستخدم الرصيد حاليًا.",
   "chat.limit.dismiss": "إغلاق",
+  "chat.hold.detailChannel": "لم تبدأ بعد. انقل {agent} إلى نموذج آخر أو انتظر حتى {time}.",
+  "chat.hold.detailChannelLater": "لم تبدأ بعد. انقل {agent} إلى نموذج آخر أو انتظر حتى ينتهي الحد.",
 } satisfies Translation<typeof en>;

@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "प्लान की सीमा खत्म। {time} तक क्रेडिट।",
   "chat.limit.extraLater": "प्लान की सीमा खत्म। फ़िलहाल क्रेडिट इस्तेमाल हो रहे हैं।",
   "chat.limit.dismiss": "बंद करें",
+  "chat.hold.detailChannel": "अभी शुरू नहीं हुआ। {agent} को दूसरे मॉडल पर ले जाएँ, या {time} तक रुकें।",
+  "chat.hold.detailChannelLater": "अभी शुरू नहीं हुआ। {agent} को दूसरे मॉडल पर ले जाएँ, या सीमा खत्म होने तक रुकें।",
 } satisfies Translation<typeof en>;

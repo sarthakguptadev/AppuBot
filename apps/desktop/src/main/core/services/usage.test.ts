@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { UsageSummarySchema, type Provider } from '@appubot/protocol';
+import { USAGE_WORKFLOWS_DIR, UsageSummarySchema, type Provider } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { checkRole } from '../handlers';
 import { silentLogger } from '../util';
@@ -166,6 +166,25 @@ describe('summarize', () => {
     expect(rivet.totals.tokens).toBe(11_000);
     expect(rivet.days?.map((d) => d.date)).toEqual(['2026-10-26', '2026-10-28']);
     expect(rivet.sessions).toBe(2);
+  });
+
+  it('counts workflow steps’ turns as Workflows, apart from the bots that ran them', () => {
+    const recs = [
+      rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000, bot: true, dir: 'rivet', session: 'chat' }),
+      rec({ key: 'b', ts: new Date(2026, 9, 28, 10).getTime(), input: 2_000, bot: true, dir: 'rivet', session: 'step' }),
+      rec({ key: 'c', ts: new Date(2026, 9, 27, 10).getTime(), input: 4_000, bot: true, dir: 'pixel', session: 'step2' }),
+    ];
+    const chats = new Map([['chat', 't1'], ['step', 'w1'], ['step2', 'w2']]);
+    const flows = new Set(['w1', 'w2']);
+    const agents = [{ id: 'claude-code', name: 'Claude Code', records: recs }];
+    const all = summarize(agents, '7d', NOW, undefined, 'bots', chats, undefined, flows);
+    expect(all.bots?.map((b) => [b.dir, b.tokens])).toEqual([[USAGE_WORKFLOWS_DIR, 6_000], ['rivet', 1_000]]);
+    expect(all.totals.tokens).toBe(7_000);
+    const only = summarize(agents, '7d', NOW, undefined, 'bots', chats, USAGE_WORKFLOWS_DIR, flows);
+    expect(only.totals.tokens).toBe(6_000);
+    expect(only.days?.map((d) => d.date)).toEqual(['2026-10-27', '2026-10-28']);
+    expect(summarize(agents, '7d', NOW, undefined, 'bots', chats, 'rivet', flows).totals.tokens).toBe(1_000);
+    expect(summarize(agents, '7d', NOW, undefined, 'bots', chats, 'rivet').totals.tokens).toBe(3_000);
   });
 
   it('adds up totals, days, models and agents, counts a key once and leaves out what’s outside the range', () => {

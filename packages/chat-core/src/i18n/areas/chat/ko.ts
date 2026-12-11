@@ -370,4 +370,6 @@ export default {
   "chat.limit.extraDetail": "플랜 한도를 다 썼습니다. {time}까지 크레딧을 사용합니다.",
   "chat.limit.extraLater": "플랜 한도를 다 썼습니다. 당분간 크레딧을 사용합니다.",
   "chat.limit.dismiss": "닫기",
+  "chat.hold.detailChannel": "아직 시작하지 않았습니다. {agent}을(를) 다른 모델로 옮기거나 {time}까지 기다리세요.",
+  "chat.hold.detailChannelLater": "아직 시작하지 않았습니다. {agent}을(를) 다른 모델로 옮기거나 한도가 끝날 때까지 기다리세요.",
 } satisfies Translation<typeof en>;

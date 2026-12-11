@@ -1037,6 +1037,8 @@ export default {
   "main.hold.title": "{agent} 已达到使用上限",
   "main.hold.until_other": "{count} 个机器人等待至 {time}",
   "main.hold.later_other": "{count} 个机器人正在等待，稍后重试",
+  "main.hold.channel": "{bot} 已达到使用限额，直到 {time}。届时会发送你的消息。",
+  "main.hold.channelLater": "{bot} 已达到使用限额。重置后会发送你的消息。",
   "main.machine.alert.cpu": "CPU 占用 {percent}%",
   "main.machine.alert.memory": "内存已用 {percent}%",
   "main.machine.alert.disk": "磁盘已用 {percent}%",
