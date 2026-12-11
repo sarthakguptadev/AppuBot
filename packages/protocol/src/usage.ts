@@ -17,6 +17,12 @@ export type UsageRange = z.infer<typeof UsageRange>;
 
 /** Everything the agents did on this computer, or only what AppuBot's bots did (requests run in a bot's folder). */
 export const UsageScope = z.enum(['all', 'bots']);
+
+/**
+ * The Bot breakdown's row (and the `usage.summary` `bot` filter) for the turns workflow steps ran, kept apart from the
+ * bots' own; no bot folder can be named this.
+ */
+export const USAGE_WORKFLOWS_DIR = ':workflows';
 export type UsageScope = z.infer<typeof UsageScope>;
 
 /** Token counts and what they'd cost at API prices. `input` is the uncached part only. */
@@ -81,7 +87,8 @@ export const UsageSummarySchema = z.object({
   agents: z.array(UsageAgentRowSchema),
   /**
    * Each bot's part, by its folder's name under the bots' folder (`Bot.workspace`'s last part), most tokens first, with
-   * its tokens per bucket of `series`. Absent from a computer from before it.
+   * its tokens per bucket of `series`; workflow steps' turns are a row of its own (`USAGE_WORKFLOWS_DIR`). Absent
+   * from a computer from before it.
    */
   bots: z.array(z.object({ dir: z.string(), tokens: z.number().int().nonnegative(), costUsd: z.number().nonnegative(), series: z.array(z.number().int().nonnegative()), cacheRead: z.number().int().nonnegative().optional(), output: z.number().int().nonnegative().optional() })).optional(),
   /** each agent of `agents`, its tokens and cost per bucket of `series` (the chart's stacks). Absent from a computer from before it. */

@@ -1029,6 +1029,8 @@ export default {
   "main.hold.until_other": "{count} bot in attesa fino a {time}",
   "main.hold.later_one": "{count} bot in attesa, nuovo tentativo più tardi",
   "main.hold.later_other": "{count} bot in attesa, nuovo tentativo più tardi",
+  "main.hold.channel": "{bot} ha raggiunto il limite di utilizzo fino alle {time}. Il tuo messaggio partirà allora.",
+  "main.hold.channelLater": "{bot} ha raggiunto il limite di utilizzo. Il tuo messaggio partirà quando si azzera.",
   "main.machine.alert.cpu": "CPU al {percent}%",
   "main.machine.alert.memory": "Memoria piena al {percent}%",
   "main.machine.alert.disk": "Disco pieno al {percent}%",

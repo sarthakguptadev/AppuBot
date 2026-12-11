@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "Planlimit aufgebraucht. Guthaben bis {time}.",
   "chat.limit.extraLater": "Planlimit aufgebraucht. Vorerst wird Guthaben genutzt.",
   "chat.limit.dismiss": "Schließen",
+  "chat.hold.detailChannel": "Noch nicht gestartet. Stelle {agent} auf ein anderes Modell um oder warte bis {time}.",
+  "chat.hold.detailChannelLater": "Noch nicht gestartet. Stelle {agent} auf ein anderes Modell um oder warte, bis das Limit endet.",
 } satisfies Translation<typeof en>;

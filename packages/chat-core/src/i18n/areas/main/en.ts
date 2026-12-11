@@ -1050,6 +1050,8 @@ export const en = {
   'main.hold.until_other': '{count} bots waiting until {time}',
   'main.hold.later_one': '{count} bot waiting, trying again later',
   'main.hold.later_other': '{count} bots waiting, trying again later',
+  'main.hold.channel': '{bot} is at its usage limit until {time}. Your message goes then.',
+  'main.hold.channelLater': '{bot} is at its usage limit. Your message goes when it resets.',
   'main.machine.alert.cpu': 'CPU is at {percent}%',
   'main.machine.alert.memory': 'Memory is {percent}% full',
   'main.machine.alert.disk': 'Disk is {percent}% full',

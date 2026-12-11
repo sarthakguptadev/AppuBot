@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "Limite del piano esaurito. Crediti fino alle {time}.",
   "chat.limit.extraLater": "Limite del piano esaurito. Per ora si usano i crediti.",
   "chat.limit.dismiss": "Chiudi",
+  "chat.hold.detailChannel": "Non ancora iniziato. Sposta {agent} su un altro modello o aspetta fino alle {time}.",
+  "chat.hold.detailChannelLater": "Non ancora iniziato. Sposta {agent} su un altro modello o aspetta la fine del limite.",
 } satisfies Translation<typeof en>;

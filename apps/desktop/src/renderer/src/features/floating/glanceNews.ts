@@ -51,6 +51,8 @@ export interface BotCell extends Cell {
   fresh: boolean;
   /** its newest activity, for the time when it is idle */
   lastAt: number;
+  /** a message of it waits on a usage limit (`Thread.held`): when the limit resets, 0 when not known */
+  heldUntil?: number;
 }
 
 export interface Glance {
@@ -227,7 +229,8 @@ export function useGlance(seed?: GlanceSeed): Glance {
         const last = lastMessage(messagesOf(running.id));
         state = workState(last?.role === 'agent' && last.status === 'streaming' ? botWorkMood(last.parts) : undefined);
       } else if (freshBots.has(bot.id)) state = 'replied';
-      return { bot, botId: bot.id, name: bot.name, state, at: top?.at ?? lastAt, asks: mine.length, busy: !!running, fresh: freshBots.has(bot.id), lastAt };
+      const held = own.find((th) => th.held)?.held;
+      return { bot, botId: bot.id, name: bot.name, state, at: top?.at ?? lastAt, asks: mine.length, busy: !!running, fresh: freshBots.has(bot.id), lastAt, ...(held ? { heldUntil: held.until ?? 0 } : {}) };
     });
 
     return { cells: rankCells(cells), wakes: besideChatInFront(rankWakes([...asks, ...news]), inFront), asks: besideChatInFront(rankWakes(asks), inFront) };

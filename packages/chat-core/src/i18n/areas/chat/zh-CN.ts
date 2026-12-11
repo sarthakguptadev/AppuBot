@@ -370,4 +370,6 @@ export default {
   "chat.limit.extraDetail": "套餐上限已用完。额度可用至 {time}。",
   "chat.limit.extraLater": "套餐上限已用完。暂时使用额度。",
   "chat.limit.dismiss": "关闭",
+  "chat.hold.detailChannel": "尚未开始。将 {agent} 换到其他模型，或等到 {time}。",
+  "chat.hold.detailChannelLater": "尚未开始。将 {agent} 换到其他模型，或等待限额结束。",
 } satisfies Translation<typeof en>;
