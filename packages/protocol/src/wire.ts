@@ -413,10 +413,7 @@ export const Methods = {
    * thread (`currentChat`) takes turns that name no thread; a new one (`threads.start`) begins a fresh session that
    * knows only the bot's memory, which is what carries over. Telegram chats are threads of their own.
    */
-  /**
-   * `side`: only side threads, of every bot unless `botId` names one (the Threads page). A computer from before lists
-   * every thread then, so the caller still keeps only the side threads.
-   */
+  /** `side`: ignored (an app from before may still send it; it keeps only the side threads itself) */
   'threads.list': { params: z.object({ botId: Id.optional(), side: z.boolean().optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
   /** kept for phones on older builds: returns the bot's current thread (made on first use), never a new one */
   'threads.create': { params: z.object({ botId: Id, title: z.string().optional(), cwd: z.string().optional() }), result: ThreadSchema },
@@ -479,7 +476,7 @@ export const Methods = {
   'threads.startSide': {
     params: z.object({
       parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional(),
-      /** stored files (`POST /api/files`) that go with the brief, in its first message */
+      /** ignored (an app from before may still send it) */
       attachments: z.array(FileAttachmentSchema.pick({ id: true })).max(20).optional(),
     }),
     result: ThreadSchema,

@@ -20,6 +20,14 @@ describe('the Library selection', () => {
     expect(keys(pick(NO_SELECTION, 'c', order, true))).toEqual(['c']);
   });
 
+  it('keeps a Shift range running from the last plain click, however many Shift-clicks follow', () => {
+    const a = pick(pick(NO_SELECTION, 'b', order, false), 'd', order, true);
+    expect(a.anchor).toBe('b');
+    expect(keys(pick(a, 'a', order, true))).toEqual(['a', 'b', 'c', 'd']);
+    expect(pick(a, 'a', order, true).anchor).toBe('b');
+    expect(pick(a, 'e', order, false).anchor).toBe('e');
+  });
+
   it('picks everything, then nothing', () => {
     const all = toggleAll(NO_SELECTION, order);
     expect(keys(all)).toEqual(order);

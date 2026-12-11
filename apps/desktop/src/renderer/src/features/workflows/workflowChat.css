@@ -1,0 +1,170 @@
+/* The workflow chat on the board: the panel (a rounded card of glass, a one-line card when minimised), its log,
+   change cards and composer; the builder's cursors; and the marks on the steps it changes. Motion stops under reduced
+   motion. */
+.wf-root {
+  --wf-chat-inset: 10px;
+  --wf-chat-radius: 22px;
+  --wf-chat-bar: 42px;
+  --wf-beam-pink: #e8489a;
+  --wf-beam-teal: #10a39a;
+}
+.dark .wf-root {
+  --wf-beam-pink: #f472b6;
+  --wf-beam-teal: #2dd4bf;
+}
+
+/* ------------------------------------------------------------ the panel */
+.wf-chat {
+  position: absolute;
+  z-index: 12;
+  right: var(--wf-chat-inset);
+  bottom: var(--wf-chat-inset);
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  height: min(560px, calc(100% - var(--wf-chat-inset) * 2));
+  border-radius: var(--wf-chat-radius);
+  background: var(--wf-glass);
+  box-shadow: 0 0 0 1px var(--wf-ring-strong), 0 8px 24px rgba(0, 0, 0, 0.08);
+  color: var(--wf-fg);
+  font-size: 14px;
+}
+.wf-chat[data-lifted] {
+  bottom: calc(var(--wf-chat-inset) * 2 + var(--wf-chat-bar) - 2px);
+  height: min(560px, calc(100% - var(--wf-chat-inset) * 3 - var(--wf-chat-bar) + 2px));
+}
+.wf-chat[data-minimized] {
+  width: fit-content;
+  max-width: 380px;
+  height: 48px;
+  border-radius: 16px;
+}
+.wf-chat[data-morphing] { overflow: clip; }
+.wf-chat-in { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: clip; border-radius: inherit; }
+.wf-chat[data-morphing] .wf-chat-in { height: var(--wf-morph-h); flex: none; }
+.wf-chat[data-morphing] .wf-chat-in > :not(.wf-chat-head) { width: var(--wf-morph-w); flex-shrink: 0; align-self: flex-end; }
+.wf-chat[data-minimized]:not([data-morphing]) .wf-chat-in > :not(.wf-chat-head) { display: none; }
+
+.wf-chat-head { display: flex; flex: none; align-items: flex-start; gap: 8px; padding: 12px 8px 8px 14px; }
+.wf-chat[data-minimized] .wf-chat-head { position: relative; height: 48px; align-items: center; padding: 0 6px 0 12px; cursor: pointer; user-select: none; }
+.wf-chat-mark { width: 18px; height: 18px; flex: none; fill: var(--wf-accent); }
+.wf-chat:not([data-minimized]) .wf-chat-mark { display: none; }
+.wf-chat-title { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 18px; }
+.wf-chat-title strong { max-width: 100%; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.wf-chat[data-minimized] .wf-chat-title { flex-direction: row; align-items: center; gap: 8px; }
+.wf-chat[data-minimized] .wf-chat-title strong { flex: none; max-width: 180px; font-size: 13px; }
+.wf-chat-status { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--wf-fg-2); }
+.wf-chat-status .wf-chat-dots { width: 13px; justify-content: space-between; gap: 0; }
+.wf-chat-status .wf-chat-dots i { width: 3px; height: 3px; }
+.wf-chat-badge { display: inline-grid; min-width: 18px; height: 18px; flex: none; place-items: center; padding: 0 4px; border-radius: 9999px; background: var(--wf-fg); color: var(--wf-canvas); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wf-chat-chevron { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 9999px; color: var(--wf-muted); }
+.wf-chat-chevron:hover { background: var(--wf-hover); color: var(--wf-fg); }
+.wf-chat-chevron:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--wf-accent) 50%, transparent); }
+.wf-chat[data-minimized] .wf-chat-chevron::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
+.wf-chat[data-minimized]:hover { background: color-mix(in srgb, var(--wf-fg) 3%, var(--wf-glass)); }
+
+.wf-chat-model { display: flex; min-width: 0; max-width: 100%; margin-inline-start: -6px; }
+.wf-chat-model > * { min-width: 0; max-width: 100%; }
+.wf-chat-model button { height: auto; max-width: 100%; margin: -2px 0; padding: 2px 6px; border-radius: 6px; font-size: 13px; line-height: 18px; color: var(--wf-muted); background: transparent; }
+.wf-chat-model button:hover, .wf-chat-model button[aria-expanded='true'] { background: var(--wf-panel); color: var(--wf-fg); }
+
+.wf-chat-dots { display: inline-flex; flex: none; align-items: center; gap: 3px; }
+.wf-chat-dots i { width: 4px; height: 4px; border-radius: 9999px; background: currentColor; animation: wf-chat-dot 1s ease-in-out infinite; }
+.wf-chat-dots i:nth-child(2) { animation-delay: 0.15s; }
+.wf-chat-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes wf-chat-dot { 0%, 100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-1.5px); } }
+
+/* the log */
+.wf-chat-log { position: relative; min-height: 0; flex: 1; overflow-y: auto; padding: 12px; scrollbar-width: thin; }
+.wf-chat-log[data-fade-top] { mask-image: linear-gradient(to bottom, transparent, #000 24px); }
+.wf-chat-log[data-fade-bottom] { mask-image: linear-gradient(to top, transparent, #000 24px); }
+.wf-chat-log[data-fade-top][data-fade-bottom] { mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+.wf-chat-log-in { display: flex; min-height: 100%; flex-direction: column; gap: 12px; }
+.wf-chat-empty { margin: auto; padding: 24px 16px; font-size: 13px; text-align: center; color: var(--wf-muted); }
+.wf-chat-entry { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 6px; }
+.wf-chat-entry[data-own] { align-items: flex-end; }
+.wf-chat-bubble { max-width: 85%; min-width: 0; padding: 7px 12px; border-radius: 18px; background: var(--wf-hover); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.wf-chat-bubble[data-own] { background: var(--wf-ring-strong); }
+.wf-chat-bubble > .wf-chat-chips { margin-bottom: 6px; }
+.wf-chat-md { font-size: 14px; line-height: 20px; }
+.wf-chat-md > :first-child { margin-top: 0; }
+.wf-chat-md > :last-child { margin-bottom: 0; }
+.wf-chat-media { width: 85%; }
+.wf-chat-files { display: flex; max-width: 85%; flex-wrap: wrap; gap: 6px; }
+.wf-chat-note { margin: 4px 0; font-size: 13px; text-align: center; color: var(--wf-muted); }
+.wf-chat-failed { font-size: 13px; color: var(--wf-danger); }
+
+/* a change card */
+.wf-chat-card { display: flex; align-items: flex-start; gap: 4px; padding: 4px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--wf-ring-strong); }
+.wf-chat-items { display: grid; min-width: 0; flex: 1; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.wf-chat-item { display: flex; width: 100%; min-width: 0; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; font-size: 13px; line-height: 17px; text-align: start; color: var(--wf-fg); }
+.wf-chat-item:enabled:hover { background: var(--wf-hover); }
+.wf-chat-item:enabled:active { background: var(--wf-tool-on); }
+.wf-chat-item:disabled { cursor: default; }
+.wf-chat-item:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--wf-accent) 60%, transparent); }
+.wf-chat-item-op { color: var(--wf-muted); }
+.wf-chat-card[data-undone] .wf-chat-item { color: var(--wf-muted); }
+.wf-chat-card[data-undone] .wf-chat-item-name, .wf-chat-card[data-undone] .wf-chat-item-op { text-decoration: line-through; }
+.wf-chat-toggle { display: inline-flex; flex: none; align-self: center; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border-radius: 9999px; font-size: 13px; color: var(--wf-fg-2); }
+.wf-chat-toggle:enabled:hover { background: var(--wf-hover); color: var(--wf-fg); }
+.wf-chat-toggle:enabled:active { background: var(--wf-tool-on); }
+.wf-chat-toggle:disabled { opacity: 0.45; }
+.wf-chat-kind { display: grid; width: 18px; height: 18px; flex: none; place-items: center; border-radius: 9999px; background: var(--wf-chip); color: var(--wf-fg-2); }
+.wf-chat-kind[data-size='item'] { width: 28px; height: 28px; border-radius: 8px; }
+
+/* chips: the steps a message is about */
+.wf-chat-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wf-chat-chip { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 3px; border-radius: 9999px; background: var(--wf-hover); font-size: 13px; color: var(--wf-fg-2); }
+.wf-chat-chip[data-removable] { padding-inline-end: 3px; }
+.wf-chat-chip-x { display: grid; width: 18px; height: 18px; flex: none; place-items: center; border-radius: 9999px; color: var(--wf-muted); }
+.wf-chat-chip-x:hover { background: var(--wf-hover); color: var(--wf-fg); }
+
+/* the composer: one row (+, the words, send) until the words run longer */
+.wf-chat-composer { flex: none; padding: 0 12px 12px; }
+.wf-chat-composer > .wf-chat-chips { padding-bottom: 8px; }
+.wf-chat-form { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'add field send'; align-items: end; gap: 0 6px; padding: 5px; border-radius: 20px; background: var(--wf-hover); box-shadow: inset 0 0 0 1px var(--wf-ring-strong); }
+.wf-chat-form[data-stacked], .wf-chat-form[data-files] { grid-template-areas: 'field field field' 'add . send'; border-radius: 16px; }
+.wf-chat-form[data-files] { grid-template-areas: 'files files files' 'field field field' 'add . send'; }
+.wf-chat-field { grid-area: field; display: block; width: 100%; max-height: 160px; min-height: 28px; resize: none; padding: 4px 2px; background: transparent; font-size: 14px; line-height: 20px; color: var(--wf-fg); outline: none; field-sizing: content; }
+.wf-chat-form[data-stacked] .wf-chat-field, .wf-chat-form[data-files] .wf-chat-field { padding: 4px 7px 2px; }
+.wf-chat-field::placeholder { color: var(--wf-placeholder); }
+.wf-chat-add { grid-area: add; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 9999px; color: var(--wf-fg-2); }
+.wf-chat-add:hover, .wf-chat-add[aria-expanded='true'] { background: var(--wf-hover); color: var(--wf-fg); }
+.wf-chat-send { grid-area: send; }
+.wf-chat-pending { grid-area: files; display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 2px 0; }
+.wf-chat-file { display: inline-flex; max-width: 100%; align-items: center; gap: 5px; height: 26px; padding: 0 3px 0 8px; border-radius: 9999px; background: var(--wf-glass); box-shadow: inset 0 0 0 1px var(--wf-ring-strong); font-size: 12px; color: var(--wf-fg-2); }
+
+.wf-chat-drop { position: absolute; inset: 8px; z-index: 2; display: grid; place-items: center; border: 1.5px dashed var(--wf-muted); border-radius: 14px; background: color-mix(in srgb, var(--wf-canvas) 94%, transparent); font-weight: 500; color: var(--wf-fg); pointer-events: none; }
+
+/* the board's tools make room for the open chat */
+.wf-root [data-wf-tools] { transition: translate 200ms var(--wf-ease); }
+
+/* ------------------------------------------------------------ marks on the steps */
+.wf-node[data-chat-changed] { outline: calc(1.5px / var(--wf-zoom, 1)) solid transparent; outline-offset: calc(3px / var(--wf-zoom, 1)); animation: wf-chat-changed 2.4s var(--wf-ease) forwards; }
+@keyframes wf-chat-changed { 0%, 55% { outline-color: var(--wf-fg); } 100% { outline-color: transparent; } }
+
+/* ------------------------------------------------------------ the builder's cursors */
+.wf-cursor { --wf-cursor: var(--wf-accent); position: absolute; z-index: 9; top: 0; left: 0; opacity: 0; pointer-events: none; transition: opacity 200ms var(--wf-ease); will-change: translate; }
+.wf-cursor[data-crew='1'] { --wf-cursor: var(--wf-beam-pink); z-index: 8; }
+.wf-cursor[data-crew='2'] { --wf-cursor: var(--wf-beam-teal); z-index: 8; }
+.wf-cursor[data-shown] { opacity: 1; }
+.wf-cursor-body { position: absolute; top: -12px; left: -12px; width: 24px; height: 24px; }
+.wf-cursor-arrow { position: absolute; top: 0; left: 0; width: 26px; height: 26px; margin: -1px; overflow: visible; fill: var(--wf-cursor); stroke: #fff; stroke-width: 2.6; stroke-linejoin: round; paint-order: stroke fill; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--wf-cursor) 70%, transparent)); rotate: var(--wf-heading, -45deg); transform-origin: 50% 55%; }
+.wf-cursor:not([data-crew='0']) .wf-cursor-arrow { width: 22px; height: 22px; margin: 1px; }
+.wf-cursor-glow { position: absolute; inset: -6px; border-radius: 9999px; background: radial-gradient(circle, color-mix(in srgb, var(--wf-cursor) 40%, transparent), transparent 70%); animation: wf-cursor-breathe 1.8s ease-in-out infinite alternate; }
+@keyframes wf-cursor-breathe { from { opacity: 0.9; scale: 0.7; } to { opacity: 0.3; scale: 1.25; } }
+.wf-cursor-label { position: absolute; top: 18px; left: 18px; display: inline-flex; max-width: 240px; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; background: var(--wf-glass); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-cursor) 45%, var(--wf-ring-strong)); font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; color: var(--wf-fg); transform-origin: 0 0; scale: 0.85; transition: scale 200ms var(--wf-ease); }
+.wf-cursor-label[data-empty] { display: none; }
+.wf-cursor[data-flipped] .wf-cursor-label { right: 18px; left: auto; transform-origin: 100% 0; }
+.wf-cursor[data-shown] .wf-cursor-label { scale: 1; }
+.wf-cursor-label .wf-chat-dots { color: var(--wf-cursor); }
+.wf-cursor-label .wf-chat-dots i { width: 3px; height: 3px; }
+.wf-cursor-ripple { position: absolute; top: -16px; left: -16px; width: 32px; height: 32px; border: 2px solid var(--wf-cursor); border-radius: 9999px; background: color-mix(in srgb, var(--wf-cursor) 18%, transparent); animation: wf-cursor-ripple 640ms var(--wf-ease) forwards; }
+@keyframes wf-cursor-ripple { from { opacity: 1; scale: 0.25; } to { opacity: 0; scale: 1.6; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-root [data-wf-tools], .wf-cursor, .wf-cursor-label { transition: none; }
+  .wf-cursor-glow, .wf-chat-dots i { animation: none; }
+  .wf-node[data-chat-changed] { animation: none; outline-color: color-mix(in srgb, var(--wf-accent) 56%, transparent); }
+  .wf-node[data-chat-working] { outline: calc(1.5px / var(--wf-zoom, 1)) solid color-mix(in srgb, var(--wf-accent) 56%, transparent); outline-offset: calc(3px / var(--wf-zoom, 1)); }
+}

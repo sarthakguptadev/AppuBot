@@ -49,8 +49,10 @@ export const LibraryItemSchema = z.object({
   picture: z.object({ mimeType: z.string() }).optional(),
   /** a file on the web the message links to (a PDF, a picture): its address, and its label or file name */
   link: z.object({ url: z.string(), name: z.string() }).optional(),
-  /** the folder of its bot's it is in */
+  /** the folder it is in */
   folderId: Id.optional(),
+  /** a workflow's output (shared in one of its runs' chats): the workflow, and its name ('' for none) */
+  workflow: z.object({ id: Id, name: z.string() }).optional(),
 });
 export type LibraryItem = z.infer<typeof LibraryItemSchema>;
 
@@ -63,6 +65,9 @@ export const LibraryFolderSchema = z.object({
   createdAt: Timestamp,
 });
 export type LibraryFolder = z.infer<typeof LibraryFolderSchema>;
+
+/** a folder by its path from its bot's top, names joined by "/" ("Trips/Goa") */
+const LibraryFolderPath = z.string().trim().min(1).max(LIBRARY_FOLDER_DEPTH * (LIBRARY_FOLDER_NAME_MAX + 1));
 
 /** a file put in a folder (`folderId`), or taken out of any (null), by its item's `key` */
 export const LibraryPlacementSchema = z.object({ key: z.string().min(1).max(100), folderId: Id.nullable() });
@@ -111,7 +116,12 @@ export const LibraryQuerySchema = z.object({
   cursor: z.string().max(100).optional(),
   limit: z.number().int().min(1).max(LIBRARY_PAGE_MAX).default(60),
   from: z.enum(['you', 'bot']).optional(),
+  /** the bot's: its chats' files, a workflow's outputs only once in one of its folders */
   botId: Id.optional(),
+  /** a workflow's outputs */
+  workflowId: Id.optional(),
+  /** only the bots' files: a workflow's outputs in no bot's folder are left out */
+  held: z.boolean().optional(),
   kinds: z.array(LibraryKind).max(4).optional(),
   types: z.array(LibraryType).max(6).optional(),
   /** shared at or after this time */
@@ -153,8 +163,10 @@ export const LibraryMethods = {
       total: z.number().int().nonnegative(),
       recent: z.number().int().nonnegative(),
       bots: z.array(z.object({ botId: Id, count: z.number().int().nonnegative(), latest: Timestamp })),
-      /** the files in no folder (a computer from before folders sends none) */
+      /** the bots' files in no folder (a computer from before folders sends none) */
       unsorted: z.number().int().nonnegative().optional(),
+      /** each workflow with outputs: how many, and its name ('' for none; a computer from before sends none) */
+      workflows: z.array(z.object({ workflowId: Id, name: z.string(), count: z.number().int().nonnegative() })).optional(),
     }),
   },
   /**
@@ -191,5 +203,29 @@ export const LibraryMethods = {
   'files.picture': {
     params: z.object({ messageId: Id, part: z.number().int().nonnegative() }),
     result: z.object({ mimeType: z.string(), data: z.string() }),
+  },
+  /**
+   * A bot's own Library folders, in words for it: each folder by its path ("Trips/Goa") with the files in it (key
+   * and name), and its files in no folder. `folder`: that folder only.
+   */
+  'agent.library.folders': {
+    params: z.object({ folder: LibraryFolderPath.optional() }),
+    result: z.object({ text: z.string() }),
+  },
+  /**
+   * A bot changes its own Library folders, by path and by file key (from `agent.library.folders`): `create` makes
+   * `folder` (and any level missing) with `files` in it; `rename` names `folder` `name`; `move` puts `folder` in `to`
+   * (or at the top); `delete` drops `folder` and the folders in it, the files in them staying in no folder; `place` puts
+   * `files` in `to` (made if missing), or with no `to` takes them out. No file moves on disk. What changed, in words.
+   */
+  'agent.library.organize': {
+    params: z.object({
+      action: z.enum(['create', 'rename', 'move', 'delete', 'place']),
+      folder: LibraryFolderPath.optional(),
+      name: z.string().min(1).max(LIBRARY_FOLDER_NAME_MAX).optional(),
+      to: LibraryFolderPath.optional(),
+      files: z.array(ItemKey).min(1).max(LIBRARY_MOVE_MAX).optional(),
+    }),
+    result: z.object({ text: z.string() }),
   },
 } as const;

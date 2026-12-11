@@ -26,9 +26,13 @@ export function redoOf(h: History, now: BoardDoc): { h: History; doc: BoardDoc }
 
 /** `persist` keeps the board (by default, saved on the workflow); a blank workflow not yet saved passes its own */
 const NO_GROUPS: BoardDoc['groups'] = [];
+const NO_MARKS: BoardDoc['annotations'] = [];
+const NO_STROKES: BoardDoc['strokes'] = [];
+export const docOf = (w: Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>): BoardDoc =>
+  ({ nodes: w.nodes, edges: w.edges, groups: w.groups ?? NO_GROUPS, annotations: w.annotations ?? NO_MARKS, strokes: w.strokes ?? NO_STROKES });
 
 export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
-  const [doc, setDoc] = useState<BoardDoc>({ nodes: w.nodes, edges: w.edges, groups: w.groups ?? NO_GROUPS });
+  const [doc, setDoc] = useState<BoardDoc>(() => docOf(w));
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const history = useRef<History>({ past: [], future: [] });
   const [, bump] = useState(0);
@@ -43,7 +47,7 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
     if (persist) persist(docRef.current);
     else void saveWorkflow(w.id, docRef.current);
   }, [w.id, persist]);
-  useEffect(() => { if (!timer.current) setDoc({ nodes: w.nodes, edges: w.edges, groups: w.groups ?? NO_GROUPS }); }, [w.nodes, w.edges, w.groups]);
+  useEffect(() => { if (!timer.current) setDoc(docOf(w)); }, [w.nodes, w.edges, w.groups, w.annotations, w.strokes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => flush(), [flush]);
 
   const save = () => {
@@ -71,7 +75,7 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
     history.current = r.h;
     docRef.current = r.doc;
     setDoc(r.doc);
-    setSelected((s) => new Set([...s].filter((id) => r.doc.nodes.some((n) => n.id === id))));
+    setSelected((s) => new Set([...s].filter((id) => r.doc.nodes.some((n) => n.id === id) || r.doc.annotations.some((a) => a.id === id))));
     bump((n) => n + 1);
     save();
   };

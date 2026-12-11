@@ -1,4 +1,4 @@
-// The Library's side panel, pure: which bots it lists and in what order.
+// The Library's side panel, pure: which bots it lists and in what order, and the workflows'.
 
 /** a bot's files in the Library: how many, and when its newest came */
 export interface BotFiles { botId: string; count: number; latest: number }
@@ -18,4 +18,12 @@ export function sideBots<B extends { id: string }>(bots: readonly B[], files: re
     .map((x) => x.b);
   if (ordered.length <= max) return { ordered, shown: ordered };
   return { ordered, shown: ordered.filter((b, n) => n < max || keep.has(b.id)) };
+}
+
+/** a workflow's outputs in the Library: how many, and its name ('' for none) */
+export interface WorkflowFiles { workflowId: string; name: string; count: number }
+
+/** the workflows with outputs, by name (one with none first), then by id */
+export function sideWorkflows(list: readonly WorkflowFiles[]): WorkflowFiles[] {
+  return [...list].sort((a, b) => a.name.localeCompare(b.name) || (a.workflowId < b.workflowId ? -1 : a.workflowId > b.workflowId ? 1 : 0));
 }

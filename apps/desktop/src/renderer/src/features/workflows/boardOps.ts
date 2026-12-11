@@ -1,11 +1,11 @@
 // What the board's commands do to it, as plain functions over the board (its steps, connections and groups): remove,
 // duplicate, copy and paste, group and ungroup, lock, stacking order, reset size, a step put into a connection, tidy
 // up, the alignment guides of a drag, and search. The board wires them to keys, menus and the tool bar.
-import { WORKFLOW_GRID, WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, newId, type WorkflowEdge, type WorkflowGroup, type WorkflowNode } from '@appubot/protocol';
+import { WORKFLOW_GRID, WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, newId, type WorkflowAnnotation, type WorkflowEdge, type WorkflowGroup, type WorkflowNode, type WorkflowStroke } from '@appubot/protocol';
 import { groupsOn, nodeSize } from '@appubot/chat-core';
 import { TIDY_COLUMN_GAP, snap, type Box, type Point } from './geometry';
 
-export interface BoardDoc { nodes: WorkflowNode[]; edges: WorkflowEdge[]; groups: WorkflowGroup[] }
+export interface BoardDoc { nodes: WorkflowNode[]; edges: WorkflowEdge[]; groups: WorkflowGroup[]; annotations: WorkflowAnnotation[]; strokes: WorkflowStroke[] }
 /** a step's size as drawn (measured on screen when it has been, else its kind's) */
 export type SizeOf = (n: WorkflowNode) => { w: number; h: number };
 export const defaultSize: SizeOf = (n) => nodeSize(n);
@@ -21,7 +21,7 @@ export function around(boxes: readonly Box[]): Box | null {
 
 export function removeNodes(d: BoardDoc, ids: ReadonlySet<string>): BoardDoc {
   const nodes = d.nodes.filter((n) => !ids.has(n.id));
-  return { nodes, edges: d.edges.filter((e) => !ids.has(e.from) && !ids.has(e.to)), groups: groupsOn(nodes, d.groups) };
+  return { ...d, nodes, edges: d.edges.filter((e) => !ids.has(e.from) && !ids.has(e.to)), groups: groupsOn(nodes, d.groups) };
 }
 
 /** `nodes` (and the connections among them) added as new steps `by` away, renamed by `rename`; the new ids */

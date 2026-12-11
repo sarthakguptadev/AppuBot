@@ -266,7 +266,7 @@ export function ThreadView() {
               <>
                 <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />
                 <ThreadSearch threadId={thread.id} />
-                <QuoteSelection threadId={thread.id} />
+                <QuoteSelection threadId={thread.id} onAsk={(text) => send(text, [])} />
               </>
             )}
             {/* the composer in the chat's column (the messages' edges), a 20px gutter at least, 16px under it */}

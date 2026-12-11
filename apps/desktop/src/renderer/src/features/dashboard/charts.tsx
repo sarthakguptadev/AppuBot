@@ -3,12 +3,13 @@
 // chartsMore.tsx). Series take the board's eight
 // chart colours (dashboard.css). Two or more series get a legend that hides and shows them; the plot steps through
 // its points under the pointer or the arrow keys, with a frosted tooltip, and a hidden table reads it to screen readers.
-import { Component, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { Component, cloneElement, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import type { DashboardChartSchema } from '@appubot/protocol';
 import type { z } from 'zod';
 import { cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { Candles, Gantt, Sankey } from './chartsMore';
+import { BOUNCY, SOFT, useHeld, useMorph, useSpring, type Spring } from './motion';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -139,13 +140,14 @@ const clip = (s: string, w: number) => (textW(s) <= w ? s : `${s.slice(0, Math.m
 export interface TipRow { color?: string; name: string; value: string }
 
 /** The frosted tooltip: a title strip, then a row per value (marker, name, value at the end), 16px beside the point. */
-export function Tip({ x, y, width, height, title, rows }: { x: number; y: number; width: number; height: number; title?: string; rows: TipRow[] }) {
+export function Tip({ x, y, width, height, title, rows, leaving = false }: { x: number; y: number; width: number; height: number; title?: string; rows: TipRow[]; leaving?: boolean }) {
   const flip = x > width * 0.6;
+  const [gx, gy] = useSpring([x, Math.max(8, Math.min(height - 8, y))], !leaving);
   return (
     <div
       role="presentation"
-      className="dash-tip pointer-events-none absolute z-10"
-      style={{ left: x, top: Math.max(8, Math.min(height - 8, y)), transform: `translate(${flip ? 'calc(-100% - 16px)' : '16px'}, -50%)` }}
+      className={cn('dash-tip pointer-events-none absolute z-10', leaving && 'dash-tip-out')}
+      style={{ left: gx, top: gy, transform: `translate(${flip ? 'calc(-100% - 16px)' : '16px'}, -50%)` }}
     >
       {title ? <div dir="auto" className="dash-tip-title truncate">{title}</div> : null}
       <div className="flex flex-col gap-1 px-3 py-2">
@@ -161,10 +163,35 @@ export function Tip({ x, y, width, height, title, rows }: { x: number; y: number
   );
 }
 
+/** a tooltip that, when it goes, fades out where it was with what it said, and glides from point to point while it stays */
+export function HeldTip({ tip }: { tip: ReactElement<{ leaving?: boolean }> | null }) {
+  const [shown, leaving] = useHeld(tip);
+  return shown ? cloneElement(shown, { leaving }) : null;
+}
+
+/** a point that glides to (x, y) on a spring while `on` (a crosshair, a band, a lit dot) */
+export function Glide({ to, on, spring, children }: { to: readonly number[]; on: boolean; spring?: Spring; children: (at: number[]) => ReactNode }) {
+  return <>{children(useSpring(to, on, spring))}</>;
+}
+
+const MORPHS = new Set(['line', 'area', 'bar', 'radar', 'candlestick']);
+/** what must stay the same for a chart's new numbers to move from its old ones: its kind, labels and series */
+const chartShape = (d: ChartData) => (MORPHS.has(d.type) ? JSON.stringify([d.type, d.stacked, d.horizontal, d.labels, d.series.map((s) => [s.name, s.values.length]), d.candles?.length]) : `${Math.random()}`);
+const lerp = (a: number | null | undefined, b: number | null | undefined, p: number) => (typeof a === 'number' && typeof b === 'number' ? a + (b - a) * p : b);
+function mixChart(from: ChartData, to: ChartData, p: number): ChartData {
+  return {
+    ...to,
+    series: to.series.map((s, k) => ({ ...s, values: s.values.map((v, i) => lerp(from.series[k]?.values[i], v, p) as typeof v) })),
+    ...(to.candles ? { candles: to.candles.map((c, i) => { const f = from.candles?.[i]; return f ? { ...c, open: lerp(f.open, c.open, p)!, high: lerp(f.high, c.high, p)!, low: lerp(f.low, c.low, p)!, close: lerp(f.close, c.close, p)! } : c; }) } : {}),
+  };
+}
+
 export interface BodyProps { data: ChartData; width: number; height: number; hidden: ReadonlySet<number>; hot: number | null; title: string }
 
 /** A chart card's chart, filling its box; `tall` (more than one row) has room for a legend over the plot. */
-export function Chart({ data, title = '', tall = true }: { data: ChartData; title?: string; tall?: boolean }) {
+export function Chart({ data: given, title = '', tall = true }: { data: ChartData; title?: string; tall?: boolean }) {
+  const shape = useMemo(() => chartShape(given), [given]);
+  const data = useMorph(given, shape, mixChart);
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set());
   const [hot, setHot] = useState<number | null>(null);
@@ -332,6 +359,7 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
   const idx = at?.i ?? null;
   const dim = (k: number) => (hot !== null && hot !== k ? 0.3 : 1);
   const marks: ReactNode[] = [];
+  const lines: ReactNode[] = [];
   if (bar) {
     const inner = band * (2 / 3);
     const count = stacked ? 1 : Math.max(1, shown.length);
@@ -372,7 +400,9 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
           const back = stacked ? monotonePath([...floor].reverse()).replace(/^M/, 'L') : `L${floor.map((p) => p.join(',')).join('L')}`;
           marks.push(<path key={`a${k}-${r}`} d={`${monotonePath(pts)}${back}Z`} fill={`url(#${ids}g${k})`} className="dash-area" style={hot !== null && hot !== k ? { opacity: 0.08 } : undefined} />);
         }
-        marks.push(<path key={`l${k}-${r}`} d={monotonePath(pts)} fill="none" stroke={seriesColor(k)} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" opacity={dim(k)} />);
+        const line = (key: string) => <path key={key} d={monotonePath(pts)} fill="none" stroke={seriesColor(k)} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" opacity={dim(k)} className="dash-line" />;
+        marks.push(line(`l${k}-${r}`));
+        lines.push(line(`h${k}-${r}`));
       });
     }
   }
@@ -398,19 +428,37 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
             <text x={left - 12} y={y(t)} dy="0.32em" textAnchor="end" className={AXIS}>{fmt(t, true)}</text>
           </g>
         ))}
-        {bar && idx !== null ? <rect x={left + band * idx + 2} y={top} width={Math.max(0, band - 4)} height={h} rx={6} className="dash-band" /> : null}
+        {bar && idx !== null ? <Glide to={[left + band * idx + 2]} on>{([bx]) => <rect x={bx} y={top} width={Math.max(0, band - 4)} height={h} rx={6} className="dash-band" />}</Glide> : null}
         {bar ? <line x1={left} x2={width} y1={zero} y2={zero} className="dash-baseline" /> : null}
-        {bar ? marks : <g mask={`url(#${ids}m)`}><g className="dash-reveal">{marks}</g></g>}
-        {!bar && idx !== null ? (
-          <g>
-            <line x1={xAt(idx)} x2={xAt(idx)} y1={top} y2={top + h} className="dash-cross" />
-            {shown.map(({ k }) => {
-              const v = tops.get(k)![idx];
-              return v === null || v === undefined ? null : (
-                <g key={k}><circle cx={xAt(idx)} cy={y(v)} r={10} fill={seriesColor(k)} opacity={0.3} /><circle cx={xAt(idx)} cy={y(v)} r={4} fill={seriesColor(k)} /></g>
-              );
-            })}
+        {bar ? marks : (
+          <g mask={`url(#${ids}m)`}>
+            <g className={cn('dash-reveal', idx !== null && 'dash-hovering')}>{marks}</g>
+            {idx !== null ? (
+              <Glide to={[xAt(Math.max(0, idx - 1)), xAt(Math.min(n - 1, idx + 1))]} on spring={SOFT}>
+                {([a, b]) => (
+                  <>
+                    <clipPath id={`${ids}lit`}><rect x={a} y={-height} width={Math.max(0, b! - a!)} height={height * 3} /></clipPath>
+                    <g clipPath={`url(#${ids}lit)`}>{lines}</g>
+                  </>
+                )}
+              </Glide>
+            ) : null}
           </g>
+        )}
+        {!bar && idx !== null ? (
+          <Glide to={[xAt(idx), ...shown.map(({ k }) => y(tops.get(k)![idx] ?? lo))]} on>
+            {([cx, ...cy]) => (
+              <g>
+                <line x1={cx} x2={cx} y1={top} y2={top + h} className="dash-cross" />
+                {shown.map(({ k }, j) => {
+                  const v = tops.get(k)![idx];
+                  return v === null || v === undefined ? null : (
+                    <g key={k}><circle cx={cx} cy={cy[j]} r={10} fill={seriesColor(k)} opacity={0.3} /><circle cx={cx} cy={cy[j]} r={4} fill={seriesColor(k)} /></g>
+                  );
+                })}
+              </g>
+            )}
+          </Glide>
         ) : null}
         {short.map((l, i) => {
           if (!labelled.has(i) || (pill && Math.abs(xAt(i) - pill.x) < (pill.w + textW(l)) / 2 + 4)) return null;
@@ -424,7 +472,7 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
           </g>
         ) : null}
       </svg>
-      {at ? <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={long[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null}
+      <HeldTip tip={at ? <Tip x={place(at.i).x} y={place(at.i).y} width={width} height={height} title={long[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null} />
     </div>
   );
 }
@@ -480,7 +528,7 @@ function BarsAcross({ data, width, height, hidden, hot, title }: BodyProps) {
             <text x={x(t)} y={height - 6} textAnchor="middle" className={AXIS}>{fmt(t, true)}</text>
           </g>
         ))}
-        {at ? <rect x={labelW - 6} y={band * at.i + 2} width={w + 6} height={Math.max(0, band - 4)} rx={6} className="dash-band" /> : null}
+        {at ? <Glide to={[band * at.i + 2]} on>{([by]) => <rect x={labelW - 6} y={by} width={w + 6} height={Math.max(0, band - 4)} rx={6} className="dash-band" />}</Glide> : null}
         <line x1={x(Math.max(lo, 0))} x2={x(Math.max(lo, 0))} y1={0} y2={h} className="dash-baseline" />
         {data.labels.map((l, i) => <text key={i} x={labelW - 12} y={band * (i + 0.5)} dy="0.32em" textAnchor="end" className={AXIS}>{clip(l, labelW - 12)}</text>)}
         {Array.from({ length: n }, (_, i) => {
@@ -501,7 +549,7 @@ function BarsAcross({ data, width, height, hidden, hot, title }: BodyProps) {
           });
         })}
       </svg>
-      {at ? <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null}
+      <HeldTip tip={at ? <Tip x={place(at.i).x} y={place(at.i).y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null} />
     </div>
   );
 }
@@ -541,29 +589,31 @@ export function Radar({ data, width, height, hidden, hot, title }: BodyProps) {
   return (
     <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
-        {[1, 2, 3, 4, 5].map((k) => <polygon key={k} points={ring((hi / 5) * k)} fill="none" className="dash-gridline dash-solid" />)}
+        {[1, 2, 3, 4, 5].map((k) => <polygon key={k} points={ring((hi / 5) * k)} fill="none" className="dash-gridline dash-solid dash-ring" style={{ transformOrigin: `${cx}px ${cy}px`, animationDelay: `${(k - 1) * 80}ms` }} />)}
         {data.labels.map((l, i) => {
           const [x, y] = pt(i, hi);
           const [lx, ly] = pt(i, hi * 1.1);
           const side = Math.abs(lx - cx) < 4 ? 'middle' : lx > cx ? 'start' : 'end';
           return (
             <g key={i}>
-              <line x1={cx} y1={cy} x2={x} y2={y} className="dash-gridline dash-solid" />
-              <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={cn(AXIS, at?.i === i && 'fill-[var(--ab-fg)]')}>{clip(l, pad)}</text>
+              <line x1={cx} y1={cy} x2={x} y2={y} className="dash-gridline dash-solid dash-ring" style={{ transformOrigin: `${cx}px ${cy}px`, animationDelay: `${i * 50}ms` }} />
+              <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={cn(AXIS, 'dash-fade', at?.i === i && 'fill-[var(--ab-fg)]')} style={{ animationDelay: `${1100 + Math.min(i, 12) * 30}ms` }}>{clip(l, pad)}</text>
             </g>
           );
         })}
-        {shown.map(({ s, k }) => (
-          <g key={k} opacity={hot !== null && hot !== k ? 0.3 : 1} className="dash-pop" style={{ transformOrigin: `${cx}px ${cy}px` }}>
+      </svg>
+      {shown.map(({ s, k }, j) => (
+        <svg key={k} width={width} height={height} className="dash-sweep absolute inset-0 overflow-visible" style={{ animationDelay: `${200 + j * 150}ms` }} aria-hidden>
+          <g opacity={hot !== null && hot !== k ? 0.3 : 1} className="transition-opacity duration-150">
             <polygon points={data.labels.map((_, i) => pt(i, Math.max(0, num(s.values[i]) ?? 0)).map((p) => p.toFixed(1)).join(',')).join(' ')} fill={seriesColor(k)} fillOpacity={0.16} stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" />
             {data.labels.map((_, i) => {
               const [x, y] = pt(i, Math.max(0, num(s.values[i]) ?? 0));
               return <circle key={i} cx={x} cy={y} r={at?.i === i ? 3 : 2} fill={seriesColor(k)} />;
             })}
           </g>
-        ))}
-      </svg>
-      {at ? <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null}
+        </svg>
+      ))}
+      <HeldTip tip={at ? <Tip x={place(at.i).x} y={place(at.i).y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null} />
     </div>
   );
 }
@@ -603,20 +653,26 @@ export function Funnel({ data, width, height, title }: BodyProps) {
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
         {values.map((v, i) => (
           <g key={i} opacity={at && at.i !== i ? 0.55 : 1} className="dash-reveal transition-opacity duration-150">
-            <path d={shape(i, 1)} fill={seriesColor(0)} opacity={0.3} />
-            <path d={shape(i, 0.8)} fill={seriesColor(0)} opacity={0.5} />
-            <path d={shape(i, 0.6)} fill={seriesColor(0)} />
+            <Glide to={[at?.i === i ? 1.12 : 1]} on={at !== null}>
+              {([grow]) => (
+                <>
+                  <path d={shape(i, grow!)} fill={seriesColor(0)} opacity={0.3} />
+                  <path d={shape(i, 0.8 * grow!)} fill={seriesColor(0)} opacity={0.5} />
+                  <path d={shape(i, 0.6 * grow!)} fill={seriesColor(0)} />
+                </>
+              )}
+            </Glide>
             <text x={x0(i) + 12} y={16} className="fill-[var(--ab-fg)] text-[13px] font-medium tabular-nums">{fmt(v, true)}</text>
           </g>
         ))}
       </svg>
-      {at ? (
-        <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.labels[at.i]}
+      <HeldTip tip={at ? (
+        <Tip x={place(at.i).x} y={place(at.i).y} width={width} height={height} title={data.labels[at.i]}
           rows={[
             { color: seriesColor(0), name: data.series[0]?.name ?? '', value: fmt(values[at.i]!) },
             ...(at.i > 0 ? [{ name: t('dashboard.chart.ofFirst'), value: share(values[at.i]!, values[0]!) }, { name: t('dashboard.chart.ofPrevious'), value: share(values[at.i]!, values[at.i - 1]!) }] : []),
           ]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -664,13 +720,13 @@ export function Scatter({ data, width, height, hidden, hot, title }: BodyProps) 
         {data.axes?.x ? <text x={left + w / 2} y={height - 4} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.x}</text> : null}
         {data.axes?.y ? <text transform={`translate(12, ${8 + h / 2}) rotate(-90)`} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.y}</text> : null}
         {pts.map((p, i) => (
-          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} className="dash-fade" style={{ animationDelay: `${Math.min(i * 8, 400)}ms` }} />
+          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} className="dash-dot-in" style={{ animationDelay: `${Math.round((Math.max(0, x(p.x) - left) / Math.max(1, w)) * 600)}ms` }} />
         ))}
       </svg>
-      {at && cur ? (
-        <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.series[cur.k]!.name}
+      <HeldTip tip={at && cur ? (
+        <Tip x={place(at.i).x} y={place(at.i).y} width={width} height={height} title={data.series[cur.k]!.name}
           rows={[{ color: seriesColor(cur.k), name: data.axes?.x ?? 'x', value: fmt(cur.x) }, { name: data.axes?.y ?? 'y', value: fmt(cur.y) }]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -683,6 +739,12 @@ export function ringSlice(cx: number, cy: number, r0: number, r1: number, a0: nu
   const big = a1 - a0 > Math.PI ? 1 : 0;
   const p = (r: number, a: number) => `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
   return `M${p(r1, a0)}A${r1},${r1} 0 ${big} 1 ${p(r1, a1)}L${p(r0, a1)}A${r0},${r0} 0 ${big} 0 ${p(r0, a0)}Z`;
+}
+
+/** a slice moved `by` px out along `angle`, on a spring with a little bounce */
+function Lift({ by, angle, children }: { by: number; angle: number; children: ReactNode }) {
+  const [d] = useSpring([by], true, BOUNCY);
+  return <g transform={d ? `translate(${(Math.cos(angle) * d!).toFixed(2)} ${(Math.sin(angle) * d!).toFixed(2)})` : undefined}>{children}</g>;
 }
 
 /** Shares as a donut (its hole 62% across), the total in the middle, and beside it (under it when narrow) a list of them. */
@@ -725,8 +787,10 @@ function Donut({ data, width, height, title }: BodyProps) {
       <div className="relative flex min-w-0 flex-1 items-center justify-center self-stretch">
         <svg ref={ring} width={size} height={size} className="dash-sweep block shrink-0 overflow-visible" aria-hidden>
           {total > 0 ? values.map((v, i) => (v > 0 ? (
-            <path key={i} d={ringSlice(r1, r1, r0, r1, slices[i]![0], slices[i]![1])} fill={seriesColor(i)} opacity={hot && hot.i !== i ? 0.4 : 1} className="transition-opacity duration-150"
-              onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left, y: e.clientY - b.top }); }} />
+            <Lift key={i} by={hot?.i === i ? 10 : 0} angle={(slices[i]![0] + slices[i]![1]) / 2}>
+              <path d={ringSlice(r1, r1, r0, r1, slices[i]![0], slices[i]![1])} fill={seriesColor(i)} opacity={hot && hot.i !== i ? 0.4 : 1} className="transition-opacity duration-150"
+                onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left, y: e.clientY - b.top }); }} />
+            </Lift>
           ) : null)) : <path d={ringSlice(r1, r1, r0, r1, 0, Math.PI * 2)} className="fill-[var(--dash-track)]" />}
         </svg>
         {r0 * 2 >= 40 ? (
@@ -756,7 +820,7 @@ function Donut({ data, width, height, title }: BodyProps) {
           </li>
         ))}
       </ul>
-      {hot && hot.x >= 0 ? <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.labels[hot.i]} rows={[{ color: seriesColor(hot.i), name: data.series[0]?.name ?? '', value: fmt(values[hot.i]!) }, ...(sharesAreValues ? [] : [{ name: t('dashboard.chart.share'), value: pct(values[hot.i]!) }])]} /> : null}
+      <HeldTip tip={hot && hot.x >= 0 ? <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.labels[hot.i]} rows={[{ color: seriesColor(hot.i), name: data.series[0]?.name ?? '', value: fmt(values[hot.i]!) }, ...(sharesAreValues ? [] : [{ name: t('dashboard.chart.share'), value: pct(values[hot.i]!) }])]} /> : null} />
     </div>
   );
 }
