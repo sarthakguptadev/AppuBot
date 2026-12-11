@@ -42,6 +42,9 @@ export const en = {
   'nav.account.free': 'Free',
   // the quick switcher (⌘K)
   'nav.palette.navigate': 'Navigate',
+  'nav.palette.filter': 'Filter',
+  'nav.palette.filter.all': 'All',
+  'nav.palette.filter.messages': 'Messages',
   'nav.palette.label': 'Search AppuBot',
   'nav.palette.placeholder': 'Search bots, chats, actions and settings…',
   'nav.palette.empty': 'No bots, chats, actions or settings match that.',
@@ -103,6 +106,7 @@ export const en = {
   'nav.account.support': 'Support',
   'nav.account.chat': 'Chat with us',
   'nav.account.email': 'Email us',
+  'nav.help.report': 'Report a problem',
   'nav.account.logOut': 'Log out',
   // what the renderer’s lib shows: toasts, errors, confirmations
   'app.error.generic': 'Something went wrong',
@@ -147,6 +151,10 @@ export const en = {
   'app.quit.working_one': '{count} bot is working right now and will stop.',
   'app.quit.working_other': '{count} bots are working right now and will stop.',
   'app.quit.body': 'Your bots and routines stop, your phone can’t reach {thisMachine}, and Telegram goes quiet until you open AppuBot again.',
+  'app.quitHint.one': '{name} is working',
+  'app.quitHint.two': '{a} and {b} are working',
+  'app.quitHint.more': '{a}, {b} and others are working',
+  'app.quitHint.hold': 'Hold {keys} to quit',
   // this computer’s name when it has none of its own
   'app.thisMac': 'This Mac',
   'app.thisPc': 'This PC',

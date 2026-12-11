@@ -43,6 +43,7 @@ const fallback: AppuBotDesktopApi = {
   relaunch: () => window.location.reload(),
   onQuitRequest: () => () => undefined,
   onQuitCancel: () => () => undefined,
+  onQuitHint: () => () => undefined,
   quitAck: () => undefined,
   answerQuit: () => undefined,
   voiceBarSize: () => undefined,

@@ -70,8 +70,31 @@ function keywordOf(text: string): string {
   return words.filter((w) => !stop.has(w)).sort((a, b) => b.length - a.length)[0] ?? 'notes';
 }
 
+/** The reply to a message that mentions code: a short block that fits, then a long one with a wide line. */
+const CODE_REPLY = (() => {
+  const rows = Array.from({ length: 34 }, (_, i) => `    total += line_amount(items[${i}], rate=0.18)  # item ${i + 1}`);
+  return `Here's the check:
+
+\`\`\`bash
+python make_invoice.py --client acme
+\`\`\`
+
+And the totals, line by line:
+
+\`\`\`python
+def invoice_total(items):
+    total = 0
+${rows.join('\n')}
+    print(f"Invoice total for {len(items)} items, GST at 18% included, rounded to the rupee: {round(total)}")
+    return total
+\`\`\`
+
+That's all of it.`;
+})();
+
 /**
  * Stream an agent reply into `threadId` over ~4s: thought → search tool call → word-by-word markdown → complete.
+ * A message that mentions code gets code blocks back (`CODE_REPLY`).
  */
 export function simulateReply(g: MockGateway, threadId: string, messageId: string, userText: string): void {
   const kw = keywordOf(userText);
@@ -86,6 +109,7 @@ Here's what I found in the workspace:
 - The most recent match for **${kw}** is in \`notes/clients.md\`
 
 Want me to go ahead and take care of it?`;
+  const text = /\bcode\b/i.test(userText) ? CODE_REPLY : reply;
   const toolCallId = newId('tc');
   const created = (): Message => {
     const now = Date.now();
@@ -111,7 +135,7 @@ Want me to go ahead and take care of it?`;
     locations: [{ path: 'notes/clients.md', line: 14 }, { path: 'make_invoice.py', line: 52 }],
   })));
   at(150, () => undefined);
-  for (const w of chunks(reply, /\S+\s*/g)) at(40, () => g.delta(threadId, messageId, 2, 'text', w));
+  for (const w of chunks(text, /\S+\s*/g)) at(40, () => g.delta(threadId, messageId, 2, 'text', w));
   at(120, () => {
     g.completeMessage(threadId, messageId, 'complete', 'end_turn', g.opts.followUps ? MOCK_FOLLOW_UPS.slice(0, g.opts.followUps) : undefined);
     finishThread(g, threadId, messageId);

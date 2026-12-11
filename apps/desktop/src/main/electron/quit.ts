@@ -9,6 +9,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Notification, app, dialog, ipcMain, powerMonitor, type BrowserWindow, type IpcMainEvent } from 'electron';
 import type { Core } from '../core/app';
+import { quitHold } from './quitHold';
 import { machineParams, t, tn } from '../core/i18n';
 import { isHeadless, isQuitting, mainWindow, markQuitting, showMainWindow } from './window';
 
@@ -32,7 +33,48 @@ export const systemQuitting = (): boolean => systemQuit;
 
 /** Bots in the middle of a turn (or waiting on you): what quitting would cut short. */
 export function workingCount(core: Core): number {
-  return core.services.threads.list({ limit: 200 }).filter((t) => t.status === 'running' || t.status === 'waiting').length;
+  return workingThreads(core).length;
+}
+
+function workingThreads(core: Core) {
+  return core.services.threads.list({ limit: 200 }).filter((t) => t.status === 'running' || t.status === 'waiting');
+}
+
+/** What the quit hint shows: the working bots, newest first, and how many chats are working. */
+export function quitHintOf(core: Core): { botIds: string[]; working: number } {
+  const threads = workingThreads(core);
+  return { botIds: [...new Set(threads.map((t) => t.botId))], working: threads.length };
+}
+
+/**
+ * ⌘Q in the window on macOS while a bot is working (quitHold.ts): the window shows the quit hint, and holding ⌘Q or
+ * pressing it twice quits. The key never reaches the menu then; with no bot working it does, and quits at once.
+ */
+export function watchQuitKeys(core: () => Core | null, win: BrowserWindow): void {
+  if (process.platform !== 'darwin') return;
+  const wc = win.webContents;
+  const tell = (hint: { botIds: string[]; working: number } | null): void => { if (!wc.isDestroyed()) wc.send('appubot:quitHint', hint); };
+  const hold = quitHold({
+    show: () => { const c = core(); if (c) tell(quitHintOf(c)); },
+    hide: () => tell(null),
+    quit: () => { markQuitting(); app.quit(); },
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (t) => clearTimeout(t),
+  });
+  wc.on('before-input-event', (e, input) => {
+    const q = input.code === 'KeyQ' || input.key.toLowerCase() === 'q';
+    if (input.type === 'keyUp') {
+      if (q || input.key === 'Meta') hold.release();
+      return;
+    }
+    if (!q || !input.meta || input.shift || input.alt || input.control) return;
+    const c = core();
+    if (hold.state() === 'idle' && (!c || pending || !workingCount(c))) return;
+    e.preventDefault();
+    if (!input.isAutoRepeat) hold.press();
+  });
+  win.on('blur', hold.cancel);
+  win.on('hide', hold.cancel);
 }
 
 export function quitDetail(working: number): string {

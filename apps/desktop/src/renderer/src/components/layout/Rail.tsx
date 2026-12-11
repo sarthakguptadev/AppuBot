@@ -1,15 +1,19 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
 import type { Dashboard } from '@appubot/protocol';
-import { AppWindow, Mail, MessageCircle, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
+import { AppWindow, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
-import { shortcut } from '../../lib/platform';
+import { PLATFORM, shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
 import { rpc } from '../../lib/gateway';
 import { useRemembered } from '../../lib/remembered';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { emailSupport, openSupport } from '../../features/support/support';
+import { SUPPORT_EMAIL, emailSupport, openSupport } from '../../features/support/support';
+import { RELEASES } from '@appubot/chat-core';
+import { ALL_RELEASES_URL, openWhatsNew } from '../../features/whatsNew/WhatsNew';
+import { native } from '../../lib/native';
+import { helpMenuItems, problemReportMail } from './helpMenu';
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
 import { accountMenuItems, accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
@@ -120,7 +124,11 @@ function MoreButton({ rule, on }: { rule: RailRule; on: boolean }) {
   );
 }
 
-/** The support chat, over who is signed in: opens the chat panel, filled while it is open; a blue dot while a reply waits in it. */
+/**
+ * The support chat, over who is signed in: opens the chat panel, filled while it is open; a blue dot while a reply waits in
+ * it. A right-click opens the help menu (helpMenu.tsx): What's new and the latest releases, every update, the chat, email
+ * and a problem report.
+ */
 function SupportButton() {
   const t = useT();
   const open = useStore((s) => s.supportOpen);
@@ -132,10 +140,14 @@ function SupportButton() {
       on={open}
       aria-expanded={open}
       onClick={openSupport}
-      onContextMenu={contextMenu([
-        { label: t('nav.account.chat'), icon: MessageCircle, onSelect: openSupport },
-        { label: t('nav.account.email'), icon: Mail, onSelect: emailSupport },
-      ])}
+      onContextMenu={contextMenu(helpMenuItems({
+        releases: RELEASES,
+        openRelease: openWhatsNew,
+        openAllReleases: () => void native().openExternal(ALL_RELEASES_URL),
+        chat: openSupport,
+        email: emailSupport,
+        report: () => void native().openExternal(problemReportMail(SUPPORT_EMAIL, native().version, PLATFORM)),
+      }))}
     >
       <Icon icon={SupportBubble} {...RAIL_ICON} />
       {unread ? <span aria-hidden data-dot="unread" className={cn(RAIL_DOT, 'bg-unread')} /> : null}

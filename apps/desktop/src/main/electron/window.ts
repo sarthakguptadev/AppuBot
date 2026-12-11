@@ -57,6 +57,10 @@ export function onMainFullScreen(fn: (full: boolean) => void): () => void {
   return () => { fullScreenWatchers.delete(fn); };
 }
 
+/** Each new main window, once made (quit.ts watches its keys). */
+const windowWatchers = new Set<(w: BrowserWindow) => void>();
+export function onMainWindow(fn: (w: BrowserWindow) => void): void { windowWatchers.add(fn); }
+
 /** Closing the window only hides it: the first time on Windows and Linux, a notification says AppuBot is still there. */
 let onHidden: (() => void) | null = null;
 export function onFirstHide(fn: () => void): void { onHidden = fn; }
@@ -145,6 +149,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
     if (headless) { win.setOpacity(0); win.setIgnoreMouseEvents(true); win.showInactive(); }
     else if (!opts.hidden) { shownOnce.add(win); if (startMaximized) win.maximize(); win.show(); }
   });
+  for (const fn of windowWatchers) fn(win);
   win.on('enter-full-screen', () => { for (const fn of fullScreenWatchers) fn(true); });
   win.on('leave-full-screen', () => { for (const fn of fullScreenWatchers) fn(false); });
   for (const change of ['resize', 'move', 'maximize', 'unmaximize'] as const) {

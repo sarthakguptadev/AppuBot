@@ -89,6 +89,8 @@ export interface AppuBotDesktopApi {
   onQuitRequest(cb: (req: { id: number; working: number }) => void): () => void;
   /** Main stopped waiting for that request (no ack in time, the window hung, or the app is stopping): drop its dialog. */
   onQuitCancel(cb: (id: number) => void): () => void;
+  /** ⌘Q while a bot works (macOS): the hint to show over the window, null once it goes */
+  onQuitHint(cb: (hint: { botIds: string[]; working: number } | null) => void): () => void;
   quitAck(id: number): void;
   answerQuit(id: number, ok: boolean): void;
   /** The menu bar's call bar (`?view=voicebar`): its content size, so the window fits it with its bottom edge kept. */
