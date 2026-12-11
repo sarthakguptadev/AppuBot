@@ -23,6 +23,10 @@ export const DASHBOARD_REQUEST_MAX = 240;
 /** a source's interval: never more often than a minute, at least once a day */
 export const DASHBOARD_REFRESH_MIN_S = 60;
 export const DASHBOARD_REFRESH_MAX_S = 24 * 60 * 60;
+/** a chart's data rows (labels, values, points, flows, candles or tasks), at most */
+export const DASHBOARD_CHART_ROWS_MAX = 5_000;
+/** a chart given as text lines, at most */
+export const DASHBOARD_CHART_TEXT_MAX = 20_000;
 /** a failing source waits longer after each failure, up to this */
 export const DASHBOARD_BACKOFF_MAX_S = 6 * 60 * 60;
 
@@ -58,27 +62,43 @@ export const DashboardNumberSchema = z.object({
   /** recent values, drawn as a small line under it */
   spark: z.array(z.number()).max(60).optional(),
 });
+const ChartDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const VALUE_CHARTS = new Set(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel']);
 /**
  * A chart: a value per label for each series (line, bar, area; pie's shares, a radar's axes, a funnel's stages, first
  * series only for pie and funnel), or for a scatter each series' own [x, y] points. A null value leaves a gap; labels
- * that are all dates (2026-11-03, or with a time) are written for the span they cover. `unit`: a currency code (USD), %, a
- * currency sign, or a word after each number. `horizontal` lays bars lying sideways; `axes` names a scatter's x and y.
+ * that are all dates (2026-11-03, or with a time) are written for the span they cover. `unit`: a currency code (USD),
+ * %, a currency sign, or a word after each number. `horizontal` lays bars sideways; `axes` names a scatter's x and y.
+ * A sankey's flows are `links` between named nodes; a candlestick's `candles` go with its labels (dates), one each; a
+ * gantt's `tasks` run from a start day to an end day, in optional groups.
  */
 export const DashboardChartSchema = z.object({
-  type: z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel']),
-  labels: z.array(z.string().max(40)).max(100),
+  type: z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel', 'sankey', 'candlestick', 'gantt']),
+  labels: z.array(z.string().max(40)).max(DASHBOARD_CHART_ROWS_MAX).default([]),
   series: z.array(z.object({
     name: z.string().max(40),
-    values: z.array(z.number().nullable()).max(100).default([]),
-    points: z.array(z.tuple([z.number(), z.number()])).max(500).optional(),
-  })).min(1).max(8),
+    values: z.array(z.number().nullable()).max(DASHBOARD_CHART_ROWS_MAX).default([]),
+    points: z.array(z.tuple([z.number(), z.number()])).max(DASHBOARD_CHART_ROWS_MAX).optional(),
+  })).max(8).default([]),
   stacked: z.boolean().optional(),
   horizontal: z.boolean().optional(),
   unit: z.string().max(16).optional(),
   axes: z.object({ x: z.string().max(40).optional(), y: z.string().max(40).optional() }).optional(),
+  links: z.array(z.object({ source: z.string().max(40), target: z.string().max(40), value: z.number().nonnegative() })).max(DASHBOARD_CHART_ROWS_MAX).optional(),
+  candles: z.array(z.object({ open: z.number(), high: z.number(), low: z.number(), close: z.number(), volume: z.number().nonnegative().optional() })).max(DASHBOARD_CHART_ROWS_MAX).optional(),
+  tasks: z.array(z.object({ name: z.string().max(80), start: ChartDay, end: ChartDay, group: z.string().max(40).optional() })).max(DASHBOARD_CHART_ROWS_MAX).optional(),
 }).superRefine((c, ctx) => {
+  if (VALUE_CHARTS.has(c.type) && !c.series.length) ctx.addIssue({ code: 'custom', path: ['series'], message: 'This chart needs a series at least' });
   if (c.type === 'scatter' && c.series.some((s) => !s.points?.length)) ctx.addIssue({ code: 'custom', path: ['series'], message: 'A scatter chart needs points: [[x, y], …] in each series' });
   if (c.type === 'radar' && c.labels.length < 3) ctx.addIssue({ code: 'custom', path: ['labels'], message: 'A radar chart needs 3 labels at least' });
+  if (c.type === 'sankey' && !c.links?.some((l) => l.source !== l.target)) ctx.addIssue({ code: 'custom', path: ['links'], message: 'A sankey chart needs links: [{source, target, value}, …] between different nodes' });
+  if (c.type === 'candlestick' && (!c.candles?.length || c.candles.length !== c.labels.length)) ctx.addIssue({ code: 'custom', path: ['candles'], message: 'A candlestick chart needs candles: [{open, high, low, close}, …], one for each label' });
+  if (c.type === 'gantt') {
+    const days = (c.tasks ?? []).flatMap((t) => [Date.parse(t.start), Date.parse(t.end)]);
+    if (!c.tasks?.length) ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'A gantt chart needs tasks: [{name, start, end}, …]' });
+    else if (c.tasks.some((t) => t.end < t.start)) ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'A task ends before it starts' });
+    else if ((Math.max(...days) - Math.min(...days)) / 86_400_000 > 3660) ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'A gantt chart spans 3,660 days at most' });
+  }
 });
 export const DashboardNoteSchema = z.object({ text: z.string().max(8000) });
 export const DashboardTableSchema = z.object({
@@ -206,6 +226,7 @@ function fitsKind(kind: DashboardCardKind, data: unknown, w: number, h: number):
     case 'chart':
       if (d.type === 'pie' || d.type === 'funnel') return w >= 2 && h >= 2;
       if (d.type === 'radar') return w >= 2 && h >= 3;
+      if (d.type === 'gantt') return w >= 2 && h >= 4;
       return h >= 2;
     case 'gauge': case 'list': case 'progress': case 'timeline': return h >= 2;
     default: return w >= 2 && h >= 2;
@@ -321,12 +342,13 @@ export type Dashboard = z.infer<typeof DashboardSchema>;
 
 /* ---------- the wire ---------- */
 
-/** what a bot sends to add or change a card (`dashboard_set_card`); main checks `data` against the kind's shape */
+/** what a bot sends to add or change a card (`dashboard_set_card`); main checks `data` (or a chart's text lines, `chart`) against the kind's shape */
 export const DashboardSetParamsSchema = z.object({
   id: z.string().max(60).optional(),
   title: z.string().max(80),
   kind: DashboardCardKind,
-  data: z.record(z.string(), z.unknown()),
+  data: z.record(z.string(), z.unknown()).optional(),
+  chart: z.string().max(DASHBOARD_CHART_TEXT_MAX).optional(),
   w: z.number().int().min(1).max(DASHBOARD_COLUMNS).optional(),
   h: z.number().int().min(1).max(DASHBOARD_ROWS_MAX).optional(),
   /** where the card goes in the board's order: before this other card; left out, a new card goes last and a card keeps its place */

@@ -27,7 +27,7 @@ describe('the Dashboard tools in the bridge', () => {
     // every kind is named, with its data's shape, and the richer ones with an example
     for (const kind of DashboardCardKind.options) expect(set.description).toContain(`${kind}: {`);
     for (const kind of ['code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media', 'app']) expect(set.description).toMatch(new RegExp(`${kind}: \\{[^;]*e\\.g\\. \\{`));
-    expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'width', 'height', 'before', 'request', 'refresh', 'network']);
+    expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'chart', 'width', 'height', 'before', 'request', 'refresh', 'network']);
   });
 
   it('passes a card to the computer in its own words and hands back its answer', async () => {
@@ -50,6 +50,21 @@ describe('the Dashboard tools in the bridge', () => {
     expect(calls[6]!.params).toMatchObject({ request: 'what ships this week' });
     await client.callTool({ name: 'dashboard_set_card', arguments: { title: 'Next', kind: 'note', data: { text: 'hi' }, before: 'stars' } });
     expect(calls[7]!.params).toMatchObject({ before: 'stars' });
+  });
+
+  it('takes a chart as text lines and tells the bot what the board is for', async () => {
+    const { client, calls } = await connect(() => ({ id: 'rev', text: 'ok' }));
+    const { tools } = await client.listTools();
+    const set = tools.find((t) => t.name === 'dashboard_set_card')!;
+    expect(set.description).toMatch(/4 columns wide on its own page/);
+    expect(set.description).toMatch(/not for a one-off answer/);
+    expect(set.description).toMatch(/scheduled routine fits better/);
+    expect(set.description).toMatch(/only when the user asks/);
+    expect(tools.find((t) => t.name === 'dashboard_list_cards')!.description).toMatch(/when it last changed/);
+    await client.callTool({ name: 'dashboard_set_card', arguments: { id: 'rev', title: 'Revenue', kind: 'chart', chart: 'type: bar\nmonth,Revenue\nJan,1' } });
+    expect(calls[0]!.params).toEqual({ id: 'rev', title: 'Revenue', kind: 'chart', chart: 'type: bar\nmonth,Revenue\nJan,1' });
+    await client.callTool({ name: 'dashboard_set_card', arguments: { id: 'rev', title: 'Revenue this year', kind: 'chart' } });
+    expect(calls[1]!.params).toEqual({ id: 'rev', title: 'Revenue this year', kind: 'chart' });
   });
 
   it('answers an error as an error', async () => {
