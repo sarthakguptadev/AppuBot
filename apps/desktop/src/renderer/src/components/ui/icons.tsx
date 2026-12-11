@@ -9,6 +9,7 @@ import { mergeIconParts, type IconPart } from './iconParts';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
+import { ChartAreaIcon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
@@ -191,6 +192,8 @@ export const BotTab = createIcon(MessagesSquareIcon, 'BotTab');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
 export const Wrench = createIcon(Wrench01Icon, 'Wrench');
 export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
+/** Usage: an area chart on its axes */
+export const ChartArea = createIcon(ChartAreaIcon, 'ChartArea');
 
 /* ---------- status ---------- */
 export const Info = createIcon(InformationCircleIcon, 'Info');

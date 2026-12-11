@@ -680,7 +680,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'promo.use': (p) => s.promo.useBot(p.botId, p.on),
     'system.checkForUpdate': () => s.appUpdate.check(),
     'system.installUpdate': () => s.appUpdate.install(),
-    'usage.summary': (p) => s.usage.summary(p.range, p.scope),
+    'usage.summary': (p) => s.usage.summary(p.range, p.scope, undefined, p.bot),
     'storage.summary': () => s.storage.summary(),
     'storage.clean': () => s.storage.clean(),
 

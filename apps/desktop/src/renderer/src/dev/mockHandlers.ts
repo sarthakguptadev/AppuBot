@@ -210,7 +210,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const { MockGateway } = await import('./MockGateway');
       const db = new MockGateway({ cloud: true, hostName: mockHostOf(p) }).db;
       const savedAt = Date.now() - 3_600_000;
-      const remembered = Object.fromEntries((['today', '7d', '30d'] as const).map((range) => [`usage:${range}`, { at: savedAt, value: mockUsageSummary({ range, scope: 'bots' }, 0.45) }]));
+      const remembered = Object.fromEntries((['7d', '30d', '90d', '1y'] as const).map((range) => [`usage:${range}`, { at: savedAt, value: mockUsageSummary({ range, scope: 'bots' }, 0.45) }]));
       return { data: JSON.stringify({ v: 1, savedAt, lists: { bots: db.bots, threads: db.threads, groups: [], remembered }, place: {}, outbox: [] }), savedAt };
     },
     'cloudAccount.cacheSet': (p) => {

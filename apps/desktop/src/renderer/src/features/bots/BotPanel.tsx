@@ -30,6 +30,7 @@ import { useCloudVoices } from '../voice/cloudVoices';
 import { VoiceWithMark } from '../voice/voiceServiceLogos';
 import { usePasswordManagers } from '../vault/PasswordManagers';
 import { PasswordManagerMark } from '../settings/brandLogos';
+import { openUsage } from '../usage/usageFocus';
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
@@ -358,6 +359,15 @@ export function BotPanel() {
           className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
         >
           <span className={ROW_LABEL}>{t('bots.panel.apps')}</span>
+          <span className="flex-1" />
+          <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
+        </button>
+        <button
+          type="button"
+          onClick={() => openUsage(bot.id)}
+          className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
+        >
+          <span className={ROW_LABEL}>{t('settings.page.usage')}</span>
           <span className="flex-1" />
           <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
         </button>

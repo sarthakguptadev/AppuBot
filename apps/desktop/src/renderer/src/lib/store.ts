@@ -724,6 +724,10 @@ export const ui = {
   openPage(page: MainPage, query?: string): void {
     setState((s) => ({ mainPage: page, searchQuery: query ?? s.searchQuery, rightOpen: false, settingsSection: null, settingsTarget: null, appsOpen: false, billingOpen: false }));
   },
+  /** Close the page shown in the chat's place, back to the chat. */
+  closePage(): void {
+    setState({ mainPage: null });
+  },
   /** Show one thread of a bot (a Telegram chat too): selects its bot and remembers it as the bot's pick. */
   openThread(threadId: string): void {
     setState((s) => {

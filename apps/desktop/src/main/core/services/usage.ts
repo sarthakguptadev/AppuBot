@@ -9,8 +9,8 @@
  *
  * Files are read lazily on the first summary and kept parsed per path; a file seen before is skipped when its size and
  * mtime are the same, and read on from where it stopped when it grew (the JSONL logs are only appended to; Gemini
- * CLI's older `.json` chats are rewritten whole, so they're read again whole). A database is read again (its last 31
- * days) when it or its WAL changed. Only files touched in the last 31 days are read, and only their records from then
+ * CLI's older `.json` chats are rewritten whole, so they're read again whole). A database is read again (its last year)
+ * when it or its WAL changed. Only files touched in the last year are read, and only their records from then
  * on are kept. Files are streamed in chunks, yielding to the event loop between them, so a first scan of gigabytes of
  * logs never blocks the gateway.
  */
@@ -202,14 +202,14 @@ export class UsageService {
     return out;
   }
 
-  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now()): Promise<UsageSummary> {
+  async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now(), bot?: string): Promise<UsageSummary> {
     const sources = await this.scan(now);
     const files = this.files;
     const records = (dir: string): Iterable<UsageRecord> => {
       const paths = this.sourceFiles.get(dir) ?? [];
       return (function* () { for (const p of paths) yield* files.get(p)?.records ?? []; })();
     };
-    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope, this.chatsBySession());
+    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope, this.chatsBySession(), bot);
   }
 
   /** the agents' log folders that exist: the built-ins' own, then each profile's (one folder counts once) */

@@ -209,14 +209,11 @@ export let READ_WITH_TITLE = '';
 /** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
 export let PERMISSIONS_TITLE = '';
 /** Settings › Usage's groups */
-export let USAGE_LIMITS_TITLE = '';
 export let USAGE_TITLE = '';
-export let USAGE_ACTIVITY_TITLE = '';
 export let USAGE_BY_MODEL_TITLE = '';
 export let USAGE_BY_AGENT_TITLE = '';
 export let USAGE_BY_BOT_TITLE = '';
 export let USAGE_BY_CHAT_TITLE = '';
-export let USAGE_TRENDS_TITLE = '';
 export let USAGE_BREAKDOWN_TITLE = '';
 /** Settings › Account's groups */
 export let ACCOUNT_YOU_TITLE = '';
@@ -277,14 +274,11 @@ function readTitles(): void {
   HEAR_WITH_TITLE = t('prefs.title.voice.hearWith');
   READ_WITH_TITLE = t('prefs.title.voice.readWith');
   PERMISSIONS_TITLE = t('settings.page.permissions');
-  USAGE_LIMITS_TITLE = t('prefs.title.usage.limits');
   USAGE_TITLE = t('prefs.title.usage.used');
-  USAGE_ACTIVITY_TITLE = t('prefs.title.usage.activity');
   USAGE_BY_MODEL_TITLE = t('prefs.title.usage.byModel');
   USAGE_BY_AGENT_TITLE = t('prefs.title.usage.byAgent');
   USAGE_BY_BOT_TITLE = t('prefs.title.usage.byBot');
   USAGE_BY_CHAT_TITLE = t('prefs.title.usage.byChat');
-  USAGE_TRENDS_TITLE = t('prefs.title.usage.trends');
   USAGE_BREAKDOWN_TITLE = t('prefs.title.usage.breakdown');
   ACCOUNT_YOU_TITLE = t('prefs.title.account.signedIn');
   ACCOUNT_COMPUTERS_TITLE = t('prefs.title.account.computers');
@@ -408,9 +402,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('channels', key('prefs.channels.allowedUsers'), 'prefs.kw.allowedUsers'),
   entry('vault', () => VAULT_TITLE, 'prefs.kw.vault'),
   entry('apps', () => CONNECTORS_TITLE, 'prefs.kw.connectors'),
-  entry('usage', () => USAGE_LIMITS_TITLE, 'prefs.kw.usageLimits'),
   entry('usage', () => USAGE_TITLE, 'prefs.kw.usageUsed'),
-  entry('usage', () => USAGE_ACTIVITY_TITLE, 'prefs.kw.usageActivity'),
   entry('usage', () => USAGE_BY_MODEL_TITLE, 'prefs.kw.usageByModel'),
   entry('usage', () => USAGE_BY_AGENT_TITLE, 'prefs.kw.usageByAgent'),
   entry('about', key('prefs.about.version'), 'prefs.kw.version'),

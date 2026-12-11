@@ -108,7 +108,7 @@ function RingButton({ provider, limits, ring, name, now }: { provider: Provider;
       <button
         type="button"
         aria-label={label}
-        onClick={() => openUsage(provider.id)}
+        onClick={() => openUsage()}
         className="ab-press no-drag relative grid size-[36px] shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
         data-provider={provider.id}
       >

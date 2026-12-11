@@ -1326,7 +1326,7 @@ export const Methods = {
   /** close the day's offer ("Not now"), or its "it's over" note: not shown again for this day */
   'promo.dismiss': { params: Empty, result: z.object({ ok: z.literal(true) }) },
   /** how much the agents on this computer were used, from their own history, with an estimated API cost (Settings › Usage) */
-  'usage.summary': { params: z.object({ range: UsageRange.default('7d'), scope: UsageScope.default('all') }), result: UsageSummarySchema },
+  'usage.summary': { params: z.object({ range: UsageRange.default('7d'), scope: UsageScope.default('all'), bot: z.string().min(1).max(512).optional() }), result: UsageSummarySchema },
   /** how much room AppuBot's files, logs, voice models and downloaded agents take (Settings › Storage) */
   'storage.summary': { params: Empty, result: StorageSummarySchema },
   /** deletes what the storage settings say is too old now (and files no chat can show any more); the new summary */

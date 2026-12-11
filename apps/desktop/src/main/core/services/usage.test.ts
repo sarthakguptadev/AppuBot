@@ -127,6 +127,47 @@ describe('summarize', () => {
     expect(rangeStart('7d', NOW)).toBe(new Date(2026, 9, 22).getTime());
   });
 
+  it('buckets 90 days by the week from Monday and a year by the month', () => {
+    // 28 Oct 2026 is a Wednesday: 90 days start on 31 Jul (a Friday), the first whole week on Monday 3 Aug
+    const weeks = bucketStarts('90d', NOW);
+    expect(weeks[0]).toBe(new Date(2026, 6, 31).getTime());
+    expect(weeks[1]).toBe(new Date(2026, 7, 3).getTime());
+    expect(weeks.at(-1)).toBe(new Date(2026, 9, 26).getTime());
+    expect(weeks.slice(1).every((w) => new Date(w).getDay() === 1)).toBe(true);
+    const months = bucketStarts('1y', NOW);
+    expect(months[0]).toBe(new Date(2025, 9, 29).getTime());
+    expect(months[1]).toBe(new Date(2025, 10, 1).getTime());
+    expect(months.at(-1)).toBe(new Date(2026, 9, 1).getTime());
+    expect(months).toHaveLength(13);
+    expect(summarize([], '90d', NOW).bucket).toBe('week');
+    expect(summarize([], '1y', NOW).bucket).toBe('month');
+    expect(summarize([], '30d', NOW).bucket).toBe('day');
+  });
+
+  it('lists the days used, counts sessions, says since when, and keeps to one bot when asked', () => {
+    const recs = [
+      rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000, bot: true, dir: 'rivet', session: 's1' }),
+      rec({ key: 'b', ts: new Date(2026, 9, 28, 10).getTime(), input: 2_000, bot: true, dir: 'rivet', session: 's1' }),
+      rec({ key: 'c', ts: new Date(2026, 9, 26, 10).getTime(), input: 4_000, bot: true, dir: 'pixel', session: 's2' }),
+      rec({ key: 'd', ts: new Date(2026, 9, 26, 11).getTime(), input: 8_000, bot: true, dir: 'rivet' }),
+      rec({ key: 'e', ts: new Date(2026, 8, 1, 11).getTime(), input: 16, bot: true, dir: 'rivet' }), // before the range
+    ];
+    const all = summarize([{ id: 'claude-code', name: 'Claude Code', records: recs }], '7d', NOW, undefined, 'bots');
+    expect(UsageSummarySchema.parse(all)).toBeTruthy();
+    expect(all.days).toEqual([
+      { date: '2026-10-26', tokens: 12_000, costUsd: expect.any(Number), cacheRead: 0 },
+      { date: '2026-10-28', tokens: 3_000, costUsd: expect.any(Number), cacheRead: 0 },
+    ]);
+    expect(all.sessions).toBe(3);
+    expect(all.since).toBe(new Date(2026, 8, 1, 11).getTime());
+    expect(all.bot).toBeUndefined();
+    const rivet = summarize([{ id: 'claude-code', name: 'Claude Code', records: recs }], '7d', NOW, undefined, 'bots', undefined, 'rivet');
+    expect(rivet.bot).toBe('rivet');
+    expect(rivet.totals.tokens).toBe(11_000);
+    expect(rivet.days?.map((d) => d.date)).toEqual(['2026-10-26', '2026-10-28']);
+    expect(rivet.sessions).toBe(2);
+  });
+
   it('adds up totals, days, models and agents, counts a key once and leaves out what’s outside the range', () => {
     const claude = [
       rec({ key: 'a', ts: new Date(2026, 9, 28, 9).getTime(), input: 1_000_000, bot: true }),

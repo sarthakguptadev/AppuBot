@@ -41,27 +41,58 @@ const BOTS = [
 /** the chats that used the most, by their mock ids (mockData.ts) */
 const CHATS = [{ id: IDS.appuGoa, share: 0.09 }, { id: IDS.expenses, share: 0.07 }, { id: IDS.appuScreens, share: 0.04 }, { id: IDS.appuDaily, share: 0.02 }];
 
+const DAY = 86_400_000;
+const RANGE_DAYS: Record<UsageRange, number> = { today: 1, '7d': 7, '30d': 30, '90d': 90, '1y': 365 };
+const bucketOf = (range: UsageRange): Summary['bucket'] => (range === 'today' ? 'hour' : RANGE_DAYS[range] <= 45 ? 'day' : RANGE_DAYS[range] <= 120 ? 'week' : 'month');
+const ymd = (ts: number): string => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/** the range's bars: the hours of today, or its days added up by the day, week (from Monday) or month */
+function mockSeries(range: UsageRange, k: number, now: number): { series: UsageBucket[]; days: { date: string; tokens: number; costUsd: number; cacheRead: number }[] } {
+  const d = new Date(now);
+  if (range === 'today') {
+    const series = Array.from({ length: 24 }, (_, h) => {
+      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).getTime();
+      const busy = start > now ? 0 : h >= 9 && h <= 23 ? 0.4 + noise(h) : noise(h) * 0.1;
+      const tokens = Math.round(busy * k * 9_000_000);
+      return { start, tokens, costUsd: busy * k * 4.1, cacheRead: Math.round(tokens * 0.962) };
+    });
+    const t = series.reduce((a, b) => a + b.tokens, 0);
+    return { series, days: t ? [{ date: ymd(now), tokens: t, costUsd: series.reduce((a, b) => a + b.costUsd, 0), cacheRead: Math.round(t * 0.962) }] : [] };
+  }
+  const n = RANGE_DAYS[range];
+  // the computer's history starts 200 days back: older days are empty
+  const days = Array.from({ length: n }, (_, i) => {
+    const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (n - 1 - i)).getTime();
+    const busy = now - start > 200 * DAY ? 0 : 0.25 + noise(start / DAY) * (new Date(start).getDay() % 6 === 0 ? 0.4 : 1);
+    return { start, tokens: Math.round(busy * k * 140_000_000), costUsd: busy * k * 64 };
+  });
+  const bucket = bucketOf(range);
+  const series: UsageBucket[] = [];
+  for (const day of days) {
+    const at = new Date(day.start);
+    const fresh = !series.length || (bucket === 'day') || (bucket === 'week' ? at.getDay() === 1 : at.getDate() === 1);
+    if (fresh) series.push({ start: day.start, tokens: 0, costUsd: 0, cacheRead: 0 });
+    const b = series.at(-1)!;
+    b.tokens += day.tokens; b.costUsd += day.costUsd; b.cacheRead! += Math.round(day.tokens * 0.962);
+  }
+  return { series, days: days.filter((x) => x.tokens > 0).map((x) => ({ date: ymd(x.start), tokens: x.tokens, costUsd: x.costUsd, cacheRead: Math.round(x.tokens * 0.962) })) };
+}
+
 export function mockUsageSummary(p: MethodParams<'usage.summary'>, share = 1): Summary {
   const range: UsageRange = p.range ?? '7d';
   const scope = p.scope ?? 'all';
+  const q = new URLSearchParams(location.search);
   // `?usage=none`: nothing used yet (a new computer)
-  if (new URLSearchParams(location.search).get('usage') === 'none') return emptySummary(range, scope);
-  // only the bots' part: about a third of it
-  const k = (scope === 'bots' ? 0.34 : 1) * share;
+  if (q.get('usage') === 'none') return emptySummary(range, scope);
+  // `?usage=fail`: the read fails
+  if (q.get('usage') === 'fail') throw new Error('mock: usage read failed');
+  // only the bots' part: about a third of it; one bot's part: its share of that
+  const botShare = p.bot ? (BOTS.find((b) => b.dir === p.bot)?.share ?? 0.1) * 0.4 : 1;
+  const k = (scope === 'bots' ? 0.34 : 1) * share * botShare;
   const now = Date.now();
   const d = new Date(now);
   const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const series: UsageBucket[] = range === 'today'
-    ? Array.from({ length: 24 }, (_, h) => {
-      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h).getTime();
-      const busy = start > now ? 0 : h >= 9 && h <= 23 ? 0.4 + noise(h) : noise(h) * 0.1;
-      return { start, tokens: Math.round(busy * k * 9_000_000), costUsd: busy * k * 4.1 };
-    })
-    : Array.from({ length: range === '7d' ? 7 : 30 }, (_, i) => {
-      const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((range === '7d' ? 7 : 30) - 1 - i)).getTime();
-      const busy = 0.25 + noise(start / 86_400_000) * (new Date(start).getDay() % 6 === 0 ? 0.4 : 1);
-      return { start, tokens: Math.round(busy * k * 140_000_000), costUsd: busy * k * 64 };
-    });
+  const { series, days } = mockSeries(range, k, now);
   const tokens = series.reduce((s, b) => s + b.tokens, 0);
   const cost = series.reduce((s, b) => s + b.costUsd, 0);
   const split = (share: number, perM = cost / Math.max(1, tokens / 1e6)) => {
@@ -74,39 +105,44 @@ export function mockUsageSummary(p: MethodParams<'usage.summary'>, share = 1): S
   const models = MODELS.map((m) => ({ model: m.model, name: m.name, priced: m.perM > 0, ...split(m.share, m.perM) }))
     .map((m) => (m.priced ? m : { ...m, costUsd: 0, cacheSavingsUsd: 0, unpricedTokens: m.tokens }));
   const sum = models.reduce((s, m) => s + m.costUsd, 0);
+  const scale = sum / Math.max(cost, 1e-9);
+  const shown = series.map((b) => ({ ...b, costUsd: b.costUsd * scale }));
+  const old = q.get('usage') === 'old';
   return {
     range, scope, from: range === 'today' ? midnight : series[0]!.start, to: now,
     totals: { ...split(1), costUsd: sum, cacheSavingsUsd: models.reduce((s, m) => s + m.cacheSavingsUsd, 0), unpricedTokens: models.reduce((s, m) => s + m.unpricedTokens, 0) },
     byBots: { tokens: Math.round(tokens * (k === 1 ? 0.34 : 1)), costUsd: sum * (k === 1 ? 0.34 : 1) },
-    bucket: range === 'today' ? 'hour' : 'day',
-    series: series.map((b) => ({ ...b, costUsd: (b.costUsd / Math.max(cost, 1e-9)) * sum })),
+    bucket: bucketOf(range),
+    series: shown,
     models: models.sort((a, b) => b.costUsd - a.costUsd),
     agents: AGENTS.map((a) => ({ id: a.id, name: a.name, ...split(a.share), costUsd: sum * a.share })),
     agentSeries: (() => {
-      const shown = series.map((b) => ({ ...b, costUsd: (b.costUsd / Math.max(cost, 1e-9)) * sum }));
       const weights = shown.map((_, i) => AGENTS.map((a, n) => a.share * (0.5 + noise(i * 5 + n * 11))));
       return AGENTS.map((a, n) => ({
         id: a.id,
         tokens: shown.map((b, i) => Math.round((b.tokens * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0))),
         costUsd: shown.map((b, i) => (b.costUsd * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0)),
+        cacheRead: shown.map((b, i) => Math.round((b.tokens * 0.962 * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0))),
       }));
     })(),
     sources: AGENTS.map((a) => ({ id: a.id, name: a.name })),
-    bots: BOTS.map((b, n) => {
-      const s = series.map((x, i) => Math.round(x.tokens * b.share * (0.35 + 1.3 * noise(i * 7 + n * 13))));
-      return { dir: b.dir, tokens: s.reduce((a, v) => a + v, 0), costUsd: (cost * b.share * sum) / Math.max(cost, 1e-9), series: s };
+    bots: (p.bot ? BOTS.filter((b) => b.dir === p.bot) : BOTS).map((b, n) => {
+      const s = series.map((x, i) => Math.round(x.tokens * (p.bot ? 1 : b.share) * (p.bot ? 1 : 0.35 + 1.3 * noise(i * 7 + n * 13))));
+      const n2 = s.reduce((a, v) => a + v, 0);
+      return { dir: b.dir, tokens: n2, costUsd: p.bot ? sum : (cost * b.share * sum) / Math.max(cost, 1e-9), series: s, cacheRead: Math.round(n2 * 0.962), output: Math.round(n2 * 0.006) };
     }).sort((a, b) => b.tokens - a.tokens),
-    chats: CHATS.map((c, n) => ({ threadId: c.id, tokens: Math.round(tokens * c.share * k), costUsd: sum * c.share, last: now - (n + 1) * 3_600_000 })),
+    chats: CHATS.map((c, n) => ({ threadId: c.id, tokens: Math.round(tokens * c.share), costUsd: sum * c.share, last: now - (n + 1) * 3_600_000, cacheRead: Math.round(tokens * c.share * 0.962), output: Math.round(tokens * c.share * 0.006) })),
     pricesAsOf: '2026-10-28',
+    ...(old ? {} : {
+      days: days.map((x) => ({ ...x, costUsd: x.costUsd * scale })),
+      sessions: Math.max(1, Math.round(tokens / 9_000_000)),
+      since: midnight - 200 * DAY + 9 * 3_600_000,
+      ...(p.bot ? { bot: p.bot } : {}),
+    }),
   };
 }
 
 function emptySummary(range: UsageRange, scope: NonNullable<MethodParams<'usage.summary'>['scope']>): Summary {
-  const d = new Date();
-  const n = range === 'today' ? 24 : range === '7d' ? 7 : 30;
-  const series = Array.from({ length: n }, (_, i) => ({
-    start: range === 'today' ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), i).getTime() : new Date(d.getFullYear(), d.getMonth(), d.getDate() - (n - 1 - i)).getTime(),
-    tokens: 0, costUsd: 0,
-  }));
-  return { range, scope, from: series[0]!.start, to: Date.now(), totals: totals({}), byBots: { tokens: 0, costUsd: 0 }, bucket: range === 'today' ? 'hour' : 'day', series, models: [], agents: [], sources: [], bots: [], pricesAsOf: '2026-10-28' };
+  const { series } = mockSeries(range, 0, Date.now());
+  return { range, scope, from: series[0]!.start, to: Date.now(), totals: totals({}), byBots: { tokens: 0, costUsd: 0 }, bucket: bucketOf(range), series, models: [], agents: [], sources: [], bots: [], pricesAsOf: '2026-10-28', days: [], sessions: 0 };
 }

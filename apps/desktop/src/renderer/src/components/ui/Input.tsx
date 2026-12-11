@@ -43,8 +43,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
  * `fit`: as wide as the chosen option, instead of filling its box. `native`: the system's own list, for a window sized
  * to its content (the call bar), where a menu would be cut off at the window's edge.
  */
-export function Select({ className, children, fit, native, value, onChange, disabled, id, ...aria }: {
+export function Select({ className, children, fit, native, small, value, onChange, disabled, id, ...aria }: {
   children: ReactNode;
+  /** the 28px field of a page's header controls */
+  small?: boolean;
   value?: string | number;
   onChange?: (e: { target: { value: string } }) => void;
   disabled?: boolean;
@@ -90,7 +92,7 @@ export function Select({ className, children, fit, native, value, onChange, disa
           id={id}
           disabled={disabled}
           data-slot="select"
-          className={cn(FIELD_CLASS, FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start', fit && 'w-auto')}
+          className={cn(FIELD_CLASS, small ? 'ab-pill h-7 rounded-control-sm ps-3 pe-2.5 text-copy font-medium' : FIELD_SHAPE, 'flex min-w-0 items-center gap-2 text-start', fit && 'w-auto')}
         >
           <span className="min-w-0 flex-1 truncate">{options.find((o) => o.value === chosen)?.label}</span>
           <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />

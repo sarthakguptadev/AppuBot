@@ -32,7 +32,7 @@ const money = (n: number): number => Math.round(n * 10_000) / 10_000;
 
 export function usageCsv(data: UsageSummary, names: UsageCsvNames = {}): string {
   const hour = data.bucket === 'hour';
-  const kind = hour ? 'hour' : 'day';
+  const kind = data.bucket;
   const from = csvTime(data.from, hour);
   const rows: (string | number)[][] = [['kind', 'name', 'start', 'tokens', 'cost_usd']];
   const agentName = (id: string) => data.agents.find((a) => a.id === id)?.name ?? id;

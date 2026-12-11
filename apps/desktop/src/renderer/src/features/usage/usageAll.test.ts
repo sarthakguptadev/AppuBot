@@ -61,6 +61,30 @@ describe('all computers’ usage', () => {
     expect(all.chats).toBeUndefined();
   });
 
+  it('adds up days, sessions, cache reads and output, and starts at the oldest history', () => {
+    const mac = summary({
+      days: [{ date: '2026-12-01', tokens: 100, costUsd: 1, cacheRead: 90 }, { date: '2026-12-02', tokens: 200, costUsd: 2, cacheRead: 150 }],
+      sessions: 3, since: 500,
+      series: [{ start: 1000, tokens: 100, costUsd: 1, cacheRead: 90 }, { start: 2000, tokens: 200, costUsd: 2, cacheRead: 150 }],
+      agentSeries: [{ id: 'claude-code', tokens: [100, 200], costUsd: [1, 2], cacheRead: [90, 150] }],
+      bots: [{ dir: 'appu', tokens: 300, costUsd: 3, series: [100, 200], cacheRead: 240, output: 10 }],
+    });
+    const cloud = summary({
+      days: [{ date: '2026-12-02', tokens: 20, costUsd: 0.2, cacheRead: 10 }],
+      sessions: 1, since: 800,
+      series: [{ start: 1000, tokens: 0, costUsd: 0, cacheRead: 0 }, { start: 2000, tokens: 20, costUsd: 0.2, cacheRead: 10 }],
+      agentSeries: [{ id: 'claude-code', tokens: [0, 20], costUsd: [0, 0.2], cacheRead: [0, 10] }],
+      bots: [{ dir: 'appu', tokens: 20, costUsd: 0.2, series: [0, 20], cacheRead: 10, output: 2 }],
+    });
+    const all = addUpUsage([mac, cloud])!;
+    expect(all.days).toEqual([{ date: '2026-12-01', tokens: 100, costUsd: 1, cacheRead: 90 }, { date: '2026-12-02', tokens: 220, costUsd: 2.2, cacheRead: 160 }]);
+    expect(all.sessions).toBe(4);
+    expect(all.since).toBe(500);
+    expect(all.series.map((b) => b.cacheRead)).toEqual([90, 160]);
+    expect(all.agentSeries?.[0]?.cacheRead).toEqual([90, 160]);
+    expect(all.bots).toEqual([{ dir: 'appu', tokens: 320, costUsd: 3.2, series: [100, 220], cacheRead: 250, output: 12 }]);
+  });
+
   it('keeps the 20 chats that cost the most', () => {
     const many = (p: string) => summary({ chats: Array.from({ length: 15 }, (_, i) => ({ threadId: `${p}${i}`, tokens: 1, costUsd: i, last: 1 })) });
     const all = addUpUsage([many('a'), many('b')])!;
