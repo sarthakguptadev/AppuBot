@@ -142,6 +142,7 @@ export default {
   'chat.question.asks': '{name} спрашивает',
   'chat.question.expired': 'Время на ответ на этот вопрос истекло.',
   'chat.quote': 'Цитировать',
+  'chat.rail.label': 'Ваши сообщения',
   'chat.selection.label': 'Выделенный текст',
   'chat.selection.ask': 'Спросить об этом',
   'chat.selection.more': 'Ещё',

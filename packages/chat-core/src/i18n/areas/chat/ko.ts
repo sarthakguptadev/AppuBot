@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name}이(가) 묻습니다',
   'chat.question.expired': '이 질문은 답변 없이 종료되었습니다.',
   'chat.quote': '인용',
+  'chat.rail.label': '내 메시지',
   'chat.selection.label': '선택한 텍스트',
   'chat.selection.ask': '이것에 대해 묻기',
   'chat.selection.more': '더 보기',

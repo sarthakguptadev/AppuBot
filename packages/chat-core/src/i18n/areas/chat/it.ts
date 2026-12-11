@@ -136,6 +136,7 @@ export default {
   'chat.question.asks': '{name} chiede',
   'chat.question.expired': 'Questa domanda è finita senza risposta.',
   'chat.quote': 'Cita',
+  'chat.rail.label': 'I tuoi messaggi',
   'chat.selection.label': 'Testo selezionato',
   'chat.selection.ask': 'Chiedi su questo',
   'chat.selection.more': 'Altro',

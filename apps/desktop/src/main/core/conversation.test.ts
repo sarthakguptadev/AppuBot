@@ -55,7 +55,7 @@ async function turn(params: { botId?: string; threadId?: string }, text: string)
   const done = new Set<string>();
   const off = owner.on('message.completed', (p) => { done.add(p.messageId); });
   const sent = await owner.call('chat.send', { ...params, text });
-  await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
+  await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true));
   off();
   const threadId = sent.userMessage.threadId;
   // a hidden turn may run in the thread just left meanwhile: pick this thread's own prompt

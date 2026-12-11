@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} 在问',
   'chat.question.expired': '这个问题未得到回答就结束了。',
   'chat.quote': '引用',
+  'chat.rail.label': '你的消息',
   'chat.selection.label': '所选文字',
   'chat.selection.ask': '就此提问',
   'chat.selection.more': '更多',

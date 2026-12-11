@@ -39,7 +39,7 @@ async function turn(ops: TurnOp[], ends: 'end_turn' | 'cancelled' | 'max_tokens'
   runtime.replyEnds = ends;
   const from = events.length;
   const { agentMessageId } = core.services.chat.send({ threadId: thread.id, text: 'summarise the report', attachments: [], images: [] });
-  await vi.waitFor(() => expect(events.slice(from).some((e) => e.event === 'message.completed' && e.payload.messageId === agentMessageId)).toBe(true), { timeout: 5000 });
+  await vi.waitFor(() => expect(events.slice(from).some((e) => e.event === 'message.completed' && e.payload.messageId === agentMessageId)).toBe(true));
   await idle();
   runtime.reply = null;
   runtime.replyEnds = 'end_turn';
@@ -196,7 +196,7 @@ describe('a note sent mid-job is not the reply', () => {
     const job = await startJob();
     for (const op of words(1, `I’ll pull the three reports and compare them.${BLOCK}`)) runtime.hooks.onTurnOp(job.sid, op);
     runtime.hooks.onTurnOp(job.sid, { op: 'part', partIndex: 2, part: { type: 'tool_call', toolCallId: 'job1', title: 'Read reports', kind: 'read', status: 'in_progress', content: [], locations: [] } });
-    await vi.waitFor(() => expect(said(messages().find((m) => m.id === job.id))).toEqual(['I’ll pull the three reports and compare them.']), { timeout: 5000 });
+    await vi.waitFor(() => expect(said(messages().find((m) => m.id === job.id))).toEqual(['I’ll pull the three reports and compare them.']));
     for (const op of words(9, 'All three agree.')) runtime.hooks.onTurnOp(job.sid, op);
     const reply = await job.end();
     expect(reply.followUps).toBeUndefined();
