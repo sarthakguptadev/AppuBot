@@ -162,7 +162,7 @@ export class FilesService {
       this.ctx.s.channels.fileSent(messageId, att);
       botName = this.ctx.s.bots.get(this.ctx.s.threads.get(threadId)!.botId)?.name ?? botName;
     }
-    this.ctx.s.notifications.notify({ title: t('notify.files.sent', { name: botName }), body: caption ? `${name} - ${caption}` : name, threadId, level: 'success' });
+    this.ctx.s.notifications.notify({ title: t('notify.files.sent', { name: botName }), body: caption ? `${name} - ${caption}` : name, threadId, level: 'success', about: 'done' });
     return att;
   }
 

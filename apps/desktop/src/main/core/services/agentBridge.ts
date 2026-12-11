@@ -132,7 +132,7 @@ export class AgentBridgeService {
       this.ctx.s.chat.setWaiting(a.threadId, true);
       this.ctx.bus.emit('question.asked', { threadId: a.threadId, messageId, questionId, question: q.question, options: q.options, ...(q.form ? { form: q.form } : {}) });
       this.ctx.s.notifications.notify({
-        title, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question',
+        title, body: q.question, threadId: a.threadId, level: 'warning', kind: 'question', about: 'question',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: q.question },
       });
     });
@@ -236,7 +236,7 @@ export class AgentBridgeService {
 
   notify(a: AgentContext, title: string, body: string): { ok: true } {
     const bot = this.bot(a);
-    this.ctx.s.notifications.notify({ title: title || bot.name, body, threadId: a.threadId, level: 'info', push: { kind: 'done', botId: bot.id, botName: bot.name, title: title || bot.name, text: body } });
+    this.ctx.s.notifications.notify({ title: title || bot.name, body, threadId: a.threadId, level: 'info', about: 'done', push: { kind: 'done', botId: bot.id, botName: bot.name, title: title || bot.name, text: body } });
     return { ok: true };
   }
 

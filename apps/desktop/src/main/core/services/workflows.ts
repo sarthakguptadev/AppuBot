@@ -565,7 +565,7 @@ export class WorkflowsService {
         const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id), true) ?? (text ? null : t('shared.workflow.needsInput'));
         if (problem) { this.failed(runId, index, problem, true); return; }
         if (node.target === 'notify') {
-          this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info' });
+          this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info', about: 'routine' });
           this.endAttempt(runId, index);
           this.moveStep(runId, index, 'done', { endedAt: Date.now() });
           this.advance(runId);
@@ -593,7 +593,7 @@ export class WorkflowsService {
         this.moveStep(runId, index, 'wait', { sent: clip(text), attempts: [{ startedAt: Date.now() }], ...(wakeAt ? { wakeAt } : {}) });
         this.moveRun(runId, 'wait');
         if (wakeAt) this.timer(runId, index, wakeAt);
-        this.ctx.s.notifications.notify({ title: r.name, body: text || t('main.workflows.approvalWaiting'), level: 'info' });
+        this.ctx.s.notifications.notify({ title: r.name, body: text || t('main.workflows.approvalWaiting'), level: 'info', about: 'approval' });
       }
     }
   }
@@ -882,7 +882,7 @@ export class WorkflowsService {
     this.noteLast(ended);
     if (ended.status === 'failed') {
       const at = ended.stepRuns.findIndex((s) => s.status === 'failed');
-      this.ctx.s.notifications.notify({ title: ended.name, body: t('main.workflows.failedAtStep', { step: at >= 0 ? stepName(ended.nodes[at]!) : ended.name }), level: 'error' });
+      this.ctx.s.notifications.notify({ title: ended.name, body: t('main.workflows.failedAtStep', { step: at >= 0 ? stepName(ended.nodes[at]!) : ended.name }), level: 'error', about: 'failed' });
     }
     this.prune(ended.workflowId);
     this.pump(ended.workflowId);

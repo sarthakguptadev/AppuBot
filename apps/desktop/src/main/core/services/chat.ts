@@ -1141,7 +1141,7 @@ export class ChatService {
     const title = t('main.hold.title', { agent: p ? agentDisplayName(p, providers) : held.providerId });
     const count = [...this.runs.values()].filter((r) => r.held && this.ctx.s.threads.get(r.threadId)?.held?.providerId === held.providerId).length;
     const body = held.until ? tn('main.hold.until', count, { time: holdTime(held.until) }) : tn('main.hold.later', count);
-    this.ctx.s.notifications.notify({ title, body, threadId: thread.id, level: 'warning', push: { kind: 'needs-you', botId: bot.id, botName: bot.name, title, text: body } });
+    this.ctx.s.notifications.notify({ title, body, threadId: thread.id, level: 'warning', about: 'question', push: { kind: 'needs-you', botId: bot.id, botName: bot.name, title, text: body } });
   }
 
   /**
@@ -1400,6 +1400,7 @@ export class ChatService {
         body,
         threadId: run.threadId,
         level: error ? 'error' : 'success',
+        about: error ? 'failed' : via === 'routine' ? 'routine' : via === 'channel' ? 'channel' : 'done',
         // phones too, but never for a quiet run (a routine keeping its result in the chat) or a turn Telegram started
         // (it answers there)
         ...(!run.job?.quiet && via !== 'channel' ? { push: { kind: error ? 'failed' as const : 'done' as const, botId: bot.id, botName: bot.name, text: body } } : {}),
@@ -2646,7 +2647,7 @@ export class ChatService {
       this.ctx.s.threads.update(req.threadId, { status: 'waiting' });
       this.ctx.bus.emit('permission.requested', structuredClone(req));
       this.ctx.s.notifications.notify({
-        title: t('notify.chat.approval', { title: req.title }), body: bot.name, threadId: req.threadId, level: 'warning', kind: 'approval',
+        title: t('notify.chat.approval', { title: req.title }), body: bot.name, threadId: req.threadId, level: 'warning', kind: 'approval', about: 'approval',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: t('notify.chat.approval', { title: req.title }) },
       });
     });
@@ -2683,7 +2684,7 @@ export class ChatService {
       (run.floorRefused ??= new Set()).add(toolCallId);
     }
     this.ctx.log.warn(`thread ${thread.id}: refused a command that ${why}`);
-    this.ctx.s.notifications.notify({ title: t('notify.chat.blocked'), body: botName, threadId: thread.id, level: 'warning', kind: 'approval' });
+    this.ctx.s.notifications.notify({ title: t('notify.chat.blocked'), body: botName, threadId: thread.id, level: 'warning', kind: 'approval', about: 'approval' });
   }
 
   /**

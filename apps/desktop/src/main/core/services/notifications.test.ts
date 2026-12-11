@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CoreCtx, NotifyResult } from '../context';
-import { NotificationsService } from './notifications';
+import type { NotifyAbout } from '@appubot/protocol';
+import { NotificationsService, mutedKind } from './notifications';
 
-function setup(o: { focused: boolean; desktop?: boolean; result?: NotifyResult; access?: 'on' | 'off' }) {
+function setup(o: { focused: boolean; desktop?: boolean; result?: NotifyResult; access?: 'on' | 'off'; off?: NotifyAbout[] }) {
   const inApp: string[] = [];
   const native: string[] = [];
   const ctx = {
@@ -12,7 +13,7 @@ function setup(o: { focused: boolean; desktop?: boolean; result?: NotifyResult; 
       notificationAccess: async () => o.access ?? 'on',
     },
     bus: { emit: (_: string, p: { title: string }) => { inApp.push(p.title); } },
-    s: { settings: { get: () => ({ notifications: { desktop: o.desktop ?? true } }) } },
+    s: { settings: { get: () => ({ notifications: { desktop: o.desktop ?? true, ...(o.off ? { off: o.off } : {}) } }) } },
     log: { warn: () => undefined, info: () => undefined },
   } as unknown as CoreCtx;
   return { svc: new NotificationsService(ctx), inApp, native };
@@ -53,6 +54,25 @@ describe('NotificationsService.notify', () => {
     const quiet = setup({ focused: false });
     quiet.svc.notify({ title: 'Connected', native: false });
     expect(quiet.inApp).toEqual(['Connected']);
+  });
+});
+
+describe('kinds switched off for desktop notifications', () => {
+  it('leaves those kinds out of the OS notifications, as the desktop switch does', async () => {
+    const { svc, inApp, native } = setup({ focused: false, off: ['routine', 'channel'] });
+    svc.notify({ title: 'Report ready', about: 'routine' });
+    svc.notify({ title: 'Ada asks', about: 'question' });
+    svc.notify({ title: 'Update ready' });
+    await settle();
+    expect(native).toEqual(['Ada asks', 'Update ready']);
+    expect(inApp).toEqual(['Report ready']);
+  });
+
+  it('only mutes a notice that says what it is about', () => {
+    expect(mutedKind(['done'], 'done')).toBe(true);
+    expect(mutedKind(['done'], 'failed')).toBe(false);
+    expect(mutedKind(['done'], undefined)).toBe(false);
+    expect(mutedKind(undefined, 'done')).toBe(false);
   });
 });
 

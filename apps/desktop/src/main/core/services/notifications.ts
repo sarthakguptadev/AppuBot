@@ -1,10 +1,15 @@
-import { newId, type NotificationAccess, type PushKind } from '@appubot/protocol';
+import { newId, type NotificationAccess, type NotifyAbout, type PushKind } from '@appubot/protocol';
 import type { CoreCtx, NotifyResult } from '../context';
 import { RpcError } from '../util';
 import { t } from '../i18n';
 
 /** electron-builder.yml's appId: System Settings finds the app's notification pane by it */
 const BUNDLE_ID = 'ai.appubot.desktop';
+
+/** Whether a notice's kind is one switched off for this computer's desktop notifications. */
+export function mutedKind(off: readonly NotifyAbout[] | undefined, about: NotifyAbout | undefined): boolean {
+  return !!about && !!off?.includes(about);
+}
 
 /** How recently the keyboard or mouse was used for the user to count as at this computer (see `atComputer`). */
 export const AT_COMPUTER_MS = 2 * 60_000;
@@ -19,6 +24,8 @@ export interface NotifyOptions {
   computer?: string;
   /** a Settings section a click on the OS notification opens (`storage`), for a notice about no chat */
   settings?: string;
+  /** what a bot's notice is about: a kind switched off in Settings leaves it out of the OS's notifications */
+  about?: NotifyAbout;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
   push?: { kind: PushKind; botId: string; botName: string; title?: string; text: string };
 }
@@ -77,7 +84,7 @@ export class NotificationsService {
     }
     const inApp = () => this.ctx.bus.emit('notification', payload);
     const s = this.ctx.s.settings.get();
-    if (this.ctx.deps.isAppFocused?.() || o.native === false || !s.notifications.desktop || this.lastAccess === 'off') return inApp();
+    if (this.ctx.deps.isAppFocused?.() || o.native === false || !s.notifications.desktop || this.lastAccess === 'off' || mutedKind(s.notifications.off, o.about)) return inApp();
     try {
       void Promise.resolve(this.ctx.deps.nativeNotify(payload.title, payload.body, () => this.clicked(o)))
         .then((r) => {

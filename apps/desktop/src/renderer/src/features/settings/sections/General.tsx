@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { type PowerStatus, type Settings } from '@appubot/protocol';
+import { type NotifyAbout, type PowerStatus, type Settings } from '@appubot/protocol';
 import { Button, Select, Switch } from '../../../components/ui';
 import { call } from '../../../lib/actions';
 import { getState, macSettingsOf, setState, useStore } from '../../../lib/store';
@@ -134,6 +134,7 @@ export function GeneralSection() {
       {lacks.power ? null : <PowerGroup settings={settings} />}
 
       <NotificationsGroup settings={settings} remote={computer.remote} />
+      <NotifyKindsGroups />
 
       <OnScreenGroup />
 
@@ -209,6 +210,34 @@ function NotificationsGroup({ settings, remote }: { settings: Settings; remote: 
  * its shortcut, the bots at the top of the screen and on which screens, the dock and its edge. This Mac's own settings, whichever computer
  * is on screen. A shortcut another app holds says so, since a press of it would do nothing.
  */
+const NEEDS_ME: NotifyAbout[] = ['question', 'approval'];
+const UPDATES: NotifyAbout[] = ['done', 'failed', 'routine', 'channel', 'group'];
+
+/** Which bots' notices this computer's desktop notifications cover, while they're on: what needs you, and news. */
+function NotifyKindsGroups() {
+  const t = useT();
+  const notifications = useStore((s) => macSettingsOf(s)?.notifications);
+  if (!notifications?.desktop) return null;
+  const off = notifications.off ?? [];
+  const set = (kind: NotifyAbout, on: boolean) => {
+    const mac = macSettingsOf(getState());
+    if (!mac) return;
+    const was = mac.notifications.off ?? [];
+    void updateMacSettings({ notifications: { ...mac.notifications, off: on ? was.filter((k) => k !== kind) : [...was.filter((k) => k !== kind), kind] } });
+  };
+  const rows = (kinds: NotifyAbout[]) => kinds.map((kind) => (
+    <SettingRow key={kind} title={t(`general.notify.${kind}`)}>
+      <Switch label={t(`general.notify.${kind}`)} checked={!off.includes(kind)} onChange={(on) => set(kind, on)} />
+    </SettingRow>
+  ));
+  return (
+    <>
+      <SettingsGroup title={t('general.notify.needsMe')}>{rows(NEEDS_ME)}</SettingsGroup>
+      <SettingsGroup title={t('general.notify.updates')}>{rows(UPDATES)}</SettingsGroup>
+    </>
+  );
+}
+
 function OnScreenGroup() {
   const t = useT();
   const floating = useStore((s) => macSettingsOf(s)?.floating);

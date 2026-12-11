@@ -472,7 +472,7 @@ export class MessengersService {
     this.ctx.s.notifications.notify({
       title: t('notify.messengers.requestTitle', { name: bot?.name ?? t('telegram.pair.yourBot') }),
       body: t('notify.messengers.request', { who: msg.user.name ?? msg.user.id, service: MESSENGER_NAMES[m.kind as MessengerKind] ?? m.kind }),
-      level: 'info',
+      level: 'info', about: 'channel',
     });
   }
 

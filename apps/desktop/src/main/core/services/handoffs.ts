@@ -153,7 +153,7 @@ export class HandoffService {
     if (!msg || !isChat(thread) || !bot) { this.carryOn(p.threadId); return; }
     const chatBot = this.ctx.s.bots.get(thread.botId);
     // news like any finished turn: a notice (the app skips it while that chat is on screen)
-    this.ctx.s.notifications.notify({ title: chatBot ? t('notify.handoffs.title', { name: bot.name, chat: chatBot.name }) : bot.name, body: (replyTextOf(msg) || t('notify.push.done')).slice(0, 300), threadId: thread.id, level: 'success' });
+    this.ctx.s.notifications.notify({ title: chatBot ? t('notify.handoffs.title', { name: bot.name, chat: chatBot.name }) : bot.name, body: (replyTextOf(msg) || t('notify.push.done')).slice(0, 300), threadId: thread.id, about: 'done', level: 'success' });
     this.route(thread, { id: bot.id, name: bot.name }, replyTextOf(msg), p.hop, p.askedByChatBot);
   }
 

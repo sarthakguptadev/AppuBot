@@ -821,7 +821,7 @@ export class TasksService {
     if (!th) return;
     this.ctx.s.chat.appendPart(threadId, { type: 'system', text, level: 'warning' });
     const bot = this.ctx.s.bots.get(th.botId);
-    if (bot) this.ctx.s.notifications.notify({ title: bot.name, body: text, threadId, level: 'warning', push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text } });
+    if (bot) this.ctx.s.notifications.notify({ title: bot.name, body: text, threadId, level: 'warning', about: 'question', push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text } });
   }
 
   /** `wait_threads`: what the caller waits for before it is woken (it ends its turn now). */

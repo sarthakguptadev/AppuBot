@@ -305,7 +305,7 @@ export class GroupsService {
     // (not while the group works toward a goal on its own: then only its end is news)
     if (from.kind === 'bot' && !mentions.length && this.chatGoal(this.require(g.id), chatId)?.status !== 'active') {
       const bot = from.botId ? this.ctx.s.bots.get(from.botId) : undefined;
-      this.ctx.s.notifications.notify({ title: `${g.name} · ${from.name ?? t('main.groups.aBot')}`, body: msg.text.slice(0, 300), level: 'success', groupId: g.id, ...(bot ? { push: { kind: 'done', botId: bot.id, botName: bot.name, title: g.name, text: msg.text.slice(0, 300) } } : {}) });
+      this.ctx.s.notifications.notify({ title: `${g.name} · ${from.name ?? t('main.groups.aBot')}`, body: msg.text.slice(0, 300), level: 'success', groupId: g.id, about: 'group', ...(bot ? { push: { kind: 'done', botId: bot.id, botName: bot.name, title: g.name, text: msg.text.slice(0, 300) } } : {}) });
     }
     // a goal on in this thread: the bots' messages count against its budget, and it, not the hop limit, ends the exchange
     let goalOn = false;
@@ -512,7 +512,7 @@ export class GroupsService {
       : t('main.groups.goalOnHold', { note: goal.note || t('main.groups.needsYou') }));
     this.ctx.s.notifications.notify({
       title: t(status === 'done' ? 'notify.goals.reached' : 'notify.goals.needsYou', { name: g.name }),
-      body: (goal.note || goal.objective).slice(0, 300), groupId, level: status === 'done' ? 'success' : 'warning',
+      body: (goal.note || goal.objective).slice(0, 300), groupId, level: status === 'done' ? 'success' : 'warning', about: status === 'done' ? 'done' : 'question',
     });
     return goal;
   }

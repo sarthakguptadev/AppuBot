@@ -479,7 +479,7 @@ export class TelegramRunner {
         this.save({ pending: [...(c.pending ?? []), { id: userId, name: who, ...(text ? { text: text.slice(0, 300) } : {}), at: Date.now(), chatId }].slice(-20) });
         await cx.reply(t('telegram.pair.private', machineParams()));
         const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
-        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info' });
+        this.ctx.s.notifications.notify({ title: t('notify.messengers.requestTitle', { name }), body: t('notify.messengers.request', { who, service: 'Telegram' }), level: 'info', about: 'channel' });
       }
       return;
     }

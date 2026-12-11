@@ -71,7 +71,7 @@ export class GoalsService {
       const text = note.trim() || g.objective;
       this.ctx.s.notifications.notify({
         title: t(status === 'done' ? 'notify.goals.reached' : 'notify.goals.needsYou', { name: bot.name }),
-        body: text.slice(0, 300), threadId, level: status === 'done' ? 'success' : 'warning',
+        body: text.slice(0, 300), threadId, level: status === 'done' ? 'success' : 'warning', about: status === 'done' ? 'done' : 'question',
         push: { kind: status === 'done' ? 'done' : 'needs-you', botId: bot.id, botName: bot.name, text: text.slice(0, 300) },
       });
     }

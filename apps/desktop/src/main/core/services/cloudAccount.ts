@@ -1148,7 +1148,7 @@ export class CloudAccountService {
       const where = extra ? extra.name : team ? computerDisplayName({ team: team.name }) : firstComputerName(this.view);
       const title = id ? `${cloudNoticeTitle(n.kind, n.bot)} · ${where}` : cloudNoticeTitle(n.kind, n.bot);
       // a click opens that computer, then the chat the notice is about
-      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', computer: server && extra ? `server:${extra.id}` : id ? `cloud:${id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
+      if (hidden) this.ctx.s.notifications.notify({ title, body: `On ${where}`, level: n.kind === 'failed' ? 'error' : n.kind === 'needs-you' ? 'warning' : 'success', about: n.kind === 'needs-you' ? 'question' : n.kind, computer: server && extra ? `server:${extra.id}` : id ? `cloud:${id}` : 'cloud', ...(n.threadId ? { threadId: n.threadId } : {}) });
     }
     if (r.seq > seq) seq = r.seq;
     if (this.account && seq !== from) this.setNoticeMark(id, seq);

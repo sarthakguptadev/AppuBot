@@ -963,6 +963,15 @@ export type PushKind = z.infer<typeof PushKindSchema>;
 export const PUSH_KINDS: readonly PushKind[] = PushKindSchema.options;
 
 /**
+ * What a bot's notice is about, for the desktop's own switches (Settings › General › Notifications): needing the
+ * person (a question, an approval) or news (a finished reply, a failure, a routine's result, a reply to a channel, a
+ * group's message). Notices about AppuBot itself (updates, storage, plan limits) have none and follow the switches made for them.
+ */
+export const NotifyAboutSchema = z.enum(['question', 'approval', 'done', 'failed', 'routine', 'channel', 'group']);
+export type NotifyAbout = z.infer<typeof NotifyAboutSchema>;
+export const NOTIFY_ABOUT: readonly NotifyAbout[] = NotifyAboutSchema.options;
+
+/**
  * A phone's registration for notifications on one computer (`devices.setPush`): its Firebase Cloud Messaging token,
  * whether they show what the bot said (`previews`) and which kinds it wants. Kept by the computer, never sent back.
  */
@@ -1504,9 +1513,9 @@ export const SettingsSchema = z.object({
   /**
    * `digest`: one notification each morning with what the bots did and what waits on you (absent: off). `limits`: one
    * when an agent's plan limit passes 80% and 95% used (absent: on). `limitBack`: one when a used-up limit resets
-   * (absent: off).
+   * (absent: off). `off`: the kinds of bot news this computer's desktop notifications leave out (absent: none).
    */
-  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional(), limits: z.boolean().optional(), limitBack: z.boolean().optional() }).default({ desktop: true, mobile: true }),
+  notifications: z.object({ desktop: z.boolean().default(true), mobile: z.boolean().default(true), digest: z.boolean().optional(), limits: z.boolean().optional(), limitBack: z.boolean().optional(), off: z.array(NotifyAboutSchema).optional() }).default({ desktop: true, mobile: true }),
   /** start AppuBot (hidden, in the menu bar or tray) when the user logs in; turned on at the first launch */
   launchAtLogin: z.boolean().default(true),
   /**
