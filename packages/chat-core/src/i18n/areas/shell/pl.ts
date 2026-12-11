@@ -1874,4 +1874,7 @@ export default {
   'workflows.file.noFiles': 'Ten komputer nie może przechowywać plików, więc pliki nie zostaną zaimportowane.',
   'workflows.file.assetMissing': 'Nie udało się odczytać pliku w {steps}.',
   'workflows.file.assetTooLarge': 'Plik w {steps} jest za duży do eksportu.',
+  'workflows.field.role': 'Rola',
+  'workflows.msg.anyRole': 'Dowolna rola',
+  'workflows.msg.roleGone': 'Nie znaleziono roli',
 } satisfies Translation<typeof en>;

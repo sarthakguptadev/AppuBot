@@ -1853,4 +1853,7 @@ export const en = {
   'workflows.file.noFiles': 'This computer can’t store files, so the files stay out.',
   'workflows.file.assetMissing': 'Couldn’t read the file in {steps}.',
   'workflows.file.assetTooLarge': 'The file in {steps} is too large to export.',
+  'workflows.field.role': 'Role',
+  'workflows.msg.anyRole': 'Any role',
+  'workflows.msg.roleGone': 'Role not found',
 } as const;

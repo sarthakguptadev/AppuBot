@@ -13,7 +13,7 @@
  */
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { MessengerSchema, newId, type ChannelPerson, type FileAttachment, type Messenger, type MessengerKind, type MethodParams, type Part, type QuestionForm, type WhatsappMode } from '@appubot/protocol';
+import { MessengerSchema, newId, type ChannelPerson, type FileAttachment, type Messenger, type MessengerKind, type MethodParams, type Part, type QuestionForm, type WhatsappMode, type WorkflowRole } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { StoredMessenger } from '../store';
 import { errMsg, RpcError } from '../util';
@@ -32,7 +32,7 @@ export interface Place { conv: string; thread?: string; replyTo?: string }
 export interface RemoteFile { name: string; mime?: string; size?: number; fetch(): Promise<Uint8Array> }
 
 /** \`owner\`: the account's owner themselves (WhatsApp on their own number), always heard */
-export interface Inbound { place: Place; user: ChannelPerson; text: string; files: RemoteFile[]; owner?: boolean }
+export interface Inbound { place: Place; user: ChannelPerson; text: string; files: RemoteFile[]; owner?: boolean; /** the sender's roles in the server (Discord) */ roles?: string[] }
 
 export interface Button { label: string; data: string; style?: 'primary' | 'danger' }
 
@@ -74,6 +74,8 @@ export interface MessengerTransport {
   react?(p: Place, emoji: string): Promise<void>;
   /** the conversation with one person (to tell them they were let in) */
   openDm(userId: string): Promise<string>;
+  /** the roles in the servers the bot is in (a service that has roles) */
+  roles?(): Promise<WorkflowRole[]>;
   /** the largest file the service takes from a bot */
   readonly uploadMax: number;
   /** choices go out as numbered lines answered with the number, not buttons */
@@ -402,6 +404,13 @@ export class MessengersService {
    * account is gone or switched off, 'down' when it isn't connected now, 'cant' when the service has no reactions;
    * throws when the service refuses it.
    */
+  /** the roles a workflow can ask the sender to have, on account `id`: none while it is off or not connected */
+  async roles(id: string): Promise<WorkflowRole[]> {
+    const tr = this.live.get(id)?.tr;
+    if (!tr?.roles || this.stored(id)?.status !== 'connected') return [];
+    return tr.roles();
+  }
+
   async deliver(id: string, place: Place, o: { text?: string; emoji?: string }): Promise<'ok' | 'off' | 'down' | 'cant'> {
     const m = this.stored(id);
     if (!m?.enabled) return 'off';
@@ -434,7 +443,7 @@ export class MessengersService {
       try { this.ctx.s.agentBridge.answer(q.id, words); return; } catch { /* expired: a new message */ }
     }
     // a workflow listening here takes it, and the bot doesn't answer it too
-    if (words && this.ctx.s.workflows.messageIn({ service: m.kind as MessengerKind, via: id, conv: msg.place.conv, thread: msg.place.thread, replyTo: msg.place.replyTo, who: msg.user.name ?? msg.user.id, text: words })) return;
+    if (words && this.ctx.s.workflows.messageIn({ service: m.kind as MessengerKind, via: id, conv: msg.place.conv, thread: msg.place.thread, replyTo: msg.place.replyTo, who: msg.user.name ?? msg.user.id, text: words, ...(msg.roles ? { roles: msg.roles } : {}) })) return;
     const botId = this.botIdOf(m);
     if (!botId) return;
     const threadId = this.ctx.s.threads.chatFor(botId).id;

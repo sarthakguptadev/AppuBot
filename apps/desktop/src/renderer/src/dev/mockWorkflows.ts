@@ -15,7 +15,7 @@ import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, ago } from './mockIds';
 import { mockPicture } from './mockLibrary';
 
-type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.folders' | 'workflows.folder' | 'workflows.versions' | 'workflows.version' | 'workflows.restore' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer' | 'workflows.places'>;
+type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.folders' | 'workflows.folder' | 'workflows.versions' | 'workflows.version' | 'workflows.restore' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer' | 'workflows.places' | 'workflows.roles'>;
 
 const BOT_NAMES: Record<string, string> = { [IDS.appu]: 'Appu', [IDS.ledger]: 'Ledger' };
 /** how long a bot "takes" in the preview */
@@ -284,6 +284,11 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
       { service: 'slack', via: 'sl_appu', conv: 'C0SUPPORT', name: '#support', at: ago(HOUR) },
       { service: 'telegram', via: 'telegram', conv: '5521', name: 'Sarthak', at: ago(2 * HOUR) },
       { service: 'slack', via: 'sl_appu', conv: 'C0TEAM', name: '#team', at: ago(DAY) },
+    ],
+    'workflows.roles': () => [
+      { id: 'r_ops', name: 'Ops' },
+      { id: 'r_finance', name: 'Finance' },
+      { id: 'r_mods', name: 'Moderators' },
     ],
     'workflows.answer': (p) => {
       const r = getRun(p.runId);

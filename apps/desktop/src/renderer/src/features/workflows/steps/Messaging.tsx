@@ -1,8 +1,8 @@
 // Workflows and the bots' chat accounts (Telegram, Slack, Discord, WhatsApp, iMessage): the account and conversation
-// a message trigger listens on and the text it looks for, and where a send step goes (a file, a bot's chat in the app,
+// a message trigger listens on, the role its sender must have (Discord) and the text it looks for, and where a send step goes (a file, a bot's chat in the app,
 // or out through an account: a reply or a reaction to the run's message, or a post into a conversation).
 import { useEffect, useState, type ReactNode } from 'react';
-import { WORKFLOW_REACTIONS, WorkflowPlaceSchema, type WorkflowNode, type WorkflowPlace, type WorkflowService, type WorkflowTrigger } from '@appubot/protocol';
+import { WORKFLOW_REACTIONS, WorkflowPlaceSchema, WorkflowRoleSchema, type WorkflowNode, type WorkflowPlace, type WorkflowRole, type WorkflowService, type WorkflowTrigger } from '@appubot/protocol';
 import { ChevronDown, MessageSquareText } from '../../../components/ui/icons';
 import { BotAvatar, Icon, Menu } from '../../../components/ui';
 import { rpc } from '../../../lib/gateway';
@@ -63,6 +63,24 @@ function usePlaces(): WorkflowPlace[] {
   return places;
 }
 
+const rolesCache = new Map<string, WorkflowRole[]>();
+/** the roles in the servers of Discord account `via` (null until they come) */
+function useRoles(via?: string): WorkflowRole[] | null {
+  const [roles, setRoles] = useState<WorkflowRole[] | null>(via ? rolesCache.get(via) ?? null : []);
+  useEffect(() => {
+    if (!via) { setRoles([]); return; }
+    let live = true;
+    setRoles(rolesCache.get(via) ?? null);
+    void rpc('workflows.roles', { via }).then((raw) => {
+      const list = Array.isArray(raw) ? raw.flatMap((x) => { const r = WorkflowRoleSchema.safeParse(x); return r.success ? [r.data] : []; }) : [];
+      rolesCache.set(via, list);
+      if (live) setRoles(list);
+    }, () => { if (live) setRoles((r) => r ?? []); });
+    return () => { live = false; };
+  }, [via]);
+  return roles;
+}
+
 /** one setting of a step: its name, then a picker or a field */
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return <div className="wf-field-row"><span>{label}</span><div className="flex min-w-0 items-center">{children}</div></div>;
@@ -107,13 +125,29 @@ function PlacePick({ via, conv, any, locked, onPick }: { via?: string; conv?: st
   );
 }
 
-/** A message trigger's settings: the account it listens on, the chat (any, or one), and the text it looks for. */
+function RolePick({ via, role, locked, onPick }: { via?: string; role?: string; locked: boolean; onPick: (role: string | undefined) => void }) {
+  const t = useT();
+  const roles = useRoles(via);
+  const cur = roles?.find((r) => r.id === role);
+  const name = role ? cur?.name ?? (roles ? t('workflows.msg.roleGone') : '…') : t('workflows.msg.anyRole');
+  return (
+    <Pick label={t('workflows.field.role')} value={name} placeholder={t('workflows.msg.anyRole')} locked={locked || !via}
+      items={[
+        { label: t('workflows.msg.anyRole'), checked: !role, onSelect: () => onPick(undefined) },
+        ...(roles?.length ? ['separator' as const] : []),
+        ...(roles ?? []).map((r) => ({ label: r.name, hint: r.server, checked: r.id === role, current: r.id === role, onSelect: () => onPick(r.id) })),
+      ]} />
+  );
+}
+
+/** A message trigger's settings: the account it listens on, the chat (any, or one), the role its sender must have on Discord (any, or one), and the text it looks for. */
 export function MessageWatch({ trigger: w, locked, onChange }: { trigger: Watch; locked: boolean; onChange: (w: Watch) => void }) {
   const t = useT();
   return (
     <>
-      <Row label={t('workflows.field.account')}><AccountPick kind={w.type} via={w.via} locked={locked} onPick={(via) => onChange({ ...w, via, conv: undefined })} /></Row>
+      <Row label={t('workflows.field.account')}><AccountPick kind={w.type} via={w.via} locked={locked} onPick={(via) => onChange({ ...w, via, conv: undefined, ...(w.type === 'discord' ? { role: undefined } : {}) })} /></Row>
       <Row label={t('workflows.field.chat')}><PlacePick via={w.via} conv={w.conv} any locked={locked} onPick={(conv) => onChange({ ...w, conv })} /></Row>
+      {w.type === 'discord' ? <Row label={t('workflows.field.role')}><RolePick via={w.via} role={w.role} locked={locked} onPick={(role) => onChange({ ...w, role })} /></Row> : null}
       <label className="wf-field-row">
         <span>{t('workflows.field.contains')}</span>
         <input aria-label={t('workflows.field.contains')} className="wf-input" value={w.contains ?? ''} readOnly={locked} placeholder={t('workflows.msg.anyText')} onChange={(e) => onChange({ ...w, contains: e.target.value || undefined })} />

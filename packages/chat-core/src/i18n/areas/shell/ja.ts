@@ -1760,4 +1760,7 @@ export default {
   'workflows.file.noFiles': 'このコンピュータはファイルを保存できないため、ファイルは取り込まれません。',
   'workflows.file.assetMissing': '{steps} のファイルを読み込めませんでした。',
   'workflows.file.assetTooLarge': '{steps} のファイルは大きすぎて書き出せません。',
+  'workflows.field.role': 'ロール',
+  'workflows.msg.anyRole': 'すべてのロール',
+  'workflows.msg.roleGone': 'ロールが見つかりません',
 } satisfies Translation<typeof en>;

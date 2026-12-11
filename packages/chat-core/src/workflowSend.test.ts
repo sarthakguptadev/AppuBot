@@ -15,6 +15,13 @@ describe('message triggers', () => {
     expect(listensTo({ type: 'slack', via: 'sl_a', contains: 'refund' }, msg)).toBe(false);
     expect(listensTo({ type: 'manual' } as WorkflowTrigger, msg)).toBe(false);
   });
+  it('on Discord, only from someone with the role named', () => {
+    const dm = { service: 'discord' as const, via: 'dc_a', conv: 'C1', text: 'deploy', roles: ['r_ops'] };
+    expect(listensTo({ type: 'discord', via: 'dc_a', role: 'r_ops' }, dm)).toBe(true);
+    expect(listensTo({ type: 'discord', via: 'dc_a', role: 'r_admin' }, dm)).toBe(false);
+    expect(listensTo({ type: 'discord', via: 'dc_a', role: 'r_ops' }, { ...dm, roles: undefined })).toBe(false);
+    expect(listensTo({ type: 'discord', via: 'dc_a' }, { ...dm, roles: undefined })).toBe(true);
+  });
 });
 
 describe('send steps', () => {

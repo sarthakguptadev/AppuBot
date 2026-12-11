@@ -1798,4 +1798,7 @@ export default {
   'workflows.file.noFiles': 'यह कंप्यूटर फ़ाइलें नहीं रख सकता, इसलिए फ़ाइलें नहीं आएँगी।',
   'workflows.file.assetMissing': '{steps} की फ़ाइल पढ़ी नहीं जा सकी।',
   'workflows.file.assetTooLarge': '{steps} की फ़ाइल एक्सपोर्ट के लिए बहुत बड़ी है।',
+  'workflows.field.role': 'भूमिका',
+  'workflows.msg.anyRole': 'कोई भी भूमिका',
+  'workflows.msg.roleGone': 'भूमिका नहीं मिली',
 } satisfies Translation<typeof en>;

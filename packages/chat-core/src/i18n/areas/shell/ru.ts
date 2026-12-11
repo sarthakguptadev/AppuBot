@@ -1874,4 +1874,7 @@ export default {
   'workflows.file.noFiles': 'Этот компьютер не может хранить файлы, поэтому они не будут импортированы.',
   'workflows.file.assetMissing': 'Не удалось прочитать файл в {steps}.',
   'workflows.file.assetTooLarge': 'Файл в {steps} слишком большой для экспорта.',
+  'workflows.field.role': 'Роль',
+  'workflows.msg.anyRole': 'Любая роль',
+  'workflows.msg.roleGone': 'Роль не найдена',
 } satisfies Translation<typeof en>;

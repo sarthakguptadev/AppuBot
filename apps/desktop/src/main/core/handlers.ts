@@ -62,7 +62,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   // the Dashboard, to look at (moving cards and allowing their refreshes stay with full access and the computer)
   'dashboard.get',
   // Workflows, to look at (making, running and answering them stays with full access)
-  'workflows.list', 'workflows.runs', 'workflows.places',
+  'workflows.list', 'workflows.runs', 'workflows.places', 'workflows.roles',
   // talking to a bot: hear a recording, read a reply aloud (downloading the models stays with full access)
   'voice.status', 'voice.transcribe', 'voice.speak', 'voice.warm', 'voice.convert',
   'liveCall.status', 'liveCall.start', 'liveCall.speak', 'liveCall.stop',
@@ -622,6 +622,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workflows.chat.stop': (p) => s.workflowChat.stopReply(p.id),
     'workflows.chat.pick': (p) => s.workflowChat.pick(p.id, p.pick),
     'workflows.places': () => s.workflows.places(),
+    'workflows.roles': (p) => s.messengers.roles(p.via),
     'dashboard.get': () => s.dashboard.get(),
     'dashboard.move': (p) => s.dashboard.move(p.id, p.before),
     'dashboard.resize': (p) => s.dashboard.resize(p.id, p.w, p.h),

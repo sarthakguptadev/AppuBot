@@ -116,7 +116,8 @@ export const WorkflowTriggerSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('message'), ...MessageWatch }),
   z.object({ type: z.literal('telegram'), ...MessageWatch }),
   z.object({ type: z.literal('slack'), ...MessageWatch }),
-  z.object({ type: z.literal('discord'), ...MessageWatch }),
+  /** `role`: only messages from someone with this role in the server (its id); absent: anyone */
+  z.object({ type: z.literal('discord'), ...MessageWatch, role: z.string().max(80).optional() }),
 ]);
 export type WorkflowTrigger = z.infer<typeof WorkflowTriggerSchema>;
 
@@ -468,6 +469,9 @@ export type WorkflowOrigin = z.infer<typeof WorkflowOriginSchema>;
 /** a conversation a bot's account had a message from lately, for the pickers */
 export const WorkflowPlaceSchema = z.object({ service: z.enum(WORKFLOW_SERVICES), via: z.string(), conv: z.string(), name: z.string().optional(), at: Timestamp });
 export type WorkflowPlace = z.infer<typeof WorkflowPlaceSchema>;
+/** a role in one of the servers a Discord account's bot is in */
+export const WorkflowRoleSchema = z.object({ id: z.string(), name: z.string(), server: z.string().optional() });
+export type WorkflowRole = z.infer<typeof WorkflowRoleSchema>;
 
 export const WorkflowAttemptSchema = z.object({ startedAt: Timestamp, endedAt: Timestamp.optional(), error: z.string().optional() });
 export type WorkflowAttempt = z.infer<typeof WorkflowAttemptSchema>;
@@ -611,6 +615,8 @@ export const WorkflowMethods = {
   /** the person's answer to the approval a run waits on; `note` goes with it */
   /** the conversations the bots' chat accounts had messages from lately, newest first */
   'workflows.places': { params: z.object({}).default({}), result: z.array(WorkflowPlaceSchema) },
+  /** the roles in the servers of Discord account `via` (none while it isn't connected) */
+  'workflows.roles': { params: z.object({ via: z.string().max(80) }), result: z.array(WorkflowRoleSchema) },
   'workflows.answer': { params: z.object({ runId: Id, approve: z.boolean(), note: z.string().max(WORKFLOW_NOTE_MAX).optional(), nodeId: Id.optional() }), result: WorkflowRunSchema },
 } as const;
 

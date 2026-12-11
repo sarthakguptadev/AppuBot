@@ -1760,4 +1760,7 @@ export default {
   'workflows.file.noFiles': 'Máy này không lưu được tệp nên các tệp sẽ không được nhập.',
   'workflows.file.assetMissing': 'Không đọc được tệp trong {steps}.',
   'workflows.file.assetTooLarge': 'Tệp trong {steps} quá lớn để xuất.',
+  'workflows.field.role': 'Vai trò',
+  'workflows.msg.anyRole': 'Mọi vai trò',
+  'workflows.msg.roleGone': 'Không tìm thấy vai trò',
 } satisfies Translation<typeof en>;

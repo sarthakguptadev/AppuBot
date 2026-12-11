@@ -1874,4 +1874,7 @@ export default {
   'workflows.file.noFiles': 'Цей комп’ютер не може зберігати файли, тож їх не буде імпортовано.',
   'workflows.file.assetMissing': 'Не вдалося прочитати файл у {steps}.',
   'workflows.file.assetTooLarge': 'Файл у {steps} завеликий для експорту.',
+  'workflows.field.role': 'Роль',
+  'workflows.msg.anyRole': 'Будь-яка роль',
+  'workflows.msg.roleGone': 'Роль не знайдено',
 } satisfies Translation<typeof en>;

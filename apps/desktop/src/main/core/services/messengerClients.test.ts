@@ -105,6 +105,21 @@ describe('Discord', () => {
     expect(x.buttons).toEqual([{ place: { conv: 'c1' }, user: { id: '7', name: 'asha' }, data: 'p:allow', ref: 'm9' }]);
   });
 
+  it('passes on the sender’s roles in a server', () => {
+    const { x, dispatch } = make();
+    dispatch('MESSAGE_CREATE', msg({ guild_id: 'g', content: '<@42> deploy', mentions: [{ id: '42' }], member: { roles: ['r_ops'] } }));
+    dispatch('MESSAGE_CREATE', msg({ content: 'hi' }));
+    expect(x.got.map((g) => g.roles)).toEqual([['r_ops'], undefined]);
+  });
+
+  it('lists the roles of its servers, highest first, without @everyone and the bots\' own', async () => {
+    const x = deps({
+      '/users/@me/guilds': [{ id: 'g1', name: 'Labs' }],
+      '/guilds/g1/roles': [{ id: 'g1', name: '@everyone', position: 0 }, { id: 'r_ops', name: 'Ops', position: 1 }, { id: 'r_bot', name: 'Ledger', position: 3, managed: true }, { id: 'r_mods', name: 'Moderators', position: 2 }],
+    });
+    expect(await new DiscordClient('a.b.c', x.d).roles()).toEqual([{ id: 'r_mods', name: 'Moderators' }, { id: 'r_ops', name: 'Ops' }]);
+  });
+
   it('says the token is wrong when Discord refuses it', async () => {
     const x = deps({ '/users/@me': { status: 401, message: '401: Unauthorized' } });
     await expect(new DiscordClient('bad', x.d).start()).rejects.toBeInstanceOf(SignInError);

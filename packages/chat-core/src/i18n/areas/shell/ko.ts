@@ -1760,4 +1760,7 @@ export default {
   'workflows.file.noFiles': '이 컴퓨터는 파일을 저장할 수 없어 파일은 가져오지 않습니다.',
   'workflows.file.assetMissing': '{steps}의 파일을 읽을 수 없습니다.',
   'workflows.file.assetTooLarge': '{steps}의 파일이 너무 커서 내보낼 수 없습니다.',
+  'workflows.field.role': '역할',
+  'workflows.msg.anyRole': '모든 역할',
+  'workflows.msg.roleGone': '역할을 찾을 수 없음',
 } satisfies Translation<typeof en>;

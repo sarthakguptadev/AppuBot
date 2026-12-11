@@ -13,12 +13,13 @@ type MessageTrigger = Extract<WorkflowTrigger, { type: 'message' | 'telegram' | 
 export const isMessageTrigger = (tr: WorkflowTrigger): tr is MessageTrigger => tr.type === 'message' || (WORKFLOW_BRANDS as readonly string[]).includes(tr.type);
 
 /** the message a trigger sees: where it came in and what it says */
-export interface IncomingMessage { service: WorkflowService; via: string; conv: string; text: string }
+export interface IncomingMessage { service: WorkflowService; via: string; conv: string; text: string; roles?: readonly string[] }
 
-/** Whether `tr` starts a run for `m`: its service (any, for `message`), its account, its conversation if it names one, and the text it looks for (any case). */
+/** Whether `tr` starts a run for `m`: its service (any, for `message`), its account, its conversation if it names one, the role the sender must have (Discord), and the text it looks for (any case). */
 export function listensTo(tr: WorkflowTrigger, m: IncomingMessage): boolean {
   if (!isMessageTrigger(tr) || (tr.type !== 'message' && tr.type !== m.service)) return false;
   if (!tr.via || tr.via !== m.via || (tr.conv && tr.conv !== m.conv)) return false;
+  if (tr.type === 'discord' && tr.role && !m.roles?.includes(tr.role)) return false;
   const want = tr.contains?.trim().toLowerCase();
   return !want || m.text.toLowerCase().includes(want);
 }

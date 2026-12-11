@@ -1798,4 +1798,7 @@ export default {
   'workflows.file.noFiles': 'Bu bilgisayar dosya saklayamıyor, bu yüzden dosyalar alınmayacak.',
   'workflows.file.assetMissing': '{steps} içindeki dosya okunamadı.',
   'workflows.file.assetTooLarge': '{steps} içindeki dosya dışa aktarmak için çok büyük.',
+  'workflows.field.role': 'Rol',
+  'workflows.msg.anyRole': 'Herhangi bir rol',
+  'workflows.msg.roleGone': 'Rol bulunamadı',
 } satisfies Translation<typeof en>;

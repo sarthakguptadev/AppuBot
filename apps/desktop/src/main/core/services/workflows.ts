@@ -365,7 +365,7 @@ export class WorkflowsService {
    * A message to one of the bots' chat accounts: every workflow that is on, with a message trigger it fits, runs from
    * that trigger with the message as its input. True when one took it (the bot doesn't answer it as well then).
    */
-  messageIn(m: { service: WorkflowService; via: string; conv: string; convName?: string; thread?: string; replyTo?: string; who?: string; text: string }): boolean {
+  messageIn(m: { service: WorkflowService; via: string; conv: string; convName?: string; thread?: string; replyTo?: string; who?: string; text: string; roles?: readonly string[] }): boolean {
     this.notePlace(m);
     let took = false;
     for (const w of this.list()) {
