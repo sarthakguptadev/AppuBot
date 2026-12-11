@@ -1248,6 +1248,7 @@ export default {
   'library.places': 'Yerler',
   'library.section.favourites': 'Favoriler',
   'library.section.bots': 'Botlar',
+  'library.workflow.untitled': 'Adsız iş akışı',
   'library.searchIn': '{name} içinde ara',
   'library.favourite': '{name} favorilere ekle',
   'library.unfavourite': '{name} favorilerden çıkar',

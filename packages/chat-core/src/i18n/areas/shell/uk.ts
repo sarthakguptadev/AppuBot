@@ -1302,6 +1302,7 @@ export default {
   'library.places': 'Місця',
   'library.section.favourites': 'Обране',
   'library.section.bots': 'Боти',
+  'library.workflow.untitled': 'Сценарій без назви',
   'library.searchIn': 'Шукати в {name}',
   'library.favourite': 'Додати {name} до обраного',
   'library.unfavourite': 'Прибрати {name} з обраного',

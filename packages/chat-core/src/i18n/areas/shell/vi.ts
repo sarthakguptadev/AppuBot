@@ -1221,6 +1221,7 @@ export default {
   'library.places': 'Vị trí',
   'library.section.favourites': 'Yêu thích',
   'library.section.bots': 'Bot',
+  'library.workflow.untitled': 'Quy trình chưa đặt tên',
   'library.searchIn': 'Tìm trong {name}',
   'library.favourite': 'Thêm {name} vào yêu thích',
   'library.unfavourite': 'Bỏ {name} khỏi yêu thích',

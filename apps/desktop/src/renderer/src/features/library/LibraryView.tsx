@@ -6,7 +6,7 @@
 // space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import type { Bot, LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
-import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
+import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
@@ -18,7 +18,7 @@ import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
-import { Grid, List, Mosaic, PickerContext, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
+import { Grid, List, Mosaic, PickerContext, WorkflowPlace, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
 import { FoldersContext, useFolders, type FolderOps } from './useFolders';
 import { FolderTiles } from './FolderTiles';
 import { canNest, pathOf, subtreeOf, tilesFor } from './folders';
@@ -72,6 +72,8 @@ function paramsOf(f: Filters): MethodParams<'files.library'> {
     ...(f.place.kind === 'bot' || f.place.kind === 'folder' ? { botId: f.place.botId } : {}),
     ...(f.place.kind === 'folder' ? { folderId: f.place.folderId } : {}),
     ...(f.place.kind === 'unsorted' ? { unsorted: true } : {}),
+    ...(f.place.kind === 'recent' ? { held: true } : {}),
+    ...(f.place.kind === 'workflow' ? { workflowId: f.place.workflowId } : {}),
     ...(f.type !== 'all' ? { types: [f.type] } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(query ? { query } : {}),
@@ -145,6 +147,9 @@ export function LibraryView() {
     },
   });
   const placeFolder = f.place.kind === 'folder' ? folders.byId.get(f.place.folderId) : undefined;
+  const placeWorkflow = f.place.kind === 'workflow' ? places.data?.workflows?.find((w) => w.workflowId === (f.place as { workflowId: string }).workflowId) : undefined;
+  // a workflow with no outputs left (or a computer that lists none) has no place: back to every file
+  useEffect(() => { if (f.place.kind === 'workflow' && places.data && !placeWorkflow) go({ kind: 'all' }); }, [place, places.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const tileNaming = folders.naming?.where === 'tile' ? folders.naming.id : undefined;
   const tiles = failed === null && folders.list ? tilesFor(folders.list, f.place, query, tileNaming) : [];
 
@@ -286,7 +291,7 @@ export function LibraryView() {
   const content = useRef<HTMLDivElement>(null);
   const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length);
   const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : f.place.kind === 'unsorted' ? t('library.place.unsorted')
-    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : placeBot?.name ?? t('library.place.all');
+    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : f.place.kind === 'workflow' ? placeWorkflow?.name || t('library.workflow.untitled') : placeBot?.name ?? t('library.place.all');
   /** where a new folder from the header goes: in the open bot or folder (null when it can't nest there) */
   const newHere = f.place.kind === 'bot' ? { botId: f.place.botId, parentId: null } : f.place.kind === 'folder' ? { botId: f.place.botId, parentId: f.place.folderId } : null;
   const pickable = sideBots(bots, places.data?.bots ?? [], new Set()).ordered;
@@ -326,7 +331,7 @@ export function LibraryView() {
   const dragging = drag.ops.dragging;
   const dragBot = dragging?.kind === 'files' ? botOfFiles(dragging.files) : null;
   /** while files of one bot are dragged: the tile that makes a folder with them, where this place can hold one */
-  const ghost = dragBot && folders.list && f.place.kind !== 'recent' && f.place.kind !== 'unsorted' && (f.place.kind === 'all' || f.place.botId === dragBot)
+  const ghost = dragBot && folders.list && f.place.kind !== 'recent' && f.place.kind !== 'unsorted' && f.place.kind !== 'workflow' && (f.place.kind === 'all' || f.place.botId === dragBot)
     ? { botId: dragBot, parentId: f.place.kind === 'folder' ? f.place.folderId : null }
     : null;
   /** the page as a place to drop on, once a drag has opened it */
@@ -374,7 +379,7 @@ export function LibraryView() {
             </div>
           ) : (
             <>
-              {canAdd ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
+              {canAdd && f.place.kind !== 'workflow' ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
                 if (!newHere) go({ kind: 'bot', botId });
                 folders.create(botId, parentId, 'tile');
               }} /> : null}
@@ -407,7 +412,7 @@ export function LibraryView() {
               <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full pt-[11px]', AREA)}>
                 {(tiles.length || ghost) && items !== null ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} ghost={ghost} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
                 {counts && total > 0 && failed === null ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
-                <PickerContext.Provider value={picker}>{body}</PickerContext.Provider>
+                <PickerContext.Provider value={picker}><WorkflowPlace.Provider value={f.place.kind === 'workflow' ? f.place.workflowId : null}>{body}</WorkflowPlace.Provider></PickerContext.Provider>
                 {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
                 <div ref={end} aria-hidden className="h-px" />
                 {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
@@ -569,6 +574,7 @@ function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; on
       </nav>
     );
   }
+  if (place.kind === 'workflow') return <span className="inline-flex max-w-full items-center gap-2 align-middle"><Icon icon={Waypoints} size={16} className="shrink-0 text-muted" /><span className="truncate">{name}</span></span>;
   if (!bot) return <>{name}</>;
   return <span className="inline-flex max-w-full items-center gap-2 align-middle"><BotAvatar bot={bot} size={18} still /><span className="truncate">{name}</span></span>;
 }

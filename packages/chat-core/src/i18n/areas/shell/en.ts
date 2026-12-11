@@ -1302,6 +1302,7 @@ export const en = {
   'library.places': 'Places',
   'library.section.favourites': 'Favourites',
   'library.section.bots': 'Bots',
+  'library.workflow.untitled': 'Untitled workflow',
   'library.searchIn': 'Search in {name}',
   'library.favourite': 'Add {name} to favourites',
   'library.unfavourite': 'Remove {name} from favourites',

@@ -11,7 +11,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fileKind, libraryType, messageRawText } from '@appubot/chat-core';
-import { stripMarkdown, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
+import { stripMarkdown, WORKFLOW_CHAT_RUN, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import type { LiveFolders } from './libraryFolders';
@@ -376,12 +376,28 @@ export class MessageSearchService {
     const where: string[] = [];
     const args: (string | number)[] = [];
     if (q.from) { where.push('mine = ?'); args.push(q.from === 'you' ? 1 : 0); }
-    if (q.botId) { where.push('bot = ?'); args.push(q.botId); }
     if (q.kinds?.length) { where.push(`kind IN (${q.kinds.map(() => '?').join(', ')})`); args.push(...q.kinds); }
     if (q.since !== undefined) { where.push('at >= ?'); args.push(q.since); }
     if (q.until !== undefined) { where.push('at < ?'); args.push(q.until); }
     for (const w of (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, WORDS_MAX)) { where.push('instr(words, ?) > 0'); args.push(w); }
     const folders = this.ctx.s.libraryFolders.live();
+    const wf = this.workflowChats();
+    const runs = JSON.stringify([...wf.keys()]);
+    const placedKeys = () => JSON.stringify([...folders.placed.keys()]);
+    if (q.botId) {
+      // its chats' files, a workflow's outputs left out; and whatever is in its folders
+      const mine = [...folders.placed].filter(([, f]) => folders.byId.get(f)?.botId === q.botId).map(([k]) => k);
+      where.push(`((bot = ?${wf.size ? ' AND thread NOT IN (SELECT value FROM json_each(?))' : ''}) OR ${KEY_SQL} IN (SELECT value FROM json_each(?)))`);
+      args.push(q.botId, ...(wf.size ? [runs] : []), JSON.stringify(mine));
+    }
+    if (q.workflowId) {
+      where.push('thread IN (SELECT value FROM json_each(?))');
+      args.push(JSON.stringify([...wf].filter(([, w]) => w.id === q.workflowId).map(([t]) => t)));
+    }
+    if ((q.held || q.unsorted) && wf.size) {
+      where.push(q.unsorted ? 'thread NOT IN (SELECT value FROM json_each(?))' : `(thread NOT IN (SELECT value FROM json_each(?)) OR ${KEY_SQL} IN (SELECT value FROM json_each(?)))`);
+      args.push(runs, ...(q.unsorted ? [] : [placedKeys()]));
+    }
     if (q.folderId) {
       const ids = this.ctx.s.libraryFolders.subtree(q.folderId, folders.folders);
       where.push(`${KEY_SQL} IN (SELECT value FROM json_each(?))`);
@@ -389,7 +405,7 @@ export class MessageSearchService {
     }
     if (q.unsorted && folders.placed.size) {
       where.push(`${KEY_SQL} NOT IN (SELECT value FROM json_each(?))`);
-      args.push(JSON.stringify([...folders.placed.keys()]));
+      args.push(placedKeys());
     }
     const files = this.shownFiles();
     const counts = q.cursor ? undefined : this.counts(db, where, args, files);
@@ -404,7 +420,7 @@ export class MessageSearchService {
       const rows = page.all(from.at, from.at, from.id, ...args, SHARED_BATCH);
       for (const r of rows) {
         from = { at: Number(r.at), id: Number(r.id) };
-        const item = this.itemOf(r, files, folders.placed);
+        const item = this.itemOf(r, files, folders.placed, wf);
         if (!item) continue;
         items.push(item);
         if (items.length >= q.limit) return { items, cursor: cursorOf(from.at, from.id), indexing: this.indexing, ...(counts ? { counts } : {}) };
@@ -414,7 +430,7 @@ export class MessageSearchService {
   }
 
   /** a row as the Library shows it; null for a gone chat's, or a file the computer no longer keeps */
-  private itemOf(r: Record<string, unknown>, files: Map<string, FileRecord>, placed: Map<string, string>): LibraryItem | null {
+  private itemOf(r: Record<string, unknown>, files: Map<string, FileRecord>, placed: Map<string, string>, wf: Map<string, { id: string; name: string }>): LibraryItem | null {
     const t = this.ctx.store.threads.get(String(r.thread));
     if (!searchable(t)) return null;
     const part = JSON.parse(String(r.part)) as RowPart;
@@ -428,7 +444,20 @@ export class MessageSearchService {
       from: r.mine ? 'you' : 'bot', kind: String(r.kind) as LibraryKind, createdAt: Number(r.at),
       ...(rec ? { file: this.ctx.s.files.toAttachment(rec) } : part.link ? { link: part.link } : { picture: part.picture ?? { mimeType: 'image/png' } }),
       ...(folderId ? { folderId } : {}),
+      ...(wf.has(t.id) ? { workflow: wf.get(t.id)! } : {}),
     };
+  }
+
+  /** the chats of workflow runs (not a workflow's own chat that builds it), with the workflow: its name now, or the run's */
+  private workflowChats(): Map<string, { id: string; name: string }> {
+    const out = new Map<string, { id: string; name: string }>();
+    let names: Map<string, string> | undefined;
+    for (const t of this.ctx.store.threads.list()) {
+      if (!t.workflow || t.workflow.runId === WORKFLOW_CHAT_RUN) continue;
+      names ??= new Map(this.ctx.s.workflows.list().map((w) => [w.id, w.name]));
+      out.set(t.id, { id: t.workflow.id, name: names.get(t.workflow.id) ?? t.title ?? '' });
+    }
+    return out;
   }
 
   /**
@@ -442,6 +471,7 @@ export class MessageSearchService {
     if (!this.passDone) void this.indexAll();
     this.flush();
     const files = this.shownFiles();
+    const wf = this.workflowChats();
     const seen = new Set<string>();
     const top = new Map<string, Record<string, unknown>[]>();
     this.eachShown(db, 'id, mid, n, k, bot, mine, kind, at, part', [`${KEY_SQL} IN (SELECT value FROM json_each(?))`], [JSON.stringify([...live.placed.keys()])], files, (r) => {
@@ -462,7 +492,7 @@ export class MessageSearchService {
     });
     for (const [id, rows] of top) {
       const s = stats.get(id)!;
-      s.peek = rows.map((r) => this.itemOf(r, files, live.placed)).filter((i): i is LibraryItem => !!i);
+      s.peek = rows.map((r) => this.itemOf(r, files, live.placed, wf)).filter((i): i is LibraryItem => !!i);
     }
     return { stats, seen: this.indexing ? null : seen };
   }
@@ -519,8 +549,11 @@ export class MessageSearchService {
     return out;
   }
 
-  /** The Library's places (`files.libraryPlaces`): every file, the recent ones, and each bot's, with its newest. */
-  libraryPlaces(recentSince: number): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[]; unsorted: number } {
+  /**
+   * The Library's places (`files.libraryPlaces`): every file, the recent ones, each bot's (with its newest), the bots'
+   * files in no folder, and each workflow's outputs (when there are any). A workflow's output counts as a bot's only in one of its folders.
+   */
+  libraryPlaces(recentSince: number): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[]; unsorted: number; workflows?: { workflowId: string; name: string; count: number }[] } {
     const db = this.open();
     if (!db) return { total: 0, recent: 0, bots: [], unsorted: 0 };
     if (!this.passDone) void this.indexAll();
@@ -529,20 +562,30 @@ export class MessageSearchService {
     let total = 0;
     let recent = 0;
     let unsorted = 0;
-    const { placed } = this.ctx.s.libraryFolders.live();
+    const { placed, byId } = this.ctx.s.libraryFolders.live();
+    const wf = this.workflowChats();
     const bots = new Map<string, { botId: string; count: number; latest: number }>();
+    const workflows = new Map<string, { workflowId: string; name: string; count: number }>();
     this.eachShown(db, 'bot, at, mid, n, k', [], [], files, (r) => {
       const at = Number(r.at);
       total++;
-      if (!placed.has(keyOf(r))) unsorted++;
+      const folder = placed.get(keyOf(r));
+      const run = wf.get(String(r.thread));
+      if (run) {
+        const w = workflows.get(run.id) ?? { workflowId: run.id, name: run.name, count: 0 };
+        w.count++;
+        workflows.set(run.id, w);
+      }
+      const id = run ? (folder ? byId.get(folder)?.botId : undefined) : String(r.bot);
+      if (!id) return;
+      if (!folder) unsorted++;
       if (at >= recentSince) recent++;
-      const id = String(r.bot);
       const b = bots.get(id) ?? { botId: id, count: 0, latest: 0 };
       b.count++;
       b.latest = Math.max(b.latest, at);
       bots.set(id, b);
     });
-    return { total, recent, bots: [...bots.values()].sort((a, b) => b.latest - a.latest), unsorted };
+    return { total, recent, bots: [...bots.values()].sort((a, b) => b.latest - a.latest), unsorted, ...(workflows.size ? { workflows: [...workflows.values()] } : {}) };
   }
 
   /** A picture kept in a message (`LibraryItem.picture`): its bytes, from the chat's file (an archived part only if it's there). */

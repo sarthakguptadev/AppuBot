@@ -1248,6 +1248,7 @@ export default {
   'library.places': 'জায়গা',
   'library.section.favourites': 'প্রিয়',
   'library.section.bots': 'বট',
+  'library.workflow.untitled': 'নামহীন ওয়ার্কফ্লো',
   'library.searchIn': '{name}-এ খুঁজুন',
   'library.favourite': '{name} প্রিয়তে যোগ করুন',
   'library.unfavourite': '{name} প্রিয় থেকে সরান',

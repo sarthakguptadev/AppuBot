@@ -1248,6 +1248,7 @@ export default {
   'library.places': 'Locais',
   'library.section.favourites': 'Favoritos',
   'library.section.bots': 'Bots',
+  'library.workflow.untitled': 'Fluxo sem nome',
   'library.searchIn': 'Buscar em {name}',
   'library.favourite': 'Adicionar {name} aos favoritos',
   'library.unfavourite': 'Remover {name} dos favoritos',

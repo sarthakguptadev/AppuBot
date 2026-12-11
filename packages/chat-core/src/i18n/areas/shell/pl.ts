@@ -1302,6 +1302,7 @@ export default {
   'library.places': 'Miejsca',
   'library.section.favourites': 'Ulubione',
   'library.section.bots': 'Boty',
+  'library.workflow.untitled': 'Przepływ bez nazwy',
   'library.searchIn': 'Szukaj w {name}',
   'library.favourite': 'Dodaj {name} do ulubionych',
   'library.unfavourite': 'Usuń {name} z ulubionych',

@@ -1221,6 +1221,7 @@ export default {
   'library.places': 'Tempat',
   'library.section.favourites': 'Favorit',
   'library.section.bots': 'Bot',
+  'library.workflow.untitled': 'Alur kerja tanpa nama',
   'library.searchIn': 'Cari di {name}',
   'library.favourite': 'Tambahkan {name} ke favorit',
   'library.unfavourite': 'Hapus {name} dari favorit',

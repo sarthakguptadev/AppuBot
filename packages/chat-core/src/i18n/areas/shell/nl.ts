@@ -1248,6 +1248,7 @@ export default {
   'library.places': 'Plekken',
   'library.section.favourites': 'Favorieten',
   'library.section.bots': 'Bots',
+  'library.workflow.untitled': 'Naamloze workflow',
   'library.searchIn': 'Zoeken in {name}',
   'library.favourite': '{name} aan favorieten toevoegen',
   'library.unfavourite': '{name} uit favorieten halen',

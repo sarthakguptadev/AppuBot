@@ -1,24 +1,24 @@
 // The Library's side panel: a search, then the places (every file, the recent ones, those in no folder, each bot's
-// with its folders under it), favourite bots and folders on top once there are any. Each row shows how many files it
+// with its folders under it, each workflow with outputs), favourite bots and folders on top once there are any. Each row shows how many files it
 // holds; under the pointer a bot's row stars it or makes a folder in it, a folder's row has its ⋯ and a new folder
 // inside. A folder's name is typed in place. With more than six bots, the rest are a search away (All bots). What is
 // open or closed and the favourites are kept per computer.
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { LIBRARY_FOLDER_NAME_MAX, type Bot } from '@appubot/protocol';
-import { ChevronDown, ChevronRight, Clock, Folder, FolderOpen, FolderPlus, Inbox, Library, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users } from '../../components/ui/icons';
+import { ChevronDown, ChevronRight, Clock, Folder, FolderOpen, FolderPlus, Inbox, Library, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Icon, Input, MENU_ITEM, Menu, Popover, ROW_HOVER, ROW_PRESS, cn, type MenuItems } from '../../components/ui';
 import { remember } from '../../lib/remembered';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { SIDE_BOTS, sideBots, type BotFiles } from './places';
+import { SIDE_BOTS, sideBots, sideWorkflows, type BotFiles, type WorkflowFiles } from './places';
 import { canNest, childrenOf, pathOf, subtreeOf, type FolderInfo } from './folders';
 import { botOfFiles, type DropSpot } from './drag';
 import { useDragOps } from './useDrag';
 import { useFolderOps } from './useFolders';
 
-export type Place = { kind: 'all' } | { kind: 'recent' } | { kind: 'unsorted' } | { kind: 'bot'; botId: string } | { kind: 'folder'; botId: string; folderId: string };
-export const placeKey = (p: Place): string => (p.kind === 'bot' ? `bot:${p.botId}` : p.kind === 'folder' ? `folder:${p.folderId}` : p.kind);
-export interface Places { total: number; recent: number; bots: BotFiles[]; unsorted?: number }
+export type Place = { kind: 'all' } | { kind: 'recent' } | { kind: 'unsorted' } | { kind: 'bot'; botId: string } | { kind: 'folder'; botId: string; folderId: string } | { kind: 'workflow'; workflowId: string };
+export const placeKey = (p: Place): string => (p.kind === 'bot' ? `bot:${p.botId}` : p.kind === 'folder' ? `folder:${p.folderId}` : p.kind === 'workflow' ? `workflow:${p.workflowId}` : p.kind);
+export interface Places { total: number; recent: number; bots: BotFiles[]; unsorted?: number; workflows?: WorkflowFiles[] }
 
 /** open or closed sections and the favourite bots, per computer (at most this many of each) */
 const SIDE_KEY = 'library:side';
@@ -82,6 +82,7 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
   useEffect(() => {
     if (place.kind === 'folder') reveal(['bots', `bot:${place.botId}`, ...pathOf(ops?.byId ?? new Map(), place.folderId).map((f) => `folder:${f.id}`)]);
     else if (place.kind === 'bot') reveal(['bots', `bot:${place.botId}`]);
+    else if (place.kind === 'workflow') reveal(['workflows']);
   }, [placeKey(place)]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const f = naming ? ops?.byId.get(naming.id) : undefined;
@@ -96,6 +97,7 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
   const fav = (id: string) => setSide({ favs: side.favs.includes(id) ? side.favs.filter((k) => k !== id) : [...side.favs, id] });
   const current = placeKey(place);
   const mayAdd = ops ? canNest(folders, ops.byId, null) : false;
+  const workflows = useMemo(() => sideWorkflows(places?.workflows ?? []), [places]);
 
   // ↑ ↓ move between the rows; → opens a closed section, ← closes an open one
   const onKey = (e: KeyboardEvent) => {
@@ -257,6 +259,23 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
                 {ordered.length > SIDE_BOTS ? (
                   <li><AllBots bots={ordered} counts={counts} onPick={(id) => { setPicked((p) => (p.includes(id) ? p : [...p, id])); onPlace({ kind: 'bot', botId: id }); }} /></li>
                 ) : null}
+              </Section>
+            ) : null}
+            {workflows.length ? (
+              <Section id="workflows" label={t('workflows.title')} closed={closed.has('workflows')} onToggle={() => toggle('workflows')}>
+                {workflows.map((w) => (
+                  <li key={w.workflowId}>
+                    <SideRow
+                      on={current === `workflow:${w.workflowId}`}
+                      lead={<Icon icon={Waypoints} size={16} />}
+                      label={w.name || t('library.workflow.untitled')}
+                      count={w.count}
+                      dim={faded(null)}
+                      still={!!dragging}
+                      onClick={() => onPlace({ kind: 'workflow', workflowId: w.workflowId })}
+                    />
+                  </li>
+                ))}
               </Section>
             ) : null}
           </div>

@@ -1221,6 +1221,7 @@ export default {
   'library.places': '위치',
   'library.section.favourites': '즐겨찾기',
   'library.section.bots': '봇',
+  'library.workflow.untitled': '이름 없는 워크플로',
   'library.searchIn': '{name}에서 검색',
   'library.favourite': '{name}을(를) 즐겨찾기에 추가',
   'library.unfavourite': '{name}을(를) 즐겨찾기에서 제거',

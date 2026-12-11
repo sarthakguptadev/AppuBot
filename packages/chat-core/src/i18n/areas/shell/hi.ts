@@ -1248,6 +1248,7 @@ export default {
   'library.places': 'जगहें',
   'library.section.favourites': 'पसंदीदा',
   'library.section.bots': 'बॉट',
+  'library.workflow.untitled': 'बिना नाम का वर्कफ़्लो',
   'library.searchIn': '{name} में खोजें',
   'library.favourite': '{name} को पसंदीदा में जोड़ें',
   'library.unfavourite': '{name} को पसंदीदा से हटाएँ',

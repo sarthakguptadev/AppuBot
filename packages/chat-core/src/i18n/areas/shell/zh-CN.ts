@@ -1221,6 +1221,7 @@ export default {
   'library.places': '位置',
   'library.section.favourites': '收藏',
   'library.section.bots': '机器人',
+  'library.workflow.untitled': '未命名工作流',
   'library.searchIn': '在 {name} 中搜索',
   'library.favourite': '将 {name} 加入收藏',
   'library.unfavourite': '将 {name} 移出收藏',

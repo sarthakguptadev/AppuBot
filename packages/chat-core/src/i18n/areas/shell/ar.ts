@@ -1356,6 +1356,7 @@ export default {
   'library.places': 'الأماكن',
   'library.section.favourites': 'المفضلة',
   'library.section.bots': 'البوتات',
+  'library.workflow.untitled': 'سير عمل بلا اسم',
   'library.searchIn': 'ابحث في {name}',
   'library.favourite': 'أضف {name} إلى المفضلة',
   'library.unfavourite': 'أزل {name} من المفضلة',
