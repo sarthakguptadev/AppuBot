@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DashboardChartSchema } from '@appubot/protocol';
 import { Chart, Funnel, Radar, Scatter, dateLabels, monotonePath, niceTicks, radarTop, unitFormat } from './charts';
-import { Candles, ganttScale, sankeyLayout } from './chartsMore';
+import { Candles, ganttBounds, ganttScale, ganttView, sankeyLayout } from './chartsMore';
 
 const draw = (C: typeof Radar, data: unknown) => renderToStaticMarkup(createElement(C, { data: DashboardChartSchema.parse(data), width: 320, height: 220, hidden: new Set<number>(), hot: null, title: 'T' }));
 
@@ -102,6 +102,19 @@ describe('flows, candles and tasks', () => {
     expect(ganttScale(21)).toBe('day');
     expect(ganttScale(22)).toBe('week');
     expect(ganttScale(121)).toBe('month');
+  });
+
+  it('shows a window of days from today, reaching back when earlier days are open', () => {
+    const today = Date.UTC(2026, 11, 11);
+    expect(ganttView('day', today, false)).toEqual({ t0: 0, t1: 7, open: 0 });
+    expect(ganttView('week', today, true)).toEqual({ t0: -7, t1: 14, open: 1 });
+    expect(ganttView('month', today, true).t0).toBe(-40);
+  });
+
+  it('lets the window be dragged a week past the tasks, and always back to today', () => {
+    const view = ganttView('week', Date.UTC(2026, 11, 11), false);
+    expect(ganttBounds(3, 30, view)).toEqual([-4, 23]);
+    expect(ganttBounds(-20, 5, view)).toEqual([-27, 0]);
   });
 
   it('takes a sankey only with links, candles one a label, and gantt tasks that end after they start', () => {
