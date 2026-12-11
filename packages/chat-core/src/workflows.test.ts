@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorkflowSchema, type WorkflowEdge, type WorkflowNode } from '@appubot/protocol';
-import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, groupsOn, nodeSize, runScope, upstreamOf, workflowAgentPrompt, workflowNodeProblem } from './workflows';
+import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, groupsOn, nodeSize, runScope, upstreamOf, portTypeOf, usesModel, workflowAgentPrompt, workflowLlmPrompt, workflowNodeProblem } from './workflows';
 
 const now = new Date(2026, 11, 10, 9, 5).getTime();
 const base = { retries: 0, onFail: 'stop' as const, x: 0, y: 0 };
@@ -25,6 +25,17 @@ describe('workflow text', () => {
     const placed = workflowAgentPrompt(agent as Extract<WorkflowNode, { kind: 'agent' }>, { workflow: 'News', step: 'Scout', previous: 'the feed', now });
     expect(placed).toContain('Find news on the feed');
     expect(placed).not.toContain('Its input');
+  });
+  it('gives an LLM step how to answer, then its prompt, its input, and the fields it must answer with', () => {
+    const llm = { id: 'l', kind: 'llm', x: 0, y: 0, retries: 0, onFail: 'stop', prompt: 'Title for {{topic}}', system: 'Five words at most.', answer: 'title: text' } as Extract<WorkflowNode, { kind: 'llm' }>;
+    const text = workflowLlmPrompt(llm, { workflow: 'Blog', step: 'Name it', previous: 'a post', values: { topic: 'tea' }, now });
+    expect(text.indexOf('How to answer:\n\nFive words at most.')).toBeLessThan(text.indexOf('Title for tea'));
+    expect(text).toContain('Its input:\n\na post');
+    expect(text).toContain('- title: text');
+    expect(workflowLlmPrompt({ ...llm, system: '' }, { workflow: 'Blog', step: 'Name it', now })).not.toContain('How to answer');
+    expect(workflowNodeProblem({ ...llm, prompt: '' }, () => undefined)).toBe('Write a prompt');
+    expect(usesModel(llm)).toBe(true);
+    expect(usesModel({ ...llm, kind: 'condition', rule: '', check: 'a = 1' } as WorkflowNode)).toBe(false);
   });
 });
 
@@ -65,6 +76,19 @@ describe('the board', () => {
     expect(workflowNodeProblem({ ...agent, locked: true } as WorkflowNode, bots)).toMatch(/Unlock/);
     expect(workflowNodeProblem(out, bots, false)).toMatch(/input/);
     expect(workflowNodeProblem(agent, bots)).toBeNull();
+  });
+
+  it('takes a picture, clip or sound from a file step, into a bot step only', () => {
+    const pic = { id: 'f_1', name: 'cat.png', mimeType: 'image/png', size: 10, url: '/files/f_1' };
+    const file = { id: 'n_f', kind: 'asset', x: 0, y: 0, retries: 0, onFail: 'stop', file: pic } as WorkflowNode;
+    expect(workflowNodeProblem({ ...file, file: undefined } as WorkflowNode, bots)).toBe('Choose a file');
+    expect(workflowNodeProblem({ ...file, file: { ...pic, mimeType: 'application/zip' } } as WorkflowNode, bots)).toBe('Use a picture, a clip or a sound');
+    expect(workflowNodeProblem(file, bots)).toBeNull();
+    expect(portTypeOf(file)).toBe('image');
+    expect(portTypeOf({ ...file, file: { ...pic, mimeType: 'video/mp4' } } as WorkflowNode)).toBe('video');
+    expect(connectionProblem([file, agent], [], file.id, agent.id)).toBeNull();
+    expect(connectionProblem([file, out], [], file.id, out.id)).not.toBeNull();
+    expect(dryRunBoard([file], [], { workflow: 'w', now: 0, botName: () => undefined })[0]).toMatchObject({ status: 'done', output: 'cat.png', file: pic });
   });
 });
 

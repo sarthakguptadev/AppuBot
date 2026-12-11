@@ -224,6 +224,7 @@ export default {
   'chat.composer.attachFiles': 'ファイルを添付…',
   'chat.composer.tooBig': '{name} は大きすぎて添付できません',
   'chat.composer.tooBigBody': 'AppuBot コンピュータには 200 MB までのファイルを送れます。',
+  'chat.composer.pasted': '貼り付けたテキスト',
   'chat.composer.usePlus': '+ でファイルを添付してください',
   'chat.composer.usePlusBody': '一部のファイルはここに添付できませんでした。',
   'chat.composer.asFile': 'ファイルとして添付しました',

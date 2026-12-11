@@ -224,6 +224,7 @@ export default {
   'chat.composer.attachFiles': 'แนบไฟล์…',
   'chat.composer.tooBig': '{name} ใหญ่เกินกว่าจะแนบได้',
   'chat.composer.tooBigBody': 'ส่งไฟล์ขนาดไม่เกิน 200 MB ไปยังคอมพิวเตอร์ AppuBot ของคุณได้',
+  'chat.composer.pasted': 'ข้อความที่วาง',
   'chat.composer.usePlus': 'ใช้ + เพื่อแนบไฟล์',
   'chat.composer.usePlusBody': 'แนบไฟล์บางไฟล์ที่นี่ไม่ได้',
   'chat.composer.asFile': 'แนบเป็นไฟล์แล้ว',

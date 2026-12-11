@@ -217,6 +217,10 @@ export class DiscordClient implements MessengerTransport {
     await this.rest('PATCH', `/channels/${p.conv}/messages/${ref}`, { content: discordChunks(md)[0] ?? '', components: [] });
   }
 
+  async react(p: Place, emoji: string): Promise<void> {
+    await this.rest('PUT', `/channels/${p.conv}/messages/${p.replyTo}/reactions/${encodeURIComponent(emoji)}/@me`);
+  }
+
   working(p: Place, on: boolean): void {
     const prev = this.typing.get(p.conv);
     if (prev) { clearInterval(prev); this.typing.delete(p.conv); }

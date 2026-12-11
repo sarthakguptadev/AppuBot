@@ -232,6 +232,7 @@ export const en = {
   'chat.composer.attachFiles': 'Attach files…',
   'chat.composer.tooBig': '{name} is too big to attach',
   'chat.composer.tooBigBody': 'Files up to 200 MB can be sent to your AppuBot computer.',
+  'chat.composer.pasted': 'Pasted text',
   'chat.composer.usePlus': 'Use + to attach files',
   'chat.composer.usePlusBody': 'Some of these files couldn’t be attached here.',
   'chat.composer.asFile': 'Attached as a file',

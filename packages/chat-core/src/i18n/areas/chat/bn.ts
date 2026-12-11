@@ -230,6 +230,7 @@ export default {
   'chat.composer.attachFiles': 'ফাইল যুক্ত করুন…',
   'chat.composer.tooBig': '{name} যুক্ত করার জন্য খুব বড়',
   'chat.composer.tooBigBody': '200 MB পর্যন্ত ফাইল আপনার AppuBot কম্পিউটারে পাঠানো যায়।',
+  'chat.composer.pasted': 'পেস্ট করা লেখা',
   'chat.composer.usePlus': 'ফাইল যুক্ত করতে + ব্যবহার করুন',
   'chat.composer.usePlusBody': 'এর কিছু ফাইল এখানে যুক্ত করা যায়নি।',
   'chat.composer.asFile': 'ফাইল হিসেবে যুক্ত হয়েছে',

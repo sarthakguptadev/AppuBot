@@ -230,6 +230,7 @@ export default {
   'chat.composer.attachFiles': 'Bestanden bijvoegen…',
   'chat.composer.tooBig': '{name} is te groot om bij te voegen',
   'chat.composer.tooBigBody': 'Bestanden tot 200 MB kunnen naar je AppuBot-computer.',
+  'chat.composer.pasted': 'Geplakte tekst',
   'chat.composer.usePlus': 'Gebruik + om bestanden bij te voegen',
   'chat.composer.usePlusBody': 'Sommige van deze bestanden konden hier niet worden bijgevoegd.',
   'chat.composer.asFile': 'Bijgevoegd als bestand',

@@ -74,7 +74,7 @@ export function fieldLine(f: WorkflowField): string {
 }
 
 /** the kinds that can declare answer fields */
-export const givesAnswer = (n: Pick<WorkflowNode, 'kind'>): boolean => n.kind === 'agent' || n.kind === 'trigger' || (n.kind as string) === 'llm';
+export const givesAnswer = (n: Pick<WorkflowNode, 'kind'>): boolean => n.kind === 'agent' || n.kind === 'trigger' || n.kind === 'llm';
 /** the fields a step declares */
 export const fieldsOf = (n: WorkflowNode): WorkflowField[] => {
   const text = givesAnswer(n) && 'answer' in n && typeof n.answer === 'string' ? n.answer : '';
@@ -344,7 +344,7 @@ export function textRefs(n: WorkflowNode): { name: string; where: string }[] {
   const texts: [string, string][] = n.kind === 'agent' ? [['task', n.task]]
     : n.kind === 'approval' ? [['question', n.question]]
     : n.kind === 'output' ? [['title', n.title], ['message', n.message]]
-    : 'prompt' in n && 'system' in n ? [['prompt', String(n.prompt ?? '')], ['system', String(n.system ?? '')]] : [];
+    : n.kind === 'llm' ? [['prompt', n.prompt], ['system', n.system]] : [];
   const out: { name: string; where: string }[] = [];
   for (const [where, s] of texts) for (const m of s.matchAll(REF)) if (!BUILTIN.has(m[1]!.toLowerCase()) && !out.some((x) => x.name === m[1])) out.push({ name: m[1]!, where });
   return out;

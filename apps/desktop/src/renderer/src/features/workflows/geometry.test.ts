@@ -29,10 +29,10 @@ describe('the board camera', () => {
 
 describe('the board', () => {
   it('snaps to an 8px grid', () => { expect(snap(13)).toBe(16); expect(snap(-3)).toBe(-0); });
-  it('puts an input out on the left and an output out on the right, halfway down, and none where a kind has none', () => {
-    expect(portAt(node('a', 0, 0), 'in')).toEqual({ x: -32, y: 120 });
-    expect(portAt(node('a', 0, 0), 'out')).toEqual({ x: 392, y: 120 });
-    expect(portAt(node('a', 0, 0), 'out', 300)).toEqual({ x: 392, y: 150 });
+  it('puts an input out on the left and an output out on the right, a little below halfway, and none where a kind has none', () => {
+    expect(portAt(node('a', 0, 0), 'in')).toEqual({ x: -26, y: 131 });
+    expect(portAt(node('a', 0, 0), 'out')).toEqual({ x: 386, y: 131 });
+    expect(portAt(node('a', 0, 0), 'out', 300)).toEqual({ x: 386, y: 161 });
     expect(portAt(node('t', 0, 0, 'trigger'), 'in')).toBeNull();
   });
   it('boxes everything, and steps a new place along while one is taken', () => {

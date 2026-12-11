@@ -242,6 +242,7 @@ export default {
   'chat.composer.attachFiles': 'Załącz pliki…',
   'chat.composer.tooBig': '{name} jest za duży, by go załączyć',
   'chat.composer.tooBigBody': 'Na twój komputer AppuBot można wysłać pliki do 200 MB.',
+  'chat.composer.pasted': 'Wklejony tekst',
   'chat.composer.usePlus': 'Użyj +, by załączyć pliki',
   'chat.composer.usePlusBody': 'Części tych plików nie dało się tu załączyć.',
   'chat.composer.asFile': 'Załączono jako plik',

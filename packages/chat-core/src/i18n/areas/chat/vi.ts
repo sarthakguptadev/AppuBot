@@ -224,6 +224,7 @@ export default {
   'chat.composer.attachFiles': 'Đính kèm tệp…',
   'chat.composer.tooBig': '{name} quá lớn để đính kèm',
   'chat.composer.tooBigBody': 'Có thể gửi tệp tới 200 MB đến máy tính AppuBot của bạn.',
+  'chat.composer.pasted': 'Văn bản đã dán',
   'chat.composer.usePlus': 'Dùng + để đính kèm tệp',
   'chat.composer.usePlusBody': 'Một số tệp này không đính kèm được ở đây.',
   'chat.composer.asFile': 'Đã đính kèm dưới dạng tệp',

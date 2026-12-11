@@ -8,13 +8,14 @@
  * own walk (chat-core `dryRunBoard`). `&workflowFolders=1` sorts the invoices board into a folder.
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowFolders, type WorkflowNode, type WorkflowVersion, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
-import { NO_FOLDERS, applyFolderAction, prunedFolders, checkPasses, dryRunBoard, edgePasses, feedsOf, fieldTexts, fieldsOf, groupsOn, parseCheck, runScope, upstreamOf, valuesInto, workflowNodeText, type FieldValues } from '@appubot/chat-core';
+import { NO_FOLDERS, applyFolderAction, prunedFolders, checkPasses, dryRunBoard, edgePasses, feedsOf, fieldTexts, fieldsOf, groupsOn, isMessageTrigger, parseCheck, runScope, upstreamOf, valuesInto, workflowNodeText, type FieldValues } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, ago } from './mockIds';
+import { mockPicture } from './mockLibrary';
 
-type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.folders' | 'workflows.folder' | 'workflows.versions' | 'workflows.version' | 'workflows.restore' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer'>;
+type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.folders' | 'workflows.folder' | 'workflows.versions' | 'workflows.version' | 'workflows.restore' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer' | 'workflows.places'>;
 
 const BOT_NAMES: Record<string, string> = { [IDS.appu]: 'Appu', [IDS.ledger]: 'Ledger' };
 /** how long a bot "takes" in the preview */
@@ -24,6 +25,7 @@ const edge = (from: string, to: string): WorkflowEdge => ({ id: `${from}-${to}`,
 
 const REPLIES: [RegExp, string][] = [
   [/invoice/i, 'Found **4 unpaid invoices** (₹1,82,400 in all):\n\n- Acme Labs, ₹64,000, 12 days late\n- Northwind, ₹48,400, 5 days late\n- Globex, ₹40,000, due today\n- Initech, ₹30,000, due Friday'],
+  [/friendly reply/i, 'Hi, thanks for telling us. Sign-in broke for a few people after the update, and a fix goes out today. Sorry for the trouble.'],
   [/remind|draft/i, 'Drafted 4 friendly reminders, one per client, each with the invoice attached and a pay link.'],
   [/inbox|news|brief|sum/i, 'Three things worth your time today:\n\n1. The new release is out, with 2 fixes for the sync bug.\n2. Two customers asked for SSO this week.\n3. Ad spend is 8% under plan.'],
 ];
@@ -52,26 +54,28 @@ function samples(): Workflow[] {
       id: 'wfl_invoices', name: 'Chase unpaid invoices', enabled: true,
       nodes: [
         node({ id: 'n_tr', kind: 'trigger', x: 0, y: 64, trigger: { type: 'schedule', cron: '0 9 * * 1' } }),
+        node({ id: 'n_sheet', kind: 'asset', name: 'Invoices sheet', x: 0, y: -312, file: mockPicture('sheet', 'numbers-invoices.png') }),
         node({ id: 'n_tone', kind: 'prompt', name: 'House style', x: 0, y: 440, text: 'Keep it warm and short. Sign off as the accounts team.' }),
         node({ id: 'n_find', kind: 'agent', name: 'Find unpaid', x: 448, y: 0, botId: IDS.ledger, task: 'List every invoice that is unpaid or past due, with the client, amount and days late.', retries: 2 }),
         node({ id: 'n_draft', kind: 'agent', name: 'Draft reminders', x: 936, y: 96, botId: IDS.appu, task: 'Draft a short reminder email for each client in {{previous}}', retries: 1 }),
         node({ id: 'n_ok', kind: 'approval', x: 1424, y: 96, question: 'Send these reminders?', expireHours: 24 }),
         node({ id: 'n_out', kind: 'output', x: 1872, y: 96, title: 'Reminders sent' }),
       ],
-      edges: [edge('n_tr', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
+      edges: [edge('n_tr', 'n_find'), edge('n_sheet', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
       groups: [{ id: 'g_send', name: 'Send reminders', ids: ['n_ok', 'n_out'] }],
       createdAt: ago(30 * DAY), updatedAt: ago(2 * DAY),
     }),
     WorkflowSchema.parse({
       id: 'wfl_triage', name: 'Sort support requests', enabled: true,
       nodes: [
-        node({ id: 't_tr', kind: 'trigger', x: 0, y: 96, trigger: { type: 'schedule', cron: '0 * * * *' } }),
-        node({ id: 't_sort', kind: 'agent', name: 'Sort the request', x: 448, y: 32, botId: IDS.appu, task: 'Read the newest support email and sort it by how urgent it is.', answer: 'urgency: high | normal | low\nsummary: text' }),
+        node({ id: 't_tr', kind: 'trigger', x: 0, y: 96, trigger: { type: 'slack', via: 'sl_appu', conv: 'C0SUPPORT' } }),
+        node({ id: 't_sort', kind: 'agent', name: 'Sort the request', x: 448, y: 32, botId: IDS.appu, task: 'Sort this support request by how urgent it is: {{input}}', answer: 'urgency: high | normal | low\nsummary: text' }),
         node({ id: 't_if', kind: 'condition', name: 'Urgent?', x: 936, y: 64, check: 'urgency = high' }),
         node({ id: 't_ping', kind: 'output', name: 'Tell me now', x: 1424, y: -24, title: 'Urgent request', message: 'Urgent: {{summary}}' }),
-        node({ id: 't_draft', kind: 'agent', name: 'Draft a reply', x: 1424, y: 264, botId: IDS.appu, task: 'Draft a short, friendly reply about: {{summary}}' }),
+        node({ id: 't_draft', kind: 'llm', name: 'Draft a reply', x: 1424, y: 336, prompt: 'Draft a short, friendly reply about: {{summary}}', system: 'Warm and plain. Three sentences at most.' }),
+        node({ id: 't_reply', kind: 'output', name: 'Answer in Slack', x: 1912, y: 336, target: 'slack', action: 'reply' }),
       ],
-      edges: [edge('t_tr', 't_sort'), edge('t_sort', 't_if'), { ...edge('t_if', 't_ping'), branch: 'yes' }, { ...edge('t_if', 't_draft'), branch: 'no' }],
+      edges: [edge('t_tr', 't_sort'), edge('t_sort', 't_if'), { ...edge('t_if', 't_ping'), branch: 'yes' }, { ...edge('t_if', 't_draft'), branch: 'no' }, edge('t_draft', 't_reply')],
       createdAt: ago(9 * DAY), updatedAt: ago(DAY),
     }),
     WorkflowSchema.parse({
@@ -93,7 +97,9 @@ const previousOf = (r: Pick<WorkflowRun, 'nodes' | 'edges' | 'stepRuns'>, id: st
 
 /** a finished run of the whole board at `at`; `failAt` fails that step and skips what comes after */
 function pastRun(w: Workflow, number: number, at: number, failAt?: string): WorkflowRun {
-  const out: WorkflowRun = { id: `${w.id}_r${number}`, workflowId: w.id, number, trigger: 'schedule', dryRun: false, status: failAt ? 'failed' : 'done', name: w.name, nodes: w.nodes, edges: w.edges, stepRuns: w.nodes.map((n) => ({ stepId: n.id, status: 'pending', attempts: [] })), createdAt: at, startedAt: at };
+  const heard = w.nodes.some((n) => n.kind === 'trigger' && isMessageTrigger(n.trigger));
+  const said = heard ? { trigger: 'message' as const, input: 'Hi, sign-in fails since the update. Three of us are stuck.', origin: { service: 'slack' as const, via: 'sl_appu', conv: 'C0SUPPORT', replyTo: '1765440000.0001', who: 'Maya' } } : { trigger: 'schedule' as const };
+  const out: WorkflowRun = { id: `${w.id}_r${number}`, workflowId: w.id, number, ...said, dryRun: false, status: failAt ? 'failed' : 'done', name: w.name, nodes: w.nodes, edges: w.edges, stepRuns: w.nodes.map((n) => ({ stepId: n.id, status: 'pending', attempts: [] })), createdAt: at, startedAt: at };
   let t = at;
   const order = [...w.nodes].sort((a, b) => a.x - b.x);
   for (const n of order) {
@@ -101,8 +107,8 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
     const feeds = feedsOf(w.edges, n.id);
     if (feeds.length && !passingInto(out, n.id).length) { out.stepRuns[i] = { stepId: n.id, status: 'skipped', attempts: [] }; continue; }
     const previous = previousOf(out, n.id);
-    const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), previous, values: textsOf(out, n.id), now: t });
-    const took = n.kind === 'agent' ? 2 * MIN : 0;
+    const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), input: out.input, previous, values: textsOf(out, n.id), now: t });
+    const took = n.kind === 'agent' || n.kind === 'llm' ? 2 * MIN : 0;
     if (n.id === failAt) {
       const busy = 'The provider is busy. Wait a few minutes, then run the step again.';
       out.stepRuns[i] = { stepId: n.id, status: 'failed', attempts: [{ startedAt: t, endedAt: t + MIN, error: busy }, { startedAt: t + 2 * MIN, endedAt: t + 3 * MIN, error: busy }], ...(sent ? { sent } : {}), threadId: IDS.main, startedAt: t, endedAt: t + 3 * MIN };
@@ -112,7 +118,7 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
     }
     const answer = answerOf(n);
     const branch = branchOf(out, n);
-    const output = answer ? answer.output : n.kind === 'agent' ? replyFor(n.task) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
+    const output = answer ? answer.output : n.kind === 'agent' ? replyFor(n.task) : n.kind === 'llm' ? replyFor(n.prompt) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
     out.stepRuns[i] = { stepId: n.id, status: 'done', attempts: [{ startedAt: t, endedAt: t + took }], ...(sent !== undefined ? { sent } : {}), ...(output !== undefined ? { output } : {}), ...(answer ? { values: answer.values } : {}), ...(branch ? { branch } : {}), ...(n.kind === 'approval' ? { answer: 'approved' as const } : {}), ...(n.kind === 'agent' ? { threadId: IDS.main, tokens: { input: 5200, output: 640 } } : {}), startedAt: t, endedAt: t + took };
     t += took;
   }
@@ -193,7 +199,7 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
         if (after.status === 'waiting' && !after.stepRuns.some((s, j) => s.status === 'waiting' && after.nodes[j]!.kind === 'approval')) putR({ ...after, status: 'running' });
         advance(id);
       };
-      if (n.kind === 'agent') setTimeout(() => { const a = answerOf(n); done({ output: a?.output ?? replyFor(n.task), ...(a ? { values: a.values } : {}), tokens: { input: 4800 + i * 900, output: 520 + i * 60 } }); }, REPLY_MS + i * 300);
+      if (n.kind === 'agent' || n.kind === 'llm') setTimeout(() => { const a = answerOf(n); done({ output: a?.output ?? replyFor(n.kind === 'agent' ? n.task : n.prompt), ...(a ? { values: a.values } : {}), tokens: { input: 4800 + i * 900, output: 520 + i * 60 } }); }, REPLY_MS + i * 300);
       else if (n.kind === 'condition') setTimeout(() => done({ branch: branchOf(getRun(id), n), output: previousOf(getRun(id), n.id) }), 700);
       else if (n.kind === 'wait') setTimeout(() => done(), 3000);
       else setTimeout(() => done(), 500);
@@ -274,6 +280,11 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
       setTimeout(() => advance(next.id), 300);
       return next;
     },
+    'workflows.places': () => [
+      { service: 'slack', via: 'sl_appu', conv: 'C0SUPPORT', name: '#support', at: ago(HOUR) },
+      { service: 'telegram', via: 'telegram', conv: '5521', name: 'Sarthak', at: ago(2 * HOUR) },
+      { service: 'slack', via: 'sl_appu', conv: 'C0TEAM', name: '#team', at: ago(DAY) },
+    ],
     'workflows.answer': (p) => {
       const r = getRun(p.runId);
       const i = p.nodeId ? r.nodes.findIndex((n) => n.id === p.nodeId) : r.stepRuns.findIndex((s) => s.status === 'waiting');

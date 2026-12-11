@@ -68,6 +68,9 @@
 .ab-pop { transform-origin: top center; animation: ab-pop-in 150ms var(--ease-out-quint) both; }
 .ab-pop[data-side="top"] { --ab-pop-from: 4px; transform-origin: bottom center; }
 .ab-tip { animation: ab-fade-in 120ms ease-out both; }
+/* a settings row a search landed on: lit with the pressed fill, then fading (features/settings/landOn.ts) */
+.settings-landed { border-radius: 8px; transition: background-color 600ms ease-out; }
+.settings-landed.settings-lit { background-color: color-mix(in srgb, var(--ab-fg) 9%, transparent); transition: none; }
 .ab-scrim { animation: ab-fade-in 200ms ease-out both; }
 .ab-sheet { animation: ab-sheet-in 240ms var(--ease-out-quint) both; }
 .ab-chip { animation: ab-chip-in 260ms var(--ease-out-quint) both; animation-delay: calc(var(--ab-i, 0) * 40ms); }

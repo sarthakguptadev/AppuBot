@@ -42,7 +42,9 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
+import { pasteAsFile } from './pasteFile';
 import { glideHeight } from './heightGlide';
+import { applyDraftEdit, continueList, nestList } from './listEdit';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
 
@@ -441,6 +443,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (e.key === 'Escape') { e.preventDefault(); setText(text + ' '); return; }
     }
     if (isSendKey(e)) { e.preventDefault(); void send(); return; }
+    // a list: a new line starts its next item, Tab and Shift+Tab nest the items selected
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      const edit = e.key === 'Enter' ? continueList(el.value, el.selectionStart, el.selectionEnd) : nestList(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
+      if (edit) { e.preventDefault(); applyDraftEdit(el, edit); setCaret(edit.selStart); return; }
+    }
     // ↑ in an empty box (or on an unedited recalled prompt's first line) brings back what you sent, ↓ comes forward
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !images.length && !paths.length && !files.length) {
       const el = e.currentTarget;
@@ -500,7 +508,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
-    if (files.length) { e.preventDefault(); void addFiles(files); }
+    if (files.length) { e.preventDefault(); void addFiles(files); return; }
+    // a long paste goes in as a text file, the draft keeps what you typed
+    const long = plain ? null : pasteAsFile(e.clipboardData.getData('text/plain'), t('chat.composer.pasted'));
+    if (long) { e.preventDefault(); setFiles((cur) => [...cur, long]); }
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault(); setDragging(false);
@@ -610,7 +621,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               </button>
             </Tooltip>
           ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (
-            <Tooltip label={`${t('composer.send')}  ${sendKeys()}`} side="top">
+            <Tooltip label={t('composer.send')} keys={sendKeys()} side="top">
               <button type="button" aria-label={t('composer.send')} aria-keyshortcuts={sendKeys(true)} disabled={!canSend} onClick={() => void send()} className={ROUND} style={roundStyle}>
                 <Icon icon={ArrowUp} size={15} />
               </button>

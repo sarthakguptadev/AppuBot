@@ -38,6 +38,7 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
+import { landOn } from './landOn';
 
 /*
  * Settings is a centred overlay over the dimmed app, about 898×700 (the owner's call
@@ -234,13 +235,15 @@ function SettingsContent() {
 
   // each section starts at the top
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [section]);
-  // search results scroll their row into view once the section has rendered
+  // a search result: its row lands in the middle, lit for a moment, its control focused (landOn.ts)
   useEffect(() => {
     if (!target) return;
+    let stop = () => undefined as void;
     const frame = requestAnimationFrame(() => {
-      document.getElementById(target)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const el = document.getElementById(target);
+      if (el) stop = landOn(el, matchMedia('(prefers-reduced-motion: reduce)').matches);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); stop(); };
   }, [section, target]);
 
   return (

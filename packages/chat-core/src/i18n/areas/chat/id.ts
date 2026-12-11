@@ -224,6 +224,7 @@ export default {
   'chat.composer.attachFiles': 'Lampirkan file…',
   'chat.composer.tooBig': '{name} terlalu besar untuk dilampirkan',
   'chat.composer.tooBigBody': 'File hingga 200 MB bisa dikirim ke komputer AppuBot Anda.',
+  'chat.composer.pasted': 'Teks tempelan',
   'chat.composer.usePlus': 'Gunakan + untuk melampirkan file',
   'chat.composer.usePlusBody': 'Beberapa file ini tidak dapat dilampirkan di sini.',
   'chat.composer.asFile': 'Dilampirkan sebagai file',

@@ -235,9 +235,9 @@ export async function deleteWorkflow(id: string): Promise<void> {
   if (await call('workflows.delete', { id })) workflowDeleted(id);
 }
 
-/** run it now: the whole board, from one step and what follows it, or (\`only\`) that step alone */
-export async function runWorkflow(id: string, o: { from?: string; only?: boolean; dryRun?: boolean } = {}): Promise<WorkflowRun | undefined> {
-  const r = asRun(await call('workflows.run', { id, ...(o.from ? { from: o.from } : {}), ...(o.only ? { only: true } : {}), ...(o.dryRun ? { dryRun: true } : {}) }));
+/** run it now: the whole board, from one step and what follows it, or (`only`) that step alone; `replay`, from a message trigger, on its last message */
+export async function runWorkflow(id: string, o: { from?: string; only?: boolean; dryRun?: boolean; replay?: boolean } = {}): Promise<WorkflowRun | undefined> {
+  const r = asRun(await call('workflows.run', { id, ...(o.from ? { from: o.from } : {}), ...(o.only ? { only: true } : {}), ...(o.dryRun ? { dryRun: true } : {}), ...(o.replay ? { replay: true } : {}) }));
   if (r) putRun(r);
   return r;
 }

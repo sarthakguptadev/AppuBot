@@ -93,6 +93,7 @@ describe('the sidebar’s +', () => {
     const on = acts('bot', 'group', 'folder');
     const items = newMenuItems({ groups: true, folders: false, on });
     expect(labels(items)).toEqual(['New bot', 'New group']);
+    expect(find(items, 'New bot')!.shortcut).toMatch(/E$/);
     find(items, 'New bot')!.onSelect();
     find(items, 'New group')!.onSelect();
     expect(on.bot).toHaveBeenCalledOnce();
