@@ -1242,6 +1242,7 @@ export default {
   'library.moreFor': '{name} için daha fazla',
   'library.clear': 'Filtreleri temizle',
   'library.failed': 'Dosyalar yüklenemedi',
+  'library.tooOld': 'Dosyalarını görmek için o bilgisayardaki AppuBot\'u güncelleyin.',
   'library.retry': 'Tekrar dene',
   'library.place.all': 'Tüm dosyalar',
   'library.place.recent': 'Son',

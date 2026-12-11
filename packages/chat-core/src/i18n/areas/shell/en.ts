@@ -1296,6 +1296,7 @@ export const en = {
   'library.moreFor': 'More for {name}',
   'library.clear': 'Clear filters',
   'library.failed': "Files didn't load",
+  'library.tooOld': 'Update AppuBot on that computer to see its files.',
   'library.retry': 'Try again',
   'library.place.all': 'All files',
   'library.place.recent': 'Recent',

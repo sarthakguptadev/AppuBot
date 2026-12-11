@@ -1350,6 +1350,7 @@ export default {
   'library.moreFor': 'المزيد لـ {name}',
   'library.clear': 'مسح عوامل التصفية',
   'library.failed': 'تعذّر تحميل الملفات',
+  'library.tooOld': 'حدّث AppuBot على ذلك الكمبيوتر لرؤية ملفاته.',
   'library.retry': 'حاول مجددًا',
   'library.place.all': 'كل الملفات',
   'library.place.recent': 'الأحدث',

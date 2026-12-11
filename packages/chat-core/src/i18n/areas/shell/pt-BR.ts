@@ -1242,6 +1242,7 @@ export default {
   'library.moreFor': 'Mais para {name}',
   'library.clear': 'Limpar filtros',
   'library.failed': 'Os arquivos não carregaram',
+  'library.tooOld': 'Atualize o AppuBot nesse computador para ver os arquivos dele.',
   'library.retry': 'Tentar de novo',
   'library.place.all': 'Todos os arquivos',
   'library.place.recent': 'Recentes',

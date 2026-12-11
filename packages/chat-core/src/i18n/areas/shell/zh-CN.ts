@@ -1215,6 +1215,7 @@ export default {
   'library.moreFor': '{name} 的更多操作',
   'library.clear': '清除筛选',
   'library.failed': '文件未能加载',
+  'library.tooOld': '请在那台电脑上更新 AppuBot 以查看其文件。',
   'library.retry': '重试',
   'library.place.all': '所有文件',
   'library.place.recent': '最近',

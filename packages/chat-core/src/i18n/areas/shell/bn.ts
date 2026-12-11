@@ -1242,6 +1242,7 @@ export default {
   'library.moreFor': '{name}-এর জন্য আরও',
   'library.clear': 'ফিল্টার মুছুন',
   'library.failed': 'ফাইল লোড হয়নি',
+  'library.tooOld': 'ফাইলগুলো দেখতে ওই কম্পিউটারে AppuBot আপডেট করুন।',
   'library.retry': 'আবার চেষ্টা করুন',
   'library.place.all': 'সব ফাইল',
   'library.place.recent': 'সাম্প্রতিক',

@@ -1215,6 +1215,7 @@ export default {
   'library.moreFor': '{name} 더보기',
   'library.clear': '필터 지우기',
   'library.failed': '파일을 불러오지 못했습니다',
+  'library.tooOld': '파일을 보려면 그 컴퓨터의 AppuBot을 업데이트하세요.',
   'library.retry': '다시 시도',
   'library.place.all': '모든 파일',
   'library.place.recent': '최근',

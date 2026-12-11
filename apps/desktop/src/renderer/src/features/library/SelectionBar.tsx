@@ -34,12 +34,11 @@ export function SelectionBar({ count, face, canDownload, canDelete, move, onDown
         transition={{ duration: 0.18, ease: EASE_OUT, layout: { duration: 0.2, ease: EASE_OUT } }}
         style={{ borderRadius: 999 }}
         className={cn(
-          'pointer-events-auto relative flex h-11 items-center gap-1 overflow-hidden ps-4 pe-1.5 shadow-[var(--ab-shadow-pop)]',
-          danger
-            ? 'border border-danger bg-surface [background-image:linear-gradient(var(--ab-danger-soft),var(--ab-danger-soft))] text-fg'
-            : 'border border-[color-mix(in_srgb,var(--ab-fg)_16%,transparent)] bg-surface text-fg',
+          'pointer-events-auto relative flex h-11 items-center gap-1 overflow-hidden border bg-surface ps-4 pe-1.5 text-fg shadow-[var(--ab-shadow-pop)] transition-[border-color] duration-[160ms] ease-out',
+          danger ? 'border-danger' : 'border-[color-mix(in_srgb,var(--ab-fg)_16%,transparent)]',
         )}
       >
+        <span aria-hidden className={cn('pointer-events-none absolute inset-0 bg-danger-soft transition-opacity duration-[160ms] ease-out', danger ? 'opacity-100' : 'opacity-0')} />
         <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_5%,transparent)]" />
         {face.face === 'working' ? <motion.span aria-hidden className="absolute inset-y-0 start-0 bg-accent-soft" animate={{ width: `${share * 100}%` }} transition={{ duration: 0.2, ease: EASE_OUT }} /> : null}
         <AnimatePresence mode="popLayout" initial={false}>
@@ -48,7 +47,7 @@ export function SelectionBar({ count, face, canDownload, canDelete, move, onDown
               <output aria-live="polite" className="flex items-center gap-1 pe-2 text-ui font-[620] tabular-nums whitespace-nowrap">
                 <span className="relative inline-flex overflow-hidden">
                   <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.span key={count} initial={{ y: '100%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-100%', opacity: 0 }} transition={{ duration: 0.16, ease: EASE_OUT }}>{count}</motion.span>
+                    <motion.span key={count} initial={{ y: '60%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '-100%', opacity: 0 }} transition={{ duration: 0.16, ease: EASE_OUT }}>{count}</motion.span>
                   </AnimatePresence>
                 </span>
                 <span>{t('library.selected')}</span>

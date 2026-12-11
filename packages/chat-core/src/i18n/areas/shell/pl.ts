@@ -1296,6 +1296,7 @@ export default {
   'library.moreFor': 'Więcej dla {name}',
   'library.clear': 'Wyczyść filtry',
   'library.failed': 'Nie wczytano plików',
+  'library.tooOld': 'Zaktualizuj AppuBot na tym komputerze, aby zobaczyć jego pliki.',
   'library.retry': 'Spróbuj ponownie',
   'library.place.all': 'Wszystkie pliki',
   'library.place.recent': 'Ostatnie',

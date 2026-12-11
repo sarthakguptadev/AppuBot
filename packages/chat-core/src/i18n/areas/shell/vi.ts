@@ -1215,6 +1215,7 @@ export default {
   'library.moreFor': 'Thêm cho {name}',
   'library.clear': 'Xóa bộ lọc',
   'library.failed': 'Không tải được tệp',
+  'library.tooOld': 'Cập nhật AppuBot trên máy tính đó để xem tệp của nó.',
   'library.retry': 'Thử lại',
   'library.place.all': 'Tất cả tệp',
   'library.place.recent': 'Gần đây',

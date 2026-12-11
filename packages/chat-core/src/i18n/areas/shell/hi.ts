@@ -1242,6 +1242,7 @@ export default {
   'library.moreFor': '{name} के लिए और',
   'library.clear': 'फ़िल्टर हटाएँ',
   'library.failed': 'फ़ाइलें लोड नहीं हुईं',
+  'library.tooOld': 'उसकी फ़ाइलें देखने के लिए उस कंप्यूटर पर AppuBot अपडेट करें।',
   'library.retry': 'फिर कोशिश करें',
   'library.place.all': 'सभी फ़ाइलें',
   'library.place.recent': 'हाल की',

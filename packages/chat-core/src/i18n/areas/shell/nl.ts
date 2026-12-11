@@ -1242,6 +1242,7 @@ export default {
   'library.moreFor': 'Meer voor {name}',
   'library.clear': 'Filters wissen',
   'library.failed': 'Bestanden niet geladen',
+  'library.tooOld': 'Werk AppuBot op die computer bij om de bestanden te zien.',
   'library.retry': 'Opnieuw proberen',
   'library.place.all': 'Alle bestanden',
   'library.place.recent': 'Recent',

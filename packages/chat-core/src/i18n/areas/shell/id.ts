@@ -1215,6 +1215,7 @@ export default {
   'library.moreFor': 'Lainnya untuk {name}',
   'library.clear': 'Hapus filter',
   'library.failed': 'Berkas gagal dimuat',
+  'library.tooOld': 'Perbarui AppuBot di komputer itu untuk melihat filenya.',
   'library.retry': 'Coba lagi',
   'library.place.all': 'Semua berkas',
   'library.place.recent': 'Terbaru',

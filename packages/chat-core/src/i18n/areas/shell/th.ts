@@ -1215,6 +1215,7 @@ export default {
   'library.moreFor': 'เพิ่มเติมสำหรับ {name}',
   'library.clear': 'ล้างตัวกรอง',
   'library.failed': 'โหลดไฟล์ไม่สำเร็จ',
+  'library.tooOld': 'อัปเดต AppuBot บนคอมพิวเตอร์เครื่องนั้นเพื่อดูไฟล์',
   'library.retry': 'ลองอีกครั้ง',
   'library.place.all': 'ไฟล์ทั้งหมด',
   'library.place.recent': 'ล่าสุด',

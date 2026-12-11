@@ -10,7 +10,7 @@ import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { errorMessage, rpc } from '../../lib/gateway';
+import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
 import { useRemembered } from '../../lib/remembered';
@@ -160,7 +160,8 @@ export function LibraryView() {
     (e: unknown) => {
       if (g !== gen.current) return;
       setCursor(undefined);
-      if (!after) { setItems([]); setFailed(errorMessage(e)); return; }
+      // a computer from before the Library doesn't know it: say to update it
+      if (!after) { setItems([]); setFailed(e instanceof GatewayError && e.code === 'unknown_method' ? t('library.tooOld') : errorMessage(e)); return; }
       pushToast({ title: t('app.error.generic'), body: errorMessage(e), level: 'error' });
     },
   ).finally(() => { if (g === gen.current) setMore(false); });
@@ -229,7 +230,7 @@ export function LibraryView() {
     let done = 0;
     let failedN = 0;
     let last: string | null = null;
-    setBar({ face: 'working', label: t('library.saving', { done: 0, total: files.length }), done: 0, total: files.length });
+    setBar({ face: 'working', label: t('library.saving', { done: 1, total: files.length }), done: 0, total: files.length });
     for (const file of files) {
       try {
         last = remote ? await saveRemoteFile(file) : (await rpc('files.saveToDownloads', { id: file.id })).path;
@@ -237,7 +238,7 @@ export function LibraryView() {
         failedN++;
       }
       done++;
-      setBar({ face: 'working', label: t('library.saving', { done, total: files.length }), done, total: files.length });
+      setBar({ face: 'working', label: t('library.saving', { done: Math.min(done + 1, files.length), total: files.length }), done, total: files.length });
     }
     setBar({ face: 'normal' });
     if (last) void native().showInFolder(last);
@@ -249,14 +250,14 @@ export function LibraryView() {
     const all = picked;
     const gone = new Set<string>();
     let done = 0;
-    setBar({ face: 'working', label: t('library.deleting', { done: 0, total: all.length }), done: 0, total: all.length });
+    setBar({ face: 'working', label: t('library.deleting', { done: 1, total: all.length }), done: 0, total: all.length });
     for (const i of all) {
       try {
         const r = await rpc('files.delete', { ids: [i.file!.id] });
         if (r.deleted.length) gone.add(i.key);
       } catch { /* counted below */ }
       done++;
-      setBar({ face: 'working', label: t('library.deleting', { done, total: all.length }), done, total: all.length });
+      setBar({ face: 'working', label: t('library.deleting', { done: Math.min(done + 1, all.length), total: all.length }), done, total: all.length });
     }
     forget(gone);
     const failedN = all.length - gone.size;
@@ -284,7 +285,7 @@ export function LibraryView() {
   }, [sel.on, bar.face, busy, viewing]);
 
   const content = useRef<HTMLDivElement>(null);
-  const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length);
+  const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length && !folders.naming);
   const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : f.place.kind === 'unsorted' ? t('library.place.unsorted')
     : f.place.kind === 'folder' ? placeFolder?.name ?? '' : placeBot?.name ?? t('library.place.all');
   /** where a new folder from the header goes: in the open bot or folder (null when it can't nest there) */
@@ -346,7 +347,8 @@ export function LibraryView() {
         />
       </div>
     );
-  } else if (!items.length && tiles.length && !filtered) {
+  } else if (!items.length && tiles.length) {
+    // the folder tiles say what is here: no empty or no-match line under them
     body = null;
   } else if (!items.length) {
     body = filtered ? (
@@ -357,7 +359,7 @@ export function LibraryView() {
         action={<Button size="sm" variant="secondary" onClick={() => set({ query: '', from: 'all', when: 'all', type: 'all' })}>{t('library.clear')}</Button>}
       />
     ) : f.place.kind === 'all' ? <EmptyState icon={Library} title={t('library.empty')} className="py-28" />
-      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className={tiles.length ? 'py-16' : 'py-28'} />;
+      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
@@ -369,8 +371,8 @@ export function LibraryView() {
           title={<PlaceHeading place={f.place} name={placeName} onPlace={go} />}
           actions={sel.on ? (
             <div inert={busy} className="flex items-center gap-1">
-              <button type="button" onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
-              <button type="button" onClick={endSelect} className={cn(TEXT_BUTTON, 'text-fg')}>{t('library.done')}</button>
+              <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
+              <button type="button" disabled={busy} onClick={endSelect} className={cn(TEXT_BUTTON, 'text-fg')}>{t('library.done')}</button>
             </div>
           ) : (
             <>
@@ -437,7 +439,7 @@ export function LibraryView() {
 }
 
 /** a header button that is a word: Select, Select all, Done */
-const TEXT_BUTTON = 'no-drag h-8 rounded-[8px] px-2.5 text-ui font-medium text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+const TEXT_BUTTON = 'no-drag h-8 rounded-[8px] px-2.5 text-ui font-medium text-fg-2 outline-none disabled:pointer-events-none disabled:opacity-40 hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
 /** One file's Delete, asked first: what goes, that its chat keeps the message, and why it failed if it does. */
 function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onClose: () => void; onDeleted: (i: LibraryItem) => void }) {
@@ -506,7 +508,9 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
         return { key: el.dataset.libKey!, box: { left: t.left - r.left, top: t.top - r.top, right: t.right - r.left, bottom: t.bottom - r.top } };
       });
       setBox(b);
-      setSel({ on: true, keys: new Set([...base, ...touched(b, tiles)]), anchor: before.anchor });
+      const hit = touched(b, tiles);
+      // a box that touches nothing, from nothing picked, doesn't start select mode
+      setSel(!before.on && !base.size && !hit.length ? before : { on: true, keys: new Set([...base, ...hit]), anchor: before.anchor });
     };
     const tick = () => {
       const r = sc.getBoundingClientRect();
@@ -526,6 +530,12 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
     const stop = () => {
       cancelAnimationFrame(frame);
       setBox(null);
+      // the click that ends a box opens nothing
+      if (started) {
+        const swallow = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+        window.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+      }
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
