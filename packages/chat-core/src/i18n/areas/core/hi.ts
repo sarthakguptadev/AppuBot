@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 घंटे',
   'appearance.animatedBackground': 'एनिमेटेड पृष्ठभूमि',
   'appearance.animatedBackground.desc': 'खाली चैट के पीछे धीरे-धीरे बहती बिंदुओं की छाया। लहर के लिए खाली जगह पर क्लिक करें। गति कम करें चालू होने पर स्थिर रहता है।',
+  'appearance.interfaceSize': 'इंटरफ़ेस का आकार',
   'appearance.tooltips': 'टूलटिप',
   'appearance.tooltips.desc': 'छोटे लेबल जो पॉइंटर के किसी बटन पर रुकने पर दिखते हैं।',
   'appearance.sounds': 'आवाज़ें',

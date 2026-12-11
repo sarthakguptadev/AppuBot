@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "kirim baris baru keyboard pintasan enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "waktu format jam time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "animasi gerak titik piksel latar belakang obrolan kosong dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "zoom ukuran skala besar kecil teks antarmuka zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "tooltip petunjuk label bantuan tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "suara bunyi klik nada audio",
   "prefs.kw.shape": "tombol bentuk bulat pil lingkaran sudut membulat persegi buttons shape round pill pills circle circles squircle corners rounded square",

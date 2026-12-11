@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24-uurs',
   'appearance.animatedBackground': 'Bewegende achtergrond',
   'appearance.animatedBackground.desc': 'Gestippelde schaduwen die langzaam achter een lege chat drijven. Klik op lege ruimte voor een rimpeling. Blijft stil met Beweging verminderen aan.',
+  'appearance.interfaceSize': 'Grootte van de interface',
   'appearance.tooltips': 'Tooltips',
   'appearance.tooltips.desc': 'Kleine labels die verschijnen wanneer de aanwijzer op een knop rust.',
   'appearance.sounds': 'Geluiden',

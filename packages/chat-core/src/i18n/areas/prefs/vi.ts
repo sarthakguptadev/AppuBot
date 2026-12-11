@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "gửi dòng mới bàn phím phím tắt enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "giờ định dạng đồng hồ time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "hoạt ảnh chuyển động chấm điểm ảnh nền trò chuyện trống dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "thu phóng kích thước phóng to thu nhỏ chữ zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "chú thích gợi ý nhãn trợ giúp tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "âm thanh tiếng click sounds",
   "prefs.kw.shape": "nút hình dạng tròn viên thuốc vòng tròn góc bo tròn vuông buttons shape round pill pills circle circles squircle corners rounded square",

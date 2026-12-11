@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24-годинний',
   'appearance.animatedBackground': 'Анімоване тло',
   'appearance.animatedBackground.desc': 'Крапчасті тіні, що повільно пливуть за порожнім чатом. Клацніть порожнє місце для хвилі. Нерухомі, коли ввімкнено зменшення руху.',
+  'appearance.interfaceSize': 'Розмір інтерфейсу',
   'appearance.tooltips': 'Підказки',
   'appearance.tooltips.desc': 'Невеликі підписи, що з’являються, коли вказівник затримується на кнопці.',
   'appearance.sounds': 'Звуки',

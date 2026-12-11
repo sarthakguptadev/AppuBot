@@ -7,14 +7,15 @@
 import { APP_ICONS, type AppIcon, type Settings } from '@appubot/protocol';
 import { DEFAULT_PALETTE, PALETTES, isBuiltInPalette, paletteOf, type Palette, type PaletteScheme } from '@appubot/theme';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Button, Icon, Switch, cn } from '../../../components/ui';
+import { Button, Icon, Select, Switch, cn } from '../../../components/ui';
 import { ImageIcon, X } from '../../../components/ui/icons';
 import { GLASS_DEFAULT, GLASS_MAX, GLASS_MIN, SOLID_DEFAULT, appearance, useAppearancePrefs } from '../../../lib/appearance';
 import { IS_WEB, MAC_WINDOW, shortcut } from '../../../lib/platform';
 import { useStore } from '../../../lib/store';
 import { useIsDark } from '../../../lib/theme';
-import { machineParams, useT } from '../../../lib/i18n';
-import { animatedBackgroundTitle, appIconTitle, chatBackgroundTitle, chatShowsTitle, clockTitle, colorSchemeTitle, glassOpacityTitle, mathTitle, sendShortcutTitle, shapeTitle, soundsTitle, themeTitle, tooltipsTitle } from '../nav';
+import { machineParams, useLocale, useT } from '../../../lib/i18n';
+import { animatedBackgroundTitle, appIconTitle, chatBackgroundTitle, chatShowsTitle, clockTitle, colorSchemeTitle, glassOpacityTitle, interfaceSizeTitle, mathTitle, sendShortcutTitle, shapeTitle, soundsTitle, themeTitle, tooltipsTitle } from '../nav';
+import { INTERFACE_SIZES, useInterfaceSize } from '../interfaceSize';
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { SectionLoading, SettingRow, SettingsCard, SettingsGroup, SettingsSegmented } from './shared';
@@ -336,6 +337,7 @@ export function AppearanceSection() {
             onChange={(v) => appearance.setShape(v)}
           />
         </SettingRow>
+        {IS_WEB ? null : <InterfaceSizeRow />}
         <SettingRow title={tooltipsTitle()} description={t('appearance.tooltips.desc')}>
           <Switch label={tooltipsTitle()} checked={prefs.tooltips} onChange={(v) => appearance.setTooltips(v)} />
         </SettingRow>
@@ -371,5 +373,20 @@ export function AppearanceSection() {
         </SettingRow>
       </SettingsGroup>
     </div>
+  );
+}
+
+/** The window's zoom (the View menu's zoom too), as a size from the list. */
+function InterfaceSizeRow() {
+  useT();
+  const locale = useLocale();
+  const [size, setSize] = useInterfaceSize();
+  const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+  return (
+    <SettingRow title={interfaceSizeTitle()}>
+      <Select aria-label={interfaceSizeTitle()} fit value={size} onChange={(e) => setSize(Number(e.target.value))}>
+        {INTERFACE_SIZES.map((s) => <option key={s} value={s}>{percent.format(s / 100)}</option>)}
+      </Select>
+    </SettingRow>
   );
 }

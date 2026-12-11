@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 ชั่วโมง',
   'appearance.animatedBackground': 'พื้นหลังเคลื่อนไหว',
   'appearance.animatedBackground.desc': 'เงาแบบจุดลอยช้า ๆ หลังแชทว่าง คลิกที่ว่างเพื่อสร้างระลอก หยุดนิ่งเมื่อเปิดลดการเคลื่อนไหว',
+  'appearance.interfaceSize': 'ขนาดอินเทอร์เฟซ',
   'appearance.tooltips': 'คำแนะนำเครื่องมือ',
   'appearance.tooltips.desc': 'ป้ายเล็ก ๆ ที่ปรากฏเมื่อวางตัวชี้ค้างไว้บนปุ่ม',
   'appearance.sounds': 'เสียง',

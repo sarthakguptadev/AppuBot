@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "ส่ง ขึ้นบรรทัดใหม่ แป้นพิมพ์ ทางลัด enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "เวลา รูปแบบ นาฬิกา ชั่วโมง time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "แอนิเมชัน การเคลื่อนไหว จุด พิกเซล พื้นหลัง แชทว่าง dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "ซูม ขนาด ขยาย ย่อ ตัวอักษร zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "คำแนะนำเครื่องมือ คำใบ้ ป้ายกำกับ ความช่วยเหลือ tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "เสียง คลิก sounds",
   "prefs.kw.shape": "ปุ่ม รูปทรง กลม แคปซูล วงกลม มุม โค้งมน สี่เหลี่ยม buttons shape round pill pills circle circles squircle corners rounded square",

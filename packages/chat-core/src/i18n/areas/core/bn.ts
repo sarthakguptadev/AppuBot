@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '২৪-ঘণ্টা',
   'appearance.animatedBackground': 'অ্যানিমেটেড পটভূমি',
   'appearance.animatedBackground.desc': 'খালি চ্যাটের পেছনে ধীরে ভেসে বেড়ানো বিন্দুর ছায়া। ঢেউয়ের জন্য খালি জায়গায় ক্লিক করুন। গতি কমানো চালু থাকলে স্থির থাকে।',
+  'appearance.interfaceSize': 'ইন্টারফেসের আকার',
   'appearance.tooltips': 'টুলটিপ',
   'appearance.tooltips.desc': 'পয়েন্টার কোনো বোতামের ওপর থামলে যে ছোট লেবেলগুলো দেখা যায়।',
   'appearance.sounds': 'শব্দ',

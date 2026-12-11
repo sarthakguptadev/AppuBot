@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24-godzinny',
   'appearance.animatedBackground': 'Animowane tło',
   'appearance.animatedBackground.desc': 'Kropkowane cienie dryfujące powoli za pustym czatem. Kliknij puste miejsce, by wywołać falę. Nieruchome przy włączonym ograniczaniu ruchu.',
+  'appearance.interfaceSize': 'Rozmiar interfejsu',
   'appearance.tooltips': 'Podpowiedzi',
   'appearance.tooltips.desc': 'Małe etykiety, które pojawiają się, gdy wskaźnik zatrzyma się na przycisku.',
   'appearance.sounds': 'Dźwięki',

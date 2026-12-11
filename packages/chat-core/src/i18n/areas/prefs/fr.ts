@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "envoyer nouvelle ligne clavier raccourci enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "heure format horloge time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "animation mouvement points pixels arrière-plan discussion vide dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "zoom taille échelle plus grand plus petit texte interface zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "info-bulles aide étiquettes survol tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "sons son clic bip tonalité audio",
   "prefs.kw.shape": "boutons forme rond pilule cercle coins arrondis carré buttons shape round pill pills circle circles squircle corners rounded square",

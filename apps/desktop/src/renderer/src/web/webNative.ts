@@ -132,6 +132,8 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     },
     getNativeTheme: async () => window.matchMedia('(prefers-color-scheme: dark)').matches,
     windowControl: noop,
+    // a browser tab has its own zoom (Interface size isn't offered there)
+    zoom: { get: () => 1, set: noop },
     openTerminal: async () => undefined,
     openSystemSettings: async () => undefined,
     requestMicrophone: async () => {

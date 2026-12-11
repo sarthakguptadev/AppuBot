@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 小时制',
   'appearance.animatedBackground': '动态背景',
   'appearance.animatedBackground.desc': '点状阴影在空聊天背后缓缓漂移。点击空白处泛起涟漪。开启“减弱动态效果”时保持静止。',
+  'appearance.interfaceSize': '界面大小',
   'appearance.tooltips': '工具提示',
   'appearance.tooltips.desc': '指针停在按钮上时出现的小标签。',
   'appearance.sounds': '声音',

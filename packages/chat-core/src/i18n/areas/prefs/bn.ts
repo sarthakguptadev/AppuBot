@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "পাঠান নতুন লাইন কিবোর্ড শর্টকাট enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "সময় ফরম্যাট ঘড়ি ঘণ্টা time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "অ্যানিমেশন গতি বিন্দু পিক্সেল ব্যাকগ্রাউন্ড খালি চ্যাট dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "জুম আকার বড় ছোট লেখা zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "টুলটিপ ইঙ্গিত লেবেল সাহায্য tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "শব্দ আওয়াজ ক্লিক সুর sounds",
   "prefs.kw.shape": "বোতাম আকার গোল পিল বৃত্ত কোণ গোলাকার চৌকো buttons shape round pill pills circle circles squircle corners rounded square",

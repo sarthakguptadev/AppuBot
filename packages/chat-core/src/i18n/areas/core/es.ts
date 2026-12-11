@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 horas',
   'appearance.animatedBackground': 'Fondo animado',
   'appearance.animatedBackground.desc': 'Un sombreado de puntos que se desplaza despacio detrás de un chat vacío. Haz clic en el espacio vacío para una onda. Se queda quieto con Reducir movimiento activado.',
+  'appearance.interfaceSize': 'Tamaño de la interfaz',
   'appearance.tooltips': 'Descripciones emergentes',
   'appearance.tooltips.desc': 'Pequeñas etiquetas que aparecen al dejar el puntero sobre un botón.',
   'appearance.sounds': 'Sonidos',

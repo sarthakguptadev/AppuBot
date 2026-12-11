@@ -195,6 +195,11 @@ export function registerIpc(core: Core): void {
     else if (action === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
     else if (action === 'close') win.close();
   });
+  // Settings › Appearance › Interface size: the window's own zoom, which Chromium keeps for the next launch
+  ipcMain.on('appubot:zoom', (e, factor: unknown) => {
+    const f = Number(factor);
+    if (Number.isFinite(f)) e.sender.setZoomFactor(Math.min(2, Math.max(0.5, f)));
+  });
   ipcMain.handle('appubot:openTerminal', (_e, command: string) => openInTerminal(String(command)));
   ipcMain.handle('appubot:openSystemSettings', (_e, pane: keyof typeof SETTINGS_PANES) => {
     // macOS's privacy panes (computer use's permissions, which only macOS has)

@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24時間',
   'appearance.animatedBackground': 'アニメーション背景',
   'appearance.animatedBackground.desc': '空のチャットの背後をゆっくり漂う点描の陰影。空いた場所をクリックすると波紋が広がります。「視差効果を減らす」がオンのときは静止します。',
+  'appearance.interfaceSize': 'インターフェースのサイズ',
   'appearance.tooltips': 'ツールチップ',
   'appearance.tooltips.desc': 'ポインタをボタンの上に置くと表示される小さなラベル。',
   'appearance.sounds': 'サウンド',

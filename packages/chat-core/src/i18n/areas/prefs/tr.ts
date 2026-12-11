@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "gönder yeni satır klavye kısayol enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "saat biçim zaman time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "animasyon hareket noktalar pikseller arka plan boş sohbet dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "yakınlaştır boyut ölçek büyük küçük metin zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "ipuçları yardım etiketler tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "sesler ses tık ton audio",
   "prefs.kw.shape": "düğmeler şekil yuvarlak hap daire köşeler yuvarlatılmış kare buttons shape round pill pills circle circles squircle corners rounded square",

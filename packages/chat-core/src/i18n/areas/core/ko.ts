@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24시간',
   'appearance.animatedBackground': '움직이는 배경',
   'appearance.animatedBackground.desc': '빈 채팅 뒤로 점무늬 음영이 천천히 떠다닙니다. 빈 곳을 클릭하면 물결이 퍼집니다. 동작 줄이기가 켜져 있으면 멈춰 있습니다.',
+  'appearance.interfaceSize': '인터페이스 크기',
   'appearance.tooltips': '도구 설명',
   'appearance.tooltips.desc': '포인터를 버튼 위에 올려 두면 나타나는 작은 설명입니다.',
   'appearance.sounds': '소리',

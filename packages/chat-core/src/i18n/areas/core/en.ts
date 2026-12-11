@@ -210,6 +210,7 @@ export const en = {
   'appearance.clock.24': '24-hour',
   'appearance.animatedBackground': 'Animated background',
   'appearance.animatedBackground.desc': 'Dotted shading drifting slowly behind an empty chat. Click empty space for a ripple. Stays still with Reduce motion on.',
+  'appearance.interfaceSize': 'Interface size',
   'appearance.tooltips': 'Tooltips',
   'appearance.tooltips.desc': 'Small labels that appear when the pointer rests on a button.',
   'appearance.sounds': 'Sounds',

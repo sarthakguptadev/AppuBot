@@ -66,6 +66,7 @@ export const en = {
   'prefs.kw.sendShortcut': 'enter cmd ctrl send newline keyboard',
   'prefs.kw.clock': 'time format 12 24 hour clock am pm',
   'prefs.kw.animatedBackground': 'dither dots pixels animation motion empty chat background field',
+  'prefs.kw.interfaceSize': 'zoom scale size bigger smaller larger text interface',
   'prefs.kw.tooltips': 'tooltips tooltip hints hover labels titles help',
   'prefs.kw.sounds': 'sounds sound audio click beep tone noise chime',
   'prefs.kw.shape': 'buttons shape round pill pills circle circles squircle corners rounded square',

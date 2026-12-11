@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "发送 换行 键盘 快捷键 enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "时间 格式 时钟 小时 time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "动画 动效 圆点 像素 背景 空聊天 dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "缩放 放大 缩小 大小 字体 界面 zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "提示 帮助 标签 悬停 tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "声音 音效 点击 提示音 sounds",
   "prefs.kw.shape": "按钮 形状 圆形 胶囊 圆圈 圆角 方形 buttons shape round pill pills circle circles squircle corners rounded square",

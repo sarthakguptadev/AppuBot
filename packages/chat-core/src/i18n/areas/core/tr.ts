@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 saat',
   'appearance.animatedBackground': 'Hareketli arka plan',
   'appearance.animatedBackground.desc': 'Boş bir sohbetin arkasında yavaşça süzülen noktalı gölgeler. Dalgalanma için boş alana tıklayın. Hareketi azalt açıkken sabit kalır.',
+  'appearance.interfaceSize': 'Arayüz boyutu',
   'appearance.tooltips': 'İpuçları',
   'appearance.tooltips.desc': 'İşaretçi bir düğmenin üzerinde durduğunda beliren küçük etiketler.',
   'appearance.sounds': 'Sesler',

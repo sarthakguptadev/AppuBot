@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "إرسال سطر جديد لوحة المفاتيح اختصار enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "وقت تنسيق ساعة time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "حركة رسوم متحركة نقاط بكسلات خلفية محادثة فارغة dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "تكبير تصغير حجم مقياس نص واجهة zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "تلميحات مساعدة تسميات tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "أصوات صوت نقرة نغمة تنبيه sounds",
   "prefs.kw.shape": "أزرار شكل دائري حبة دائرة زوايا مستديرة مربع buttons shape round pill pills circle circles squircle corners rounded square",

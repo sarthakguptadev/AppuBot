@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 horas',
   'appearance.animatedBackground': 'Fundo animado',
   'appearance.animatedBackground.desc': 'Sombreado de pontos flutuando devagar atrás de uma conversa vazia. Clique no espaço vazio para uma onda. Fica parado com Reduzir movimento ligado.',
+  'appearance.interfaceSize': 'Tamanho da interface',
   'appearance.tooltips': 'Dicas de ferramenta',
   'appearance.tooltips.desc': 'Pequenas etiquetas que aparecem quando o ponteiro para sobre um botão.',
   'appearance.sounds': 'Sons',

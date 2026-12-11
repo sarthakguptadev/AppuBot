@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 ore',
   'appearance.animatedBackground': 'Sfondo animato',
   'appearance.animatedBackground.desc': 'Ombreggiature a punti che fluttuano piano dietro una chat vuota. Clicca nel vuoto per un’onda. Resta fermo con Riduci movimento attivo.',
+  'appearance.interfaceSize': 'Dimensione dell’interfaccia',
   'appearance.tooltips': 'Suggerimenti',
   'appearance.tooltips.desc': 'Piccole etichette che compaiono quando il puntatore si ferma su un pulsante.',
   'appearance.sounds': 'Suoni',

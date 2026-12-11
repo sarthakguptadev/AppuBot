@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 giờ',
   'appearance.animatedBackground': 'Nền động',
   'appearance.animatedBackground.desc': 'Bóng chấm trôi chậm phía sau cuộc trò chuyện trống. Nhấp vào khoảng trống để tạo gợn sóng. Đứng yên khi bật Giảm chuyển động.',
+  'appearance.interfaceSize': 'Kích thước giao diện',
   'appearance.tooltips': 'Chú giải công cụ',
   'appearance.tooltips.desc': 'Những nhãn nhỏ hiện ra khi con trỏ dừng trên một nút.',
   'appearance.sounds': 'Âm thanh',

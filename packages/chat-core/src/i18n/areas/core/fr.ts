@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 heures',
   'appearance.animatedBackground': 'Fond animé',
   'appearance.animatedBackground.desc': 'Un ombrage de points qui dérive lentement derrière une discussion vide. Cliquez dans le vide pour une ondulation. Reste immobile avec Réduire les animations.',
+  'appearance.interfaceSize': 'Taille de l’interface',
   'appearance.tooltips': 'Infobulles',
   'appearance.tooltips.desc': 'De petites étiquettes qui apparaissent quand le pointeur reste sur un bouton.',
   'appearance.sounds': 'Sons',

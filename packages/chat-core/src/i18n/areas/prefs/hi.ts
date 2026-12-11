@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "भेजें नई लाइन कीबोर्ड शॉर्टकट enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "समय फ़ॉर्मैट घड़ी घंटे time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "एनिमेशन गति बिंदु पिक्सेल बैकग्राउंड खाली चैट dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "ज़ूम आकार बड़ा छोटा टेक्स्ट zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "टूलटिप संकेत लेबल मदद tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "आवाज़ ध्वनि क्लिक धुन sounds",
   "prefs.kw.shape": "बटन आकार गोल पिल वृत्त कोने गोलाकार चौकोर buttons shape round pill pills circle circles squircle corners rounded square",

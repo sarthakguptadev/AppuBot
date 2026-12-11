@@ -63,6 +63,7 @@ export default {
   "prefs.kw.sendShortcut": "送信 改行 キーボード ショートカット enter cmd ctrl send newline keyboard",
   "prefs.kw.clock": "時刻 形式 時計 時間 time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "アニメーション 動き ドット ピクセル 背景 空のチャット dither dots pixels animation motion empty chat background field",
+  "prefs.kw.interfaceSize": "ズーム 拡大 縮小 サイズ 文字 大きく 小さく zoom scale size bigger smaller larger text interface",
   "prefs.kw.tooltips": "ツールチップ ヒント ラベル ヘルプ tooltips tooltip hints hover labels titles help",
   "prefs.kw.sounds": "サウンド 音 効果音 クリック sounds",
   "prefs.kw.shape": "ボタン 形 丸 ピル 円 角 角丸 四角 buttons shape round pill pills circle circles squircle corners rounded square",

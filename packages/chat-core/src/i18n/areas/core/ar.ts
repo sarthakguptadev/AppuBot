@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 ساعة',
   'appearance.animatedBackground': 'خلفية متحركة',
   'appearance.animatedBackground.desc': 'تظليل منقّط ينساب ببطء خلف محادثة فارغة. انقر على مساحة فارغة لتموّج. تبقى ساكنة مع تقليل الحركة.',
+  'appearance.interfaceSize': 'حجم الواجهة',
   'appearance.tooltips': 'تلميحات الأدوات',
   'appearance.tooltips.desc': 'تسميات صغيرة تظهر عند توقف المؤشر فوق زر.',
   'appearance.sounds': 'الأصوات',

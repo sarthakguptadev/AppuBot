@@ -28,6 +28,11 @@ const fallback: AppuBotDesktopApi = {
   },
   getNativeTheme: async () => window.matchMedia('(prefers-color-scheme: dark)').matches,
   windowControl: () => undefined,
+  // the dev preview's page: the same size steps as CSS zoom, for this visit only
+  zoom: {
+    get: () => (typeof document === 'undefined' ? 1 : Number(document.documentElement.style.zoom) || 1),
+    set: (f) => { if (typeof document !== 'undefined') document.documentElement.style.zoom = f === 1 ? '' : String(f); },
+  },
   openTerminal: async () => undefined,
   openSystemSettings: async () => undefined,
   requestMicrophone: async () => { previewMic = 'granted'; return 'granted'; },

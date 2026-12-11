@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 Stunden',
   'appearance.animatedBackground': 'Animierter Hintergrund',
   'appearance.animatedBackground.desc': 'Punktschattierungen, die langsam hinter einem leeren Chat treiben. Klick ins Leere für eine Welle. Steht still, wenn Bewegung reduzieren an ist.',
+  'appearance.interfaceSize': 'Größe der Oberfläche',
   'appearance.tooltips': 'Tooltips',
   'appearance.tooltips.desc': 'Kleine Hinweise, die erscheinen, wenn der Zeiger auf einer Schaltfläche ruht.',
   'appearance.sounds': 'Töne',

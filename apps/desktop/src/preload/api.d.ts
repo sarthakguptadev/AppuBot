@@ -65,6 +65,8 @@ export interface AppuBotDesktopApi {
   onNativeTheme(cb: (dark: boolean) => void): () => void;
   getNativeTheme(): Promise<boolean>;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+  /** the window's zoom, 1 for 100% (Settings › Appearance › Interface size; the View menu's zoom is the same one) */
+  zoom: { get(): number; set(factor: number): void };
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;

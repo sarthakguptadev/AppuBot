@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 jam',
   'appearance.animatedBackground': 'Latar belakang beranimasi',
   'appearance.animatedBackground.desc': 'Bayangan titik-titik melayang perlahan di balik obrolan kosong. Klik ruang kosong untuk riak. Tetap diam saat Kurangi gerakan aktif.',
+  'appearance.interfaceSize': 'Ukuran antarmuka',
   'appearance.tooltips': 'Tooltip',
   'appearance.tooltips.desc': 'Label kecil yang muncul saat penunjuk berhenti di atas tombol.',
   'appearance.sounds': 'Suara',

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type { AppuBotDesktopApi, GlanceShape } from './api';
 
 const api: AppuBotDesktopApi = {
@@ -36,6 +36,7 @@ const api: AppuBotDesktopApi = {
   },
   getNativeTheme: () => ipcRenderer.invoke('appubot:getNativeTheme'),
   windowControl: (a) => ipcRenderer.send('appubot:windowControl', a),
+  zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),
   openSystemSettings: (pane) => ipcRenderer.invoke('appubot:openSystemSettings', pane),
   requestMicrophone: () => ipcRenderer.invoke('appubot:requestMicrophone'),

@@ -186,6 +186,7 @@ export default {
   'appearance.clock.24': '24 часа',
   'appearance.animatedBackground': 'Анимированный фон',
   'appearance.animatedBackground.desc': 'Точечные тени медленно плывут за пустым чатом. Нажмите на пустое место — пойдёт рябь. Неподвижен при включённом уменьшении движения.',
+  'appearance.interfaceSize': 'Размер интерфейса',
   'appearance.tooltips': 'Подсказки',
   'appearance.tooltips.desc': 'Небольшие подписи, которые появляются, когда указатель задерживается на кнопке.',
   'appearance.sounds': 'Звуки',
