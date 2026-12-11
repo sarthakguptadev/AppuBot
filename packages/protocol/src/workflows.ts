@@ -142,6 +142,81 @@ export const WorkflowGroupSchema = z.object({
 });
 export type WorkflowGroup = z.infer<typeof WorkflowGroupSchema>;
 
+/**
+ * What the person puts on the board around the steps: notes, free text, shapes and ink. Saved with the workflow but
+ * kept apart from its steps, so a run never sees them.
+ */
+export const WORKFLOW_TONES = ['yellow', 'orange', 'red', 'pink', 'blue', 'teal', 'green'] as const;
+export const WorkflowToneSchema = z.enum(WORKFLOW_TONES);
+export type WorkflowTone = z.infer<typeof WorkflowToneSchema>;
+/** a tone, or `ink`: the board's own text colour */
+export const WorkflowInkSchema = z.enum(['ink', ...WORKFLOW_TONES]);
+export type WorkflowInk = z.infer<typeof WorkflowInkSchema>;
+export const WORKFLOW_ANNOTATIONS_MAX = 300;
+export const WORKFLOW_STROKES_MAX = 500;
+export const WORKFLOW_STROKE_POINTS_MAX = 2_000;
+export const WORKFLOW_NOTE_SIDE = 240;
+export const WORKFLOW_TEXT_PX = [12, 120] as const;
+export const WORKFLOW_SHAPES = ['rect', 'circle', 'diamond', 'triangle', 'triangleDown', 'oval', 'star'] as const;
+export type WorkflowShapeKind = (typeof WORKFLOW_SHAPES)[number];
+
+const MarkBase = { id: Id, x: z.number().finite(), y: z.number().finite(), locked: z.boolean().optional() };
+export const WorkflowNoteSchema = z.object({
+  ...MarkBase,
+  kind: z.literal('note'),
+  w: z.number().positive().default(WORKFLOW_NOTE_SIDE),
+  h: z.number().positive().default(WORKFLOW_NOTE_SIDE),
+  text: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+  /** the paper's colour */
+  tone: WorkflowToneSchema.default('yellow'),
+  /** the text's colour: the paper's own text colour, or a tone mixed into it */
+  ink: WorkflowInkSchema.default('ink'),
+  font: z.enum(['sans', 'mono']).default('sans'),
+  size: z.enum(['sm', 'md', 'lg', 'xl']).default('md'),
+  align: z.enum(['left', 'center', 'right', 'justify']).default('left'),
+  bold: z.boolean().optional(),
+  /** who wrote it, shown at its foot unless \`showAuthor\` is false */
+  author: z.string().max(WORKFLOW_NAME_MAX).optional(),
+  showAuthor: z.boolean().optional(),
+});
+export const WorkflowTextSchema = z.object({
+  ...MarkBase,
+  kind: z.literal('text'),
+  text: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+  font: z.enum(['sans', 'mono']).default('sans'),
+  /** in px */
+  size: z.number().int().min(WORKFLOW_TEXT_PX[0]).max(WORKFLOW_TEXT_PX[1]).default(14),
+  /** the width it wraps at, once set by dragging a side (absent: as wide as its longest line) */
+  w: z.number().positive().optional(),
+  bold: z.boolean().optional(),
+  align: z.enum(['left', 'center', 'right', 'justify']).default('left'),
+  tone: WorkflowInkSchema.default('ink'),
+});
+export const WorkflowShapeSchema = z.object({
+  ...MarkBase,
+  kind: z.literal('shape'),
+  shape: z.enum(WORKFLOW_SHAPES).default('rect'),
+  w: z.number().positive().default(208),
+  h: z.number().positive().default(128),
+  tone: WorkflowInkSchema.default('ink'),
+  /** shown in its middle */
+  text: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+});
+export const WorkflowAnnotationSchema = z.discriminatedUnion('kind', [WorkflowNoteSchema, WorkflowTextSchema, WorkflowShapeSchema]);
+export type WorkflowAnnotation = z.infer<typeof WorkflowAnnotationSchema>;
+export type WorkflowNote = z.infer<typeof WorkflowNoteSchema>;
+export type WorkflowText = z.infer<typeof WorkflowTextSchema>;
+export type WorkflowShape = z.infer<typeof WorkflowShapeSchema>;
+/** a line drawn on the board: a thin pen or a wide see-through marker, as wide as it looked when drawn; its points as x, y pairs */
+export const WorkflowStrokeSchema = z.object({
+  id: Id,
+  pen: z.enum(['pen', 'marker']),
+  tone: WorkflowInkSchema.default('ink'),
+  width: z.number().positive().max(960),
+  points: z.array(z.number().finite()).max(WORKFLOW_STROKE_POINTS_MAX * 2).refine((p) => p.length % 2 === 0),
+});
+export type WorkflowStroke = z.infer<typeof WorkflowStrokeSchema>;
+
 export const WorkflowRunStatus = z.enum(['queued', 'running', 'waiting', 'done', 'failed', 'stopped', 'declined']);
 export type WorkflowRunStatus = z.infer<typeof WorkflowRunStatus>;
 export const WorkflowStepStatus = z.enum(['pending', 'running', 'waiting', 'done', 'failed', 'skipped', 'stopped']);
@@ -182,6 +257,8 @@ export const WorkflowSchema = z.preprocess(boardOf(true), z.object({
   nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX).default([]),
   edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX).default([]),
   groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX).default([]),
+  annotations: z.array(WorkflowAnnotationSchema).max(WORKFLOW_ANNOTATIONS_MAX).default([]),
+  strokes: z.array(WorkflowStrokeSchema).max(WORKFLOW_STROKES_MAX).default([]),
   /** when a schedule trigger runs it next (on and scheduled only) */
   nextRunAt: Timestamp.optional(),
   /** the bot that made it from its chat (`agent.workflows.create`); absent when the person made it */
@@ -256,13 +333,59 @@ const WorkflowFields = z.object({
   nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX),
   edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX),
   groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX),
+  annotations: z.array(WorkflowAnnotationSchema).max(WORKFLOW_ANNOTATIONS_MAX),
+  strokes: z.array(WorkflowStrokeSchema).max(WORKFLOW_STROKES_MAX),
 });
+
+/** saved versions kept per workflow, newest first */
+export const WORKFLOW_VERSIONS_KEPT = 50;
+/** an edit saves a version when the newest is at least this old */
+export const WORKFLOW_AUTO_VERSION_MS = 5 * 60_000;
+/** why a version was saved: an edit (at most every few minutes), just before a restore, just before a run */
+export const WorkflowVersionKindSchema = z.enum(['auto', 'restore', 'run']);
+export type WorkflowVersionKind = z.infer<typeof WorkflowVersionKindSchema>;
+export const WorkflowVersionInfoSchema = z.object({ id: Id, workflowId: Id, kind: WorkflowVersionKindSchema, at: Timestamp });
+export type WorkflowVersionInfo = z.infer<typeof WorkflowVersionInfoSchema>;
+/** a version with its board as it was */
+export const WorkflowVersionSchema = WorkflowVersionInfoSchema.extend({
+  nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX),
+  edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX).default([]),
+  groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX).default([]),
+  annotations: z.array(WorkflowAnnotationSchema).max(WORKFLOW_ANNOTATIONS_MAX).default([]),
+  strokes: z.array(WorkflowStrokeSchema).max(WORKFLOW_STROKES_MAX).default([]),
+});
+export type WorkflowVersion = z.infer<typeof WorkflowVersionSchema>;
+
+/** folders the workflows are sorted into (a workflow in at most one), at most */
+export const WORKFLOW_FOLDERS_MAX = 200;
+export const WORKFLOW_FOLDER_NAME_MAX = 80;
+export const WorkflowFolderSchema = z.object({ id: Id, name: z.string().min(1).max(WORKFLOW_FOLDER_NAME_MAX) });
+export type WorkflowFolder = z.infer<typeof WorkflowFolderSchema>;
+/** the folders in order, and which folder each workflow is in (a workflow in none isn't listed) */
+export const WorkflowFoldersSchema = z.object({ folders: z.array(WorkflowFolderSchema).max(WORKFLOW_FOLDERS_MAX).default([]), placement: z.record(z.string(), Id).default({}) });
+export type WorkflowFolders = z.infer<typeof WorkflowFoldersSchema>;
+/** a change to the folders: a new one (with workflows put in it), a new name, gone (its workflows in none), workflows moved */
+export const WorkflowFolderActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('create'), id: Id, name: z.string().min(1).max(WORKFLOW_FOLDER_NAME_MAX), workflowIds: z.array(Id).max(WORKFLOWS_MAX).optional() }),
+  z.object({ type: z.literal('rename'), folderId: Id, name: z.string().min(1).max(WORKFLOW_FOLDER_NAME_MAX) }),
+  z.object({ type: z.literal('delete'), folderId: Id }),
+  z.object({ type: z.literal('place'), workflowIds: z.array(Id).min(1).max(WORKFLOWS_MAX), folderId: Id.nullable() }),
+]);
+export type WorkflowFolderAction = z.infer<typeof WorkflowFolderActionSchema>;
 
 export const WorkflowMethods = {
   'workflows.list': { params: z.object({}).default({}), result: z.array(WorkflowSchema) },
   'workflows.create': { params: WorkflowFields.partial(), result: WorkflowSchema },
   'workflows.update': { params: z.object({ id: Id, patch: WorkflowFields.partial() }), result: WorkflowSchema },
   'workflows.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  /** a workflow's saved versions, newest first (without the boards) */
+  'workflows.versions': { params: z.object({ id: Id }), result: z.array(WorkflowVersionInfoSchema) },
+  /** one version with its board, to look at */
+  'workflows.version': { params: z.object({ id: Id, versionId: Id }), result: WorkflowVersionSchema },
+  /** the board goes back to a version; the board as it was is saved as a version first */
+  'workflows.restore': { params: z.object({ id: Id, versionId: Id }), result: WorkflowSchema },
+  'workflows.folders': { params: z.object({}).default({}), result: WorkflowFoldersSchema },
+  'workflows.folder': { params: WorkflowFolderActionSchema, result: WorkflowFoldersSchema },
   /**
    * Run it now: the whole board, or from `from` (a trigger and what follows it; a step and what follows it, reusing
    * the newest results before it; with `only`, that step alone). `dryRun` walks it without asking a bot or telling anyone.
@@ -319,6 +442,10 @@ export const AgentWorkflowMethods = {
 export const WorkflowEvents = {
   'workflow.updated': WorkflowSchema,
   'workflow.deleted': z.object({ id: Id }),
+  /** the folders changed */
+  'workflow.folders': WorkflowFoldersSchema,
+  /** a workflow's versions changed (one saved, or the workflow gone) */
+  'workflow.versions': z.object({ id: Id, versions: z.array(WorkflowVersionInfoSchema) }),
   /** a run started, moved on or ended */
   'workflow.run': WorkflowRunSchema,
 } as const;

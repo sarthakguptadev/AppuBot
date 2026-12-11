@@ -5,12 +5,12 @@
 // it from the header's filter menu, and more come as the page scrolls. Select (or Mod, Shift or a drag across empty
 // space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import type { Bot, LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
-import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
+import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParams } from '@appubot/protocol';
+import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { errorMessage, rpc } from '../../lib/gateway';
+import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
 import { useRemembered } from '../../lib/remembered';
@@ -18,7 +18,7 @@ import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
-import { Grid, List, Mosaic, PickerContext, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
+import { Grid, List, Mosaic, PickerContext, WorkflowPlace, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
 import { FoldersContext, useFolders, type FolderOps } from './useFolders';
 import { FolderTiles } from './FolderTiles';
 import { canNest, pathOf, subtreeOf, tilesFor } from './folders';
@@ -32,6 +32,7 @@ import { DragContext, useDrag } from './useDrag';
 import { botOfFiles } from './drag';
 import './library.css';
 import { sideBots } from './places';
+import { botName, useBotNames } from './botNames';
 
 /** items asked for at once */
 const PAGE = 60;
@@ -72,6 +73,8 @@ function paramsOf(f: Filters): MethodParams<'files.library'> {
     ...(f.place.kind === 'bot' || f.place.kind === 'folder' ? { botId: f.place.botId } : {}),
     ...(f.place.kind === 'folder' ? { folderId: f.place.folderId } : {}),
     ...(f.place.kind === 'unsorted' ? { unsorted: true } : {}),
+    ...(f.place.kind === 'recent' ? { held: true } : {}),
+    ...(f.place.kind === 'workflow' ? { workflowId: f.place.workflowId } : {}),
     ...(f.type !== 'all' ? { types: [f.type] } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(query ? { query } : {}),
@@ -95,6 +98,7 @@ export function LibraryView() {
   /** where the files were scrolled to, for coming back from a file */
   const top = useRef(0);
   const bots = useStore((s) => s.bots);
+  const names = useBotNames();
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
   const [items, setItems] = useState<LibraryItem[] | null>(null);
@@ -145,6 +149,9 @@ export function LibraryView() {
     },
   });
   const placeFolder = f.place.kind === 'folder' ? folders.byId.get(f.place.folderId) : undefined;
+  const placeWorkflow = f.place.kind === 'workflow' ? places.data?.workflows?.find((w) => w.workflowId === (f.place as { workflowId: string }).workflowId) : undefined;
+  // a workflow with no outputs left (or a computer that lists none) has no place: back to every file
+  useEffect(() => { if (f.place.kind === 'workflow' && places.data && !placeWorkflow) go({ kind: 'all' }); }, [place, places.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const tileNaming = folders.naming?.where === 'tile' ? folders.naming.id : undefined;
   const tiles = failed === null && folders.list ? tilesFor(folders.list, f.place, query, tileNaming) : [];
 
@@ -160,7 +167,8 @@ export function LibraryView() {
     (e: unknown) => {
       if (g !== gen.current) return;
       setCursor(undefined);
-      if (!after) { setItems([]); setFailed(errorMessage(e)); return; }
+      // a computer from before the Library doesn't know it: say to update it
+      if (!after) { setItems([]); setFailed(e instanceof GatewayError && e.code === 'unknown_method' ? t('library.tooOld') : errorMessage(e)); return; }
       pushToast({ title: t('app.error.generic'), body: errorMessage(e), level: 'error' });
     },
   ).finally(() => { if (g === gen.current) setMore(false); });
@@ -209,7 +217,7 @@ export function LibraryView() {
   }), [sel, order, busy]);
   const endSelect = () => { setSel(NO_SELECTION); setBar({ face: 'normal' }); };
   /** the bar's Move: picked files go, and select mode ends */
-  const move = moves?.map((m) => ({ ...m, onSelect: () => { m.onSelect(); endSelect(); } })) ?? null;
+  const move = moves?.map((m) => ({ ...m, onSelect: () => { m.onSelect(); endSelect(); }, ...(m.items ? { items: m.items.map((x) => ({ ...x, onSelect: () => { x.onSelect(); endSelect(); } })) } : {}) })) ?? null;
 
   /** files gone from the computer: off the page and out of the type and place counts */
   const forget = (keys: Set<string>) => {
@@ -229,7 +237,7 @@ export function LibraryView() {
     let done = 0;
     let failedN = 0;
     let last: string | null = null;
-    setBar({ face: 'working', label: t('library.saving', { done: 0, total: files.length }), done: 0, total: files.length });
+    setBar({ face: 'working', label: t('library.saving', { done: 1, total: files.length }), done: 0, total: files.length });
     for (const file of files) {
       try {
         last = remote ? await saveRemoteFile(file) : (await rpc('files.saveToDownloads', { id: file.id })).path;
@@ -237,7 +245,7 @@ export function LibraryView() {
         failedN++;
       }
       done++;
-      setBar({ face: 'working', label: t('library.saving', { done, total: files.length }), done, total: files.length });
+      setBar({ face: 'working', label: t('library.saving', { done: Math.min(done + 1, files.length), total: files.length }), done, total: files.length });
     }
     setBar({ face: 'normal' });
     if (last) void native().showInFolder(last);
@@ -249,14 +257,14 @@ export function LibraryView() {
     const all = picked;
     const gone = new Set<string>();
     let done = 0;
-    setBar({ face: 'working', label: t('library.deleting', { done: 0, total: all.length }), done: 0, total: all.length });
+    setBar({ face: 'working', label: t('library.deleting', { done: 1, total: all.length }), done: 0, total: all.length });
     for (const i of all) {
       try {
         const r = await rpc('files.delete', { ids: [i.file!.id] });
         if (r.deleted.length) gone.add(i.key);
       } catch { /* counted below */ }
       done++;
-      setBar({ face: 'working', label: t('library.deleting', { done, total: all.length }), done, total: all.length });
+      setBar({ face: 'working', label: t('library.deleting', { done: Math.min(done + 1, all.length), total: all.length }), done, total: all.length });
     }
     forget(gone);
     const failedN = all.length - gone.size;
@@ -284,9 +292,9 @@ export function LibraryView() {
   }, [sel.on, bar.face, busy, viewing]);
 
   const content = useRef<HTMLDivElement>(null);
-  const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length);
+  const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length && !folders.naming);
   const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : f.place.kind === 'unsorted' ? t('library.place.unsorted')
-    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : placeBot?.name ?? t('library.place.all');
+    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : f.place.kind === 'workflow' ? placeWorkflow?.name || t('library.workflow.untitled') : (placeBot && names.get(placeBot.id)) || t('library.place.all');
   /** where a new folder from the header goes: in the open bot or folder (null when it can't nest there) */
   const newHere = f.place.kind === 'bot' ? { botId: f.place.botId, parentId: null } : f.place.kind === 'folder' ? { botId: f.place.botId, parentId: f.place.folderId } : null;
   const pickable = sideBots(bots, places.data?.bots ?? [], new Set()).ordered;
@@ -325,10 +333,10 @@ export function LibraryView() {
   });
   const dragging = drag.ops.dragging;
   const dragBot = dragging?.kind === 'files' ? botOfFiles(dragging.files) : null;
-  /** while files of one bot are dragged: the tile that makes a folder with them, where this place can hold one */
-  const ghost = dragBot && folders.list && f.place.kind !== 'recent' && f.place.kind !== 'unsorted' && (f.place.kind === 'all' || f.place.botId === dragBot)
-    ? { botId: dragBot, parentId: f.place.kind === 'folder' ? f.place.folderId : null }
-    : null;
+  /** while files of one bot (or a workflow's outputs) are dragged: the tile that makes a folder with them, where this place can hold one */
+  const ghostBot = !dragBot || f.place.kind === 'recent' || f.place.kind === 'unsorted' || f.place.kind === 'workflow' ? null
+    : f.place.kind === 'all' ? (dragBot === ANY_BOT ? null : dragBot) : dragBot === ANY_BOT || f.place.botId === dragBot ? f.place.botId : null;
+  const ghost = ghostBot && folders.list ? { botId: ghostBot, parentId: f.place.kind === 'folder' ? f.place.folderId : null } : null;
   /** the page as a place to drop on, once a drag has opened it */
   const pageDrop = sprung && dragging ? (f.place.kind === 'folder' ? { kind: 'folder', folderId: f.place.folderId } : f.place.kind === 'bot' ? { kind: 'bot', botId: f.place.botId } : null) : null;
 
@@ -346,7 +354,8 @@ export function LibraryView() {
         />
       </div>
     );
-  } else if (!items.length && tiles.length && !filtered) {
+  } else if (!items.length && tiles.length) {
+    // the folder tiles say what is here: no empty or no-match line under them
     body = null;
   } else if (!items.length) {
     body = filtered ? (
@@ -357,7 +366,7 @@ export function LibraryView() {
         action={<Button size="sm" variant="secondary" onClick={() => set({ query: '', from: 'all', when: 'all', type: 'all' })}>{t('library.clear')}</Button>}
       />
     ) : f.place.kind === 'all' ? <EmptyState icon={Library} title={t('library.empty')} className="py-28" />
-      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className={tiles.length ? 'py-16' : 'py-28'} />;
+      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
@@ -369,12 +378,12 @@ export function LibraryView() {
           title={<PlaceHeading place={f.place} name={placeName} onPlace={go} />}
           actions={sel.on ? (
             <div inert={busy} className="flex items-center gap-1">
-              <button type="button" onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
-              <button type="button" onClick={endSelect} className={cn(TEXT_BUTTON, 'text-fg')}>{t('library.done')}</button>
+              <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
+              <button type="button" disabled={busy} onClick={endSelect} className={cn(TEXT_BUTTON, 'text-fg')}>{t('library.done')}</button>
             </div>
           ) : (
             <>
-              {canAdd ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
+              {canAdd && f.place.kind !== 'workflow' ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
                 if (!newHere) go({ kind: 'bot', botId });
                 folders.create(botId, parentId, 'tile');
               }} /> : null}
@@ -392,7 +401,7 @@ export function LibraryView() {
               places={places.data}
               query={f.query}
               onQuery={(q) => set({ query: q })}
-              searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
+              searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: names.get(placeBot.id) ?? placeBot.name }) : t('library.search')}
             />
           </div>
           <div className="relative flex min-w-0 flex-1 flex-col">
@@ -407,7 +416,7 @@ export function LibraryView() {
               <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full pt-[11px]', AREA)}>
                 {(tiles.length || ghost) && items !== null ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} ghost={ghost} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
                 {counts && total > 0 && failed === null ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
-                <PickerContext.Provider value={picker}>{body}</PickerContext.Provider>
+                <PickerContext.Provider value={picker}><WorkflowPlace.Provider value={f.place.kind === 'workflow' ? f.place.workflowId : null}>{body}</WorkflowPlace.Provider></PickerContext.Provider>
                 {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
                 <div ref={end} aria-hidden className="h-px" />
                 {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
@@ -437,7 +446,7 @@ export function LibraryView() {
 }
 
 /** a header button that is a word: Select, Select all, Done */
-const TEXT_BUTTON = 'no-drag h-8 rounded-[8px] px-2.5 text-ui font-medium text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+const TEXT_BUTTON = 'no-drag h-8 rounded-[8px] px-2.5 text-ui font-medium text-fg-2 outline-none disabled:pointer-events-none disabled:opacity-40 hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
 /** One file's Delete, asked first: what goes, that its chat keeps the message, and why it failed if it does. */
 function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onClose: () => void; onDeleted: (i: LibraryItem) => void }) {
@@ -506,7 +515,9 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
         return { key: el.dataset.libKey!, box: { left: t.left - r.left, top: t.top - r.top, right: t.right - r.left, bottom: t.bottom - r.top } };
       });
       setBox(b);
-      setSel({ on: true, keys: new Set([...base, ...touched(b, tiles)]), anchor: before.anchor });
+      const hit = touched(b, tiles);
+      // a box that touches nothing, from nothing picked, doesn't start select mode
+      setSel(!before.on && !base.size && !hit.length ? before : { on: true, keys: new Set([...base, ...hit]), anchor: before.anchor });
     };
     const tick = () => {
       const r = sc.getBoundingClientRect();
@@ -526,6 +537,12 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
     const stop = () => {
       cancelAnimationFrame(frame);
       setBox(null);
+      // the click that ends a box opens nothing
+      if (started) {
+        const swallow = (ev: MouseEvent) => { ev.stopPropagation(); ev.preventDefault(); };
+        window.addEventListener('click', swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener('click', swallow, true), 0);
+      }
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
       window.removeEventListener('pointercancel', stop);
@@ -551,13 +568,14 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
  * then each folder it is in), each a step that goes there.
  */
 function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; onPlace: (p: Place) => void }) {
-  const bot = useStore((s) => (place.kind === 'bot' || place.kind === 'folder' ? s.bots.find((b) => b.id === place.botId) : undefined));
+  const bots = useStore((s) => s.bots);
+  const bot = place.kind === 'bot' || place.kind === 'folder' ? bots.find((b) => b.id === place.botId) : undefined;
   const folders = useContext(FoldersContext);
   if (place.kind === 'folder' && bot) {
     const path = pathOf(folders?.byId ?? new Map(), place.folderId);
     return (
       <nav aria-label={name} className="flex min-w-0 max-w-full items-center gap-0.5">
-        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} data-drop={JSON.stringify({ kind: 'bot', botId: bot.id })} data-drop-name={bot.name} data-spring={`bot:${bot.id}`} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{bot.name}</span></button>
+        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} data-drop={JSON.stringify({ kind: 'bot', botId: bot.id })} data-drop-name={botName(bots, bot.id)} data-spring={`bot:${bot.id}`} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{botName(bots, bot.id)}</span></button>
         {path.slice(0, -1).map((x) => (
           <span key={x.id} className="flex min-w-0 items-center gap-0.5">
             <Icon icon={ChevronRight} size={14} className="shrink-0 text-muted" />
@@ -569,6 +587,7 @@ function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; on
       </nav>
     );
   }
+  if (place.kind === 'workflow') return <span className="inline-flex max-w-full items-center gap-2 align-middle"><Icon icon={Waypoints} size={16} className="shrink-0 text-muted" /><span className="truncate">{name}</span></span>;
   if (!bot) return <>{name}</>;
   return <span className="inline-flex max-w-full items-center gap-2 align-middle"><BotAvatar bot={bot} size={18} still /><span className="truncate">{name}</span></span>;
 }

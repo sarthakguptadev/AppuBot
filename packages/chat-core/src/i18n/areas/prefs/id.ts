@@ -64,6 +64,7 @@ export default {
   "prefs.kw.clock": "waktu format jam time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "animasi gerak titik piksel latar belakang obrolan kosong dither dots pixels animation motion empty chat background field",
   "prefs.kw.tooltips": "tooltip petunjuk label bantuan tooltips tooltip hints hover labels titles help",
+  "prefs.kw.sounds": "suara bunyi klik nada audio",
   "prefs.kw.shape": "tombol bentuk bulat pil lingkaran sudut membulat persegi buttons shape round pill pills circle circles squircle corners rounded square",
   "prefs.kw.language": "bahasa terjemahan antarmuka language locale translation interface idioma langue sprache lingua",
   "prefs.kw.model": "bawaan penyedia agen model default provider agent claude codex model",

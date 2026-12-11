@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FolderChangeRefused, changeFolders, tidyFolders, type FolderBook, type FolderRules } from './libraryFolders';
+import { ANY_BOT, FolderChangeRefused, changeFolders, tidyFolders, type FolderBook, type FolderRules } from './libraryFolders';
 import type { LibraryFolder } from './library';
 
 const f = (id: string, parentId: string | null = null, botId = 'bot_a', name = id): LibraryFolder => ({ id, botId, parentId, name, createdAt: 0 });
@@ -25,6 +25,14 @@ describe('changing the Library folders', () => {
     expect(why(() => changeFolders(book, { type: 'place', keys: ['x:1'], folderId: 'r' }, rules))).toBe('file');
     expect(changeFolders(book, { type: 'place', keys: ['a:1'], folderId: 'y' }, rules)).toBe(book);
     expect(changeFolders(book, { type: 'place', keys: ['a:1'], folderId: null }, rules).placed).toEqual({});
+  });
+
+  it("puts a workflow's output in any bot's folders, and puts one back there", () => {
+    const any: FolderRules = { ...rules, botOf: (k) => (k.startsWith('w:') ? ANY_BOT : rules.botOf!(k)) };
+    expect(changeFolders(book, { type: 'place', keys: ['w:1'], folderId: 'm' }, any).placed).toEqual({ 'a:1': 'y', 'w:1': 'm' });
+    expect(changeFolders(book, { type: 'place', keys: ['w:1', 'a:2'], folderId: 'r' }, any).placed).toEqual({ 'a:1': 'y', 'w:1': 'r', 'a:2': 'r' });
+    expect(why(() => changeFolders(book, { type: 'place', keys: ['w:1', 'a:2'], folderId: 'm' }, any))).toBe('otherBot');
+    expect(changeFolders(book, { type: 'restore', folders: [{ folder: f('z', null, 'bot_b'), at: 3 }], placed: [{ key: 'w:2', folderId: 'z' }] }, any).placed).toMatchObject({ 'w:2': 'z' });
   });
 
   it('moves a folder before a sibling or last, never into itself or too deep', () => {

@@ -13,6 +13,7 @@ import { IS_MAC } from './platform';
  *  - what is behind the chat pane (features/chat/ChatBackground.tsx): nothing (the default), a wallpaper or a picture
  *    of the person's own (lib/chatPicture.ts), how much the page's colour dims it, and whether the picture is dithered
  *  - tooltips (components/ui/Tooltip.tsx): off unless turned on ('1' saved)
+ *  - interface sounds (lib/sounds.ts): off unless turned on ('1' saved)
  *  - what a chat shows of the bot's work (features/chat/WorkTrail.tsx): its replies alone, or the work trail above
  *    them too; off unless turned on ('1' saved)
  *  - the theme's colours (packages/theme `palettes.ts`): this computer's setting (`settings.palette`, lib/theme.ts), painted as a
@@ -32,6 +33,7 @@ const SEND_KEY = 'appubot:send-key';
 const CLOCK_KEY = 'appubot:clock';
 const ANIMATED_BACKGROUND_KEY = 'appubot:ascii-background';
 const TOOLTIPS_KEY = 'appubot:tooltips';
+const SOUNDS_KEY = 'appubot:sounds';
 const WORK_KEY = 'appubot:chat-work';
 const THEME_KEY = 'appubot:app-theme';
 /** the Background picker's choice from before themes: moved into `settings.palette` once (lib/theme.ts) */
@@ -82,6 +84,8 @@ export interface Appearance {
   animatedBackground: boolean;
   /** hover labels on buttons and cut-off text; off unless turned on ('1' saved) */
   tooltips: boolean;
+  /** a soft tick on a choice and a low fall on an error toast (lib/sounds.ts); off unless turned on ('1' saved) */
+  sounds: boolean;
   /**
    * Chat shows "Everything": the bot's work (calls, thoughts, narration) as a trail above its reply;
    * off ("Answers") unless turned on ('1' saved). This device's choice: `settings.chatView` stays as it is.
@@ -99,7 +103,7 @@ export interface Appearance {
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -113,6 +117,7 @@ function read(): Appearance {
     prefs.math = localStorage.getItem(MATH_KEY) !== '0';
     prefs.animatedBackground = localStorage.getItem(ANIMATED_BACKGROUND_KEY) !== '0';
     prefs.tooltips = localStorage.getItem(TOOLTIPS_KEY) === '1';
+    prefs.sounds = localStorage.getItem(SOUNDS_KEY) === '1';
     prefs.workTrail = localStorage.getItem(WORK_KEY) === '1';
     if (localStorage.getItem(SEND_KEY) === 'mod-enter') prefs.sendKey = 'mod-enter';
     const clock = localStorage.getItem(CLOCK_KEY);
@@ -211,6 +216,7 @@ function update(patch: Partial<Appearance>): void {
     keep(MATH_KEY, current.math ? null : '0');
     keep(ANIMATED_BACKGROUND_KEY, current.animatedBackground ? null : '0');
     keep(TOOLTIPS_KEY, current.tooltips ? '1' : null);
+    keep(SOUNDS_KEY, current.sounds ? '1' : null);
     keep(WORK_KEY, current.workTrail ? '1' : null);
     keep(SEND_KEY, current.sendKey === 'enter' ? null : current.sendKey);
     keep(CLOCK_KEY, current.clock === 'auto' ? null : current.clock);
@@ -233,6 +239,7 @@ export const appearance = {
   setMath(on: boolean): void { update({ math: on }); },
   setAnimatedBackground(on: boolean): void { update({ animatedBackground: on }); },
   setTooltips(on: boolean): void { update({ tooltips: on }); },
+  setSounds(on: boolean): void { update({ sounds: on }); },
   setWorkTrail(on: boolean): void { update({ workTrail: on }); },
   setSendKey(k: SendKey): void { update({ sendKey: k }); },
   setClock(c: ClockStyle): void { update({ clock: c }); },

@@ -64,6 +64,7 @@ export default {
   "prefs.kw.clock": "saat biçim zaman time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "animasyon hareket noktalar pikseller arka plan boş sohbet dither dots pixels animation motion empty chat background field",
   "prefs.kw.tooltips": "ipuçları yardım etiketler tooltips tooltip hints hover labels titles help",
+  "prefs.kw.sounds": "sesler ses tık ton audio",
   "prefs.kw.shape": "düğmeler şekil yuvarlak hap daire köşeler yuvarlatılmış kare buttons shape round pill pills circle circles squircle corners rounded square",
   "prefs.kw.language": "dil çeviri arayüz language locale translation interface idioma langue sprache lingua",
   "prefs.kw.model": "varsayılan sağlayıcı ajan model default provider agent claude codex model",

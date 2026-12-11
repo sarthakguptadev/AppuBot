@@ -212,6 +212,8 @@ export const en = {
   'appearance.animatedBackground.desc': 'Dotted shading drifting slowly behind an empty chat. Click empty space for a ripple. Stays still with Reduce motion on.',
   'appearance.tooltips': 'Tooltips',
   'appearance.tooltips.desc': 'Small labels that appear when the pointer rests on a button.',
+  'appearance.sounds': 'Sounds',
+  'appearance.sounds.desc': 'A soft click when you pick something, and a low tone for errors.',
   'appearance.chatBackground': 'Chat background',
   'appearance.chatBackground.none': 'None',
   'appearance.chatBackground.mountains': 'Mountains',

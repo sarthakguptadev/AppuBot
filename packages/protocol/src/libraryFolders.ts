@@ -9,7 +9,10 @@ import { LIBRARY_FOLDER_DEPTH, LIBRARY_FOLDER_NAME_MAX, LIBRARY_FOLDERS_MAX, LIB
 /** the folders in list order, and on the computer which folder each file is in (by item key) */
 export interface FolderBook { folders: LibraryFolder[]; placed?: Record<string, string> }
 
-/** what a change is checked against: the bots there are, and (on the computer) each file's bot */
+/** a file any bot's folders take: a workflow's output */
+export const ANY_BOT = '*';
+
+/** what a change is checked against: the bots there are, and (on the computer) each file's bot, or ANY_BOT */
 export interface FolderRules { bots: ReadonlySet<string>; botOf?: (key: string) => string | undefined }
 
 export type FolderRefusal = 'name' | 'folders' | 'files' | 'depth' | 'bot' | 'folder' | 'file' | 'otherBot' | 'taken' | 'loop';
@@ -98,7 +101,7 @@ export function changeFolders(book: FolderBook, change: LibraryFolderChange, rul
       if (rules.botOf) {
         const bot = rules.botOf(key);
         if (!bot) refuse('file');
-        if (folder && bot !== folder.botId) refuse('otherBot');
+        if (folder && bot !== ANY_BOT && bot !== folder.botId) refuse('otherBot');
       }
       if (folder) next[key] = folder.id; else delete next[key];
     }
@@ -163,7 +166,8 @@ export function changeFolders(book: FolderBook, change: LibraryFolderChange, rul
       for (const p of change.placed) {
         const f = p.folderId ? there.get(p.folderId) : undefined;
         if (!f || p.key in placed) continue;
-        if (rules.botOf && rules.botOf(p.key) !== f.botId) continue;
+        const bot = rules.botOf?.(p.key);
+        if (rules.botOf && bot !== ANY_BOT && bot !== f.botId) continue;
         placed[p.key] = f.id;
       }
       if (Object.keys(placed).length > LIBRARY_PLACED_MAX) refuse('files');

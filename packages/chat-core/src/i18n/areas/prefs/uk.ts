@@ -64,6 +64,7 @@ export default {
   "prefs.kw.clock": "час формат годинник година time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "анімація рух точки пікселі фон порожній чат dither dots pixels animation motion empty chat background field",
   "prefs.kw.tooltips": "підказки допомога мітки tooltips tooltip hints hover labels titles help",
+  "prefs.kw.sounds": "звуки звук клацання сигнал sounds",
   "prefs.kw.shape": "кнопки форма кругла пігулка коло кути заокруглені квадрат buttons shape round pill pills circle circles squircle corners rounded square",
   "prefs.kw.language": "мова переклад інтерфейс language locale translation interface idioma langue sprache lingua",
   "prefs.kw.model": "типовий постачальник агент модель default provider agent claude codex model",

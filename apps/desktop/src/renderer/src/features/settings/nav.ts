@@ -164,6 +164,7 @@ export const sendShortcutTitle = (): string => t('appearance.sendShortcut');
 export const clockTitle = (): string => t('appearance.clock');
 export const animatedBackgroundTitle = (): string => t('appearance.animatedBackground');
 export const tooltipsTitle = (): string => t('appearance.tooltips');
+export const soundsTitle = (): string => t('appearance.sounds');
 export const shapeTitle = (): string => t('appearance.shape');
 /** "Chat shows": the bot's replies alone, or its work too (Appearance › Chats; the words General's hidden row had) */
 export const chatShowsTitle = (): string => t('general.chatShows');
@@ -348,6 +349,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   entry('appearance', clockTitle, 'prefs.kw.clock'),
   entry('appearance', animatedBackgroundTitle, 'prefs.kw.animatedBackground'),
   entry('appearance', tooltipsTitle, 'prefs.kw.tooltips'),
+  entry('appearance', soundsTitle, 'prefs.kw.sounds'),
   entry('appearance', shapeTitle, 'prefs.kw.shape'),
   entry('general', key('general.language.title'), 'prefs.kw.language'),
   entry('general', keepAwakeTitle, 'prefs.kw.keepAwake'),

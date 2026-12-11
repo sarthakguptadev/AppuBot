@@ -41,7 +41,7 @@ const NO_BOTS: Bot[] = [];
 const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
-import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
+import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
 
@@ -91,11 +91,6 @@ function sendKeys(aria = false): string {
   return mod ? (PLATFORM === 'darwin' ? '⌘↵' : 'Ctrl+↵') : '↵';
 }
 
-export function withQuotes(quotes: string[], text: string): string {
-  if (!quotes.length) return text;
-  const block = quotes.map((q) => q.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')).join('\n\n');
-  return text.trim() ? `${block}\n\n${text}` : block;
-}
 
 /** what a file is called on its tile: "PDF", "DOCX" (its extension), else nothing */
 const extOf = (name: string): string => /\.([a-z0-9]{1,5})$/i.exec(name)?.[1]?.toUpperCase() ?? '';
