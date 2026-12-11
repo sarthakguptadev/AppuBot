@@ -136,6 +136,34 @@ describe('workflows', () => {
     wf.delete(a.id);
   });
 
+  it('saves versions: an edit (at most every few minutes), before a run, and before a restore, which brings a board back', async () => {
+    const wf = core.services.workflows;
+    const t0 = trigger();
+    const w = wf.create({ name: 'Versions', nodes: [t0] });
+    expect(wf.versions(w.id)).toEqual([]);
+    const p1 = prompt('first');
+    wf.update(w.id, { nodes: [t0, p1] });
+    expect(wf.versions(w.id).map((v) => v.kind)).toEqual(['auto']);
+    wf.update(w.id, { nodes: [t0, p1, prompt('second')] });
+    expect(wf.versions(w.id)).toHaveLength(1);
+    wf.update(w.id, { name: 'Renamed' });
+    expect(wf.versions(w.id)).toHaveLength(1);
+    const r = wf.run(w.id);
+    await settled(r.id);
+    expect(wf.versions(w.id).map((v) => v.kind)).toEqual(['run', 'auto']);
+    const r2 = wf.run(w.id);
+    await settled(r2.id);
+    expect(wf.versions(w.id)).toHaveLength(2);
+    const first = wf.versions(w.id)[1]!;
+    expect(wf.version(w.id, first.id).nodes.map((n) => n.id)).toEqual([t0.id, p1.id]);
+    const back = wf.restore(w.id, first.id);
+    expect(back.nodes.map((n) => n.id)).toEqual([t0.id, p1.id]);
+    expect(wf.versions(w.id)[0]!.kind).toBe('restore');
+    expect(wf.version(w.id, wf.versions(w.id)[0]!.id).nodes).toHaveLength(3);
+    expect(() => wf.restore(w.id, 'wfv_nope')).toThrow();
+    wf.delete(w.id);
+  });
+
   it('tries a failing step again on its own, then carries on', async () => {
     let n = 0;
     answer = (text) => { if (text.includes('Flaky') && n++ < 2) throw new Error('provider busy'); return 'fine'; };

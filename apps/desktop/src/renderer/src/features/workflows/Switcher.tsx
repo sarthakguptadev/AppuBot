@@ -3,13 +3,15 @@
 // then this one's actions: Rename, Move to folder, Pause or Resume, Duplicate, Dry run and Delete workflow. A rename
 // here, and naming a new folder, happen in place of the button.
 import { useEffect, useRef, useState } from 'react';
-import { newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { newId, type Workflow, type WorkflowRun, type WorkflowVersionInfo } from '@appubot/protocol';
 import { NO_FOLDERS, folderOf } from '@appubot/chat-core';
-import { Check, ChevronDown, Copy, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2 } from '../../components/ui/icons';
+import { Check, ChevronDown, Copy, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, History, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2 } from '../../components/ui/icons';
 import { Icon, Menu, type MenuItem, type MenuItems } from '../../components/ui';
 import { pushToast } from '../../lib/store';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
+import { runTime } from './Hud';
+import { VERSION_NOTE } from './Versions';
 import { FOLDERS_KEY, asFolders, changeFolders, createWorkflow, loadFolders } from './workflowsClient';
 
 /** a run's outcome as a status dot's tone */
@@ -24,9 +26,11 @@ export const isPaused = (w: Pick<Workflow, 'enabled' | 'nodes'>): boolean => !w.
 
 type Edit = { kind: 'workflow'; value: string } | { kind: 'folder'; id: string; value: string; before: string };
 
-export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly = false }: {
+export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly = false, versions = [], viewing = null, versionsDisabled = false, onVersion }: {
   workflow: Workflow; blank: boolean; onSave: (patch: { name?: string; enabled?: boolean }) => void; onDelete: () => void; list: Workflow[];
   onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean; readOnly?: boolean;
+  /** the saved versions (newest first), the one on screen (null: the live board), and opening one (null: back to live) */
+  versions?: WorkflowVersionInfo[]; viewing?: string | null; versionsDisabled?: boolean; onVersion?: (id: string | null) => void;
 }) {
   const t = useT();
   const { data } = useRemembered<unknown>(FOLDERS_KEY, loadFolders);
@@ -57,11 +61,13 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   };
 
   const current = folderOf(folders, w.id);
+  const mark = (on: boolean) => <span className="grid size-4 shrink-0 place-items-center">{on ? <Icon icon={Check} size={14} /> : null}</span>;
+  const meta = (text: string) => <span className="ms-4 shrink-0 text-note text-muted">{text}</span>;
   const inFolder = (id: string | null) => list.filter((x) => folderOf(folders, x.id) === id);
   const row = (x: Workflow): Omit<MenuItem, 'items' | 'more'> => ({
     label: x.name,
     current: x.id === w.id,
-    leading: <span className="grid size-4 shrink-0 place-items-center">{x.id === w.id ? <Icon icon={Check} size={14} /> : null}</span>,
+    leading: mark(x.id === w.id),
     hint: <span className="ms-4 shrink-0 text-note text-muted tabular-nums">{isPaused(x) ? t('workflows.paused') : tn('workflows.steps', stepCount(x))}</span>,
     onSelect: () => onPick(x.id),
   });
@@ -87,6 +93,13 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
     ...(!readOnly ? [
       { label: t('workflows.new'), icon: Plus, onSelect: onNew },
       'separator' as const,
+      ...(versions.length && onVersion ? [{
+        label: t('workflows.versions.title'), icon: History, disabled: versionsDisabled, onSelect: () => {},
+        items: [
+          { label: t('workflows.versions.current'), current: viewing === null, leading: mark(viewing === null), hint: meta(t('workflows.versions.live')), onSelect: () => onVersion(null) },
+          ...versions.map((v) => ({ label: runTime(t, v.at), current: viewing === v.id, leading: mark(viewing === v.id), hint: meta(t(VERSION_NOTE[v.kind])), onSelect: () => onVersion(v.id) })),
+        ],
+      }] : []),
       { label: t('workflows.rename'), icon: Pencil, onSelect: () => setEdit({ kind: 'workflow', value: w.name }) },
       ...(!blank ? [{
         label: t('workflows.folders.move'), icon: FolderInput, onSelect: () => {},
