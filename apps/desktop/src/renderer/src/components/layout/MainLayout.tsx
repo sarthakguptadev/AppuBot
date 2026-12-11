@@ -142,8 +142,7 @@ export function MainLayout() {
   return (
     <div className="app-shell flex h-full">
       <Rail />
-      {/* the Dashboard takes the sidebar's place too, from the rail to the window's edge */}
-      {mainPage === 'dashboard' ? null : <Sidebar />}
+      <Sidebar />
       <main className="app-main flex min-w-0 flex-1 py-[3px] pr-[3px]">
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden">
           <ReconnectBanner />
