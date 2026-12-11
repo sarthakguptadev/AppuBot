@@ -13,6 +13,7 @@ import { PageFrame } from '../../components/layout/PageHeader';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { openBot, toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
+import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
 import { useWindowEntry } from './windowEntry';
 import { drafts } from '../chat/attachments';
@@ -329,14 +330,15 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
   const asking = !!card.source && !card.source.allowed;
   const from = bot && card.request ? `${bot.name} · “${card.request}”` : bot ? bot.name : card.request ?? null;
   const options = t('dashboard.options', { title: card.title });
+  const chosen = (act: () => void) => () => { playSound('select'); act(); };
   const items: MenuItems = [
     ...DASHBOARD_PRESETS.filter((p) => sizeFits(card.kind, card.data, p.w, p.h)).map((p) => ({
-      label: t(`dashboard.size.${p.id}`), radio: true, checked: card.w === p.w && card.h === p.h, onSelect: () => onSize({ w: p.w, h: p.h }),
+      label: t(`dashboard.size.${p.id}`), radio: true, checked: card.w === p.w && card.h === p.h, onSelect: chosen(() => onSize({ w: p.w, h: p.h })),
     })),
     'separator',
-    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: () => askBot(card, t('dashboard.askDraft', { title: card.title, id: card.id })) }] : []),
-    ...(card.kind === 'app' ? [{ label: t('dashboard.reload'), icon: RotateCw, onSelect: () => reloadCard(card.id) }] : []),
-    { label: t('dashboard.remove'), icon: Trash2, onSelect: onRemove },
+    ...(bot ? [{ label: t('dashboard.askBot', { name: bot.name }), icon: RefreshCw, onSelect: chosen(() => askBot(card, t('dashboard.askDraft', { title: card.title, id: card.id }))) }] : []),
+    ...(card.kind === 'app' ? [{ label: t('dashboard.reload'), icon: RotateCw, onSelect: chosen(() => reloadCard(card.id)) }] : []),
+    { label: t('dashboard.remove'), icon: Trash2, onSelect: chosen(onRemove) },
   ];
   return (
     <div data-slot={card.id} className={cn('dash-slot', float && 'dash-slot-target')} style={{ gridColumn: `span ${size.w}`, gridRow: `span ${size.h}` }}>

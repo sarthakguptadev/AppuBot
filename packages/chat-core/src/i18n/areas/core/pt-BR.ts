@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Sombreado de pontos flutuando devagar atrás de uma conversa vazia. Clique no espaço vazio para uma onda. Fica parado com Reduzir movimento ligado.',
   'appearance.tooltips': 'Dicas de ferramenta',
   'appearance.tooltips.desc': 'Pequenas etiquetas que aparecem quando o ponteiro para sobre um botão.',
+  'appearance.sounds': 'Sons',
+  'appearance.sounds.desc': 'Um clique suave ao escolher algo e um tom grave nos erros.',
   'appearance.chatBackground': 'Fundo do chat',
   'appearance.chatBackground.none': 'Nenhum',
   'appearance.chatBackground.mountains': 'Montanhas',

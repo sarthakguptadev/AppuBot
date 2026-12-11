@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': '空のチャットの背後をゆっくり漂う点描の陰影。空いた場所をクリックすると波紋が広がります。「視差効果を減らす」がオンのときは静止します。',
   'appearance.tooltips': 'ツールチップ',
   'appearance.tooltips.desc': 'ポインタをボタンの上に置くと表示される小さなラベル。',
+  'appearance.sounds': 'サウンド',
+  'appearance.sounds.desc': '何かを選んだときに小さなクリック音、エラーには低い音が鳴ります。',
   'appearance.chatBackground': 'チャットの背景',
   'appearance.chatBackground.none': 'なし',
   'appearance.chatBackground.mountains': '山並み',

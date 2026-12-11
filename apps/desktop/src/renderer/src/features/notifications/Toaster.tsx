@@ -14,6 +14,7 @@ import { ProviderMark } from '../providers/providerLogos';
 import { dismissToast, pushToast, useStore, type Toast } from '../../lib/store';
 import { openOnComputer } from '../cloud/openOn';
 import { EASE_OUT } from '../../lib/motion';
+import { playSound } from '../../lib/sounds';
 
 const LEVEL = {
   info: { icon: Info, color: 'var(--ab-fg-2)' },
@@ -183,6 +184,14 @@ export function Toaster() {
   const onHeight = useRef((id: string, h: number) => setHeights((m) => (m[id] === h ? m : { ...m, [id]: h }))).current;
 
   useEffect(() => { if (!toasts.length) setHover(false); }, [toasts.length]);
+  const heard = useRef(new Set<string>());
+  useEffect(() => {
+    for (const t of toasts) {
+      if (heard.current.has(t.id)) continue;
+      heard.current.add(t.id);
+      if (t.level === 'error') playSound('error');
+    }
+  }, [toasts]);
   usePreview();
 
   const order = [...toasts].reverse();
