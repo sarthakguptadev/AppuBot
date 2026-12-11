@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': '联系人',
   'shared.file.file': '文件',
   'shared.conversation.today': '今天 {time}',
+  'shared.conversation.yesterday': '昨天 {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '你的{machine}',
   'shared.messageInfo.computer.from': '来自你的{machine}',
@@ -1138,4 +1139,7 @@ export default {
   'shared.workflow.conn.noInput': '此步骤不接收输入',
   'shared.workflow.conn.noOutput': '此步骤没有输出',
   'shared.workflow.conn.loop': '这会形成循环',
+  "shared.limit.windowResets": "{window}限额 · {when} 重置",
+  "shared.limit.limitResets": "限额 · {when} 重置",
+  "shared.limit.reached": "已达限额",
 } satisfies Translation<typeof en>;

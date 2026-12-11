@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': 'Danh bạ',
   'shared.file.file': 'Tệp',
   'shared.conversation.today': 'Hôm nay {time}',
+  'shared.conversation.yesterday': 'Hôm qua {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} của bạn',
   'shared.messageInfo.computer.from': 'Từ {machine} của bạn',
@@ -1138,4 +1139,7 @@ export default {
   'shared.workflow.conn.noInput': 'Bước này không nhận đầu vào',
   'shared.workflow.conn.noOutput': 'Bước này không có đầu ra',
   'shared.workflow.conn.loop': 'Như vậy sẽ tạo vòng lặp',
+  "shared.limit.windowResets": "Giới hạn {window} · đặt lại {when}",
+  "shared.limit.limitResets": "Giới hạn · đặt lại {when}",
+  "shared.limit.reached": "Đã đạt giới hạn",
 } satisfies Translation<typeof en>;

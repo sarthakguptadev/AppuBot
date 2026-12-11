@@ -438,6 +438,7 @@ export const en = {
 
   // Chat separators between sittings (conversation.ts); {date} like "Sun, Aug 16", {time} like "1:54 PM"
   'shared.conversation.today': 'Today {time}',
+  'shared.conversation.yesterday': 'Yesterday {time}',
   'shared.conversation.dateTime': '{date} {time}',
 
   // A sent message's info (messageInfo): where it came from, when, what it carried. {machine}: "Mac", "PC" or "computer"
@@ -1430,4 +1431,7 @@ export const en = {
   'shared.workflow.conn.noInput': 'This step takes no input',
   'shared.workflow.conn.noOutput': 'This step gives no output',
   'shared.workflow.conn.loop': 'That would make a loop',
+  'shared.limit.windowResets': '{window} limit · resets {when}',
+  'shared.limit.limitResets': 'Limit · resets {when}',
+  'shared.limit.reached': 'Limit reached',
 } as const;

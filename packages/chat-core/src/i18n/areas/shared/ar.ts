@@ -487,6 +487,7 @@ export default {
   'shared.file.contact': 'جهة اتصال',
   'shared.file.file': 'ملف',
   'shared.conversation.today': 'اليوم {time}',
+  'shared.conversation.yesterday': 'أمس {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} الخاص بك',
   'shared.messageInfo.computer.from': 'من {machine} الخاص بك',
@@ -1493,4 +1494,7 @@ export default {
   'shared.workflow.conn.noInput': 'هذه الخطوة لا تأخذ مدخلًا',
   'shared.workflow.conn.noOutput': 'هذه الخطوة لا تعطي مُخرجًا',
   'shared.workflow.conn.loop': 'سيُنشئ هذا حلقة',
+  "shared.limit.windowResets": "حد {window} · يُعاد ضبطه {when}",
+  "shared.limit.limitResets": "الحد · يُعاد ضبطه {when}",
+  "shared.limit.reached": "تم بلوغ الحد",
 } satisfies Translation<typeof en>;

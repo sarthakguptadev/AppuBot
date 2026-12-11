@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SettingsSchema, type Settings } from '@appubot/protocol';
+import { MACHINE_ALERTS, SettingsSchema, type Settings } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import { deepMerge, silentLogger } from '../util';
@@ -92,7 +92,7 @@ describe('StorageService', () => {
   it('cleans up at once when a setting gets shorter', async () => {
     const t = setup();
     const old = t.file('file_old', 40);
-    t.settings.update({ storage: { filesDays: 30, logsDays: 14, cloudCopyMb: 500 } });
+    t.settings.update({ storage: { filesDays: 30, logsDays: 14, cloudCopyMb: 500, alerts: MACHINE_ALERTS } });
     await t.svc.clean();
     expect(existsSync(old)).toBe(false);
   });

@@ -35,6 +35,7 @@ import type { DocumentsService } from './services/documents';
 import type { DashboardService } from './services/dashboard';
 import type { WorkflowsService } from './services/workflows';
 import type { WorkflowTools } from './services/workflowTools';
+import type { WorkflowChatService } from './services/workflowChat';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -52,6 +53,7 @@ import type { CodexCli, LiveCallService } from './services/liveCall';
 import type { Embedder } from './services/memoryEmbedder';
 import type { MemorySearchService } from './services/memorySearch';
 import type { MessageSearchService } from './services/messageSearch';
+import type { LibraryFoldersService } from './services/libraryFolders';
 import type { TodayDigestService } from './services/todayDigest';
 import type { UsageService } from './services/usage';
 import type { LimitsService } from './services/limits';
@@ -67,6 +69,7 @@ import type { MacFilesService } from './services/macFiles';
 import type { ControlBarHost, DesktopControlService } from './services/desktopControl';
 import type { StorageService } from './services/storage';
 import type { MachineLoad } from './services/machineLoad';
+import type { MachineAlertsService } from './services/machineAlerts';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BackupService } from './services/backup';
@@ -306,6 +309,8 @@ export interface CoreDeps {
    * (`local`: this one; `cloud`: the person's own cloud computer; `cloud:<team>`: a team's), switching to it first.
    */
   openChat?: (to: { computer: string; threadId?: string; groupId?: string }) => void;
+  /** a notification about a setting was clicked: the window comes forward on that Settings section */
+  openSettings?: (section: string) => void;
   /** a voice call from the menu bar is open (`electron/voiceBar.ts`): a downloaded update doesn't restart meanwhile */
   voiceCallOpen?: () => boolean;
   /** the main window is out of sight (menu bar only): the relaunch after an update stays that way */
@@ -457,6 +462,8 @@ export interface Services {
   workflows: WorkflowsService;
   /** a bot's workflow tools, with the person's Allow (`services/workflowTools.ts`) */
   workflowTools: WorkflowTools;
+  /** a workflow's chat: a bot changes the board from plain words (`services/workflowChat.ts`) */
+  workflowChat: WorkflowChatService;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;
@@ -473,6 +480,8 @@ export interface Services {
   memory: MemorySearchService;
   /** search across every chat's messages (`services/messageSearch.ts`) */
   search: MessageSearchService;
+  /** the Library's folders (`services/libraryFolders.ts`) */
+  libraryFolders: LibraryFoldersService;
   /** the morning notification of what the bots did (`services/todayDigest.ts`) */
   digest: TodayDigestService;
   usage: UsageService;
@@ -487,6 +496,7 @@ export interface Services {
   storage: StorageService;
   /** how busy this computer is (the Usage page's machine meter) */
   machineLoad: MachineLoad;
+  machineAlerts: MachineAlertsService;
   characters: CharactersService;
   /** "Download my bots" on an AppuBot Cloud computer (a zip over the channel) */
   cloudExport: CloudExportService;

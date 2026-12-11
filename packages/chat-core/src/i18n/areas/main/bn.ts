@@ -1008,6 +1008,8 @@ export default {
   'menu.openLink': 'লিঙ্ক খুলুন',
   'menu.copyLink': 'লিঙ্ক কপি করুন',
   'main.workflows.untitled': 'নতুন ওয়ার্কফ্লো',
+  'main.workflowChat.noBot': 'প্রথমে একটি বট যোগ করুন',
+  'main.workflowChat.busy': 'আগে উত্তরের জন্য অপেক্ষা করুন',
   'main.workflows.tooMany': 'সর্বোচ্চ {max}টি ওয়ার্কফ্লো রাখা যায়',
   'main.workflows.noSteps': 'আগে একটি ধাপ যোগ করুন',
   'main.workflows.queueFull': 'এই ওয়ার্কফ্লোতে ইতিমধ্যে {max}টি রান অপেক্ষায়',
@@ -1046,4 +1048,9 @@ export default {
   "main.hold.until_other": "{count}টি বট {time} পর্যন্ত অপেক্ষায়",
   "main.hold.later_one": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
   "main.hold.later_other": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
+  "main.hold.channel": "{bot} {time} পর্যন্ত ব্যবহারের সীমায় আছে। তখন আপনার বার্তা যাবে।",
+  "main.hold.channelLater": "{bot} ব্যবহারের সীমায় আছে। রিসেট হলে আপনার বার্তা যাবে।",
+  "main.machine.alert.cpu": "CPU {percent}%-এ আছে",
+  "main.machine.alert.memory": "মেমরি {percent}% পূর্ণ",
+  "main.machine.alert.disk": "ডিস্ক {percent}% পূর্ণ",
 } satisfies Translation<typeof en>;

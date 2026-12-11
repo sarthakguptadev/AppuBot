@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Contato',
   'shared.file.file': 'Arquivo',
   'shared.conversation.today': 'Hoje {time}',
+  'shared.conversation.yesterday': 'Ontem {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Seu {machine}',
   'shared.messageInfo.computer.from': 'Do seu {machine}',
@@ -1209,4 +1210,7 @@ export default {
   'shared.workflow.conn.noInput': 'Esta etapa não recebe entrada',
   'shared.workflow.conn.noOutput': 'Esta etapa não gera saída',
   'shared.workflow.conn.loop': 'Isso criaria um ciclo',
+  "shared.limit.windowResets": "Limite de {window} · renova {when}",
+  "shared.limit.limitResets": "Limite · renova {when}",
+  "shared.limit.reached": "Limite atingido",
 } satisfies Translation<typeof en>;

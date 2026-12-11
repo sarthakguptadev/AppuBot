@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': '連絡先',
   'shared.file.file': 'ファイル',
   'shared.conversation.today': '今日 {time}',
+  'shared.conversation.yesterday': '昨日 {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'あなたの{machine}',
   'shared.messageInfo.computer.from': 'あなたの{machine}から',
@@ -1138,4 +1139,7 @@ export default {
   'shared.workflow.conn.noInput': 'このステップは入力を受け取りません',
   'shared.workflow.conn.noOutput': 'このステップは出力しません',
   'shared.workflow.conn.loop': 'ループになります',
+  "shared.limit.windowResets": "{window}の上限 · {when}にリセット",
+  "shared.limit.limitResets": "上限 · {when}にリセット",
+  "shared.limit.reached": "上限に達しました",
 } satisfies Translation<typeof en>;

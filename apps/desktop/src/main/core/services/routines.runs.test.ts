@@ -61,4 +61,14 @@ describe('routine runs', () => {
     expect(core.services.routines.runs(0, before)).toEqual([]);
     core.services.routines.delete(r.id);
   });
+
+  it('marks a run started by hand, and not one at its time', async () => {
+    const r = core.services.routines.create({ botId: bot.id, name: 'Digest', prompt: 'Digest', schedule: '0 9 * * *', enabled: true, deliverTo: 'thread' });
+    const before = Date.now();
+    await core.services.routines.run(r.id);
+    await core.services.routines.run(r.id, { due: true });
+    const runs = core.services.routines.runs(before, Date.now() + 1).filter((x) => x.routineId === r.id);
+    expect(runs.map((x) => !!x.manual)).toEqual([true, false]);
+    core.services.routines.delete(r.id);
+  });
 });

@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Kişi',
   'shared.file.file': 'Dosya',
   'shared.conversation.today': 'Bugün {time}',
+  'shared.conversation.yesterday': 'Dün {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine}’iniz',
   'shared.messageInfo.computer.from': '{machine}’inizden',
@@ -1209,4 +1210,7 @@ export default {
   'shared.workflow.conn.noInput': 'Bu adım girdi almaz',
   'shared.workflow.conn.noOutput': 'Bu adım çıktı vermez',
   'shared.workflow.conn.loop': 'Bu bir döngü oluşturur',
+  "shared.limit.windowResets": "{window} sınırı · sıfırlanma {when}",
+  "shared.limit.limitResets": "Sınır · sıfırlanma {when}",
+  "shared.limit.reached": "Sınıra ulaşıldı",
 } satisfies Translation<typeof en>;

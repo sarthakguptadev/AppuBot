@@ -1,10 +1,10 @@
 // The Library's selection bar: a pill floating over the bottom of the files while any are picked. Its faces: how many
-// are picked with Download and Delete; asking whether to delete them (danger-tinted, Delete taking focus); and the
+// are picked with Download, Move (a menu of the bot's folders, opening upward) and Delete; asking whether to delete them (danger-tinted, Delete taking focus); and the
 // work going one file at a time, a fill growing across the pill. It changes size and face smoothly.
 import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Download, Trash2 } from '../../components/ui/icons';
-import { Button, cn } from '../../components/ui';
+import { Download, FolderInput, Trash2 } from '../../components/ui/icons';
+import { Button, Menu, cn, type MenuItem, type MenuItems } from '../../components/ui';
 import { EASE_OUT } from '../../lib/motion';
 import { tn, useT } from '../../lib/i18n';
 
@@ -12,8 +12,10 @@ export type BarFace = { face: 'normal' } | { face: 'confirm' } | { face: 'workin
 
 const FADE = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.14, ease: EASE_OUT } } as const;
 
-export function SelectionBar({ count, face, canDownload, canDelete, onDownload, onDelete, onCancel, onConfirm }: {
+export function SelectionBar({ count, face, canDownload, canDelete, move, onDownload, onDelete, onCancel, onConfirm }: {
   count: number; face: BarFace; canDownload: boolean; canDelete: boolean;
+  /** where the picked files can go (null: they can't move; absent: no folders on this computer) */
+  move?: MenuItem[] | null;
   onDownload: () => void; onDelete: () => void; onCancel: () => void; onConfirm: () => void;
 }) {
   const t = useT();
@@ -53,6 +55,15 @@ export function SelectionBar({ count, face, canDownload, canDelete, onDownload, 
               </output>
               <span aria-hidden className="mx-1 h-[18px] w-px bg-[color-mix(in_srgb,var(--ab-fg)_14%,transparent)]" />
               <Button size="sm" variant="ghost" icon={Download} disabled={!canDownload} onClick={onDownload}>{t('chat.media.download')}</Button>
+              {move !== undefined ? (
+                <Menu
+                  side="top"
+                  align="center"
+                  items={(move ?? []).flatMap((m): MenuItems => (m.separatorBefore ? ['separator', m] : [m]))}
+                  label={t('library.move')}
+                  trigger={(p) => <Button {...p} size="sm" variant="ghost" icon={FolderInput} disabled={!move?.length}>{t('library.move')}</Button>}
+                />
+              ) : null}
               <Button size="sm" variant="ghost" icon={Trash2} disabled={!canDelete} onClick={onDelete} className="hover:bg-danger-soft hover:text-danger">{t('common.delete')}</Button>
             </motion.div>
           ) : face.face === 'confirm' ? (

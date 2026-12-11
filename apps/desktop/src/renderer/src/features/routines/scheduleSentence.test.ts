@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE, cronOfSentence, hintOf, problemOf, scheduleFields, sentenceFrom, sentenceOf, switchKind, type Sentence } from './scheduleSentence';
+import { DEFAULT_SENTENCE, cronOfSentence, runsPerDay, hintOf, problemOf, scheduleFields, sentenceFrom, sentenceOf, switchKind, type Sentence } from './scheduleSentence';
 
 const s = (p: Partial<Sentence>): Sentence => ({ ...DEFAULT_SENTENCE, ...p });
 const round = (cron: string) => cronOfSentence(sentenceFrom(cron));
 
 describe('schedule as a sentence', () => {
   it('reads each kind back from its cron, and writes the same cron', () => {
-    expect(sentenceFrom('15 * * * *')).toMatchObject({ kind: 'hourly', minute: 15, every: 1, from: 0, to: 23, days: [1, 2, 3, 4, 5, 6, 0] });
-    expect(sentenceFrom('0 9-17/2 * * 1-5')).toMatchObject({ kind: 'hourly', every: 2, from: 9, to: 17, days: [1, 2, 3, 4, 5] });
+    expect(sentenceFrom('15 * * * *')).toMatchObject({ kind: 'hourly', minute: 15, every: 1, window: null, days: [1, 2, 3, 4, 5, 6, 0] });
+    expect(sentenceFrom('0 9-17/2 * * 1-5')).toMatchObject({ kind: 'hourly', every: 2, window: { start: '09:00', end: '17:00' }, days: [1, 2, 3, 4, 5] });
     expect(sentenceFrom('30 8 * * *')).toMatchObject({ kind: 'daily', time: '08:30', days: [1, 2, 3, 4, 5, 6, 0] });
     expect(sentenceFrom('0 9 * * 1,3,5')).toMatchObject({ kind: 'daily', days: [1, 3, 5] });
     expect(sentenceFrom('0 16 * * 6')).toMatchObject({ kind: 'weekly', time: '16:00', weekday: 6 });
@@ -60,5 +60,29 @@ describe('schedule as a sentence', () => {
     expect(scheduleFields(weekly, {}, now)).toEqual({ schedule: '0 9 * * 3' });
     expect(sentenceOf({ schedule: '30 16 9 12 *', once: at })).toMatchObject({ kind: 'once', date: '2026-12-09', time: '16:30' });
     expect(sentenceOf({ schedule: '30 16 9 12 *' })).toMatchObject({ kind: 'yearly', day: 9, month: 12 });
+  });
+});
+
+describe('hourly windows', () => {
+  const h = (p: Partial<Sentence>) => s({ kind: 'hourly', days: [0, 1, 2, 3, 4, 5, 6], ...p });
+  it('runs all day, or from its window\'s start to the last step before its end', () => {
+    expect(cronOfSentence(h({ window: null, every: 1, minute: 20 }))).toBe('20 * * * *');
+    expect(cronOfSentence(h({ window: null, every: 3, minute: 0 }))).toBe('0 */3 * * *');
+    expect(cronOfSentence(h({ window: { start: '09:00', end: '18:00' }, every: 1 }))).toBe('0 9-18 * * *');
+    expect(cronOfSentence(h({ window: { start: '09:30', end: '18:00' }, every: 2 }))).toBe('30 9-17/2 * * *');
+  });
+  it('carries a window past midnight into the next morning on the same step', () => {
+    expect(cronOfSentence(h({ window: { start: '22:00', end: '02:00' }, every: 1 }))).toBe('0 22-23,0-2 * * *');
+    expect(cronOfSentence(h({ window: { start: '21:00', end: '03:00' }, every: 3 }))).toBe('0 21-23/3,0-3/3 * * *');
+    expect(cronOfSentence(h({ window: { start: '22:00', end: '00:30' }, every: 4 }))).toBe('0 22-23/4 * * *');
+    expect(sentenceFrom('0 22-23,0-2 * * *')).toMatchObject({ kind: 'hourly', every: 1, window: { start: '22:00', end: '02:00' } });
+    expect(sentenceFrom('0 21-23/3,0-3/3 * * *')).toMatchObject({ kind: 'hourly', every: 3, window: { start: '21:00', end: '03:00' } });
+    expect(sentenceFrom('0 22-23,5-7 * * *').kind).toBe('custom');
+  });
+  it('counts the runs a day', () => {
+    expect(runsPerDay({ window: null, every: 1 })).toBe(24);
+    expect(runsPerDay({ window: null, every: 8 })).toBe(3);
+    expect(runsPerDay({ window: { start: '09:00', end: '18:00' }, every: 3 })).toBe(4);
+    expect(runsPerDay({ window: { start: '22:00', end: '02:00' }, every: 1 })).toBe(5);
   });
 });

@@ -1,11 +1,12 @@
 // The Library: every picture, clip and file shared in the chats on the computer, by you or by a bot (`files.library`),
-// newest first. A side panel (LibrarySide.tsx) holds the search and the places: every file, the recent ones and each
-// bot's. The page shows the place in three views (LibraryItems.tsx), under type chips with a count on each; who shared
-// it and when narrow it from the header's filter menu, and more come as the page scrolls. Select (or Mod, Shift or a
-// drag across empty space) picks files the computer keeps; a bar at the bottom downloads or deletes them one by one.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import type { LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
-import { AlertTriangle, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
+// newest first. A side panel (LibrarySide.tsx) holds the search and the places: every file, the recent ones, those in
+// no folder, each bot's and its folders (useFolders.ts). The page shows the place's folders as tiles (FolderTiles.tsx)
+// and its files in three views (LibraryItems.tsx), under type chips with a count on each; who shared it and when narrow
+// it from the header's filter menu, and more come as the page scrolls. Select (or Mod, Shift or a drag across empty
+// space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import type { Bot, LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
+import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
@@ -17,13 +18,17 @@ import { tn, useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
-import { Grid, List, Mosaic, PickerContext, canAct, itemName, itemType, type LibraryView as View, type Picker } from './LibraryItems';
+import { Grid, List, Mosaic, PickerContext, canAct, itemName, itemType, useMoveItems, type LibraryView as View, type Picker } from './LibraryItems';
+import { FoldersContext, useFolders, type FolderOps } from './useFolders';
+import { FolderTiles } from './FolderTiles';
+import { canNest, pathOf, subtreeOf, tilesFor } from './folders';
 import { SelectionBar, type BarFace } from './SelectionBar';
 import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggleAll, touched, type Box, type Selection } from './selection';
 import { HEADER_BUTTON, HEADER_ON } from './headerButton';
 import { FilePage } from './FilePage';
 import { closeFileViewer, useFileViewer } from '../files/FileViewer';
-import { LibrarySide, placeKey, type Place, type Places } from './LibrarySide';
+import { BotPicker, LibrarySide, placeKey, type Place, type Places } from './LibrarySide';
+import { sideBots } from './places';
 
 /** items asked for at once */
 const PAGE = 60;
@@ -61,7 +66,9 @@ function paramsOf(f: Filters): MethodParams<'files.library'> {
   return {
     limit: PAGE,
     ...(f.from !== 'all' ? { from: f.from } : {}),
-    ...(f.place.kind === 'bot' ? { botId: f.place.botId } : {}),
+    ...(f.place.kind === 'bot' || f.place.kind === 'folder' ? { botId: f.place.botId } : {}),
+    ...(f.place.kind === 'folder' ? { folderId: f.place.folderId } : {}),
+    ...(f.place.kind === 'unsorted' ? { unsorted: true } : {}),
     ...(f.type !== 'all' ? { types: [f.type] } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(query ? { query } : {}),
@@ -78,7 +85,7 @@ export function LibraryView() {
   const [one, setOne] = useState<LibraryItem | null>(null);
   const busy = bar.face === 'working';
   /** another place starts afresh: no search, every type, nothing picked */
-  const go = (place: Place) => { setSel(NO_SELECTION); setBar({ face: 'normal' }); set({ place, query: '', type: 'all' }); };
+  const go = (place: Place) => { folders.settle(); setSel(NO_SELECTION); setBar({ face: 'normal' }); set({ place, query: '', type: 'all' }); };
   const [view, setView] = useState<View>('mosaic');
   const viewing = useFileViewer((s) => !!s.file && !!s.page);
   useEffect(() => () => { if (useFileViewer.getState().page) closeFileViewer(); }, []);
@@ -102,9 +109,41 @@ export function LibraryView() {
   const end = useRef<HTMLDivElement>(null);
   const query = f.query.trim();
   const place = placeKey(f.place);
-  const placeBot = f.place.kind === 'bot' ? bots.find((b) => b.id === (f.place as { botId: string }).botId) : undefined;
+  const placeBot = f.place.kind === 'bot' || f.place.kind === 'folder' ? bots.find((b) => b.id === (f.place as { botId: string }).botId) : undefined;
   // the places' counts, kept per computer so the side panel shows at once (asked again as the page opens)
   const places = useRemembered<Places>('library:places', () => rpc('files.libraryPlaces', { recentSince: sinceOf('week') ?? 0 }).catch(() => undefined));
+  /** folders tiles show for: no filter but the search */
+  const fRef = useRef(f);
+  fRef.current = f;
+  const folders: FolderOps = useFolders({
+    connected,
+    onMoved: (to) => {
+      const p = fRef.current.place;
+      const inside = p.kind === 'folder' ? subtreeOf(folders.list ?? [], p.folderId) : null;
+      setItems((prev) => prev?.flatMap((i) => {
+        if (!to.has(i.key)) return [i];
+        const folderId = to.get(i.key) ?? undefined;
+        const next = { ...i, folderId };
+        if (!folderId) delete next.folderId;
+        if (inside && !(folderId && inside.has(folderId))) return [];
+        if (p.kind === 'unsorted' && folderId) return [];
+        return [next];
+      }) ?? prev);
+    },
+    onGone: (ids, botId) => {
+      const p = fRef.current.place;
+      if (p.kind === 'folder' && ids.has(p.folderId)) go({ kind: 'bot', botId });
+      setItems((prev) => prev?.map((i) => (i.folderId && ids.has(i.folderId) ? { ...i, folderId: undefined } : i)) ?? prev);
+    },
+    onChanged: () => {
+      void places.reload();
+      const p = fRef.current.place;
+      if (p.kind === 'folder' || p.kind === 'unsorted') void ask(gen.current, fRef.current);
+    },
+  });
+  const placeFolder = f.place.kind === 'folder' ? folders.byId.get(f.place.folderId) : undefined;
+  const tileNaming = folders.naming?.where === 'tile' ? folders.naming.id : undefined;
+  const tiles = failed === null && folders.list ? tilesFor(folders.list, f.place, query, tileNaming) : [];
 
   const ask = (g: number, filters: Filters, after?: string) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
     (r) => {
@@ -158,6 +197,7 @@ export function LibraryView() {
   const order = useMemo(() => (items ?? []).filter(canAct).map((i) => i.key), [items]);
   useEffect(() => { setSel((s) => keepShown(s, order)); }, [order]);
   const picked = (items ?? []).filter((i) => sel.keys.has(i.key) && i.file);
+  const moves = useMoveItems(picked, folders);
   const picker = useMemo<Picker>(() => ({
     on: sel.on,
     has: (k) => sel.keys.has(k),
@@ -165,6 +205,8 @@ export function LibraryView() {
     remove: (i) => setOne(i),
   }), [sel, order, busy]);
   const endSelect = () => { setSel(NO_SELECTION); setBar({ face: 'normal' }); };
+  /** the bar's Move: picked files go, and select mode ends */
+  const move = moves?.map((m) => ({ ...m, onSelect: () => { m.onSelect(); endSelect(); } })) ?? null;
 
   /** files gone from the computer: off the page and out of the type and place counts */
   const forget = (keys: Set<string>) => {
@@ -240,7 +282,12 @@ export function LibraryView() {
 
   const content = useRef<HTMLDivElement>(null);
   const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length);
-  const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : placeBot?.name ?? t('library.place.all');
+  const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : f.place.kind === 'unsorted' ? t('library.place.unsorted')
+    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : placeBot?.name ?? t('library.place.all');
+  /** where a new folder from the header goes: in the open bot or folder (null when it can't nest there) */
+  const newHere = f.place.kind === 'bot' ? { botId: f.place.botId, parentId: null } : f.place.kind === 'folder' ? { botId: f.place.botId, parentId: f.place.folderId } : null;
+  const pickable = sideBots(bots, places.data?.bots ?? [], new Set()).ordered;
+  const canAdd = !!folders.list && canNest(folders.list, folders.byId, newHere?.parentId ?? null);
 
   let body: ReactNode;
   if (items === null) body = <Loading view={view} />;
@@ -256,6 +303,8 @@ export function LibraryView() {
         />
       </div>
     );
+  } else if (!items.length && tiles.length && !filtered) {
+    body = null;
   } else if (!items.length) {
     body = filtered ? (
       <EmptyState
@@ -265,15 +314,15 @@ export function LibraryView() {
         action={<Button size="sm" variant="secondary" onClick={() => set({ query: '', from: 'all', when: 'all', type: 'all' })}>{t('library.clear')}</Button>}
       />
     ) : f.place.kind === 'all' ? <EmptyState icon={Library} title={t('library.empty')} className="py-28" />
-      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
+      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className={tiles.length ? 'py-16' : 'py-28'} />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
-    <>
+    <FoldersContext.Provider value={folders}>
       {viewing ? <FilePage /> : null}
       <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
         <PageFrame
-          title={<PlaceHeading place={f.place} name={placeName} />}
+          title={<PlaceHeading place={f.place} name={placeName} onPlace={go} />}
           actions={sel.on ? (
             <div inert={busy} className="flex items-center gap-1">
               <button type="button" onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
@@ -281,6 +330,10 @@ export function LibraryView() {
             </div>
           ) : (
             <>
+              {canAdd ? <NewFolder here={newHere} bots={pickable} onCreate={(botId, parentId) => {
+                if (!newHere) go({ kind: 'bot', botId });
+                folders.create(botId, parentId, 'tile');
+              }} /> : null}
               <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
               <ViewSwitch view={view} onChange={setView} />
               {order.length ? <button type="button" onClick={() => setSel({ ...NO_SELECTION, on: true })} className={TEXT_BUTTON}>{t('library.select')}</button> : null}
@@ -295,11 +348,10 @@ export function LibraryView() {
               places={places.data}
               query={f.query}
               onQuery={(q) => set({ query: q })}
-              searchLabel={f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
+              searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
             />
           </div>
           <div className="relative flex min-w-0 flex-1 flex-col">
-            {counts && total > 0 && failed === null ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
             <div
               ref={scroller}
               onScroll={(e) => { if (!viewing) top.current = e.currentTarget.scrollTop; }}
@@ -307,7 +359,9 @@ export function LibraryView() {
               className={cn('min-h-0 flex-1 overflow-y-auto', sel.keys.size || busy ? 'pb-24' : 'pb-6', marquee.box && 'select-none')}
               aria-busy={items === null || more || undefined}
             >
-              <div ref={content} data-image-gallery className={cn('relative', AREA, counts && total > 0 ? 'pt-1' : 'pt-[11px]')}>
+              <div ref={content} data-image-gallery className={cn('relative pt-[11px]', AREA)}>
+                {tiles.length && items !== null ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
+                {counts && total > 0 && failed === null ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
                 <PickerContext.Provider value={picker}>{body}</PickerContext.Provider>
                 {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
                 <div ref={end} aria-hidden className="h-px" />
@@ -320,6 +374,7 @@ export function LibraryView() {
                 face={bar}
                 canDownload={picked.length > 0}
                 canDelete={picked.length > 0}
+                move={move}
                 onDownload={() => void download()}
                 onDelete={() => setBar({ face: 'confirm' })}
                 onCancel={() => setBar({ face: 'normal' })}
@@ -330,7 +385,7 @@ export function LibraryView() {
         </PageFrame>
       </div>
       <DeleteOne item={one} onClose={() => setOne(null)} onDeleted={(i) => { forget(new Set([i.key])); setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => k !== i.key)) })); }} />
-    </>
+    </FoldersContext.Provider>
   );
 }
 
@@ -444,11 +499,60 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
   return { box, onPointerDown };
 }
 
-/** the page's name in the header, after the bot's avatar on a bot's place */
-function PlaceHeading({ place, name }: { place: Place; name: string }) {
-  const bot = useStore((s) => (place.kind === 'bot' ? s.bots.find((b) => b.id === place.botId) : undefined));
+/**
+ * The page's name in the header, after the bot's avatar on a bot's place; in a folder, the path to it first (its bot,
+ * then each folder it is in), each a step that goes there.
+ */
+function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; onPlace: (p: Place) => void }) {
+  const bot = useStore((s) => (place.kind === 'bot' || place.kind === 'folder' ? s.bots.find((b) => b.id === place.botId) : undefined));
+  const folders = useContext(FoldersContext);
+  if (place.kind === 'folder' && bot) {
+    const path = pathOf(folders?.byId ?? new Map(), place.folderId);
+    return (
+      <nav aria-label={name} className="flex min-w-0 max-w-full items-center gap-0.5">
+        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{bot.name}</span></button>
+        {path.slice(0, -1).map((x) => (
+          <span key={x.id} className="flex min-w-0 items-center gap-0.5">
+            <Icon icon={ChevronRight} size={14} className="shrink-0 text-muted" />
+            <button type="button" onClick={() => onPlace({ kind: 'folder', botId: x.botId, folderId: x.id })} className={CRUMB}><span className="truncate">{x.name}</span></button>
+          </span>
+        ))}
+        <Icon icon={ChevronRight} size={14} className="shrink-0 text-muted" />
+        <span aria-current="page" className="flex min-w-0 items-center gap-2 ps-1"><Icon icon={Folder} size={16} className="shrink-0 text-muted" /><span className="truncate">{name}</span></span>
+      </nav>
+    );
+  }
   if (!bot) return <>{name}</>;
   return <span className="inline-flex max-w-full items-center gap-2 align-middle"><BotAvatar bot={bot} size={18} still /><span className="truncate">{name}</span></span>;
+}
+
+/** a step of the path in the header: a small text button */
+const CRUMB = 'no-drag flex h-7 min-w-0 items-center gap-1.5 rounded-[8px] px-1.5 text-copy font-normal text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]';
+
+/** New folder in the header: in the open bot or folder, else for a bot picked from a menu */
+function NewFolder({ here, bots, onCreate }: { here: { botId: string; parentId: string | null } | null; bots: Bot[]; onCreate: (botId: string, parentId: string | null) => void }) {
+  const t = useT();
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  if (!here && !bots.length) return null;
+  return (
+    <>
+      <Tooltip label={t('library.folder.new')}>
+        <button
+          ref={anchor}
+          type="button"
+          aria-label={t('library.folder.new')}
+          aria-expanded={here ? undefined : open}
+          aria-haspopup={here ? undefined : 'dialog'}
+          onClick={() => (here ? onCreate(here.botId, here.parentId) : setOpen((o) => !o))}
+          className={HEADER_BUTTON}
+        >
+          <Icon icon={FolderPlus} size={16} />
+        </button>
+      </Tooltip>
+      {here ? null : <BotPicker open={open} onClose={() => setOpen(false)} anchor={anchor} align="end" label={t('library.folder.new')} bots={bots} onPick={(id) => onCreate(id, null)} />}
+    </>
+  );
 }
 
 /** Who shared it and when, behind one button in the header (filled once either narrows the page). */
@@ -518,7 +622,7 @@ function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: num
     );
   };
   return (
-    <div role="tablist" aria-label={t('library.types')} className={cn(AREA, 'flex min-h-8 shrink-0 flex-wrap items-center gap-1 pt-[11px] pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto')}>
+    <div role="tablist" aria-label={t('library.types')} className="flex min-h-8 shrink-0 flex-wrap items-center gap-1 pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto max-[720px]:[scrollbar-width:none]">
       {chip('all', total)}
       {shown.map((k) => chip(k, counts[k] ?? 0))}
     </div>

@@ -20,6 +20,7 @@ import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
+import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema, ControlLevel, DesktopControlParamsSchema, DesktopControlResultSchema, MacControlStatusSchema,
@@ -562,7 +563,7 @@ export const Methods = {
    * `signIn`: an agent with no login check of its own (the ACP registry's) is started once to see whether its login works.
    */
   'providers.refresh': { params: z.object({ ids: z.array(Id).optional(), signIn: z.boolean().optional() }).default({}), result: z.array(ProviderSchema) },
-  'providers.upsert': { params: ProviderSchema.pick({ id: true, name: true, description: true, command: true, args: true, env: true, icon: true, enabled: true, installHint: true }).partial({ description: true, args: true, env: true, icon: true, enabled: true, installHint: true }), result: ProviderSchema },
+  'providers.upsert': { params: ProviderSchema.pick({ id: true, name: true, description: true, command: true, args: true, env: true, icon: true, enabled: true, installHint: true, usageCommand: true }).partial({ description: true, args: true, env: true, icon: true, enabled: true, installHint: true, usageCommand: true }), result: ProviderSchema },
   'providers.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** `terminal`: the install line was opened in a terminal window, to finish there; else the install ran here and is over */
   'providers.install': { params: z.object({ id: Id }), result: z.object({ ok: z.boolean(), output: z.string(), terminal: z.boolean().optional() }) },
@@ -1373,6 +1374,7 @@ export const Methods = {
   /* Workflows: steps that run on their own (workflows.ts) */
   ...WorkflowMethods,
   ...AgentWorkflowMethods,
+  ...WorkflowChatMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1455,6 +1457,8 @@ export const Events = {
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
   'file.created': FileAttachmentSchema,
+  /** the Library's folders or which file is in which changed (read `files.folders` again) */
+  'library.folders': z.object({}),
   'settings.updated': SettingsSchema,
   'system.updated': SystemInfoSchema,
   /** a speech model's download moved, finished or failed; a transcription or reading started or ended */
@@ -1472,6 +1476,7 @@ export const Events = {
   ...DashboardEvents,
   /* Workflows (workflows.ts) */
   ...WorkflowEvents,
+  ...WorkflowChatEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

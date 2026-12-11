@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UsageSummary } from '@appubot/protocol';
-import { agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, modelAgent, niceTicks, percent1, seriesColors, shownTokens, tooOld } from './usageView';
+import { agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, modelAgent, niceTicks, nothingPriced, percent1, seriesColors, shownTokens, tooOld } from './usageView';
 
 const totals = (o: Partial<UsageSummary['totals']> = {}) => ({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, tokens: 0, costUsd: 0, cacheSavingsUsd: 0, unpricedTokens: 0, requests: 0, ...o });
 
@@ -102,5 +102,14 @@ describe('the answer', () => {
     expect(folderName('/Users/me/AppuBot/bots/rivet/')).toBe('rivet');
     expect(folderName('C:\\Users\\me\\bots\\pixel')).toBe('pixel');
     expect(folderName(undefined)).toBe('');
+  });
+});
+
+describe('nothingPriced', () => {
+  it('is true only when every model used has no price', () => {
+    const m = (priced: boolean) => ({ priced }) as UsageSummary['models'][number];
+    expect(nothingPriced({ models: [m(false)] })).toBe(true);
+    expect(nothingPriced({ models: [m(false), m(true)] })).toBe(false);
+    expect(nothingPriced({ models: [] })).toBe(false);
   });
 });

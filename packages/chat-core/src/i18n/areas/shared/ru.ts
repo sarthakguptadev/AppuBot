@@ -437,6 +437,7 @@ export default {
   'shared.file.contact': 'Контакт',
   'shared.file.file': 'Файл',
   'shared.conversation.today': 'Сегодня {time}',
+  'shared.conversation.yesterday': 'Вчера {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Ваш {machine}',
   'shared.messageInfo.computer.from': 'С вашего устройства ({machine})',
@@ -1351,4 +1352,7 @@ export default {
   'shared.workflow.conn.noInput': 'Этот шаг не принимает вход',
   'shared.workflow.conn.noOutput': 'Этот шаг ничего не выдаёт',
   'shared.workflow.conn.loop': 'Получится цикл',
+  "shared.limit.windowResets": "Лимит ({window}) · сброс {when}",
+  "shared.limit.limitResets": "Лимит · сброс {when}",
+  "shared.limit.reached": "Лимит исчерпан",
 } satisfies Translation<typeof en>;

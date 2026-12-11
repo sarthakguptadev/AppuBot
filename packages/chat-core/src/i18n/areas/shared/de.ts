@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Kontakt',
   'shared.file.file': 'Datei',
   'shared.conversation.today': 'Heute {time}',
+  'shared.conversation.yesterday': 'Gestern {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Dein {machine}',
   'shared.messageInfo.computer.from': 'Von deinem {machine}',
@@ -1209,4 +1210,7 @@ export default {
   'shared.workflow.conn.noInput': 'Dieser Schritt nimmt keine Eingabe',
   'shared.workflow.conn.noOutput': 'Dieser Schritt gibt keine Ausgabe',
   'shared.workflow.conn.loop': 'Das ergäbe eine Schleife',
+  "shared.limit.windowResets": "{window}-Limit · zurückgesetzt {when}",
+  "shared.limit.limitResets": "Limit · zurückgesetzt {when}",
+  "shared.limit.reached": "Limit erreicht",
 } satisfies Translation<typeof en>;

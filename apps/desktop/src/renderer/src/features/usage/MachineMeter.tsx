@@ -88,8 +88,9 @@ export function MachineMeter() {
   const computer = useThisComputer();
   const anchor = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
+  const levels = useStore((s) => s.settings?.storage.alerts);
   if (!load) return null;
-  const r = readings(load);
+  const r = readings(load, levels);
   const used = (x: { used: number; total: number }) => t('prefs.usage.machine.usedOf', { used: bytes(x.used), total: bytes(x.total) });
   return (
     <span ref={anchor} className="inline-flex">

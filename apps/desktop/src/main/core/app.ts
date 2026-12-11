@@ -49,11 +49,13 @@ import { DocumentsService } from './services/documents';
 import { DashboardService } from './services/dashboard';
 import { WorkflowsService } from './services/workflows';
 import { WorkflowTools } from './services/workflowTools';
+import { WorkflowChatService } from './services/workflowChat';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
 import { MemorySearchService } from './services/memorySearch';
 import { MessageSearchService } from './services/messageSearch';
+import { LibraryFoldersService } from './services/libraryFolders';
 import { TodayDigestService } from './services/todayDigest';
 import { UsageService } from './services/usage';
 import { LimitsService } from './services/limits';
@@ -63,6 +65,7 @@ import { PasswordManagersService } from './services/passwordManagers';
 import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
 import { MachineLoad } from './services/machineLoad';
+import { MachineAlertsService } from './services/machineAlerts';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BackupService, applyPendingRestore } from './services/backup';
@@ -122,10 +125,12 @@ export function createCore(deps: CoreDeps): Core {
   s.liveCall = new LiveCallService(ctx);
   s.memory = new MemorySearchService(ctx);
   s.search = new MessageSearchService(ctx);
+  s.libraryFolders = new LibraryFoldersService(ctx);
   s.usage = new UsageService(ctx);
   s.limits = new LimitsService(ctx);
   s.storage = new StorageService(ctx);
   s.machineLoad = new MachineLoad(ctx.paths.dataDir);
+  s.machineAlerts = new MachineAlertsService(ctx);
   s.characters = new CharactersService(ctx);
   s.skills = new SkillsService(ctx);
   s.providers = new ProvidersService(ctx);
@@ -166,6 +171,7 @@ export function createCore(deps: CoreDeps): Core {
   s.dashboard = new DashboardService(ctx);
   s.workflows = new WorkflowsService(ctx);
   s.workflowTools = new WorkflowTools(ctx);
+  s.workflowChat = new WorkflowChatService(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);
@@ -232,6 +238,7 @@ export function createCore(deps: CoreDeps): Core {
       s.dashboard.start();
       s.workflows.start();
       s.chat.restoreHolds();
+      s.workflowChat.start();
       traceMark('core:voice-routines');
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');
@@ -251,6 +258,7 @@ export function createCore(deps: CoreDeps): Core {
         s.appUpdate.start();
         s.analytics.start();
         s.storage.start();
+        s.machineAlerts.start();
         s.backup.start();
         s.limits.start();
         // the plan limits of the agents signed in, once their sign-ins are known (the rail's rings show at launch)
@@ -288,6 +296,7 @@ export function createCore(deps: CoreDeps): Core {
       s.freeAgent.stop();
       s.appUpdate.stop();
       s.storage.stop();
+      s.machineAlerts.stop();
       s.backup.stop();
       s.characters.shutdown();
       await step('analytics', () => s.analytics.stop());
@@ -297,6 +306,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('routines', () => s.routines.stop());
       await step('dashboard', () => s.dashboard.stop());
       await step('workflows', () => s.workflows.stop());
+      s.workflowChat.stop();
       s.groups.shutdown();
       s.desktopControl.shutdown();
       s.handoffs.shutdown();

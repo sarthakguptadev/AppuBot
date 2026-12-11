@@ -124,6 +124,24 @@ describe('backup models', () => {
     expect(now.fallback).toBeUndefined();
   });
 
+  it('shows a model out on a limit its meters don’t know as used up until the reset it names, until it answers', async () => {
+    let limited = true;
+    const { c, send } = await setUp((provider) => {
+      if (provider === 'claude-code' && limited) throw new Error(LIMIT);
+      return `Answered on ${provider}.`;
+    });
+    await send('one');
+    const held = c.services.limits.list().find((l) => l.providerId === 'claude-code');
+    expect(held?.windows).toEqual([expect.objectContaining({ id: 'held:m1', label: 'Limit · Model 1', usedPercent: 100, resetsAt: expect.any(Number) })]);
+    const resetsAt = new Date(held!.windows[0]!.resetsAt!);
+    expect([resetsAt.getHours(), resetsAt.getMinutes()]).toEqual([15, 0]);
+    expect(c.services.limits.list('', false).find((l) => l.providerId === 'claude-code')).toBeUndefined();
+    limited = false;
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 16 * 60_000 });
+    await send('two');
+    expect(c.services.limits.list().find((l) => l.providerId === 'claude-code')).toBeUndefined();
+  });
+
   it('uses the default backups in Settings for a bot without its own', async () => {
     const { c, bot, asked, send } = await setUp((provider) => {
       if (provider === 'claude-code') throw new Error(LIMIT);

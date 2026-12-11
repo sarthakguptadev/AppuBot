@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Contact',
   'shared.file.file': 'Bestand',
   'shared.conversation.today': 'Vandaag {time}',
+  'shared.conversation.yesterday': 'Gisteren {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Je {machine}',
   'shared.messageInfo.computer.from': 'Vanaf je {machine}',
@@ -1209,4 +1210,7 @@ export default {
   'shared.workflow.conn.noInput': 'Deze stap neemt geen invoer',
   'shared.workflow.conn.noOutput': 'Deze stap geeft geen uitvoer',
   'shared.workflow.conn.loop': 'Dat zou een lus maken',
+  "shared.limit.windowResets": "{window}-limiet · reset {when}",
+  "shared.limit.limitResets": "Limiet · reset {when}",
+  "shared.limit.reached": "Limiet bereikt",
 } satisfies Translation<typeof en>;

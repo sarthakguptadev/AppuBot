@@ -1,7 +1,7 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
@@ -188,7 +188,7 @@ export function PlanningView() {
     ? new Date(anchor).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })
     : view === 'week'
       ? new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).formatRange(new Date(days[0]!), new Date(days[6]!))
-      : new Date(anchor).toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      : longDay(anchor);
   const unit = t(view === 'day' ? 'planning.day' : view === 'week' ? 'planning.week' : 'planning.month');
 
   return (
@@ -235,13 +235,13 @@ export function PlanningView() {
             ) : (
               <div className="flex min-w-0 flex-col gap-1">
                 {view === 'month' ? (
-                  <div className="grid grid-cols-7 gap-1.5 @max-[920px]:hidden" aria-hidden>
+                  <div className="grid grid-cols-7 gap-1 @max-[920px]:hidden" aria-hidden>
                     {shown.slice(0, 7).map((d) => (
                       <span key={d} className="truncate px-[7px] text-note text-muted">{new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
                     ))}
                   </div>
                 ) : null}
-                <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
+                <div className="grid grid-cols-7 gap-1 @max-[920px]:grid-cols-1">
                   {shown.map((d) => {
                     const outside = view === 'month' && new Date(d).getMonth() !== month;
                     return (
@@ -269,7 +269,7 @@ export function PlanningView() {
         </div>
         )}
       </div>
-      {creating ? <CreateCard at={creating} bots={bots} now={now} onClose={() => setCreating(null)} /> : null}
+      {creating ? <CreateCard key={`${creating.day}:${creating.hour}:${creating.x}:${creating.y}`} at={creating} bots={bots} now={now} onClose={() => setCreating(null)} /> : null}
     </PageFrame>
   );
 }
@@ -354,7 +354,7 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
         creating && 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
         view === 'week' ? 'min-h-48' : 'min-h-28',
         '@max-[920px]:min-h-0',
-        view === 'week' && '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
+        '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
         outside && '@max-[920px]:hidden',
         !(creating) && (today ? EDGE_TODAY : outside ? EDGE_SOFT : EDGE),
         !past && !outside && 'bg-surface',
@@ -385,14 +385,14 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
         </Tooltip>
       ) : null}
       {runs.length ? (
-        <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-col items-start gap-0.5">
           {runs.slice(0, cap).map((r) => <RunChip key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} tall={view === 'week'} />)}
           {extra > 0 ? (
             <button
               type="button"
               onClick={onOpen}
-              aria-label={t('planning.showDay', { day: longDay(day) })}
-              className={cn('squircle flex h-6 w-full shrink-0 items-center rounded-[6px] px-1.5 text-start text-note text-muted tabular-nums', ROW)}
+              aria-label={t('planning.showAll', { day: longDay(day), count: runs.length })}
+              className={cn('squircle flex h-6 shrink-0 items-center rounded-[6px] px-2 text-start text-lead font-medium text-muted tabular-nums', ROW)}
             >
               {t('planning.more', { count: extra })}
             </button>
@@ -453,13 +453,13 @@ function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall:
       onClick={() => ui.openModal({ kind: 'routine', routineId: run.routine.id })}
       aria-label={`${name}, ${time}, ${statusText(run)}`}
       className={cn(
-        'squircle flex min-h-7 w-full min-w-0 shrink-0 rounded-[6px] px-1.5 py-1 text-start text-note',
+        'squircle flex min-h-7 w-full min-w-0 shrink-0 rounded-[6px] px-1.5 py-1 text-start text-ui',
         tall ? 'flex-col gap-0.5' : 'items-center gap-1',
         paused
           ? 'opacity-60 outline-1 -outline-offset-1 outline-dashed outline-[var(--ab-hairline)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]'
           : run.status === 'failed'
             ? 'bg-danger-soft hover:bg-[color-mix(in_srgb,var(--ab-danger)_22%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-danger)_28%,transparent)]'
-            : 'hover:bg-surface-2 active:bg-surface-3',
+            : 'bg-surface hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-surface))] active:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-surface))]',
         'focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] focus-visible:outline-none',
       )}
     >
@@ -492,18 +492,26 @@ function DayList({ runs, botOf, onCreate }: { runs: PlanRun[]; botOf: Map<string
       {t('routines.new')}
     </button>
   ) : null;
-  if (!hours.length) return <div className="flex flex-col items-start"><p className="py-2 text-note text-muted">{t('planning.empty')}</p>{add}</div>;
+  // a click or right-click on the view's empty space makes a routine there: at the hour of the row it lands on
+  const at = (e: { clientX: number; clientY: number; target: EventTarget }) => {
+    const h = (e.target as HTMLElement).closest<HTMLElement>('[data-hour]')?.dataset.hour;
+    onCreate?.({ x: e.clientX, y: e.clientY, ...(h === undefined ? {} : { hour: Number(h) }) });
+  };
+  const space = onCreate ? {
+    onClick: (e: ReactMouseEvent) => { if (onEmpty(e)) at(e); },
+    onContextMenu: (e: ReactMouseEvent) => { e.preventDefault(); at(e); },
+  } : {};
+  if (!hours.length) return <div {...space} className={cn('flex flex-col items-start', onCreate && 'cursor-pointer')}><p className="py-2 text-ui text-muted">{t('planning.empty')}</p>{add}</div>;
   return (
-    <div className="flex min-w-0 flex-col">
+    <div {...space} className={cn('flex min-w-0 flex-col', onCreate && 'cursor-pointer')}>
       {hours.map(([h, list]) => (
         <section
           key={h}
-          onClick={onCreate ? (e) => { if (onEmpty(e)) onCreate({ x: e.clientX, y: e.clientY, hour: new Date(h).getHours() }); } : undefined}
-          onContextMenu={onCreate ? (e) => { e.preventDefault(); onCreate({ x: e.clientX, y: e.clientY, hour: new Date(h).getHours() }); } : undefined}
-          className={cn('grid grid-cols-[64px_minmax(0,1fr)] gap-2 pt-2 pb-1 hairline-t', onCreate && 'cursor-pointer')}
+          data-hour={new Date(h).getHours()}
+          className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 pt-2 pb-1 hairline-t"
         >
           <span className="pt-2 text-note font-medium text-muted tabular-nums">{new Date(h).toLocaleTimeString(intlLocale(), { hour: 'numeric' })}</span>
-          <ul className="flex min-w-0 flex-col">
+          <ul className="flex min-w-0 flex-col gap-0.5">
             {list.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={clockTime(r.at)} />)}
           </ul>
         </section>
@@ -517,13 +525,13 @@ function DayList({ runs, botOf, onCreate }: { runs: PlanRun[]; botOf: Map<string
 function Upcoming({ runs, botOf, now }: { runs: PlanRun[]; botOf: Map<string, Bot>; now: number }) {
   const t = useT();
   return (
-    <section aria-label={t('planning.upcoming')} className={cn('squircle flex min-w-0 flex-col gap-2 rounded-[14px] p-2', EDGE)}>
-      <h3 className="px-2 pt-1 text-note font-medium text-muted">{t('planning.upcoming')}</h3>
+    <section aria-label={t('planning.upcoming')} className={cn('squircle flex min-w-0 flex-col gap-2 rounded-[12px] p-3', EDGE)}>
+      <h3 className="text-ui font-medium text-muted">{t('planning.upcoming')}</h3>
       {runs.length ? (
-        <ul className="flex min-w-0 flex-col">
+        <ul className="flex min-w-0 flex-col gap-0.5">
           {runs.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={whenText(r.at, now)} />)}
         </ul>
-      ) : <p className="px-2 pb-1 text-note text-muted">{t('planning.empty')}</p>}
+      ) : <p className="text-ui text-muted">{t('planning.empty')}</p>}
     </section>
   );
 }
@@ -538,12 +546,13 @@ function Entry({ run, bot, when }: { run: PlanRun; bot: Bot | undefined; when: s
       <button
         type="button"
         onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })}
+        aria-label={t('planning.openRoutine', { name: r.name })}
         className={cn('squircle flex min-w-0 flex-1 items-start gap-2 rounded-[8px] px-2 py-1.5 text-start', ROW)}
       >
         <span className="mt-0.5"><StatusMark run={run} /></span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-copy text-fg">{r.name}</span>
-          <span className="truncate text-note text-muted">{meta}</span>
+          <span className={cn('truncate text-ui', run.status === 'failed' ? 'text-danger' : 'text-muted')}>{meta}</span>
         </span>
       </button>
       {bot ? (

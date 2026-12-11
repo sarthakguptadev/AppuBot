@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': 'รายชื่อติดต่อ',
   'shared.file.file': 'ไฟล์',
   'shared.conversation.today': 'วันนี้ {time}',
+  'shared.conversation.yesterday': 'เมื่อวาน {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} ของคุณ',
   'shared.messageInfo.computer.from': 'จาก {machine} ของคุณ',
@@ -1138,4 +1139,7 @@ export default {
   'shared.workflow.conn.noInput': 'ขั้นตอนนี้ไม่รับอินพุต',
   'shared.workflow.conn.noOutput': 'ขั้นตอนนี้ไม่มีเอาต์พุต',
   'shared.workflow.conn.loop': 'จะทำให้เกิดวงวน',
+  "shared.limit.windowResets": "ขีดจำกัด {window} · รีเซ็ต {when}",
+  "shared.limit.limitResets": "ขีดจำกัด · รีเซ็ต {when}",
+  "shared.limit.reached": "ถึงขีดจำกัดแล้ว",
 } satisfies Translation<typeof en>;

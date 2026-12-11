@@ -991,6 +991,8 @@ export default {
   'menu.openLink': 'Link öffnen',
   'menu.copyLink': 'Link kopieren',
   'main.workflows.untitled': 'Neuer Workflow',
+  'main.workflowChat.noBot': 'Füge zuerst einen Bot hinzu',
+  'main.workflowChat.busy': 'Warte zuerst auf die Antwort',
   'main.workflows.tooMany': 'Höchstens {max} Workflows möglich',
   'main.workflows.noSteps': 'Zuerst einen Schritt hinzufügen',
   'main.workflows.queueFull': 'Bei diesem Workflow warten schon {max} Läufe',
@@ -1029,4 +1031,9 @@ export default {
   "main.hold.until_other": "{count} Bots warten bis {time}",
   "main.hold.later_one": "{count} Bot wartet, neuer Versuch später",
   "main.hold.later_other": "{count} Bots warten, neuer Versuch später",
+  "main.hold.channel": "{bot} hat sein Nutzungslimit bis {time} erreicht. Deine Nachricht geht dann raus.",
+  "main.hold.channelLater": "{bot} hat sein Nutzungslimit erreicht. Deine Nachricht geht raus, sobald es zurückgesetzt ist.",
+  "main.machine.alert.cpu": "CPU bei {percent} %",
+  "main.machine.alert.memory": "Arbeitsspeicher zu {percent} % voll",
+  "main.machine.alert.disk": "Festplatte zu {percent} % voll",
 } satisfies Translation<typeof en>;

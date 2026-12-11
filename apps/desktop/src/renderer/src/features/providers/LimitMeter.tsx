@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import type { LimitSample, LimitWindow, ProviderLimits } from '@appubot/protocol';
-import { PACE_MIN_ELAPSED, backInText, limitLeftText, modelLimitText, planLine, resetText, runsOutText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, windowPace, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
+import { PACE_MIN_ELAPSED, agentOutText, backInText, limitLeftText, modelLimitText, planLine, resetText, runsOutText, shortPlanName, updatedAgoText, windowLeft, windowModelsText, windowOut, windowPace, limitTone, carriesOn, type LimitTone, type ModelLimits, type ModelRef } from '@appubot/chat-core';
 import { RefreshCw } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -44,17 +44,21 @@ export function ModelLimitBadge({ limits, now }: { limits: ModelLimits; now: num
   );
 }
 
-/** Under the picker's tabs: the plan, each shared window's meter and what's left, and the time to the soonest reset. */
+/**
+ * Under the picker's tabs: the plan, each shared window's meter and what's left, and the time to the soonest reset. An
+ * agent past its limit on every model shows that instead, as a badge: "Week limit · resets Thu 09:00".
+ */
 export function PlanLineRow({ limits, now, className }: { limits: ProviderLimits | undefined; now: number; className?: string }) {
   const t = useT();
   const line = planLine(limits, now);
   if (!line) return null;
+  const out = agentOutText(limits, now);
   return (
     <div className={cn('flex h-[30px] shrink-0 items-center gap-2 px-3 text-note whitespace-nowrap', className)}>
       {line.plan ? <span className="max-w-[5rem] shrink-0 truncate font-medium text-fg" title={line.plan}>{shortPlanName(line.plan)}</span> : null}
       {line.plan && line.items.length ? <span aria-hidden className="h-3.5 w-px shrink-0 bg-[color-mix(in_srgb,var(--ab-fg)_15%,transparent)]" /> : null}
       <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
-        {line.items.map((it) => (
+        {out ? <span data-limit-out className="min-w-0 truncate rounded-[4px] bg-danger-soft px-1.5 py-px text-[11px] text-danger">{out}</span> : line.items.map((it) => (
           <span key={it.label} className="inline-flex shrink-0 items-center gap-1" title={it.resetsAt ? resetText(it.resetsAt, now) : undefined}>
             <span className="text-muted">{it.label}</span>
             <LimitMeter left={it.left} tone={it.tone} className="w-5" />
@@ -62,7 +66,7 @@ export function PlanLineRow({ limits, now, className }: { limits: ProviderLimits
           </span>
         ))}
       </span>
-      {line.resetIn ? (
+      {line.resetIn && !out ? (
         <span className="inline-flex shrink-0 items-center gap-1 text-muted tabular-nums" title={t('agents.limits.untilReset')}>
           <Icon icon={RefreshCw} size={11} />{line.resetIn}
         </span>

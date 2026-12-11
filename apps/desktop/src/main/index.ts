@@ -42,7 +42,7 @@ import { createTray } from './electron/tray';
 import { startFloating } from './electron/floatingViews';
 import { startAppIcon } from './electron/appIcon';
 import { computerName, onComputerName } from './electron/computerName';
-import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showChat, showMainWindow } from './electron/window';
+import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showChat, showMainWindow, showSettings } from './electron/window';
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
@@ -317,6 +317,7 @@ async function main(): Promise<void> {
     isAppFocused: () => { const w = mainWindow(); return !!w && w.isVisible() && !w.isMinimized() && w.isFocused(); },
     showApp: () => showMainWindow(),
     openChat: (to) => showChat(to),
+    openSettings: (section) => showSettings(section),
     voiceCallOpen: () => voiceBarBot() !== null,
     windowHidden: () => { const w = mainWindow(); return !w || !w.isVisible() || w.isMinimized(); },
     // background computer use waits for the user to pause by it; not on Linux without X11, whose idle count (what

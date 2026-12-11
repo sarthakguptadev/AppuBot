@@ -217,6 +217,17 @@
     "used": "The icons across both apps (its free set)."
   },
   {
+    "kind": "asset",
+    "name": "LobeHub Icons",
+    "by": "LobeHub",
+    "url": "https://github.com/lobehub/lobe-icons",
+    "used": "The Gemini, Kimi, DeepSeek, NVIDIA and OpenRouter marks (their SVG paths, in packages/chat-core/src/providers.ts).",
+    "license": "MIT",
+    "holders": [
+      "2023 LobeHub"
+    ]
+  },
+  {
     "kind": "service",
     "name": "Agent Client Protocol",
     "url": "https://agentclientprotocol.com",

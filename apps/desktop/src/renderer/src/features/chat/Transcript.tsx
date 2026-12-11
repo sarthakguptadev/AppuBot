@@ -18,7 +18,7 @@ import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
-import { t, useT } from '../../lib/i18n';
+import { t, tn, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
  * loaded, `GROW` at a time, then loads older pages */
@@ -49,22 +49,23 @@ const isLocalSend = (m: Message | undefined) => m?.role === 'user' && m.via === 
 export function Separator({ label }: { label: string }) {
   return (
     <div role="separator" aria-label={label} className="chat-separator mt-4 mb-3 flex items-center justify-center px-1 first:mt-0">
-      <span className="shrink-0 text-xs text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
+      <span className="shrink-0 text-[13px] leading-4 text-muted tabular-nums dark:text-[#a8a8a8]">{label}</span>
     </div>
   );
 }
 
 /**
  * Where the replies you haven't seen begin: a hairline across the column with NEW in the accent (the bot's colour),
- * centred. It stays while the chat is open and is gone the next time it opens (lib/store.ts `unread`).
+ * centred. It stays while the chat is open and is gone the next time it opens (lib/store.ts `unread`). As it comes, the
+ * word settles in and its hairlines draw outward from it (index.css `chat-new-*`).
  */
 export function NewDivider() {
   useT();
   return (
     <div role="separator" aria-label={t('chat.transcript.new')} className="chat-new mt-3 mb-3 flex items-center gap-3 px-1">
-      <span aria-hidden className="h-px flex-1 bg-accent/45" />
-      <span className="shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
-      <span aria-hidden className="h-px flex-1 bg-accent/45" />
+      <span aria-hidden className="chat-new-line h-px flex-1 bg-accent/45" />
+      <span className="chat-new-word shrink-0 text-[11px] leading-4 font-semibold tracking-[.08em] text-accent-strong uppercase">{t('chat.transcript.new')}</span>
+      <span aria-hidden className="chat-new-line h-px flex-1 bg-accent/45" />
     </div>
   );
 }
@@ -114,6 +115,18 @@ function foldItems(threadId: string, visible: readonly string[], separators: rea
 }
 const foldSignature = (items: readonly TranscriptItem[]) => items.map((x) => (x.kind === 'message' ? x.key : `${x.key}#${x.ids.length}#${x.routine.name}`)).join('|');
 
+const finishedCount = (c: { ids: readonly string[]; byId: Record<string, Message | undefined> } | undefined): number => {
+  let n = 0;
+  if (c) for (const id of c.ids) if (c.byId[id]?.role === 'agent' && c.byId[id]?.status === 'complete') n++;
+  return n;
+};
+
+/** the bot's replies among `ids` that have finished */
+function finishedReplies(threadId: string, ids: readonly string[]): Set<string> {
+  const byId = getState().convo[threadId]?.byId ?? {};
+  return new Set(ids.filter((id) => byId[id]?.role === 'agent' && byId[id]?.status === 'complete'));
+}
+
 /** Distance from the end that still counts as "at the end": following resumes within a pixel. */
 const AT_END_PX = 1;
 /** The arrow appears once you've been away from the end this long (debounced, so a flick doesn't flash it). */
@@ -144,6 +157,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const [limit, setLimit] = useState(WINDOW);
   const [paging, setPaging] = useState(false);
   const [showJump, setShowJump] = useState(false);
+  /** the replies already finished when the reader left the end: any that finish after are new to them, and the arrow counts them */
+  const seen = useRef<ReadonlySet<string> | null>(null);
+  if (!showJump) seen.current = null;
+  else seen.current ??= finishedReplies(threadId, ids);
+  // while away, how many replies have finished: a number, so the list draws again only when one finishes
+  useStore((s) => (showJump ? finishedCount(s.convo[threadId]) : -1));
+  const fresh = seen.current ? [...finishedReplies(threadId, ids)].filter((id) => !seen.current!.has(id)).length : 0;
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -602,17 +622,21 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         <button
           type="button"
           onClick={onJump}
-          aria-label={t('chat.transcript.scrollDown')}
+          aria-label={fresh ? tn('chat.transcript.newReplies', fresh) : t('chat.transcript.scrollDown')}
           aria-hidden={!showJump}
           tabIndex={showJump ? 0 : -1}
           className={cn(
-            'chat-round ab-pill squircle flex size-8 items-center justify-center rounded-control border border-border bg-popover text-fg backdrop-blur-md',
-            // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
-            'hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
+            'chat-round ab-press ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
+            // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
+            fresh
+              ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
+              // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
+              : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
             showJump ? 'pointer-events-auto' : 'pointer-events-none',
           )}
         >
           <Icon icon={ArrowDown} size={14} className="size-3.5" />
+          {fresh ? <span className="tabular-nums">{tn('chat.transcript.newReplies', fresh)}</span> : null}
         </button>
       </div>
     </div>

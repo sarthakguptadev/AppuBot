@@ -1001,6 +1001,8 @@ export default {
   'menu.openLink': 'เปิดลิงก์',
   'menu.copyLink': 'คัดลอกลิงก์',
   'main.workflows.untitled': 'เวิร์กโฟลว์ใหม่',
+  'main.workflowChat.noBot': 'เพิ่มบอทก่อน',
+  'main.workflowChat.busy': 'รอคำตอบก่อน',
   'main.workflows.tooMany': 'เก็บเวิร์กโฟลว์ได้สูงสุด {max} รายการ',
   'main.workflows.noSteps': 'เพิ่มขั้นตอนก่อน',
   'main.workflows.queueFull': 'เวิร์กโฟลว์นี้มีการรัน {max} รายการรออยู่แล้ว',
@@ -1037,4 +1039,9 @@ export default {
   "main.hold.title": "{agent} ใช้งานถึงขีดจำกัดแล้ว",
   "main.hold.until_other": "บอท {count} ตัวรอถึง {time}",
   "main.hold.later_other": "บอท {count} ตัวกำลังรอ จะลองอีกครั้งภายหลัง",
+  "main.hold.channel": "{bot} ใช้งานถึงขีดจำกัดจนถึง {time} ข้อความของคุณจะส่งเมื่อถึงเวลานั้น",
+  "main.hold.channelLater": "{bot} ใช้งานถึงขีดจำกัดแล้ว ข้อความของคุณจะส่งเมื่อรีเซ็ต",
+  "main.machine.alert.cpu": "CPU อยู่ที่ {percent}%",
+  "main.machine.alert.memory": "หน่วยความจำเต็ม {percent}%",
+  "main.machine.alert.disk": "ดิสก์เต็ม {percent}%",
 } satisfies Translation<typeof en>;

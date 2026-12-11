@@ -72,7 +72,7 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete',
-  'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.run', 'agent.workflows.runs',
+  'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
   'agent.threads.start', 'agent.threads.list', 'agent.threads.read', 'agent.threads.message', 'agent.threads.update', 'agent.threads.stop', 'agent.threads.wait', 'agent.threads.agents', 'agent.threads.report', 'agent.threads.ask',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
@@ -145,6 +145,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // itself is named from its own window only
       if (method.startsWith('backup.') && cx.member) deny();
       if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
+      // a workflow's chat builds with the computer's own bots: the team's admins only
+      if (method.startsWith('workflows.chat.') && cx.member) deny();
       return;
     }
   }
@@ -571,6 +573,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'files.picture': (p) => s.search.picture(p.messageId, p.part),
     'files.delete': (p) => s.files.remove(p.ids),
     'files.saveToDownloads': (p) => s.files.saveToDownloads(p.id),
+    'files.folders': () => s.libraryFolders.list(),
+    'files.folderChange': (p) => s.libraryFolders.change(p.change),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),
@@ -607,6 +611,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workflows.stop': (p) => s.workflows.cancelRun(p.runId),
     'workflows.retry': (p) => s.workflows.retry(p.runId),
     'workflows.answer': (p) => s.workflows.answer(p),
+    'workflows.chat.get': (p) => s.workflowChat.get(p.id),
+    'workflows.chat.send': (p) => s.workflowChat.send(p),
+    'workflows.chat.stop': (p) => s.workflowChat.stopReply(p.id),
+    'workflows.chat.pick': (p) => s.workflowChat.pick(p.id, p.pick),
     'dashboard.get': () => s.dashboard.get(),
     'dashboard.move': (p) => s.dashboard.move(p.id, p.before),
     'dashboard.resize': (p) => s.dashboard.resize(p.id, p.w, p.h),
@@ -639,6 +647,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.workflows.get': (p) => s.workflowTools.get(p.id),
     'agent.workflows.create': (p, cx) => s.workflowTools.create(agentCtx(cx), p),
     'agent.workflows.update': (p, cx) => s.workflowTools.update(agentCtx(cx), p.id, p.patch),
+    'agent.workflows.edit': (p, cx) => s.workflowChat.edit(agentCtx(cx), p),
     'agent.workflows.run': (p, cx) => s.workflowTools.run(agentCtx(cx), p),
     'agent.workflows.runs': (p) => s.workflowTools.runs(p.id, p.limit),
     'agent.bots.message': (p, cx) => s.agentBridge.messageBot(agentCtx(cx), { ...p, text: stripCitations(p.text) }),

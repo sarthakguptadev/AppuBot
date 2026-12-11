@@ -195,6 +195,13 @@ export function showChat(to: ChatPlace): void {
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 
+/** Brings the main window forward on a Settings section (a clicked notification's), once its page has loaded. */
+export function showSettings(section: string): void {
+  const w = showMainWindow();
+  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'settings', id: section }); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+}
+
 export function showMainWindow(): BrowserWindow {
   const w = createMainWindow();
   if (isHeadless()) return w;
