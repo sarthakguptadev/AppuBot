@@ -141,6 +141,7 @@ export default {
   'chat.media.reveal': 'إظهار',
   'chat.media.play': 'تشغيل {name}',
   'chat.plan.progress': 'الخطة · أُنجز {done} من {total}',
+  'chat.plan.title': 'الخطة',
   'chat.page.cantShow': 'لا يمكن عرض هذه الصفحة هنا.',
   'chat.question.ownAnswer': 'اكتب إجابتك',
   'chat.question.asked': 'سأل {name}',

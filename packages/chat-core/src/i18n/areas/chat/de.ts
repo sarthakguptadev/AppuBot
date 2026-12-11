@@ -129,6 +129,7 @@ export default {
   'chat.media.reveal': 'Zeigen',
   'chat.media.play': '{name} abspielen',
   'chat.plan.progress': 'Plan · {done} von {total} erledigt',
+  'chat.plan.title': 'Plan',
   'chat.page.cantShow': 'Diese Seite kann hier nicht angezeigt werden.',
   'chat.question.ownAnswer': 'Eigene Antwort eingeben',
   'chat.question.asked': '{name} fragte',

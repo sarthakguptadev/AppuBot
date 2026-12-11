@@ -126,6 +126,7 @@ export default {
   'chat.media.reveal': 'Tampilkan',
   'chat.media.play': 'Putar {name}',
   'chat.plan.progress': 'Rencana · {done} dari {total} selesai',
+  'chat.plan.title': 'Rencana',
   'chat.page.cantShow': 'Halaman ini tidak dapat ditampilkan di sini.',
   'chat.question.ownAnswer': 'Ketik jawaban Anda sendiri',
   'chat.question.asked': '{name} bertanya',

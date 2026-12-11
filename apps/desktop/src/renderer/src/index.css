@@ -85,9 +85,13 @@
 .chat-new-line:last-child { transform-origin: left center; }
 [dir="rtl"] .chat-new-line:first-child { transform-origin: left center; }
 [dir="rtl"] .chat-new-line:last-child { transform-origin: right center; }
+/* a plan's steps coming back after a fold (Notices.tsx PlanChecklist): one after another, 28ms apart */
+@keyframes chat-plan-row { from { opacity: 0; transform: translateY(-4px) scale(.98); filter: blur(4px); } }
+.chat-plan-row { animation: chat-plan-row 320ms var(--ease-out-quint) both; animation-delay: calc(var(--i, 0) * 28ms); }
 @media (prefers-reduced-motion: reduce) {
   :is(.ab-pop, .ab-tip, .ab-scrim, .ab-sheet, .ab-chip, .ab-dot, .ab-round-in, .chat-sent, .chat-reply) { animation: none; }
   :is(.chat-new-word, .chat-new-line) { animation: none; }
+  .chat-plan-row { animation: none; }
 }
 /* grey rows in place of something still being read (components/ui/Skeleton.tsx): they fade in only once the read
    takes a moment, so a quick answer goes straight from nothing to what was read */

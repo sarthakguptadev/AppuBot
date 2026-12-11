@@ -129,6 +129,7 @@ export default {
   'chat.media.reveal': 'Mostrar',
   'chat.media.play': 'Reproduzir {name}',
   'chat.plan.progress': 'Plano · {done} de {total} feitos',
+  'chat.plan.title': 'Plano',
   'chat.page.cantShow': 'Esta página não pode ser exibida aqui.',
   'chat.question.ownAnswer': 'Digite sua própria resposta',
   'chat.question.asked': '{name} perguntou',
