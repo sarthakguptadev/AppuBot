@@ -2,17 +2,17 @@
 // rail. Over the board, a bar: back and forward through the workflows seen, this one as a tab (renamed in place) and +
 // for a new one, then how its runs go, Paused, its history and Run workflow. On the board, All workflows (every
 // workflow and this one's actions), the tools, the zoom bar and the minimap. Picking a past run shows it on the board,
-// read-only, until Back to latest.
+// read-only, until Back to latest. With none, a blank one opens on the board, saved once it is changed, run or renamed.
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
-import { ArrowLeft, ArrowRight, ChevronDown, Copy, FlaskConical, LayoutGrid, Pause, Pencil, Play, Plus, Trash2, Waypoints } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, Menu, StatusDot, Tooltip, type MenuItems } from '../../components/ui';
+import { ArrowLeft, ArrowRight, ChevronDown, Copy, FlaskConical, LayoutGrid, Pause, Pencil, Play, Plus, Trash2 } from '../../components/ui/icons';
+import { Button, Icon, Menu, StatusDot, Tooltip, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { confirm } from '../../lib/actions';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { useBoard } from './useBoard';
+import { useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import type { Camera } from './geometry';
@@ -50,6 +50,10 @@ export function WorkflowsView() {
   };
   const canGo = { back: live.length > 1 && kept.trail.slice(0, kept.at).some((id) => list.some((w) => w.id === id)), forward: kept.trail.slice(kept.at + 1).some((id) => list.some((w) => w.id === id)) };
 
+  // with none, a blank workflow opens on the board; it's saved only once something is done with it
+  const blank = useMemo(() => blankWorkflow(t('workflows.new')), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = current ?? (data || failed ? blank : undefined);
+
   const make = async () => {
     const trigger = WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } });
     const w = await createWorkflow({ nodes: [trigger] });
@@ -57,20 +61,39 @@ export function WorkflowsView() {
   };
 
   return (
-    current ? (
-      <BoardGuard key={current.id}><Page workflow={current} list={list} onPick={pick} onNew={() => void make()} onGo={go} canGo={canGo} /></BoardGuard>
+    shown ? (
+      <BoardGuard key={shown.id}><Page workflow={shown} blank={!current} list={list} onPick={pick} onNew={() => void make()} onGo={go} canGo={canGo} /></BoardGuard>
     ) : (
-      <PageFrame title={t('workflows.title')}>
-        {data || failed ? <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} /> : null}
-      </PageFrame>
+      <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box" /></PageFrame>
     )
   );
 }
 
-function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Workflow; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onGo: (step: -1 | 1) => void; canGo: { back: boolean; forward: boolean } }) {
+/** the workflow a page with none shows: a trigger on an empty board, kept on screen only until it's edited, run or renamed */
+function blankWorkflow(name: string): Workflow {
+  const now = Date.now();
+  return { id: newId('wfl'), name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], createdAt: now, updatedAt: now } as Workflow;
+}
+
+function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workflow: Workflow; blank: boolean; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onGo: (step: -1 | 1) => void; canGo: { back: boolean; forward: boolean } }) {
   const t = useT();
   const bots = useStore((s) => s.bots);
-  const board = useBoard(w);
+  // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
+  const created = useRef<Promise<string | undefined> | null>(null);
+  const latest = useRef<BoardDoc>({ nodes: w.nodes, edges: w.edges });
+  const create = (patch: { name?: string; enabled?: boolean } = {}, doc = latest.current): Promise<string | undefined> => {
+    created.current ??= createWorkflow({ ...patch, nodes: doc.nodes, edges: doc.edges }).then((x) => {
+      if (!x) { created.current = null; return undefined; }
+      if (latest.current !== doc) void saveWorkflow(x.id, latest.current);
+      onPick(x.id);
+      return x.id;
+    });
+    return created.current;
+  };
+  const persist = useCallback((doc: BoardDoc) => { void create({}, doc); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const board = useBoard(w, blank ? persist : undefined);
+  latest.current = board.doc;
+  const save = (patch: { name?: string; enabled?: boolean }) => { if (blank) void create(patch); else void saveWorkflow(w.id, patch); };
   const runs = useRuns((s) => s.byWorkflow[w.id]) ?? [];
   const handle = useRef<BoardHandle>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -86,7 +109,7 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
   const setHud = (on: boolean) => { kept = { ...kept, hud: on }; setHudState(on); };
   const compact = useCompact(size.w);
 
-  useEffect(() => { void loadRuns(w.id); }, [w.id]);
+  useEffect(() => { if (!blank) void loadRuns(w.id); }, [w.id, blank]);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -104,7 +127,8 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
   const start = async (o: { from?: string; only?: boolean; dryRun?: boolean } = {}) => {
     board.flush();
     setViewing(null);
-    await runWorkflow(w.id, o);
+    const id = blank ? await create() : w.id;
+    if (id) await runWorkflow(id, o);
   };
   const onCamera = useCallback((c: Camera) => setCam(c), []);
 
@@ -119,7 +143,7 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
             <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canGo.back} onClick={() => onGo(-1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
             <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canGo.forward} onClick={() => onGo(1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
           </div>
-          <Tab workflow={w} editing={renaming} onEditing={setRenaming} />
+          <Tab workflow={w} editing={renaming} onEditing={setRenaming} onName={(name) => save({ name })} />
           <Tooltip label={t('workflows.new')} side="bottom"><button type="button" aria-label={t('workflows.new')} onClick={onNew} className="wf-top-icon no-drag ms-1"><Icon icon={Plus} size={18} /></button></Tooltip>
         </>
       )}
@@ -133,7 +157,7 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
           onRun={() => void start()}
           onStop={(id) => void stopRun(id)}
           onView={setViewing}
-          onResume={() => void saveWorkflow(w.id, { enabled: true })}
+          onResume={() => save({ enabled: true })}
         />
       )}
     >
@@ -167,7 +191,7 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
         />
         {hud ? (
           <>
-            <Switcher workflow={w} onRename={() => setRenaming(true)} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
+            <Switcher workflow={w} blank={blank} onSave={save} onRename={() => setRenaming(true)} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
             <ToolBar tool={tool} onTool={setTool} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
             <ZoomBar
               cam={cam}
@@ -189,14 +213,14 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
 }
 
 /** the workflow as a tab over its board; a double-click renames it in place */
-function Tab({ workflow: w, editing, onEditing: setEditing }: { workflow: Workflow; editing: boolean; onEditing: (on: boolean) => void }) {
+function Tab({ workflow: w, editing, onEditing: setEditing, onName }: { workflow: Workflow; editing: boolean; onEditing: (on: boolean) => void; onName: (name: string) => void }) {
   const t = useT();
   const [name, setName] = useState(w.name);
   useEffect(() => { if (!editing) setName(w.name); }, [w.name, editing]);
   const commit = () => {
     setEditing(false);
     const v = name.trim();
-    if (v && v !== w.name) void saveWorkflow(w.id, { name: v });
+    if (v && v !== w.name) onName(v);
     else setName(w.name);
   };
   return (
@@ -219,8 +243,8 @@ function Tab({ workflow: w, editing, onEditing: setEditing }: { workflow: Workfl
 }
 
 /** All workflows on the board's top left: every workflow to switch to, and this one's actions */
-function Switcher({ workflow: w, onRename, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
-  workflow: Workflow; onRename: () => void; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
+function Switcher({ workflow: w, blank, onSave, onRename, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
+  workflow: Workflow; blank: boolean; onSave: (patch: { enabled?: boolean }) => void; onRename: () => void; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
 }) {
   const t = useT();
   const duplicate = async () => {
@@ -239,11 +263,10 @@ function Switcher({ workflow: w, onRename, list, onPick, onNew, onDryRun, canRun
     'separator',
     { label: t('workflows.new'), icon: Plus, onSelect: onNew },
     { label: t('workflows.rename'), icon: Pencil, onSelect: onRename },
-    { label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() },
+    ...(blank ? [] : [{ label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() }]),
     { label: t('workflows.dryRun'), icon: FlaskConical, disabled: !canRun, onSelect: onDryRun },
-    ...(hasSchedule ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => void saveWorkflow(w.id, { enabled: !w.enabled }) }] : []),
-    'separator',
-    { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove },
+    ...(hasSchedule ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => onSave({ enabled: !w.enabled }) }] : []),
+    ...(blank ? [] : ['separator' as const, { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove }]),
   ];
   return (
     <div data-hud className="absolute left-2 top-2 z-10">

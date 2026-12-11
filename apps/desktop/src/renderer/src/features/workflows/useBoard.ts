@@ -23,7 +23,8 @@ export function redoOf(h: History, now: BoardDoc): { h: History; doc: BoardDoc }
   return doc ? { h: { past: [...h.past, now].slice(-UNDO_DEPTH), future: h.future.slice(1) }, doc } : null;
 }
 
-export function useBoard(w: Workflow) {
+/** `persist` keeps the board (by default, saved on the workflow); a blank workflow not yet saved passes its own */
+export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
   const [doc, setDoc] = useState<BoardDoc>({ nodes: w.nodes, edges: w.edges });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const history = useRef<History>({ past: [], future: [] });
@@ -36,8 +37,9 @@ export function useBoard(w: Workflow) {
     if (!timer.current) return;
     clearTimeout(timer.current);
     timer.current = null;
-    void saveWorkflow(w.id, docRef.current);
-  }, [w.id]);
+    if (persist) persist(docRef.current);
+    else void saveWorkflow(w.id, docRef.current);
+  }, [w.id, persist]);
   useEffect(() => { if (!timer.current) setDoc({ nodes: w.nodes, edges: w.edges }); }, [w.nodes, w.edges]);
   useEffect(() => () => flush(), [flush]);
 
