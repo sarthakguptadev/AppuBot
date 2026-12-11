@@ -1126,6 +1126,7 @@ export default {
   'shared.effort.default': '默认',
   'shared.workflow.noBot': '选择一个机器人',
   'shared.workflow.sample': '{bot} 的回复',
+  'shared.workflow.sampleModel': '模型的回复',
   'shared.workflow.botGone': '该机器人已被删除，请另选一个',
   'shared.workflow.noTask': '请填写任务',
   'shared.workflow.noPrompt': '请填写提示词',

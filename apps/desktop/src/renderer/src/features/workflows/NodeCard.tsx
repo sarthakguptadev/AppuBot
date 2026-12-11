@@ -1,11 +1,11 @@
 // A step's card on the board. Over it, its kind's icon and its name (edited in place), how it stands and its settings;
 // in it, its kind's panels (a heading that picks the type, chips, fields, the text it's given), its newest result and a
 // full-width run button; out on its sides, its typed ports. Kinds: a trigger (by hand or on a schedule), a prompt, an
-// agent step (a bot and its task), an approval, an output and a wait.
+// agent step (a bot and its task), an LLM step (a prompt and a model), a condition, an approval, an output and a wait.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowBranch, type WorkflowEdge, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
 import { nodeSize, workflowNodeProblem } from '@appubot/chat-core';
-import { Bell, Bot as BotIcon, Braces, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, Split, StepUnknown, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
+import { Bell, Bot as BotIcon, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, Sparkles, Split, StepUnknown, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { openThread } from '../../lib/actions';
@@ -14,11 +14,14 @@ import { useT } from '../../lib/i18n';
 import { ModelGlyph } from '../providers/ModelPicker';
 import { DEFAULT_SCHED, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
 import { PORT_OUT } from './geometry';
-import { AnswerButton, FieldProblems, checkNames, fieldItems } from './steps/AnswerEditor';
+import { AnswerButton, FieldProblems, checkNames } from './steps/AnswerEditor';
+import { InsertMenu, insertAt } from './steps/InsertMenu';
 import { ConditionBody, UnknownBody } from './steps/ConditionBody';
+import { LlmBody } from './steps/LlmBody';
+import { StepModel } from './steps/StepModel';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
-  trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass, condition: Split, unknown: StepUnknown,
+  trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass, condition: Split, llm: Sparkles, unknown: StepUnknown,
 };
 
 type Patch = Partial<WorkflowNode>;
@@ -60,7 +63,7 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   const botName = (id: string) => bots.find((b) => b.id === id)?.name;
   const problem = workflowNodeProblem(n, botName, hasInput);
   const locked = readOnly || !!n.locked;
-  const fixedHeight = n.kind === 'prompt' || n.kind === 'agent';
+  const fixedHeight = n.kind === 'prompt' || n.kind === 'agent' || n.kind === 'llm';
   const kind = t(`workflows.kind.${n.kind}`);
   return (
     <div
@@ -95,15 +98,15 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
         <span className="flex-1" />
         {n.locked ? <Tooltip label={t('workflows.locked')}><span className="grid shrink-0 text-[var(--wf-muted)]"><Icon icon={Lock} size={13} /></span></Tooltip> : null}
         <StepStatus step={s} live={run.live} />
-        {(n.kind === 'agent' || n.kind === 'trigger') && (!locked || n.answer?.trim()) ? <AnswerButton value={n.answer ?? ''} locked={locked} onChange={(answer) => onChange({ answer: answer || undefined })} /> : null}
+        {(n.kind === 'agent' || n.kind === 'llm' || n.kind === 'trigger') && (!locked || n.answer?.trim()) ? <AnswerButton value={n.answer ?? ''} locked={locked} onChange={(answer) => onChange({ answer: answer || undefined })} /> : null}
         {n.kind === 'condition' && (!locked || n.check.trim()) ? <AnswerButton check value={n.check} locked={locked} names={checkNames(n.check)} onChange={(check) => onChange({ check })} /> : null}
-        {!locked && (n.kind === 'agent' || n.kind === 'output' || n.kind === 'condition') ? <Settings node={n} onChange={onChange} /> : null}
+        {!locked && (n.kind === 'agent' || n.kind === 'llm' || n.kind === 'output' || n.kind === 'condition') ? <Settings node={n} onChange={onChange} /> : null}
       </div>
       {n.kind === 'condition' ? (
-        <ConditionBody node={n} step={s} live={run.live} locked={locked} nodes={nodes} edges={edges} onChange={onChange}
+        <ConditionBody node={n} step={s} live={run.live} locked={locked} nodes={nodes} edges={edges} onChange={onChange} modelPill={<StepModel value={n} locked={locked} onChange={onChange} />}
           port={(branch) => <Port side="out" branch={branch} connecting={connecting} onDown={onPortDown} onUp={onPortUp} at={{ left: `calc(100% + ${8 + PORT_OUT}px)`, top: '50%' }} />} />
       ) : n.kind === 'unknown' ? <UnknownBody /> : <Body node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />}
-      {n.kind === 'agent' || n.kind === 'trigger' || n.kind === 'output' || n.kind === 'approval' ? <FieldProblems node={n} nodes={nodes} edges={edges} /> : null}
+      {n.kind === 'agent' || n.kind === 'llm' || n.kind === 'trigger' || n.kind === 'output' || n.kind === 'approval' ? <FieldProblems node={n} nodes={nodes} edges={edges} /> : null}
       {status === 'waiting' && n.kind === 'approval' && run.live && !readOnly ? <Answer onAnswer={onAnswer} /> : null}
       {s?.answer && n.kind === 'approval' ? <AnswerLine step={s} /> : null}
       {n.kind !== 'condition' ? <Result node={n} step={s} /> : null}
@@ -175,11 +178,11 @@ function RunButton({ node: n, step, live, problem, locked, readOnly, onRun, onSt
 }
 
 /** the step's settings that aren't on its face (retries, what a failure does), from the … over it */
-function Settings({ node: n, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' | 'output' | 'condition' }>; onChange: (p: Patch) => void }) {
+function Settings({ node: n, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' | 'llm' | 'output' | 'condition' }>; onChange: (p: Patch) => void }) {
   const t = useT();
   const fail = [{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }] as const;
   const items: MenuItems = [
-    ...(n.kind === 'agent' ? [{
+    ...(n.kind === 'agent' || n.kind === 'llm' ? [{
       label: t('workflows.field.retries'), hint: String(n.retries), onSelect: () => undefined,
       items: Array.from({ length: WORKFLOW_RETRIES_MAX + 1 }, (_, i) => ({ label: String(i), checked: n.retries === i, onSelect: () => onChange({ retries: i }) })),
     }] : []),
@@ -235,6 +238,7 @@ function Body({ node: n, bots, locked, nodes, edges, onChange }: { node: Workflo
         <Text label={t('workflows.kind.prompt')} grow rows={4} value={n.text} locked={locked} placeholder={t('workflows.ph.prompt')} onChange={(text) => onChange({ text })} />
       </div>
     );
+    case 'llm': return <LlmBody node={n} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />;
     case 'agent': return <AgentBody node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />;
     case 'approval': {
       const onDecline = [{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }] as { value: 'stop' | 'continue'; label: string }[];
@@ -284,8 +288,6 @@ function Body({ node: n, bots, locked, nodes, edges, onChange }: { node: Workflo
   }
 }
 
-const TOKENS = [['previous', 'workflows.var.previous'], ['input', 'workflows.var.input'], ['date', 'workflows.var.date'], ['time', 'workflows.var.time']] as const;
-
 /** an agent step: its task with {} to put a value in, its bot, and the model that bot runs on */
 function AgentBody({ node: n, bots, locked, nodes, edges, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' }>; bots: Bot[]; locked: boolean; nodes: readonly WorkflowNode[]; edges: readonly WorkflowEdge[]; onChange: (p: Patch) => void }) {
   const t = useT();
@@ -293,14 +295,6 @@ function AgentBody({ node: n, bots, locked, nodes, edges, onChange }: { node: Ex
   const bot = bots.find((b) => b.id === n.botId);
   const agent = useStore((s) => (bot ? s.providers.find((p) => p.id === bot.providerId) : undefined));
   const model = useStore((s) => (bot && agent ? s.catalogs[agent.id]?.models.find((m) => m.id === (bot.modelId ?? s.catalogs[agent.id]?.defaultModelId)) : undefined));
-  const insert = (token: string) => {
-    const el = field.current;
-    const at = el ? el.selectionStart : n.task.length;
-    const end = el ? el.selectionEnd : at;
-    const text = `{{${token}}}`;
-    onChange({ task: n.task.slice(0, at) + text + n.task.slice(end) });
-    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + text.length, at + text.length); });
-  };
   const options: { value: string; label: string; leading?: ReactNode }[] = [
     ...(n.botId && !bot ? [{ value: n.botId, label: t('workflows.botGone') }] : []),
     ...(!n.botId ? [{ value: '', label: t('workflows.pickBot') }] : []),
@@ -313,9 +307,7 @@ function AgentBody({ node: n, bots, locked, nodes, edges, onChange }: { node: Ex
         <div className="flex items-center gap-1 px-2.5 pb-1">
           <span className="flex-1" />
           {!locked ? (
-            <Menu align="end" label={t('workflows.insert')} items={[...TOKENS.map(([k, label]) => ({ label: t(label), hint: `{{${k}}}`, onSelect: () => insert(k) })), ...(fieldItems(t, n, nodes, edges, insert).length ? ['separator' as const, ...fieldItems(t, n, nodes, edges, insert)] : [])]} trigger={(p) => (
-              <Tooltip label={t('workflows.insert')}><button {...p} type="button" aria-label={t('workflows.insert')} className="wf-icon-btn"><Icon icon={Braces} size={15} /></button></Tooltip>
-            )} />
+            <InsertMenu node={n} nodes={nodes} edges={edges} onInsert={(k) => insertAt(field, n.task, k, (task) => onChange({ task }))} />
           ) : null}
         </div>
         <div className="flex h-11 items-center gap-2 px-3">

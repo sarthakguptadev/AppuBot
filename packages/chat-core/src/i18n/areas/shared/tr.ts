@@ -1197,6 +1197,7 @@ export default {
   'shared.effort.default': 'Varsayılan',
   'shared.workflow.noBot': 'Bir bot seçin',
   'shared.workflow.sample': '{bot} yanıtı',
+  'shared.workflow.sampleModel': 'Modelin yanıtı',
   'shared.workflow.botGone': 'O bot kaldırıldı. Başka birini seçin',
   'shared.workflow.noTask': 'Bir görev yazın',
   'shared.workflow.noPrompt': 'Bir istem yazın',

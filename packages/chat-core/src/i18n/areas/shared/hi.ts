@@ -1197,6 +1197,7 @@ export default {
   'shared.effort.default': 'डिफ़ॉल्ट',
   'shared.workflow.noBot': 'एक बॉट चुनें',
   'shared.workflow.sample': '{bot} का जवाब',
+  'shared.workflow.sampleModel': 'मॉडल का जवाब',
   'shared.workflow.botGone': 'वह बॉट हटा दिया गया। कोई और चुनें',
   'shared.workflow.noTask': 'काम लिखें',
   'shared.workflow.noPrompt': 'प्रॉम्प्ट लिखें',

@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. 通知你：{text}',
   'main.agentBridge.wfWait': '{n}. 等待 {minutes} 分钟',
   'main.agentBridge.wfCondition': '{n}. 如果：{text}',
+  'main.agentBridge.wfLlm': '{n}. 询问模型：{text}',
   'main.agentBridge.wfNewer': '{n}. 来自较新版 AppuBot 的步骤',
   'main.agentBridge.wfTrigger': '{n}. 开始：{when}',
   'main.agentBridge.wfPrompt': '{n}. 提示词：{text}',

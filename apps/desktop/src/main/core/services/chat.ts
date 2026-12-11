@@ -1569,8 +1569,8 @@ export class ChatService {
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
       modelId: isRetiredModel(thread.modelId) || !thread.modelId ? undefined : this.route(thread.providerId, thread.modelId),
       // a member answering a group that picks an effort for everyone starts on that one
-      // on a backup model: the backup's own effort, and no fast mode
-      effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.fallback ? thread.effortId : bot.effort),
+      // on a backup model: the backup's own effort, and no fast mode; a workflow step's chat: the effort it was made with (the step's model may name one)
+      effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.fallback || thread.workflow ? thread.effortId : bot.effort),
       fast: thread.fallback ? false : bot.fast,
       ...(Object.keys(pickStart.settings).length ? { sessionSettings: pickStart.settings } : {}),
     };

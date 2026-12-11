@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. あなたに通知: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} 分待つ',
   'main.agentBridge.wfCondition': '{n}. 条件: {text}',
+  'main.agentBridge.wfLlm': '{n}. モデルに依頼: {text}',
   'main.agentBridge.wfNewer': '{n}. 新しい AppuBot のステップ',
   'main.agentBridge.wfTrigger': '{n}. 開始: {when}',
   'main.agentBridge.wfPrompt': '{n}. プロンプト: {text}',

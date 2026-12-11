@@ -1126,6 +1126,7 @@ export default {
   'shared.effort.default': '기본값',
   'shared.workflow.noBot': '봇을 선택하세요',
   'shared.workflow.sample': '{bot}의 답변',
+  'shared.workflow.sampleModel': '모델의 답변',
   'shared.workflow.botGone': '그 봇은 삭제됐어요. 다른 봇을 고르세요',
   'shared.workflow.noTask': '작업을 입력하세요',
   'shared.workflow.noPrompt': '프롬프트를 입력하세요',

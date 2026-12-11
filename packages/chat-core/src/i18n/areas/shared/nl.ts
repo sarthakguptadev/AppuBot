@@ -1197,6 +1197,7 @@ export default {
   'shared.effort.default': 'Standaard',
   'shared.workflow.noBot': 'Kies een bot',
   'shared.workflow.sample': 'Antwoord van {bot}',
+  'shared.workflow.sampleModel': 'Antwoord van het model',
   'shared.workflow.botGone': 'Die bot is verwijderd. Kies een andere',
   'shared.workflow.noTask': 'Schrijf een taak',
   'shared.workflow.noPrompt': 'Schrijf een prompt',

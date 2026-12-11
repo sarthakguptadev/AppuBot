@@ -24,6 +24,7 @@ const edge = (from: string, to: string): WorkflowEdge => ({ id: `${from}-${to}`,
 
 const REPLIES: [RegExp, string][] = [
   [/invoice/i, 'Found **4 unpaid invoices** (₹1,82,400 in all):\n\n- Acme Labs, ₹64,000, 12 days late\n- Northwind, ₹48,400, 5 days late\n- Globex, ₹40,000, due today\n- Initech, ₹30,000, due Friday'],
+  [/friendly reply/i, 'Hi, thanks for telling us. Sign-in broke for a few people after the update, and a fix goes out today. Sorry for the trouble.'],
   [/remind|draft/i, 'Drafted 4 friendly reminders, one per client, each with the invoice attached and a pay link.'],
   [/inbox|news|brief|sum/i, 'Three things worth your time today:\n\n1. The new release is out, with 2 fixes for the sync bug.\n2. Two customers asked for SSO this week.\n3. Ad spend is 8% under plan.'],
 ];
@@ -69,7 +70,7 @@ function samples(): Workflow[] {
         node({ id: 't_sort', kind: 'agent', name: 'Sort the request', x: 448, y: 32, botId: IDS.appu, task: 'Read the newest support email and sort it by how urgent it is.', answer: 'urgency: high | normal | low\nsummary: text' }),
         node({ id: 't_if', kind: 'condition', name: 'Urgent?', x: 936, y: 64, check: 'urgency = high' }),
         node({ id: 't_ping', kind: 'output', name: 'Tell me now', x: 1424, y: -24, title: 'Urgent request', message: 'Urgent: {{summary}}' }),
-        node({ id: 't_draft', kind: 'agent', name: 'Draft a reply', x: 1424, y: 264, botId: IDS.appu, task: 'Draft a short, friendly reply about: {{summary}}' }),
+        node({ id: 't_draft', kind: 'llm', name: 'Draft a reply', x: 1424, y: 336, prompt: 'Draft a short, friendly reply about: {{summary}}', system: 'Warm and plain. Three sentences at most.' }),
       ],
       edges: [edge('t_tr', 't_sort'), edge('t_sort', 't_if'), { ...edge('t_if', 't_ping'), branch: 'yes' }, { ...edge('t_if', 't_draft'), branch: 'no' }],
       createdAt: ago(9 * DAY), updatedAt: ago(DAY),
@@ -102,7 +103,7 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
     if (feeds.length && !passingInto(out, n.id).length) { out.stepRuns[i] = { stepId: n.id, status: 'skipped', attempts: [] }; continue; }
     const previous = previousOf(out, n.id);
     const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), previous, values: textsOf(out, n.id), now: t });
-    const took = n.kind === 'agent' ? 2 * MIN : 0;
+    const took = n.kind === 'agent' || n.kind === 'llm' ? 2 * MIN : 0;
     if (n.id === failAt) {
       const busy = 'The provider is busy. Wait a few minutes, then run the step again.';
       out.stepRuns[i] = { stepId: n.id, status: 'failed', attempts: [{ startedAt: t, endedAt: t + MIN, error: busy }, { startedAt: t + 2 * MIN, endedAt: t + 3 * MIN, error: busy }], ...(sent ? { sent } : {}), threadId: IDS.main, startedAt: t, endedAt: t + 3 * MIN };
@@ -112,7 +113,7 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
     }
     const answer = answerOf(n);
     const branch = branchOf(out, n);
-    const output = answer ? answer.output : n.kind === 'agent' ? replyFor(n.task) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
+    const output = answer ? answer.output : n.kind === 'agent' ? replyFor(n.task) : n.kind === 'llm' ? replyFor(n.prompt) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
     out.stepRuns[i] = { stepId: n.id, status: 'done', attempts: [{ startedAt: t, endedAt: t + took }], ...(sent !== undefined ? { sent } : {}), ...(output !== undefined ? { output } : {}), ...(answer ? { values: answer.values } : {}), ...(branch ? { branch } : {}), ...(n.kind === 'approval' ? { answer: 'approved' as const } : {}), ...(n.kind === 'agent' ? { threadId: IDS.main, tokens: { input: 5200, output: 640 } } : {}), startedAt: t, endedAt: t + took };
     t += took;
   }
@@ -181,7 +182,7 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
         if (after.status === 'waiting' && !after.stepRuns.some((s, j) => s.status === 'waiting' && after.nodes[j]!.kind === 'approval')) putR({ ...after, status: 'running' });
         advance(id);
       };
-      if (n.kind === 'agent') setTimeout(() => { const a = answerOf(n); done({ output: a?.output ?? replyFor(n.task), ...(a ? { values: a.values } : {}), tokens: { input: 4800 + i * 900, output: 520 + i * 60 } }); }, REPLY_MS + i * 300);
+      if (n.kind === 'agent' || n.kind === 'llm') setTimeout(() => { const a = answerOf(n); done({ output: a?.output ?? replyFor(n.kind === 'agent' ? n.task : n.prompt), ...(a ? { values: a.values } : {}), tokens: { input: 4800 + i * 900, output: 520 + i * 60 } }); }, REPLY_MS + i * 300);
       else if (n.kind === 'condition') setTimeout(() => done({ branch: branchOf(getRun(id), n), output: previousOf(getRun(id), n.id) }), 700);
       else if (n.kind === 'wait') setTimeout(() => done(), 3000);
       else setTimeout(() => done(), 500);

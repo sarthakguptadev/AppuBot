@@ -1481,6 +1481,7 @@ export default {
   'shared.effort.default': 'افتراضي',
   'shared.workflow.noBot': 'اختر بوتًا',
   'shared.workflow.sample': 'رد {bot}',
+  'shared.workflow.sampleModel': 'رد النموذج',
   'shared.workflow.botGone': 'حُذف هذا البوت. اختر بوتًا آخر',
   'shared.workflow.noTask': 'اكتب مهمة',
   'shared.workflow.noPrompt': 'اكتب موجّهًا',

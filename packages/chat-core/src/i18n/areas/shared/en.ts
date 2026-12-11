@@ -1418,6 +1418,7 @@ export const en = {
   // Workflows (workflows.ts): why a step can't run, and a dry run's stand-in for a bot's reply
   'shared.workflow.noBot': 'Pick a bot',
   'shared.workflow.sample': '{bot}’s reply',
+  'shared.workflow.sampleModel': 'The model’s reply',
   'shared.workflow.botGone': 'That bot was removed. Pick another',
   'shared.workflow.noTask': 'Write a task',
   'shared.workflow.noPrompt': 'Write a prompt',

@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. แจ้งคุณ: {text}',
   'main.agentBridge.wfWait': '{n}. รอ {minutes} นาที',
   'main.agentBridge.wfCondition': '{n}. ถ้า: {text}',
+  'main.agentBridge.wfLlm': '{n}. ถามโมเดล: {text}',
   'main.agentBridge.wfNewer': '{n}. ขั้นตอนจาก AppuBot ที่ใหม่กว่า',
   'main.agentBridge.wfTrigger': '{n}. เริ่มเมื่อ: {when}',
   'main.agentBridge.wfPrompt': '{n}. พรอมต์: {text}',

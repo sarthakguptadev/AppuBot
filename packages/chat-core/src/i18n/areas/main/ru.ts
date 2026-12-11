@@ -887,6 +887,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. Уведомить вас: {text}',
   'main.agentBridge.wfWait': '{n}. Ждать {minutes} мин',
   'main.agentBridge.wfCondition': '{n}. Если: {text}',
+  'main.agentBridge.wfLlm': '{n}. Спросить модель: {text}',
   'main.agentBridge.wfNewer': '{n}. Шаг из более нового AppuBot',
   'main.agentBridge.wfTrigger': '{n}. Запуск: {when}',
   'main.agentBridge.wfPrompt': '{n}. Промпт: {text}',

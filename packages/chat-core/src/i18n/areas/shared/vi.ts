@@ -1126,6 +1126,7 @@ export default {
   'shared.effort.default': 'Mặc định',
   'shared.workflow.noBot': 'Chọn một bot',
   'shared.workflow.sample': 'Câu trả lời của {bot}',
+  'shared.workflow.sampleModel': 'Câu trả lời của mô hình',
   'shared.workflow.botGone': 'Bot đó đã bị xóa. Hãy chọn bot khác',
   'shared.workflow.noTask': 'Hãy viết nhiệm vụ',
   'shared.workflow.noPrompt': 'Hãy viết lời nhắc',

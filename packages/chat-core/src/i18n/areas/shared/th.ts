@@ -1126,6 +1126,7 @@ export default {
   'shared.effort.default': 'ค่าเริ่มต้น',
   'shared.workflow.noBot': 'เลือกบอท',
   'shared.workflow.sample': 'คำตอบของ {bot}',
+  'shared.workflow.sampleModel': 'คำตอบของโมเดล',
   'shared.workflow.botGone': 'บอทนั้นถูกลบแล้ว เลือกบอทอื่น',
   'shared.workflow.noTask': 'เขียนงาน',
   'shared.workflow.noPrompt': 'เขียนพรอมต์',

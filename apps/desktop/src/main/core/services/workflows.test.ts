@@ -155,6 +155,32 @@ describe('workflows', () => {
     expect(run(r3.id).stepRuns[1]!.attempts.at(-1)!.error).toBe('The model didn’t answer yes or no');
   });
 
+  it('runs an LLM step on the model it names, with how to answer above the prompt, and reads its fields', async () => {
+    answer = (text) => (text.includes('Name the mood of') ? 'Sure: {"mood": "calm"}' : 'ok');
+    const intro = prompt('Rain on a tin roof');
+    const llm = { ...at, id: newId('wfn'), kind: 'llm', prompt: 'Name the mood of {{previous}}', system: 'One word, lower case.', providerId: ada.providerId, modelId: 'mood-model', effort: 'low', answer: 'mood: text' } as WorkflowNode;
+    const next = notify('Mood: {{mood}}', { title: 'Mood' });
+    sent.length = 0;
+    notices.length = 0;
+    const w = core.services.workflows.create({ name: 'Mood', ...chain(intro, llm, next) });
+    const r = core.services.workflows.run(w.id);
+    await settled(r.id);
+    const done = run(r.id);
+    expect(done.status).toBe('done');
+    expect(done.stepRuns[1]).toMatchObject({ values: { mood: 'calm' } });
+    expect(sent[0]).toContain('How to answer:\n\nOne word, lower case.\n\nName the mood of Rain on a tin roof');
+    expect(sent[0]).not.toContain('Its input:');
+    const thread = core.services.threads.get(done.stepRuns[1]!.threadId!)!;
+    expect(thread).toMatchObject({ providerId: ada.providerId, modelId: 'mood-model', effortId: 'low' });
+    expect(notices.find((n) => n.title === 'Mood')?.body).toBe('Mood: calm');
+
+    const empty = { ...llm, id: newId('wfn'), prompt: ' ' } as WorkflowNode;
+    const w2 = core.services.workflows.create({ name: 'Empty', nodes: [empty], edges: [] });
+    const r2 = core.services.workflows.run(w2.id);
+    await settled(r2.id);
+    expect(run(r2.id).stepRuns[0]!.attempts.at(-1)!.error).toBe('Write a prompt');
+  });
+
   it('asks once more when a structured answer doesn’t fit, then fails naming the fields', async () => {
     let asked = 0;
     const real = runtime.reply;

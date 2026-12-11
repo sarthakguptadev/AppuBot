@@ -26,7 +26,7 @@ import {
 } from '@appubot/protocol';
 import {
   clipInput, connectionProblem, dryRunBoard, edgePasses, feedsOf, fieldProblems, fieldTexts, fieldsFixPrompt, fieldsOf, groupsOn, inputProblems, inputText, parseCheck,
-  checkPasses, readAnswer, readYesNo, replyTextOf, runScope, stepFailure, valueProblemsText, valuesInto, workflowNodeProblem, workflowNodeText, type FieldValues,
+  checkPasses, readAnswer, readYesNo, replyTextOf, runScope, stepFailure, usesModel, valueProblemsText, valuesInto, workflowNodeProblem, workflowNodeText, type FieldValues,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -372,7 +372,7 @@ export class WorkflowsService {
 
   private textOf(r: WorkflowRun, index: number): string | undefined {
     const node = r.nodes[index]!;
-    const values = fieldTexts(r.nodes, r.edges, node.id, this.valuesOf(r), node.kind === 'agent' || node.kind === 'condition');
+    const values = fieldTexts(r.nodes, r.edges, node.id, this.valuesOf(r), usesModel(node));
     return workflowNodeText(node, { workflow: r.name, step: stepName(node), input: r.input, previous: this.previousOf(r, index), values, now: Date.now() });
   }
 
@@ -391,10 +391,11 @@ export class WorkflowsService {
       this.moveStep(runId, index, 'done', { ...(output !== undefined ? { output: clip(output) } : {}), ...(sent !== undefined ? { sent: clip(sent) } : {}), attempts: [{ startedAt: Date.now(), endedAt: Date.now() }], endedAt: Date.now() });
       this.advance(runId);
     };
-    const broken = node.kind === 'agent' || node.kind === 'condition' || node.kind === 'output' || node.kind === 'approval' ? this.fieldsBroken(r, index) : null;
+    const broken = node.kind === 'agent' || node.kind === 'llm' || node.kind === 'condition' || node.kind === 'output' || node.kind === 'approval' ? this.fieldsBroken(r, index) : null;
     if (broken) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, broken, true); return; }
     switch (node.kind) {
-      case 'agent': this.attempt(runId, index); return;
+      case 'agent':
+      case 'llm': this.attempt(runId, index); return;
       case 'trigger': {
         const { values } = inputProblems(fieldsOf(node), r.input);
         if (Object.keys(values).length) this.moveStep(runId, index, null, { values });
@@ -454,7 +455,7 @@ export class WorkflowsService {
     return (bots.find((b) => b.chief) ?? bots[0])?.id;
   }
 
-  /** One try of a step that needs a turn: an agent step's bot, or a condition's model (as the host bot, on the model it names). */
+  /** One try of a step that needs a turn: an agent step's bot, or an LLM step's or a condition's model (as the host bot, on the model it names). */
   private attempt(runId: string, index: number): void {
     const r = this.getRun(runId);
     const node = r.nodes[index]!;
@@ -465,7 +466,7 @@ export class WorkflowsService {
     if (problem) { this.failed(runId, index, problem, true); return; }
     const botId = node.kind === 'agent' ? node.botId! : this.hostBot();
     if (!botId) { this.failed(runId, index, t('shared.workflow.noBot'), true); return; }
-    const model: StepModel | undefined = node.kind === 'condition' && node.providerId ? { providerId: node.providerId, modelId: node.modelId, effort: node.effort } : undefined;
+    const model: StepModel | undefined = (node.kind === 'condition' || node.kind === 'llm') && node.providerId ? { providerId: node.providerId, modelId: node.modelId, effort: node.effort } : undefined;
     this.turn(runId, index, botId, this.textOf(r, index)!, model);
   }
 
@@ -533,7 +534,8 @@ export class WorkflowsService {
     if (fields.length) {
       const read = readAnswer(fields, reply);
       if ('problems' in read) {
-        if (!turn.fixing && node.kind === 'agent' && node.botId) { this.turn(turn.runId, turn.index, node.botId, fieldsFixPrompt(fields, read.problems), undefined, true); return; }
+        const botId = node.kind === 'agent' ? node.botId : this.hostBot();
+        if (!turn.fixing && botId) { this.turn(turn.runId, turn.index, botId, fieldsFixPrompt(fields, read.problems), undefined, true); return; }
         this.failed(turn.runId, turn.index, t('shared.workflow.answerDidntFit', { problems: valueProblemsText(read.problems) }), true);
         return;
       }
@@ -561,7 +563,7 @@ export class WorkflowsService {
     const node = r.nodes[index]!;
     const s = r.stepRuns[index]!;
     const tries = s.attempts.filter((a) => a.startedAt >= (s.resetAt ?? 0)).length;
-    if (!final && node.kind === 'agent' && tries <= node.retries) {
+    if (!final && (node.kind === 'agent' || node.kind === 'llm') && tries <= node.retries) {
       const wakeAt = Date.now() + this.retryWait(tries - 1);
       this.moveStep(runId, index, 'wait', { wakeAt });
       if (r.status === 'running') this.moveRun(runId, 'wait');
@@ -726,7 +728,7 @@ export class WorkflowsService {
       if (r.status !== 'running' && r.status !== 'waiting') continue;
       r.stepRuns.forEach((s, i) => {
         if (s.status === 'waiting' && s.wakeAt) this.timer(r.id, i, s.wakeAt);
-        else if (s.status === 'running' && (r.nodes[i]!.kind === 'agent' || r.nodes[i]!.kind === 'condition')) this.failed(r.id, i, t('main.workflows.restarted'));
+        else if (s.status === 'running' && (r.nodes[i]!.kind === 'agent' || r.nodes[i]!.kind === 'llm' || r.nodes[i]!.kind === 'condition')) this.failed(r.id, i, t('main.workflows.restarted'));
         else if (s.status === 'running') {
           // a step cut off by the restart (a notice) is done again
           this.moveStep(r.id, i, 'stop');

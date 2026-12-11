@@ -1339,6 +1339,7 @@ export default {
   'shared.effort.default': 'Domyślny',
   'shared.workflow.noBot': 'Wybierz bota',
   'shared.workflow.sample': 'Odpowiedź od {bot}',
+  'shared.workflow.sampleModel': 'Odpowiedź modelu',
   'shared.workflow.botGone': 'Ten bot został usunięty. Wybierz innego',
   'shared.workflow.noTask': 'Wpisz zadanie',
   'shared.workflow.noPrompt': 'Wpisz prompt',

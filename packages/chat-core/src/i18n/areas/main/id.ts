@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. Beri tahu kamu: {text}',
   'main.agentBridge.wfWait': '{n}. Tunggu {minutes} mnt',
   'main.agentBridge.wfCondition': '{n}. Jika: {text}',
+  'main.agentBridge.wfLlm': '{n}. Tanya model: {text}',
   'main.agentBridge.wfNewer': '{n}. Langkah dari AppuBot yang lebih baru',
   'main.agentBridge.wfTrigger': '{n}. Mulai: {when}',
   'main.agentBridge.wfPrompt': '{n}. Prompt: {text}',

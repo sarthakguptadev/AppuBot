@@ -1126,6 +1126,7 @@ export default {
   'shared.effort.default': 'Bawaan',
   'shared.workflow.noBot': 'Pilih bot',
   'shared.workflow.sample': 'Balasan {bot}',
+  'shared.workflow.sampleModel': 'Balasan model',
   'shared.workflow.botGone': 'Bot itu sudah dihapus. Pilih yang lain',
   'shared.workflow.noTask': 'Tulis tugas',
   'shared.workflow.noPrompt': 'Tulis prompt',

@@ -1197,6 +1197,7 @@ export default {
   'shared.effort.default': 'ডিফল্ট',
   'shared.workflow.noBot': 'একটি বট বেছে নিন',
   'shared.workflow.sample': '{bot}-এর উত্তর',
+  'shared.workflow.sampleModel': 'মডেলের উত্তর',
   'shared.workflow.botGone': 'সেই বট সরানো হয়েছে। অন্য একটি বাছুন',
   'shared.workflow.noTask': 'একটি কাজ লিখুন',
   'shared.workflow.noPrompt': 'একটি প্রম্পট লিখুন',

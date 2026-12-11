@@ -898,6 +898,7 @@ export const en = {
   'main.agentBridge.wfNotify': '{n}. Notify you: {text}',
   'main.agentBridge.wfWait': '{n}. Wait {minutes} min',
   'main.agentBridge.wfCondition': '{n}. If: {text}',
+  'main.agentBridge.wfLlm': '{n}. Ask a model: {text}',
   'main.agentBridge.wfNewer': '{n}. A step from a newer AppuBot',
   'main.agentBridge.wfTrigger': '{n}. Starts: {when}',
   'main.agentBridge.wfPrompt': '{n}. Prompt: {text}',

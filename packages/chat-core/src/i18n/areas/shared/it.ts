@@ -1197,6 +1197,7 @@ export default {
   'shared.effort.default': 'Predefinito',
   'shared.workflow.noBot': 'Scegli un bot',
   'shared.workflow.sample': 'Risposta di {bot}',
+  'shared.workflow.sampleModel': 'Risposta del modello',
   'shared.workflow.botGone': 'Quel bot è stato rimosso. Scegline un altro',
   'shared.workflow.noTask': 'Scrivi un compito',
   'shared.workflow.noPrompt': 'Scrivi un prompt',

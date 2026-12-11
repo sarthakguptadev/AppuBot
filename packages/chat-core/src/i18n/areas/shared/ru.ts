@@ -1339,6 +1339,7 @@ export default {
   'shared.effort.default': 'По умолчанию',
   'shared.workflow.noBot': 'Выберите бота',
   'shared.workflow.sample': 'Ответ {bot}',
+  'shared.workflow.sampleModel': 'Ответ модели',
   'shared.workflow.botGone': 'Этот бот удалён. Выберите другого',
   'shared.workflow.noTask': 'Напишите задачу',
   'shared.workflow.noPrompt': 'Напишите промпт',

@@ -97,6 +97,7 @@ export class WorkflowTools {
       case 'approval': return t('main.agentBridge.wfApproval', { n: k, text: clip(n.question, CARD_TEXT) });
       case 'output': return t('main.agentBridge.wfNotify', { n: k, text: clip(n.message || n.title || '…', CARD_TEXT) });
       case 'wait': return t('main.agentBridge.wfWait', { n: k, minutes: n.minutes });
+      case 'llm': return t('main.agentBridge.wfLlm', { n: k, text: clip(n.prompt, CARD_TEXT) });
       case 'condition': return t('main.agentBridge.wfCondition', { n: k, text: clip(n.check.trim() || n.rule, CARD_TEXT) });
       case 'unknown': return t('main.agentBridge.wfNewer', { n: k });
     }

@@ -140,6 +140,19 @@ export function workflowAgentPrompt(node: Extract<WorkflowNode, { kind: 'agent' 
   ].join('\n\n');
 }
 
+/** What an LLM step's model is sent: a line saying where it is, how to answer, the prompt filled in, and its input unless placed. */
+export function workflowLlmPrompt(node: Extract<WorkflowNode, { kind: 'llm' }>, c: WorkflowTextContext & { workflow: string; step: string }): string {
+  const system = fillWorkflowText(node.system, c).trim();
+  const previous = !PREVIOUS.test(node.prompt) && !PREVIOUS.test(node.system) ? c.previous?.trim() : undefined;
+  return [
+    `(Workflow "${c.workflow}", step "${c.step}". Answer the prompt below from what you know and the input, with no tools. Your reply is this step's result: the next step gets it, so reply with the result itself.)`,
+    ...(system ? [`How to answer:\n\n${system}`] : []),
+    fillWorkflowText(node.prompt, c).trim(),
+    ...(previous ? [`Its input:\n\n${previous}`] : []),
+    ...(fieldsOf(node).length ? [fieldsPrompt(fieldsOf(node))] : []),
+  ].join('\n\n');
+}
+
 /** What a condition's model is asked: the rule, the input, and to answer yes or no. */
 export function workflowRulePrompt(node: Extract<WorkflowNode, { kind: 'condition' }>, c: WorkflowTextContext & { workflow: string; step: string }): string {
   return [
@@ -154,6 +167,9 @@ export function readYesNo(reply: string): WorkflowBranch | null {
   const word = /^[^a-z]*([a-z]+)/i.exec(reply.trim())?.[1]?.toLowerCase();
   return word === 'yes' || word === 'true' ? 'yes' : word === 'no' || word === 'false' ? 'no' : null;
 }
+
+/** the step is a model's turn: an agent step, an LLM step, or a condition that a model decides */
+export const usesModel = (n: WorkflowNode): boolean => n.kind === 'agent' || n.kind === 'llm' || (n.kind === 'condition' && !n.check.trim());
 
 /** a step's input as it goes in: what feeds it, joined, cut to `WORKFLOW_INPUT_MAX` */
 export const clipInput = (s: string | undefined): string | undefined => (s && s.length > WORKFLOW_INPUT_MAX ? s.slice(0, WORKFLOW_INPUT_MAX) : s);
@@ -174,6 +190,7 @@ export function edgePasses(e: WorkflowEdge, from: WorkflowNode | undefined, run:
 export function workflowNodeText(node: WorkflowNode, c: WorkflowTextContext & { workflow: string; step: string }): string | undefined {
   switch (node.kind) {
     case 'agent': return workflowAgentPrompt(node, c);
+    case 'llm': return workflowLlmPrompt(node, c);
     case 'approval': return fillWorkflowText(node.question, c).trim();
     case 'output': return (node.message.trim() ? fillWorkflowText(node.message, c) : c.previous ?? '').trim();
     case 'prompt': return fillWorkflowText(node.text, c).trim();
@@ -195,6 +212,7 @@ export function workflowNodeProblem(node: WorkflowNode, botName: (id: string) =>
       if (!node.task.trim()) return t('shared.workflow.noTask');
       return null;
     case 'prompt': return node.text.trim() ? null : t('shared.workflow.noPrompt');
+    case 'llm': return node.prompt.trim() ? null : t('shared.workflow.noPrompt');
     case 'approval': return node.question.trim() ? null : t('shared.workflow.noQuestion');
     case 'output': return hasInput || node.message.trim() ? null : t('shared.workflow.needsInput');
     case 'condition':
@@ -230,9 +248,9 @@ export function dryRunBoard(nodes: readonly WorkflowNode[], edges: readonly Work
       if (problem) { runs.set(n.id, { stepId: n.id, status: 'failed', attempts: [{ ...at, error: problem }], ...at }); continue; }
       const step = n.name?.trim() || n.kind;
       const valuesOf = (id: string) => runs.get(id)?.values as FieldValues | undefined;
-      const values = fieldTexts(nodes, edges, n.id, valuesOf, n.kind === 'agent' || n.kind === 'condition');
+      const values = fieldTexts(nodes, edges, n.id, valuesOf, usesModel(n));
       const sent = workflowNodeText(n, { workflow: o.workflow, step, input: o.input, previous, values, now: o.now });
-      const output = n.kind === 'agent' ? t('shared.workflow.sample', { bot: o.botName(n.botId!) ?? '' }) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
+      const output = n.kind === 'agent' ? t('shared.workflow.sample', { bot: o.botName(n.botId!) ?? '' }) : n.kind === 'llm' ? t('shared.workflow.sampleModel') : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
       const check = n.kind === 'condition' && n.check.trim() ? parseCheck(n.check) : null;
       const branch: WorkflowBranch | undefined = n.kind !== 'condition' ? undefined : check ? (checkPasses(check, valuesInto(nodes, edges, n.id, valuesOf)) ? 'yes' : 'no') : 'yes';
       const given = n.kind === 'trigger' ? inputProblems(fieldsOf(n), o.input) : undefined;

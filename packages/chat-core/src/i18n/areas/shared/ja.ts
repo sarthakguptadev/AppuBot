@@ -1126,6 +1126,7 @@ export default {
   'shared.effort.default': 'デフォルト',
   'shared.workflow.noBot': 'ボットを選択',
   'shared.workflow.sample': '{bot} の返信',
+  'shared.workflow.sampleModel': 'モデルの返信',
   'shared.workflow.botGone': 'そのボットは削除されました。別のボットを選んでください',
   'shared.workflow.noTask': 'タスクを入力してください',
   'shared.workflow.noPrompt': 'プロンプトを入力してください',

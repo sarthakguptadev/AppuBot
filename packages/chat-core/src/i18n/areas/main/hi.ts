@@ -873,6 +873,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. आपको सूचित करें: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} मिनट रुकें',
   'main.agentBridge.wfCondition': '{n}. अगर: {text}',
+  'main.agentBridge.wfLlm': '{n}. मॉडल से पूछें: {text}',
   'main.agentBridge.wfNewer': '{n}. नए AppuBot का एक चरण',
   'main.agentBridge.wfTrigger': '{n}. शुरुआत: {when}',
   'main.agentBridge.wfPrompt': '{n}. प्रॉम्प्ट: {text}',

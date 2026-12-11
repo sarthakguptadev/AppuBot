@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. 나에게 알림: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes}분 기다리기',
   'main.agentBridge.wfCondition': '{n}. 조건: {text}',
+  'main.agentBridge.wfLlm': '{n}. 모델에 묻기: {text}',
   'main.agentBridge.wfNewer': '{n}. 더 새로운 AppuBot의 단계',
   'main.agentBridge.wfTrigger': '{n}. 시작: {when}',
   'main.agentBridge.wfPrompt': '{n}. 프롬프트: {text}',
