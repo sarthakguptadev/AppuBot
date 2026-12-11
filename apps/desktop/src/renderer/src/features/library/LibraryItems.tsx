@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { LibraryItem, LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
-import { Download, ExternalLink, File, FolderOpen, MessageCircle, MoreHorizontal, Play } from '../../components/ui/icons';
+import { Download, ExternalLink, FolderOpen, MessageCircle, MoreHorizontal, Play } from '../../components/ui/icons';
 import { Button, Icon, Menu, RevealImg, cn, type MenuItem } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { native } from '../../lib/native';
@@ -18,6 +18,7 @@ import { downloadRemoteFile, useFileSrc, useRemoteComputer } from '../cloud/remo
 import { openInApp } from '../files/FileViewer';
 import { byDay, chatAttr, chatOf, dayHeading, goToChat, pictureSrc } from './library';
 import { columnsFor, masonry } from './layout';
+import { typeGlyph } from './glyph';
 
 export type LibraryView = 'mosaic' | 'grid' | 'list';
 
@@ -108,20 +109,19 @@ const TINT: Record<LibraryType, string> = {
   image: BLUE, media: '#d6409f', document: 'var(--ab-danger)', code: '#f08c00', sheet: 'var(--ab-success)', other: BLUE,
 };
 /** plain text (notes, Markdown, a page) reads as text: blue, not a document's red */
-const TEXT_ENDINGS = new Set(['MD', 'MARKDOWN', 'TXT', 'LOG', 'HTM', 'HTML']);
-
-/** A file's type as a tile: its ending ("PDF", "XLSX") in its type's ink on a wash of it. */
+const TEXT_ENDINGS = new Set(['md', 'markdown', 'txt', 'log', 'htm', 'html']);
+/** A file's type as a tile: its glyph in its type's ink on a wash of it. */
 export function TypeBadge({ item, size }: { item: LibraryItem; size: 36 | 48 }) {
-  const label = fileExtLabel(item.file?.name ?? (item.link ? linkFile(item.link.url) : '')).slice(0, 4);
+  const ending = fileExtLabel(item.file?.name ?? (item.link ? linkFile(item.link.url) : '')).toLowerCase();
   const type = itemType(item);
-  const tint = type === 'document' && TEXT_ENDINGS.has(label) ? BLUE : TINT[type];
+  const tint = type === 'document' && TEXT_ENDINGS.has(ending) ? BLUE : TINT[type];
   return (
     <span
       aria-hidden
-      className={cn('squircle grid shrink-0 place-items-center rounded-[8px] font-mono font-semibold tracking-tight', size === 48 ? 'size-12 text-[13px]' : 'size-9', size === 36 && (label.length > 3 ? 'text-[10.5px]' : 'text-[12px]'))}
+      className={cn('squircle grid shrink-0 place-items-center rounded-[8px]', size === 48 ? 'size-12' : 'size-9')}
       style={{ background: `color-mix(in srgb, ${tint} 13%, transparent)`, color: `color-mix(in srgb, ${tint} 82%, var(--ab-fg))` }}
     >
-      {label || <Icon icon={File} size={size === 48 ? 20 : 16} />}
+      <Icon icon={typeGlyph({ kind: item.kind, name: item.file?.name ?? (item.link ? linkFile(item.link.url) : ''), mimeType: item.file?.mimeType })} size={size === 48 ? 24 : 20} />
     </span>
   );
 }
