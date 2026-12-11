@@ -8,8 +8,8 @@ export const ZOOM_MAX = 2;
 /** one zoom step, by button, key or wheel notch */
 export const ZOOM_STEP = 1.2;
 export const ZOOM_PRESETS = [0.25, 0.5, 0.75, 1, 1.5, 2] as const;
-/** zoom to fit leaves this much room around everything */
-export const FIT_MARGIN = 64;
+/** zoom to fit leaves this much room around the board */
+export const FIT_MARGIN = 120;
 /** the dot grid's pitch at 100% */
 export const DOT_PITCH = 20;
 /** a press moves this far before it counts as a drag */
