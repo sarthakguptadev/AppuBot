@@ -11,7 +11,7 @@ export const isAsk = (r: Reason): boolean => r === 'question' || r === 'approval
 export interface Wake { key: string; botId: string; botName: string; reason: Reason; at: number }
 
 /**
- * The waiting chats to fetch so their question shows: each once, never while it loads, and again only after it has
+ * The waiting chats to fetch so the question each one waits on shows: each once, never while it loads, and again only after it has
  * loaded (a reconnect marks loaded chats stale). `asked` is the caller's record of what it has fetched, kept here.
  * Fetching touches the store, so asking for the same chat on every change would never settle.
  */
