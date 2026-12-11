@@ -37,6 +37,8 @@ export interface MenuItem {
    * Toggling it leaves the menu open; a click anywhere else on the row picks the item.
    */
   pin?: { on: boolean; label: string; onToggle: () => void };
+  /** picking it leaves the menu open (a row that loads more rows) */
+  stay?: boolean;
 }
 
 /**
@@ -172,7 +174,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
     onClose(refocus);
     if (refocus && to?.isConnected) to.focus({ preventScroll: true });
   };
-  const pick = (it: Omit<MenuItem, 'items' | 'more'>) => { close(true); it.onSelect(); };
+  const pick = (it: Omit<MenuItem, 'items' | 'more'>) => { if (!it.stay) close(true); it.onSelect(); };
 
   const onMenuKey = (e: ReactKeyboardEvent) => {
     const list = menuItems(menu.current);

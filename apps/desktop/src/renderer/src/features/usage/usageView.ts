@@ -38,9 +38,9 @@ export function formatCost(n: number, locale?: string): string {
   return usd(n, digits);
 }
 
-/** a cost on the chart's axis: compact from $1,000 ("$1.2K") */
+/** a cost on the chart's axis: the cost format ("$25.00"), compact from $1,000 ("$1.2K") */
 export const axisCost = (n: number, locale?: string): string =>
-  n >= 1000 ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n) : formatCost(n, locale).replace(/\.00(?=\D*$)/, '');
+  n >= 1000 ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n) : formatCost(n, locale);
 
 /** "1.15M", "28.22K", "950": compact with at most two decimals */
 export const compact = (n: number, locale?: string): string =>

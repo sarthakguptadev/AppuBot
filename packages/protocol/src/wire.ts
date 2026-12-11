@@ -808,7 +808,7 @@ export const Methods = {
   'routines.list': { params: Empty, result: z.array(RoutineSchema) },
   /** the runs that started in [from, to), oldest first */
   'routines.runs': { params: z.object({ from: Timestamp, to: Timestamp }), result: z.array(RoutineRunSchema) },
-  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
+  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true, once: true, timeZone: true, onLimit: true, onMissed: true, newThread: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
   'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true })) }), result: RoutineSchema },
   'routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'routines.runNow': { params: z.object({ id: Id }), result: ThreadSchema },

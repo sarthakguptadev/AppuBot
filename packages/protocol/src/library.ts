@@ -74,6 +74,18 @@ export const LibraryMethods = {
       counts: z.partialRecord(LibraryType, z.number().int().nonnegative()).optional(),
     }),
   },
+  /**
+   * The Library's places and how many files each holds, whatever the search: every file, the recent ones (shared at
+   * or after `recentSince`), and each bot's, with when its newest came. A bot with none is left out.
+   */
+  'files.libraryPlaces': {
+    params: z.object({ recentSince: Timestamp }),
+    result: z.object({
+      total: z.number().int().nonnegative(),
+      recent: z.number().int().nonnegative(),
+      bots: z.array(z.object({ botId: Id, count: z.number().int().nonnegative(), latest: Timestamp })),
+    }),
+  },
   /** a picture kept in a message (`LibraryItem.picture`): its bytes, base64 */
   'files.picture': {
     params: z.object({ messageId: Id, part: z.number().int().nonnegative() }),

@@ -373,6 +373,9 @@ export const planningState = (): 'empty' | 'loading' | 'error' | undefined => {
   return v === 'empty' || v === 'loading' || v === 'error' ? v : undefined;
 };
 
+/** a one-off `days` from today at `hour`, with its minute as a cron */
+const onceIn = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return { once: d.getTime(), schedule: `0 ${hour} ${d.getDate()} ${d.getMonth() + 1} *` }; };
+
 const routines: Routine[] = [
   {
     id: IDS.routineInbox, botId: IDS.appu, name: 'Morning inbox digest',
@@ -392,7 +395,8 @@ const routines: Routine[] = [
     { id: 'rt_backup', botId: IDS.appu, name: 'Back up the photo library', prompt: 'Copy new photos to the backup drive.', schedule: '30 7 * * 0,3', enabled: true, deliverTo: 'notify', createdAt: ago(40 * DAY), updatedAt: ago(40 * DAY) },
     { id: 'rt_build', botId: IDS.appu, name: 'Watch the build', prompt: 'Check the CI run and tell me if it failed.', schedule: '*/15 9-18 * * 1-5', enabled: true, deliverTo: 'notify', createdAt: ago(10 * DAY), updatedAt: ago(10 * DAY) },
     { id: 'rt_invoices', botId: IDS.ledger, name: 'Chase unpaid invoices', prompt: 'List invoices past due and draft reminders.', schedule: '0 10 * * 2', enabled: false, deliverTo: 'notify', createdAt: ago(30 * DAY), updatedAt: ago(30 * DAY) },
-    { id: 'rt_spend', botId: IDS.ledger, name: 'Weekly spending', prompt: 'Summarise the week’s spending in five lines.', schedule: '0 17 * * 4', enabled: true, deliverTo: 'notify', createdAt: ago(25 * DAY), updatedAt: ago(25 * DAY) },
+    { id: 'rt_spend', botId: IDS.ledger, name: 'Weekly spending', prompt: 'Summarise the week’s spending in five lines.', schedule: '0 17 * * 4', timeZone: 'Asia/Kolkata', enabled: true, deliverTo: 'notify', createdAt: ago(25 * DAY), updatedAt: ago(25 * DAY) },
+    { id: 'rt_tax', botId: IDS.ledger, name: 'Advance tax reminder', prompt: 'Work out this quarter’s advance tax and remind me to pay it.', ...onceIn(2, 15), onMissed: 'once', enabled: true, deliverTo: 'notify', createdAt: ago(2 * DAY), updatedAt: ago(2 * DAY) },
   ] satisfies Routine[] : []),
 ];
 

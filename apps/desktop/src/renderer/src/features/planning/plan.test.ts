@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine, RoutineRun } from '@appubot/protocol';
-import { DAY_CAP, byHour, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
+import { DAY_CAP, byHour, droppedSettings, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
 
 const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Routine => ({
   id, botId: 'bot_a', name: id, prompt: 'p', schedule, enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0, ...extra,
@@ -101,5 +101,29 @@ describe('planning', () => {
     expect(startTime(MON, at(MON, 10, 20), 8)).toBe('11:00');
     expect(startTime(nextDay(MON), at(MON, 10, 20))).toBe('09:00');
     expect(startTime(nextDay(MON), at(MON, 10, 20), 7)).toBe('07:00');
+  });
+
+  it('places a one-off on its one day, and lists it until its time passes', () => {
+    const when = at(nextDay(MON, 2), 15);
+    const one = routine('once', '0 15 9 12 *', { once: when });
+    expect([...planDays([one], week, { now: at(MON, 10) }).values()].flat().map((r) => r.at)).toEqual([when]);
+    expect(upcoming([one], { now: at(MON, 10) }).map((r) => r.at)).toEqual([when]);
+    expect(upcoming([one], { now: when + 1 })).toEqual([]);
+    expect([...planDays([{ ...one, enabled: false }], week, { now: at(MON, 10) }).values()].flat().map((r) => r.status)).toEqual(['paused']);
+  });
+
+  it('reads a routine in its own zone before the computer\'s', () => {
+    const plan = planDays([routine('tokyo', '0 9 * * *', { timeZone: 'Asia/Tokyo' })], weekDays(MON), { now: MON - 2 * 86_400_000, timeZone: 'America/New_York' });
+    const runs = [...plan.values()].flat();
+    expect(runs.length).toBeGreaterThan(5);
+    for (const r of runs) expect(new Date(r.at).getUTCHours()).toBe(0);
+  });
+
+  it('notices a computer that dropped run settings it was sent', () => {
+    const got = routine('r', '0 9 * * *');
+    expect(droppedSettings({ once: 5 }, got)).toBe(true);
+    expect(droppedSettings({ newThread: true }, got)).toBe(true);
+    expect(droppedSettings({ onLimit: 'skip', onMissed: 'once' }, { ...got, onLimit: 'skip', onMissed: 'once' })).toBe(false);
+    expect(droppedSettings({ onLimit: 'wait', onMissed: 'skip', newThread: false }, got)).toBe(false);
   });
 });

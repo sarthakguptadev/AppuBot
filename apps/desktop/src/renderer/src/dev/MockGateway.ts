@@ -36,6 +36,7 @@ import { mainActions } from './mockMessages';
 import { FRAME_H, FRAME_W, frameImage, placeholderFileUrl } from './mockFrame';
 import { createHandlers, type Handlers } from './mockHandlers';
 import { mockPageUrl } from './mockDocuments';
+import { librarySample } from './mockLibrary';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
@@ -188,6 +189,8 @@ export class MockGateway implements GatewayLike {
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string {
     const rel = typeof file === 'string' ? file : file.url;
     if (/^(data:|blob:|https?:)/.test(rel)) return rel;
+    const sample = librarySample(rel);
+    if (sample) return sample;
     const f = this.files.find((x) => x.url === rel || rel.startsWith(`${x.url}?`));
     return placeholderFileUrl(f?.name ?? rel.split('/').pop() ?? 'file', f?.mimeType ?? 'image/png');
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cronToSpec, specToCron } from './schedule';
-import { cronToHuman } from './format';
+import { cronToHuman, routineScheduleText } from './format';
 
 describe('routine schedules', () => {
   it('reads cron back into what the editor picks, and writes it again unchanged', () => {
@@ -11,5 +11,14 @@ describe('routine schedules', () => {
   });
   it('says a list of days in words', () => {
     expect(cronToHuman('0 18 * * 1,3,5')).toMatch(/^Mon, Wed and Fri at /);
+  });
+
+  it('says hour windows, yearly dates and one-offs in words', () => {
+    expect(cronToHuman('0 9-17/2 * * 1-5')).toMatch(/^Every 2 hours, 9.*–5.*, weekdays$/);
+    expect(cronToHuman('30 8-20 * * 0,6')).toMatch(/^Every hour at :30, 8.*–8.*, Sat and Sun$/);
+    expect(cronToHuman('0 9 15 3 *')).toMatch(/^Every year on Mar 15 at /);
+    expect(cronToHuman('*/15 9-18 * * 1-5')).toMatch(/^Every 15 minutes, 9.*–6.*, weekdays$/);
+    expect(routineScheduleText({ schedule: '0 16 10 1 *', once: new Date(2031, 0, 10, 16).getTime() })).toMatch(/^Once on Jan 10, 2031 at /);
+    expect(routineScheduleText({ schedule: '0 9 * * 1-5' })).toBe(cronToHuman('0 9 * * 1-5'));
   });
 });

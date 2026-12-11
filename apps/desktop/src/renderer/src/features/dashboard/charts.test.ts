@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DashboardChartSchema } from '@appubot/protocol';
 import { Chart, Funnel, Radar, Scatter, dateLabels, monotonePath, niceTicks, radarTop, unitFormat } from './charts';
+import { Candles, ganttScale, sankeyLayout } from './chartsMore';
 
 const draw = (C: typeof Radar, data: unknown) => renderToStaticMarkup(createElement(C, { data: DashboardChartSchema.parse(data), width: 320, height: 220, hidden: new Set<number>(), hot: null, title: 'T' }));
 
@@ -84,5 +85,41 @@ describe('numbers, dates and steps in a chart', () => {
     const ys = [...d.matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1]));
     expect(Math.max(...ys)).toBeLessThanOrEqual(10);
     expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('flows, candles and tasks', () => {
+  it('lays a sankey out in columns from its sources, each band as thick as its flow', () => {
+    const { nodes, links } = sankeyLayout([{ source: 'A', target: 'B', value: 6 }, { source: 'A', target: 'C', value: 4 }, { source: 'B', target: 'D', value: 6 }], 400, 200);
+    expect(nodes.map((n) => [n.name, n.depth])).toEqual([['A', 0], ['B', 1], ['C', 1], ['D', 2]]);
+    expect(nodes[0]!.x).toBe(0);
+    expect(nodes[3]!.x).toBe(400 - 16);
+    expect(links[0]!.w / links[1]!.w).toBeCloseTo(6 / 4);
+    expect(nodes[0]!.h).toBeCloseTo(links[0]!.w + links[1]!.w);
+  });
+
+  it('opens a gantt by day, week or month for its span', () => {
+    expect(ganttScale(21)).toBe('day');
+    expect(ganttScale(22)).toBe('week');
+    expect(ganttScale(121)).toBe('month');
+  });
+
+  it('takes a sankey only with links, candles one a label, and gantt tasks that end after they start', () => {
+    expect(DashboardChartSchema.safeParse({ type: 'sankey', links: [{ source: 'a', target: 'b', value: 1 }] }).success).toBe(true);
+    expect(DashboardChartSchema.safeParse({ type: 'sankey', links: [{ source: 'a', target: 'a', value: 1 }] }).success).toBe(false);
+    expect(DashboardChartSchema.safeParse({ type: 'candlestick', labels: ['2026-11-03'], candles: [{ open: 1, high: 2, low: 0, close: 1.5 }] }).success).toBe(true);
+    expect(DashboardChartSchema.safeParse({ type: 'candlestick', labels: [], candles: [{ open: 1, high: 2, low: 0, close: 1.5 }] }).success).toBe(false);
+    expect(DashboardChartSchema.safeParse({ type: 'gantt', tasks: [{ name: 'x', start: '2026-11-03', end: '2026-11-05' }] }).success).toBe(true);
+    expect(DashboardChartSchema.safeParse({ type: 'gantt', tasks: [{ name: 'x', start: '2026-11-05', end: '2026-11-03' }] }).success).toBe(false);
+    expect(DashboardChartSchema.safeParse({ type: 'gantt', tasks: [{ name: 'x', start: '2016-01-01', end: '2026-11-03' }] }).success).toBe(false);
+    expect(DashboardChartSchema.safeParse({ type: 'line', labels: ['a'], series: [] }).success).toBe(false);
+  });
+
+  it('draws candles rising and falling, and names the gantt\'s tasks', () => {
+    const candles = renderToStaticMarkup(createElement(Candles, { data: DashboardChartSchema.parse({ type: 'candlestick', labels: ['2026-11-03', '2026-11-04'], candles: [{ open: 1, high: 3, low: 0, close: 2, volume: 5 }, { open: 2, high: 2.5, low: 1, close: 1.2 }] }), width: 320, height: 220, hidden: new Set<number>(), hot: null, title: 'T' }));
+    expect(candles).toContain('var(--chart-3)');
+    expect(candles).toContain('var(--chart-8)');
+    const table = renderToStaticMarkup(createElement(Chart, { data: DashboardChartSchema.parse({ type: 'gantt', tasks: [{ name: 'Ship it', start: '2026-11-03', end: '2026-11-05' }] }), title: 'Plan' }));
+    expect(table).toContain('<th scope="row">Ship it</th>');
   });
 });

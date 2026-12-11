@@ -201,6 +201,12 @@ export const en = {
   'shared.trail.changedRoutineLive': 'Changing a routine',
   'shared.trail.deletedRoutine': 'Deleted a routine',
   'shared.trail.deletedRoutineLive': 'Deleting a routine',
+  'shared.trail.lookedAtDashboard': 'Looked at the Dashboard',
+  'shared.trail.lookedAtDashboardLive': 'Looking at the Dashboard',
+  'shared.trail.changedDashboard': 'Changed the Dashboard',
+  'shared.trail.changedDashboardLive': 'Changing the Dashboard',
+  'shared.trail.removedDashboardCard': 'Removed a Dashboard card',
+  'shared.trail.removedDashboardCardLive': 'Removing a Dashboard card',
   'shared.trail.listedWorkflows': 'Listed the workflows',
   'shared.trail.listedWorkflowsLive': 'Listing the workflows',
   'shared.trail.readWorkflow': 'Read a workflow',
@@ -1255,6 +1261,11 @@ export const en = {
   'shared.schedule.daysAt': '{days} at {time}',
   // {day}: the day of the month, a number
   'shared.schedule.monthlyAt': 'Monthly on day {day} at {time}',
+  'shared.schedule.onceAt': 'Once on {date} at {time}',
+  'shared.schedule.yearlyAt': 'Every year on {date} at {time}',
+  'shared.schedule.between': '{what}, {from}–{to}',
+  'shared.schedule.onDays': '{what}, {days}',
+  'shared.schedule.weekdays': 'weekdays',
 
   // Odds and ends: version checks, thread titles.
   'shared.thread.new': 'New thread',
