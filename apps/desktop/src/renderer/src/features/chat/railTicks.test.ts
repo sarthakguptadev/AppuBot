@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
-import { RAIL_SHARE, TICK_PITCH, answerStart, currentTick, questionLine, tickPitch, tickWidth } from './scrollRail';
+import { RAIL_SHARE, TICK_PITCH, answerStart, currentTick, questionLine, tickPitch, tickWidth } from './railTicks';
 import { RAIL_GLIDE_MS } from './Transcript';
 
 const msg = (role: 'user' | 'agent', text: string) => ({ role, parts: [{ type: 'text', text }] }) as Pick<Message, 'role' | 'parts'>;

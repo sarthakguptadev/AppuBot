@@ -6,7 +6,7 @@ import { useReducedMotion } from 'motion/react';
 import { cn } from '../../components/ui';
 import { getState, useStore } from '../../lib/store';
 import { t, useT } from '../../lib/i18n';
-import { answerStart, currentTick, questionLine, tickPitch, tickWidth } from './scrollRail';
+import { answerStart, currentTick, questionLine, tickPitch, tickWidth } from './railTicks';
 
 const rowOf = (root: HTMLElement | null, id: string) => root?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`) ?? null;
 
