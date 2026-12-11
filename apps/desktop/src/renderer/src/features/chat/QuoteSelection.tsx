@@ -1,16 +1,37 @@
-// Quote a reply: select text inside one of the bot's replies and a small "Quote" button
-// floats above the selection; it hands the words to the composer (QUOTE_EVENT), which shows them as a quote above your
-// message and sends them as a Markdown quote before it, so the bot knows exactly what you mean.
-import { useEffect, useState } from 'react';
-import { MessageSquare } from '../../components/ui/icons';
-import { Icon } from '../../components/ui';
-import { useT } from '../../lib/i18n';
+// Words selected in one of the bot's replies float a bar above them: a field to ask about them in your own words, then
+// Quote (hands them to the composer, QUOTE_EVENT, which shows them above your message and sends them as a Markdown
+// quote before it), Explain and Improve, and behind › Shorten and Grammar. Asking or a preset sends at once, the words
+// quoted before the request, so the bot knows exactly what you mean.
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { ArrowUp, ChevronLeft, ChevronRight, MessageSquare } from '../../components/ui/icons';
+import { Icon, cn } from '../../components/ui';
+import { useHotkey } from '../../lib/hooks';
+import { t, useT } from '../../lib/i18n';
 
 export const QUOTE_EVENT = 'appubot:quote';
 export interface QuoteRequest { threadId: string; text: string }
 
 /** Longest quote kept (a whole long reply can still be selected; its start is what matters). */
 const QUOTE_MAX = 2000;
+
+/** `text` with each of `quotes` before it as a Markdown quote. */
+export function withQuotes(quotes: string[], text: string): string {
+  if (!quotes.length) return text;
+  const block = quotes.map((q) => q.split('\n').map((l) => `> ${l}`.trimEnd()).join('\n')).join('\n\n');
+  return text.trim() ? `${block}\n\n${text}` : block;
+}
+
+/** The ready requests about the selected words: the first set shows beside Quote, the rest behind ›. */
+export const PRESETS = [
+  { id: 'explain', label: 'chat.selection.explain', prompt: 'chat.selection.explainPrompt' },
+  { id: 'improve', label: 'chat.selection.improve', prompt: 'chat.selection.improvePrompt' },
+  { id: 'shorten', label: 'chat.selection.shorten', prompt: 'chat.selection.shortenPrompt' },
+  { id: 'grammar', label: 'chat.selection.grammar', prompt: 'chat.selection.grammarPrompt' },
+] as const;
+const FIRST = 2;
+
+/** What goes to the bot for a request about the selected words: the words quoted, then the request. */
+export const askAbout = (quote: string, request: string): string => withQuotes([quote], request.trim());
 
 /** The text selected in one of this chat's replies, to quote ('' where there is none). */
 export function selectedQuote(threadId: string): string {
@@ -28,14 +49,28 @@ export function sendQuote(threadId: string, text: string): void {
   window.getSelection()?.removeAllRanges();
 }
 
-export function QuoteSelection({ threadId }: { threadId: string }) {
-  const t = useT();
+const PART = 'squircle ab-pill rounded-control flex h-7 shrink-0 items-center gap-1.5 px-2.5 text-ui font-medium tracking-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
+const ROUND = 'grid size-7 shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)]';
+
+/** `onAsk` sends a message in this chat (false when it couldn't go). */
+export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (text: string) => Promise<boolean> | boolean }) {
+  useT();
   const [at, setAt] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [draft, setDraft] = useState('');
+  const [page, setPage] = useState<0 | 1>(0);
+  /** the set of presets just came in from this side (index.css .chat-sel-in) */
+  const [from, setFrom] = useState<'start' | 'end' | null>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  /** the words the bar is open for */
+  const shown = useRef('');
+  const holding = () => !!bar.current && bar.current.contains(document.activeElement);
 
   useEffect(() => {
     let frame = 0;
     const update = () => {
       frame = 0;
+      // typing in the bar's field moves the selection there: the words it was opened for stay its subject
+      if (holding()) return;
       const sel = window.getSelection();
       const range = sel && !sel.isCollapsed && sel.rangeCount ? sel.getRangeAt(0) : null;
       const node = range?.commonAncestorContainer;
@@ -43,39 +78,89 @@ export function QuoteSelection({ threadId }: { threadId: string }) {
       // one reply of this chat only: a selection across two messages, or outside the transcript, quotes nothing
       const inReply = el?.closest('[data-quotable]') && el.closest('[data-transcript]')?.getAttribute('data-transcript') === threadId;
       const text = inReply ? sel!.toString().trim() : '';
-      if (!range || !text) { setAt(null); return; }
+      if (!range || !text) { shown.current = ''; setAt(null); return; }
       const r = range.getBoundingClientRect();
-      setAt({ x: r.left + r.width / 2, y: r.top, text: text.slice(0, QUOTE_MAX) });
+      const words = text.slice(0, QUOTE_MAX);
+      // other words: a fresh bar
+      if (words !== shown.current) { setDraft(''); setPage(0); setFrom(null); }
+      shown.current = words;
+      setAt({ x: r.left + r.width / 2, y: r.top, text: words });
     };
     const soon = () => { if (!frame) frame = requestAnimationFrame(update); };
+    const away = (e: MouseEvent) => { if (holding() && !bar.current!.contains(e.target as Node)) { (document.activeElement as HTMLElement).blur(); soon(); } };
     document.addEventListener('selectionchange', soon);
     window.addEventListener('scroll', soon, true);
     window.addEventListener('resize', soon);
+    window.addEventListener('mousedown', away, true);
     return () => {
       document.removeEventListener('selectionchange', soon);
       window.removeEventListener('scroll', soon, true);
       window.removeEventListener('resize', soon);
+      window.removeEventListener('mousedown', away, true);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [threadId]);
 
+  const done = () => { window.getSelection()?.removeAllRanges(); shown.current = ''; setAt(null); setDraft(''); setPage(0); };
+  const quote = () => { if (at) sendQuote(threadId, at.text); done(); };
+  const ask = async (request: string) => {
+    if (!at || !request.trim()) return;
+    if (await onAsk(askAbout(at.text, request))) done();
+  };
+  const turn = (to: 0 | 1) => { setPage(to); setFrom(to === 1 ? 'end' : 'start'); };
+  // ⌘⇧. quotes what is selected, with or without the bar in front of it
+  useHotkey((e) => (e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === '.' || e.key === '>'), quote, !!at);
+
   if (!at) return null;
+  const presets = page === 0 ? PRESETS.slice(0, FIRST) : PRESETS.slice(FIRST);
+  const keep = (e: { preventDefault: () => void }) => e.preventDefault();
+  const onField = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(draft); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+  };
   return (
-    <button
-      type="button"
-      // keep the selection while pressing
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => {
-        window.dispatchEvent(new CustomEvent<QuoteRequest>(QUOTE_EVENT, { detail: { threadId, text: at.text } }));
-        window.getSelection()?.removeAllRanges();
-        setAt(null);
-      }}
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label={t('chat.selection.label')}
       style={{ left: at.x, top: Math.max(8, at.y - 8) }}
       data-side="top"
-      className="glass-popover ab-pop no-drag fixed z-30 flex h-8 -translate-x-1/2 -translate-y-full items-center gap-1.5 ab-pill squircle rounded-control px-3 text-ui font-semibold tracking-ui text-fg hover:bg-surface-2"
+      className="glass-popover ab-pop no-drag squircle ab-pill rounded-control fixed z-30 flex h-9 -translate-x-1/2 -translate-y-full items-center gap-0.5 p-1"
     >
-      <Icon icon={MessageSquare} size={14} className="text-fg-2" />
-      {t('chat.quote')}
-    </button>
+      <input
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={onField}
+        placeholder={t('chat.selection.ask')}
+        aria-label={t('chat.selection.ask')}
+        className="h-7 w-[168px] min-w-0 bg-transparent ps-2.5 pe-1 text-ui text-fg outline-none placeholder:text-muted"
+      />
+      {draft.trim() ? (
+        <button type="button" onMouseDown={keep} onClick={() => void ask(draft)} aria-label={t('composer.send')} className="ab-round-in grid size-7 shrink-0 place-items-center rounded-full bg-fg text-bg outline-none hover:opacity-90 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+          <Icon icon={ArrowUp} size={15} />
+        </button>
+      ) : null}
+      <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-[var(--ab-hairline)]" />
+      <div key={page} className={cn('flex items-center gap-0.5', from && 'chat-sel-in')} data-from={from ?? undefined}>
+        {page === 0 ? (
+          <button type="button" onMouseDown={keep} onClick={quote} aria-keyshortcuts="Meta+Shift+Period Control+Shift+Period" className={PART}>
+            <Icon icon={MessageSquare} size={14} className="text-fg-2" />
+            {t('chat.quote')}
+          </button>
+        ) : (
+          <button type="button" onMouseDown={keep} onClick={() => turn(0)} aria-label={t('common.back')} className={ROUND}>
+            <Icon icon={ChevronLeft} size={15} className="rtl:-scale-x-100" />
+          </button>
+        )}
+        {presets.map((p) => (
+          <button key={p.id} type="button" onMouseDown={keep} onClick={() => void ask(t(p.prompt))} className={PART}>{t(p.label)}</button>
+        ))}
+        {page === 0 ? (
+          <button type="button" onMouseDown={keep} onClick={() => turn(1)} aria-label={t('chat.selection.more')} className={ROUND}>
+            <Icon icon={ChevronRight} size={15} className="rtl:-scale-x-100" />
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }

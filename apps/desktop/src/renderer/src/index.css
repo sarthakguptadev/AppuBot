@@ -99,6 +99,14 @@
 .chat-working-leave { display: grid; grid-template-rows: 1fr; animation: chat-working-leave 240ms var(--ease-out-quint) 500ms both; }
 .chat-working-leave > * { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .chat-working-leave { display: none; } }
+/* the selection bar's other set of requests sliding in from the side it was asked for (QuoteSelection.tsx) */
+@keyframes chat-sel-in { from { opacity: 0; transform: translateX(var(--chat-sel-from)); } }
+.chat-sel-in { animation: chat-sel-in 200ms var(--ease-out-quint) both; }
+.chat-sel-in[data-from="end"] { --chat-sel-from: 10px; }
+.chat-sel-in[data-from="start"] { --chat-sel-from: -10px; }
+[dir="rtl"] .chat-sel-in[data-from="end"] { --chat-sel-from: -10px; }
+[dir="rtl"] .chat-sel-in[data-from="start"] { --chat-sel-from: 10px; }
+@media (prefers-reduced-motion: reduce) { .chat-sel-in { animation: none; } }
 /* grey rows in place of something still being read (components/ui/Skeleton.tsx): they fade in only once the read
    takes a moment, so a quick answer goes straight from nothing to what was read */
 .ab-skeleton { animation: skeleton-in 200ms ease-out 180ms both; }
