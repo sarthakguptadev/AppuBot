@@ -155,6 +155,8 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if ((e.target as HTMLElement | null)?.closest?.('[role="menu"],[role="listbox"]')) return;
+      // a panel opened from the card (a time, a day, a date) takes its own Esc
+      if ([...document.querySelectorAll('[role="dialog"]')].some((d) => d !== panel.current && !d.contains(panel.current))) return;
       e.preventDefault();
       e.stopPropagation();
       close.current();

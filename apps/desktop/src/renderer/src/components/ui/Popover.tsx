@@ -65,7 +65,8 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
       if (e.key !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
       close.current();
-      anchor.current?.querySelector<HTMLElement>('button')?.focus();
+      const a = anchor.current;
+      (a?.matches('button, [tabindex]') ? a : a?.querySelector<HTMLElement>('button'))?.focus();
     };
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey, true);
