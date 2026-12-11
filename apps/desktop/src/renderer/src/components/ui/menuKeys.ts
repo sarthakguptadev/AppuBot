@@ -30,3 +30,25 @@ export function radioTarget(key: string, at: number, count: number): number | nu
     default: return null;
   }
 }
+
+/** How long a pause in typing starts a new word for type-ahead. */
+export const TYPE_AHEAD_MS = 500;
+
+/**
+ * Type-ahead: the item to focus for what was typed in a menu (`typed`, since the last pause), given each item's name
+ * (`''` for one with none) and the focused one `at`. A longer word stays on the focused item while it still
+ * matches; the same letter typed again moves on to the next item starting with it, around the end. null: no match.
+ */
+export function typeAheadTarget(labels: readonly string[], at: number, typed: string): number | null {
+  const q = typed.toLocaleLowerCase();
+  const n = labels.length;
+  if (!n || !q.trim()) return null;
+  const repeat = [...q].every((c) => c === q[0]);
+  const needle = repeat ? q[0]! : q;
+  const from = repeat || at < 0 ? at + 1 : at;
+  for (let k = 0; k < n; k++) {
+    const i = (((from + k) % n) + n) % n;
+    if (labels[i]!.trim().toLocaleLowerCase().startsWith(needle)) return i;
+  }
+  return null;
+}

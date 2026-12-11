@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronRight, MoreHorizontal, Pin, type LucideIcon } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
-import { menuTarget } from './menuKeys';
+import { TYPE_AHEAD_MS, menuTarget, typeAheadTarget } from './menuKeys';
 import { claimContextMenu, tidy } from './contextMenuEvents';
 
 export interface MenuItem {
@@ -190,6 +190,20 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
   };
   const pick = (it: Omit<MenuItem, 'items' | 'more'>) => { if (!it.stay) close(true); it.onSelect(); };
 
+  // type-ahead: letters typed jump to the item that starts with them; a space mid-word is part of the word, not a pick
+  const typed = useRef({ text: '', at: 0 });
+  const typeAhead = (e: ReactKeyboardEvent, list: HTMLElement[]): boolean => {
+    if (e.key.length !== 1 || e.metaKey || e.ctrlKey || e.altKey) return false;
+    const now = Date.now();
+    if (now - typed.current.at > TYPE_AHEAD_MS) typed.current.text = '';
+    if (e.key === ' ' && !typed.current.text) return false;
+    typed.current = { text: typed.current.text + e.key, at: now };
+    e.preventDefault();
+    const to = typeAheadTarget(list.map((el) => el.dataset.label ?? ''), list.indexOf(document.activeElement as HTMLElement), typed.current.text);
+    if (to !== null) list[to]?.focus();
+    return true;
+  };
+
   const onMenuKey = (e: ReactKeyboardEvent) => {
     const list = menuItems(menu.current);
     if (!list.length) return;
@@ -198,6 +212,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
     const index = Number(focused?.dataset.index);
     const it = items[index];
     if (e.key === 'ArrowRight' && it && it !== 'separator' && (it.items || it.more)) { e.preventDefault(); openSub(index, it.more ? (focused.parentElement ?? focused) : focused, true); return; }
+    if (typeAhead(e, list)) { setSub(null); return; }
     const to = menuTarget(e.key, list.indexOf(focused), list.length);
     if (to === null) return;
     e.preventDefault();
@@ -209,6 +224,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
     if (e.key === 'Tab') { e.preventDefault(); close(true); return; }
     if (e.key === 'ArrowLeft') { e.preventDefault(); closeSub(true); return; }
     const list = menuItems(subMenu.current);
+    if (typeAhead(e, list)) return;
     const to = menuTarget(e.key, list.indexOf(document.activeElement as HTMLElement), list.length);
     if (to === null) return;
     e.preventDefault();
@@ -257,6 +273,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                   disabled={it.disabled}
                   data-current={it.current || undefined}
                   data-index={i}
+                  data-label={it.label}
                   onMouseEnter={() => { if (sub) setSub(null); }}
                   onClick={() => pick(it)}
                   className={cn(MENU_ITEM, MENU_ITEM_IDLE, 'pe-9')}
@@ -288,6 +305,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                   disabled={it.disabled}
                   data-current={it.current || undefined}
                   data-index={i}
+                  data-label={it.label}
                   onMouseEnter={() => { if (sub && sub.index !== i) setSub(null); }}
                   onClick={() => pick(it)}
                   className={cn(MENU_ITEM, MENU_ITEM_IDLE, 'pe-9', sub?.index === i && ROW_ON)}
@@ -315,6 +333,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                 disabled={it.disabled}
                 data-current={it.current || undefined}
                 data-index={i}
+                data-label={it.label}
                 aria-haspopup={it.items ? 'menu' : undefined}
                 aria-expanded={it.items ? sub?.index === i : undefined}
                 aria-keyshortcuts={it.shortcut}
@@ -350,6 +369,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
                     type="button"
                     role="menuitem"
                     disabled={s.disabled}
+                    data-label={s.label}
                     aria-keyshortcuts={s.shortcut}
                     onClick={() => pick(s)}
                     className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
@@ -369,8 +389,9 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
 /**
  * Dropdown menu anchored to its trigger (rendered in a portal, closes on outside click / Esc). Past `scrollAfter`
  * items it stops growing and scrolls, showing half of the next item so the list reads as longer. Opening it moves
- * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
- * Esc or a pick hands focus back to where it was. A right-click on its trigger opens it too, under the trigger.
+ * focus to its current (else first) item; ↑↓, Home and End move between items, typed letters jump to the item they
+ * start, Tab closes it, and closing it with Esc or a pick hands focus back to where it was. A right-click on its
+ * trigger opens it too, under the trigger.
  */
 export function Menu({ trigger, items, align = 'end', side = 'bottom', className, anchorClassName, scrollAfter = 8, matchWidth = false, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
