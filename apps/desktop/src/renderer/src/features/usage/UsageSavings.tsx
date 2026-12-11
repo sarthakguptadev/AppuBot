@@ -88,7 +88,7 @@ export function SavingsBand({ data, names, colors }: { data: UsageSummary; names
         aria-expanded={false}
         aria-label={t('prefs.usage.savings.show')}
         onClick={() => fold(false)}
-        className="squircle flex min-h-[60px] w-full items-center gap-4 rounded-[20px] border border-border-subtle bg-surface px-8 py-4 text-start outline-none transition-colors hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-surface))] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))] focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="squircle flex min-h-[60px] w-full items-center gap-4 rounded-[20px] border border-border-subtle bg-surface px-8 py-4 text-start outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-surface))] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))] focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         <span className={TITLE}>{title}</span>
         {saved ? <span className="text-title font-semibold tabular-nums text-[var(--usage-saved)]">{formatCost(savings.saved, intlLocale())}</span> : null}
@@ -269,7 +269,7 @@ function PlanSelect({ agentKey, name, picks, onPick }: { agentKey: string; name:
           {...p}
           type="button"
           aria-label={t('prefs.usage.savings.planOf', { name })}
-          className={cn('flex h-8 w-full min-w-0 items-center gap-2 rounded-[8px] border border-border-subtle ps-3 pe-2 text-start text-ui text-fg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40', ROW_HOVER, ROW_PRESS, p['aria-expanded'] && ROW_ON)}
+          className={cn('flex h-8 w-full min-w-0 items-center gap-2 rounded-[8px] border border-border-subtle ps-3 pe-2 text-start text-ui text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent/40', ROW_HOVER, ROW_PRESS, p['aria-expanded'] && ROW_ON)}
         >
           <span className="min-w-0 flex-1 truncate">{options.find((o) => o.id === value)?.label}</span>
           <Icon icon={ChevronsUpDown} size={14} className="shrink-0 text-muted" />
