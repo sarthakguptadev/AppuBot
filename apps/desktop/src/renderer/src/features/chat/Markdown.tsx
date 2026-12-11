@@ -3,7 +3,7 @@
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -97,6 +97,28 @@ function CodeBlock({ node }: { node?: HastNode }) {
 }
 
 /**
+ * Whether a code frame's lines run past its width (inside `wrapper`): read while `watch`, as the block or its code
+ * changes size; kept as it was while not watched (soft wrap on hides the overflow it is there for).
+ */
+function useOverflowsX(wrapper: RefObject<HTMLElement | null>, watch: boolean, code: string): boolean {
+  const [over, setOver] = useState(false);
+  useLayoutEffect(() => {
+    if (!watch) return;
+    const view = wrapper.current?.querySelector<HTMLElement>('[data-slot="code-block-viewport"]');
+    if (!view) return;
+    const read = () => setOver(view.scrollWidth > view.clientWidth + 1);
+    read();
+    // the block's own size, and its code drawn again (highlighting lands after the text it replaces)
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(read);
+    ro?.observe(view);
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(read);
+    mo?.observe(view, { childList: true, subtree: true });
+    return () => { ro?.disconnect(); mo?.disconnect(); };
+  }, [wrapper, watch, code]);
+  return over;
+}
+
+/**
  * Code in the app's frame (language label, line numbers, soft wrap, copy), highlighted by Shiki; `mermaid` draws as a
  * diagram once it isn't streaming, with its source a click away. `label` replaces the language in the header (a
  * filename); `wrapped` starts with soft wrap on.
@@ -109,8 +131,11 @@ export function CodeView({ code, fence, label, wrapped = false, className }: { c
   const diagram = useMermaid(code, fence?.toLowerCase() === 'mermaid' && !streaming);
   const [source, setSource] = useState(false);
   const drawn = diagram?.ok && !source ? diagram.svg : null;
+  // soft wrap is offered once a line runs past the block's width (and while it's on, to turn it off)
+  const frame = useRef<HTMLDivElement>(null);
+  const overflows = useOverflowsX(frame, !wrap && !drawn, code);
   return (
-    <div className="contents" onContextMenu={contextMenu(codeMenuItems({ copy: () => void navigator.clipboard.writeText(code) }))}>
+    <div ref={frame} className="contents" onContextMenu={contextMenu(codeMenuItems({ copy: () => void navigator.clipboard.writeText(code) }))}>
     <CodeFrame
       code={code}
       label={label || fence || 'text'}
@@ -125,7 +150,7 @@ export function CodeView({ code, fence, label, wrapped = false, className }: { c
               <Icon icon={Code} size={14} />
             </CodeHeaderButton>
           ) : null}
-          {drawn ? null : (
+          {drawn || !(wrap || overflows) ? null : (
             <CodeHeaderButton pressed={wrap} onClick={() => setWrap((w) => !w)} aria-label={wrap ? t('chat.markdown.wrapOff') : t('chat.markdown.wrapOn')}>
               <Icon icon={WrapText} size={14} />
             </CodeHeaderButton>

@@ -380,6 +380,9 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-markdown pre code { border: none; background: transparent; padding: 0; font-family: inherit; font-size: 12.5px; line-height: 1.55; letter-spacing: 0; }
 /* fenced code: Rare UI's frame (components/rare/CodeBlock.tsx, codeBlock.css); here only its place in the text */
 .chat-markdown .chat-markdown-codeblock { margin: .65rem 0; }
+/* a reply's code: 19px lines, and a long block stops at 420px and scrolls inside its frame */
+.chat-markdown .chat-markdown-codeblock[data-slot] pre { line-height: 19px; }
+.chat-markdown .chat-markdown-codeblock [data-slot="code-block-viewport"] { max-height: 420px; }
 /* ```mermaid drawn (MermaidDiagram.tsx): at its own size, centred, a wide one scrolls sideways inside the block */
 .chat-markdown .chat-markdown-mermaid { overflow-x: auto; padding: .35rem .6rem .7rem; text-align: center; }
 .chat-markdown .chat-markdown-mermaid svg { display: inline-block; max-width: none; height: auto; vertical-align: top; }
