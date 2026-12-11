@@ -2,13 +2,14 @@
 // clock) and days (a strip of seven, Sunday first). The chips read short: "9 AM", "Mon–Fri", "4 days".
 import { clockHours, clockTime, intlLocale, parseTimeValue, shortDayName, timeValue } from '@appubot/chat-core';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Popover, cn } from '../../components/ui';
+import { Icon, Menu, Popover, cn } from '../../components/ui';
+import { Check } from '../../components/ui/icons';
 import { radioTarget } from '../../components/ui/menuKeys';
-import { useT } from '../../lib/i18n';
-import { WEEKDAYS } from './scheduleSentence';
+import { tn, useT } from '../../lib/i18n';
+import { HOUR_STEPS, WEEKDAYS, runsPerDay, type HoursWindow } from './scheduleSentence';
 
 /** a part of the sentence: its value, opening its choices */
-export const CHIP = 'squircle inline-flex h-7 min-w-0 shrink-0 items-center rounded-[8px] bg-surface-2 px-2.5 text-copy text-fg outline-none hover:bg-surface-3 aria-expanded:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-50';
+export const CHIP = 'sched-chip squircle inline-flex h-7 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[4px] bg-surface-2 px-3 text-lead whitespace-nowrap text-fg outline-none hover:bg-surface-3 hover:shadow-[inset_0_0_0_1px_var(--ab-hairline)] aria-expanded:bg-surface-3 aria-expanded:shadow-[inset_0_0_0_1px_var(--ab-hairline)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-50';
 /** the days in the strip: Sunday first */
 const STRIP = [0, 1, 2, 3, 4, 5, 6];
 
@@ -229,3 +230,86 @@ export function DayChip({ label, day, onChange }: { label: string; day: number; 
     </PanelChip>
   );
 }
+
+/** a time's hour and minute on a 12-hour clock without its AM/PM: 9, 9:30 */
+const shortDigits = (v: string) => { const t = parseTimeValue(v) ?? { hour: 0, minute: 0 }; return `${t.hour % 12 || 12}${t.minute ? `:${pad(t.minute)}` : ''}`; };
+const afternoon = (v: string) => (parseTimeValue(v)?.hour ?? 0) >= 12;
+
+/** an hourly window as its chip reads: All day (at :MM), 9–6 PM in one half of the day, else 9 AM–6 PM */
+export function hoursLabel(window: HoursWindow | null, minute: number, t: (k: string, v?: Record<string, string | number>) => string): string {
+  if (!window) return minute > 0 ? t('planning.sched.allDayAt', { minute: pad(minute) }) : t('planning.sched.allDay');
+  if (!twelveHour()) return `${timeName24(window.start)}–${timeName24(window.end)}`;
+  if (afternoon(window.start) === afternoon(window.end) && window.end >= window.start) return `${shortDigits(window.start)}–${shortDigits(window.end)} ${periods()[afternoon(window.start) ? 1 : 0]}`;
+  return `${timeName(window.start)}–${timeName(window.end)}`;
+}
+const timeName24 = (v: string) => { const t = parseTimeValue(v) ?? { hour: 0, minute: 0 }; return clockTime(new Date(2000, 0, 1, t.hour, t.minute).getTime()); };
+
+/** the window last picked while All day is on, kept while the panel is open */
+const DEFAULT_WINDOW: HoursWindow = { start: '09:00', end: '18:00' };
+
+/** An hourly routine's hours: all day, or between two times; how many runs that makes a day; how far apart they are. */
+export function HoursChip({ label, window, every, minute, onWindow, onEvery }: {
+  label: string; window: HoursWindow | null; every: number; minute: number; onWindow: (w: HoursWindow | null) => void; onEvery: (n: number) => void;
+}) {
+  const t = useT();
+  const last = useRef<HoursWindow>(window ?? DEFAULT_WINDOW);
+  if (window) last.current = window;
+  const text = hoursLabel(window, minute, t);
+  const rows = useRef<HTMLDivElement>(null);
+  const pick = (between: boolean) => onWindow(between ? window ?? last.current : null);
+  const onKey = (e: ReactKeyboardEvent) => {
+    const next = radioTarget(e.key, window ? 1 : 0, 2);
+    if (next === null) return;
+    e.preventDefault();
+    pick(next === 1);
+    rows.current?.querySelectorAll('button')[next]?.focus();
+  };
+  const option = (between: boolean, name: string) => {
+    const on = !!window === between;
+    return (
+      <button
+        type="button"
+        role="radio"
+        aria-checked={on}
+        tabIndex={on ? 0 : -1}
+        onClick={() => pick(between)}
+        className={cn('squircle flex min-h-9 w-full items-center gap-2 rounded-[8px] px-3 py-2 text-start text-lead text-fg outline-none hover:bg-surface-2 focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]', on && 'bg-surface-2')}
+      >
+        <span className="min-w-0 flex-1">{name}</span>
+        {on ? <Icon icon={Check} size={16} className="shrink-0 text-fg" /> : null}
+      </button>
+    );
+  };
+  return (
+    <PanelChip label={label} text={text} title={text}>
+      <div className="-m-1 flex w-60 flex-col gap-1">
+        <div ref={rows} role="radiogroup" aria-label={label} onKeyDown={onKey} className="flex flex-col gap-0.5">
+          {option(false, t('planning.sched.allDay'))}
+          {option(true, t('planning.sched.between'))}
+        </div>
+        {window ? (
+          <div className="flex flex-col gap-1.5 px-3 pt-1 pb-2">
+            <div className="flex items-center gap-2">
+              <TimeChip label={t('planning.sched.start')} value={window.start} onChange={(start) => onWindow({ ...window, start })} />
+              <span aria-hidden className="text-lead text-muted">–</span>
+              <TimeChip label={t('planning.sched.end')} value={window.end} onChange={(end) => onWindow({ ...window, end })} />
+            </div>
+            <p aria-live="polite" className="text-copy text-muted">{tn('planning.sched.runsPerDay', runsPerDay({ window, every }))}</p>
+          </div>
+        ) : null}
+        <div className="flex items-center justify-between gap-2 pt-2 pe-1 pb-1 ps-3 hairline-t">
+          <span aria-hidden className="text-lead text-fg-2">{t('planning.sched.repeat')}</span>
+          <Menu
+            align="end"
+            label={t('planning.sched.repeat')}
+            items={HOUR_STEPS.map((n) => ({ label: everyName(n, t), checked: n === every, onSelect: () => onEvery(n) }))}
+            trigger={(p) => <button {...p} type="button" aria-label={`${t('planning.sched.repeat')}: ${everyName(every, t)}`} className={CHIP}>{everyName(every, t)}</button>}
+          />
+        </div>
+      </div>
+    </PanelChip>
+  );
+}
+
+/** Hourly, else every 3 hours */
+const everyName = (n: number, t: (k: string) => string) => (n === 1 ? t('planning.sched.hourly') : `${t('planning.sched.every')} ${new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(n)}`);

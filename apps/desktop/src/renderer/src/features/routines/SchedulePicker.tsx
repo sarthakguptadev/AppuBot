@@ -3,12 +3,13 @@
 // The older fields below (SchedState) are the workflow trigger's.
 import { Cron } from 'croner';
 import { clockTime, cronToSpec, intlLocale, parseTimeValue, shortDayName, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import './schedule.css';
 import { Button, FIELD_HINT, Icon, Menu, Popover, cn, type MenuItems } from '../../components/ui';
-import { ChevronLeft, ChevronRight, Clock } from '../../components/ui/icons';
-import { CHIP, DayChip, DaysChip, TimeChip, hourName } from './scheduleParts';
+import { AlarmClock, ChevronLeft, ChevronRight } from '../../components/ui/icons';
+import { CHIP, DayChip, DaysChip, HoursChip, TimeChip } from './scheduleParts';
 import { useT } from '../../lib/i18n';
-import { CRON_MAX, HOUR_STEPS, SCHED_KINDS, WEEK, cronOfSentence, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
+import { CRON_MAX, SCHED_KINDS, WEEK, cronOfSentence, hourlyMinute, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
 
 type Freq = ScheduleSpec['kind'];
 
@@ -52,14 +53,12 @@ function Chip({ label, text, items, scroll }: { label: string; text: string; ite
       label={label}
       scrollAfter={scroll ? 10 : 8}
       items={items}
-      trigger={(p) => <button {...p} type="button" aria-label={label + ': ' + text} className={CHIP}>{text}</button>}
+      trigger={(p) => <button {...p} type="button" aria-label={label + ': ' + text} className={CHIP}><span className="min-w-0 truncate">{text}</span></button>}
     />
   );
 }
 
 const monthName = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString(intlLocale(), { month: 'short' });
-const hoursName = (n: number) => new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(n);
-const minuteName = (m: number) => ':' + String(m).padStart(2, '0');
 /** a one-off's day: the date, opening a month to pick from (from today on) */
 function DateChip({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   const anchor = useRef<HTMLButtonElement>(null);
@@ -76,7 +75,7 @@ function DateChip({ value, onChange, label }: { value: string; onChange: (v: str
   const text = valid ? picked.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', ...(picked.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) }) : '—';
   return (
     <>
-      <button ref={anchor} type="button" aria-label={label + ': ' + text} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} className={CHIP}>{text}</button>
+      <button ref={anchor} type="button" aria-label={label + ': ' + text} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} className={CHIP}><span className="min-w-0 truncate">{text}</span></button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} className="w-[252px] p-2">
         <div className="flex items-center gap-1 pb-1">
           <Button variant="ghost" size="icon-xs" icon={ChevronLeft} aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" disabled={first.getTime() <= new Date(today.getFullYear(), today.getMonth(), 1).getTime()} onClick={() => step(-1)} />
@@ -115,16 +114,48 @@ function DateChip({ value, onChange, label }: { value: string; onChange: (v: str
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /** How often and when, as one sentence; `onChange` gets the whole schedule. */
+/** the steps the sentence tightens through when it runs out of room */
+const FITS = ['roomy', 'snug', 'tight', 'minimal'] as const;
+/** whether the sentence fits its line: its last part inside the row, and no chip cutting its text short */
+function fits(row: HTMLElement): boolean {
+  const chips = row.querySelector<HTMLElement>('.sched-chips');
+  const last = chips?.lastElementChild;
+  if (chips && last && last.getBoundingClientRect().right > chips.getBoundingClientRect().right + 0.5) return false;
+  return [...row.querySelectorAll<HTMLElement>('.sched-chip')].every((c) => {
+    const text = c.querySelector<HTMLElement>('span') ?? c;
+    return text.scrollWidth <= text.clientWidth + 0.5;
+  });
+}
+
+/** How often and when, as one sentence; `onChange` gets the whole schedule. */
 export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChange: (s: Sentence) => void }) {
   const t = useT();
   const set = (p: Partial<Sentence>) => onChange({ ...s, ...p });
-  const word = (k: string) => <span className="text-copy text-muted">{t('planning.sched.' + k)}</span>;
+  const row = useRef<HTMLDivElement>(null);
+  // the sentence is measured after each change and as its row resizes, and takes the roomiest step that fits
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    let width = -1;
+    const fit = () => {
+      width = el.clientWidth;
+      for (const f of FITS) { el.dataset.fit = f; if (fits(el)) break; }
+    };
+    fit();
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== width) fit(); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const phrase = (k: string, chip: ReactNode, o: { flex?: boolean; optional?: boolean } = {}) => (
+    <span className="sched-phrase" data-flex={o.flex ? '' : undefined}>
+      <span className="sched-word" data-optional={o.optional ? '' : undefined}>{t('planning.sched.' + k)}</span>
+      {chip}
+    </span>
+  );
   const daysChip = <DaysChip label={t('routines.dialog.days')} days={s.days} onChange={(days) => set({ days })} />;
   const timeChip = <TimeChip label={t('routines.dialog.time')} value={s.time} onChange={(time) => set({ time })} />;
-  const hourChip = (label: string, value: number, hours: number[], key: 'from' | 'to') => (
-    <Chip scroll label={label} text={hourName(value)} items={hours.map((h) => ({ label: hourName(h), checked: h === value, current: h === value, onSelect: () => set({ [key]: h }) }))} />
-  );
   const dayChip = (max: number) => <Chip scroll label={t('routines.dialog.dayOfMonth')} text={String(s.day)} items={range(1, max).map((d) => ({ label: String(d), checked: d === s.day, current: d === s.day, onSelect: () => set({ day: d }) }))} />;
+  const kindText = s.kind === 'hourly' && s.every > 1 ? t('planning.sched.everyShort', { hours: s.every }) : t('planning.sched.' + s.kind);
 
   const cron = cronOfSentence(s);
   const problem = problemOf(s);
@@ -143,62 +174,59 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
 
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-        <Icon icon={Clock} size={16} className="shrink-0 text-muted" />
-        <Chip label={t('routines.dialog.howOften')} text={t('planning.sched.' + s.kind)} items={SCHED_KINDS.map((k) => ({ label: t('planning.sched.' + k), checked: k === s.kind, onSelect: () => onChange(switchKind(s, k)) }))} />
-        {s.kind === 'once' ? (
-          <>
-            {word('on')}
-            <DateChip label={t('planning.sched.date')} value={s.date} onChange={(date) => set({ date })} />
-            {word('at')}
-            {timeChip}
-          </>
-        ) : s.kind === 'hourly' ? (
-          <>
-            {word('every')}
-            <Chip label={t('planning.sched.every')} text={hoursName(s.every)} items={HOUR_STEPS.map((n) => ({ label: hoursName(n), checked: n === s.every, onSelect: () => set({ every: n }) }))} />
-            {word('from')}
-            {hourChip(t('planning.sched.from'), s.from, range(0, s.to), 'from')}
-            {word('to')}
-            {hourChip(t('planning.sched.to'), s.to, range(s.from, 23), 'to')}
-            {word('at')}
-            <Chip scroll label={t('routines.dialog.minutePast')} text={minuteName(s.minute)} items={range(0, 11).map((i) => i * 5).map((m) => ({ label: minuteName(m), checked: m === s.minute, onSelect: () => set({ minute: m }) }))} />
-            {word('on')}
-            {daysChip}
-          </>
-        ) : s.kind === 'daily' ? (
-          <>{word('on')}{daysChip}{word('at')}{timeChip}</>
-        ) : s.kind === 'weekly' ? (
-          <>
-            {word('on')}
-            <DayChip label={t('routines.dialog.days')} day={s.weekday} onChange={(weekday) => set({ weekday })} />
-            {word('at')}
-            {timeChip}
-          </>
-        ) : s.kind === 'monthly' ? (
-          <>{word('on')}{dayChip(31)}{word('at')}{timeChip}</>
-        ) : s.kind === 'yearly' ? (
-          <>
-            {word('on')}
-            <Chip scroll label={t('planning.sched.month')} text={monthName(s.month)} items={range(1, 12).map((m) => ({ label: monthName(m), checked: m === s.month, current: m === s.month, onSelect: () => set({ month: m }) }))} />
-            {dayChip(daysIn(s.month))}
-            {word('at')}
-            {timeChip}
-          </>
-        ) : (
-          <input
-            value={s.cron}
-            onChange={(e) => set({ cron: e.target.value })}
-            maxLength={CRON_MAX}
-            placeholder="0 18 * * 5"
-            spellCheck={false}
-            aria-label={t('routines.dialog.cron')}
-            aria-invalid={!!problem}
-            className={cn(CHIP, 'min-w-40 flex-1 font-mono placeholder:text-muted')}
-          />
-        )}
+      <div ref={row} className="sched-row" data-fit="roomy">
+        <span className="sched-icon" aria-hidden><Icon icon={AlarmClock} size={16} /></span>
+        <span className="sched-chips">
+          <Chip label={t('routines.dialog.howOften')} text={kindText} items={SCHED_KINDS.map((k) => ({ label: t('planning.sched.' + k), checked: k === s.kind, onSelect: () => onChange(switchKind(s, k)) }))} />
+          {s.kind === 'once' ? (
+            <>
+              {phrase('on', <DateChip label={t('planning.sched.date')} value={s.date} onChange={(date) => set({ date })} />, { flex: true })}
+              {phrase('at', timeChip)}
+            </>
+          ) : s.kind === 'hourly' ? (
+            <>
+              {phrase('on', daysChip, { flex: true, optional: true })}
+              <HoursChip
+                label={t('planning.sched.hours')}
+                window={s.window}
+                every={s.every}
+                minute={hourlyMinute(s)}
+                onWindow={(window) => set({ window })}
+                onEvery={(every) => set({ every })}
+              />
+            </>
+          ) : s.kind === 'daily' ? (
+            <>{phrase('on', daysChip, { flex: true })}{phrase('at', timeChip)}</>
+          ) : s.kind === 'weekly' ? (
+            <>
+              {phrase('on', <DayChip label={t('routines.dialog.days')} day={s.weekday} onChange={(weekday) => set({ weekday })} />, { flex: true })}
+              {phrase('at', timeChip)}
+            </>
+          ) : s.kind === 'monthly' ? (
+            <>{phrase('on', dayChip(31), { flex: true })}{phrase('at', timeChip)}</>
+          ) : s.kind === 'yearly' ? (
+            <>
+              {phrase('on', <>
+                <Chip scroll label={t('planning.sched.month')} text={monthName(s.month)} items={range(1, 12).map((m) => ({ label: monthName(m), checked: m === s.month, current: m === s.month, onSelect: () => set({ month: m }) }))} />
+                {dayChip(daysIn(s.month))}
+              </>, { flex: true })}
+              {phrase('at', timeChip)}
+            </>
+          ) : (
+            <input
+              value={s.cron}
+              onChange={(e) => set({ cron: e.target.value })}
+              maxLength={CRON_MAX}
+              placeholder="0 18 * * 5"
+              spellCheck={false}
+              aria-label={t('routines.dialog.cron')}
+              aria-invalid={!!problem}
+              className={cn(CHIP, 'min-w-0 max-w-[220px] flex-[1_1_180px] font-mono placeholder:text-muted')}
+            />
+          )}
+        </span>
       </div>
-      {line.text ? <span className={cn(FIELD_HINT, line.bad && 'text-danger')}>{line.text}</span> : null}
+      {line.text ? <span className={cn(FIELD_HINT, 'ps-2', line.bad && 'text-danger')}>{line.text}</span> : null}
     </>
   );
 }

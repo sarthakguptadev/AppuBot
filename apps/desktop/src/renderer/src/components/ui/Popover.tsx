@@ -57,12 +57,14 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
 
   useEffect(() => {
     if (!open) return;
+    // a panel opened from this one (portaled after it) keeps this one open, and takes Esc first
+    const inner = () => [...document.querySelectorAll('[data-ab-popover],[role="menu"]')].filter((p) => p !== panel.current && !!panel.current && !!(panel.current.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING));
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!panel.current?.contains(t) && !anchor.current?.contains(t)) close.current();
+      if (!panel.current?.contains(t) && !anchor.current?.contains(t) && !inner().some((p) => p.contains(t))) close.current();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || inner().length) return;
       e.preventDefault(); e.stopPropagation();
       close.current();
       const a = anchor.current;
@@ -78,6 +80,7 @@ export function Popover({ open, onClose, anchor, side = 'bottom', align = 'start
     <div
       ref={panel}
       role="dialog"
+      data-ab-popover=""
       aria-label={label}
       // placed off-screen until measured (not hidden: its search field takes focus as it opens)
       style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}
