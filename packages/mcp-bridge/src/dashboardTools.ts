@@ -5,7 +5,7 @@
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, DashboardCardKind, type MethodName } from '@appubot/protocol';
+import { DASHBOARD_CARDS_MAX, DASHBOARD_CHART_ROWS_MAX, DASHBOARD_CHART_TEXT_MAX, DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, DashboardCardKind, type MethodName } from '@appubot/protocol';
 
 const DATA_HELP = [
   'number: {value, unit?, caption? (a line under it, e.g. "Up 12% on last week")}',
@@ -26,18 +26,28 @@ const DATA_HELP = [
   'app: {html} (an interactive card: your own page, HTML with inline <style> and <script>, 200 KB at most: a calculator, a timer, a small game, a slider that redraws a chart, a form that works something out. It runs sandboxed, with no access to the app, other cards, storage or forms, and no network unless you list origins in network) e.g. {"html": "<input type=range id=r value=40><b id=o>40</b><script>r.oninput=()=>o.textContent=r.value</script>"}',
 ].join('; ');
 
+const GUIDANCE = [
+  `The Dashboard is a grid ${DASHBOARD_COLUMNS} columns wide on its own page of the app; cards keep the board's order and take 1 to ${DASHBOARD_COLUMNS} columns and 1 to ${DASHBOARD_ROWS_MAX} rows.`,
+  'It is for figures the user will come back to again and again, not for a one-off answer (answer those in the chat).',
+  'List the cards first, and refresh or change a card that already shows the thing rather than adding a second one.',
+  'Keep chart data lean: only the rows the card needs.',
+  'A refresh fits data a command or a URL can fetch on its own, such as the processor load or a web API read through curl and jq; when the data needs your judgment each time, a scheduled routine fits better.',
+  'Add or remove cards only when the user asks for it.',
+].join(' ');
+
 export const DASHBOARD_TOOLS = {
   dashboard_list_cards: {
-    description: 'The cards on the user\'s Dashboard (a page of the AppuBot app any bot can add cards to): each card\'s id, kind, title, size and place, who made it, data (cut short; give an id for one card with all its data), and its refresh and internet with whether the user allowed them. Look before adding a card (change the one that matches instead of adding a second) and before changing a card another bot made.',
+    description: `The cards on the user's Dashboard (a page of the AppuBot app any bot can add cards to, ${DASHBOARD_CARDS_MAX} at most): each card's id, kind, title, size and place, who made it, when it last changed, the user's words it answers, data (a chart's type and size only, other data cut short; give an id for one card with all its data), and its refresh and internet with whether the user allowed them. Look before adding a card (refresh or change the one that matches instead of adding a second) and before changing a card another bot made.`,
     input: z.object({ id: z.string().max(60).optional().describe('One card, with all its data') }),
   },
   dashboard_set_card: {
-    description: `Add a card to the user's Dashboard, or change one (same id): a number, a chart, a note, a table, a list, progress bars, a picture, code, a Mermaid diagram, a row of numbers (kpis), a gauge, a calendar heatmap, a timeline, a kanban board, a video or sound (media), or an interactive card of your own (app: HTML, CSS and JavaScript). The user moves, resizes and removes cards themselves. For data that changes, give the card a refresh (not an interactive card, a picture or a media card): a URL (read with GET) or a shell command (run in your folder), every few minutes, whose answer replaces the card's data with no model call: JSON shaped like the card's data (or the part at pick), or plain text for a number, a gauge, a note, code or a Mermaid diagram. An interactive card reaches the internet only at the https origins you list in network (e.g. ["https://api.coingecko.com"]) and a linked picture or video only at its own; the user allows them once on the card (and again when the list changes), and until then the card has no network: tell the user to allow it. A refresh runs only after the user taps Allow on the card, and asks again when its URL or command changes; tell the user to allow it. Data by kind: ${DATA_HELP}.`,
+    description: `Add a card to the user's Dashboard, or change one (same id): a number, a chart, a note, a table, a list, progress bars, a picture, code, a Mermaid diagram, a row of numbers (kpis), a gauge, a calendar heatmap, a timeline, a kanban board, a video or sound (media), or an interactive card of your own (app: HTML, CSS and JavaScript). The user moves, resizes and removes cards themselves. For data that changes, give the card a refresh (not an interactive card, a picture or a media card): a URL (read with GET) or a shell command (run in your folder), every few minutes, whose answer replaces the card's data with no model call: JSON shaped like the card's data (or the part at pick), or plain text for a number, a gauge, a note, code or a Mermaid diagram. An interactive card reaches the internet only at the https origins you list in network (e.g. ["https://api.coingecko.com"]) and a linked picture or video only at its own; the user allows them once on the card (and again when the list changes), and until then the card has no network: tell the user to allow it. A refresh runs only after the user taps Allow on the card, and asks again when its URL or command changes; tell the user to allow it. Data by kind: ${DATA_HELP}. ${GUIDANCE}`,
     input: z.object({
       id: z.string().max(60).optional().describe('The card to change, or a new card\'s own id (letters, digits, - and _), e.g. "sales-today"; left out, a new id'),
       title: z.string().max(80).describe('A short title, e.g. "Open issues"'),
       kind: DashboardCardKind,
-      data: z.record(z.string(), z.unknown()).describe('The card\'s data, shaped by its kind (see above)'),
+      data: z.record(z.string(), z.unknown()).optional().describe('The card\'s data, shaped by its kind (see above); left out when changing a card keeps its data'),
+      chart: z.string().max(DASHBOARD_CHART_TEXT_MAX).optional().describe(`Instead of data, for a chart: its text lines (${DASHBOARD_CHART_TEXT_MAX.toLocaleString('en-US')} characters and ${DASHBOARD_CHART_ROWS_MAX.toLocaleString('en-US')} rows at most). Option lines first (type: line|bar|area|pie|scatter|radar|funnel|sankey|candlestick|gantt, unit:, stacked: yes, horizontal: yes), then a header row and comma-separated rows: label,series1,series2… (a scatter x,y or series,x,y; a sankey source,target,value; a candlestick date,open,high,low,close,volume; a gantt name,start,end,group). A blank cell, - or n/a is a missing value. e.g. "type: bar\\nunit: USD\\nmonth,Revenue,Costs\\nJan,1200,800\\nFeb,1450,760"`),
       width: z.number().int().min(1).max(DASHBOARD_COLUMNS).optional().describe(`Columns, 1 to ${DASHBOARD_COLUMNS} (left out: a number 1, a note 2, most others 2; a size that doesn't fit the card is refused with the nearest one that does)`),
       height: z.number().int().min(1).max(DASHBOARD_ROWS_MAX).optional().describe(`Rows, 1 to ${DASHBOARD_ROWS_MAX} (left out: a number or a note 1, a chart 2 or what its type needs)`),
       before: z.string().max(60).optional().describe('Put the card before this other card (by id) in the board\'s order; left out, a new card goes last and a card you change stays where it is'),
@@ -78,7 +88,7 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
       ? { ...(a.refresh.url !== undefined ? { url: a.refresh.url } : {}), ...(a.refresh.command !== undefined ? { command: a.refresh.command } : {}), everyMinutes: a.refresh.every_minutes, ...(a.refresh.pick !== undefined ? { pick: a.refresh.pick } : {}) }
       : undefined;
     const r = await call('agent.dashboard.set', {
-      ...(a.id !== undefined ? { id: a.id } : {}), title: a.title, kind: a.kind, data: a.data,
+      ...(a.id !== undefined ? { id: a.id } : {}), title: a.title, kind: a.kind, ...(a.data !== undefined ? { data: a.data } : {}), ...(a.chart !== undefined ? { chart: a.chart } : {}),
       ...(a.width !== undefined ? { w: a.width } : {}), ...(a.height !== undefined ? { h: a.height } : {}),
       ...(a.before !== undefined ? { before: a.before } : {}), ...(a.request !== undefined ? { request: a.request } : {}),
       ...(refresh !== undefined ? { refresh } : {}),

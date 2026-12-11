@@ -23,6 +23,7 @@ export * from './cloud';
 export * from './browser';
 export * from './backup';
 export * from './dashboard';
+export * from './dashboardChartText';
 export * from './library';
 export * from './workflows';
 export * from './viewerControl';
