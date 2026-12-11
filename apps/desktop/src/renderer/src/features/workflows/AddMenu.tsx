@@ -13,7 +13,7 @@ type Kind = WorkflowNode['kind'];
 export const ADD_SECTIONS: { id: 'inputs' | 'steps' | 'flow'; kinds: Kind[] }[] = [
   { id: 'inputs', kinds: ['trigger', 'prompt'] },
   { id: 'steps', kinds: ['agent'] },
-  { id: 'flow', kinds: ['approval', 'output', 'wait'] },
+  { id: 'flow', kinds: ['condition', 'approval', 'output', 'wait'] },
 ];
 
 export function AddMenu({ at, view, compact, only, onPick, onClose, anchor }: {

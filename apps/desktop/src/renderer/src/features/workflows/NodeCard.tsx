@@ -2,10 +2,10 @@
 // in it, its kind's panels (a heading that picks the type, chips, fields, the text it's given), its newest result and a
 // full-width run button; out on its sides, its typed ports. Kinds: a trigger (by hand or on a schedule), a prompt, an
 // agent step (a bot and its task), an approval, an output and a wait.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowBranch, type WorkflowEdge, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
 import { nodeSize, workflowNodeProblem } from '@appubot/chat-core';
-import { Bell, Bot as BotIcon, Braces, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
+import { Bell, Bot as BotIcon, Braces, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, Split, StepUnknown, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { openThread } from '../../lib/actions';
@@ -14,9 +14,11 @@ import { useT } from '../../lib/i18n';
 import { ModelGlyph } from '../providers/ModelPicker';
 import { DEFAULT_SCHED, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
 import { PORT_OUT } from './geometry';
+import { AnswerButton, FieldProblems, checkNames, fieldItems } from './steps/AnswerEditor';
+import { ConditionBody, UnknownBody } from './steps/ConditionBody';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
-  trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass,
+  trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass, condition: Split, unknown: StepUnknown,
 };
 
 type Patch = Partial<WorkflowNode>;
@@ -28,8 +30,11 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
+export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
   node: WorkflowNode;
+  /** the board's steps and connections, for the fields that reach this step */
+  nodes?: readonly WorkflowNode[];
+  edges?: readonly WorkflowEdge[];
   run: NodeRun;
   selected: boolean;
   /** a past run is on screen: nothing can be changed */
@@ -90,31 +95,38 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
         <span className="flex-1" />
         {n.locked ? <Tooltip label={t('workflows.locked')}><span className="grid shrink-0 text-[var(--wf-muted)]"><Icon icon={Lock} size={13} /></span></Tooltip> : null}
         <StepStatus step={s} live={run.live} />
-        {!locked && (n.kind === 'agent' || n.kind === 'output') ? <Settings node={n} onChange={onChange} /> : null}
+        {(n.kind === 'agent' || n.kind === 'trigger') && (!locked || n.answer?.trim()) ? <AnswerButton value={n.answer ?? ''} locked={locked} onChange={(answer) => onChange({ answer: answer || undefined })} /> : null}
+        {n.kind === 'condition' && (!locked || n.check.trim()) ? <AnswerButton check value={n.check} locked={locked} names={checkNames(n.check)} onChange={(check) => onChange({ check })} /> : null}
+        {!locked && (n.kind === 'agent' || n.kind === 'output' || n.kind === 'condition') ? <Settings node={n} onChange={onChange} /> : null}
       </div>
-      <Body node={n} bots={bots} locked={locked} onChange={onChange} />
+      {n.kind === 'condition' ? (
+        <ConditionBody node={n} step={s} live={run.live} locked={locked} nodes={nodes} edges={edges} onChange={onChange}
+          port={(branch) => <Port side="out" branch={branch} connecting={connecting} onDown={onPortDown} onUp={onPortUp} at={{ left: `calc(100% + ${8 + PORT_OUT}px)`, top: '50%' }} />} />
+      ) : n.kind === 'unknown' ? <UnknownBody /> : <Body node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />}
+      {n.kind === 'agent' || n.kind === 'trigger' || n.kind === 'output' || n.kind === 'approval' ? <FieldProblems node={n} nodes={nodes} edges={edges} /> : null}
       {status === 'waiting' && n.kind === 'approval' && run.live && !readOnly ? <Answer onAnswer={onAnswer} /> : null}
       {s?.answer && n.kind === 'approval' ? <AnswerLine step={s} /> : null}
-      <Result node={n} step={s} />
+      {n.kind !== 'condition' ? <Result node={n} step={s} /> : null}
       <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
       {ports.input ? <Port side="in" connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
-      {ports.output ? <Port side="out" connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
+      {ports.output && !ports.branches ? <Port side="out" connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
     </div>
   );
 }
 
 /** a typed port out on the card's side, halfway down; everything a step gives and takes is text */
-function Port({ side, width = 0, connecting, onDown, onUp }: { side: 'in' | 'out'; width?: number; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
+function Port({ side, width = 0, branch, at, connecting, onDown, onUp }: { side: 'in' | 'out'; width?: number; branch?: WorkflowBranch; at?: CSSProperties; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
   const t = useT();
   const [hot, setHot] = useState(false);
   return (
     <span
       role="button"
-      aria-label={t(side === 'in' ? 'workflows.port.in' : 'workflows.port.out')}
+      aria-label={branch ? t(`workflows.branch.${branch}`) : t(side === 'in' ? 'workflows.port.in' : 'workflows.port.out')}
       data-port={side}
+      data-branch={branch}
       data-hot={hot && connecting}
       className="wf-port"
-      style={{ left: side === 'in' ? -PORT_OUT : width + PORT_OUT, top: '50%' }}
+      style={at ?? { left: side === 'in' ? -PORT_OUT : width + PORT_OUT, top: '50%' }}
       onPointerDown={(e) => { e.stopPropagation(); onDown(side, e); }}
       onPointerUp={() => onUp(side)}
       onPointerEnter={() => setHot(true)}
@@ -163,7 +175,7 @@ function RunButton({ node: n, step, live, problem, locked, readOnly, onRun, onSt
 }
 
 /** the step's settings that aren't on its face (retries, what a failure does), from the … over it */
-function Settings({ node: n, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' | 'output' }>; onChange: (p: Patch) => void }) {
+function Settings({ node: n, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' | 'output' | 'condition' }>; onChange: (p: Patch) => void }) {
   const t = useT();
   const fail = [{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }] as const;
   const items: MenuItems = [
@@ -214,7 +226,7 @@ function Text({ value, onChange, placeholder, locked, rows = 3, label, grow }: {
   return <textarea aria-label={label} value={value} readOnly={locked} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={rows} className={cn('wf-text', grow && 'min-h-0 flex-1')} />;
 }
 
-function Body({ node: n, bots, locked, onChange }: { node: WorkflowNode; bots: Bot[]; locked: boolean; onChange: (p: Patch) => void }) {
+function Body({ node: n, bots, locked, nodes, edges, onChange }: { node: WorkflowNode; bots: Bot[]; locked: boolean; nodes: readonly WorkflowNode[]; edges: readonly WorkflowEdge[]; onChange: (p: Patch) => void }) {
   const t = useT();
   switch (n.kind) {
     case 'trigger': return <TriggerBody node={n} locked={locked} onChange={onChange} />;
@@ -223,7 +235,7 @@ function Body({ node: n, bots, locked, onChange }: { node: WorkflowNode; bots: B
         <Text label={t('workflows.kind.prompt')} grow rows={4} value={n.text} locked={locked} placeholder={t('workflows.ph.prompt')} onChange={(text) => onChange({ text })} />
       </div>
     );
-    case 'agent': return <AgentBody node={n} bots={bots} locked={locked} onChange={onChange} />;
+    case 'agent': return <AgentBody node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />;
     case 'approval': {
       const onDecline = [{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }] as { value: 'stop' | 'continue'; label: string }[];
       return (
@@ -258,6 +270,8 @@ function Body({ node: n, bots, locked, onChange }: { node: WorkflowNode; bots: B
         </div>
       </>
     );
+    case 'condition':
+    case 'unknown': return null;
     case 'wait': return (
       <div className="wf-panel">
         <div className="wf-chips">
@@ -273,7 +287,7 @@ function Body({ node: n, bots, locked, onChange }: { node: WorkflowNode; bots: B
 const TOKENS = [['previous', 'workflows.var.previous'], ['input', 'workflows.var.input'], ['date', 'workflows.var.date'], ['time', 'workflows.var.time']] as const;
 
 /** an agent step: its task with {} to put a value in, its bot, and the model that bot runs on */
-function AgentBody({ node: n, bots, locked, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' }>; bots: Bot[]; locked: boolean; onChange: (p: Patch) => void }) {
+function AgentBody({ node: n, bots, locked, nodes, edges, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' }>; bots: Bot[]; locked: boolean; nodes: readonly WorkflowNode[]; edges: readonly WorkflowEdge[]; onChange: (p: Patch) => void }) {
   const t = useT();
   const field = useRef<HTMLTextAreaElement>(null);
   const bot = bots.find((b) => b.id === n.botId);
@@ -299,7 +313,7 @@ function AgentBody({ node: n, bots, locked, onChange }: { node: Extract<Workflow
         <div className="flex items-center gap-1 px-2.5 pb-1">
           <span className="flex-1" />
           {!locked ? (
-            <Menu align="end" label={t('workflows.insert')} items={TOKENS.map(([k, label]) => ({ label: t(label), hint: `{{${k}}}`, onSelect: () => insert(k) }))} trigger={(p) => (
+            <Menu align="end" label={t('workflows.insert')} items={[...TOKENS.map(([k, label]) => ({ label: t(label), hint: `{{${k}}}`, onSelect: () => insert(k) })), ...(fieldItems(t, n, nodes, edges, insert).length ? ['separator' as const, ...fieldItems(t, n, nodes, edges, insert)] : [])]} trigger={(p) => (
               <Tooltip label={t('workflows.insert')}><button {...p} type="button" aria-label={t('workflows.insert')} className="wf-icon-btn"><Icon icon={Braces} size={15} /></button></Tooltip>
             )} />
           ) : null}

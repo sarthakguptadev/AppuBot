@@ -97,7 +97,7 @@ export function templateBoard(tpl: WorkflowTemplate, o: { botId?: string } = {})
   for (const s of tpl.steps) {
     if (s.kind === 'agent' && !o.botId) return undefined;
     const read = WorkflowNodeSchema.safeParse({ ...s.fields?.(), id: ids.get(s.key), kind: s.kind, x: s.x, y: s.y, ...(s.kind === 'agent' ? { botId: o.botId } : {}) });
-    if (!read.success) return undefined;
+    if (!read.success || read.data.kind !== s.kind) return undefined;
     nodes.push(read.data);
   }
   const edges = tpl.links.map((l) => ({ id: newId('wfe'), from: ids.get(l.from)!, to: ids.get(l.to)!, ...(l.branch ? { branch: l.branch } : {}) }));

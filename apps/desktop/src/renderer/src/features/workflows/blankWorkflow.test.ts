@@ -65,8 +65,8 @@ describe('a new workflow\'s start', () => {
     await settle();
     expect(document.querySelector('.wf-start h2')?.textContent).toBe('Choose a starting point');
     const names = [...document.querySelectorAll('.wf-start-name')].map((x) => x.textContent);
-    expect(names).toEqual(['Morning news', 'Week in review', 'Blank']);
-    expect(document.querySelectorAll('.wf-start-step')).toHaveLength(7);
+    expect(names).toEqual(['Morning news', 'Week in review', 'Price drop alert', 'Blank']);
+    expect(document.querySelectorAll('.wf-start-step')).toHaveLength(11);
   });
   it('shows the board with Blank, and saves nothing', async () => {
     await act(async () => { button('Blank')!.click(); });

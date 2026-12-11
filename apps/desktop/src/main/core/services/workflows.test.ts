@@ -119,6 +119,78 @@ describe('workflows', () => {
     expect(() => core.services.workflows.create({ name: 'Self', nodes: [a], edges: [link(a, a)] })).toThrow(/itself/);
   });
 
+  it('goes down a condition’s yes or no: by a check over earlier answers, or by its model’s yes or no', async () => {
+    notices.length = 0;
+    answer = (text) => (text.includes('Rate it') ? 'Here you go: {"score": 4, "tag": "Bug"}' : text.includes('Rule: is it urgent?') ? 'Yes, it is.' : text.includes('Rule: unclear') ? 'Maybe' : 'ok');
+    const rate = agent(ada.id, 'Rate it', { answer: 'score: number\ntag: bug | idea' } as Of<'agent'>);
+    const check = { ...at, id: newId('wfn'), kind: 'condition', rule: '', check: 'score > 3 and tag = bug' } as WorkflowNode;
+    const high = notify('High {{tag}}: {{score}}', { title: 'High' });
+    const low = notify('Low', { title: 'Low' });
+    const w = core.services.workflows.create({ name: 'Triage', nodes: [rate, check, high, low], edges: [link(rate, check), { ...link(check, high), branch: 'yes' }, { ...link(check, low), branch: 'no' }] });
+    const r = core.services.workflows.run(w.id);
+    await settled(r.id);
+    const done = run(r.id);
+    expect(done.status).toBe('done');
+    expect(done.stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done', 'skipped']);
+    expect(done.stepRuns[0]).toMatchObject({ values: { score: 4, tag: 'bug' }, output: '{"score":4,"tag":"bug"}' });
+    expect(done.stepRuns[1]!.branch).toBe('yes');
+    expect(notices.find((n) => n.title === 'High')?.body).toBe('High bug: 4');
+
+    const rule = { ...at, id: newId('wfn'), kind: 'condition', rule: 'is it urgent?', check: '' } as WorkflowNode;
+    const y = notify('urgent: {{previous}}', { title: 'Y' });
+    const down = prompt('Server down');
+    const w2 = core.services.workflows.create({ name: 'Rule', nodes: [down, rule, y], edges: [link(down, rule), { ...link(rule, y), branch: 'yes' }] });
+    const r2 = core.services.workflows.run(w2.id);
+    await settled(r2.id);
+    expect(run(r2.id).stepRuns[1]!.branch).toBe('yes');
+    expect(run(r2.id).stepRuns[1]!.threadId).toBeTruthy();
+    expect(notices.find((n) => n.title === 'Y')?.body).toBe('urgent: Server down');
+
+    const unclear = { ...rule, id: newId('wfn'), rule: 'unclear' } as WorkflowNode;
+    const p3 = prompt('x');
+    const w3 = core.services.workflows.create({ name: 'Unclear', nodes: [p3, unclear], edges: [link(p3, unclear)] });
+    const r3 = core.services.workflows.run(w3.id);
+    await settled(r3.id);
+    expect(run(r3.id).status).toBe('failed');
+    expect(run(r3.id).stepRuns[1]!.attempts.at(-1)!.error).toBe('The model didn’t answer yes or no');
+  });
+
+  it('asks once more when a structured answer doesn’t fit, then fails naming the fields', async () => {
+    let asked = 0;
+    const real = runtime.reply;
+    runtime.reply = (text, sid) => {
+      if (text.startsWith('Your answer did not fit')) { asked++; return asked === 1 ? '{"count": 2}' : '{"count": "lots"}'; }
+      if (text.startsWith('(Workflow') && text.includes('Count them')) return 'about two';
+      return real?.(text, sid);
+    };
+    const step = agent(ada.id, 'Count them', { answer: 'count: integer' } as Of<'agent'>);
+    const next = agent(ada.id, 'Use {{count}}');
+    sent.length = 0;
+    const w = core.services.workflows.create({ name: 'Count', ...chain(step, next) });
+    const r = core.services.workflows.run(w.id);
+    await settled(r.id);
+    expect(run(r.id).status).toBe('done');
+    expect(run(r.id).stepRuns[0]!.values).toEqual({ count: 2 });
+    expect(sent.at(-1)).toContain('Use 2');
+    expect(sent.at(-1)).toContain('Its input:\n\ncount: 2');
+    const r2 = core.services.workflows.run(w.id);
+    await settled(r2.id);
+    expect(run(r2.id).status).toBe('failed');
+    expect(run(r2.id).stepRuns[0]!.attempts.at(-1)!.error).toBe('The answer didn’t fit: count has the wrong type');
+    runtime.reply = real;
+  });
+
+  it('refuses what can’t run: an approval alone, input that doesn’t fit the trigger, steps from a newer app', () => {
+    const t = { ...trigger(), answer: 'title: text' } as WorkflowNode;
+    const ok = approval('Go?');
+    const w = core.services.workflows.create({ name: 'Refusals', ...chain(t, ok) });
+    expect(() => core.services.workflows.run(w.id, { from: ok.id, only: true })).toThrow('An approval runs as part of a run');
+    expect(() => core.services.workflows.run(w.id, { input: 'hello' })).toThrow(/JSON object with title/);
+    expect(() => core.services.workflows.run(w.id, { input: '{"Title":"x"}' })).toThrow('Title isn’t one of the fields; title is missing');
+    expect(() => core.services.workflows.update(w.id, { nodes: [{ ...t, more: { colour: 'red' } } as WorkflowNode, ok] })).toThrow('Update AppuBot to use this step');
+    expect(() => core.services.workflows.create({ name: 'Newer', nodes: [{ id: newId('wfn'), kind: 'unknown', x: 0, y: 0, retries: 0, onFail: 'stop', raw: { kind: 'video' } } as WorkflowNode] })).toThrow('Update AppuBot to use this step');
+  });
+
   it('keeps folders: a new one with a workflow in it, moves, and a deleted workflow leaves its folder', () => {
     const wf = core.services.workflows;
     const a = wf.create({ name: 'Filed', nodes: [trigger()] });

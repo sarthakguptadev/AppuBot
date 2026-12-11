@@ -18,6 +18,8 @@ import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
+import type { BubbleSpot } from './Bubble';
+import { sentRuns } from './sentRuns';
 import { ScrollRail } from './ScrollRail';
 import { t, tn, useT } from '../../lib/i18n';
 
@@ -71,8 +73,10 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, arriving = false }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = null, isNew = false, arriving = false }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
+  /** a message of yours: where it sits in a run of them (the run's bubbles sit 2px apart) */
+  spot?: BubbleSpot | null;
   /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
   isNew?: boolean;
   /** a message that turned up while the chat is open (not one it opened with or paged in): it eases in (index.css) */
@@ -94,9 +98,9 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
     <>
       {separator ? <Separator label={separator} /> : null}
       {isNew ? <NewDivider /> : null}
-      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5', enter && (msg.role === 'user' ? 'chat-sent' : 'chat-reply'))}>
+      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && (spot === 'first' || spot === 'middle' ? 'pb-0.5' : 'pb-3.5'), enter && (msg.role === 'user' ? 'chat-sent' : 'chat-reply'))}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} spot={spot ?? undefined} />}
       </div>
     </>
   );
@@ -225,6 +229,10 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     const byId = getState().convo[threadId]?.byId ?? {};
     return conversationSeparators(visible.map((id) => byId[id] ?? { createdAt: 0 }));
   }, [threadId, visible]);
+  const runs = useMemo(() => {
+    const byId = getState().convo[threadId]?.byId ?? {};
+    return sentRuns(visible.map((id) => byId[id]), separators);
+  }, [threadId, visible, separators]);
   // only worked out when a routine's prompt is among the rows (most chats have none)
   const folding = useStore((s) => {
     const byId = s.convo[threadId]?.byId;
@@ -621,7 +629,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item, n) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} spot={runs[item.index] ?? null} isNew={item.id === newFrom} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}

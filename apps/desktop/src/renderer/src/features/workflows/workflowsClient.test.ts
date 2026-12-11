@@ -81,11 +81,12 @@ describe('a workflow with steps from a later version', () => {
     edges: [{ id: 'e1', from: 'n1', to: 'n2' }, { id: 'e2', from: 'n2', to: 'n3' }],
     groups: [{ id: 'g1', name: '', ids: ['n2', 'n3'] }],
   };
-  it('is read without them, marked, leaving out the connections and group places of those steps', () => {
+  it('is read with them kept as they came, marked, keeping the connections and group places they had', () => {
     const [w] = asWorkflows([later]);
-    expect(w!.nodes.map((n) => n.id)).toEqual(['n1', 'n3']);
-    expect(w!.edges).toEqual([]);
-    expect(w!.groups.map((g) => g.ids)).toEqual([['n3']]);
+    expect(w!.nodes.map((n) => [n.id, n.kind])).toEqual([['n1', 'prompt'], ['n2', 'unknown'], ['n3', 'output']]);
+    expect(w!.nodes[1]).toMatchObject({ raw: { kind: 'sketch' } });
+    expect(w!.edges.map((e) => e.id)).toEqual(['e1', 'e2']);
+    expect(w!.groups.map((g) => g.ids)).toEqual([['n2', 'n3']]);
     expect(needsNewerApp(w!)).toBe(true);
     expect(needsNewerApp(asWorkflows([board])[0]!)).toBe(false);
   });

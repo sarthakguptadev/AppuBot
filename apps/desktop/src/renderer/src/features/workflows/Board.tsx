@@ -4,7 +4,7 @@
 // output to an input, refused with the reason), pan, zoom, copy and paste, group, lock, tidy up, search, the toolbar
 // over what's picked and the right-click menus. What it does is said aloud to screen readers.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, WorkflowNodeSchema, newId, type Bot, type WorkflowGroup, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
+import { WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, WorkflowNodeSchema, newId, type Bot, type WorkflowBranch, type WorkflowGroup, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
 import { connectionProblem, feedsOf, nodeSize } from '@appubot/chat-core';
 import { BringToFront, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Group as GroupIcon, Tidy, Lock, Play, Plus, Redo2, Scan, Search, SendToBack, Trash2, Undo2, Unlock, X } from '../../components/ui/icons';
 import { Icon, openContextMenu, type MenuItems } from '../../components/ui';
@@ -12,6 +12,7 @@ import { shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
+import { BranchLabels } from './steps/ConditionBody';
 import { AddMenu } from './AddMenu';
 import { SearchPanel } from './SearchPanel';
 import { SelectionBar } from './SelectionBar';
@@ -73,7 +74,7 @@ type Drag =
   | { kind: 'marquee'; start: Point; now: Point; base: ReadonlySet<string> }
   | { kind: 'move'; start: Point; ids: string[]; from: BoardDoc; moved: boolean; origin: Map<string, Point>; box: Box | null }
   | { kind: 'resize'; id: string; corner: Corner; start: Point; orig: Box; from: BoardDoc }
-  | { kind: 'connect'; from: string; side: 'in' | 'out'; now: Point };
+  | { kind: 'connect'; from: string; side: 'in' | 'out'; branch?: WorkflowBranch; now: Point };
 
 const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ease = (t: number) => 1 - (1 - t) ** 3;
@@ -114,7 +115,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const [hint, setHint] = useState<{ text: string; at: Point } | null>(null);
   const [edgeHover, setEdgeHover] = useState<string | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
-  const [addMenu, setAddMenu] = useState<{ at?: Point; screen: Point; from?: { id: string; side: 'in' | 'out' }; insert?: string; bar?: boolean } | null>(null);
+  const [addMenu, setAddMenu] = useState<{ at?: Point; screen: Point; from?: { id: string; side: 'in' | 'out'; branch?: WorkflowBranch }; insert?: string; bar?: boolean } | null>(null);
   const [searching, setSearching] = useState(false);
   const [said, setSaid] = useState('');
   const say = (text: string) => setSaid((s) => (s === text ? `${text} ` : text));
@@ -158,12 +159,12 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   for (const f of frames) if (f.g.collapsed) for (const id of f.g.ids) folded.set(id, { g: f.g, box: { x: f.box.x, y: f.box.y, w: FOLDED_W, h: FOLDED_H } });
   const shown = doc.nodes.filter((n) => !folded.has(n.id));
   /** where a step's port is drawn: its own, or its folded group's */
-  const portOf = (id: string, side: 'in' | 'out'): Point | null => {
+  const portOf = (id: string, side: 'in' | 'out', branch?: WorkflowBranch): Point | null => {
     const n = byId.get(id);
     if (!n || (side === 'in' ? !WORKFLOW_PORTS[n.kind].input : !WORKFLOW_PORTS[n.kind].output)) return null;
     const f = folded.get(id);
     if (f) return { x: side === 'in' ? f.box.x : f.box.x + FOLDED_W, y: f.box.y + FOLDED_H / 2 };
-    return portAt(n, side, sizeOf(n).h);
+    return portAt(n, side, sizeOf(n).h, branch, !readOnly);
   };
 
   /* ------------------------------------------------------ camera */
@@ -212,7 +213,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const nameOf = (n?: WorkflowNode) => n?.name?.trim() || (n ? t(`workflows.kind.${n.kind}`) : '');
 
   /* ------------------------------------------------------ editing */
-  const addAt = useCallback((kind: WorkflowNode['kind'], at?: Point, from?: { id: string; side: 'in' | 'out' }, insert?: string) => {
+  const addAt = useCallback((kind: WorkflowNode['kind'], at?: Point, from?: { id: string; side: 'in' | 'out'; branch?: WorkflowBranch }, insert?: string) => {
     if (readOnly) return;
     const c = at ?? center();
     const spot = freeSpot(doc.nodes, at ? c : { x: c.x - 150, y: c.y - 80 }, camRef.current.zoom);
@@ -226,7 +227,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       const edges = [...d.edges];
       if (from) {
         const [a, b] = from.side === 'out' ? [from.id, n.id] : [n.id, from.id];
-        if (!connectionProblem([...d.nodes, n], d.edges, a, b)) edges.push({ id: newId('wfe'), from: a, to: b });
+        const branch = from.side === 'out' ? from.branch : WORKFLOW_PORTS[n.kind].branches ? 'yes' : undefined;
+        if (!connectionProblem([...d.nodes, n], d.edges, a, b, branch)) edges.push({ id: newId('wfe'), from: a, to: b, ...(branch ? { branch } : {}) });
       }
       return { ...d, nodes: [...d.nodes, n], edges };
     });
@@ -388,7 +390,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const onPortDown = (id: string, side: 'in' | 'out', e: ReactPointerEvent) => {
     if (readOnly || e.button !== 0) return;
     stage.current?.setPointerCapture(e.pointerId);
-    setDragBoth({ kind: 'connect', from: id, side, now: toBoard(camRef.current, local(e)) });
+    const branch = (e.currentTarget as HTMLElement).dataset.branch as WorkflowBranch | undefined;
+    setDragBoth({ kind: 'connect', from: id, side, ...(branch ? { branch } : {}), now: toBoard(camRef.current, local(e)) });
   };
   const onGripDown = (n: WorkflowNode, corner: Corner, e: ReactPointerEvent) => {
     if (readOnly || n.locked || e.button !== 0) return;
@@ -397,11 +400,14 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     setDragBoth({ kind: 'resize', id: n.id, corner, start: local(e), orig: boxOfN(n), from: doc });
   };
 
-  const portUnder = (e: { clientX: number; clientY: number }): { id: string; side: 'in' | 'out' } | null => {
+  const portUnder = (e: { clientX: number; clientY: number }): { id: string; side: 'in' | 'out'; branch?: WorkflowBranch } | null => {
     const el = document.elementsFromPoint(e.clientX, e.clientY).find((x) => (x as HTMLElement).dataset?.port) as HTMLElement | undefined;
     const node = el?.closest('[data-node]') as HTMLElement | null;
-    return el && node ? { id: node.dataset.node!, side: el.dataset.port as 'in' | 'out' } : null;
+    return el && node ? { id: node.dataset.node!, side: el.dataset.port as 'in' | 'out', branch: el.dataset.branch as WorkflowBranch | undefined } : null;
   };
+  /** a connection being drawn between `d` and the port under the pointer: its ends and, from a condition, its way */
+  const linkOf = (d: { from: string; side: 'in' | 'out'; branch?: WorkflowBranch }, under: { id: string; branch?: WorkflowBranch }) =>
+    (d.side === 'out' ? { a: d.from, b: under.id, branch: d.branch } : { a: under.id, b: d.from, branch: under.branch });
 
   const onMove = (e: ReactPointerEvent) => {
     if (!dragRef.current && fromOutside(e)) return;
@@ -452,8 +458,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       setDragBoth({ ...d, now: toBoard(c, p) });
       const under = portUnder(e);
       if (under && under.id !== d.from) {
-        const [a, b] = d.side === 'out' ? [d.from, under.id] : [under.id, d.from];
-        const problem = under.side === d.side ? t('shared.workflow.conn.direction') : connectionProblem(doc.nodes, doc.edges, a, b);
+        const { a, b, branch } = linkOf(d, under);
+        const problem = under.side === d.side ? t('shared.workflow.conn.direction') : connectionProblem(doc.nodes, doc.edges, a, b, branch);
         setHint(problem ? { text: problem, at: p } : null);
       } else setHint({ text: t(d.side === 'out' ? 'workflows.hint.pickInput' : 'workflows.hint.pickOutput'), at: p });
     }
@@ -469,14 +475,14 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     if (d.kind === 'connect') {
       const under = portUnder(e);
       if (under && under.id !== d.from && under.side !== d.side) {
-        const [a, b] = d.side === 'out' ? [d.from, under.id] : [under.id, d.from];
-        const problem = connectionProblem(doc.nodes, doc.edges, a, b);
+        const { a, b, branch } = linkOf(d, under);
+        const problem = connectionProblem(doc.nodes, doc.edges, a, b, branch);
         if (problem) { setHint({ text: problem, at: local(e) }); say(problem); setTimeout(() => setHint(null), 1600); return; }
-        change((x) => ({ ...x, edges: [...x.edges, { id: newId('wfe'), from: a, to: b }] }));
+        change((x) => ({ ...x, edges: [...x.edges, { id: newId('wfe'), from: a, to: b, ...(branch ? { branch } : {}) }] }));
         say(t('workflows.say.connected', { from: nameOf(byId.get(a)), to: nameOf(byId.get(b)) }));
       } else if (!under) {
         const p = local(e);
-        setAddMenu({ at: toBoard(camRef.current, p), screen: p, from: { id: d.from, side: d.side } });
+        setAddMenu({ at: toBoard(camRef.current, p), screen: p, from: { id: d.from, side: d.side, ...(d.branch ? { branch: d.branch } : {}) } });
       }
     }
   };
@@ -568,7 +574,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     const all = ids.map((id) => byId.get(id)!).filter(Boolean);
     const allLocked = all.every((x) => x.locked);
     const items: MenuItems = [
-      { label: n.kind === 'trigger' ? t('workflows.runFromTrigger') : t('workflows.runStep'), icon: Play, disabled: readOnly || !!n.locked, onSelect: () => onRunStep(n.id, n.kind !== 'trigger') },
+      { label: n.kind === 'trigger' ? t('workflows.runFromTrigger') : t('workflows.runStep'), icon: Play, disabled: readOnly || !!n.locked, onSelect: () => onRunStep(n.id, n.kind !== 'trigger' && n.kind !== 'approval') },
       ...(n.kind !== 'trigger' ? [{ label: t('workflows.runFromHere'), icon: Play, disabled: readOnly || !!n.locked, onSelect: () => onRunStep(n.id, false) }] : []),
       'separator',
       { label: t('workflows.copy'), icon: Copy, shortcut: shortcut('C'), onSelect: () => copy(ids) },
@@ -617,7 +623,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const pitch = dotPitch(cam.zoom);
   const marquee = drag?.kind === 'marquee' ? boxFrom(drag.start, drag.now) : null;
   const draft = drag?.kind === 'connect' ? (() => {
-    const p = portOf(drag.from, drag.side);
+    const p = portOf(drag.from, drag.side, drag.branch);
     if (!p) return null;
     return drag.side === 'out' ? edgePath(p, drag.now) : edgePath(drag.now, p);
   })() : null;
@@ -662,7 +668,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             const fa = folded.get(x.from);
             const fb = folded.get(x.to);
             if (fa && fb && fa.g.id === fb.g.id) return null;
-            const pa = portOf(x.from, 'out');
+            const pa = portOf(x.from, 'out', x.branch);
             const pb = portOf(x.to, 'in');
             if (!pa || !pb) return null;
             const d = edgePath(pa, pb);
@@ -680,7 +686,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
         </svg>
         {doc.edges.map((x) => {
           if (x.id !== edgeHover || readOnly) return null;
-          const pa = portOf(x.from, 'out');
+          const pa = portOf(x.from, 'out', x.branch);
           const pb = portOf(x.to, 'in');
           if (!pa || !pb) return null;
           const m = edgeMid(pa, pb);
@@ -691,6 +697,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             </button>
           );
         })}
+        <BranchLabels edges={doc.edges} hover={readOnly ? null : edgeHover} at={(x) => { const pa = portOf(x.from, 'out', x.branch); const pb = portOf(x.to, 'in'); return pa && pb ? edgeMid(pa, pb) : null; }} />
         {frames.filter((f) => f.g.collapsed).map(({ g, box }) => (
           <div key={g.id} role="group" aria-label={g.name.trim() || t('workflows.groupName')} className="wf-node wf-folded" data-selected={g.ids.every((id) => selected.has(id))} data-status={worstOf(g.ids)}
             style={{ left: box.x, top: box.y, width: FOLDED_W, minHeight: FOLDED_H }}
@@ -714,13 +721,15 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               selected={selected.has(n.id)}
               readOnly={readOnly}
               hasInput={feedsOf(doc.edges, n.id).length > 0}
+              nodes={doc.nodes}
+              edges={doc.edges}
               bots={bots}
               connecting={drag?.kind === 'connect'}
               onChange={(p) => change((d) => ({ ...d, nodes: d.nodes.map((x) => (x.id === n.id ? ({ ...x, ...p } as WorkflowNode) : x)) }))}
               onHeaderDown={(e) => onHeaderDown(n.id, e)}
               onPortDown={(side, e) => onPortDown(n.id, side, e)}
               onPortUp={() => undefined}
-              onRun={() => onRunStep(n.id, n.kind !== 'trigger')}
+              onRun={() => onRunStep(n.id, n.kind !== 'trigger' && n.kind !== 'approval')}
               onStop={onStop}
               onRetry={onRetry}
               onAnswer={(approve, note) => onAnswer(n.id, approve, note)}
