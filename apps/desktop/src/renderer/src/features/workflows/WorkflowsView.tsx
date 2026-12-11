@@ -22,6 +22,9 @@ import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, move
 import { Switcher } from './Switcher';
 import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
+import { WorkflowChatDock, useChatAllowed } from './WorkflowChat';
+import { trackChanges } from './workflowChatClient';
+import type { Placement } from './chatLayout';
 import './workflows.css';
 
 /** the way back and forward through the workflows seen, the HUD's choices and the blank workflow, kept while the app runs */
@@ -177,6 +180,9 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
   const setMinimap = (on: boolean) => { kept = { ...kept, minimap: on }; setMinimapState(on); };
   const setHud = (on: boolean) => { kept = { ...kept, hud: on }; setHudState(on); };
   const compact = useCompact(size.w);
+  const chatAllowed = useChatAllowed();
+  const tracked = useMemo(() => trackChanges(board.change, w.id), [board.change, w.id]);
+  const [place, setPlace] = useState<Placement>({ shift: 0, lifted: false, compact: false });
 
   useEffect(() => { if (!blank) void loadRuns(w.id); }, [w.id, blank]);
   useLayoutEffect(() => {
@@ -250,7 +256,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
       <div ref={box} className="wf-box">
         <BoardCanvas
           ref={handle}
-          board={board}
+          board={{ ...board, change: tracked }}
           bots={bots}
           tool={tool}
           run={run}
@@ -266,7 +272,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
         {hud ? (
           <>
             <Switcher workflow={w} blank={blank} onSave={save} onRename={() => setRenaming(w.id)} list={list} onPick={onPick} onNew={tabActions.onNew} onDeleted={onDeleted} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
-            <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
+            <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact || (chatAllowed && place.compact)} shift={chatAllowed ? place.shift : 0} readOnly={viewingPast} />
             <ZoomBar
               cam={cam}
               onZoomBy={(f) => handle.current?.zoomBy(f)}
@@ -280,6 +286,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
             {minimap && !compact ? <Minimap nodes={board.doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
           </>
         ) : null}
+        {chatAllowed ? <WorkflowChatDock workflow={w} blank={blank} ensureSaved={() => create()} board={board} handle={handle} stage={() => box.current} bottomBar={hud} onPlace={(n) => setPlace((p) => (p.shift === n.shift && p.lifted === n.lifted && p.compact === n.compact ? p : n))} /> : null}
       </div>
     </div>
     </PageFrame>
