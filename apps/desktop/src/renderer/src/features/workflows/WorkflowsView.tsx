@@ -320,7 +320,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   const startFrom = (tpl: WorkflowTemplate) => {
     const made = templateBoard(tpl, { botId: bots[0]?.id });
     if (!made) return;
-    const doc: BoardDoc = { nodes: made.nodes, edges: made.edges, groups: [] };
+    const doc: BoardDoc = { ...board.doc, nodes: made.nodes, edges: made.edges, groups: [] };
     const patch = { ...(w.name === t('workflows.new') ? { name: templateTitle(tpl) } : {}), ...(templateStartsItself(tpl) && w.enabled ? { enabled: false } : {}) };
     if (blank) void create(patch, doc);
     else if (Object.keys(patch).length) void saveWorkflow(w.id, patch);

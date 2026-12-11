@@ -1036,6 +1036,8 @@ export default {
   'menu.openLink': 'فتح الرابط',
   'menu.copyLink': 'نسخ الرابط',
   'main.workflows.untitled': 'سير عمل جديد',
+  'main.workflowChat.noBot': 'أضف بوتًا أولًا',
+  'main.workflowChat.busy': 'انتظر الرد أولًا',
   'main.workflows.tooMany': 'يمكنك الاحتفاظ بـ {max} سير عمل كحد أقصى',
   'main.workflows.noSteps': 'أضف خطوة أولًا',
   'main.workflows.queueFull': 'لدى سير العمل هذا {max} تشغيلات في الانتظار',

@@ -438,6 +438,7 @@ export const en = {
 
   // Chat separators between sittings (conversation.ts); {date} like "Sun, Aug 16", {time} like "1:54 PM"
   'shared.conversation.today': 'Today {time}',
+  'shared.conversation.yesterday': 'Yesterday {time}',
   'shared.conversation.dateTime': '{date} {time}',
 
   // A sent message's info (messageInfo): where it came from, when, what it carried. {machine}: "Mac", "PC" or "computer"

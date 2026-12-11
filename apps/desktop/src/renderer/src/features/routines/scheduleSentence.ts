@@ -13,17 +13,21 @@ export const WEEKDAYS = [1, 2, 3, 4, 5];
 export const HOUR_STEPS = [1, 2, 3, 4, 6, 8, 12];
 export const CRON_MAX = 255;
 
+export interface HoursWindow { start: string; end: string }
+
 export interface Sentence {
   kind: SchedKind;
   /** HH:MM, for once, daily, weekly, monthly and yearly */
   time: string;
   /** once: YYYY-MM-DD */
   date: string;
-  /** hourly: the minute past the hour, every `every` hours from `from` to `to` (both whole hours, 0-23) */
+  /**
+   * hourly: every `every` hours, inside a window of the day (HH:MM to HH:MM, past midnight when it ends before it
+   * starts; its start's minute is the minute it runs at), or all day (null) at `minute` past the hour
+   */
   minute: number;
   every: number;
-  from: number;
-  to: number;
+  window: HoursWindow | null;
   /** daily and hourly: the days it runs (all seven = every day) */
   days: number[];
   /** weekly */
@@ -37,7 +41,7 @@ export interface Sentence {
 /** a day as YYYY-MM-DD, here */
 export const dateValue = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, from: 0, to: 23, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
+export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, window: { start: '09:00', end: '18:00' }, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
 
 const num = (s: string, min: number, max: number): number | null => (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max ? Number(s) : null);
 
@@ -81,15 +85,20 @@ export function sentenceFrom(cron: string): Sentence {
   if (minute === null) return custom;
   const hour = num(ho, 0, 23);
   if (hour === null) {
-    // hourly: *, */N, A-B or A-B/N, on a list of days
-    const h = /^(?:\*|(\d{1,2})-(\d{1,2}))(?:\/(\d{1,2}))?$/.exec(ho);
+    // hourly: * or */N all day; A-B or A-B/N inside a window; A-23/N,C-D/N a window past midnight
     const days = daysOf(dow);
-    if (!h || dom !== '*' || mon !== '*' || !days) return custom;
-    const from = h[1] === undefined ? 0 : num(h[1], 0, 23);
-    const to = h[2] === undefined ? 23 : num(h[2], 0, 23);
-    const every = h[3] === undefined ? 1 : Number(h[3]);
-    if (from === null || to === null || to < from || !HOUR_STEPS.includes(every)) return custom;
-    return { ...base, kind: 'hourly', minute, every, from, to, days };
+    const parts = ho.split(',').map((p) => /^(?:\*|(\d{1,2})-(\d{1,2}))(?:\/(\d{1,2}))?$/.exec(p));
+    if (dom !== '*' || mon !== '*' || !days || parts.some((p) => !p) || parts.length > 2) return custom;
+    const [a, b] = parts as RegExpExecArray[];
+    const every = a![3] === undefined ? 1 : Number(a![3]);
+    if (!HOUR_STEPS.includes(every) || (b && (b[3] === undefined ? 1 : Number(b[3])) !== every)) return custom;
+    if (a![1] === undefined) return b ? custom : { ...base, kind: 'hourly', minute, every, window: null, days };
+    const first = num(a![1]!, 0, 23), last = num(a![2]!, 0, 23);
+    if (first === null || last === null || last < first) return custom;
+    if (!b) return { ...base, kind: 'hourly', minute, every, window: { start: timeValue(first, minute), end: timeValue(last, minute) }, days };
+    const morning = b[1] === undefined ? null : num(b[1], 0, 23), end = b[2] === undefined ? null : num(b[2], 0, 23);
+    if (last !== 23 || morning !== first % every || end === null || end < morning || end >= first) return custom;
+    return { ...base, kind: 'hourly', minute, every, window: { start: timeValue(first, minute), end: timeValue(end, minute) }, days };
   }
   const time = timeValue(hour, minute);
   if (dom === '*' && mon === '*') {
@@ -149,16 +158,44 @@ export function hintOf(s: Sentence): 'monthSkips' | 'leapDay' | 'cronFields' | n
   return null;
 }
 
+const minutesOf = (v: string) => { const t = parseTimeValue(v) ?? { hour: 0, minute: 0 }; return t.hour * 60 + t.minute; };
+/** a window's end in minutes from its start's midnight: the next day's when it ends before it starts */
+const windowEnd = (w: HoursWindow) => { const end = minutesOf(w.end); return end < minutesOf(w.start) ? end + 1440 : end; };
+
+/** the minute past the hour an hourly sentence runs at: its window's start's, else its own */
+export const hourlyMinute = (s: Pick<Sentence, 'window' | 'minute'>): number => (s.window ? minutesOf(s.window.start) % 60 : s.minute);
+
+/** how many times a day an hourly sentence runs */
+export function runsPerDay(s: Pick<Sentence, 'window' | 'every'>): number {
+  const step = Math.max(1, s.every) * 60;
+  return s.window ? Math.floor((windowEnd(s.window) - minutesOf(s.window.start)) / step) + 1 : Math.floor(1439 / step) + 1;
+}
+
+/**
+ * An hourly sentence as cron: every `every` hours all day, or from its window's first hour to the last whole step
+ * before its end. A window past midnight is two ranges, the morning one keeping the same step (every step divides 24).
+ */
+function hourlyCron(s: Sentence): string {
+  const minute = hourlyMinute(s);
+  const step = s.every > 1 ? `/${s.every}` : '';
+  let hours = `*${step}`;
+  if (s.window) {
+    const first = Math.floor(minutesOf(s.window.start) / 60);
+    const last = Math.max(first, Math.floor((windowEnd(s.window) - minute) / 60));
+    const morning = first % s.every;
+    if (last < 24) hours = `${first}-${last}${step}`;
+    else if (morning > last - 24) hours = `${first}-23${step}`;
+    else hours = `${first}-23${step},${morning}-${last - 24}${step}`;
+  }
+  return `${minute} ${hours} * * ${dayField(s.days)}`;
+}
+
 /** The cron for a sentence (a one-off's: its minute on its day), or null while it has a problem. */
 export function cronOfSentence(s: Sentence, now = Date.now()): string | null {
   if (problemOf(s, now)) return null;
   if (s.kind === 'custom') return s.cron.trim();
   if (s.kind === 'once') { const d = new Date(onceAt(s)!); return `${d.getMinutes()} ${d.getHours()} ${d.getDate()} ${d.getMonth() + 1} *`; }
-  if (s.kind === 'hourly') {
-    const whole = s.from === 0 && s.to === 23;
-    const hours = whole ? (s.every === 1 ? '*' : `*/${s.every}`) : `${s.from}-${s.to}${s.every === 1 ? '' : `/${s.every}`}`;
-    return `${s.minute} ${hours} * * ${dayField(s.days)}`;
-  }
+  if (s.kind === 'hourly') return hourlyCron(s);
   const t = parseTimeValue(s.time) ?? { hour: 9, minute: 0 };
   switch (s.kind) {
     case 'daily': return `${t.minute} ${t.hour} * * ${dayField(s.days)}`;

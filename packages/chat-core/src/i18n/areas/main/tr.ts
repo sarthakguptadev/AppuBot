@@ -1008,6 +1008,8 @@ export default {
   'menu.openLink': 'Bağlantıyı Aç',
   'menu.copyLink': 'Bağlantıyı Kopyala',
   'main.workflows.untitled': 'Yeni iş akışı',
+  'main.workflowChat.noBot': 'Önce bir bot ekleyin',
+  'main.workflowChat.busy': 'Önce yanıtı bekleyin',
   'main.workflows.tooMany': 'En fazla {max} iş akışı tutabilirsiniz',
   'main.workflows.noSteps': 'Önce bir adım ekleyin',
   'main.workflows.queueFull': 'Bu iş akışında zaten {max} çalıştırma bekliyor',

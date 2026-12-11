@@ -1008,6 +1008,8 @@ export default {
   'menu.openLink': 'Abrir link',
   'menu.copyLink': 'Copiar link',
   'main.workflows.untitled': 'Novo fluxo',
+  'main.workflowChat.noBot': 'Adicione um bot primeiro',
+  'main.workflowChat.busy': 'Aguarde a resposta primeiro',
   'main.workflows.tooMany': 'Você pode ter no máximo {max} fluxos',
   'main.workflows.noSteps': 'Adicione uma etapa primeiro',
   'main.workflows.queueFull': 'Este fluxo já tem {max} execuções na fila',

@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Contact',
   'shared.file.file': 'Bestand',
   'shared.conversation.today': 'Vandaag {time}',
+  'shared.conversation.yesterday': 'Gisteren {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Je {machine}',
   'shared.messageInfo.computer.from': 'Vanaf je {machine}',

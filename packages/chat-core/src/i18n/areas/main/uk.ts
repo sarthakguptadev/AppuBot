@@ -1022,6 +1022,8 @@ export default {
   'menu.openLink': 'Відкрити посилання',
   'menu.copyLink': 'Копіювати посилання',
   'main.workflows.untitled': 'Новий сценарій',
+  'main.workflowChat.noBot': 'Спершу додайте бота',
+  'main.workflowChat.busy': 'Спершу дочекайтеся відповіді',
   'main.workflows.tooMany': 'Можна мати не більше {max} сценаріїв',
   'main.workflows.noSteps': 'Спершу додайте крок',
   'main.workflows.queueFull': 'У цього сценарію вже {max} запусків у черзі',

@@ -1008,6 +1008,8 @@ export default {
   'menu.openLink': 'लिंक खोलें',
   'menu.copyLink': 'लिंक कॉपी करें',
   'main.workflows.untitled': 'नया वर्कफ़्लो',
+  'main.workflowChat.noBot': 'पहले एक बॉट जोड़ें',
+  'main.workflowChat.busy': 'पहले जवाब का इंतज़ार करें',
   'main.workflows.tooMany': 'अधिकतम {max} वर्कफ़्लो रख सकते हैं',
   'main.workflows.noSteps': 'पहले एक चरण जोड़ें',
   'main.workflows.queueFull': 'इस वर्कफ़्लो में पहले से {max} रन कतार में हैं',

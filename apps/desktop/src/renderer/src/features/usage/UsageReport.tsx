@@ -3,10 +3,10 @@ import { intlLocale, threadTitle } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type Bot, type UsageSummary, type UsageTotals } from '@appubot/protocol';
 import { ChevronDown, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
-import { SettingsSegmented } from '../../components/ui/SettingsCard';
 import { tn, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { ProviderLogo } from '../providers/providerLogos';
+import { BreakdownTabs } from './BreakdownTabs';
 import { USAGE_BREAKDOWN_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_TITLE, settingAnchorId } from '../settings/nav';
 import {
   OTHER_COLOR, agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, metricOf, modelAgent, niceTicks, nothingPriced, percent1,
@@ -390,7 +390,7 @@ const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: Usage
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className={SECTION_TITLE}>{USAGE_BREAKDOWN_TITLE}</h2>
         <div className="w-full sm:w-auto">
-          <SettingsSegmented label={USAGE_BREAKDOWN_TITLE} value={shown} onChange={onTab} options={tabs.map((k) => ({ value: k, label: label[k] }))} />
+          <BreakdownTabs label={USAGE_BREAKDOWN_TITLE} value={shown} onChange={onTab} options={tabs.map((k) => ({ value: k, label: label[k] }))} />
         </div>
       </div>
       <div ref={ref} tabIndex={-1} className="outline-none">

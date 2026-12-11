@@ -1008,6 +1008,8 @@ export default {
   'menu.openLink': 'লিঙ্ক খুলুন',
   'menu.copyLink': 'লিঙ্ক কপি করুন',
   'main.workflows.untitled': 'নতুন ওয়ার্কফ্লো',
+  'main.workflowChat.noBot': 'প্রথমে একটি বট যোগ করুন',
+  'main.workflowChat.busy': 'আগে উত্তরের জন্য অপেক্ষা করুন',
   'main.workflows.tooMany': 'সর্বোচ্চ {max}টি ওয়ার্কফ্লো রাখা যায়',
   'main.workflows.noSteps': 'আগে একটি ধাপ যোগ করুন',
   'main.workflows.queueFull': 'এই ওয়ার্কফ্লোতে ইতিমধ্যে {max}টি রান অপেক্ষায়',

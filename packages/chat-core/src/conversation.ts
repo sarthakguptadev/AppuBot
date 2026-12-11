@@ -59,7 +59,7 @@ export function historyPage(messages: Iterable<Message>, o: HistoryPageOptions):
 /* ------------------------------------------------------------- separators */
 
 /** A gap this long starts a new sitting, with a separator above it. */
-export const SESSION_GAP_MS = 4 * 60 * 60 * 1000;
+export const SESSION_GAP_MS = 60 * 60 * 1000;
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
@@ -69,7 +69,7 @@ const clock = (d: Date): string => clockTime(d.getTime());
 /**
  * The label of the separator above a message ("Sun, Aug 16 1:54 PM", "Today 9:02 AM"; another year adds it), or
  * null when the message continues the sitting before it. A separator goes above the first message, where the day
- * changes, and after a gap of `SESSION_GAP_MS` or more (4 hours).
+ * changes, and after a gap of `SESSION_GAP_MS` or more (an hour). Yesterday's says so by name ("Yesterday 4:43 PM").
  */
 /**
  * Whether a chat's NEW line (above `from`, the first reply you hadn't seen) has done its work: you've written in the
@@ -89,6 +89,8 @@ export function separatorLabel(createdAt: number, previousCreatedAt: number | nu
   }
   const today = new Date(now);
   if (sameDay(cur, today)) return t('shared.conversation.today', { time: clock(cur) });
+  const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
+  if (sameDay(cur, yesterday)) return t('shared.conversation.yesterday', { time: clock(cur) });
   const sameYear = cur.getFullYear() === today.getFullYear();
   const date = cur.toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
   return t('shared.conversation.dateTime', { date, time: clock(cur) });
