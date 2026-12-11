@@ -153,6 +153,7 @@
 .wf-tab-shape::after { right: calc(-1 * var(--wf-shape-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--wf-shape-curve), var(--wf-shape-line) var(--wf-shape-curve), var(--wf-shape-line) calc(var(--wf-shape-curve) + 1px), transparent calc(var(--wf-shape-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--wf-shape-curve), var(--wf-canvas) var(--wf-shape-curve)); }
 @keyframes wf-tab-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wf-tab, .wf-tab-shape { transition: none; animation: none; } }
+.wf-box[data-deleted] > * { visibility: hidden; }
 .wf-box { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--wf-canvas); }
 .wf-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: var(--wf-cta); color: var(--wf-cta-fg); font-weight: 500; white-space: nowrap; }
 .wf-cta:hover { background: var(--wf-cta-hover); }
@@ -173,6 +174,10 @@
 .wf-sep { width: 1px; height: 22px; margin: 0 4px; background: var(--wf-bar-ring); }
 .wf-switch { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border-radius: 8px; background: var(--wf-bar); box-shadow: 0 0 0 1px var(--wf-bar-ring); font-size: 14px; color: var(--wf-fg); }
 .wf-switch:hover, .wf-switch[aria-expanded='true'] { background: var(--wf-tool-on); }
+.wf-version-bar { gap: 8px; padding-inline-end: 4px; }
+.wf-version-bar .wf-tool { display: inline-flex; align-items: center; }
+.wf-switch-name { width: 240px; outline: none; box-shadow: 0 0 0 1px var(--wf-accent); }
+.wf-switch-name:hover { background: var(--wf-bar); }
 
 /* a step's card: its kind over it, then its panels and its run button */
 .wf-node { position: absolute; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 16px; background: var(--wf-card); box-shadow: 0 0 0 1px var(--wf-card-ring); font-size: 14px; color: var(--wf-fg); transition: width 200ms var(--wf-ease); }

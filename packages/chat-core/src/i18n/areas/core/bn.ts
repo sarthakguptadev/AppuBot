@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'খালি চ্যাটের পেছনে ধীরে ভেসে বেড়ানো বিন্দুর ছায়া। ঢেউয়ের জন্য খালি জায়গায় ক্লিক করুন। গতি কমানো চালু থাকলে স্থির থাকে।',
   'appearance.tooltips': 'টুলটিপ',
   'appearance.tooltips.desc': 'পয়েন্টার কোনো বোতামের ওপর থামলে যে ছোট লেবেলগুলো দেখা যায়।',
+  'appearance.sounds': 'শব্দ',
+  'appearance.sounds.desc': 'কিছু বেছে নিলে হালকা ক্লিক, আর ত্রুটিতে নিচু সুর।',
   'appearance.chatBackground': 'চ্যাটের পটভূমি',
   'appearance.chatBackground.none': 'কিছু না',
   'appearance.chatBackground.mountains': 'পাহাড়',

@@ -6,8 +6,8 @@
 // saved once it is changed, run or renamed.
 import { createPortal } from 'react-dom';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { WorkflowNodeSchema, isLiveRun, newId, type Workflow } from '@appubot/protocol';
-import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowTemplate } from '@appubot/chat-core';
+import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
+import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
 import { Button, Spinner } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
@@ -21,10 +21,12 @@ import type { Camera } from './geometry';
 import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
 import { Switcher } from './Switcher';
+import { VersionBar } from './Versions';
+import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
 import { takeWanted } from './madeToast';
-import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
 import { WorkflowChatDock } from './WorkflowChat';
@@ -45,6 +47,11 @@ export { RUN_TONE } from './Switcher';
 
 /** blank workflows' ids: never kept as open tabs (a blank one isn't saved anywhere) */
 const blanks = new Set<string>();
+const NO_VERSIONS: WorkflowVersionInfo[] = [];
+/** a version on screen is never saved */
+const keepNothing = (): void => {};
+/** how long a deleted workflow can be brought back */
+const DELETE_UNDO_MS = 8000;
 const store = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
 const opened = (computer: string) => ({ computer, ids: readTabs(store(), computer), picked: readLast(store(), computer) ?? null });
 
@@ -156,6 +163,9 @@ export function WorkflowsView() {
     setBlanks([...blanksHere, b]);
     setTabs([...ids, b.id], b.id);
   };
+  // a delete settles seconds after it's asked for (Undo), so it goes through what's current then
+  const deletedRef = useRef(deleted);
+  deletedRef.current = deleted;
   // renaming a tab: the one on screen through its page (a blank one is saved by it), another blank one is saved with
   // the name, a saved one is renamed
   const pageApi = useRef<{ rename: (name: string) => void } | null>(null);
@@ -211,8 +221,7 @@ export function WorkflowsView() {
             onPick={pick}
             onNew={newTab}
             onCreated={created}
-            onDeleted={deleted}
-            onRenaming={renameIn}
+            onDeleted={(id) => deletedRef.current(id)}
             api={pageApi}
             actionsAt={actionsAt}
             refreshing={loading && !!data}
@@ -234,11 +243,9 @@ function blankWorkflow(name: string): Workflow {
   return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], annotations: [], strokes: [], createdAt: now, updatedAt: now } as Workflow;
 }
 
-function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, onRenaming, api, actionsAt, refreshing, back, lock, owner }: {
+function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, api, actionsAt, refreshing, back, lock, owner }: {
   workflow: Workflow; blank: boolean; list: Workflow[]; onPick: (id: string) => void; onNew: () => void;
   onCreated: (from: string, id: string) => void; onDeleted: (id: string) => void;
-  /** asks the bar over the board to rename this workflow's tab in place */
-  onRenaming: (id: string) => void;
   /** what the bar over the board asks of this page: renaming the workflow on screen */
   api: { current: { rename: (name: string) => void } | null };
   /** where the run controls go, at the end of the bar over the board */
@@ -274,6 +281,33 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   };
   const persist = useCallback((doc: BoardDoc) => { void create({}, doc); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const board = useBoard(w, blank ? persist : undefined);
+  // a saved version on screen: its board, read-only, in place of the live one (which stays as it was underneath)
+  const [preview, setPreview] = useState<WorkflowVersion | null>(null);
+  const previewed = useMemo(() => (preview ? { ...w, nodes: preview.nodes, edges: preview.edges, groups: preview.groups, annotations: preview.annotations, strokes: preview.strokes } : w), [preview, w]);
+  const previewBoard = useBoard(previewed, keepNothing);
+  const versions = useVersions((s) => s.byWorkflow[w.id]) ?? NO_VERSIONS;
+  const opening = useRef(0);
+  const openVersion = async (id: string | null) => {
+    const ticket = ++opening.current;
+    if (id === null) { setPreview(null); return; }
+    board.flush();
+    const v = await loadVersion(w.id, id);
+    if (ticket === opening.current && v) { setViewing(null); setPreview(v); }
+  };
+  const makeCurrent = async () => {
+    if (!preview || readOnly) return;
+    board.flush();
+    const v = preview;
+    opening.current++;
+    setPreview(null);
+    await restoreVersion(w.id, v.id).catch(() => undefined);
+  };
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="menu"],[role="dialog"]')) { e.preventDefault(); opening.current++; setPreview(null); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [preview]);
   latest.current = board.doc;
   const save = (patch: { name?: string; enabled?: boolean }) => { if (blank) void create(patch); else void saveWorkflow(w.id, patch); };
   api.current = { rename: (name) => save({ name }) };
@@ -291,12 +325,12 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   const setMinimap = (on: boolean) => { kept = { ...kept, minimap: on }; setMinimapState(on); };
   const setHud = (on: boolean) => { kept = { ...kept, hud: on }; setHudState(on); };
   const compact = useCompact(size.w);
-  const chatAllowed = owner && !readOnly;
+  const chatAllowed = owner && !readOnly && !preview;
   const tracked = useMemo(() => trackChanges(board.change, w.id), [board.change, w.id]);
   const [place, setPlace] = useState<Placement>({ shift: 0, lifted: false, compact: false });
   const updating = useLater(refreshing, UPDATING_AFTER_MS);
 
-  useEffect(() => { if (!blank) void loadRuns(w.id); }, [w.id, blank]);
+  useEffect(() => { if (!blank) { void loadRuns(w.id); void loadVersions(w.id); } }, [w.id, blank]);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -323,7 +357,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   const paused = !w.enabled && hasSchedule;
   // an empty board (or a new one not yet touched) offers workflows to start from, until Blank is picked
   const [startDismissed, setStartDismissed] = useState(false);
-  const starting = !startDismissed && !viewingPast && !readOnly && (board.doc.nodes.length === 0 || (blank && board.doc.nodes === w.nodes));
+  const starting = !startDismissed && !viewingPast && !readOnly && !preview && (board.doc.nodes.length === 0 || (blank && board.doc.nodes === w.nodes));
   const offered = useMemo(() => (starting ? templatesOffered(bots.length > 0) : []), [starting, bots.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const startFrom = (tpl: WorkflowTemplate) => {
     const made = templateBoard(tpl, { botId: bots[0]?.id });
@@ -345,15 +379,44 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   };
   const onCamera = useCallback((c: Camera) => setCam(c), []);
 
+  // Delete workflow: the board empties and a notice offers Undo for 8 seconds (held while the pointer is on it); once
+  // it goes, or the page moves on, the workflow is deleted and the nearest tab opens
+  const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState<WorkflowFile | null>(null);
+  const settleDelete = useRef<(() => void) | null>(null);
+  const remove = () => {
+    if (deleting || blank || readOnly) return;
+    board.flush();
+    const id = w.id;
+    setDeleting(true);
+    let settled = false;
+    let toast = '';
+    let off = () => {};
+    const settle = (undo: boolean) => {
+      if (settled) return;
+      settled = true;
+      settleDelete.current = null;
+      off();
+      dismissToast(toast);
+      if (undo) { setDeleting(false); return; }
+      onDeleted(id);
+      void deleteWorkflow(id).catch(() => undefined);
+    };
+    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
+    off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
+    settleDelete.current = () => settle(false);
+  };
+  useEffect(() => () => settleDelete.current?.(), []);
+
   return (
     <WorkflowAccessContext.Provider value={access}>
-    {actionsAt ? createPortal(
+    {actionsAt && !deleting ? createPortal(
         <RunControls
           runs={runs}
           current={run}
           viewing={viewingPast}
           paused={paused}
-          canRun={!readOnly && board.doc.nodes.length > 0}
+          canRun={!readOnly && !preview && board.doc.nodes.length > 0}
           onRun={() => void start()}
           onStop={(id) => void stopRun(id)}
           onView={setViewing}
@@ -377,16 +440,16 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
         if (next && (next === 'select' || next === 'pan' || !(readOnly || viewingPast))) setTool(next);
       }}
     >
-      <div ref={box} className="wf-box">
+      <div ref={box} className="wf-box" data-deleted={deleting ? '' : undefined} inert={deleting || undefined}>
         <BoardCanvas
           ref={handle}
-          board={{ ...board, change: tracked }}
+          board={preview ? previewBoard : { ...board, change: tracked }}
           bots={bots}
-          tool={tool}
+          tool={preview ? 'select' : tool}
           onTool={setTool}
-          run={run}
-          viewingPast={viewingPast}
-          readOnly={readOnly}
+          run={preview ? undefined : run}
+          viewingPast={viewingPast || !!preview}
+          readOnly={readOnly || !!preview}
           onCamera={onCamera}
           onRunStep={(id, only) => void start({ from: id, only })}
           onRunAll={() => { if (board.doc.nodes.length && !viewingPast && !readOnly) void start(); }}
@@ -400,8 +463,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
         <div role="status" className="sr-only">{updating ? t('workflows.updating') : ''}</div>
         {hud ? (
           <>
-            <Switcher workflow={w} blank={blank} readOnly={readOnly} onSave={save} onRename={() => onRenaming(w.id)} list={list} onPick={onPick} onNew={onNew} onDeleted={onDeleted} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
-            <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact || (chatAllowed && place.compact)} shift={chatAllowed ? place.shift : 0} readOnly={viewingPast || readOnly} />
+            <Switcher workflow={w} blank={blank} readOnly={readOnly} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} versions={versions} viewing={preview?.id ?? null} versionsDisabled={!!run && isLiveRun(run)} onVersion={(id) => void openVersion(id)} onExport={() => exportWorkflow({ ...w, ...board.doc }, bots)} onImport={() => pickWorkflowFile(setImporting)} />
+            {preview ? <VersionBar at={preview.at} onBack={() => void openVersion(null)} onMakeCurrent={readOnly ? undefined : () => void makeCurrent()} /> : <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact || (chatAllowed && place.compact)} shift={chatAllowed ? place.shift : 0} readOnly={viewingPast || readOnly} />}
             <ZoomBar
               cam={cam}
               onZoomBy={(f) => handle.current?.zoomBy(f)}
@@ -412,11 +475,12 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
               minimap={minimap}
               onMinimap={() => setMinimap(!minimap)}
             />
-            {minimap && !compact ? <Minimap nodes={board.doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
+            {minimap && !compact ? <Minimap nodes={(preview ? previewBoard : board).doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
           </>
         ) : null}
         {chatAllowed ? <WorkflowChatDock workflow={w} blank={blank} ensureSaved={() => create()} board={board} handle={handle} stage={() => box.current} bottomBar={hud} onPlace={(n) => setPlace((p) => (p.shift === n.shift && p.lifted === n.lifted && p.compact === n.compact ? p : n))} /> : null}
       </div>
+      {importing ? <ImportDialog file={importing} bots={bots} onClose={() => setImporting(null)} onImported={(x) => onPick(x.id)} /> : null}
     </div>
     </WorkflowAccessContext.Provider>
   );

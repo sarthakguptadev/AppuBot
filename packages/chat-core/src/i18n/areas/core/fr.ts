@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Un ombrage de points qui dérive lentement derrière une discussion vide. Cliquez dans le vide pour une ondulation. Reste immobile avec Réduire les animations.',
   'appearance.tooltips': 'Infobulles',
   'appearance.tooltips.desc': 'De petites étiquettes qui apparaissent quand le pointeur reste sur un bouton.',
+  'appearance.sounds': 'Sons',
+  'appearance.sounds.desc': 'Un léger clic quand vous choisissez quelque chose, et un son grave pour les erreurs.',
   'appearance.chatBackground': 'Fond de discussion',
   'appearance.chatBackground.none': 'Aucun',
   'appearance.chatBackground.mountains': 'Montagnes',
