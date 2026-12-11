@@ -11,6 +11,7 @@ import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, Dashboa
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
+import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
 import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
@@ -168,6 +169,8 @@ export const Wand2 = createIcon(MagicWand01Icon, 'Wand2');
 export const Sparkles = createIcon(SparklesIcon, 'Sparkles');
 export const Zap = createIcon(FlashIcon, 'Zap');
 export const Workflow = createIcon(WorkflowSquare01Icon, 'Workflow');
+// a tab's menu: close the tabs to its right
+export const ArrowRightToLine = createIcon(ArrowRightToLineIcon, 'ArrowRightToLine', true);
 // the Workflows page: a step that waits, one that waits for an OK, and a dry run
 export const Hourglass = createIcon(HourglassIcon, 'Hourglass');
 export const Waypoints = createIcon(Route01Icon, 'Waypoints');
