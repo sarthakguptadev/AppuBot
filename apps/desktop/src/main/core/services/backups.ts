@@ -13,7 +13,7 @@ import type { CoreCtx } from '../context';
 import type { LoginScope } from './logins';
 
 /** how long a model that just failed is passed over, by why */
-export const STRIKE_MS: Record<BackupReason, number> = { limit: 15 * 60_000, 'sign-in': 10 * 60_000, down: 5 * 60_000 };
+export const STRIKE_MS: Record<BackupReason, number> = { limit: 15 * 60_000, 'sign-in': 10 * 60_000, down: 10 * 60_000 };
 
 /** Whether a failed turn's error is one a backup answers for, and which kind. */
 export function backupReason(error: string): BackupReason | undefined {

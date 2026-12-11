@@ -43,7 +43,7 @@ export const STALE_MS = 5 * 60_000;
 export const MIN_GAP_MS = 60_000;
 export const FORCE_GAP_MS = 10_000;
 export const AFTER_TURN_MS = 2 * 60_000;
-export const POLL_MS = 15 * 60_000;
+export const POLL_MS = 5 * 60_000;
 export const AFTER_RESET_MS = 30_000;
 export const BACKOFF_MS = 30 * 60_000;
 /** the app counts as in use this long after a turn ended */
