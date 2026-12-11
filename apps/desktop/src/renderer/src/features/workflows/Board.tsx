@@ -24,7 +24,7 @@ import { StepSettings } from './StepSettings';
 import { RunEdge } from './RunEdge';
 import { edgeTone } from './runTone';
 import { MarkLayer } from './MarkLayer';
-import { TOOL_KEYS, type MarkTool } from './annotations';
+import { TOOL_KEYS, marksBoxes, textSizeIn, type MarkTool } from './annotations';
 import {
   DRAG_SLOP, PORT_GAP, PORT_GLYPH_ZOOM, PORT_SIZE, GLIDE, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, cameraWay, timing, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
   type Box, type Camera, type Glide, type Point,
@@ -38,6 +38,8 @@ export type Tool = 'select' | 'pan' | MarkTool;
 export interface BoardHandle {
   camera: Camera;
   setCamera: (c: Camera) => void;
+  /** eases the camera to `c` */
+  glideTo: (c: Camera) => void;
   zoomBy: (f: number) => void;
   zoomTo: (z: number) => void;
   fit: () => void;
@@ -100,6 +102,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   /** the workflow can't be changed here (access.ts) */
   readOnly?: boolean;
   onCamera: (c: Camera) => void;
+  /** how much of the board's right side the docked chat hides; fit to view leaves it out */
+  fitCover?: number;
   onRunStep: (id: string, only: boolean, replay?: boolean) => void;
   onRunAll: () => void;
   onStop: () => void;
@@ -107,7 +111,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   onAnswer: (nodeId: string, approve: boolean, note?: string) => void;
   /** the bars over the board: shown or not, and the toggle (the board's menu offers it) */
   hud?: { shown: boolean; toggle: () => void };
-}>(function BoardCanvas({ board, bots, tool, onTool, run, runs = NO_RUNS, viewingPast, readOnly: locked = false, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
+}>(function BoardCanvas({ board, bots, tool, onTool, run, runs = NO_RUNS, viewingPast, readOnly: locked = false, onCamera, fitCover = 0, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
   const t = useT();
   const { doc, change, selected, setSelected } = board;
   const stage = useRef<HTMLDivElement>(null);
@@ -184,12 +188,17 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     setView({ w: el.clientWidth, h: el.clientHeight });
     return () => obs.disconnect();
   }, []);
-  const contentBox = () => around([...shown.map(boxOfN), ...frames.map((f) => (f.g.collapsed ? { ...f.box, w: FOLDED_W, h: FOLDED_H } : f.box))]);
+  /** everything on the board: the steps, the groups' frames, and the notes, text, shapes and ink */
+  const contentBox = () => around([...shown.map(boxOfN), ...frames.map((f) => (f.g.collapsed ? { ...f.box, w: FOLDED_W, h: FOLDED_H } : f.box)), ...marksBoxes(doc, textSizeIn(stage.current))]);
+  /** the part of the board fit frames: all of it but what the docked chat hides */
+  const fitArea = () => ({ w: view.w - Math.min(fitCover, view.w / 2), h: view.h });
+  const lastFit = useRef<Camera | null>(null);
   // the first fit lands before the board is painted, so its steps never show at the board's origin first
   useLayoutEffect(() => {
     if (fitted.current || !view.w) return;
     fitted.current = true;
-    setCam(fitBox(contentBox(), view));
+    lastFit.current = fitBox(contentBox(), fitArea());
+    setCam(lastFit.current);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   /** the camera eased to `to` (at once under reduced motion) */
   const flyTo = useCallback((to: Camera, how: Glide = 'flight') => {
@@ -206,7 +215,16 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     };
     fly.current = requestAnimationFrame(step);
   }, [setCam, onCamera, view]);
-  const fit = () => flyTo(fitBox(contentBox(), view));
+  const fit = () => { lastFit.current = fitBox(contentBox(), fitArea()); flyTo(lastFit.current); };
+  // the chat opening or closing over a fitted view fits it again, unless the view was moved since
+  const coverWas = useRef(fitCover);
+  useEffect(() => {
+    if (coverWas.current === fitCover) return;
+    coverWas.current = fitCover;
+    const c = camRef.current;
+    const f = lastFit.current;
+    if (f && Math.abs(c.x - f.x) < 0.5 && Math.abs(c.y - f.y) < 0.5 && Math.abs(c.zoom - f.zoom) < 1e-4) fit();
+  }, [fitCover]); // eslint-disable-line react-hooks/exhaustive-deps
   const centerOn = (n: WorkflowNode) => {
     const b = boxOfN(n);
     const z = Math.max(camRef.current.zoom, 0.75);
@@ -333,7 +351,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   };
 
   useImperativeHandle(ref, () => ({
-    camera: cam, view, setCamera: setCam, fit, addAt: (k, at) => addAt(k, at), tidy: runTidy, canTidy, openSearch: () => setSearching(true),
+    camera: cam, view, setCamera: setCam, glideTo: (c) => flyTo(c), fit, addAt: (k, at) => addAt(k, at), tidy: runTidy, canTidy, openSearch: () => setSearching(true),
     centerOn: (id) => { const n = byId.get(id); if (n) centerOn(n); },
     openAdd: () => { if (!readOnly) setAddMenu((m) => (m?.bar ? null : { screen: { x: view.w / 2, y: view.h }, bar: true })); },
     zoomBy: (f) => flyTo(zoomAt(camRef.current, camRef.current.zoom * f, { x: view.w / 2, y: view.h / 2 }), 'step'),

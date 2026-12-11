@@ -1,12 +1,15 @@
 // The bars over the board: the tools (pick, pan, search, add a step) at the bottom, the zoom bar at the bottom left (zoom, fit,
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { isLiveRun, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
+import { isLiveRun, type WorkflowRun, type WorkflowText } from '@appubot/protocol';
 import { AlertCircle, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
 import { Icon, Kbd, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_PRESETS, boundsOf, boxOf, type Camera } from './geometry';
+import { DRAG_SLOP, ZOOM_MAX, ZOOM_MIN, ZOOM_PRESETS, type Box, type Camera, type Point } from './geometry';
+import type { BoardDoc } from './boardOps';
+import { MINIMAP, minimapLayout } from './minimap';
+import { inkColor } from './tones';
 import type { Tool } from './Board';
 import { RunLog } from './RunLog';
 import { runFocus, runProgress } from './runTone';
@@ -224,29 +227,42 @@ export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, onTidy, canTidy, minim
   );
 }
 
-/** the whole board small, the view as a box on it; a click or a drag moves the camera there */
-export function Minimap({ nodes, cam, view, onMove }: { nodes: WorkflowNode[]; cam: Camera; view: { w: number; h: number }; onMove: (c: Camera) => void }) {
-  const W = 200;
-  const H = 128;
-  const viewBox = { x: -cam.x / cam.zoom, y: -cam.y / cam.zoom, w: view.w / cam.zoom, h: view.h / cam.zoom };
-  const b = boundsOf(nodes);
-  const all = b ? { x: Math.min(b.x, viewBox.x), y: Math.min(b.y, viewBox.y), w: 0, h: 0 } : viewBox;
-  if (b) { all.w = Math.max(b.x + b.w, viewBox.x + viewBox.w) - all.x; all.h = Math.max(b.y + b.h, viewBox.y + viewBox.h) - all.y; }
-  const s = Math.min((W - 16) / Math.max(1, all.w), (H - 16) / Math.max(1, all.h));
-  const ox = (W - all.w * s) / 2 - all.x * s;
-  const oy = (H - all.h * s) / 2 - all.y * s;
-  const dragging = useRef(false);
-  const go = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const bx = (e.clientX - r.left - ox) / s;
-    const by = (e.clientY - r.top - oy) / s;
-    onMove({ ...cam, x: view.w / 2 - bx * cam.zoom, y: view.h / 2 - by * cam.zoom });
+/** the whole board small, over the zoom bar: steps by kind, notes, text and ink, and the view as a box; a press glides
+ * the view there, a drag carries it along */
+export function Minimap({ doc, selected, cam, view, textSize, onMove, onGlide }: {
+  doc: Pick<BoardDoc, 'nodes' | 'annotations' | 'strokes'>; selected: ReadonlySet<string>; cam: Camera; view: { w: number; h: number };
+  textSize: (a: WorkflowText) => { w: number; h: number }; onMove: (c: Camera) => void; onGlide: (c: Camera) => void;
+}) {
+  const map = minimapLayout(doc, cam, view, textSize);
+  const press = useRef<Point | 'drag' | null>(null);
+  const at = (e: React.PointerEvent<SVGSVGElement>): Point => { const r = e.currentTarget.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const go = (p: Point, glide: boolean) => {
+    const b = map.toBoard(p);
+    (glide ? onGlide : onMove)({ ...cam, x: view.w / 2 - b.x * cam.zoom, y: view.h / 2 - b.y * cam.zoom });
   };
+  const round = (b: Box) => ({ x: b.x, y: b.y, width: Math.max(2, b.w), height: Math.max(2, b.h) });
   return (
-    <div data-hud className="wf-glass absolute bottom-2.5 right-2.5 z-10 overflow-hidden rounded-[12px]" style={{ width: W, height: H }}>
-      <svg width={W} height={H} className="cursor-pointer" onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); go(e); }} onPointerMove={(e) => { if (dragging.current) go(e); }} onPointerUp={() => { dragging.current = false; }}>
-        {nodes.map((n) => { const x = boxOf(n); return <rect key={n.id} x={ox + x.x * s} y={oy + x.y * s} width={Math.max(2, x.w * s)} height={Math.max(2, x.h * s)} rx={2} fill="color-mix(in srgb, var(--wf-fg) 22%, transparent)" />; })}
-        <rect x={ox + viewBox.x * s} y={oy + viewBox.y * s} width={viewBox.w * s} height={viewBox.h * s} rx={3} fill="color-mix(in srgb, var(--wf-accent) 8%, transparent)" stroke="var(--wf-accent)" strokeWidth={1} />
+    <div data-hud aria-hidden className="wf-glass wf-minimap absolute left-2 z-10 overflow-hidden rounded-[12px]" style={{ width: MINIMAP.w, height: MINIMAP.h }}>
+      <svg
+        width={MINIMAP.w}
+        height={MINIMAP.h}
+        className="block cursor-pointer touch-none"
+        onPointerDown={(e) => { if (e.button !== 0) return; e.currentTarget.setPointerCapture(e.pointerId); const p = at(e); press.current = p; go(p, true); }}
+        onPointerMove={(e) => {
+          const from = press.current;
+          if (!from || !(e.buttons & 1)) return;
+          const p = at(e);
+          if (from !== 'drag' && Math.hypot(p.x - from.x, p.y - from.y) < DRAG_SLOP) return;
+          press.current = 'drag';
+          go(p, false);
+        }}
+        onPointerUp={() => { press.current = null; }}
+        onPointerCancel={() => { press.current = null; }}
+      >
+        {map.marks.map((m) => <rect key={m.id} className="wf-mini-mark" data-kind={m.kind} style={{ ['--wf-mini' as string]: inkColor(m.tone) }} {...round(m.box)} rx={2} />)}
+        {map.steps.map((n) => <rect key={n.id} className="wf-mini-step" data-kind={n.kind} data-selected={selected.has(n.id) ? '' : undefined} {...round(n.box)} rx={2} />)}
+        {map.lines.map((l) => <path key={l.id} className="wf-mini-line" data-pen={l.pen} d={l.d} style={{ stroke: inkColor(l.tone) }} />)}
+        <rect className="wf-mini-view" x={map.view.x} y={map.view.y} width={map.view.w} height={map.view.h} rx={4} />
       </svg>
     </div>
   );

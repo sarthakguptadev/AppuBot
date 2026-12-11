@@ -464,15 +464,25 @@ g[data-removing] > .wf-edge { stroke: var(--wf-danger); }
 .wf-start-thumb { display: grid; place-items: center; aspect-ratio: 240 / 100; border-radius: 8px; background-color: var(--wf-canvas); background-image: radial-gradient(color-mix(in srgb, var(--wf-fg) 12%, transparent) 1px, transparent 1px); background-size: 10px 10px; }
 .wf-start-svg { display: block; width: 100%; height: 100%; }
 .wf-start-step { --wf-kind: var(--wf-fg-2); fill: color-mix(in srgb, var(--wf-kind) 28%, var(--wf-canvas)); stroke: color-mix(in srgb, var(--wf-kind) 70%, transparent); stroke-width: 1; }
-.wf-start-step[data-kind='trigger'] { --wf-kind: var(--wf-kind-trigger); }
-.wf-start-step[data-kind='prompt'] { --wf-kind: var(--wf-kind-prompt); }
-.wf-start-step[data-kind='agent'] { --wf-kind: var(--wf-kind-agent); }
-.wf-start-step[data-kind='llm'] { --wf-kind: var(--wf-kind-llm); }
-.wf-start-step[data-kind='image'] { --wf-kind: var(--wf-kind-image); }
-.wf-start-step[data-kind='condition'] { --wf-kind: var(--wf-kind-condition); }
-.wf-start-step[data-kind='output'] { --wf-kind: var(--wf-kind-output); }
-.wf-start-step[data-kind='approval'] { --wf-kind: var(--wf-kind-approval); }
-.wf-start-step[data-kind='wait'] { --wf-kind: var(--wf-kind-wait); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='trigger'] { --wf-kind: var(--wf-kind-trigger); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='prompt'] { --wf-kind: var(--wf-kind-prompt); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='agent'] { --wf-kind: var(--wf-kind-agent); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='llm'] { --wf-kind: var(--wf-kind-llm); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='image'] { --wf-kind: var(--wf-kind-image); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='condition'] { --wf-kind: var(--wf-kind-condition); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='output'] { --wf-kind: var(--wf-kind-output); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='approval'] { --wf-kind: var(--wf-kind-approval); }
+:is(.wf-start-step, .wf-mini-step)[data-kind='wait'] { --wf-kind: var(--wf-kind-wait); }
+
+/* the minimap: over the zoom bar; steps by kind, each note in its tone, ink as thin lines, the view as a box */
+.wf-minimap { bottom: 60px; }
+.wf-mini-step { --wf-kind: var(--wf-fg); fill: color-mix(in srgb, var(--wf-kind) 40%, transparent); }
+.wf-mini-step[data-selected] { fill: var(--wf-fg); }
+.wf-mini-mark { fill: color-mix(in srgb, var(--wf-mini) 28%, transparent); }
+.wf-mini-mark[data-kind='note'] { fill: color-mix(in srgb, var(--wf-mini) 40%, transparent); }
+.wf-mini-line { fill: none; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.wf-mini-line[data-pen='marker'] { stroke-opacity: 0.45; }
+.wf-mini-view { fill: color-mix(in srgb, var(--wf-fg) 4%, transparent); stroke: color-mix(in srgb, var(--wf-fg) 64%, transparent); stroke-width: 1.5; }
 .wf-start-link { fill: none; stroke: color-mix(in srgb, var(--wf-fg) 32%, transparent); stroke-width: 1.25; stroke-linecap: round; }
 .wf-start-text { display: grid; gap: 4px; padding: 0 8px 8px; }
 .wf-start-name { font-size: 14px; font-weight: 500; }

@@ -228,6 +228,20 @@ export function openSpot(view: Box, size: { w: number; h: number }, taken: reado
   return spots.find(clear(16)) ?? spots.find(clear(0)) ?? mid;
 }
 
+/** about how much room a text takes before it's drawn: its set width (else its longest line) and its lines */
+export function textEstimate(a: WorkflowText): { w: number; h: number } {
+  const lines = a.text ? a.text.split('\n') : [''];
+  const longest = Math.max(...lines.map((l) => l.length));
+  return { w: a.w ?? Math.max(120, longest * a.size * 0.56 + 12), h: lines.length * a.size * 1.4 + 8 };
+}
+/** a text's size as drawn inside `root` (on the board, before the camera's zoom), else as estimated */
+export function textSizeIn(root: ParentNode | null | undefined): (a: WorkflowText) => { w: number; h: number } {
+  return (a) => {
+    const el = root?.querySelector<HTMLElement>(`[data-mark="${a.id}"]`);
+    return el ? { w: el.offsetWidth, h: el.offsetHeight } : textEstimate(a);
+  };
+}
+
 /** the boxes everything drawn covers (for fitting the view and the minimap); text is measured on screen */
 export function marksBoxes(d: Pick<BoardDoc, 'annotations' | 'strokes'>, textSize: (a: WorkflowText) => { w: number; h: number }): Box[] {
   return [

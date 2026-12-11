@@ -3,7 +3,8 @@
 // or, with no room, the panel lifts above the bars. Opening and minimising morph the panel: its size eases from one to
 // the other with its content clipped, the body fading in (opening) or out (minimising).
 
-export interface Placement { shift: number; lifted: boolean; compact: boolean }
+/** `cover`: how much of the board's right side the open panel hides, which fit to view leaves out */
+export interface Placement { shift: number; lifted: boolean; compact: boolean; cover: number }
 export interface MorphGoal { width: number; covers: boolean }
 
 interface Edges { left: number; right: number; covers: boolean }
@@ -16,10 +17,11 @@ interface Edges { left: number; right: number; covers: boolean }
 export function toolsPlacement(stage: HTMLElement, panel: HTMLElement, goal: MorphGoal | undefined, minimized: boolean, bars: boolean): Placement {
   const card = panel.getBoundingClientRect();
   const edges: Edges = { left: card.right - (goal?.width ?? card.width), right: card.right, covers: goal ? goal.covers : !minimized };
-  const tools = stage.querySelector<HTMLElement>('[data-wf-tools]');
-  if (!bars || !tools) return { shift: 0, lifted: false, compact: false };
   const area = stage.getBoundingClientRect();
-  return { ...placeTools(area, tools.offsetWidth, stage.querySelector('[data-wf-zoom]')?.getBoundingClientRect().right ?? area.left, edges), compact: edges.covers };
+  const cover = edges.covers ? Math.max(0, Math.round(area.right - edges.left)) : 0;
+  const tools = stage.querySelector<HTMLElement>('[data-wf-tools]');
+  if (!bars || !tools) return { shift: 0, lifted: false, compact: false, cover };
+  return { ...placeTools(area, tools.offsetWidth, stage.querySelector('[data-wf-zoom]')?.getBoundingClientRect().right ?? area.left, edges), compact: edges.covers, cover };
 }
 
 /** the tools bar (centred in `area`, `width` wide) against the panel's edges: its shift, or the panel lifted */

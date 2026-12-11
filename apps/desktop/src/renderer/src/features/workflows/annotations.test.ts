@@ -114,3 +114,18 @@ describe('ink', () => {
     expect(canAddStroke({ ...d, strokes: d.strokes.slice(1) })).toBe(true);
   });
 });
+
+describe('what the view fits and the minimap shows', () => {
+  it('counts notes, shapes, text and ink, with text sized from its lines before it is drawn', async () => {
+    const { marksBoxes, textEstimate } = await import('./annotations');
+    const text = { ...newText({ x: 40, y: 40 }), text: 'Daily news run\nsecond line', size: 20 };
+    const est = textEstimate(text);
+    expect(est.h).toBeGreaterThan(2 * 20);
+    expect(est.w).toBeGreaterThan(14 * 20 * 0.5);
+    expect(textEstimate({ ...text, w: 300 }).w).toBe(300);
+    const d = { ...empty(), annotations: [newNote({ x: 0, y: 0 }, 'yellow'), text], strokes: [line('s', [500, 500, 600, 620])] };
+    const boxes = marksBoxes(d, textEstimate);
+    expect(boxes).toHaveLength(3);
+    expect(boxes.some((b) => b.x + b.w >= 600 && b.y + b.h >= 620)).toBe(true);
+  });
+});

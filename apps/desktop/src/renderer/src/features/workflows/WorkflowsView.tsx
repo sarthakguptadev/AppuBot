@@ -17,6 +17,7 @@ import { activeComputer, connectionRole } from '../../lib/gateway';
 import { docOf, useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
+import { textSizeIn } from './annotations';
 import type { Camera } from './geometry';
 import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
@@ -327,7 +328,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const compact = useCompact(size.w);
   const chatAllowed = owner && !readOnly && !preview;
   const tracked = useMemo(() => trackChanges(board.change, w.id), [board.change, w.id]);
-  const [place, setPlace] = useState<Placement>({ shift: 0, lifted: false, compact: false });
+  const [place, setPlace] = useState<Placement>({ shift: 0, lifted: false, compact: false, cover: 0 });
   const updating = useLater(refreshing, UPDATING_AFTER_MS);
 
   useEffect(() => { if (!blank) { void loadRuns(w.id); void loadVersions(w.id); } }, [w.id, blank]);
@@ -452,6 +453,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
           viewingPast={viewingPast || !!preview}
           readOnly={readOnly || !!preview}
           onCamera={onCamera}
+          fitCover={chatAllowed ? place.cover : 0}
           onRunStep={(id, only, replay) => void start({ from: id, only, replay })}
           onRunAll={() => { if (board.doc.nodes.length && !viewingPast && !readOnly) void start(); }}
           onStop={() => { if (run) void stopRun(run.id); }}
@@ -476,10 +478,10 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
               minimap={minimap}
               onMinimap={() => setMinimap(!minimap)}
             />
-            {minimap && !compact ? <Minimap nodes={(preview ? previewBoard : board).doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
+            {minimap && !compact ? <Minimap doc={(preview ? previewBoard : board).doc} selected={(preview ? previewBoard : board).selected} cam={cam} view={size} textSize={textSizeIn(box.current)} onMove={(c) => handle.current?.setCamera(c)} onGlide={(c) => handle.current?.glideTo(c)} /> : null}
           </>
         ) : null}
-        {chatAllowed ? <WorkflowChatDock workflow={w} blank={blank} ensureSaved={() => create()} board={board} handle={handle} stage={() => box.current} bottomBar={hud} onPlace={(n) => setPlace((p) => (p.shift === n.shift && p.lifted === n.lifted && p.compact === n.compact ? p : n))} /> : null}
+        {chatAllowed ? <WorkflowChatDock workflow={w} blank={blank} ensureSaved={() => create()} board={board} handle={handle} stage={() => box.current} bottomBar={hud} onPlace={(n) => setPlace((p) => (p.shift === n.shift && p.lifted === n.lifted && p.compact === n.compact && p.cover === n.cover ? p : n))} /> : null}
       </div>
       {importing ? <ImportDialog file={importing} bots={bots} onClose={() => setImporting(null)} onImported={(x) => onPick(x.id)} /> : null}
     </div>

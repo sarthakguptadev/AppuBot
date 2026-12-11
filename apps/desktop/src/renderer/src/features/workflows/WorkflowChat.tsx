@@ -367,7 +367,7 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
     const tools = stage.querySelector('[data-wf-tools]');
     if (tools) ro.observe(tools);
     place();
-    return () => { ro.disconnect(); latest.current.onPlace({ shift: 0, lifted: false, compact: false }); };
+    return () => { ro.disconnect(); latest.current.onPlace({ shift: 0, lifted: false, compact: false, cover: 0 }); };
   }, [place]);
   useLayoutEffect(place, [place, bottomBar, s.open]);
   useLayoutEffect(() => { morph.enter(panel.current); return () => morph.stop(panel.current); }, [morph]);
