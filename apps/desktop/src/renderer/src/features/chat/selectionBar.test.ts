@@ -8,7 +8,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { en } from '@appubot/chat-core';
 
-const { PRESETS, QUOTE_EVENT, QuoteSelection, askAbout, withQuotes } = await import('./QuoteSelection');
+const { PRESETS, QUOTE_EVENT, QuoteSelection, askAbout, barLeft, withQuotes } = await import('./QuoteSelection');
 
 describe('what the bar sends', () => {
   it('quotes the words, then the request', () => {
@@ -22,6 +22,27 @@ describe('what the bar sends', () => {
       expect((en as Record<string, string>)[p.label]?.split(' ')).toHaveLength(1);
       expect((en as Record<string, string>)[p.prompt]).toBeTruthy();
     }
+  });
+});
+
+describe('where the bar sits', () => {
+  const column = { left: 400, right: 1100 };
+
+  it('centres over the selection when it fits', () => {
+    expect(barLeft(750, 300, column)).toBe(600);
+  });
+
+  it('slides inside the chat column near either edge, never over the chat list', () => {
+    expect(barLeft(420, 430, column)).toBe(400);
+    expect(barLeft(1090, 430, column)).toBe(670);
+    // the set behind › is a different width: still inside
+    expect(barLeft(405, 364, column)).toBe(400);
+    expect(barLeft(1095, 364, column)).toBe(736);
+  });
+
+  it('starts at the column start when wider than the column (the end, right to left)', () => {
+    expect(barLeft(500, 800, column)).toBe(400);
+    expect(barLeft(500, 800, column, true)).toBe(300);
   });
 });
 

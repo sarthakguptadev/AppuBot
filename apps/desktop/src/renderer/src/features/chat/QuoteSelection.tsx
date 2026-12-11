@@ -2,7 +2,7 @@
 // Quote (hands them to the composer, QUOTE_EVENT, which shows them above your message and sends them as a Markdown
 // quote before it), Explain and Improve, and behind › Shorten and Grammar. Asking or a preset sends at once, the words
 // quoted before the request, so the bot knows exactly what you mean.
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ArrowUp, ChevronLeft, ChevronRight, MessageSquare } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
@@ -33,6 +33,15 @@ const FIRST = 2;
 /** What goes to the bot for a request about the selected words: the words quoted, then the request. */
 export const askAbout = (quote: string, request: string): string => withQuotes([quote], request.trim());
 
+/**
+ * Where the bar's start edge goes: centred over the selection, but never past the chat column's edges (it slides
+ * inside them near either one); a bar wider than the column starts at the column's start.
+ */
+export function barLeft(center: number, width: number, column: { left: number; right: number }, rtl = false): number {
+  if (width >= column.right - column.left) return rtl ? column.right - width : column.left;
+  return Math.min(Math.max(center - width / 2, column.left), column.right - width);
+}
+
 /** The text selected in one of this chat's replies, to quote ('' where there is none). */
 export function selectedQuote(threadId: string): string {
   const sel = window.getSelection();
@@ -56,6 +65,11 @@ const ROUND = 'grid size-7 shrink-0 place-items-center rounded-full text-fg-2 ou
 export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (text: string) => Promise<boolean> | boolean }) {
   useT();
   const [at, setAt] = useState<{ x: number; y: number; text: string } | null>(null);
+  /** the bar's start edge once measured, kept inside the chat column, and the column's width (the most it may take) */
+  const [left, setLeft] = useState<number | null>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  /** a column too narrow for the whole bar: it leaves out the field and keeps the buttons */
+  const [compact, setCompact] = useState(false);
   const [draft, setDraft] = useState('');
   const [page, setPage] = useState<0 | 1>(0);
   /** the set of presets just came in from this side (index.css .chat-sel-in) */
@@ -82,7 +96,7 @@ export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (
       const r = range.getBoundingClientRect();
       const words = text.slice(0, QUOTE_MAX);
       // other words: a fresh bar
-      if (words !== shown.current) { setDraft(''); setPage(0); setFrom(null); }
+      if (words !== shown.current) { setDraft(''); setPage(0); setFrom(null); setCompact(false); }
       shown.current = words;
       setAt({ x: r.left + r.width / 2, y: r.top, text: words });
     };
@@ -108,6 +122,23 @@ export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (
     if (await onAsk(askAbout(at.text, request))) done();
   };
   const turn = (to: 0 | 1) => { setPage(to); setFrom(to === 1 ? 'end' : 'start'); };
+  // inside the chat column, measured before it paints: as it opens, and as it grows or shrinks (a typed request
+  // brings its send button, › brings the other set)
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!at || !el) { setLeft(null); setRoom(null); setCompact(false); return; }
+    const column = document.querySelector<HTMLElement>(`[data-transcript="${CSS.escape(threadId)}"] .chat-column`) ?? document.querySelector<HTMLElement>(`[data-transcript="${CSS.escape(threadId)}"]`);
+    const place = () => {
+      const r = column?.getBoundingClientRect();
+      setRoom(r ? r.width : null);
+      if (r && !holding() && el.scrollWidth > r.width + 0.5) setCompact(true);
+      setLeft(r ? barLeft(at.x, Math.min(el.offsetWidth, r.width), r, document.documentElement.dir === 'rtl') : null);
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [at, threadId]);
   // ⌘⇧. quotes what is selected, with or without the bar in front of it
   useHotkey((e) => (e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === '.' || e.key === '>'), quote, !!at);
 
@@ -123,24 +154,26 @@ export function QuoteSelection({ threadId, onAsk }: { threadId: string; onAsk: (
       ref={bar}
       role="toolbar"
       aria-label={t('chat.selection.label')}
-      style={{ left: at.x, top: Math.max(8, at.y - 8) }}
+      style={{ left: left ?? at.x, top: Math.max(8, at.y - 8), maxWidth: room ?? undefined }}
       data-side="top"
-      className="glass-popover ab-pop no-drag squircle ab-pill rounded-control fixed z-30 flex h-9 -translate-x-1/2 -translate-y-full items-center gap-0.5 p-1"
+      className={cn('glass-popover ab-pop no-drag squircle ab-pill rounded-control fixed z-30 flex h-9 -translate-y-full items-center gap-0.5 p-1', left === null && '-translate-x-1/2')}
     >
-      <input
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={onField}
-        placeholder={t('chat.selection.ask')}
-        aria-label={t('chat.selection.ask')}
-        className="h-7 w-[168px] min-w-0 bg-transparent ps-2.5 pe-1 text-ui text-fg outline-none placeholder:text-muted"
-      />
+      {compact ? null : (
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onField}
+          placeholder={t('chat.selection.ask')}
+          aria-label={t('chat.selection.ask')}
+          className="h-7 w-[168px] min-w-16 shrink bg-transparent ps-2.5 pe-1 text-ui text-fg outline-none placeholder:text-muted"
+        />
+      )}
       {draft.trim() ? (
         <button type="button" onMouseDown={keep} onClick={() => void ask(draft)} aria-label={t('composer.send')} className="ab-round-in grid size-7 shrink-0 place-items-center rounded-full bg-fg text-bg outline-none hover:opacity-90 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
           <Icon icon={ArrowUp} size={15} />
         </button>
       ) : null}
-      <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-[var(--ab-hairline)]" />
+      {compact ? null : <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-[var(--ab-hairline)]" />}
       <div key={page} className={cn('flex items-center gap-0.5', from && 'chat-sel-in')} data-from={from ?? undefined}>
         {page === 0 ? (
           <button type="button" onMouseDown={keep} onClick={quote} aria-keyshortcuts="Meta+Shift+Period Control+Shift+Period" className={PART}>
