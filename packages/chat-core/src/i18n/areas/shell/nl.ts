@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Sluiten',
   'threads.startFailed': 'Thread kon niet starten',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Bericht aan {name} hier',
+  'threads.resize': 'Formaat wijzigen',
+  'threads.archiveFailed': 'Thread kon niet worden gearchiveerd',
+  'threads.restoreFailed': 'Thread kon niet worden teruggezet',
 } satisfies Translation<typeof en>;

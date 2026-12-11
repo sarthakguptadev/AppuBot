@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Dispensar',
   'threads.startFailed': 'Não foi possível iniciar a thread',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Mensagem para {name} aqui',
+  'threads.resize': 'Redimensionar',
+  'threads.archiveFailed': 'Não foi possível arquivar a thread',
+  'threads.restoreFailed': 'Não foi possível restaurar a thread',
 } satisfies Translation<typeof en>;

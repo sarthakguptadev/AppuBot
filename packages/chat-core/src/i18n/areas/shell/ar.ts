@@ -1496,4 +1496,8 @@ export default {
   'threads.dismiss': 'إغلاق',
   'threads.startFailed': 'تعذّر بدء المحادثة',
   'threads.row': '{title}، {bot}، {status}',
+  'threads.reply': 'راسل {name} هنا',
+  'threads.resize': 'تغيير الحجم',
+  'threads.archiveFailed': 'تعذّرت أرشفة المحادثة',
+  'threads.restoreFailed': 'تعذّرت استعادة المحادثة',
 } satisfies Translation<typeof en>;

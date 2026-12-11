@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Fermer',
   'threads.startFailed': 'Impossible de lancer le fil',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Écrire à {name} ici',
+  'threads.resize': 'Redimensionner',
+  'threads.archiveFailed': 'Impossible d’archiver le fil',
+  'threads.restoreFailed': 'Impossible de rétablir le fil',
 } satisfies Translation<typeof en>;

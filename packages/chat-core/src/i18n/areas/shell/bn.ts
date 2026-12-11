@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'সরান',
   'threads.startFailed': 'থ্রেড শুরু করা গেল না',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'এখানে {name}-কে লিখুন',
+  'threads.resize': 'আকার বদলান',
+  'threads.archiveFailed': 'থ্রেড আর্কাইভ করা গেল না',
+  'threads.restoreFailed': 'থ্রেড ফেরানো গেল না',
 } satisfies Translation<typeof en>;

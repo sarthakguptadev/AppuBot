@@ -1442,4 +1442,8 @@ export default {
   'threads.dismiss': 'Zamknij',
   'threads.startFailed': 'Nie udało się uruchomić wątku',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Napisz tu do {name}',
+  'threads.resize': 'Zmień rozmiar',
+  'threads.archiveFailed': 'Nie udało się zarchiwizować wątku',
+  'threads.restoreFailed': 'Nie udało się przywrócić wątku',
 } satisfies Translation<typeof en>;

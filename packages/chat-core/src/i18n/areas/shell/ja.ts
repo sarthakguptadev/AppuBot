@@ -1361,4 +1361,8 @@ export default {
   'threads.dismiss': '閉じる',
   'threads.startFailed': 'スレッドを開始できませんでした',
   'threads.row': '{title}、{bot}、{status}',
+  'threads.reply': 'ここで{name}にメッセージ',
+  'threads.resize': 'サイズを変更',
+  'threads.archiveFailed': 'スレッドをアーカイブできませんでした',
+  'threads.restoreFailed': 'スレッドを戻せませんでした',
 } satisfies Translation<typeof en>;

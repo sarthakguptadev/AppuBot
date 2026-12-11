@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Descartar',
   'threads.startFailed': 'No se pudo iniciar el hilo',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Escribe a {name} aquí',
+  'threads.resize': 'Cambiar tamaño',
+  'threads.archiveFailed': 'No se pudo archivar el hilo',
+  'threads.restoreFailed': 'No se pudo recuperar el hilo',
 } satisfies Translation<typeof en>;

@@ -654,6 +654,28 @@ function withPills(list: Message[], opts: MockOptions): Message[] {
 }
 
 /* ---------- the conversations ---------- */
+/** `?board=1`: what two of the Threads page's threads said, for its reading panel */
+function boardMessages(): Record<string, Message[]> {
+  const appu = { via: 'bot' as const, from: { botId: IDS.appu, name: 'Appu' } };
+  const venues = 'th_b_venues';
+  const notes = 'th_b_notes';
+  return {
+    [venues]: [
+      msg('m_bv_1', venues, 'user', ago(9 * MIN), [text('Shortlist venues for the team offsite in Goa: 40 people, two days in early January, under ₹6 L.')], appu),
+      msg('m_bv_2', venues, 'agent', ago(9 * MIN) + 3_000, [
+        { type: 'tool_call', toolCallId: 'tc_bv_1', title: 'Searched the web for “Goa offsite venues 40 people”', kind: 'search', status: 'completed', content: [], locations: [], startedAt: ago(9 * MIN) + 4_000, endedAt: ago(9 * MIN) + 9_000 },
+        text('Three fit the budget and dates:\n\n1. **Ahilya by the Sea**, Nerul: 22 rooms, a lawn for 50, about ₹5.4 L for two nights\n2. **The Postcard Cuelim**, Cansaulim: quiet, a hall for 45, about ₹5.9 L\n3. **Vivenda dos Palhaços**, Majorda: smaller rooms, the whole villa for ₹4.8 L\n\nAhilya is the best fit. Shall I ask them to hold 9 and 10 January?'),
+      ], { updatedAt: ago(8 * MIN) }),
+    ],
+    [notes]: [
+      msg('m_bn_1', notes, 'user', ago(6 * MIN), [text('Turn Monday’s meeting notes (notes/monday.md) into action items with owners and dates.')], appu),
+      msg('m_bn_2', notes, 'agent', ago(6 * MIN) + 3_000, [
+        text('I have eight action items. Two have no owner in the notes: the pricing page copy and the partner email. Who should take them?'),
+      ], { updatedAt: ago(5 * MIN) }),
+    ],
+  };
+}
+
 export function buildMessages(opts: MockOptions): Record<string, Message[]> {
   const appu = IDS.main;
   const daily = IDS.appuDaily;
@@ -664,6 +686,7 @@ export function buildMessages(opts: MockOptions): Record<string, Message[]> {
     [daily]: [...everydayHistory(daily, 40, 5), ...reviewTurn(daily)],
     [IDS.appuMedia]: mediaThread(IDS.appuMedia),
     [IDS.appuRoutines]: routinesThread(IDS.appuRoutines),
+    ...(opts.board === 'full' ? boardMessages() : {}),
     ...(opts.thread === 'work' ? { [IDS.appuWork]: workThread(IDS.appuWork) } : {}),
     ...(opts.thread === 'docs' ? { [IDS.appuDocs]: docsThread(IDS.appuDocs) } : {}),
     ...(opts.thread === 'handoff' ? { [IDS.appuHandoff]: handoffThread(IDS.appuHandoff) } : {}),

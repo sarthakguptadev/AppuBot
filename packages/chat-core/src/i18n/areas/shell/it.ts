@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Chiudi',
   'threads.startFailed': 'Impossibile avviare il thread',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Scrivi a {name} qui',
+  'threads.resize': 'Ridimensiona',
+  'threads.archiveFailed': 'Impossibile archiviare il thread',
+  'threads.restoreFailed': 'Impossibile ripristinare il thread',
 } satisfies Translation<typeof en>;

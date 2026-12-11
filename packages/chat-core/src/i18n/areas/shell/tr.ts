@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Kapat',
   'threads.startFailed': 'Dizi başlatılamadı',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': '{name} için buraya yaz',
+  'threads.resize': 'Yeniden boyutlandır',
+  'threads.archiveFailed': 'Dizi arşivlenemedi',
+  'threads.restoreFailed': 'Dizi geri getirilemedi',
 } satisfies Translation<typeof en>;

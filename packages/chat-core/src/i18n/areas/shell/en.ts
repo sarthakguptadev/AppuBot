@@ -1443,4 +1443,8 @@ export const en = {
   'threads.dismiss': 'Dismiss',
   'threads.startFailed': 'Couldn’t start the thread',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Message {name} here',
+  'threads.resize': 'Resize',
+  'threads.archiveFailed': 'Couldn’t archive the thread',
+  'threads.restoreFailed': 'Couldn’t bring the thread back',
 } as const;

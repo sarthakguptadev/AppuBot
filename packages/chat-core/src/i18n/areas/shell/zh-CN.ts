@@ -1361,4 +1361,8 @@ export default {
   'threads.dismiss': '关闭',
   'threads.startFailed': '无法开始线程',
   'threads.row': '{title}，{bot}，{status}',
+  'threads.reply': '在这里给{name}发消息',
+  'threads.resize': '调整大小',
+  'threads.archiveFailed': '无法归档线程',
+  'threads.restoreFailed': '无法恢复线程',
 } satisfies Translation<typeof en>;

@@ -1388,4 +1388,8 @@ export default {
   'threads.dismiss': 'Ausblenden',
   'threads.startFailed': 'Thread konnte nicht starten',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Nachricht an {name} hier',
+  'threads.resize': 'Größe ändern',
+  'threads.archiveFailed': 'Thread konnte nicht archiviert werden',
+  'threads.restoreFailed': 'Thread konnte nicht zurückgeholt werden',
 } satisfies Translation<typeof en>;

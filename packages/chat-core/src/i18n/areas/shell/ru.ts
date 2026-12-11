@@ -1442,4 +1442,8 @@ export default {
   'threads.dismiss': 'Скрыть',
   'threads.startFailed': 'Не удалось запустить тред',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Написать {name} здесь',
+  'threads.resize': 'Изменить размер',
+  'threads.archiveFailed': 'Не удалось архивировать тред',
+  'threads.restoreFailed': 'Не удалось вернуть тред',
 } satisfies Translation<typeof en>;

@@ -1361,4 +1361,8 @@ export default {
   'threads.dismiss': 'Tutup',
   'threads.startFailed': 'Utas tidak dapat dimulai',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Kirim pesan ke {name} di sini',
+  'threads.resize': 'Ubah ukuran',
+  'threads.archiveFailed': 'Utas tidak dapat diarsipkan',
+  'threads.restoreFailed': 'Utas tidak dapat dikembalikan',
 } satisfies Translation<typeof en>;

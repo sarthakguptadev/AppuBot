@@ -1361,4 +1361,8 @@ export default {
   'threads.dismiss': 'Đóng',
   'threads.startFailed': 'Không thể bắt đầu luồng',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'Nhắn {name} tại đây',
+  'threads.resize': 'Đổi kích thước',
+  'threads.archiveFailed': 'Không thể lưu trữ luồng',
+  'threads.restoreFailed': 'Không thể khôi phục luồng',
 } satisfies Translation<typeof en>;

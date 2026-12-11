@@ -1361,4 +1361,8 @@ export default {
   'threads.dismiss': 'ปิด',
   'threads.startFailed': 'เริ่มเธรดไม่ได้',
   'threads.row': '{title}, {bot}, {status}',
+  'threads.reply': 'ส่งข้อความถึง {name} ที่นี่',
+  'threads.resize': 'ปรับขนาด',
+  'threads.archiveFailed': 'เก็บเธรดไม่ได้',
+  'threads.restoreFailed': 'นำเธรดกลับมาไม่ได้',
 } satisfies Translation<typeof en>;
