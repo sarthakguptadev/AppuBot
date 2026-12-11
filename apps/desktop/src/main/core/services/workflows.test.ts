@@ -119,6 +119,23 @@ describe('workflows', () => {
     expect(() => core.services.workflows.create({ name: 'Self', nodes: [a], edges: [link(a, a)] })).toThrow(/itself/);
   });
 
+  it('keeps folders: a new one with a workflow in it, moves, and a deleted workflow leaves its folder', () => {
+    const wf = core.services.workflows;
+    const a = wf.create({ name: 'Filed', nodes: [trigger()] });
+    const b = wf.create({ name: 'Loose', nodes: [trigger()] });
+    let f = wf.folderAction({ type: 'create', id: 'fld_test', name: ' Sales ', workflowIds: [a.id] });
+    expect(f.folders.find((x) => x.id === 'fld_test')?.name).toBe('Sales');
+    expect(f.placement[a.id]).toBe('fld_test');
+    f = wf.folderAction({ type: 'place', workflowIds: [b.id], folderId: 'fld_test' });
+    expect(f.placement[b.id]).toBe('fld_test');
+    expect(() => wf.folderAction({ type: 'place', workflowIds: ['wfl_nope'], folderId: 'fld_test' })).toThrow();
+    wf.delete(b.id);
+    expect(wf.folders().placement[b.id]).toBeUndefined();
+    f = wf.folderAction({ type: 'delete', folderId: 'fld_test' });
+    expect(f.placement[a.id]).toBeUndefined();
+    wf.delete(a.id);
+  });
+
   it('tries a failing step again on its own, then carries on', async () => {
     let n = 0;
     answer = (text) => { if (text.includes('Flaky') && n++ < 2) throw new Error('provider busy'); return 'fine'; };

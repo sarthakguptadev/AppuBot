@@ -256,11 +256,30 @@ const WorkflowFields = z.object({
   groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX),
 });
 
+/** folders the workflows are sorted into (a workflow in at most one), at most */
+export const WORKFLOW_FOLDERS_MAX = 200;
+export const WORKFLOW_FOLDER_NAME_MAX = 80;
+export const WorkflowFolderSchema = z.object({ id: Id, name: z.string().min(1).max(WORKFLOW_FOLDER_NAME_MAX) });
+export type WorkflowFolder = z.infer<typeof WorkflowFolderSchema>;
+/** the folders in order, and which folder each workflow is in (a workflow in none isn't listed) */
+export const WorkflowFoldersSchema = z.object({ folders: z.array(WorkflowFolderSchema).max(WORKFLOW_FOLDERS_MAX).default([]), placement: z.record(z.string(), Id).default({}) });
+export type WorkflowFolders = z.infer<typeof WorkflowFoldersSchema>;
+/** a change to the folders: a new one (with workflows put in it), a new name, gone (its workflows in none), workflows moved */
+export const WorkflowFolderActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('create'), id: Id, name: z.string().min(1).max(WORKFLOW_FOLDER_NAME_MAX), workflowIds: z.array(Id).max(WORKFLOWS_MAX).optional() }),
+  z.object({ type: z.literal('rename'), folderId: Id, name: z.string().min(1).max(WORKFLOW_FOLDER_NAME_MAX) }),
+  z.object({ type: z.literal('delete'), folderId: Id }),
+  z.object({ type: z.literal('place'), workflowIds: z.array(Id).min(1).max(WORKFLOWS_MAX), folderId: Id.nullable() }),
+]);
+export type WorkflowFolderAction = z.infer<typeof WorkflowFolderActionSchema>;
+
 export const WorkflowMethods = {
   'workflows.list': { params: z.object({}).default({}), result: z.array(WorkflowSchema) },
   'workflows.create': { params: WorkflowFields.partial(), result: WorkflowSchema },
   'workflows.update': { params: z.object({ id: Id, patch: WorkflowFields.partial() }), result: WorkflowSchema },
   'workflows.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  'workflows.folders': { params: z.object({}).default({}), result: WorkflowFoldersSchema },
+  'workflows.folder': { params: WorkflowFolderActionSchema, result: WorkflowFoldersSchema },
   /**
    * Run it now: the whole board, or from `from` (a trigger and what follows it; a step and what follows it, reusing
    * the newest results before it; with `only`, that step alone). `dryRun` walks it without asking a bot or telling anyone.
@@ -317,6 +336,8 @@ export const AgentWorkflowMethods = {
 export const WorkflowEvents = {
   'workflow.updated': WorkflowSchema,
   'workflow.deleted': z.object({ id: Id }),
+  /** the folders changed */
+  'workflow.folders': WorkflowFoldersSchema,
   /** a run started, moved on or ended */
   'workflow.run': WorkflowRunSchema,
 } as const;

@@ -12,7 +12,7 @@ import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-f
 import { BrowserIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
-import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
+import { ArrowRightToLineIcon, FolderInputIcon } from '@hugeicons/core-free-icons';
 import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
@@ -274,6 +274,7 @@ export const FileEdit = createIcon(FileEditIcon, 'FileEdit');
 export const FolderOpen = createIcon(FolderOpenIcon, 'FolderOpen');
 export const Folder = createIcon(Folder01Icon, 'Folder');
 export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
+export const FolderInput = createIcon(FolderInputIcon, 'FolderInput');
 export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');
 export const FolderSearch = createIcon(FolderSearchIcon, 'FolderSearch');
 export const Globe = createIcon(Globe02Icon, 'Globe');

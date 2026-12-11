@@ -4,13 +4,16 @@
 // the protocol's schemas first, so a workflow saved in an older shape (a list of steps) shows as a board and one
 // that can't be read is left out instead of breaking the page.
 import { create } from 'zustand';
-import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowFoldersSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowRun } from '@appubot/protocol';
+import { NO_FOLDERS, applyFolderAction } from '@appubot/chat-core';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { call } from '../../lib/actions';
 import { getState } from '../../lib/store';
 import { remember } from '../../lib/remembered';
 
 export const WORKFLOWS_KEY = 'workflows';
+/** the folders the workflows are sorted into, remembered per computer as the boards are */
+export const FOLDERS_KEY = 'workflowFolders';
 
 interface RunsState {
   /** the computer the runs below are from */
@@ -73,12 +76,36 @@ export function workflowDeleted(id: string): void {
   useRuns.setState({ byWorkflow: rest, older });
 }
 export function workflowRun(r: WorkflowRun): void { putRun(r); }
+export function workflowFolders(raw: unknown): void { const f = asFolders(raw); if (f) remember(FOLDERS_KEY, f); }
+
+export const asFolders = (x: unknown): WorkflowFolders | undefined => { const r = WorkflowFoldersSchema.safeParse(x); return r.success ? r.data : undefined; };
+export const foldersNow = (): WorkflowFolders => asFolders(getState().remembered[FOLDERS_KEY]?.value) ?? NO_FOLDERS;
 
 /* ---------------------------------------------------------- the calls */
 
 export const loadWorkflows = (): Promise<Workflow[] | undefined> => rpc('workflows.list').then(asWorkflows, () => undefined);
 
 /** a workflow's newest page of runs */
+export const loadFolders = (): Promise<WorkflowFolders | undefined> => rpc('workflows.folders').then(asFolders, () => undefined);
+
+/**
+ * A change to the folders: shown at once, then the computer's answer (or, when it says no, the folders it has: the
+ * caller tells the person in one line).
+ */
+export async function changeFolders(a: WorkflowFolderAction): Promise<boolean> {
+  const before = foldersNow();
+  try { remember(FOLDERS_KEY, applyFolderAction(before, a, new Set(workflowsNow().map((w) => w.id)))); } catch { /* the computer decides */ }
+  try {
+    const f = asFolders(await rpc('workflows.folder', a));
+    if (f) remember(FOLDERS_KEY, f);
+    return true;
+  } catch {
+    const f = await loadFolders();
+    remember(FOLDERS_KEY, f ?? before);
+    return false;
+  }
+}
+
 export async function loadRuns(id: string): Promise<void> {
   const from = activeComputer();
   const raw = await rpc('workflows.runs', { id, limit: WORKFLOW_RUN_PAGE }).catch(() => undefined);

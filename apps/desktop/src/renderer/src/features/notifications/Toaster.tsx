@@ -67,7 +67,7 @@ interface CardProps {
 
 function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: CardProps) {
   // the timer runs only while the deck isn't hovered, and goes on from where it stopped
-  const left = useRef<number>(LIFE_MS[t.level]);
+  const left = useRef<number>(t.life ?? LIFE_MS[t.level]);
   useEffect(() => {
     if (paused || t.sticky) return;
     const start = Date.now();

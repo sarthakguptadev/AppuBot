@@ -10,7 +10,7 @@ import { nodeSize } from '@appubot/chat-core';
 import { Button } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
-import { useStore } from '../../lib/store';
+import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { activeComputer } from '../../lib/gateway';
 import { useBoard, type BoardDoc } from './useBoard';
@@ -20,7 +20,7 @@ import type { Camera } from './geometry';
 import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
 import { Switcher } from './Switcher';
-import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import './workflows.css';
 
@@ -31,6 +31,8 @@ export { RUN_TONE } from './Switcher';
 
 /** blank workflows' ids: never kept as open tabs (a blank one isn't saved anywhere) */
 const blanks = new Set<string>();
+/** how long a deleted workflow can be brought back */
+const DELETE_UNDO_MS = 8000;
 const store = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
 const opened = (computer: string) => ({ computer, ids: readTabs(store(), computer), picked: readLast(store(), computer) ?? null });
 
@@ -107,6 +109,8 @@ export function WorkflowsView() {
     setTabs([...ids, b.id], b.id);
   };
 
+  const deletedRef = useRef(deleted);
+  deletedRef.current = deleted;
   const runs = useRuns((s) => s.byWorkflow);
   const tabs: TabInfo[] = drawn.flatMap((id) => {
     const w = id === blank.id ? blank : list.find((x) => x.id === id);
@@ -125,7 +129,7 @@ export function WorkflowsView() {
 
   return (
     shown ? (
-      <BoardGuard key={shown.id}><Page workflow={shown} blank={!current} list={list} tabs={tabs} tabActions={tabActions} onPick={pick} onCreated={created} onDeleted={deleted} onGo={go} canGo={canGo} /></BoardGuard>
+      <BoardGuard key={shown.id}><Page workflow={shown} blank={!current} list={list} tabs={tabs} tabActions={tabActions} onPick={pick} onCreated={created} onDeleted={(id) => deletedRef.current(id)} onGo={go} canGo={canGo} /></BoardGuard>
     ) : (
       <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box" /></PageFrame>
     )
@@ -211,13 +215,41 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
   };
   const onCamera = useCallback((c: Camera) => setCam(c), []);
 
+  // Delete workflow: the board empties and a notice offers Undo for 8 seconds (held while the pointer is on it); once
+  // it goes, or the page moves on, the workflow is deleted and the nearest tab opens
+  const [deleting, setDeleting] = useState(false);
+  const settleDelete = useRef<(() => void) | null>(null);
+  const remove = () => {
+    if (deleting || blank) return;
+    board.flush();
+    const id = w.id;
+    setDeleting(true);
+    let settled = false;
+    let toast = '';
+    let off = () => {};
+    const settle = (undo: boolean) => {
+      if (settled) return;
+      settled = true;
+      settleDelete.current = null;
+      off();
+      dismissToast(toast);
+      if (undo) { setDeleting(false); return; }
+      onDeleted(id);
+      void deleteWorkflow(id).catch(() => undefined);
+    };
+    toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
+    off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
+    settleDelete.current = () => settle(false);
+  };
+  useEffect(() => () => settleDelete.current?.(), []);
+
   return (
     <PageFrame
       title={t('workflows.title')}
       titleHidden
       className="wf-root"
       lead={<TopBar tabs={tabs} current={w.id} canGo={canGo} onGo={onGo} renaming={renaming} onRenaming={setRenaming} actions={{ ...tabActions, onRename: (id, name) => { if (id === w.id) save({ name }); else void saveWorkflow(id, { name }); } }} />}
-      actions={(
+      actions={deleting ? null : (
         <RunControls
           runs={runs}
           current={run}
@@ -247,7 +279,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
         if (e.key === 'h') setTool('pan');
       }}
     >
-      <div ref={box} className="wf-box">
+      <div ref={box} className="wf-box" data-deleted={deleting ? '' : undefined} inert={deleting || undefined}>
         <BoardCanvas
           ref={handle}
           board={board}
@@ -265,7 +297,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
         />
         {hud ? (
           <>
-            <Switcher workflow={w} blank={blank} onSave={save} onRename={() => setRenaming(w.id)} list={list} onPick={onPick} onNew={tabActions.onNew} onDeleted={onDeleted} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
+            <Switcher workflow={w} blank={blank} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={tabActions.onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
             <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
             <ZoomBar
               cam={cam}

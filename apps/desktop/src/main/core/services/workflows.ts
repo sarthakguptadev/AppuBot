@@ -21,10 +21,10 @@ import { join } from 'node:path';
 import { Cron } from 'croner';
 import {
   WORKFLOWS_MAX, WORKFLOW_OUTPUT_MAX, WORKFLOW_QUEUE_MAX, WORKFLOW_RETRY_WAIT_MS, WORKFLOW_RUNS_KEPT, WORKFLOW_TIMEOUT_DEFAULT_MIN,
-  WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
-  type MethodParams, type Workflow, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
+  WorkflowFoldersSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
+  type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
-import { connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, stepFailure, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
+import { FolderRefusal, NO_FOLDERS, applyFolderAction, prunedFolders, connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, stepFailure, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -35,6 +35,7 @@ import { nextRunStatus, nextStepStatus, type RunEvent, type StepEvent } from './
 
 const FILE = 'workflows.json';
 const RUNS_FILE = 'workflow-runs.json';
+const FOLDERS_FILE = 'workflow-folders.json';
 
 type Timer = ReturnType<typeof setTimeout>;
 /** an agent step's turn going: which run and step it is for */
@@ -69,6 +70,8 @@ export function stepErrorLine(error: string | undefined, raw = false): string {
 export class WorkflowsService {
   private file: JsonFile<Workflow[]>;
   private runsFile: JsonFile<WorkflowRun[]>;
+  /** the folders the workflows are sorted into */
+  private foldersFile: JsonFile<WorkflowFolders>;
   /** schedule triggers' jobs, by `<workflowId>:<nodeId>` */
   private jobs = new Map<string, Cron>();
   /** a step's timer (a wait's end, a try again, an approval's expiry), by `<runId>:<index>` */
@@ -83,6 +86,8 @@ export class WorkflowsService {
     const runs = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((r) => { const p = WorkflowRunSchema.safeParse(r); return p.success ? [p.data] : []; });
     this.file = new JsonFile<Workflow[]>(join(ctx.paths.dataDir, FILE), () => [], 150, ctx.log, workflows);
     this.runsFile = new JsonFile<WorkflowRun[]>(join(ctx.paths.dataDir, RUNS_FILE), () => [], 150, ctx.log, runs);
+    const folders = (raw: unknown) => { const p = WorkflowFoldersSchema.safeParse(raw); return p.success ? p.data : NO_FOLDERS; };
+    this.foldersFile = new JsonFile<WorkflowFolders>(join(ctx.paths.dataDir, FOLDERS_FILE), () => NO_FOLDERS, 150, ctx.log, folders);
   }
 
   /* ------------------------------------------------------------ workflows */
@@ -143,7 +148,29 @@ export class WorkflowsService {
     this.file.update((l) => l.filter((x) => x.id !== id));
     this.runsFile.update((l) => l.filter((r) => r.workflowId !== id));
     this.ctx.bus.emit('workflow.deleted', { id });
+    const f = this.foldersFile.get();
+    const pruned = prunedFolders(f, new Set(this.list().map((w) => w.id)));
+    if (pruned !== f) { this.foldersFile.set(pruned); this.ctx.bus.emit('workflow.folders', pruned); }
     return { ok: true };
+  }
+
+  /* -------------------------------------------------------------- folders */
+
+  folders(): WorkflowFolders { return prunedFolders(this.foldersFile.get(), new Set(this.list().map((w) => w.id))); }
+
+  folderAction(a: WorkflowFolderAction): WorkflowFolders {
+    const before = this.folders();
+    let next: WorkflowFolders;
+    try {
+      next = applyFolderAction(before, a, new Set(this.list().map((w) => w.id)));
+    } catch (e) {
+      if (e instanceof FolderRefusal) throw new RpcError(e.reason === 'unknown-folder' || e.reason === 'unknown-workflow' ? 'not_found' : 'invalid_params', e.message);
+      throw e;
+    }
+    if (next === before) return before;
+    this.foldersFile.set(next);
+    this.ctx.bus.emit('workflow.folders', next);
+    return next;
   }
 
   private unschedule(id: string): void {
