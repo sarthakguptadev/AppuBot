@@ -322,7 +322,7 @@ function ViewSwitch({ value, onChange, options, label }: { value: View; onChange
             role="radio"
             aria-checked={on}
             tabIndex={on ? 0 : -1}
-            className={cn(SEGMENT_RECT, 'h-7 rounded-[6px] px-3 text-[14px] transition-colors duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none', on ? 'text-fg' : 'text-muted hover:text-fg')}
+            className={cn(SEGMENT_RECT, 'h-7 rounded-[6px] px-3 text-[14px]', on ? 'text-fg' : 'text-muted hover:text-fg')}
             onClick={() => onChange(o.value)}
           >
             <span className="relative">{o.label}</span>
