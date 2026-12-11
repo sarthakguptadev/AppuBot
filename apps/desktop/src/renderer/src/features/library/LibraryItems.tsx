@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEve
 import type { LibraryItem, LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
 import { Download, ExternalLink, FolderOpen, MessageCircle, MoreHorizontal, Play } from '../../components/ui/icons';
-import { Button, Icon, Menu, RevealImg, cn, type MenuItem } from '../../components/ui';
+import { Icon, Menu, RevealImg, cn, type MenuItem } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
@@ -25,7 +25,7 @@ export type LibraryView = 'mosaic' | 'grid' | 'list';
 /** a mosaic column at its narrowest, the most columns, and the gap between tiles */
 const MOSAIC_MIN = 220;
 const MOSAIC_MAX = 4;
-const MOSAIC_GAP = 8;
+const MOSAIC_GAP = 10;
 /** a file's card in the mosaic: 12px in, its type and name, then where it came from */
 const CARD_H = 86;
 /** a picture's shape before it has loaded, and the narrowest and widest it is shown (past them it is cropped) */
@@ -34,7 +34,7 @@ const ASPECT_MIN = 0.45;
 const ASPECT_MAX = 2.6;
 
 /** a tile's box: the Files tab's corner and fill */
-const BOX = 'chat-page relative block overflow-hidden rounded-[14px] bg-agent-bubble';
+const BOX = 'chat-page relative block overflow-hidden rounded-[12px] bg-agent-bubble';
 const FOCUS = 'outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 /** over a picture: the clip's play mark, the ⋯ */
 const OVER = 'bg-[color-mix(in_srgb,var(--ab-content)_72%,transparent)] text-fg backdrop-blur-sm';
@@ -159,17 +159,20 @@ function ItemMenu({ item, over, always, className }: { item: LibraryItem; over?:
         align="end"
         items={items}
         trigger={(p) => (
-          <Button
+          <button
             {...p}
-            size="icon-xs"
-            variant="ghost"
-            icon={MoreHorizontal}
+            type="button"
             aria-label={t('library.moreFor', { name: itemName(item) })}
             className={cn(
+              'grid size-7 place-items-center rounded-[7px] outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
               always ? 'text-muted' : 'opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 aria-expanded:opacity-100',
-              over && cn(OVER, 'hover:bg-[color-mix(in_srgb,var(--ab-content)_88%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-content)_92%,transparent)]'),
+              over
+                ? cn(OVER, 'hover:bg-[color-mix(in_srgb,var(--ab-content)_88%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-content)_92%,transparent)]')
+                : 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] hover:text-fg aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg',
             )}
-          />
+          >
+            <Icon icon={MoreHorizontal} size={16} />
+          </button>
         )}
       />
     </span>
@@ -302,7 +305,7 @@ function GridTile({ item }: { item: LibraryItem }) {
   const visual = isPicture(item) || isClip(item);
   return (
     <div className="group/tile relative">
-      <button type="button" {...openProps(item, src)} title={name} className={cn('flex w-full flex-col gap-1 rounded-[14px] text-start', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
+      <button type="button" {...openProps(item, src)} title={name} className={cn('flex w-full flex-col gap-1 rounded-[12px] text-start', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
         <span className={cn(BOX, 'aspect-[4/3] w-full')}>
           {visual ? <Visual item={item} src={src} /> : <span className="absolute inset-0 grid place-items-center"><TypeBadge item={item} size={48} /></span>}
           <Edge />

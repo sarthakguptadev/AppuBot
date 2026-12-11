@@ -5,6 +5,7 @@
 // read-only, until Back to latest. With none, a blank one opens on the board, saved once it is changed, run or renamed.
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { nodeSize } from '@appubot/chat-core';
 import { ArrowLeft, ArrowRight, ChevronDown, Copy, FlaskConical, LayoutGrid, Pause, Pencil, Play, Plus, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, StatusDot, Tooltip, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
@@ -16,7 +17,8 @@ import { useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import { tidy, type Camera } from './geometry';
-import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { cameraOn } from './runTone';
 import './workflows.css';
 
 /** the workflow on screen, the ones seen before and after it (back and forward), and the HUD's choices, kept while the app runs */
@@ -95,6 +97,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
   latest.current = board.doc;
   const save = (patch: { name?: string; enabled?: boolean }) => { if (blank) void create(patch); else void saveWorkflow(w.id, patch); };
   const runs = useRuns((s) => s.byWorkflow[w.id]) ?? [];
+  const older = useRuns((s) => !!s.older[w.id]);
   const handle = useRef<BoardHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -119,8 +122,17 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
   }, []);
 
   const past = viewing ? runs.find((r) => r.id === viewing) : undefined;
-  const run = past ?? runs[0];
-  const viewingPast = !!past && past.id !== runs[0]?.id;
+  // the board shows the run going (a newer one may wait its turn), else the newest
+  const newest = runs.find((r) => r.status === 'running' || r.status === 'waiting') ?? runs[0];
+  const run = past ?? newest;
+  const viewingPast = !!past && past.id !== newest?.id;
+  const showStep = (id: string) => {
+    const n = board.doc.nodes.find((x) => x.id === id);
+    const h = handle.current;
+    if (!n || !h) return;
+    const s = nodeSize(n);
+    h.setCamera(cameraOn({ x: n.x, y: n.y, w: s.w, h: s.h }, h.view, h.camera.zoom));
+  };
   const canTidy = useMemo(() => tidy(board.doc.nodes, board.doc.edges) !== null, [board.doc]);
   const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
   const paused = !w.enabled && hasSchedule;
@@ -159,6 +171,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
           onStop={(id) => void stopRun(id)}
           onView={setViewing}
           onResume={() => save({ enabled: true })}
+          older={older}
+          onOlder={() => void loadOlderRuns(w.id)}
+          onShowStep={showStep}
         />
       )}
     >

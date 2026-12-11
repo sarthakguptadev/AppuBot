@@ -2,12 +2,14 @@
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
-import { ArrowLeft, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy } from '../../components/ui/icons';
-import { Icon, Kbd, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
+import { AlertCircle, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
+import { Icon, Kbd, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_PRESETS, boundsOf, boxOf, type Camera } from './geometry';
 import type { Tool } from './Board';
+import { RunLog } from './RunLog';
+import { runFocus, runProgress } from './runTone';
 
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
@@ -48,75 +50,78 @@ export function ToolBar({ tool, onTool, onSearch, onAdd, compact, readOnly }: { 
   );
 }
 
-/** a small ring filling as a run's steps finish */
-function ProgressRing({ done, total }: { done: number; total: number }) {
+/** a small ring filling as a run's steps settle */
+function ProgressRing({ done, total, label }: { done: number; total: number; label: string }) {
   const r = 7;
   const c = 2 * Math.PI * r;
   const f = total ? done / total : 0;
   return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
       <circle cx="8" cy="8" r={r} fill="none" stroke="color-mix(in srgb, var(--wf-fg) 14%, transparent)" strokeWidth="2" />
-      <circle cx="8" cy="8" r={r} fill="none" stroke="var(--wf-accent)" strokeWidth="2" strokeDasharray={c} strokeDashoffset={c * (1 - f)} strokeLinecap="round" transform="rotate(-90 8 8)" style={{ transition: 'stroke-dashoffset 200ms' }} />
+      <circle className="wf-ring-fill" cx="8" cy="8" r={r} fill="none" stroke="var(--wf-fg)" strokeWidth="2" strokeDasharray={c} strokeDashoffset={c * (1 - f)} strokeLinecap="round" transform="rotate(-90 8 8)" />
     </svg>
   );
 }
 
-const when = (ms: number) => {
+/** when a run started: today and the time, else the day and the time */
+export function runTime(t: ReturnType<typeof useT>, ms: number, now = Date.now()): string {
   const d = new Date(ms);
-  const today = new Date().toDateString() === d.toDateString();
-  return today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-};
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  if (new Date(now).toDateString() === d.toDateString()) return t('workflows.todayAt', { time });
+  return t('workflows.dayAt', { day: d.toLocaleDateString([], { day: 'numeric', month: 'short' }), time });
+}
 const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.round(ms / 60_000)}m`);
 
 /**
- * The run controls in the page's top bar: how a run is going (or where the last one failed), Paused and its play
- * when the schedule is off, the history of runs and how many, and Run workflow (Stop while one goes).
+ * The run controls in the page's top bar: the past run on screen (with a way back to the latest results), Paused and
+ * its play, the step the run is at (where it waits on someone, failed, or is going; a click shows it on the board),
+ * then the history of runs, and Run workflow; while a run goes, the runs open, its progress and Stop instead.
  */
-export function RunControls({ runs, current, viewing, paused, canRun, onRun, onStop, onView, onResume }: {
+export function RunControls({ runs, current, viewing, paused, canRun, older, onRun, onStop, onView, onResume, onOlder, onShowStep }: {
   runs: WorkflowRun[];
   /** the run the board shows */
   current?: WorkflowRun;
-  /** a past run is on screen */
+  /** a run other than the latest is on screen */
   viewing: boolean;
   paused: boolean;
   canRun: boolean;
+  /** older runs are still to load */
+  older: boolean;
   onRun: () => void;
   onStop: (runId: string) => void;
   onView: (runId: string | null) => void;
   onResume: () => void;
+  onOlder: () => void;
+  onShowStep: (nodeId: string) => void;
 }) {
   const t = useT();
-  const live = runs.filter((r) => isLiveRun(r) && !r.dryRun);
-  const going = live.find((r) => r.status !== 'queued') ?? live[0];
-  const scoped = (r: WorkflowRun) => r.stepRuns.filter((s) => s.status !== 'skipped' || isLiveRun(r));
-  const done = going ? scoped(going).filter((s) => s.status === 'done').length : 0;
-  const total = going ? scoped(going).filter((s) => !s.reused).length : 0;
-  const waitingAt = going?.status === 'waiting' ? going.nodes[going.stepRuns.findIndex((s) => s.status === 'waiting')] : undefined;
-  const label = (n?: WorkflowNode) => n?.name?.trim() || (n ? t(`workflows.kind.${n.kind}`) : '');
-  const past = runs.filter((r) => !r.dryRun);
-  const history: MenuItems = past.slice(0, 20).map((r) => ({
-    label: t('workflows.run.n', { n: r.number }),
-    hint: `${when(r.startedAt ?? r.createdAt)} · ${r.status === 'done' ? t('workflows.status.done') : isLiveRun(r) ? t(`workflows.status.${r.status}`) : t(r.status === 'failed' ? 'workflows.failedAfter' : 'workflows.stoppedAfter', { time: took((r.endedAt ?? Date.now()) - (r.startedAt ?? r.createdAt)) })}`,
-    current: current?.id === r.id,
-    onSelect: () => onView(r.id),
-  }));
+  const real = runs.filter((r) => !r.dryRun);
+  const open = real.filter(isLiveRun);
+  const past = real.filter((r) => !isLiveRun(r));
+  const going = viewing && current && isLiveRun(current) ? current : (open.find((r) => r.status !== 'queued') ?? open[0]);
+  const focusRun = going ?? (viewing ? undefined : current && !current.dryRun ? current : real[0]);
+  const focus = focusRun ? runFocus(focusRun) : undefined;
+  const progress = going ? runProgress(going) : { done: 0, total: 0 };
+  const name = (i: number) => { const n = focusRun?.nodes[i]; return n?.name?.trim() || (n ? t(`workflows.kind.${n.kind}`) : ''); };
+  const outcome = (r: WorkflowRun) => {
+    const time = took((r.endedAt ?? Date.now()) - (r.startedAt ?? r.createdAt));
+    return r.status === 'failed' ? t('workflows.failedAfter', { time }) : r.status === 'stopped' || r.status === 'declined' ? t('workflows.stoppedAfter', { time }) : time;
+  };
+  const history: MenuItems = [
+    { label: t('workflows.latestResults'), checked: !viewing, onSelect: () => onView(null) },
+    'separator',
+    ...past.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: `${runTime(t, r.startedAt ?? r.createdAt)} · ${outcome(r)}`, checked: viewing && current?.id === r.id, current: viewing && current?.id === r.id, onSelect: () => onView(r.id) })),
+    ...(older ? ['separator' as const, { label: t('workflows.olderRuns'), stay: true, onSelect: onOlder }] : []),
+  ];
   return (
     <div className="no-drag flex items-center gap-1">
-      {viewing ? <button type="button" className="wf-top-btn" onClick={() => onView(null)}><Icon icon={ArrowLeft} size={16} />{t('workflows.backToLatest')}</button> : null}
-      {going ? (
-        <span className="flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg-2)]" role="status">
-          <ProgressRing done={done} total={total} />
-          <span className="max-w-[200px] truncate">{waitingAt ? t('workflows.waitingAt', { step: label(waitingAt) }) : going.status === 'queued' ? t('workflows.status.queued') : t('workflows.status.running')}</span>
-          {live.length > 1 ? (
-            <Menu
-              align="end"
-              items={live.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: t(`workflows.status.${r.status}`), current: current?.id === r.id, onSelect: () => onView(r.id) }))}
-              trigger={(p) => <button {...p} type="button" aria-label={t('workflows.openRuns', { n: live.length })} className="rounded-full px-1.5 tabular-nums text-[var(--wf-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-fg)]">+{live.length - 1}</button>}
-            />
-          ) : null}
+      {viewing && current ? (
+        <span className="wf-status">
+          <Icon icon={History} size={16} className="text-[var(--wf-muted)]" />
+          <span className="text-[var(--wf-fg)]">{t('workflows.run.n', { n: current.number })}</span>
+          <span className="text-[var(--wf-muted)]">{runTime(t, current.startedAt ?? current.createdAt)}</span>
+          <Tip label={t('workflows.backToLatest')} side="bottom"><button type="button" aria-label={t('workflows.backToLatest')} onClick={() => onView(null)} className="wf-top-icon -me-1.5"><Icon icon={X} size={15} /></button></Tip>
         </span>
-      ) : current?.status === 'failed' && !viewing ? (
-        <span className="flex h-7 items-center px-2 text-[14px] text-[var(--wf-danger)]">{t('workflows.failedAt', { step: label(current.nodes[current.stepRuns.findIndex((s) => s.status === 'failed')]) })}</span>
       ) : null}
       {paused ? (
         <>
@@ -124,26 +129,57 @@ export function RunControls({ runs, current, viewing, paused, canRun, onRun, onS
           <Tip label={t('workflows.resume')} side="bottom"><button type="button" aria-label={t('workflows.resume')} onClick={onResume} className="wf-top-icon"><Icon icon={Play} size={17} /></button></Tip>
         </>
       ) : null}
-      <Menu
-        align="end"
-        items={history.length ? history : [{ label: t('workflows.runs.empty'), disabled: true, onSelect: () => undefined }]}
-        trigger={(p) => (
-          <button {...p} type="button" aria-label={t('workflows.history')} className="wf-top-btn ms-2">
-            <Icon icon={History} size={16} />{t('workflows.historyShort')}
-            {past.length ? <span className="wf-count">{past.length}</span> : null}
-          </button>
-        )}
-      />
-      <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
+      {focus && focusRun ? (
+        <button type="button" className="wf-status wf-step" data-tone={focus.status} onClick={() => onShowStep(focusRun.nodes[focus.index]!.id)}>
+          {focus.status === 'running' ? <Spinner size={15} /> : <Icon icon={focus.status === 'failed' ? AlertCircle : UserCheck} size={16} />}
+          <span className="min-w-0 truncate">
+            {focus.status === 'approval' ? t('workflows.waitingAt', { step: name(focus.index) }) : focus.status === 'failed' ? t('workflows.failedAt', { step: name(focus.index) }) : <>{t('workflows.status.running')} <span className="text-[var(--wf-fg)]">{name(focus.index)}</span></>}
+          </span>
+          {focus.more > 0 ? <span className="wf-count">+{focus.more}</span> : null}
+        </button>
+      ) : going?.status === 'queued' ? (
+        <span className="wf-status"><Spinner size={15} />{t('workflows.status.queued')}</span>
+      ) : null}
+      {past.length ? (
+        <Menu
+          align="end"
+          scrollAfter={12}
+          items={history}
+          trigger={(p) => (
+            <button {...p} type="button" aria-label={t('workflows.history')} className="wf-top-btn ms-1">
+              <Icon icon={History} size={16} />{t('workflows.historyShort')}
+              <span className="wf-count">{past.length}{older ? '+' : ''}</span>
+            </button>
+          )}
+        />
+      ) : null}
+      {past.length && (canRun || going) ? <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" /> : null}
       {going ? (
-        <button type="button" onClick={() => onStop(going.id)} className="wf-cta h-[26px] px-3 text-[14px]"><Icon icon={Square} size={13} />{t('workflows.stop')}</button>
-      ) : (
+        <>
+          {open.length > 1 ? (
+            <>
+              <Menu
+                align="end"
+                items={open.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: r.status === 'queued' ? t('workflows.status.queued') : runTime(t, r.startedAt ?? r.createdAt), checked: going.id === r.id, onSelect: () => onView(r.id) }))}
+                trigger={(p) => <button {...p} type="button" className="wf-top-btn"><Spinner size={15} />{t('workflows.openRuns', { n: open.length })}</button>}
+              />
+              <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
+            </>
+          ) : null}
+          <span className="wf-status tabular-nums">
+            <ProgressRing done={progress.done} total={progress.total} label={t('workflows.progress')} />
+            {progress.done}/{progress.total}
+          </span>
+          <button key="stop" type="button" onClick={() => onStop(going.id)} className="wf-stop wf-morph"><Icon icon={Square} size={13} />{t('workflows.stop')}</button>
+        </>
+      ) : canRun ? (
         <Tip label={t('workflows.runWorkflow')} keys={[MOD, '↵']} side="bottom">
-          <button type="button" disabled={!canRun || viewing} onClick={onRun} className="wf-cta h-[26px] px-3 text-[14px]">
+          <button key="run" type="button" onClick={onRun} className="wf-cta wf-morph h-[26px] px-3 text-[14px]">
             <Icon icon={Play} size={14} />{t('workflows.runWorkflow')}
           </button>
         </Tip>
-      )}
+      ) : null}
+      <RunLog runs={real} />
     </div>
   );
 }
