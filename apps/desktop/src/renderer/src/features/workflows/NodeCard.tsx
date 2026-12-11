@@ -33,7 +33,7 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
+export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode, hasOutput }: {
   node: WorkflowNode;
   /** the board's steps and connections, for the fields that reach this step */
   nodes?: readonly WorkflowNode[];
@@ -43,6 +43,8 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   /** a past run is on screen: nothing can be changed */
   readOnly: boolean;
   hasInput: boolean;
+  /** whether something takes this step's output */
+  hasOutput: boolean;
   bots: Bot[];
   connecting: boolean;
   onChange: (p: Patch) => void;
@@ -104,38 +106,45 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
       </div>
       {n.kind === 'condition' ? (
         <ConditionBody node={n} step={s} live={run.live} locked={locked} nodes={nodes} edges={edges} onChange={onChange} modelPill={<StepModel value={n} locked={locked} onChange={onChange} />}
-          port={(branch) => <Port side="out" branch={branch} connecting={connecting} onDown={onPortDown} onUp={onPortUp} at={{ left: `calc(100% + ${8 + PORT_OUT}px)`, top: '50%' }} />} />
+          port={(branch) => <Port side="out" branch={branch} linked={edges.some((x) => x.from === n.id && (x.branch ?? 'yes') === branch)} connecting={connecting} onDown={onPortDown} onUp={onPortUp} at={{ left: `calc(100% + ${8 + PORT_OUT}px)`, top: '50%' }} />} />
       ) : n.kind === 'unknown' ? <UnknownBody /> : <Body node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />}
       {n.kind === 'agent' || n.kind === 'llm' || n.kind === 'trigger' || n.kind === 'output' || n.kind === 'approval' ? <FieldProblems node={n} nodes={nodes} edges={edges} /> : null}
       {status === 'waiting' && n.kind === 'approval' && run.live && !readOnly ? <Answer onAnswer={onAnswer} /> : null}
       {s?.answer && n.kind === 'approval' ? <AnswerLine step={s} /> : null}
       {n.kind !== 'condition' ? <Result node={n} step={s} /> : null}
       <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
-      {ports.input ? <Port side="in" connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
-      {ports.output && !ports.branches ? <Port side="out" connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
+      {ports.input ? <Port side="in" linked={hasInput} connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
+      {ports.output && !ports.branches ? <Port side="out" linked={hasOutput} connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
     </div>
   );
 }
 
 /** a typed port out on the card's side, halfway down; everything a step gives and takes is text */
-function Port({ side, width = 0, branch, at, connecting, onDown, onUp }: { side: 'in' | 'out'; width?: number; branch?: WorkflowBranch; at?: CSSProperties; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
+/**
+ * A step's port: hidden until the step is pointed at, picked or focused (or a connection is being drawn), always shown
+ * and tinted by its type once joined; its type in a chip beside it while the pointer is on it.
+ */
+function Port({ side, linked, branch, at, connecting, onDown, onUp }: { side: 'in' | 'out'; linked: boolean; branch?: WorkflowBranch; at?: CSSProperties; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
   const t = useT();
   const [hot, setHot] = useState(false);
   return (
     <span
       role="button"
-      aria-label={branch ? t(`workflows.branch.${branch}`) : t(side === 'in' ? 'workflows.port.in' : 'workflows.port.out')}
+      aria-label={branch ? t(`workflows.branch.${branch}`) : t(side === 'in' ? 'workflows.port.textIn' : 'workflows.port.textOut')}
       data-port={side}
+      data-type="text"
       data-branch={branch}
+      data-linked={linked || undefined}
       data-hot={hot && connecting}
       className="wf-port"
-      style={at ?? { left: side === 'in' ? -PORT_OUT : width + PORT_OUT, top: '50%' }}
+      style={at}
       onPointerDown={(e) => { e.stopPropagation(); onDown(side, e); }}
       onPointerUp={() => onUp(side)}
       onPointerEnter={() => setHot(true)}
       onPointerLeave={() => setHot(false)}
     >
-      <Icon icon={TextType} size={17} />
+      <Icon icon={TextType} size={14} />
+      <span className="wf-port-chip" aria-hidden>{t('workflows.portType.text')}</span>
     </span>
   );
 }

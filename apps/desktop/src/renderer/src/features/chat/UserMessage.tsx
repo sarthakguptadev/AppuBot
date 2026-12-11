@@ -15,7 +15,7 @@ import { call } from '../../lib/actions';
 import { t, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { useMessagesTheme } from '../../lib/appearance';
-import { Bubble } from './Bubble';
+import { Bubble, type BubbleSpot } from './Bubble';
 import { ChatMarkdown } from './Markdown';
 import { MessageActions } from './MessageActions';
 import { ReactionChip } from './Reactions';
@@ -105,7 +105,10 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
-export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean }) {
+/** a run of your messages: the corners where two of its bubbles meet are tighter */
+const SENT_CORNERS: Record<BubbleSpot, string> = { only: '', first: 'rounded-ee-[6px]', middle: 'rounded-e-[6px]', last: 'rounded-se-[6px]' };
+
+export const UserMessage = memo(function UserMessage({ msg, botName, waiting, spot = 'only' }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean; /** where it sits in a run of your messages */ spot?: BubbleSpot }) {
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
   useT();
@@ -165,10 +168,10 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
           <div className="flex max-w-full min-w-0 items-center gap-1.5">
             <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" />
             {themed ? (
-              <Bubble side="out" at={msg.createdAt} pending={!!pending} className={`w-max max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>{inside}</Bubble>
+              <Bubble side="out" spot={spot} at={msg.createdAt} pending={!!pending} className={`w-max max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>{inside}</Bubble>
             ) : (
               <div
-                className={`${SENT_BUBBLE} max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}
+                className={`${SENT_BUBBLE} ${SENT_CORNERS[spot]} max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}
                 style={{ backgroundColor: bubble.fill, color: bubble.ink, '--ab-fg': bubble.ink, '--ab-link': bubble.ink } as React.CSSProperties}
               >
                 {inside}

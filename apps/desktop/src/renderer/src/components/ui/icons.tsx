@@ -7,7 +7,7 @@ import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type 
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
 import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Pdf02Icon } from '@hugeicons/core-free-icons';
-import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardCopyIcon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon, UnavailableIcon } from '@hugeicons/core-free-icons';
 import { BrowserIcon } from '@hugeicons/core-free-icons';
 import { AlarmClockIcon } from '@hugeicons/core-free-icons';
@@ -149,6 +149,7 @@ export const Archive = createIcon(ArchiveArrowDownIcon, 'Archive');
 export const Unarchive = createIcon(ArchiveArrowUpIcon, 'Unarchive');
 export const Download = createIcon(Download04Icon, 'Download');
 export const Upload = createIcon(Upload04Icon, 'Upload');
+export const ClipboardCopy = createIcon(ClipboardCopyIcon, 'ClipboardCopy');
 export const ClipboardPaste = createIcon(ClipboardPasteIcon, 'ClipboardPaste');
 export const Pencil = createIcon(PencilEdit01Icon, 'Pencil');
 export const Eye = createIcon(ViewIcon, 'Eye');
