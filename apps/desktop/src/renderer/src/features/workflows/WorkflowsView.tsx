@@ -385,6 +385,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
           tool={tool}
           onTool={setTool}
           run={run}
+          runs={runs}
           viewingPast={viewingPast}
           readOnly={readOnly}
           onCamera={onCamera}

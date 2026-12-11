@@ -13,7 +13,6 @@ import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ModelGlyph } from '../providers/ModelPicker';
 import { DEFAULT_SCHED, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
-import { PORT_OUT } from './geometry';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
   trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass,
@@ -28,13 +27,15 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
+export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode, hasOutput }: {
   node: WorkflowNode;
   run: NodeRun;
   selected: boolean;
   /** a past run is on screen: nothing can be changed */
   readOnly: boolean;
   hasInput: boolean;
+  /** whether something takes this step's output */
+  hasOutput: boolean;
   bots: Bot[];
   connecting: boolean;
   onChange: (p: Patch) => void;
@@ -97,30 +98,36 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
       {s?.answer && n.kind === 'approval' ? <AnswerLine step={s} /> : null}
       <Result node={n} step={s} />
       <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
-      {ports.input ? <Port side="in" connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
-      {ports.output ? <Port side="out" connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
+      {ports.input ? <Port side="in" linked={hasInput} connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
+      {ports.output ? <Port side="out" linked={hasOutput} connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
     </div>
   );
 }
 
 /** a typed port out on the card's side, halfway down; everything a step gives and takes is text */
-function Port({ side, width = 0, connecting, onDown, onUp }: { side: 'in' | 'out'; width?: number; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
+/**
+ * A step's port: hidden until the step is pointed at, picked or focused (or a connection is being drawn), always shown
+ * and tinted by its type once joined; its type in a chip beside it while the pointer is on it.
+ */
+function Port({ side, linked, connecting, onDown, onUp }: { side: 'in' | 'out'; linked: boolean; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
   const t = useT();
   const [hot, setHot] = useState(false);
   return (
     <span
       role="button"
-      aria-label={t(side === 'in' ? 'workflows.port.in' : 'workflows.port.out')}
+      aria-label={t(side === 'in' ? 'workflows.port.textIn' : 'workflows.port.textOut')}
       data-port={side}
+      data-type="text"
+      data-linked={linked || undefined}
       data-hot={hot && connecting}
       className="wf-port"
-      style={{ left: side === 'in' ? -PORT_OUT : width + PORT_OUT, top: '50%' }}
       onPointerDown={(e) => { e.stopPropagation(); onDown(side, e); }}
       onPointerUp={() => onUp(side)}
       onPointerEnter={() => setHot(true)}
       onPointerLeave={() => setHot(false)}
     >
-      <Icon icon={TextType} size={17} />
+      <Icon icon={TextType} size={14} />
+      <span className="wf-port-chip" aria-hidden>{t('workflows.portType.text')}</span>
     </span>
   );
 }

@@ -14,7 +14,9 @@ import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { AddMenu } from './AddMenu';
 import { SearchPanel } from './SearchPanel';
-import { SelectionBar } from './SelectionBar';
+import { BAR_H, BAR_W, SelectionBar } from './SelectionBar';
+import { ResultStrip, STRIP_ROOM, makingOf, resultHint, resultsOf, showsStrip } from './ResultStrip';
+import { StepSettings } from './StepSettings';
 import { RunEdge } from './RunEdge';
 import { edgeTone } from './runTone';
 import { MarkLayer } from './MarkLayer';
@@ -80,6 +82,7 @@ const ease = (t: number) => 1 - (1 - t) ** 3;
 /** in-app copy of the last copied steps, for menus that can't read the system clipboard */
 let lastClip: Clip | null = null;
 
+const NO_RUNS: readonly WorkflowRun[] = [];
 export const BoardCanvas = forwardRef<BoardHandle, {
   board: Board;
   bots: Bot[];
@@ -87,6 +90,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   onTool?: (t: Tool) => void;
   /** the run on screen (the newest, or one picked from history) and whether it is a past one */
   run: WorkflowRun | undefined;
+  /** every run loaded, newest first: a picked step lists its results from them */
+  runs?: readonly WorkflowRun[];
   viewingPast: boolean;
   /** the workflow can't be changed here (access.ts) */
   readOnly?: boolean;
@@ -98,7 +103,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   onAnswer: (nodeId: string, approve: boolean, note?: string) => void;
   /** the bars over the board: shown or not, and the toggle (the board's menu offers it) */
   hud?: { shown: boolean; toggle: () => void };
-}>(function BoardCanvas({ board, bots, tool, onTool, run, viewingPast, readOnly: locked = false, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
+}>(function BoardCanvas({ board, bots, tool, onTool, run, runs = NO_RUNS, viewingPast, readOnly: locked = false, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
   const t = useT();
   const { doc, change, selected, setSelected } = board;
   const stage = useRef<HTMLDivElement>(null);
@@ -163,7 +168,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     if (!n || (side === 'in' ? !WORKFLOW_PORTS[n.kind].input : !WORKFLOW_PORTS[n.kind].output)) return null;
     const f = folded.get(id);
     if (f) return { x: side === 'in' ? f.box.x : f.box.x + FOLDED_W, y: f.box.y + FOLDED_H / 2 };
-    return portAt(n, side, sizeOf(n).h);
+    return portAt(n, side, sizeOf(n).h, cam.zoom);
   };
 
   /* ------------------------------------------------------ camera */
@@ -306,11 +311,18 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   }));
 
   /* -------------------------------------------- the run on screen */
+  /** a step's result picked from its strip: the run it came from, until a newer run starts */
+  const [picks, setPicks] = useState<Record<string, string>>({});
+  const newestId = runs[0]?.id;
+  useEffect(() => setPicks({}), [newestId]);
   const runOf = (id: string): NodeRun => {
-    if (!run) return { live: false };
-    const i = run.nodes.findIndex((n) => n.id === id);
-    const step = i >= 0 ? run.stepRuns[i] : undefined;
-    return { step: step?.status === 'skipped' && !live ? undefined : step, runId: run.id, live };
+    const own = !viewingPast && picks[id] ? runs.find((r) => r.id === picks[id]) : undefined;
+    const r = own ?? run;
+    if (!r) return { live: false };
+    const on = r === run && live;
+    const i = r.nodes.findIndex((n) => n.id === id);
+    const step = i >= 0 ? r.stepRuns[i] : undefined;
+    return { step: step?.status === 'skipped' && !on ? undefined : step, runId: r.id, live: on };
   };
   const toneOf = (from: string, to: string) => edgeTone(runOf(from).step?.status, runOf(to).step?.status, { open: live, past: viewingPast });
   /** a folded group's worst state: failed, then waiting, then running */
@@ -625,6 +637,37 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const picked = doc.nodes.filter((n) => selected.has(n.id));
   const pickedBox = around(picked.map((n) => folded.get(n.id)?.box ?? boxOfN(n)));
   const showBar = !!pickedBox && !readOnly && !drag && !searching;
+  /** the one picked step's results across runs, under it when there's more than one */
+  const lone = picked.length === 1 && !folded.has(picked[0]!.id) ? picked[0]! : undefined;
+  const results = lone ? resultsOf(runs, lone.id) : [];
+  const making = lone && live ? makingOf(run, lone.id) : undefined;
+  const stripOn = !!lone && !viewingPast && !drag && showsStrip(lone.kind, results.length, !!making);
+  /** the toolbar goes below when the room above is off screen or under a bar and the room below isn't, or when the room
+   * above covers another step and the room below doesn't */
+  const barBelow = (() => {
+    if (!pickedBox || !stage.current) return false;
+    const z = cam.zoom;
+    const zone = (y: number): Box => ({ x: pickedBox.x + pickedBox.w / 2 - BAR_W / 2 / z, y, w: BAR_W / z, h: BAR_H / z });
+    const above = zone(pickedBox.y - 28 - (10 + BAR_H) / z);
+    const below = zone(pickedBox.y + pickedBox.h + (stripOn ? STRIP_ROOM : 12) / z);
+    const top = toBoard(cam, { x: 0, y: 0 }).y;
+    const bottom = top + view.h / z;
+    const r0 = stage.current.getBoundingClientRect();
+    const bars = [...(stage.current.parentElement?.querySelectorAll<HTMLElement>('[data-hud]') ?? [])]
+      .filter((el) => !el.matches('.wf-selbar, .wf-strip'))
+      .map((el) => {
+        const r = el.getBoundingClientRect();
+        const a = toBoard(cam, { x: r.left - r0.left, y: r.top - r0.top });
+        return { x: a.x, y: a.y, w: r.width / z, h: r.height / z };
+      });
+    const blocked = (b: Box) => b.y < top || b.y + b.h > bottom || bars.some((o) => intersects(b, o));
+    const onStep = (b: Box) => shown.some((n) => !selected.has(n.id) && intersects(b, boxOfN(n)));
+    if (blocked(above)) return !blocked(below);
+    if (!onStep(above)) return false;
+    return !onStep(below) && !blocked(below);
+  })();
+  const [aimed, setAimed] = useState(false);
+  useEffect(() => { if (!showBar) setAimed(false); }, [showBar]);
   const grip = 18 / cam.zoom;
   const band = 12 / cam.zoom;
   /** handles sit just outside the selection ring: its 3px gap, half its 1.5px line and half the handle's 3px line */
@@ -667,7 +710,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             if (!pa || !pb) return null;
             const d = edgePath(pa, pb);
             return (
-              <g key={x.id} onPointerEnter={() => setEdgeHover(x.id)} onPointerLeave={() => setEdgeHover((h) => (h === x.id ? null : h))} onContextMenu={(e) => edgeMenu(x.id, e)}>
+              <g key={x.id} data-removing={(aimed && (selected.has(x.from) || selected.has(x.to))) || undefined} onPointerEnter={() => setEdgeHover(x.id)} onPointerLeave={() => setEdgeHover((h) => (h === x.id ? null : h))} onContextMenu={(e) => edgeMenu(x.id, e)}>
                 <RunEdge d={d} tone={toneOf(x.from, x.to)} />
                 <path className="wf-edge-hit" d={d} />
               </g>
@@ -714,6 +757,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               selected={selected.has(n.id)}
               readOnly={readOnly}
               hasInput={feedsOf(doc.edges, n.id).length > 0}
+              hasOutput={doc.edges.some((x) => x.from === n.id)}
               bots={bots}
               connecting={drag?.kind === 'connect'}
               onChange={(p) => change((d) => ({ ...d, nodes: d.nodes.map((x) => (x.id === n.id ? ({ ...x, ...p } as WorkflowNode) : x)) }))}
@@ -747,8 +791,23 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       {hint ? <div className="wf-hint wf-glass" style={{ left: hint.at.x + 14, top: hint.at.y + 14 }}>{hint.text}</div> : null}
       {showBar && pickedBox ? (
         <SelectionBar
-          at={(() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y - 28 }); return { x: s.x, y: s.y - 10 }; })()}
+          at={barBelow
+            ? (() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y + pickedBox.h }); return { x: s.x, y: s.y + (stripOn ? STRIP_ROOM : 12) }; })()
+            : (() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y - 28 }); return { x: s.x, y: s.y - 10 }; })()}
+          below={barBelow}
           count={picked.length}
+          name={lone ? nameOf(lone) : undefined}
+          onCopyText={lone?.kind === 'prompt' && lone.text ? () => { void navigator.clipboard.writeText(lone.text); say(t('chat.markdown.copied')); } : undefined}
+          onAim={setAimed}
+          extra={(() => {
+            if (lone?.kind !== 'agent') return undefined;
+            const id = runOf(lone.id).runId;
+            const result = results.find((r) => r.runId === id);
+            const from = result && runs.find((r) => r.id === id);
+            if (!result || !from) return undefined;
+            return <StepSettings run={from} node={lone} bots={bots} locked={!!lone.locked} when={resultHint(t, result)}
+              onUse={(p) => change((d) => ({ ...d, nodes: d.nodes.map((x) => (x.id === lone.id ? ({ ...x, ...p } as WorkflowNode) : x)) }))} />;
+          })()}
           locked={picked.every((n) => n.locked)}
           grouped={picked.some((n) => groupOf(doc, n.id))}
           onDuplicate={() => dup(pickIds())}
@@ -756,6 +815,16 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           onGroup={() => groupIds(pickIds())}
           onUngroup={() => ungroupIds(pickIds())}
           onDelete={() => removeIds(pickIds())}
+        />
+      ) : null}
+      {stripOn && lone ? (
+        <ResultStrip
+          results={results}
+          making={making}
+          shown={picks[lone.id] ?? runOf(lone.id).runId}
+          kind={lone.kind}
+          at={(() => { const b = boxOfN(lone); const s = toScreen(cam, { x: b.x + b.w / 2, y: b.y + b.h }); return { x: s.x, y: s.y + 8 }; })()}
+          onPick={(id) => setPicks((p) => ({ ...p, [lone.id]: id }))}
         />
       ) : null}
       {searching ? (
