@@ -53,6 +53,14 @@ const PROBE = (allowed: string, blocked: string, gateway: string) => `<script>
 })();
 </script>`;
 
+/**
+ * How long Chrome may take, which measures the machine, not the card: on a GitHub Windows runner with the other test
+ * files running beside it, Chrome's cold start took 4 to 21 s and its first tab 2 to 6 s more (10 runs, 2026-12-11), so
+ * these limits are for a Chrome that is stuck, not slow. The waits below go on until then.
+ */
+const CHROME_START_MS = 120_000;
+const RUN_MS = 90_000;
+
 const listen = (s: Server): Promise<number> => new Promise((r) => s.listen(0, '127.0.0.1', () => r((s.address() as { port: number }).port)));
 
 let chrome: ChildProcess | undefined;
@@ -101,7 +109,7 @@ beforeAll(async () => {
     });
     chrome!.once('exit', (code) => reject(new Error(`Chrome exited (${code}) before it listened: ${said.slice(-300)}`)));
   });
-}, 30_000);
+}, CHROME_START_MS);
 
 afterAll(async () => {
   if (chrome && chrome.exitCode === null && chrome.signalCode === null) {
@@ -115,8 +123,9 @@ afterAll(async () => {
 
 /** opens the window in a new tab and waits for the card's report */
 async function run(allow: boolean): Promise<{ results: Record<string, string>; top: string; beats: number }> {
+  const deadline = Date.now() + RUN_MS;
   let target: { webSocketDebuggerUrl: string } | undefined;
-  for (let i = 0; i < 100 && !target?.webSocketDebuggerUrl; i++) {
+  while (!target?.webSocketDebuggerUrl && Date.now() < deadline) {
     try { target = await (await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(`${urls.window}/?allow=${allow ? 1 : 0}`)}`, { method: 'PUT' })).json(); } catch { /* not ready */ }
     if (!target?.webSocketDebuggerUrl) await new Promise((r) => setTimeout(r, 100));
   }
@@ -127,7 +136,7 @@ async function run(allow: boolean): Promise<{ results: Record<string, string>; t
   ws.onmessage = (e) => { const m = JSON.parse(String(e.data)); if (m.id && pending.has(m.id)) { pending.get(m.id)!(m.result); pending.delete(m.id); } };
   const evaluate = (expression: string) => new Promise<unknown>((r) => { const n = ++id; pending.set(n, (v) => r((v as { result: { value: unknown } }).result?.value)); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true } })); });
   let results: Record<string, string> | null = null;
-  for (let i = 0; i < 150 && !results; i++) { await new Promise((r) => setTimeout(r, 100)); results = (await evaluate('window.results')) as Record<string, string> | null; }
+  while (!results && Date.now() < deadline) { await new Promise((r) => setTimeout(r, 100)); results = (await evaluate('window.results')) as Record<string, string> | null; }
   // a beat or two more, and time for anything that got out to land
   await new Promise((r) => setTimeout(r, 1500));
   const top = (await evaluate('location.href')) as string;
@@ -153,7 +162,7 @@ describe.skipIf(!CHROME)('an interactive card in a real browser', () => {
     expect(hits.allowed).toEqual([]);
     expect(hits.blocked).toEqual([]);
     expect(beats).toBeGreaterThan(0);
-  }, 40_000);
+  }, RUN_MS);
 
   it('with the Allow: its own origins answer, and still nothing else', async () => {
     const { results, top } = await run(true);
@@ -165,5 +174,5 @@ describe.skipIf(!CHROME)('an interactive card in a real browser', () => {
     expect(JSON.stringify(results)).not.toContain('SECRET');
     expect(top).toBe(`${urls.window}/?allow=1`);
     expect(hits.blocked).toEqual([]);
-  }, 40_000);
+  }, RUN_MS);
 });

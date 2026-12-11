@@ -20,6 +20,8 @@ import { RESUME_PROMPT } from './updateRestart';
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const until = async (ok: () => boolean, ms = 15_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** how long after its start a core picks up side threads from before (`taskResumeMs`) */
+const RESUME_MS = 200;
 const startParams = (p: Partial<MethodParams<'agent.threads.start'>> & { title: string }) => Methods['agent.threads.start'].params.parse({ brief: `Do: ${p.title}`, ...p });
 
 /** a core on `dataDir` with side threads on, its fake agent answering through `script` */
@@ -27,28 +29,33 @@ interface Rig { core: Core; runtime: FakeRuntime; bot: Bot; pushes: { kind: stri
 type Script = (text: string, threadId: string, rig: Rig) => string | undefined | Promise<string | undefined>;
 
 async function rig(dataDir: string, script: Script, deps: Partial<CoreDeps> = {}): Promise<Rig> {
-  let runtime!: FakeRuntime;
   const root = join(dataDir, '..');
+  // the agent answers through `script` from its first prompt: after a restart, side threads carry on `taskResumeMs`
+  // after the start, which a slow start passes before it returns
+  const r = { pushes: [], prompts: [] } as unknown as Rig;
   const core = createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
-    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+    runtime: (hooks) => {
+      const runtime = new FakeRuntime(hooks);
+      runtime.crashOn = null;
+      runtime.reply = (text, sid) => {
+        const th = core.services.threads.list({ limit: 10_000 }).find((t) => t.acpSessionId === sid);
+        if (!th) return 'ok';
+        r.prompts.push({ threadId: th.id, text });
+        return script(text, th.id, r);
+      };
+      return (r.runtime = runtime);
+    },
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
-    computerBackends: () => [], helperTransport: () => null, sideThreads: true, taskResumeMs: 200, ...deps,
+    computerBackends: () => [], helperTransport: () => null, sideThreads: true, taskResumeMs: RESUME_MS, ...deps,
   });
-  await core.start();
-  await core.services.providers.refresh();
-  runtime.crashOn = null;
-  const bot = core.services.bots.list()[0]!;
-  const r: Rig = { core, runtime, bot, pushes: [], prompts: [] };
+  r.core = core;
+  Object.defineProperty(r, 'bot', { get: () => core.services.bots.list()[0]!, enumerable: true });
   const notify = core.services.notifications.notify.bind(core.services.notifications);
   core.services.notifications.notify = (o) => { if (o.push) r.pushes.push({ kind: o.push.kind, threadId: o.threadId }); notify(o); };
-  runtime.reply = (text, sid) => {
-    const th = core.services.threads.list({ limit: 10_000 }).find((t) => t.acpSessionId === sid);
-    if (!th) return 'ok';
-    r.prompts.push({ threadId: th.id, text });
-    return script(text, th.id, r);
-  };
+  await core.start();
+  await core.services.providers.refresh();
   return r;
 }
 
@@ -445,6 +452,9 @@ describe('side threads across restarts', () => {
         return parentScript(text, id, x);
       }, { taskStep: (s) => { if (s === step && !crashed) { crashed = true; if (step === 'woke') hang = true; else throw new Error(`crash at ${s}`); } } });
       made.push(a);
+      // its own pass at start goes first (a timer set later for as long fires after it): run after the crash below, it
+      // would carry the report on before the restart this test is about
+      await sleep(RESUME_MS);
       const root = a.core.services.threads.create({ botId: a.bot.id });
       const child = a.core.services.tasks.agentStart({ botId: a.bot.id, threadId: root.id }, startParams({ title: `Child ${step}` }));
       if (step === 'woke') await until(() => a.prompts.some((p) => p.threadId === root.id && isWake(p.text)));

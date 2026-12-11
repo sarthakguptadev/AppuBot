@@ -133,6 +133,7 @@ export default {
   'chat.question.asks': '{name} ถาม',
   'chat.question.expired': 'คำถามนี้สิ้นสุดลงโดยไม่มีคำตอบ',
   'chat.quote': 'อ้างอิง',
+  'chat.rail.label': 'ข้อความของคุณ',
   'chat.selection.label': 'ข้อความที่เลือก',
   'chat.selection.ask': 'ถามเกี่ยวกับส่วนนี้',
   'chat.selection.more': 'เพิ่มเติม',

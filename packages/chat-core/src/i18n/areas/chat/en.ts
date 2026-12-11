@@ -138,6 +138,7 @@ export const en = {
   'chat.question.asks': '{name} asks',
   'chat.question.expired': 'This question ended without an answer.',
   'chat.quote': 'Quote',
+  'chat.rail.label': 'Your messages',
   'chat.selection.label': 'Selected text',
   'chat.selection.ask': 'Ask about this',
   'chat.selection.more': 'More',

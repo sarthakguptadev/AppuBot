@@ -136,6 +136,7 @@ export default {
   'chat.question.asks': '{name} soruyor',
   'chat.question.expired': 'Bu soru yanıt verilmeden sona erdi.',
   'chat.quote': 'Alıntıla',
+  'chat.rail.label': 'Mesajların',
   'chat.selection.label': 'Seçili metin',
   'chat.selection.ask': 'Bunu sor',
   'chat.selection.more': 'Daha fazla',

@@ -19,7 +19,9 @@ import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
-const until = async (ok: () => boolean, ms = 20_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
+// a chat, its side threads and their wake are a dozen turns and gateway connections: 5 s on a quiet Windows runner, three
+// times that with the other test files beside it. These limits measure the machine; they are for a turn that is stuck
+const until = async (ok: () => boolean, ms = 50_000) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 25)); } };
 
 const dirs: string[] = [];
 const cores: Core[] = [];
@@ -106,7 +108,7 @@ describe('side threads through the agent tools', () => {
     clients.push(sibling);
     await expect(sibling.call('agent.threads.read', { threadId: started[1]!, last: 5 })).rejects.toMatchObject({ code: 'not_in_tree' });
     for (const c of clients) c.close();
-  }, 40_000);
+  }, 60_000);
 
   it('"research 3 laptops … one side thread each": the agent\'s own subagents are off, three side threads start and show on top while they work, then go under Show more', async () => {
     const { core, runtime } = await boot(true);
@@ -143,7 +145,7 @@ describe('side threads through the agent tools', () => {
     expect(top()).not.toEqual(expect.arrayContaining(started.slice(0, 1)));
     expect(listedThreads(seen(), bot.id, { open: true }).map((r) => r.thread.id)).toEqual(expect.arrayContaining(started));
     for (const c of clients) c.close();
-  }, 40_000);
+  }, 60_000);
 
   it('off: the bridge offers no side-thread tools, the instructions leave them out, and the methods answer unavailable', async () => {
     const { core, runtime } = await boot(false);

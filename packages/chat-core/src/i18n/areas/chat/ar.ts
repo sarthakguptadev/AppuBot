@@ -148,6 +148,7 @@ export default {
   'chat.question.asks': 'يسأل {name}',
   'chat.question.expired': 'انتهى هذا السؤال دون رد.',
   'chat.quote': 'اقتباس',
+  'chat.rail.label': 'رسائلك',
   'chat.selection.label': 'النص المحدد',
   'chat.selection.ask': 'اسأل عن هذا',
   'chat.selection.more': 'المزيد',

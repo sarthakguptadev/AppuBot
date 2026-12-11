@@ -136,6 +136,7 @@ export default {
   'chat.question.asks': '{name} জিজ্ঞেস করছে',
   'chat.question.expired': 'এই প্রশ্নটি উত্তর ছাড়াই শেষ হয়েছে।',
   'chat.quote': 'উদ্ধৃত করুন',
+  'chat.rail.label': 'আপনার বার্তা',
   'chat.selection.label': 'নির্বাচিত লেখা',
   'chat.selection.ask': 'এ নিয়ে জিজ্ঞেস করুন',
   'chat.selection.more': 'আরও',
