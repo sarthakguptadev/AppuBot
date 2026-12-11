@@ -297,10 +297,10 @@ describe('workflows after a restart', () => {
       stepRuns: [{ stepId: w.nodes[0]!.id, status: 'running', attempts: [{ startedAt: now }] }, { stepId: w.nodes[1]!.id, status: 'pending', attempts: [] }, { stepId: w.nodes[2]!.id, status: 'pending', attempts: [] }],
     };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([cut]));
-    core = makeCore(root, (r) => (runtime = r));
+    // the step is tried again as the app starts: the agent knows its answer before then
+    core = makeCore(root, (r) => { runtime = r; runtime.reply = (text) => (text.startsWith('(Workflow') ? 'finished' : undefined); });
     await core.start();
     await core.services.providers.refresh();
-    runtime.reply = (text) => (text.startsWith('(Workflow') ? 'finished' : undefined);
     const get = () => core.services.workflows.runs(w.id)[0]!;
     await until(() => get().stepRuns[1]!.status === 'waiting');
     expect(get().stepRuns[0]).toMatchObject({ status: 'done', output: 'finished' });

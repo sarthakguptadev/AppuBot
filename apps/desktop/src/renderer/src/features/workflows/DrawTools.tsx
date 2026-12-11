@@ -2,7 +2,7 @@
 // back end, the eraser, while erasing) rising from the bar, a stack of notes and a stack of shapes that fan out while
 // hovered or on; then Text, which places a piece of text at once. Over the bar, the tool's options: pen, marker or
 // eraser and the ink's colour; a note's tone; a shape's fill and outline.
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { WORKFLOW_SHAPES, WORKFLOW_TONES, type WorkflowInk, type WorkflowShapeKind, type WorkflowTone } from '@appubot/protocol';
 import { ChevronDown, Highlighter, InkEraser, PenTool, TextType } from '../../components/ui/icons';
 import { Icon, Menu } from '../../components/ui';
@@ -123,7 +123,7 @@ function Dot({ ink, on, label, onPick }: { ink: WorkflowInk; on: boolean; label:
 }
 
 /** the picked tool's options, over the tool bar */
-export function ToolOptions({ tool, onTool }: { tool: Tool; onTool: (t: Tool) => void }) {
+export function ToolOptions({ tool, onTool, style: at }: { tool: Tool; onTool: (t: Tool) => void; style?: CSSProperties }) {
   const t = useT();
   const style = useToolStyle();
   if (tool !== 'draw' && tool !== 'note' && tool !== 'shape') return null;
@@ -134,7 +134,7 @@ export function ToolOptions({ tool, onTool }: { tool: Tool; onTool: (t: Tool) =>
   ];
   const name = (k: WorkflowInk) => t(`workflows.tone.${k}`);
   return (
-    <div data-hud role="toolbar" aria-label={t(`workflows.tool.${tool}`)} className="wf-bar wf-options absolute left-1/2 z-10 -translate-x-1/2">
+    <div data-hud role="toolbar" aria-label={t(`workflows.tool.${tool}`)} style={at} className="wf-bar wf-options absolute left-1/2 z-10 -translate-x-1/2">
       {tool === 'draw' ? (
         <>
           {modes.map((m) => (
