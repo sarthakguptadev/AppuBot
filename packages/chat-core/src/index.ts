@@ -10,6 +10,7 @@ export * from './botNames';
 export * from './goals';
 export * from './workflows';
 export * from './workflowFolders';
+export * from './workflowFile';
 export * from './sideThreads';
 export * from './diff';
 export * from './computerSummary';

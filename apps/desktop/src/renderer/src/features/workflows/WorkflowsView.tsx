@@ -6,7 +6,7 @@
 // saved once it is changed, run or renamed.
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
-import { nodeSize } from '@appubot/chat-core';
+import { nodeSize, type WorkflowFile } from '@appubot/chat-core';
 import { Button } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
@@ -21,6 +21,7 @@ import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
 import { Switcher } from './Switcher';
 import { VersionBar } from './Versions';
+import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, restoreVersion, useVersions, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import './workflows.css';
@@ -249,6 +250,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
   // Delete workflow: the board empties and a notice offers Undo for 8 seconds (held while the pointer is on it); once
   // it goes, or the page moves on, the workflow is deleted and the nearest tab opens
   const [deleting, setDeleting] = useState(false);
+  const [importing, setImporting] = useState<WorkflowFile | null>(null);
   const settleDelete = useRef<(() => void) | null>(null);
   const remove = () => {
     if (deleting || blank) return;
@@ -328,7 +330,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
         />
         {hud ? (
           <>
-            <Switcher workflow={w} blank={blank} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={tabActions.onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} versions={versions} viewing={preview?.id ?? null} versionsDisabled={!!run && isLiveRun(run)} onVersion={(id) => void openVersion(id)} />
+            <Switcher workflow={w} blank={blank} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={tabActions.onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} versions={versions} viewing={preview?.id ?? null} versionsDisabled={!!run && isLiveRun(run)} onVersion={(id) => void openVersion(id)} onExport={() => exportWorkflow({ ...w, ...board.doc }, bots)} onImport={() => pickWorkflowFile(setImporting)} />
             {preview ? <VersionBar at={preview.at} onBack={() => void openVersion(null)} onMakeCurrent={() => void makeCurrent()} /> : <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />}
             <ZoomBar
               cam={cam}
@@ -344,6 +346,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
           </>
         ) : null}
       </div>
+      {importing ? <ImportDialog file={importing} bots={bots} onClose={() => setImporting(null)} onImported={(x) => onPick(x.id)} /> : null}
     </div>
     </PageFrame>
   );

@@ -1,11 +1,11 @@
 // All workflows on the board's top left: the folders (each opening to its workflows, with Rename folder and Delete
 // folder), the workflows in none (a check on the one on screen, its step count or Paused at the end), New workflow,
-// then this one's actions: Rename, Move to folder, Pause or Resume, Duplicate, Dry run and Delete workflow. A rename
-// here, and naming a new folder, happen in place of the button.
+// Import, then this one's actions: Version history, Rename, Move to folder, Pause or Resume, Duplicate, Export, Dry run
+// and Delete workflow. A rename here, and naming a new folder, happen in place of the button.
 import { useEffect, useRef, useState } from 'react';
 import { newId, type Workflow, type WorkflowRun, type WorkflowVersionInfo } from '@appubot/protocol';
 import { NO_FOLDERS, folderOf } from '@appubot/chat-core';
-import { Check, ChevronDown, Copy, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, History, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2 } from '../../components/ui/icons';
+import { Check, ChevronDown, Copy, Download, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, History, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2, Upload } from '../../components/ui/icons';
 import { Icon, Menu, type MenuItem, type MenuItems } from '../../components/ui';
 import { pushToast } from '../../lib/store';
 import { useRemembered } from '../../lib/remembered';
@@ -26,11 +26,12 @@ export const isPaused = (w: Pick<Workflow, 'enabled' | 'nodes'>): boolean => !w.
 
 type Edit = { kind: 'workflow'; value: string } | { kind: 'folder'; id: string; value: string; before: string };
 
-export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly = false, versions = [], viewing = null, versionsDisabled = false, onVersion }: {
+export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly = false, versions = [], viewing = null, versionsDisabled = false, onVersion, onExport, onImport }: {
   workflow: Workflow; blank: boolean; onSave: (patch: { name?: string; enabled?: boolean }) => void; onDelete: () => void; list: Workflow[];
   onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean; readOnly?: boolean;
   /** the saved versions (newest first), the one on screen (null: the live board), and opening one (null: back to live) */
   versions?: WorkflowVersionInfo[]; viewing?: string | null; versionsDisabled?: boolean; onVersion?: (id: string | null) => void;
+  onExport?: () => void; onImport?: () => void;
 }) {
   const t = useT();
   const { data } = useRemembered<unknown>(FOLDERS_KEY, loadFolders);
@@ -92,6 +93,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
     ...(blank ? [row(w)] : []),
     ...(!readOnly ? [
       { label: t('workflows.new'), icon: Plus, onSelect: onNew },
+      ...(onImport ? [{ label: t('workflows.import'), icon: Upload, onSelect: onImport }] : []),
       'separator' as const,
       ...(versions.length && onVersion ? [{
         label: t('workflows.versions.title'), icon: History, disabled: versionsDisabled, onSelect: () => {},
@@ -111,6 +113,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
       }] : []),
       ...(hasSchedule ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => onSave({ enabled: !w.enabled }) }] : []),
       ...(!blank ? [{ label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() }] : []),
+      ...(!blank && onExport ? [{ label: t('workflows.export'), icon: Download, onSelect: onExport }] : []),
       { label: t('workflows.dryRun'), icon: FlaskConical, disabled: !canRun, onSelect: onDryRun },
       ...(!blank ? [{ label: t('workflows.deleteWorkflow'), icon: Trash2, danger: true, onSelect: onDelete }] : []),
     ] : []),
@@ -129,7 +132,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
       ) : (
         <Menu
           align="start"
-          scrollAfter={10}
+          scrollAfter={16}
           items={items}
           label={t('workflows.switch')}
           trigger={(p) => (
