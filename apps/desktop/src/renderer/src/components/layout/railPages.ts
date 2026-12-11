@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand';
 import type { MessageKey } from '@appubot/chat-core';
-import { ChartArea, Calendar, LayoutDashboard, Library, Waypoints, type LucideIcon } from '../ui/icons';
+import { CalendarClock, ChartArea, LayoutDashboard, Library, Waypoints, type LucideIcon } from '../ui/icons';
 import type { MainPage } from '../../lib/store';
 
 export type RailPage = Exclude<MainPage, 'search'>;
@@ -21,7 +21,7 @@ export interface RailPageItem {
 export const RAIL_PAGES: readonly RailPageItem[] = [
   { page: 'dashboard', icon: LayoutDashboard, label: 'dashboard.title' },
   { page: 'library', icon: Library, label: 'library.title' },
-  { page: 'planning', icon: Calendar, label: 'planning.title' },
+  { page: 'planning', icon: CalendarClock, label: 'planning.title' },
   { page: 'workflows', icon: Waypoints, label: 'workflows.title' },
   { page: 'usage', icon: ChartArea, label: 'settings.page.usage' },
 ];

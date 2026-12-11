@@ -1,6 +1,6 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type MessageSearchHit, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, ChartArea, Brain, Calendar, Check, ChevronRight, GraduationCap, LayoutDashboard, Library, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
+import { AppsAdd, ArrowLeft, AudioLines, ChartArea, Brain, CalendarClock, Check, ChevronRight, GraduationCap, LayoutDashboard, Library, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, updateBot } from '../../lib/actions';
@@ -145,7 +145,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...(canSearchMessages() ? [a('search', Search, t('common.search'), () => ui.openPage('search'), undefined, 'find messages chats')] : []),
     a('dashboard', LayoutDashboard, t('dashboard.title'), () => ui.openPage('dashboard'), undefined, 'cards charts numbers board widgets'),
     a('library', Library, t('library.title'), () => ui.openPage('library'), undefined, 'files pictures photos images videos clips documents attachments media'),
-    a('planning', Calendar, t('planning.title'), () => ui.openPage('planning'), undefined, 'calendar schedule routines agenda week month'),
+    a('planning', CalendarClock, t('planning.title'), () => ui.openPage('planning'), undefined, 'calendar schedule routines agenda week month'),
     a('workflows', Workflow, t('workflows.title'), () => ui.openPage('workflows'), undefined, 'workflow automation steps runs approval schedule'),
     a('usage', ChartArea, t('settings.page.usage'), () => ui.openPage('usage'), undefined, 'limits plan tokens cost spend quota'),
     ...(botId && voice ? [a('voice', AudioLines, t('nav.palette.action.voice'), () => startVoice(botId, s.selectedThreadId), undefined, 'voice speak call')] : []),

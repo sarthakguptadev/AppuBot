@@ -1,38 +1,63 @@
-// Planning: every bot's routines on a calendar, a month or a week at a time (plan.ts works out their runs from their
-// schedules, in the computer's own time zone). Each run is a chip in its bot's colour; a routine that runs all day is
-// one chip. A day picked shows its agenda beside the calendar: each run's time, bot and routine, with Edit (the routine
-// editor) and Run now.
-import { useMemo, useState } from 'react';
-import type { Bot, Routine } from '@appubot/protocol';
+// Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
+// runs from its schedule, in the computer's own time zone). Each run is a chip: its state, its time, its routine and its bot;
+// a chip opens the routine's editor. Beside the calendar, the next runs to come.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { Bot } from '@appubot/protocol';
 import { clockTime, cronToHuman, intlLocale } from '@appubot/chat-core';
-import { Calendar, ChevronLeft, ChevronRight, Pencil, Play, Repeat } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, Icon, ROW_HOVER, ROW_ON, SettingsSegmented, Tooltip, cn } from '../../components/ui';
-import { PageStrip } from '../../components/layout/PageHeader';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause } from '../../components/ui/icons';
+import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
+import { radioTarget } from '../../components/ui/menuKeys';
 import { ui, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
-import { useT } from '../../lib/i18n';
-import { runRoutineNow } from '../routines/RoutinesPanel';
-import { dayStart, monthDays, nextDay, planDays, weekDays, type PlanItem } from './plan';
+import { t as tr, useT } from '../../lib/i18n';
+import { byHour, dayStart, localZone, monthDays, nextDay, planDays, upcoming, weekDays, type PlanRun } from './plan';
 
-type Mode = 'month' | 'week';
-/** chips a month's day shows before "+n" */
-const CHIPS = 3;
+type View = 'day' | 'week' | 'month';
+/** runs a day shows before "+N more" */
+const CHIPS: Record<Exclude<View, 'day'>, number> = { week: 4, month: 3 };
+/** at this window width and under, the header gets a back button */
+const NARROW_PX = 720;
 /** what the page shows, kept while the app runs */
-let kept: { mode: Mode; day: number | null } = { mode: 'month', day: null };
+let kept: { view: View; anchor: number | null } = { view: 'week', anchor: null };
 
-/** the first day of the week where the app's language is used (Monday where it can't tell) */
-function weekStart(): number {
-  try {
-    const loc = new Intl.Locale(intlLocale() ?? navigator.language) as Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } };
-    const first = (loc.getWeekInfo?.() ?? loc.weekInfo)?.firstDay;
-    return first ? first % 7 : 1;
-  } catch {
-    return 1;
-  }
+/** a card's edge, and a day's: a 1px line inside the box */
+const EDGE = 'shadow-[inset_0_0_0_1px_var(--ab-hairline)]';
+const EDGE_SOFT = 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-hairline)_55%,transparent)]';
+const EDGE_TODAY = 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-accent)_55%,transparent)]';
+/** a row inside a card: a light fill under the pointer, the darker one pressed */
+const ROW = 'outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_9%,transparent)] focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]';
+
+/** Escape closes the page, unless it is for a field, a menu, a list or a dialog */
+function escapeCloses(e: KeyboardEvent): boolean {
+  if (e.key !== 'Escape' || e.defaultPrevented || isDialogOpen() || window.innerWidth <= NARROW_PX) return false;
+  const el = document.activeElement as HTMLElement | null;
+  if (!el) return true;
+  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false;
+  return !el.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="combobox"]');
 }
 
-/** a bot's colour as a chip's fill: light enough for the text on it, in either look */
-const tint = (color: string | undefined, pct: number) => `color-mix(in srgb, ${color ?? 'var(--ab-fg)'} ${pct}%, transparent)`;
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.innerWidth <= NARROW_PX);
+  useEffect(() => {
+    const on = () => setNarrow(window.innerWidth <= NARROW_PX);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return narrow;
+}
+
+const longDay = (day: number) => new Date(day).toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** when a run is: today or tomorrow at its time, else its day and time */
+export function whenText(at: number, now: number): string {
+  const day = dayStart(at);
+  const today = dayStart(now);
+  const time = clockTime(at);
+  if (day === today) return `${tr('planning.today')} ${time}`;
+  if (day === nextDay(today)) return `${tr('planning.tomorrow')} ${time}`;
+  return `${new Date(at).toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} ${time}`;
+}
 
 export function PlanningView() {
   const t = useT();
@@ -40,178 +65,321 @@ export function PlanningView() {
   const routines = useStore((s) => s.routines);
   const bots = useStore((s) => s.bots);
   const timeZone = useStore((s) => s.system?.timeZone);
-  const [mode, setModeState] = useState<Mode>(kept.mode);
-  const [picked, setPicked] = useState<number>(() => kept.day ?? dayStart(Date.now()));
-  const setMode = (m: Mode) => { kept = { ...kept, mode: m }; setModeState(m); };
-  const pick = (d: number) => { kept = { ...kept, day: d }; setPicked(d); };
-  const start = useMemo(weekStart, []);
-  const days = useMemo(() => (mode === 'month' ? monthDays(picked, start) : weekDays(picked, start)), [mode, picked, start]);
-  const plan = useMemo(() => planDays(routines, days, { now, timeZone }), [routines, days, now, timeZone]);
-  const botOf = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
+  const narrow = useNarrow();
   const today = dayStart(now);
-  const month = new Date(picked).getMonth();
+  const [view, setViewState] = useState<View>(kept.view);
+  const [anchor, setAnchorState] = useState<number>(() => kept.anchor ?? today);
+  const setView = (v: View) => { kept = { ...kept, view: v }; setViewState(v); };
+  const setAnchor = (d: number) => { kept = { ...kept, anchor: d }; setAnchorState(d); };
+
+  const days = useMemo(() => (view === 'month' ? monthDays(anchor) : view === 'week' ? weekDays(anchor) : [anchor, nextDay(anchor)]), [view, anchor]);
+  const plan = useMemo(() => planDays(routines, days, { now, timeZone }), [routines, days, now, timeZone]);
+  const next = useMemo(() => upcoming(routines, { now, timeZone }), [routines, now, timeZone]);
+  const botOf = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
+  const month = new Date(anchor).getMonth();
+  const shown = days.slice(0, -1);
+  const zone = localZone()?.replaceAll('_', ' ');
+
+  // the title takes focus on open and after a jump; focus goes back to whatever opened the page when it closes
+  const title = useRef<HTMLHeadingElement>(null);
+  const focusTitle = () => title.current?.focus({ preventScroll: true });
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    focusTitle();
+    const onKey = (e: KeyboardEvent) => { if (escapeCloses(e)) { e.preventDefault(); ui.closePage(); } };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   const step = (by: -1 | 1) => {
-    if (mode === 'week') { pick(nextDay(picked, 7 * by)); return; }
-    const d = new Date(picked);
+    if (view !== 'month') { setAnchor(nextDay(anchor, (view === 'week' ? 7 : 1) * by)); return; }
+    const d = new Date(anchor);
     const day = d.getDate();
     d.setDate(1);
     d.setMonth(d.getMonth() + by);
     d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
-    pick(d.getTime());
+    setAnchor(d.getTime());
   };
-  const title = mode === 'month'
-    ? new Date(picked).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })
-    : new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).formatRange(new Date(days[0]!), new Date(days[6]!));
-  const shown = days.slice(0, -1);
-  const weekdays = shown.slice(0, 7).map((d) => new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' }));
+  const showsToday = view === 'month'
+    ? new Date(today).getMonth() === month && new Date(today).getFullYear() === new Date(anchor).getFullYear()
+    : today >= days[0]! && today < days[days.length - 1]!;
+  const goToday = () => { setAnchor(today); focusTitle(); };
+  const openDay = (d: number) => { setView('day'); setAnchor(d); focusTitle(); };
+
+  const range = view === 'month'
+    ? new Date(anchor).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })
+    : view === 'week'
+      ? new Intl.DateTimeFormat(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric' }).formatRange(new Date(days[0]!), new Date(days[6]!))
+      : new Date(anchor).toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const unit = t(view === 'day' ? 'planning.day' : view === 'week' ? 'planning.week' : 'planning.month');
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <PageStrip title={t('planning.title')} />
-      <div className="mx-auto flex min-h-0 w-full max-w-[1180px] flex-1 flex-col px-6">
-        <div className="flex shrink-0 items-center gap-2 pb-3">
-          <Tooltip label={t('planning.previous')}>
-            <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={t('planning.previous')} onClick={() => step(-1)} />
-          </Tooltip>
-          <Tooltip label={t('planning.next')}>
-            <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label={t('planning.next')} onClick={() => step(1)} />
-          </Tooltip>
-          <h2 className="min-w-0 truncate px-1 text-lead font-semibold text-fg" aria-live="polite">{title}</h2>
-          <Button variant="secondary" size="sm" onClick={() => pick(today)} disabled={picked === today} className="ms-1">{t('planning.today')}</Button>
-          <span className="flex-1" />
-          <SettingsSegmented label={t('planning.title')} value={mode} onChange={setMode} options={[{ value: 'month', label: t('planning.month') }, { value: 'week', label: t('planning.week') }]} />
-        </div>
-        <div className="flex min-h-0 flex-1 gap-5 pb-5">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="grid shrink-0 grid-cols-7 gap-1 pb-1">
-              {weekdays.map((w, i) => {
-                const d = shown[i]!;
-                return (
-                  <div key={i} className="truncate px-2 text-note font-medium text-muted/80">
-                    {w}{mode === 'week' ? <span className={cn('ms-1.5 tabular-nums', d === today ? 'text-fg' : '')}>{new Date(d).getDate()}</span> : null}
-                  </div>
-                );
-              })}
+    <div className="planning-page flex min-w-0 flex-1 flex-col text-fg">
+      <header className="app-header drag flex h-16 shrink-0 items-center gap-2 px-6">
+        {narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
+        <h1 ref={title} tabIndex={-1} className="min-w-0 flex-1 truncate text-lead font-semibold text-fg outline-none">{t('planning.title')}</h1>
+        {zone ? <p className="shrink-0 truncate text-note text-muted">{zone}</p> : null}
+      </header>
+      <div className="@container min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1">
+              <Tooltip label={`${t('planning.previous')} · ${unit}`}>
+                <Button variant="ghost" size="icon-sm" icon={ChevronLeft} aria-label={`${t('planning.previous')} · ${unit}`} className="rtl:-scale-x-100" onClick={() => step(-1)} />
+              </Tooltip>
+              <button
+                type="button"
+                disabled={showsToday}
+                onClick={goToday}
+                className="ab-press ab-edge squircle no-drag inline-flex h-8 shrink-0 items-center rounded-[8px] bg-surface-2 px-3 text-ui font-semibold tracking-ui text-fg outline-none hover:bg-surface-3 active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:pointer-events-none disabled:opacity-40"
+              >
+                {t('planning.today')}
+              </button>
+              <Tooltip label={`${t('planning.next')} · ${unit}`}>
+                <Button variant="ghost" size="icon-sm" icon={ChevronRight} aria-label={`${t('planning.next')} · ${unit}`} className="rtl:-scale-x-100" onClick={() => step(1)} />
+              </Tooltip>
+              <h2 className="ms-2 min-w-0 truncate text-copy font-medium whitespace-nowrap text-fg tabular-nums" aria-live="polite">{range}</h2>
             </div>
-            <div className={cn('grid min-h-0 flex-1 grid-cols-7 gap-1', mode === 'month' ? 'grid-rows-6' : 'grid-rows-1')}>
-              {shown.map((d) => (
-                <DayCell
-                  key={d}
-                  day={d}
-                  items={plan.get(d) ?? []}
-                  botOf={botOf}
-                  week={mode === 'week'}
-                  today={d === today}
-                  past={d < today}
-                  outside={mode === 'month' && new Date(d).getMonth() !== month}
-                  on={d === picked}
-                  onPick={() => pick(d)}
-                />
-              ))}
-            </div>
+            <ViewSwitch
+              label={t('planning.title')}
+              value={view}
+              onChange={setView}
+              options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
+            />
           </div>
-          <Agenda day={picked} items={plan.get(picked) ?? []} botOf={botOf} today={today} />
+          <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_272px]">
+            {view === 'day' ? (
+              <DayList runs={plan.get(anchor) ?? []} botOf={botOf} />
+            ) : (
+              <div className="flex min-w-0 flex-col gap-1">
+                {view === 'month' ? (
+                  <div className="grid grid-cols-7 gap-1.5 @max-[920px]:hidden" aria-hidden>
+                    {shown.slice(0, 7).map((d) => (
+                      <span key={d} className="truncate px-[7px] text-note text-muted">{new Date(d).toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
+                    ))}
+                  </div>
+                ) : null}
+                <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
+                  {shown.map((d) => {
+                    const outside = view === 'month' && new Date(d).getMonth() !== month;
+                    return (
+                      <DayCard
+                        key={d}
+                        day={d}
+                        runs={plan.get(d) ?? []}
+                        botOf={botOf}
+                        view={view}
+                        today={d === today}
+                        past={d < today}
+                        outside={outside}
+                        onOpen={() => openDay(d)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            <Upcoming runs={next} botOf={botOf} now={now} />
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function DayCell({ day, items, botOf, week, today, past, outside, on, onPick }: {
-  day: number; items: PlanItem[]; botOf: Map<string, Bot>; week: boolean; today: boolean; past: boolean; outside: boolean; on: boolean; onPick: () => void;
-}) {
-  const label = new Date(day).toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' });
-  const chips = week ? items : items.slice(0, CHIPS);
+/** Day, Week or Month: segments on a rounded track */
+function ViewSwitch({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
+  const group = useRef<HTMLDivElement>(null);
+  const onKey = (e: ReactKeyboardEvent) => {
+    const next = radioTarget(e.key, options.findIndex((o) => o.value === value), options.length);
+    if (next === null) return;
+    e.preventDefault();
+    onChange(options[next]!.value);
+    group.current?.querySelectorAll('button')[next]?.focus();
+  };
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      aria-pressed={on}
-      aria-label={label}
-      className={cn(
-        '@container squircle flex min-h-0 min-w-0 flex-col gap-0.5 overflow-hidden rounded-[12px] p-1.5 text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
-        on ? ROW_ON : ROW_HOVER,
-        'active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]',
-      )}
-    >
-      {week ? null : (
-        <span className={cn('grid size-6 shrink-0 place-items-center rounded-full text-note tabular-nums', today ? 'bg-fg font-semibold text-[var(--ab-content)]' : outside || past ? 'text-muted/60' : 'text-fg-2')}>
-          {new Date(day).getDate()}
-        </span>
-      )}
-      {chips.map((i) => <Chip key={i.routine.id} item={i} bot={botOf.get(i.routine.botId)} tall={week} />)}
-      {!week && items.length > CHIPS ? <span className="px-1.5 text-note text-muted tabular-nums">+{items.length - CHIPS}</span> : null}
-    </button>
+    <div ref={group} role="radiogroup" aria-label={label} className={SEGMENT_TRACK_RECT} onKeyDown={onKey}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on ? 0 : -1}
+            className={cn(SEGMENT_RECT, SEGMENT_SIZE.md, on ? 'text-fg' : 'text-muted hover:text-fg')}
+            onClick={() => onChange(o.value)}
+          >
+            {on ? <SegmentChip rect /> : null}
+            <span className="relative">{o.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
-/**
- * A routine's run in a day, on its bot's colour: a month's chip is its name, with its time where the day is wide enough;
- * a week's is its time, its name and its bot's.
- */
-function Chip({ item, bot, tall }: { item: PlanItem; bot: Bot | undefined; tall: boolean }) {
-  const name = item.routine.name;
-  const time = item.frequent ? <Icon icon={Repeat} size={11} className="shrink-0 text-fg-2" /> : <span className="shrink-0 text-[11px] tabular-nums text-fg-2">{clockTime(item.runs[0]!)}</span>;
+function DayCard({ day, runs, botOf, view, today, past, outside, onOpen }: {
+  day: number; runs: PlanRun[]; botOf: Map<string, Bot>; view: 'week' | 'month'; today: boolean; past: boolean; outside: boolean; onOpen: () => void;
+}) {
+  const t = useT();
+  const cap = CHIPS[view];
+  const extra = runs.length - cap;
+  const date = new Date(day);
   return (
-    <span
-      title={bot ? `${bot.name} · ${name}` : name}
-      className={cn('flex min-w-0 shrink-0 rounded-[7px] px-1.5 text-fg', tall ? 'flex-col gap-0.5 py-1.5' : 'h-[22px] items-center gap-1.5')}
-      style={{ backgroundColor: tint(bot?.color, 20) }}
-    >
-      {tall ? (
-        <>
-          <span className="flex items-center gap-1">{time}</span>
-          <span className="line-clamp-2 text-note leading-[1.25] font-medium break-words">{name}</span>
-          {bot ? <span className="min-w-0 truncate text-[11px] text-fg-2">{bot.name}</span> : null}
-        </>
-      ) : (
-        <>
-          <span className="min-w-0 flex-1 truncate text-note font-medium">{name}</span>
-          <span className="hidden shrink-0 @min-[168px]:inline-flex">{time}</span>
-        </>
+    <div
+      aria-current={today ? 'date' : undefined}
+      className={cn(
+        'squircle flex min-w-0 flex-col gap-1 rounded-[12px] p-1.5',
+        view === 'week' ? 'min-h-48' : 'min-h-28',
+        '@max-[920px]:min-h-0',
+        view === 'week' && '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
+        outside && '@max-[920px]:hidden',
+        today ? EDGE_TODAY : outside ? EDGE_SOFT : EDGE,
+        !past && !outside && 'bg-surface',
       )}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={t('planning.showDay', { day: longDay(day) })}
+        className={cn('squircle flex h-8 w-full shrink-0 items-center gap-1.5 rounded-[6px] px-1.5 text-start text-lead', ROW)}
+      >
+        <span className={cn('text-muted', view === 'month' && 'hidden @max-[920px]:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
+        <span className={cn('tabular-nums', today ? 'font-semibold text-accent' : outside ? 'text-muted' : 'font-semibold text-fg')}>{date.getDate()}</span>
+      </button>
+      {runs.length ? (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          {runs.slice(0, cap).map((r) => <RunChip key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} tall={view === 'week'} />)}
+          {extra > 0 ? (
+            <button
+              type="button"
+              onClick={onOpen}
+              aria-label={t('planning.showDay', { day: longDay(day) })}
+              className={cn('squircle flex h-6 w-full shrink-0 items-center rounded-[6px] px-1.5 text-start text-note text-muted tabular-nums', ROW)}
+            >
+              {t('planning.more', { count: extra })}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** a run's state: a dot still to come, a pause mark for a routine that is off */
+function StatusMark({ run }: { run: PlanRun }) {
+  return (
+    <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
+      {run.status === 'paused' ? <Icon icon={Pause} size={12} className="text-muted" /> : <span className="size-2 rounded-full bg-accent" />}
     </span>
   );
 }
 
-/** The picked day's runs, in order: when, which bot, what; Edit and Run now. */
-function Agenda({ day, items, botOf, today }: { day: number; items: PlanItem[]; botOf: Map<string, Bot>; today: number }) {
-  const t = useT();
-  const heading = day === today ? t('planning.today') : new Date(day).toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' });
+const statusText = (run: PlanRun) => tr(run.status === 'paused' ? 'routines.row.paused' : 'planning.scheduled');
+
+/** A run in a day: a week's is its state, time and bot over its name; a month's one line. It opens the routine. */
+function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall: boolean }) {
+  const name = run.routine.name;
+  const time = clockTime(run.at);
+  const paused = run.status === 'paused';
   return (
-    <aside aria-label={heading} className="flex w-[300px] shrink-0 flex-col overflow-y-auto">
-      <h3 className="px-2.5 pb-2 text-copy font-semibold text-fg">{heading}</h3>
-      {items.length ? (
-        <ul className="flex flex-col gap-0.5">
-          {items.map((i) => <AgendaRow key={i.routine.id} item={i} bot={botOf.get(i.routine.botId)} />)}
-        </ul>
-      ) : <EmptyState icon={Calendar} title={t('planning.empty')} className="py-16" />}
-    </aside>
+    <button
+      type="button"
+      onClick={() => ui.openModal({ kind: 'routine', routineId: run.routine.id })}
+      aria-label={`${name}, ${time}, ${statusText(run)}`}
+      className={cn(
+        'squircle flex min-h-7 w-full min-w-0 shrink-0 rounded-[6px] px-1.5 py-1 text-start text-note',
+        tall ? 'flex-col gap-0.5' : 'items-center gap-1',
+        paused
+          ? 'opacity-60 outline-1 -outline-offset-1 outline-dashed outline-[var(--ab-hairline)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]'
+          : 'bg-surface-2 hover:bg-surface-3 active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]',
+        'focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] focus-visible:outline-none',
+      )}
+    >
+      <span className="flex w-full min-w-0 items-center gap-1">
+        <StatusMark run={run} />
+        <span className="shrink-0 text-muted tabular-nums">{time}</span>
+        {tall ? (
+          <>
+            <span className="flex-1" />
+            {bot ? <BotAvatar bot={bot} size={16} still /> : null}
+          </>
+        ) : <span className="min-w-0 flex-1 truncate text-fg">{name}</span>}
+      </span>
+      {tall ? <span className="line-clamp-2 leading-[1.3] break-words text-fg">{name}</span> : null}
+    </button>
   );
 }
 
-function AgendaRow({ item, bot }: { item: PlanItem; bot: Bot | undefined }) {
+/** A day by the hour: only the hours that have runs. */
+function DayList({ runs, botOf }: { runs: PlanRun[]; botOf: Map<string, Bot> }) {
   const t = useT();
-  const r: Routine = item.routine;
-  const human = cronToHuman(r.schedule);
-  const when = item.frequent ? `${clockTime(item.runs[0]!)} – ${clockTime(item.last)}` : item.runs.map(clockTime).join(', ');
+  const hours = byHour(runs);
+  if (!hours.length) return <p className="py-2 text-note text-muted">{t('planning.empty')}</p>;
   return (
-    <li className={cn('group squircle flex items-start gap-2.5 rounded-row px-2.5 py-2', ROW_HOVER)}>
-      <span className="mt-0.5 shrink-0"><BotAvatar bot={bot} size={22} still /></span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-copy font-medium text-fg">{r.name}</span>
-        <span className="block truncate text-note text-muted">{bot ? `${bot.name} · ` : ''}<span className="tabular-nums">{when}</span></span>
-        {item.frequent && human !== r.schedule.trim() ? <span className="block truncate text-note text-muted">{human}</span> : null}
-      </span>
-      <span className="flex shrink-0 items-center gap-0.5">
-        <Tooltip label={t('routines.row.edit')}>
-          <Button variant="ghost" size="icon-xs" icon={Pencil} aria-label={t('routines.row.edit')} onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })} />
+    <div className="flex min-w-0 flex-col">
+      {hours.map(([h, list]) => (
+        <section key={h} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 pt-2 pb-1 hairline-t">
+          <span className="pt-2 text-note font-medium text-muted tabular-nums">{new Date(h).toLocaleTimeString(intlLocale(), { hour: 'numeric' })}</span>
+          <ul className="flex min-w-0 flex-col">
+            {list.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={clockTime(r.at)} />)}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** The next runs to come, in every view. */
+function Upcoming({ runs, botOf, now }: { runs: PlanRun[]; botOf: Map<string, Bot>; now: number }) {
+  const t = useT();
+  return (
+    <section aria-label={t('planning.upcoming')} className={cn('squircle flex min-w-0 flex-col gap-2 rounded-[14px] p-2', EDGE)}>
+      <h3 className="px-2 pt-1 text-note font-medium text-muted">{t('planning.upcoming')}</h3>
+      {runs.length ? (
+        <ul className="flex min-w-0 flex-col">
+          {runs.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={whenText(r.at, now)} />)}
+        </ul>
+      ) : <p className="px-2 pb-1 text-note text-muted">{t('planning.empty')}</p>}
+    </section>
+  );
+}
+
+/** A run as a row: its state, its routine over when, how often and its state; its bot opens the bot's chat. */
+function Entry({ run, bot, when }: { run: PlanRun; bot: Bot | undefined; when: string }) {
+  const t = useT();
+  const r = run.routine;
+  const meta = [when, cronToHuman(r.schedule), statusText(run)].join(' · ');
+  return (
+    <li className={cn('flex min-w-0 items-center gap-1', run.status === 'paused' && 'opacity-60')}>
+      <button
+        type="button"
+        onClick={() => ui.openModal({ kind: 'routine', routineId: r.id })}
+        className={cn('squircle flex min-w-0 flex-1 items-start gap-2 rounded-[8px] px-2 py-1.5 text-start', ROW)}
+      >
+        <span className="mt-0.5"><StatusMark run={run} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-copy text-fg">{r.name}</span>
+          <span className="truncate text-note text-muted">{meta}</span>
+        </span>
+      </button>
+      {bot ? (
+        <Tooltip label={bot.name}>
+          <button
+            type="button"
+            onClick={() => ui.selectBot(bot.id)}
+            aria-label={t('planning.openChat', { name: bot.name })}
+            className="grid size-8 shrink-0 place-items-center rounded-full outline-none hover:bg-surface-2 active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+          >
+            <BotAvatar bot={bot} size={24} still />
+          </button>
         </Tooltip>
-        <Tooltip label={t('routines.row.runNow')}>
-          <Button variant="ghost" size="icon-xs" icon={Play} aria-label={t('routines.row.runNow')} onClick={() => void runRoutineNow(r)} />
-        </Tooltip>
-      </span>
+      ) : null}
     </li>
   );
 }

@@ -1,60 +1,80 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine } from '@appubot/protocol';
-import { MANY, dayStart, monthDays, nextDay, planDays, weekDays, zoneOffset } from './plan';
+import { DAY_CAP, byHour, dayStart, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
 
 const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Routine => ({
   id, botId: 'bot_a', name: id, prompt: 'p', schedule, enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0, ...extra,
 });
 // a Monday, at midnight here
 const MON = new Date(2026, 11, 7).getTime();
-const week = weekDays(MON, 1);
+const week = weekDays(MON);
 const at = (day: number, h: number, m = 0) => { const d = new Date(day); d.setHours(h, m, 0, 0); return d.getTime(); };
 
 describe('planning', () => {
-  it('lays out a week from its first day, and a month as six whole weeks', () => {
+  it('lays out a week from Monday, and a month as the whole weeks it touches', () => {
     expect(week).toHaveLength(8);
-    expect(week[0]).toBe(MON);
+    expect(weekDays(nextDay(MON, 3))[0]).toBe(MON);
     expect(new Date(week[7]!).getDay()).toBe(1);
-    const days = monthDays(new Date(2026, 11, 15).getTime(), 1);
-    expect(days).toHaveLength(43);
-    expect(new Date(days[0]!).getDate()).toBe(30); // Monday 30 November
-    expect(days.every((d, i) => i === 0 || d > days[i - 1]!)).toBe(true);
+    const dec = monthDays(new Date(2026, 11, 15).getTime());
+    expect(dec).toHaveLength(36);
+    expect(new Date(dec[0]!).getDate()).toBe(30); // Monday 30 November
+    expect(dec.every((d, i) => i === 0 || d > dec[i - 1]!)).toBe(true);
+    // February 2027 starts on a Monday and fills exactly four weeks
+    expect(monthDays(new Date(2027, 1, 10).getTime())).toHaveLength(29);
+    // August 2027 starts on a Sunday: six weeks
+    expect(monthDays(new Date(2027, 7, 10).getTime())).toHaveLength(43);
   });
 
   it('places each run on its day, from now on', () => {
     const plan = planDays([routine('digest', '0 9 * * 1-5'), routine('weekly', '30 18 * * 0')], week, { now: at(MON, 10) });
-    // Monday's 9:00 has passed
     expect(plan.get(MON)).toBeUndefined();
-    expect(plan.get(nextDay(MON))!.map((i) => [i.routine.id, i.runs])).toEqual([['digest', [at(nextDay(MON), 9)]]]);
+    expect(plan.get(nextDay(MON))!.map((r) => [r.routine.id, r.at, r.status])).toEqual([['digest', at(nextDay(MON), 9), 'scheduled']]);
     expect(plan.get(nextDay(MON, 5))).toBeUndefined();
-    expect(plan.get(nextDay(MON, 6))!.map((i) => [i.routine.id, i.runs])).toEqual([['weekly', [at(nextDay(MON, 6), 18, 30)]]]);
+    expect(plan.get(nextDay(MON, 6))!.map((r) => [r.routine.id, r.at])).toEqual([['weekly', at(nextDay(MON, 6), 18, 30)]]);
   });
 
-  it('makes a routine that runs all day one item, with its first runs and its last', () => {
-    const plan = planDays([routine('poll', '*/10 9-17 * * *')], week, { now: MON });
-    const item = plan.get(MON)![0]!;
-    expect(item.frequent).toBe(true);
-    expect(item.runs).toHaveLength(MANY);
-    expect(item.runs[0]).toBe(at(MON, 9));
-    expect(item.last).toBe(at(MON, 17, 50));
+  it('lists every run of a routine that runs all day, in time order with the others', () => {
+    const plan = planDays([routine('poll', '0 9-17 * * *'), routine('lunch', '30 12 * * *')], week, { now: MON });
+    const day = plan.get(MON)!;
+    expect(day).toHaveLength(10);
+    expect(day[0]!.at).toBe(at(MON, 9));
+    expect(day.map((r) => r.routine.id).indexOf('lunch')).toBe(4);
+    expect(planDays([routine('busy', '* * * * *')], week, { now: MON }).get(MON)).toHaveLength(DAY_CAP);
   });
 
-  it('leaves out a paused routine and one whose schedule it cannot read', () => {
-    const plan = planDays([routine('off', '0 9 * * *', { enabled: false }), routine('bad', 'every day')], week, { now: MON });
-    expect(plan.size).toBe(0);
+  it('shows a switched-off routine once a day as paused, and leaves out one it cannot read', () => {
+    const plan = planDays([routine('off', '0 9,15 * * *', { enabled: false }), routine('bad', 'every day')], week, { now: MON });
+    expect(plan.get(MON)!.map((r) => [r.routine.id, r.at, r.status])).toEqual([['off', at(MON, 9), 'paused']]);
+    expect(plan.size).toBe(7);
+  });
+
+  it('lists the next runs of the routines that are on', () => {
+    const list = upcoming([routine('a', '0 9 * * *'), routine('b', '0 10 * * 1'), routine('off', '0 8 * * *', { enabled: false })], { now: at(MON, 9, 30) });
+    expect(list.map((r) => [r.routine.id, r.at])).toEqual([
+      ['b', at(MON, 10)],
+      ['a', at(nextDay(MON), 9)],
+      ['a', at(nextDay(MON, 2), 9)],
+      ['a', at(nextDay(MON, 3), 9)],
+      ['a', at(nextDay(MON, 4), 9)],
+      ['a', at(nextDay(MON, 5), 9)],
+    ]);
+  });
+
+  it('groups a day by the hour', () => {
+    const runs = planDays([routine('a', '0,30 9 * * *'), routine('b', '15 11 * * *')], week, { now: MON }).get(MON)!;
+    expect(byHour(runs).map(([h, l]) => [h, l.length])).toEqual([[at(MON, 9), 2], [at(MON, 11), 1]]);
   });
 
   it('reads the schedule in the computer\'s zone when it is another', () => {
     const here = zoneOffset(Intl.DateTimeFormat().resolvedOptions().timeZone, at(MON, 12))!;
-    const tokyo = zoneOffset('Asia/Tokyo', at(MON, 12))!;
-    expect(tokyo).toBe(540);
+    expect(zoneOffset('Asia/Tokyo', at(MON, 12))).toBe(540);
     expect(zoneOffset('Asia/Kolkata', at(MON, 12))).toBe(330);
     expect(zoneOffset('Not/AZone', at(MON, 12))).toBeNull();
     // 9:00 in Tokyo, whatever this machine's zone
-    const plan = planDays([routine('tokyo', '0 9 * * *')], weekDays(MON, 1), { now: MON - 2 * 86_400_000, timeZone: 'Asia/Tokyo' });
-    const runs = [...plan.values()].flat().flatMap((i) => i.runs);
+    const plan = planDays([routine('tokyo', '0 9 * * *')], weekDays(MON), { now: MON - 2 * 86_400_000, timeZone: 'Asia/Tokyo' });
+    const runs = [...plan.values()].flat();
     expect(runs.length).toBeGreaterThan(5);
-    for (const r of runs) expect(new Date(r).getUTCHours()).toBe(0);
+    for (const r of runs) expect(new Date(r.at).getUTCHours()).toBe(0);
     expect(here).toBe(-new Date(at(MON, 12)).getTimezoneOffset() || 0);
     expect(dayStart(at(MON, 15))).toBe(MON);
   });
