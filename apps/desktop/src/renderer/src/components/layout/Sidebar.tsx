@@ -5,6 +5,7 @@ import { type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, allBots, folderOrder, groupTileLayout, inFolders, moveFolder, rosterPreview, sameFolder, type BotListing, type ComputerLists, type GroupListing } from '@appubot/chat-core';
 import { ChevronDown, ChevronRight, Folder, FolderMinus, Pencil, Plus, Search, SidebarLeft, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, TitleTag, Tooltip, cn, contextMenu, type BotPresence, type MenuItems } from '../ui';
+import { fadeStyle, useScrollEdges } from '../ui/scrollEdges';
 import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './rowMenus';
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
@@ -682,11 +683,12 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
   wheres: Record<string, Where>;
 }) {
   const t = useT();
+  const [scroller, edges] = useScrollEdges();
   const rule = (show: boolean) => (show ? <li aria-hidden className={STRIP_RULE} /> : null);
   return (
     <aside className="relative flex h-full shrink-0 flex-col" style={{ width: FOLDED_WIDTH }}>
       <div className="drag h-16 shrink-0" />
-      <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-2 pb-2 [scrollbar-width:none]" aria-label={t('sidebar.bots')}>
+      <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
         <ul className="flex flex-col items-center gap-1">
           {rows.pinned.map((r) => <li key={`${r.key}/${r.bot.id}`}><StripBot r={r} selected={r.here && selected.groupId === null && r.bot.id === selected.botId} where={wheres[r.key]} /></li>)}
           {rule(!!rows.pinned.length && !!(rows.listed.length || groups.length))}
@@ -749,6 +751,7 @@ function AppStack() {
 
 export function Sidebar() {
   const t = useT();
+  const [scroller, edges] = useScrollEdges();
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
   const selectedBotId = useStore((s) => s.selectedBotId);
@@ -895,7 +898,7 @@ export function Sidebar() {
 
         {/* one rail: the pinned bots as tiles, the folders, every other bot, then the groups */}
         {tab === 'bots' ? (
-        <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
+        <nav ref={scroller} data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2 [scrollbar-width:none]" style={fadeStyle(edges)} aria-label={t('sidebar.bots')}>
           {pinned.length || pinnedGroups.length ? (
             <ul className="mb-2 grid grid-cols-3 gap-1" aria-label={t('sidebar.pinned')}>
               {pinned.map((r) => (
