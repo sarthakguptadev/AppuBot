@@ -8,11 +8,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Message } from '@appubot/protocol';
 import { conversationSeparators, foldRoutineRuns, hiddenThreadLine, isMemoryNotice, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
-import { ArrowDown } from '../../components/ui/icons';
+import { ArrowDown, ArrowUp } from '../../components/ui/icons';
 import { Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { connectionDropped } from '../../lib/actions';
-import { getState, mergeConversation, pushToast, rowKeyOf, useStore } from '../../lib/store';
+import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
 import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
@@ -21,6 +21,7 @@ import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
 import type { BubbleSpot } from './Bubble';
 import { sentRuns } from './sentRuns';
 import { ScrollRail } from './ScrollRail';
+import { repliesFrom, unreadPlace } from './unreadAbove';
 import { t, tn, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
@@ -427,6 +428,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     // a detached reader who scrolls back down to the very end follows again; layout never detaches
     if (!follow.current && !gesture.current && nearEnd(el)) resume(false);
     if (el.scrollTop <= PRELOAD_PX) nearTop();
+    checkNew();
   };
 
   /** The rail's tick: the chat glides to that message, its top a little under the view's top, and stops following. */
@@ -592,6 +594,46 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     row.scrollIntoView({ block: 'center' });
   }, [jumpAsked, items]);
 
+  // unread replies above the view (the chat opened at its end, or you scrolled down past them): a pill at the top
+  // says how many; it takes you to the first, or marks them read. Gone for good once the first has been in view.
+  const newCount = useStore((s) => {
+    const c = newFrom ? s.convo[threadId] : undefined;
+    return c ? repliesFrom(c.ids.map((id) => c.byId[id]), newFrom!) : 0;
+  });
+  const [newAbove, setNewAbove] = useState(false);
+  const newSeen = useRef<string | null>(null);
+  const checkNew = () => {
+    const el = scroller.current;
+    if (!newFrom || !el || !loaded || newSeen.current === newFrom) { setNewAbove(false); return; }
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(newFrom)}"]`);
+    const place = unreadPlace(row ? row.getBoundingClientRect() : null, el.getBoundingClientRect());
+    // (seen only where the chat has settled: at its end, or wherever you scrolled it; not on the way there as it opens)
+    if (place === 'seen' && (!follow.current || nearEnd(el))) newSeen.current = newFrom;
+    setNewAbove(place === 'above');
+  };
+  useLayoutEffect(checkNew);
+  const showNew = () => {
+    const id = newFrom;
+    if (!id) return;
+    newSeen.current = id;
+    setNewAbove(false);
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (row) { goTo(id); return; }
+    const all = getState().convo[threadId]?.ids ?? EMPTY;
+    const at = all.indexOf(id);
+    if (at < 0) return;
+    detach();
+    jumpTo.current = id;
+    setLimit((l) => Math.max(l, all.length - at + 2));
+    setJumpAsked((n) => n + 1);
+  };
+  const readNew = () => {
+    if (newFrom) newSeen.current = newFrom;
+    setNewAbove(false);
+    setNewFrom(null);
+    ui.markRead(threadId);
+  };
+
   // a growth has been drawn (and anchored): the next one may go; still near the top (a short history, a reader
   // waiting there), it follows at once. The observer's word only counts with the position checked (`nearTop`): it
   // reports a frame late, and as an edge only, so the scroll handler checks too.
@@ -646,6 +688,21 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         </div>
       </div>
       <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
+      {newAbove && newCount ? (
+        // under the header, centred on the column like the arrow at the bottom
+        <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center pe-2.5">
+          <div className="ab-pill squircle ab-pop pointer-events-auto flex h-8 items-center rounded-control bg-accent p-0.5 text-[13px] text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)]">
+            <button type="button" onClick={showNew} className="ab-pill squircle flex h-7 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+              <Icon icon={ArrowUp} size={14} className="size-3.5" />
+              <span className="tabular-nums">{tn('chat.transcript.newReplies', newCount)}</span>
+            </button>
+            <span aria-hidden className="h-4 w-px bg-current opacity-30" />
+            <button type="button" onClick={readNew} className="ab-pill squircle flex h-7 items-center rounded-control ps-3 pe-3 font-medium outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+              {t('ctx.markRead')}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {wallpaper ? null : (
         <>
           <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-[var(--ab-content)] to-transparent', !edges.top && 'opacity-0')} />
