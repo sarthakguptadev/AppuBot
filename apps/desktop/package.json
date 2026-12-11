@@ -37,7 +37,6 @@
     "@appubot/theme": "workspace:*",
     "@appubot/whatsapp": "workspace:*",
     "@duckdb/node-api": "2.0.1-r.1",
-    "@fontsource-variable/caveat": "^5.3.1",
     "@hono/node-server": "^2.1.0",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@novnc/novnc": "1.7.0",

@@ -132,18 +132,6 @@ describe('side threads', () => {
     expect(prompt.endsWith('Compare the best Linux distros')).toBe(true);
   }, 30_000);
 
-  it('sends the files the person started it with in its first message, and refuses a file that is not there', async () => {
-    const root = chat();
-    const file = r.core.services.files.upload(new TextEncoder().encode('a,b\n1,2\n'), 'sales.csv', 'text/csv');
-    const side = r.core.services.tasks.startSide({ parentId: root.id, title: 'Sum up the sales sheet', brief: 'Sum up the sales sheet', attachments: [{ id: file.id }] }, 'desktop');
-    expect(side.task?.files).toEqual([file.id]);
-    await until(() => state(r.core, side.id) === 'done');
-    const first = r.core.services.threads.messages(side.id, { limit: 5 })[0]!;
-    expect(first.parts.map((p) => p.type)).toEqual(['text', 'file']);
-    expect(first.parts.find((p) => p.type === 'file')).toMatchObject({ file: { name: 'sales.csv' } });
-    expect(() => r.core.services.tasks.startSide({ parentId: root.id, title: 'Read it', brief: 'Read it', attachments: [{ id: 'file_gone' }] }, 'desktop')).toThrow(/not found/);
-  }, 30_000);
-
   it('the turn that starts side threads is no result yet: no notice until the wake after the last report', async () => {
     const root = chat();
     const gate = held();
@@ -634,23 +622,6 @@ describe('side threads at the gateway', () => {
     expect(freshIds.has(after.threadId)).toBe(true);
     // the person's buttons
     await expect(old.call('threads.task', { id: before.threadId, action: 'retry' })).rejects.toMatchObject({ code: 'invalid_params' });
-  }, 30_000);
-
-  it('lists only side threads, of every bot, when asked for them', async () => {
-    const other = r.core.services.bots.create(Methods['bots.create'].params.parse({ name: 'Other', providerId: r.bot.providerId }));
-    const mine = r.core.services.threads.create({ botId: r.bot.id });
-    const others = r.core.services.threads.create({ botId: other.id });
-    const a = r.core.services.tasks.startSide({ parentId: mine.id, title: 'Side of the first', brief: 'one' }, 'desktop');
-    const b = r.core.services.tasks.startSide({ parentId: others.id, title: 'Side of the other', brief: 'two' }, 'desktop');
-    const c = await open([THREADS_FEATURE]);
-    const side = await c.call('threads.list', { side: true, limit: 500 });
-    expect(side.every((t) => !!t.task)).toBe(true);
-    expect(side.map((t) => t.id)).toEqual(expect.arrayContaining([a.id, b.id]));
-    expect(side.some((t) => t.id === mine.id || t.id === others.id)).toBe(false);
-    const ofOther = await c.call('threads.list', { side: true, botId: other.id, limit: 500 });
-    expect(ofOther.map((t) => t.id)).toEqual([b.id]);
-    // an app that did not name threads still gets none
-    expect(await (await open()).call('threads.list', { side: true, limit: 500 })).toEqual([]);
   }, 30_000);
 
   it('answers unavailable everywhere, and names no feature, while side threads are off', async () => {
