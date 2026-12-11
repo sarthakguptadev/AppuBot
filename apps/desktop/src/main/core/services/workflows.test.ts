@@ -283,8 +283,7 @@ describe('workflows after a restart', () => {
     const root = mkdtempSync(join(tmpdir(), 'appubot-workflows-restart-'));
     const data = join(root, 'data');
     mkdirSync(data, { recursive: true });
-    let runtime!: FakeRuntime;
-    let core = makeCore(root, (r) => (runtime = r));
+    let core = makeCore(root, () => undefined);
     await core.start();
     await core.services.providers.refresh();
     const bot = core.services.bots.list()[0]!;
@@ -297,10 +296,10 @@ describe('workflows after a restart', () => {
       stepRuns: [{ stepId: w.nodes[0]!.id, status: 'running', attempts: [{ startedAt: now }] }, { stepId: w.nodes[1]!.id, status: 'pending', attempts: [] }, { stepId: w.nodes[2]!.id, status: 'pending', attempts: [] }],
     };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([cut]));
-    core = makeCore(root, (r) => (runtime = r));
+    // the bot's answer is in place before the start: the step's next try is due 50 ms after it, which a slow start passes
+    core = makeCore(root, (r) => { r.reply = (text) => (text.startsWith('(Workflow') ? 'finished' : undefined); });
     await core.start();
     await core.services.providers.refresh();
-    runtime.reply = (text) => (text.startsWith('(Workflow') ? 'finished' : undefined);
     const get = () => core.services.workflows.runs(w.id)[0]!;
     await until(() => get().stepRuns[1]!.status === 'waiting');
     expect(get().stepRuns[0]).toMatchObject({ status: 'done', output: 'finished' });
@@ -310,7 +309,7 @@ describe('workflows after a restart', () => {
     // the wait ran out while the app was closed: it ends on the next start, passing its input on
     const saved = { ...get(), stepRuns: get().stepRuns.map((s, i) => (i === 1 ? { ...s, wakeAt: Date.now() - 1000 } : s)) };
     writeFileSync(join(data, 'workflow-runs.json'), JSON.stringify([saved]));
-    core = makeCore(root, (r) => (runtime = r));
+    core = makeCore(root, () => undefined);
     await core.start();
     await until(() => get().status === 'done');
     expect(get().stepRuns.map((s) => s.status)).toEqual(['done', 'done', 'done']);
