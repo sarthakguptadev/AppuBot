@@ -1,7 +1,7 @@
 /**
  * Dev-only: the Library in the browser preview (`?main=library`): two weeks of pictures, clips, songs and documents
  * shared in Appu's and Ledger's chats, by you and by the bots, drawn as small pictures here. `&library=empty` has none,
- * `&library=error` fails to load, `&library=slow` takes a while.
+ * `&library=error` fails to load, `&library=slow` takes a while, `&library=deny` won't delete or save.
  */
 import { LibraryQuerySchema, type FileAttachment, type LibraryItem, type LibraryKind, type LibraryType } from '@appubot/protocol';
 import { libraryType } from '@appubot/chat-core';
@@ -9,7 +9,7 @@ import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, T0 } from './mockIds';
 import { GatewayError } from '../lib/gateway';
 
-type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.libraryPlaces' | 'files.picture'>;
+type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.libraryPlaces' | 'files.picture' | 'files.delete' | 'files.saveToDownloads'>;
 
 const svg = (body: string, w = 800, h = 600) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
 const grad = (id: string, a: string, b: string, vertical = true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -74,7 +74,7 @@ function seed(): LibraryItem[] {
 }
 
 export function createLibraryHandlers(mode: string | null): LibraryHandlers {
-  const all = mode === 'empty' ? [] : seed();
+  let all = mode === 'empty' ? [] : seed();
   const typeOf = (i: LibraryItem): LibraryType => libraryType({ kind: i.kind, name: i.file?.name ?? i.link?.url ?? '', ...(i.file ? { mimeType: i.file.mimeType } : {}) });
   return {
     'files.library': async (p) => {
@@ -102,6 +102,19 @@ export function createLibraryHandlers(mode: string | null): LibraryHandlers {
         bots.set(i.botId, b);
       }
       return { total: all.length, recent: all.filter((i) => i.createdAt >= p.recentSince).length, bots: [...bots.values()].sort((a, b) => b.latest - a.latest) };
+    },
+    'files.delete': async (p) => {
+      await new Promise((r) => setTimeout(r, 250));
+      const known = new Set(all.flatMap((i) => (i.file ? [i.file.id] : [])));
+      const deleted = p.ids.filter((id) => known.has(id) && mode !== 'deny');
+      all = all.filter((i) => !i.file || !deleted.includes(i.file.id));
+      return { deleted, failed: p.ids.filter((id) => !deleted.includes(id)) };
+    },
+    'files.saveToDownloads': async (p) => {
+      await new Promise((r) => setTimeout(r, 200));
+      const f = all.find((i) => i.file?.id === p.id)?.file;
+      if (!f || mode === 'deny') throw new GatewayError('not_found', 'File not found');
+      return { path: `/Users/you/Downloads/${f.name}` };
     },
     'files.picture': (p) => {
       const name = KEPT[`${p.messageId}:${p.part}`];

@@ -7,12 +7,13 @@
  * The Library (`files.library`) reads the same index: each picture, clip and file a message carries is a row of its
  * own, so a page of them, filtered or not, is one indexed read however long the chats are.
  */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fileKind, libraryType, messageRawText } from '@appubot/chat-core';
 import { stripMarkdown, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import type { FileRecord } from '../store';
 import { loadSqlite } from './usageSqlite';
 import { errMsg, RpcError } from '../util';
 
@@ -28,6 +29,8 @@ const TEXT_MAX = 20_000;
 const WORDS_MAX = 12;
 /** a shared file's words searched in the Library: its name, its caption and this much of its message */
 const SHARED_TEXT_MAX = 300;
+/** how long a stored file's being on disk (or not) is trusted before it is checked again */
+const ON_DISK_MS = 30_000;
 /** rows read at a time while a Library page fills (rows of deleted chats or removed files are skipped) */
 const SHARED_BATCH = 200;
 const MARK_ON = '\u0001';
@@ -372,7 +375,7 @@ export class MessageSearchService {
     if (q.since !== undefined) { where.push('at >= ?'); args.push(q.since); }
     if (q.until !== undefined) { where.push('at < ?'); args.push(q.until); }
     for (const w of (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, WORDS_MAX)) { where.push('instr(words, ?) > 0'); args.push(w); }
-    const files = new Map(this.ctx.store.files.get().map((f) => [f.id, f]));
+    const files = this.shownFiles();
     const counts = q.cursor ? undefined : this.counts(db, where, args, files);
     if (q.types?.length) { where.push(`type IN (${q.types.map(() => '?').join(', ')})`); args.push(...q.types); }
     const page = db.prepare(`
@@ -400,6 +403,21 @@ export class MessageSearchService {
       }
       if (rows.length < SHARED_BATCH) return { items, indexing: this.indexing, ...(counts ? { counts } : {}) };
     }
+  }
+
+  /** whether a stored file is still on disk, by its path, checked again after a while */
+  private onDisk = new Map<string, { ok: boolean; at: number }>();
+  /** the stored files the Library shows, by id: those still on disk (a file gone from it is left out) */
+  private shownFiles(): Map<string, FileRecord> {
+    const now = Date.now();
+    const out = new Map<string, FileRecord>();
+    for (const f of this.ctx.store.files.get()) {
+      let seen = this.onDisk.get(f.storedPath);
+      if (!seen || now - seen.at > ON_DISK_MS) this.onDisk.set(f.storedPath, seen = { ok: existsSync(f.storedPath), at: now });
+      if (seen.ok) out.set(f.id, f);
+    }
+    if (this.onDisk.size > out.size * 2 + 100) for (const [k, v] of this.onDisk) if (now - v.at > ON_DISK_MS) this.onDisk.delete(k);
+    return out;
   }
 
   /** each row the filters match that a page would show (a removed file's and a gone chat's are left out, as there) */
@@ -432,7 +450,7 @@ export class MessageSearchService {
     if (!db) return { total: 0, recent: 0, bots: [] };
     if (!this.passDone) void this.indexAll();
     this.flush();
-    const files = new Map(this.ctx.store.files.get().map((f) => [f.id, f]));
+    const files = this.shownFiles();
     let total = 0;
     let recent = 0;
     const bots = new Map<string, { botId: string; count: number; latest: number }>();

@@ -1,20 +1,25 @@
 // The Library: every picture, clip and file shared in the chats on the computer, by you or by a bot (`files.library`),
 // newest first. A side panel (LibrarySide.tsx) holds the search and the places: every file, the recent ones and each
 // bot's. The page shows the place in three views (LibraryItems.tsx), under type chips with a count on each; who shared
-// it and when narrow it from the header's filter menu, and more come as the page scrolls.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+// it and when narrow it from the header's filter menu, and more come as the page scrolls. Select (or Mod, Shift or a
+// drag across empty space) picks files the computer keeps; a bar at the bottom downloads or deletes them one by one.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import type { LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
 import { AlertTriangle, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
 import { useRemembered } from '../../lib/remembered';
-import { useT } from '../../lib/i18n';
+import { tn, useT } from '../../lib/i18n';
+import { native } from '../../lib/native';
+import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { sinceOf, type LibraryWhen } from './library';
-import { Grid, List, Mosaic, type LibraryView as View } from './LibraryItems';
+import { Grid, List, Mosaic, PickerContext, canAct, itemName, itemType, type LibraryView as View, type Picker } from './LibraryItems';
+import { SelectionBar, type BarFace } from './SelectionBar';
+import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggleAll, touched, type Box, type Selection } from './selection';
 import { HEADER_BUTTON, HEADER_ON } from './headerButton';
 import { FilePage } from './FilePage';
 import { closeFileViewer, useFileViewer } from '../files/FileViewer';
@@ -67,8 +72,13 @@ export function LibraryView() {
   const t = useT();
   const [f, setF] = useState(kept);
   const set = (p: Partial<Filters>) => setF((x) => (kept = { ...x, ...p }));
-  /** another place starts afresh: no search, every type */
-  const go = (place: Place) => set({ place, query: '', type: 'all' });
+  const [sel, setSel] = useState<Selection>(NO_SELECTION);
+  const [bar, setBar] = useState<BarFace>({ face: 'normal' });
+  /** one file's Delete from its ⋯, asked about in a dialog */
+  const [one, setOne] = useState<LibraryItem | null>(null);
+  const busy = bar.face === 'working';
+  /** another place starts afresh: no search, every type, nothing picked */
+  const go = (place: Place) => { setSel(NO_SELECTION); setBar({ face: 'normal' }); set({ place, query: '', type: 'all' }); };
   const [view, setView] = useState<View>('mosaic');
   const viewing = useFileViewer((s) => !!s.file && !!s.page);
   useEffect(() => () => { if (useFileViewer.getState().page) closeFileViewer(); }, []);
@@ -142,6 +152,94 @@ export function LibraryView() {
   const filtered = !!query || f.from !== 'all' || f.when !== 'all' || f.type !== 'all';
   const total = counts ? Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) : 0;
   const retry = () => { setItems(null); setFailed(null); setAttempt((n) => n + 1); };
+  const remote = useRemoteComputer();
+
+  /** the files that can be picked, as shown */
+  const order = useMemo(() => (items ?? []).filter(canAct).map((i) => i.key), [items]);
+  useEffect(() => { setSel((s) => keepShown(s, order)); }, [order]);
+  const picked = (items ?? []).filter((i) => sel.keys.has(i.key) && i.file);
+  const picker = useMemo<Picker>(() => ({
+    on: sel.on,
+    has: (k) => sel.keys.has(k),
+    pick: (i, shift) => { if (!busy) setSel((s) => pick(s, i.key, order, shift)); },
+    remove: (i) => setOne(i),
+  }), [sel, order, busy]);
+  const endSelect = () => { setSel(NO_SELECTION); setBar({ face: 'normal' }); };
+
+  /** files gone from the computer: off the page and out of the type and place counts */
+  const forget = (keys: Set<string>) => {
+    const gone = (items ?? []).filter((i) => keys.has(i.key));
+    setItems((prev) => prev?.filter((i) => !keys.has(i.key)) ?? prev);
+    setCounts((c) => {
+      if (!c) return c;
+      const next = { ...c };
+      for (const i of gone) { const k = itemType(i); next[k] = Math.max(0, (next[k] ?? 0) - 1); }
+      return next;
+    });
+    void places.reload();
+  };
+
+  const download = async () => {
+    const files = picked.map((i) => i.file!);
+    let done = 0;
+    let failedN = 0;
+    let last: string | null = null;
+    setBar({ face: 'working', label: t('library.saving', { done: 0, total: files.length }), done: 0, total: files.length });
+    for (const file of files) {
+      try {
+        last = remote ? await saveRemoteFile(file) : (await rpc('files.saveToDownloads', { id: file.id })).path;
+      } catch {
+        failedN++;
+      }
+      done++;
+      setBar({ face: 'working', label: t('library.saving', { done, total: files.length }), done, total: files.length });
+    }
+    setBar({ face: 'normal' });
+    if (last) void native().showInFolder(last);
+    if (failedN) pushToast({ level: 'error', title: tn('library.saveFailed', failedN) });
+    else pushToast({ level: 'success', title: tn('library.saved', files.length) });
+  };
+
+  const remove = async () => {
+    const all = picked;
+    const gone = new Set<string>();
+    let done = 0;
+    setBar({ face: 'working', label: t('library.deleting', { done: 0, total: all.length }), done: 0, total: all.length });
+    for (const i of all) {
+      try {
+        const r = await rpc('files.delete', { ids: [i.file!.id] });
+        if (r.deleted.length) gone.add(i.key);
+      } catch { /* counted below */ }
+      done++;
+      setBar({ face: 'working', label: t('library.deleting', { done, total: all.length }), done, total: all.length });
+    }
+    forget(gone);
+    const failedN = all.length - gone.size;
+    if (failedN) {
+      setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => !gone.has(k))) }));
+      setBar({ face: 'normal' });
+      pushToast({ level: 'error', title: tn('library.deleteFailed', failedN) });
+    } else {
+      endSelect();
+      pushToast({ level: 'success', title: tn('library.deleted', all.length) });
+    }
+  };
+
+  // Esc: out of the delete question first, then out of select mode
+  useEffect(() => {
+    if (!sel.on && bar.face === 'normal') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || isDialogOpen() || busy || viewing) return;
+      e.preventDefault();
+      if (bar.face === 'confirm') setBar({ face: 'normal' });
+      else endSelect();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sel.on, bar.face, busy, viewing]);
+
+  const content = useRef<HTMLDivElement>(null);
+  const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length);
   const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : placeBot?.name ?? t('library.place.all');
 
   let body: ReactNode;
@@ -176,31 +274,174 @@ export function LibraryView() {
       <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
         <PageFrame
           title={<PlaceHeading place={f.place} name={placeName} />}
-          actions={<><FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} /><ViewSwitch view={view} onChange={setView} /></>}
+          actions={sel.on ? (
+            <div inert={busy} className="flex items-center gap-1">
+              <button type="button" onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
+              <button type="button" onClick={endSelect} className={cn(TEXT_BUTTON, 'text-fg')}>{t('library.done')}</button>
+            </div>
+          ) : (
+            <>
+              <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
+              <ViewSwitch view={view} onChange={setView} />
+              {order.length ? <button type="button" onClick={() => setSel({ ...NO_SELECTION, on: true })} className={TEXT_BUTTON}>{t('library.select')}</button> : null}
+            </>
+          )}
           panelClassName="flex-row"
         >
-          <LibrarySide
-            place={f.place}
-            onPlace={go}
-            places={places.data}
-            query={f.query}
-            onQuery={(q) => set({ query: q })}
-            searchLabel={f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
-          />
-          <div className="flex min-w-0 flex-1 flex-col">
-            {counts && total > 0 && failed === null ? <TypeChips counts={counts} total={total} type={f.type} onPick={(type) => set({ type })} /> : null}
-            <div ref={scroller} onScroll={(e) => { if (!viewing) top.current = e.currentTarget.scrollTop; }} className="min-h-0 flex-1 overflow-y-auto pb-6" aria-busy={items === null || more || undefined}>
-              <div data-image-gallery className={cn(AREA, counts && total > 0 ? 'pt-1' : 'pt-[11px]')}>
-                {body}
+          <div className="contents" inert={busy}>
+            <LibrarySide
+              place={f.place}
+              onPlace={go}
+              places={places.data}
+              query={f.query}
+              onQuery={(q) => set({ query: q })}
+              searchLabel={f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
+            />
+          </div>
+          <div className="relative flex min-w-0 flex-1 flex-col">
+            {counts && total > 0 && failed === null ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
+            <div
+              ref={scroller}
+              onScroll={(e) => { if (!viewing) top.current = e.currentTarget.scrollTop; }}
+              onPointerDown={marquee.onPointerDown}
+              className={cn('min-h-0 flex-1 overflow-y-auto', sel.keys.size || busy ? 'pb-24' : 'pb-6', marquee.box && 'select-none')}
+              aria-busy={items === null || more || undefined}
+            >
+              <div ref={content} data-image-gallery className={cn('relative', AREA, counts && total > 0 ? 'pt-1' : 'pt-[11px]')}>
+                <PickerContext.Provider value={picker}>{body}</PickerContext.Provider>
+                {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
                 <div ref={end} aria-hidden className="h-px" />
                 {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
               </div>
             </div>
+            {sel.keys.size || busy ? (
+              <SelectionBar
+                count={busy ? picked.length : sel.keys.size}
+                face={bar}
+                canDownload={picked.length > 0}
+                canDelete={picked.length > 0}
+                onDownload={() => void download()}
+                onDelete={() => setBar({ face: 'confirm' })}
+                onCancel={() => setBar({ face: 'normal' })}
+                onConfirm={() => void remove()}
+              />
+            ) : null}
           </div>
         </PageFrame>
       </div>
+      <DeleteOne item={one} onClose={() => setOne(null)} onDeleted={(i) => { forget(new Set([i.key])); setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => k !== i.key)) })); }} />
     </>
   );
+}
+
+/** a header button that is a word: Select, Select all, Done */
+const TEXT_BUTTON = 'no-drag h-8 rounded-[8px] px-2.5 text-ui font-medium text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
+
+/** One file's Delete, asked first: what goes, that its chat keeps the message, and why it failed if it does. */
+function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onClose: () => void; onDeleted: (i: LibraryItem) => void }) {
+  const t = useT();
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { setWorking(false); setError(null); }, [item?.key]);
+  const go = async () => {
+    if (!item?.file) return;
+    setWorking(true);
+    setError(null);
+    try {
+      const r = await rpc('files.delete', { ids: [item.file.id] });
+      if (!r.deleted.length) throw new Error(t('library.deleteOne.failed'));
+      onDeleted(item);
+      onClose();
+    } catch (e) {
+      setError(errorMessage(e));
+      setWorking(false);
+    }
+  };
+  return (
+    <Dialog
+      open={!!item}
+      onClose={() => { if (!working) onClose(); }}
+      size="sm"
+      title={t('library.deleteOne.title')}
+      description={item ? t('library.deleteOne.body', { name: itemName(item) }) : undefined}
+      footer={(
+        <>
+          <Button size="sm" variant="ghost" disabled={working} onClick={onClose}>{t('common.cancel')}</Button>
+          <Button size="sm" data-autofocus disabled={working} onClick={() => void go()} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{working ? t('library.deleteOne.working') : t('common.delete')}</Button>
+        </>
+      )}
+    >
+      {error ? <p role="alert" className="text-ui text-danger">{error}</p> : null}
+    </Dialog>
+  );
+}
+
+/**
+ * A drag across the page's empty space picks the files the box touches (on top of what's picked, with Shift, Mod or
+ * Ctrl), the page scrolling by itself near its top and bottom; Esc puts the selection back as it was. Not by touch.
+ */
+function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObject<HTMLDivElement | null>, sel: Selection, setSel: (s: Selection) => void, on: boolean) {
+  const [box, setBox] = useState<Box | null>(null);
+  const selRef = useRef(sel);
+  selRef.current = sel;
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const host = content.current;
+    const sc = scroller.current;
+    if (!on || !host || !sc || e.button !== 0 || e.pointerType === 'touch') return;
+    if ((e.target as Element).closest('button, a, input, [role="menu"], [data-lib-key]')) return;
+    const at = (x: number, y: number) => { const r = host.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; };
+    const start = at(e.clientX, e.clientY);
+    const before = selRef.current;
+    const base = e.shiftKey || e.metaKey || e.ctrlKey ? before.keys : new Set<string>();
+    let pointer = { x: e.clientX, y: e.clientY };
+    let started = false;
+    let frame = 0;
+    const update = () => {
+      const b = boxOf(start, at(pointer.x, pointer.y));
+      const r = host.getBoundingClientRect();
+      const tiles = [...host.querySelectorAll<HTMLElement>('[data-lib-key]')].map((el) => {
+        const t = el.getBoundingClientRect();
+        return { key: el.dataset.libKey!, box: { left: t.left - r.left, top: t.top - r.top, right: t.right - r.left, bottom: t.bottom - r.top } };
+      });
+      setBox(b);
+      setSel({ on: true, keys: new Set([...base, ...touched(b, tiles)]), anchor: before.anchor });
+    };
+    const tick = () => {
+      const r = sc.getBoundingClientRect();
+      const dy = edgeScroll(pointer.y, r.top, r.bottom);
+      if (dy) { sc.scrollTop += dy; update(); }
+      frame = requestAnimationFrame(tick);
+    };
+    const move = (ev: PointerEvent) => {
+      pointer = { x: ev.clientX, y: ev.clientY };
+      if (!started) {
+        if (Math.hypot(pointer.x - e.clientX, pointer.y - e.clientY) < MARQUEE_START) return;
+        started = true;
+        frame = requestAnimationFrame(tick);
+      }
+      update();
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      setBox(null);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('keydown', key, true);
+    };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !started) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      setSel(before);
+      stop();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
+    window.addEventListener('keydown', key, true);
+  };
+  return { box, onPointerDown };
 }
 
 /** the page's name in the header, after the bot's avatar on a bot's place */

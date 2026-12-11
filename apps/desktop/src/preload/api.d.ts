@@ -41,7 +41,8 @@ export interface AppuBotDesktopApi {
    * process older than the window (a dev reload): the window then keeps the bytes in memory and the browser saves them.
    */
   remoteFile?(req:
-    | { op: 'cached' | 'open' | 'download'; ref: RemoteFileRef }
+    | { op: 'cached' | 'open'; ref: RemoteFileRef }
+    | { op: 'download'; ref: RemoteFileRef; quiet?: boolean }
     | { op: 'read'; ref: RemoteFileRef }
     | { op: 'save'; ref: RemoteFileRef; bytes: Uint8Array }
     | { op: 'forget'; computer?: string }): Promise<string | Uint8Array | null>;

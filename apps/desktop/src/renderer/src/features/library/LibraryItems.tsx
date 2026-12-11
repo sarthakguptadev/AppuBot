@@ -1,12 +1,13 @@
 // The Library's files in three views: a mosaic (each tile shaped as its picture, in columns), a grid (even tiles with a
 // name and where each came from) and a list (rows by day, each with its details). Every file has a ⋯ menu: open it in its
 // own app, show it in its folder or download it, go to its chat. A picture opens the gallery of the pictures shown,
-// a clip or a document the viewer, a file on the web the browser.
-import { useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+// a clip or a document the viewer, a file on the web the browser. In select mode (or with Mod or Shift) a click picks a
+// file the computer keeps instead, which then shows a check mark and an accent edge.
+import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import type { LibraryItem, LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
-import { Download, ExternalLink, FolderOpen, MessageCircle, MoreHorizontal, Play } from '../../components/ui/icons';
-import { Icon, Menu, RevealImg, cn, type MenuItem } from '../../components/ui';
+import { Check, Download, ExternalLink, FolderOpen, MessageCircle, MoreHorizontal, Play, Trash2 } from '../../components/ui/icons';
+import { Icon, Menu, RevealImg, cn, type MenuItems } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
@@ -40,6 +41,17 @@ const FOCUS = 'outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const OVER = 'bg-[color-mix(in_srgb,var(--ab-content)_72%,transparent)] text-fg backdrop-blur-sm';
 
 export const isPicture = (i: LibraryItem): boolean => !i.link && i.kind === 'image';
+/** files the page can act on together (download, delete): those the computer keeps */
+export const canAct = (i: LibraryItem): boolean => !!i.file;
+
+/** The page's selection as its files see it: whether it is on, what is picked, a click's pick, and Delete in a ⋯. */
+export interface Picker {
+  on: boolean;
+  has(key: string): boolean;
+  pick(i: LibraryItem, shift: boolean): void;
+  remove(i: LibraryItem): void;
+}
+export const PickerContext = createContext<Picker | null>(null);
 const isClip = (i: LibraryItem): boolean => !i.link && i.kind === 'video' && !!i.file;
 
 /** the file's name as a person reads it */
@@ -132,10 +144,11 @@ function Edge() {
 }
 
 /** the actions a file has, in its ⋯ menu */
-function useItemMenu(i: LibraryItem): MenuItem[] {
+function useItemMenu(i: LibraryItem): MenuItems {
   const remote = useRemoteComputer();
+  const picker = useContext(PickerContext);
   const chat = chatOf(i);
-  const items: MenuItem[] = [];
+  const items: MenuItems = [];
   const f = i.file;
   if (f) {
     items.push({ label: t('chat.media.open'), icon: ExternalLink, onSelect: () => openFile(f) });
@@ -146,6 +159,7 @@ function useItemMenu(i: LibraryItem): MenuItem[] {
     items.push({ label: t('chat.media.open'), icon: ExternalLink, onSelect: () => void native().openExternal(url) });
   }
   items.push({ label: t('library.goToChat'), icon: MessageCircle, onSelect: () => void goToChat(chat) });
+  if (picker && canAct(i)) items.push('separator', { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => picker.remove(i) });
   return items;
 }
 
@@ -153,6 +167,8 @@ function useItemMenu(i: LibraryItem): MenuItem[] {
 function ItemMenu({ item, over, always, className }: { item: LibraryItem; over?: boolean; always?: boolean; className?: string }) {
   useT();
   const items = useItemMenu(item);
+  const picker = useContext(PickerContext);
+  if (picker?.on) return canAct(item) ? <span aria-hidden className={cn(className, 'pointer-events-none grid size-7 place-items-center')}><Mark on={picker.has(item.key)} over={over} /></span> : null;
   return (
     <span className={className}>
       <Menu
@@ -186,6 +202,40 @@ function openProps(i: LibraryItem, src: string): { onClick?: (e: MouseEvent<HTML
   if (i.link) { const url = i.link.url; return { onClick: () => void native().openExternal(url) }; }
   return {};
 }
+
+/** A selected file's mark: a 16px box, ticked in the accent when picked (on a wash over a picture). */
+function Mark({ on, over }: { on: boolean; over?: boolean }) {
+  return (
+    <span className={cn('grid size-4 place-items-center rounded-[4px]', on
+      ? 'bg-accent text-on-accent shadow-[inset_0_0_0_1px_var(--ab-accent)]'
+      : cn(over ? OVER : 'bg-surface', 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_32%,transparent)]'))}
+    >
+      {on ? <Icon icon={Check} size={12} strokeWidth={2.5} /> : null}
+    </span>
+  );
+}
+
+/** a press on a file, with the page's selection: picks it while selecting (or with Mod or Shift), else opens it */
+function useOpen(i: LibraryItem, src: string): [Record<string, unknown>, boolean] {
+  const picker = useContext(PickerContext);
+  const base = openProps(i, src);
+  const can = canAct(i);
+  const picked = !!picker?.has(i.key);
+  const props = {
+    ...base,
+    'data-lib-key': can ? i.key : undefined,
+    'aria-pressed': picker?.on && can ? picked : undefined,
+    disabled: picker?.on && !can ? true : undefined,
+    onClick: (e: MouseEvent<HTMLButtonElement>) => {
+      if (picker && can && (picker.on || e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); picker.pick(i, e.shiftKey); return; }
+      base.onClick?.(e);
+    },
+  };
+  return [props, picked];
+}
+
+/** a picked tile's edge: the accent, 2px out */
+const PICKED = 'shadow-[0_0_0_2px_var(--ab-accent)]';
 
 /** a picture or a clip's first frame filling its box */
 function Visual({ item, src, onShape }: { item: LibraryItem; src: string; onShape?: () => void }) {
@@ -255,13 +305,14 @@ function MosaicVisual({ item, onShape }: { item: LibraryItem; onShape: () => voi
   const src = useItemSrc(item);
   usePictureAspect(item.key, isPicture(item) ? src : '', onShape);
   const name = itemName(item);
+  const [open, picked] = useOpen(item, src);
   return (
     <div className="group/tile relative size-full">
       <button
         type="button"
-        {...openProps(item, src)}
+        {...open}
         aria-label={t(isClip(item) ? 'chat.media.play' : 'files.preview', { name })}
-        className={cn(BOX, FOCUS, 'size-full', isPicture(item) && src && 'cursor-zoom-in')}
+        className={cn(BOX, FOCUS, 'size-full', isPicture(item) && src && 'cursor-zoom-in', picked && PICKED)}
       >
         <Visual item={item} src={src} onShape={onShape} />
         <Edge />
@@ -274,9 +325,10 @@ function MosaicVisual({ item, onShape }: { item: LibraryItem; onShape: () => voi
 function MosaicCard({ item }: { item: LibraryItem }) {
   const where = useWhere(item);
   const name = itemName(item);
+  const [open, picked] = useOpen(item, '');
   return (
     <div className="group/tile relative size-full">
-      <button type="button" {...openProps(item, '')} title={name} className={cn(BOX, FOCUS, 'flex size-full flex-col justify-center gap-2 p-3 text-start')}>
+      <button type="button" {...open} title={name} className={cn(BOX, FOCUS, 'flex size-full flex-col justify-center gap-2 p-3 text-start disabled:opacity-50', picked && PICKED)}>
         <span className="flex min-w-0 items-center gap-2.5 pe-7">
           <TypeBadge item={item} size={36} />
           <span className="min-w-0 truncate text-copy font-medium text-fg">{name}</span>
@@ -303,10 +355,11 @@ function GridTile({ item }: { item: LibraryItem }) {
   const where = useWhere(item);
   const name = itemName(item);
   const visual = isPicture(item) || isClip(item);
+  const [open, picked] = useOpen(item, src);
   return (
     <div className="group/tile relative">
-      <button type="button" {...openProps(item, src)} title={name} className={cn('flex w-full flex-col gap-1 rounded-[12px] text-start', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
-        <span className={cn(BOX, 'aspect-[4/3] w-full')}>
+      <button type="button" {...open} title={name} className={cn('flex w-full flex-col gap-1 rounded-[12px] text-start disabled:opacity-50', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
+        <span className={cn(BOX, 'aspect-[4/3] w-full', picked && PICKED)}>
           {visual ? <Visual item={item} src={src} /> : <span className="absolute inset-0 grid place-items-center"><TypeBadge item={item} size={48} /></span>}
           <Edge />
         </span>
@@ -345,9 +398,10 @@ function ListRow({ item }: { item: LibraryItem }) {
   if (item.link) { try { host = new URL(item.link.url).hostname.replace(/^www./, ''); } catch { host = item.link.url; } }
   const meta = [item.file ? bytes(item.file.size) : host, where.chat, where.bot !== where.chat ? where.bot : '', clockTime(item.createdAt)].filter(Boolean);
   const visual = isPicture(item) || isClip(item);
+  const [open, picked] = useOpen(item, src);
   return (
-    <div className={cn('group/tile flex items-center gap-2 rounded-row px-2 py-2', ROW_HOVER)}>
-      <button type="button" {...openProps(item, src)} title={name} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-[8px] text-start', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
+    <div className={cn('group/tile flex items-center gap-2 rounded-row px-2 py-2', picked ? 'bg-accent-soft' : ROW_HOVER)}>
+      <button type="button" {...open} title={name} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded-[8px] text-start disabled:opacity-50', FOCUS, isPicture(item) && src && 'cursor-zoom-in')}>
         {visual ? <span className="chat-page relative size-9 shrink-0 overflow-hidden rounded-[8px] bg-agent-bubble"><Thumb item={item} src={src} /><Edge /></span> : <TypeBadge item={item} size={36} />}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-copy font-medium text-fg">{name}</span>

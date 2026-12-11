@@ -239,7 +239,7 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
     swept.set(computer, Date.now());
     files.sweep(Date.now(), copyBytes(capMb()), undefined, computer);
   };
-  ipcMain.handle('appubot:remoteFile', async (_e, req: { op: string; ref?: RemoteFileRef; bytes?: Uint8Array; computer?: string }) => {
+  ipcMain.handle('appubot:remoteFile', async (_e, req: { op: string; ref?: RemoteFileRef; bytes?: Uint8Array; computer?: string; quiet?: boolean }) => {
     const ref = req?.ref as RemoteFileRef;
     switch (req?.op) {
       case 'cached': return files.cached(ref);
@@ -263,7 +263,8 @@ function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined
       }
       case 'download': {
         const p = files.copyTo(ref, app.getPath('downloads'));
-        shell.showItemInFolder(p);
+        // `quiet`: one of many (the Library's selection), shown in the folder once at the end
+        if (req.quiet !== true) shell.showItemInFolder(p);
         return p;
       }
       case 'forget': files.forget(typeof req.computer === 'string' ? req.computer : undefined); return null;

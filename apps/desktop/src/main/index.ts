@@ -247,6 +247,7 @@ async function main(): Promise<void> {
       if (err) throw new Error(err);
     },
     trashItem: (p) => shell.trashItem(p),
+    downloadsDir: () => app.getPath('downloads'),
     openPath: async (p) => {
       if (statSync(p).isDirectory()) {
         const err = await shell.openPath(p);
