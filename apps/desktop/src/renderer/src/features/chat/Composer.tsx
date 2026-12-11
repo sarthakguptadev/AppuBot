@@ -277,7 +277,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const [dictating, setDictating] = useState(false);
 
   // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts); what the
-  // box is handed back (`seed`) comes in their place
+  // box is handed back (`seed`) comes instead
   const extras = useRef<DraftExtras>({ images, paths, files, quotes });
   extras.current = { images, paths, files, quotes };
   const seeded = useRef(seed);
