@@ -16,6 +16,7 @@ import { useCloudLink } from '../../features/cloud/cloudClient';
 import { useServerLacks } from '../../features/cloud/useCloudLacks';
 import { ResizeHandle } from './ResizeHandle';
 import { FOLDED_WIDTH, useSidebarFold } from './sidebarFold';
+import { isRailPage } from './railPages';
 import { PanelTabs } from '../ui/PanelTabs';
 import { useT } from '../../lib/i18n';
 
@@ -105,7 +106,7 @@ export function RightPanel() {
   const open = wantOpen && (!inGroup || (tab === 'computer' && remote));
   const wanted = useStore((s) => s.rightWidth);
   const folded = useSidebarFold((s) => s.folded);
-  const sidebar = useStore((s) => (folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
+  const sidebar = useStore((s) => (isRailPage(s.mainPage) ? 0 : folded ? FOLDED_WIDTH : s.sidebarWidth)) + RAIL_WIDTH;
   // a narrow window: the panel gives way so the chat stays usable (the dragged width comes back as the window grows)
   const windowWidth = useWindowWidth();
   const width = panelWidth(wanted, windowWidth, sidebar);
