@@ -6,7 +6,7 @@
  * own walk (chat-core `dryRunBoard`).
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
-import { dryRunBoard, feedsOf, runScope, upstreamOf, workflowNodeText } from '@appubot/chat-core';
+import { dryRunBoard, feedsOf, groupsOn, runScope, upstreamOf, workflowNodeText } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
@@ -40,6 +40,7 @@ function samples(): Workflow[] {
         node({ id: 'n_out', kind: 'output', x: 1872, y: 96, title: 'Reminders sent' }),
       ],
       edges: [edge('n_tr', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
+      groups: [{ id: 'g_send', name: 'Send reminders', ids: ['n_ok', 'n_out'] }],
       createdAt: ago(30 * DAY), updatedAt: ago(2 * DAY),
     }),
     WorkflowSchema.parse({
@@ -174,9 +175,9 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     'workflows.list': () => workflows,
     'workflows.create': (p) => {
       const now = Date.now();
-      return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], id: newId('wfl'), createdAt: now, updatedAt: now }));
+      return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now }));
     },
-    'workflows.update': (p) => { const w = find(p.id); return putW(WorkflowSchema.parse({ ...w, ...p.patch, id: w.id, updatedAt: Date.now() })); },
+    'workflows.update': (p) => { const w = find(p.id); const nodes = p.patch.nodes ?? w.nodes; return putW(WorkflowSchema.parse({ ...w, ...p.patch, groups: groupsOn(nodes, p.patch.groups ?? w.groups), id: w.id, updatedAt: Date.now() })); },
     'workflows.delete': (p) => { find(p.id); workflows = workflows.filter((x) => x.id !== p.id); runs = runs.filter((r) => r.workflowId !== p.id); g.emit('workflow.deleted', { id: p.id }); return { ok: true }; },
     'workflows.run': (p) => {
       const w = find(p.id);

@@ -14,6 +14,7 @@ import { Id, Timestamp } from './entities';
 export const WORKFLOWS_MAX = 200;
 export const WORKFLOW_NODES_MAX = 200;
 export const WORKFLOW_EDGES_MAX = 400;
+export const WORKFLOW_GROUPS_MAX = 100;
 export const WORKFLOW_NAME_MAX = 160;
 /** a step's text, at most */
 export const WORKFLOW_TEXT_MAX = 20_000;
@@ -127,6 +128,16 @@ export const WORKFLOW_PORTS: Record<WorkflowNodeKind, { input: boolean; output: 
 export const WorkflowEdgeSchema = z.object({ id: Id, from: Id, to: Id });
 export type WorkflowEdge = z.infer<typeof WorkflowEdgeSchema>;
 
+/** steps kept together on the board: they move as one, and fold into one card when `collapsed` */
+export const WorkflowGroupSchema = z.object({
+  id: Id,
+  /** what the person calls it (empty: a plain group name) */
+  name: z.string().max(WORKFLOW_NAME_MAX).default(''),
+  ids: z.array(Id).min(1).max(WORKFLOW_NODES_MAX),
+  collapsed: z.boolean().optional(),
+});
+export type WorkflowGroup = z.infer<typeof WorkflowGroupSchema>;
+
 export const WorkflowRunStatus = z.enum(['queued', 'running', 'waiting', 'done', 'failed', 'stopped', 'declined']);
 export type WorkflowRunStatus = z.infer<typeof WorkflowRunStatus>;
 export const WorkflowStepStatus = z.enum(['pending', 'running', 'waiting', 'done', 'failed', 'skipped', 'stopped']);
@@ -166,6 +177,7 @@ export const WorkflowSchema = z.preprocess(boardOf(true), z.object({
   enabled: z.boolean().default(true),
   nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX).default([]),
   edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX).default([]),
+  groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX).default([]),
   /** when a schedule trigger runs it next (on and scheduled only) */
   nextRunAt: Timestamp.optional(),
   /** its newest run, for the switcher */
@@ -237,6 +249,7 @@ const WorkflowFields = z.object({
   enabled: z.boolean(),
   nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX),
   edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX),
+  groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX),
 });
 
 export const WorkflowMethods = {

@@ -4,7 +4,7 @@
  * dry run that walks the board without asking anyone. One place for the computer and the apps, so the board refuses
  * just what the computer would, and a dry run shows the very text a real run sends.
  */
-import type { WorkflowEdge, WorkflowNode, WorkflowStepRun } from '@appubot/protocol';
+import type { WorkflowEdge, WorkflowGroup, WorkflowNode, WorkflowStepRun } from '@appubot/protocol';
 import { WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS } from '@appubot/protocol';
 import { t } from './i18n';
 
@@ -92,6 +92,19 @@ export function connectionProblem(nodes: readonly WorkflowNode[], edges: readonl
   if (edges.some((e) => e.from === from && e.to === to)) return t('shared.workflow.conn.exists');
   if (downstreamOf(edges, to).has(from)) return t('shared.workflow.conn.loop');
   return null;
+}
+
+/** the groups as they stand on these steps: steps that are gone leave the group, a group left empty goes, a step is in one group at most */
+export function groupsOn(nodes: readonly Pick<WorkflowNode, 'id'>[], groups: readonly (Omit<WorkflowGroup, 'name'> & { name?: string })[]): WorkflowGroup[] {
+  const here = new Set(nodes.map((n) => n.id));
+  const taken = new Set<string>();
+  const out: WorkflowGroup[] = [];
+  for (const g of groups) {
+    const ids = g.ids.filter((id) => here.has(id) && !taken.has(id));
+    for (const id of ids) taken.add(id);
+    if (ids.length) out.push({ ...g, name: g.name ?? '', ids });
+  }
+  return out;
 }
 
 /** a step's size on the board: its own when resized, else its kind's */

@@ -1,8 +1,8 @@
-// The bars over the board: the tools (pick, pan, add a step) at the bottom, the zoom bar at the bottom left (zoom, fit,
+// The bars over the board: the tools (pick, pan, search, add a step) at the bottom, the zoom bar at the bottom left (zoom, fit,
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
-import { ArrowLeft, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Square, Tidy } from '../../components/ui/icons';
+import { ArrowLeft, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy } from '../../components/ui/icons';
 import { Icon, Kbd, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
@@ -32,13 +32,14 @@ function ToolButton({ label, keys, icon, on, onClick, disabled, side = 'top' }: 
   );
 }
 
-/** the tools at the bottom: pick, pan, and add a step */
-export function ToolBar({ tool, onTool, onAdd, compact, readOnly }: { tool: Tool; onTool: (t: Tool) => void; onAdd: () => void; compact: boolean; readOnly: boolean }) {
+/** the tools at the bottom: pick, pan, search, and add a step */
+export function ToolBar({ tool, onTool, onSearch, onAdd, compact, readOnly }: { tool: Tool; onTool: (t: Tool) => void; onSearch: () => void; onAdd: () => void; compact: boolean; readOnly: boolean }) {
   const t = useT();
   return (
     <Bar className="bottom-2.5 left-1/2 -translate-x-1/2">
       <ToolButton label={t('workflows.tool.select')} keys={['V']} icon={MousePointer2} on={tool === 'select'} onClick={() => onTool('select')} />
       <ToolButton label={t('workflows.tool.pan')} keys={['H']} icon={Hand} on={tool === 'pan'} onClick={() => onTool('pan')} />
+      <ToolButton label={t('workflows.search')} keys={[MOD, 'F']} icon={Search} onClick={onSearch} />
       <span className="wf-sep" />
       <button type="button" aria-label={t('workflows.addStep')} disabled={readOnly} onClick={onAdd} className={cn('wf-cta h-[34px] text-[15px]', compact ? 'w-[34px]' : 'px-3.5')}>
         <Icon icon={Plus} size={16} />{compact ? null : t('workflows.addStep')}
@@ -106,7 +107,13 @@ export function RunControls({ runs, current, viewing, paused, canRun, onRun, onS
         <span className="flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg-2)]" role="status">
           <ProgressRing done={done} total={total} />
           <span className="max-w-[200px] truncate">{waitingAt ? t('workflows.waitingAt', { step: label(waitingAt) }) : going.status === 'queued' ? t('workflows.status.queued') : t('workflows.status.running')}</span>
-          {live.length > 1 ? <span className="tabular-nums text-[var(--wf-muted)]">+{live.length - 1}</span> : null}
+          {live.length > 1 ? (
+            <Menu
+              align="end"
+              items={live.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: t(`workflows.status.${r.status}`), current: current?.id === r.id, onSelect: () => onView(r.id) }))}
+              trigger={(p) => <button {...p} type="button" aria-label={t('workflows.openRuns', { n: live.length })} className="rounded-full px-1.5 tabular-nums text-[var(--wf-muted)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-fg)]">+{live.length - 1}</button>}
+            />
+          ) : null}
         </span>
       ) : current?.status === 'failed' && !viewing ? (
         <span className="flex h-7 items-center px-2 text-[14px] text-[var(--wf-danger)]">{t('workflows.failedAt', { step: label(current.nodes[current.stepRuns.findIndex((s) => s.status === 'failed')]) })}</span>

@@ -1,10 +1,11 @@
 // One workflow's board as it's edited: its steps and connections, what's picked, undo and redo (100 deep), and the
 // save to the computer a moment after the last change. The computer's copy wins while nothing here waits to be saved.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Workflow, WorkflowEdge, WorkflowNode } from '@appubot/protocol';
+import type { Workflow } from '@appubot/protocol';
 import { saveWorkflow } from './workflowsClient';
+import type { BoardDoc } from './boardOps';
 
-export interface BoardDoc { nodes: WorkflowNode[]; edges: WorkflowEdge[] }
+export type { BoardDoc };
 
 /** undo keeps this many steps back */
 export const UNDO_DEPTH = 100;
@@ -24,8 +25,10 @@ export function redoOf(h: History, now: BoardDoc): { h: History; doc: BoardDoc }
 }
 
 /** `persist` keeps the board (by default, saved on the workflow); a blank workflow not yet saved passes its own */
+const NO_GROUPS: BoardDoc['groups'] = [];
+
 export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
-  const [doc, setDoc] = useState<BoardDoc>({ nodes: w.nodes, edges: w.edges });
+  const [doc, setDoc] = useState<BoardDoc>({ nodes: w.nodes, edges: w.edges, groups: w.groups ?? NO_GROUPS });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const history = useRef<History>({ past: [], future: [] });
   const [, bump] = useState(0);
@@ -40,7 +43,7 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
     if (persist) persist(docRef.current);
     else void saveWorkflow(w.id, docRef.current);
   }, [w.id, persist]);
-  useEffect(() => { if (!timer.current) setDoc({ nodes: w.nodes, edges: w.edges }); }, [w.nodes, w.edges]);
+  useEffect(() => { if (!timer.current) setDoc({ nodes: w.nodes, edges: w.edges, groups: w.groups ?? NO_GROUPS }); }, [w.nodes, w.edges, w.groups]);
   useEffect(() => () => flush(), [flush]);
 
   const save = () => {

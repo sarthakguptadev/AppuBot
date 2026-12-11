@@ -2,10 +2,10 @@
 // in it, its kind's panels (a heading that picks the type, chips, fields, the text it's given), its newest result and a
 // full-width run button; out on its sides, its typed ports. Kinds: a trigger (by hand or on a schedule), a prompt, an
 // agent step (a bot and its task), an approval, an output and a wait.
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
 import { nodeSize, workflowNodeProblem } from '@appubot/chat-core';
-import { Bell, Bot as BotIcon, Braces, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
+import { Bell, Bot as BotIcon, Braces, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { openThread } from '../../lib/actions';
@@ -28,7 +28,7 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode, onHeight }: {
+export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
   node: WorkflowNode;
   run: NodeRun;
   selected: boolean;
@@ -46,8 +46,6 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   onRetry: () => void;
   onAnswer: (approve: boolean, note?: string) => void;
   onFocusNode: () => void;
-  /** the card's height as drawn, whenever it changes (its ports sit halfway down it) */
-  onHeight?: (h: number) => void;
 }) {
   const t = useT();
   const size = nodeSize(n);
@@ -58,25 +56,13 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   const problem = workflowNodeProblem(n, botName, hasInput);
   const locked = readOnly || !!n.locked;
   const fixedHeight = n.kind === 'prompt' || n.kind === 'agent';
-  const card = useRef<HTMLDivElement>(null);
-  const reported = useRef(0);
-  useLayoutEffect(() => {
-    const el = card.current;
-    if (!el || !onHeight) return;
-    const tell = () => { const h = el.offsetHeight; if (h && h !== reported.current) { reported.current = h; onHeight(h); } };
-    tell();
-    if (typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(tell);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [onHeight]);
   const kind = t(`workflows.kind.${n.kind}`);
   return (
     <div
-      ref={card}
       role="group"
       aria-label={n.name?.trim() || kind}
       data-node={n.id}
+      tabIndex={-1}
       data-selected={selected}
       data-status={status}
       data-invalid={status === 'failed'}
@@ -102,6 +88,7 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
           className="wf-label-name"
         />
         <span className="flex-1" />
+        {n.locked ? <Tooltip label={t('workflows.locked')}><span className="grid shrink-0 text-[var(--wf-muted)]"><Icon icon={Lock} size={13} /></span></Tooltip> : null}
         <StepStatus step={s} live={run.live} />
         {!locked && (n.kind === 'agent' || n.kind === 'output') ? <Settings node={n} onChange={onChange} /> : null}
       </div>
