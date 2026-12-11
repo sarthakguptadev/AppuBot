@@ -31,7 +31,7 @@ function addCopies(d: BoardDoc, nodes: readonly WorkflowNode[], edges: readonly 
     const { locked: _l, ...rest } = n;
     return { ...rest, id: map.get(n.id)!, x: snap(n.x + by.x), y: snap(n.y + by.y), ...(n.name && rename ? { name: rename(n.name) } : {}) } as WorkflowNode;
   });
-  const links = edges.filter((e) => map.has(e.from) && map.has(e.to)).map((e) => ({ id: newId('wfe'), from: map.get(e.from)!, to: map.get(e.to)! }));
+  const links = edges.filter((e) => map.has(e.from) && map.has(e.to)).map((e) => ({ id: newId('wfe'), from: map.get(e.from)!, to: map.get(e.to)!, ...(e.branch ? { branch: e.branch } : {}) }));
   return { doc: { ...d, nodes: [...d.nodes, ...copies], edges: [...d.edges, ...links] }, ids: copies.map((c) => c.id) };
 }
 
@@ -133,7 +133,11 @@ export function insertOnEdge(d: BoardDoc, edgeId: string, node: WorkflowNode, si
   const push = Math.max(0, x + sn.w + TIDY_COLUMN_GAP - b.x);
   const after = push ? downstreamWith(d.edges, b.id) : new Set<string>();
   const nodes = [...d.nodes.map((n) => (after.has(n.id) && !n.locked ? { ...n, x: snap(n.x + push) } : n)), placed];
-  const edges = [...d.edges.filter((x) => x.id !== edgeId), { id: newId('wfe'), from: a.id, to: placed.id }, { id: newId('wfe'), from: placed.id, to: b.id }];
+  const edges = [
+    ...d.edges.filter((x) => x.id !== edgeId),
+    { id: newId('wfe'), from: a.id, to: placed.id, ...(e.branch ? { branch: e.branch } : {}) },
+    { id: newId('wfe'), from: placed.id, to: b.id, ...(WORKFLOW_PORTS[placed.kind].branches ? { branch: 'yes' as const } : {}) },
+  ];
   return { ...d, nodes, edges };
 }
 const downstreamWith = (edges: readonly WorkflowEdge[], id: string): Set<string> => {

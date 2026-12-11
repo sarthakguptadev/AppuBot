@@ -1,6 +1,6 @@
 // The board's geometry: the camera (where the board sits and how far it's zoomed), snapping, where a step's ports
 // are, the line a connection draws, and what fits in a box. Pure, so the board and its tests share it.
-import { WORKFLOW_GRID, WORKFLOW_PORTS, type WorkflowNode } from '@appubot/protocol';
+import { WORKFLOW_GRID, WORKFLOW_PORTS, type WorkflowBranch, type WorkflowNode } from '@appubot/protocol';
 import { nodeSize } from '@appubot/chat-core';
 
 export const ZOOM_MIN = 0.25;
@@ -79,11 +79,24 @@ export const boxFrom = (a: Point, b: Point): Box => ({ x: Math.min(a.x, b.x), y:
  * Where a step's input (left) or output (right) port sits on the board, or null when its kind has none: out from the
  * card's side, halfway down it (`h`, the card's height as drawn, else its kind's).
  */
-export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number): Point | null {
+export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number, branch?: WorkflowBranch, withRun = true): Point | null {
   const ports = WORKFLOW_PORTS[n.kind];
   if (side === 'in' ? !ports.input : !ports.output) return null;
   const size = nodeSize(n);
-  return { x: side === 'in' ? n.x - PORT_OUT : n.x + size.w + PORT_OUT, y: n.y + (h ?? size.h) / 2 };
+  const tall = h ?? size.h;
+  if (side === 'out' && ports.branches) return { x: n.x + size.w + PORT_OUT, y: n.y + tall - branchPortFromBottom(branch ?? 'yes', withRun) };
+  return { x: side === 'in' ? n.x - PORT_OUT : n.x + size.w + PORT_OUT, y: n.y + tall / 2 };
+}
+
+/** a condition's yes and no rows: this tall, the card's last rows above its run button (when it shows one) */
+export const BRANCH_ROW = 36;
+const CARD_PAD = 8;
+const CARD_GAP = 8;
+const RUN_H = 36;
+/** how far up from a condition card's bottom its yes or no port sits */
+export function branchPortFromBottom(branch: WorkflowBranch, withRun: boolean): number {
+  const below = CARD_PAD + (withRun ? RUN_H + CARD_GAP : 0) + (branch === 'yes' ? BRANCH_ROW + CARD_GAP : 0);
+  return below + BRANCH_ROW / 2;
 }
 
 /** a connection's line: a curve leaving the output rightwards and arriving at the input from the left */

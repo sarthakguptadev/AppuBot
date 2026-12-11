@@ -34,6 +34,8 @@ export interface CreateThreadOptions {
   task?: ThreadTask;
   /** a workflow step's thread (`WorkflowsService`): it never becomes its bot's current chat either */
   workflow?: Thread['workflow'];
+  /** another agent, model and effort than the bot's (a workflow step's model) */
+  model?: { providerId?: string; modelId?: string; effort?: string };
 }
 
 export class ThreadsService {
@@ -133,29 +135,30 @@ export class ThreadsService {
   create(o: CreateThreadOptions): Thread {
     const bot = this.ctx.s.bots.require(o.botId);
     const now = Date.now();
+    const providerId = o.model?.providerId ?? bot.providerId;
     // The agent only reports its models/modes once a session starts (the first message). Until then a new chat
     // borrows them from the latest chat on the same provider, so the composer's pickers show from the start and a
     // pick made now is applied when the session starts.
     const known = this.list()
-      .filter((t) => t.providerId === bot.providerId && (t.models.length || t.modes.length))
+      .filter((t) => t.providerId === providerId && (t.models.length || t.modes.length))
       .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-    const fromBot = known?.botId === bot.id;
-    const modelId = bot.modelId ?? (fromBot ? known.modelId : undefined);
+    const fromBot = known?.botId === bot.id && !o.model?.providerId;
+    const modelId = o.model?.providerId ? o.model.modelId : bot.modelId ?? (fromBot ? known.modelId : undefined);
     const thread = ThreadSchema.parse({
       id: newId('thr'),
       botId: bot.id,
       title: o.title?.trim() || DEFAULT_TITLE,
-      providerId: bot.providerId,
+      providerId,
       cwd: o.cwd || bot.workspace,
       status: 'idle',
-      modeId: bot.modeId ?? (fromBot ? known.modeId : undefined),
+      modeId: o.model?.providerId ? undefined : bot.modeId ?? (fromBot ? known.modeId : undefined),
       modelId,
       modes: known?.modes ?? [],
       models: known?.models ?? [],
-      effortId: bot.effort,
-      efforts: this.knownEfforts(bot.providerId, modelId),
+      effortId: o.model?.providerId ? o.model.effort ?? '' : bot.effort,
+      efforts: this.knownEfforts(providerId, modelId),
       fast: bot.fast,
-      ...(bot.modelOptions?.length ? { modelOptions: bot.modelOptions } : {}),
+      ...(bot.modelOptions?.length && !o.model?.providerId ? { modelOptions: bot.modelOptions } : {}),
       fastAvailable: known?.fastAvailable ?? false,
       commands: known?.commands ?? [],
       source: o.source ?? 'desktop',
