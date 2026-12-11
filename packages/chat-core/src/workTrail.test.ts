@@ -228,6 +228,9 @@ describe('words', () => {
     expect(trailSentence(gmail, true).verb).toBe('Using Gmail');
     expect(trailSentence(tool('other', { title: 'mcp__appubot__vault_list' }), false).verb).toBe('Looked in your Vault');
     expect(trailSentence(tool('other', { title: 'mcp__appubot__something_new' }), false).verb).toBe('Used something new');
+    expect(trailSentence(tool('other', { title: 'mcp__appubot__dashboard_set_card', rawInput: { title: 'Revenue' } }), true)).toMatchObject({ verb: 'Changing the Dashboard', object: 'Revenue' });
+    expect(trailSentence(tool('other', { title: 'mcp__appubot__dashboard_list_cards' }), false).verb).toBe('Looked at the Dashboard');
+    expect(trailSentence(tool('other', { title: 'mcp__appubot__dashboard_remove_card' }), false).verb).toBe('Removed a Dashboard card');
     expect(trailSentence(shell('npm test'), false)).toMatchObject({ verb: 'Ran', object: 'npm test' });
     expect(workCategory(tool('other', { title: 'mcp__appubot__mac_files_find' }))).toBe('research');
   });

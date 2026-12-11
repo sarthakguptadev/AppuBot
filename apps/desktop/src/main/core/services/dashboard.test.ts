@@ -100,6 +100,58 @@ describe('what a bot can do with the board', () => {
   });
 });
 
+describe('the bots\' chart lines, list and refusals', () => {
+  it('takes a chart as text lines, never with data too, and keeps a card\'s data when a change leaves it out', () => {
+    const set = svc().agentSet(agent, { id: 'rev', title: 'Revenue', kind: 'chart', chart: 'type: bar\nunit: USD\nmonth,Revenue\nJan,1200\nFeb,1450' });
+    expect(set.text).toContain('(id rev)');
+    expect(svc().get().cards[0]!.data).toMatchObject({ type: 'bar', unit: 'USD', labels: ['Jan', 'Feb'], series: [{ name: 'Revenue', values: [1200, 1450] }] });
+    svc().agentSet(agent, { id: 'rev', title: 'Revenue this year', kind: 'chart' });
+    expect(svc().get().cards[0]).toMatchObject({ title: 'Revenue this year', data: { labels: ['Jan', 'Feb'] } });
+    expect(() => svc().agentSet(agent, { title: 'X', kind: 'chart', chart: 'type: bar\na,b\nc,1', data: { type: 'bar' } })).toThrow(/not both/);
+    expect(() => svc().agentSet(agent, { title: 'X', kind: 'note', chart: 'type: bar\na,b\nc,1' })).toThrow(/for a chart card/);
+    expect(() => svc().agentSet(agent, { title: 'X', kind: 'chart' })).toThrow(/A new card needs data or chart/);
+    expect(() => svc().agentSet(agent, { title: 'X', kind: 'chart', chart: 'month,Revenue\nJan,1' })).toThrow(/doesn't read: start with a type line.*header row and comma-separated data rows/);
+    expect(() => svc().agentSet(agent, { title: 'X', kind: 'chart', data: { type: 'bar' } })).toThrow(/send the chart as text lines/);
+    expect(() => svc().agentSet(agent, { title: '  ', kind: 'number', data: { value: 1 } })).toThrow(/needs a title/);
+  });
+
+  it('lists when each card changed, the words it answers, a chart\'s type but not its data, and a command only to its maker', () => {
+    const maker = core.services.bots.create({ name: 'Ledger', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const other = core.services.bots.create({ name: 'Scout', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const me = { threadId: 'thr_1', botId: maker.id };
+    const them = { threadId: 'thr_2', botId: other.id };
+    svc().agentSet(me, { id: 'rev', title: 'Revenue', kind: 'chart', chart: 'type: bar\nmonth,Revenue,Costs\nJan,1200,800\nFeb,1450,760', request: 'how is money going' });
+    svc().agentSet(me, { id: 'load', title: 'Load', kind: 'number', data: { value: 1 }, refresh: { command: 'uptime | cut -d, -f3', everyMinutes: 5 } });
+    const mine = svc().agentList(me).text;
+    expect(mine).toMatch(/rev · chart · "Revenue" · .* · made by you; changed \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC; asked: "how is money going"/);
+    expect(mine).toContain('data: bar chart, 2 row(s), 2 series (list this card by id for its data)');
+    expect(mine).not.toContain('1450');
+    expect(mine).toContain('refresh: command uptime | cut -d, -f3 every');
+    expect(svc().agentList(me, 'rev').text).toContain('1450');
+    expect(svc().agentList(them).text).toMatch(/refresh: command every/);
+    expect(svc().agentList(them).text).not.toContain('uptime');
+    expect(() => svc().agentList(me, 'nope')).toThrow(/List the cards first/);
+  });
+
+  it('leaves a card\'s refresh to the bot that made it, and takes a bot\'s cards away with it', () => {
+    const maker = core.services.bots.create({ name: 'Ledger', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const other = core.services.bots.create({ name: 'Scout', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    const me = { threadId: 'thr_1', botId: maker.id };
+    const them = { threadId: 'thr_2', botId: other.id };
+    svc().agentSet(me, { id: 'load', title: 'Load', kind: 'number', data: { value: 1 }, refresh: { command: 'uptime', everyMinutes: 5 } });
+    expect(() => svc().agentSet(them, { id: 'load', title: 'Load', kind: 'number', data: { value: 1 }, refresh: { command: 'rm -rf ~', everyMinutes: 5 } })).toThrow(/Only the bot that made this card/);
+    expect(() => svc().agentSet(them, { id: 'load', title: 'Load', kind: 'number', data: { value: 1 }, refresh: null })).toThrow(/Only the bot that made this card/);
+    svc().agentSet(them, { id: 'load', title: 'Load now', kind: 'number', data: { value: 2 } });
+    svc().agentSet(them, { id: 'load', title: 'Load now', kind: 'number', data: { value: 2 }, refresh: { command: 'uptime', everyMinutes: 5 } });
+    expect(svc().get().cards[0]!.source!.target).toBe('uptime');
+    svc().agentSet(them, { id: 'leads', title: 'Leads', kind: 'number', data: { value: 7 } });
+    expect(svc().agentRemove(me, 'leads').text).toContain('(id leads)');
+    svc().agentSet(them, { id: 'leads', title: 'Leads', kind: 'number', data: { value: 7 } });
+    svc().forgetBot(maker.id);
+    expect(svc().get().cards.map((c) => c.id)).toEqual(['leads']);
+  });
+});
+
 describe('the board', () => {
   it('adds new cards last, keeps them in dashboard.json, and reads them back after a restart', () => {
     svc().agentSet(agent, { id: 'a', title: 'Open issues', kind: 'number', data: { value: 12, spark: [8, 10, 12] } });
@@ -420,7 +472,8 @@ describe('a refresh answer', () => {
     expect(answerData('list', { items: [] }, '["a","b"]')).toEqual({ items: [{ text: 'a' }, { text: 'b' }] });
     expect(answerData('table', { columns: ['x'], rows: [] }, '[{"name":"a","n":1}]')).toEqual({ columns: ['name', 'n'], rows: [['a', 1]] });
     expect(answerData('progress', { items: [{ label: 'Done', value: 1 }] }, '64')).toEqual({ items: [{ label: 'Done', value: 64 }] });
-    expect(() => answerData('chart', { type: 'line', labels: [], series: [{ name: 'a', values: [] }] }, 'hello')).toThrow(/JSON object/);
+    expect(() => answerData('chart', { type: 'line', labels: [], series: [{ name: 'a', values: [] }] }, 'hello')).toThrow(/type line/);
+    expect(answerData('chart', { type: 'line', labels: [], series: [] }, '```chart\ntype: line\nday,Load\nMon,0.4\n```')).toMatchObject({ type: 'line', labels: ['Mon'], series: [{ name: 'Load', values: [0.4] }] });
     expect(answerData('code', { code: '', language: 'sh' }, 'uptime: 3 days\n')).toEqual({ code: 'uptime: 3 days', language: 'sh' });
     expect(answerData('mermaid', { source: 'graph LR' }, 'graph TD\n  A --> B')).toEqual({ source: 'graph TD\n  A --> B' });
     expect(answerData('gauge', { value: 1, unit: '%' }, '81')).toEqual({ value: 81, unit: '%' });

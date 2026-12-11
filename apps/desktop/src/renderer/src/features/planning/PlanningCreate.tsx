@@ -8,7 +8,8 @@ import { BotAvatar, Button, FIELD_CLASS, Icon, Menu, Spinner, Switch, Textarea, 
 import { call } from '../../lib/actions';
 import { byId, setState, upsertBy } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { DEFAULT_SCHED, SchedulePicker, cronOf, type SchedState } from '../routines/SchedulePicker';
+import { SchedulePicker } from '../routines/SchedulePicker';
+import { DEFAULT_SENTENCE, cronOfSentence, type Sentence } from '../routines/scheduleSentence';
 import { startTime } from './plan';
 
 /** where the card opens: the point (window coordinates) and the day, with the hour when one was picked */
@@ -28,7 +29,10 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const bot = bots.find((b) => b.id === botId) ?? bots[0]!;
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [sched, setSched] = useState<SchedState>(() => ({ ...DEFAULT_SCHED, freq: 'days', days: [new Date(at.day).getDay()], time: startTime(at.day, now, at.hour) }));
+  const [sched, setSched] = useState<Sentence>(() => {
+    const d = new Date(at.day);
+    return { ...DEFAULT_SENTENCE, kind: 'weekly', weekday: d.getDay(), day: d.getDate(), month: d.getMonth() + 1, time: startTime(at.day, now, at.hour) };
+  });
   const [notify, setNotify] = useState(true);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -70,7 +74,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     };
   }, []);
 
-  const schedule = cronOf(sched);
+  const schedule = cronOfSentence(sched);
   const noName = !name.trim();
   const noPrompt = !prompt.trim();
 
@@ -98,14 +102,14 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   return createPortal(
     <>
       {/* a click anywhere outside only closes the card */}
-      <div aria-hidden className="fixed inset-0 z-[69]" onMouseDown={(e) => { e.preventDefault(); close.current(); }} onContextMenu={(e) => { e.preventDefault(); close.current(); }} />
+      <div aria-hidden className="fixed inset-0 z-[58]" onMouseDown={(e) => { e.preventDefault(); close.current(); }} onContextMenu={(e) => { e.preventDefault(); close.current(); }} />
       <form
         ref={panel}
         role="dialog"
         aria-label={t('routines.new')}
         onSubmit={(e) => void submit(e)}
         style={pos ? { top: pos.top, left: pos.left, width: WIDTH } : { top: -9999, left: -9999, width: WIDTH }}
-        className="glass-popover ab-pop squircle no-drag fixed z-[70] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto rounded-[12px] p-3"
+        className="glass-popover ab-pop squircle no-drag fixed z-[59] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto rounded-[12px] p-3"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="px-1 text-copy font-semibold text-fg">{t('routines.new')}</h2>
@@ -150,7 +154,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         </label>
         <div className="flex flex-col gap-1.5">
           <span className={label}>{t('routines.dialog.schedule')}</span>
-          <SchedulePicker value={sched} onChange={(p) => setSched((s) => ({ ...s, ...p }))} />
+          <SchedulePicker value={sched} onChange={setSched} />
         </div>
         <label className="flex flex-col gap-1.5">
           <span className={label}>{t('routines.dialog.prompt')}</span>

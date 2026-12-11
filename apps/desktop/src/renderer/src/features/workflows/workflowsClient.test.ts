@@ -8,7 +8,7 @@ vi.mock('../../lib/gateway', () => ({ activeComputer: () => 'mac', rpc: vi.fn() 
 vi.mock('../../lib/actions', () => ({ call: vi.fn() }));
 
 const { setState } = await import('../../lib/store');
-const { WORKFLOWS_KEY, asWorkflows, workflowUpdated, workflowsNow } = await import('./workflowsClient');
+const { WORKFLOWS_KEY, asWorkflows, keepNewestRecords, workflowUpdated, workflowsNow } = await import('./workflowsClient');
 
 const oldShape = {
   id: 'wfl_old', name: 'Morning brief', enabled: true, trigger: { kind: 'schedule', cron: '30 8 * * 1-5' },
@@ -38,5 +38,20 @@ describe('workflows as read', () => {
     workflowUpdated(oldShape as never);
     workflowUpdated({ id: 'junk' } as never);
     expect(workflowsNow().map((w) => [w.id, w.nodes.length])).toEqual([['wfl_old', 3]]);
+  });
+});
+
+describe('a run\'s step records', () => {
+  const run = (tries: number[][]) => ({
+    id: 'r', workflowId: 'w', number: 1, trigger: 'manual', dryRun: false, status: 'done', name: 'W', nodes: [], edges: [], groups: [], createdAt: 0,
+    stepRuns: tries.map((at, i) => ({ stepId: `n${i}`, status: 'done', attempts: at.map((startedAt) => ({ startedAt })) })),
+  }) as never;
+  it('keeps the newest, each step keeping its last try', () => {
+    const r = keepNewestRecords(run([[1, 5, 9], [2, 3]]), 3);
+    expect(r.stepRuns.map((s) => s.attempts.map((a) => a.startedAt))).toEqual([[5, 9], [3]]);
+  });
+  it('leaves a run under the cap as it is', () => {
+    const r = run([[1, 2]]);
+    expect(keepNewestRecords(r, 5)).toBe(r);
   });
 });

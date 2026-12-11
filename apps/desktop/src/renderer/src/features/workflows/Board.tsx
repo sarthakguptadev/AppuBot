@@ -15,6 +15,8 @@ import { NodeCard, type NodeRun } from './NodeCard';
 import { AddMenu } from './AddMenu';
 import { SearchPanel } from './SearchPanel';
 import { SelectionBar } from './SelectionBar';
+import { RunEdge } from './RunEdge';
+import { edgeTone } from './runTone';
 import {
   DRAG_SLOP, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
   type Box, type Camera, type Point,
@@ -291,14 +293,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     const step = i >= 0 ? run.stepRuns[i] : undefined;
     return { step: step?.status === 'skipped' && !live ? undefined : step, runId: run.id, live };
   };
-  const toneOf = (from: string, to: string): string | undefined => {
-    const a = runOf(from).step?.status;
-    const b = runOf(to).step?.status;
-    if (b === 'failed' || (a === 'failed' && b === 'skipped')) return 'failed';
-    if (live && a === 'done' && (b === 'running' || b === 'waiting')) return 'running';
-    if (a === 'done' && b && b !== 'pending' && b !== 'skipped') return 'done';
-    return undefined;
-  };
+  const toneOf = (from: string, to: string) => edgeTone(runOf(from).step?.status, runOf(to).step?.status, { open: live, past: viewingPast });
   /** a folded group's worst state: failed, then waiting, then running */
   const worstOf = (ids: string[]): 'failed' | 'waiting' | 'running' | undefined => {
     const st = ids.map((id) => runOf(id).step?.status);
@@ -645,7 +640,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             const d = edgePath(pa, pb);
             return (
               <g key={x.id} onPointerEnter={() => setEdgeHover(x.id)} onPointerLeave={() => setEdgeHover((h) => (h === x.id ? null : h))} onContextMenu={(e) => edgeMenu(x.id, e)}>
-                <path className="wf-edge" d={d} data-tone={toneOf(x.from, x.to)} />
+                <RunEdge d={d} tone={toneOf(x.from, x.to)} />
                 <path className="wf-edge-hit" d={d} />
               </g>
             );

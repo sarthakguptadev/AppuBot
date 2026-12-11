@@ -19,7 +19,7 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REQUEST_MAX, DASHBOARD_ROWS_MAX, DashboardCardKind, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
+  DASHBOARD_ORIGINS_MAX, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
   type Dashboard, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
@@ -159,6 +159,9 @@ export function answerData(kind: DashboardCardKind, data: Record<string, unknown
       if (n !== null && !(isObject(v) && 'spark' in v)) next.spark = [...(Array.isArray(data.spark) ? (data.spark as number[]) : []), n].slice(-SPARK_KEEP);
       break;
     }
+    case 'chart':
+      next = typeof v === 'string' ? chartFromText(v) : { ...data, ...(isObject(v) ? v : {}) };
+      break;
     case 'note':
       next = typeof v === 'string' || typeof v === 'number' ? { text: String(v) } : { ...data, ...(isObject(v) ? v : {}) };
       break;
@@ -187,7 +190,7 @@ export function answerData(kind: DashboardCardKind, data: Record<string, unknown
           : { ...data, ...(isObject(v) ? v : {}) };
     }
   }
-  if (!isObject(v) && !Array.isArray(v) && ['chart', 'image', 'media'].includes(kind)) throw new Error(`A ${kind} card needs a JSON object`);
+  if (!isObject(v) && !Array.isArray(v) && ['image', 'media'].includes(kind)) throw new Error(`A ${kind} card needs a JSON object`);
   const r = DASHBOARD_DATA[kind].safeParse(next);
   if (!r.success) throw new Error(`The answer doesn't fit a ${kind} card: ${problem(r.error)}`);
   return r.data as Record<string, unknown>;
@@ -230,6 +233,15 @@ function normalize(raw: unknown): DashboardFile {
     return out;
   };
   return { cards: cards.slice(0, DASHBOARD_CARDS_MAX), allowed: keep(file.allowed), allowedNetwork: keep(file.allowedNetwork) };
+}
+
+const CHART_ADVICE = 'Or send the chart as text lines in chart: a type line (type: line), then a header row and comma-separated data rows.';
+
+/** a chart as the board's list tells it: its type and how much it holds, not its data */
+function chartSummary(data: Record<string, unknown>): string {
+  const n = (k: string) => (Array.isArray(data[k]) ? (data[k] as unknown[]).length : 0);
+  const rows = n('links') || n('candles') || n('tasks') || n('labels') || (Array.isArray(data.series) ? Math.max(0, ...(data.series as { points?: unknown[] }[]).map((s) => s.points?.length ?? 0)) : 0);
+  return `${String(data.type)} chart, ${rows} row(s)${n('series') ? `, ${n('series')} series` : ''}`;
 }
 
 const minutes = (s: number): string => {
@@ -484,21 +496,26 @@ export class DashboardService {
   /** `dashboard_list_cards`: each card in a line */
   agentList(a: AgentContext, id?: string): MethodResult<'agent.dashboard.list'> {
     const cards = this.cards();
-    const line = (c: StoredCard, dataMax: number) => {
+    const line = (c: StoredCard, whole: boolean) => {
       const where = `${c.w}×${c.h}, number ${cards.indexOf(c) + 1}`;
-      const refresh = c.source ? `; refresh: ${c.source.kind} ${c.source.target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
+      const target = c.source && (c.source.kind === 'url' || c.botId === a.botId) ? ` ${c.source.target}` : '';
+      const refresh = c.source ? `; refresh: ${c.source.kind}${target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
       const net = c.network?.length ? `; internet: ${c.network.join(', ')}, ${this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
+      const changed = `; changed ${new Date(Math.max(c.updatedAt, c.refreshedAt ?? 0)).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+      const asked = c.request ? `; asked: "${c.request}"` : '';
       const json = JSON.stringify(c.data);
-      const data = json.length > dataMax ? `${json.slice(0, dataMax)}… (cut: list this card by id for all of it)` : json;
-      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where} · ${this.maker(a, c)}${refresh}${net}\n  data: ${data}`;
+      const data = whole ? (json.length > ONE_CARD_MAX ? `${json.slice(0, ONE_CARD_MAX)}… (cut at ${ONE_CARD_MAX.toLocaleString('en-US')} characters)` : json)
+        : c.kind === 'chart' ? `${chartSummary(c.data)} (list this card by id for its data)`
+          : json.length > 600 ? `${json.slice(0, 600)}… (cut: list this card by id for all of it)` : json;
+      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where} · ${this.maker(a, c)}${changed}${asked}${refresh}${net}\n  data: ${data}`;
     };
     if (id) {
       const c = cards.find((x) => x.id === id);
-      if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard`);
-      return { text: line(c, ONE_CARD_MAX) };
+      if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard. List the cards first for the ids.`);
+      return { text: line(c, true) };
     }
     if (!cards.length) return { text: 'The Dashboard has no cards.' };
-    return { text: `${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, 600)).join('\n')}` };
+    return { text: `${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, false)).join('\n')}` };
   }
 
   /** who made a card, as a bot reads it */
@@ -522,8 +539,12 @@ export class DashboardService {
     if (!CARD_ID.test(id)) throw new RpcError('invalid_params', 'A card id is letters, digits, - and _ (60 at most).');
     const old = this.cards().find((c) => c.id === id);
     if (!old && this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
-    const data = p.kind === 'image' ? this.imageData(p.data, old) : p.kind === 'media' ? this.mediaData(p.data, old) : this.parseData(p.kind, p.data);
+    if (!p.title.trim()) throw new RpcError('invalid_params', 'A card needs a title.');
+    const data = this.contentOf(p, old);
     const source = this.sourceOf(p, old);
+    if (old?.botId && old.botId !== a.botId && p.refresh !== undefined && (old.source ? dashboardSourceKey(old.source) : '') !== (source ? dashboardSourceKey(source) : '')) {
+      throw new RpcError('forbidden', 'Only the bot that made this card changes its refresh. Leave refresh out to keep it.');
+    }
     const network = this.networkOf(p, old, data);
     const changedNetwork = !!network && (!old?.network || dashboardNetworkKey(old.network) !== dashboardNetworkKey(network));
     const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
@@ -570,7 +591,7 @@ export class DashboardService {
   agentRemove(a: AgentContext, id: string): MethodResult<'agent.dashboard.remove'> {
     const c = this.card(id);
     this.remove(id);
-    return { text: `Removed "${c.title}" from the Dashboard.${this.othersNote(a, c).replace('changed', 'removed')}` };
+    return { text: `Removed "${c.title}" (id ${id}) from the Dashboard.${this.othersNote(a, c).replace('changed', 'removed')}` };
   }
 
   /** the card's size: the bot's (refused, naming the nearest that fits, when it doesn't fit), else the card's own grown to fit, else a new card's */
@@ -588,9 +609,38 @@ export class DashboardService {
     return defaultSize(p.kind, data);
   }
 
+  /** a bot's cards go with it */
+  forgetBot(botId: string): void {
+    const gone = this.cards().filter((c) => c.botId === botId).map((c) => c.id);
+    if (!gone.length) return;
+    for (const id of gone) this.due.delete(id);
+    this.save((f) => {
+      const allowed = { ...f.allowed };
+      const allowedNetwork = { ...f.allowedNetwork };
+      for (const id of gone) { delete allowed[id]; delete allowedNetwork[id]; }
+      return { cards: f.cards.filter((c) => !gone.includes(c.id)), allowed, allowedNetwork };
+    });
+  }
+
+  /** what the card shows: its data, or a chart's text lines; a change with neither keeps the card's own */
+  private contentOf(p: DashboardSetParams, old: StoredCard | undefined): Record<string, unknown> {
+    if (p.data !== undefined && p.chart !== undefined) throw new RpcError('invalid_params', 'Give data or chart, not both.');
+    if (p.chart !== undefined) {
+      if (p.kind !== 'chart') throw new RpcError('invalid_params', 'chart (text lines) is for a chart card; give data for a ' + p.kind + ' card.');
+      let lines: Record<string, unknown>;
+      try { lines = chartFromText(p.chart); } catch (e) { throw new RpcError('invalid_params', `The chart text doesn't read: ${errMsg(e)}. ${CHART_ADVICE}`); }
+      return this.parseData('chart', lines);
+    }
+    if (p.data === undefined) {
+      if (old && old.kind === p.kind) return old.data as Record<string, unknown>;
+      throw new RpcError('invalid_params', `A new card needs data${p.kind === 'chart' ? ' or chart (text lines)' : ''}.`);
+    }
+    return p.kind === 'image' ? this.imageData(p.data, old) : p.kind === 'media' ? this.mediaData(p.data, old) : this.parseData(p.kind, p.data);
+  }
+
   private parseData(kind: DashboardCardKind, data: unknown): Record<string, unknown> {
     const r = DASHBOARD_DATA[kind].safeParse(data);
-    if (!r.success) throw new RpcError('invalid_params', `data doesn't fit a ${kind} card: ${problem(r.error)}`);
+    if (!r.success) throw new RpcError('invalid_params', `data doesn't fit a ${kind} card: ${problem(r.error)}${kind === 'chart' ? `. ${CHART_ADVICE}` : ''}`);
     return r.data as Record<string, unknown>;
   }
 

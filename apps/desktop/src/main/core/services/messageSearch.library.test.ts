@@ -140,6 +140,17 @@ describe('the Library', () => {
     expect(library({ limit: 1, cursor: first.cursor }).counts).toBeUndefined();
   });
 
+  it('counts every file, the recent ones and each bot\'s, newest bot first', () => {
+    expect(core.services.search.libraryPlaces(T0 + 2500)).toEqual({
+      total: 6,
+      recent: 4,
+      bots: [
+        { botId: ben.id, count: 2, latest: T0 + 801_000 },
+        { botId: ada.id, count: 4, latest: T0 + 3000 },
+      ],
+    });
+  });
+
   it('gives back a picture kept in its message, even from the archive', () => {
     const pic = library({ from: 'you', kinds: ['image'] }).items[0]!;
     expect(pic.picture).toEqual({ mimeType: 'image/png' });

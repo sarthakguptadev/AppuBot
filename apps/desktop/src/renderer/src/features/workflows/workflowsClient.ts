@@ -4,7 +4,7 @@
 // the protocol's schemas first, so a workflow saved in an older shape (a list of steps) shows as a board and one
 // that can't be read is left out instead of breaking the page.
 import { create } from 'zustand';
-import { WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { call } from '../../lib/actions';
 import { getState } from '../../lib/store';
@@ -16,21 +16,34 @@ interface RunsState {
   /** the computer the runs below are from */
   computer: string;
   byWorkflow: Record<string, WorkflowRun[]>;
+  /** the workflows with older runs still to load (the last page came full) */
+  older: Record<string, boolean>;
 }
 
-export const useRuns = create<RunsState>(() => ({ computer: activeComputer(), byWorkflow: {} }));
+export const useRuns = create<RunsState>(() => ({ computer: activeComputer(), byWorkflow: {}, older: {} }));
 
 /** the runs kept for the computer on screen (those of another are dropped first) */
 function runsHere(): RunsState['byWorkflow'] {
   const s = useRuns.getState();
   if (s.computer === activeComputer()) return s.byWorkflow;
-  useRuns.setState({ computer: activeComputer(), byWorkflow: {} });
+  useRuns.setState({ computer: activeComputer(), byWorkflow: {}, older: {} });
   return {};
 }
 
 /** a workflow as read, in today's shape, or undefined when it can't be read */
 export const asWorkflow = (x: unknown): Workflow | undefined => { const r = WorkflowSchema.safeParse(x); return r.success ? r.data : undefined; };
-export const asRun = (x: unknown): WorkflowRun | undefined => { const r = WorkflowRunSchema.safeParse(x); return r.success ? r.data : undefined; };
+export const asRun = (x: unknown): WorkflowRun | undefined => { const r = WorkflowRunSchema.safeParse(x); return r.success ? keepNewestRecords(r.data) : undefined; };
+
+/**
+ * The run with at most `max` step records (its steps' tries): past that, the oldest tries go, each step keeping its
+ * newest one.
+ */
+export function keepNewestRecords(r: WorkflowRun, max = WORKFLOW_STEP_RECORDS_MAX): WorkflowRun {
+  const all = r.stepRuns.flatMap((s, i) => s.attempts.map((a, j) => ({ i, j, at: a.startedAt, last: j === s.attempts.length - 1 })));
+  if (all.length <= max) return r;
+  const drop = new Set(all.filter((x) => !x.last).sort((a, b) => a.at - b.at).slice(0, all.length - max).map((x) => `${x.i}:${x.j}`));
+  return { ...r, stepRuns: r.stepRuns.map((s, i) => ({ ...s, attempts: s.attempts.filter((_, j) => !drop.has(`${i}:${j}`)) })) };
+}
 /** the workflows that can be read from a list (the screen cache, an answer), each in today's shape */
 export const asWorkflows = (raw: unknown): Workflow[] => (Array.isArray(raw) ? raw.flatMap((x) => { const w = asWorkflow(x); return w ? [w] : []; }) : []);
 
@@ -56,7 +69,8 @@ export function workflowUpdated(raw: Workflow): void { const w = asWorkflow(raw)
 export function workflowDeleted(id: string): void {
   remember(WORKFLOWS_KEY, workflowsNow().filter((x) => x.id !== id));
   const { [id]: _gone, ...rest } = runsHere();
-  useRuns.setState({ byWorkflow: rest });
+  const { [id]: _more, ...older } = useRuns.getState().older;
+  useRuns.setState({ byWorkflow: rest, older });
 }
 export function workflowRun(r: WorkflowRun): void { putRun(r); }
 
@@ -64,12 +78,28 @@ export function workflowRun(r: WorkflowRun): void { putRun(r); }
 
 export const loadWorkflows = (): Promise<Workflow[] | undefined> => rpc('workflows.list').then(asWorkflows, () => undefined);
 
+/** a workflow's newest page of runs */
 export async function loadRuns(id: string): Promise<void> {
   const from = activeComputer();
-  const raw = await rpc('workflows.runs', { id }).catch(() => undefined);
+  const raw = await rpc('workflows.runs', { id, limit: WORKFLOW_RUN_PAGE }).catch(() => undefined);
   if (!raw || from !== activeComputer()) return;
   const runs = (Array.isArray(raw) ? raw : []).flatMap((x) => { const r = asRun(x); return r ? [r] : []; });
-  useRuns.setState({ byWorkflow: { ...runsHere(), [id]: runs } });
+  // a run that started meanwhile (an event) stays
+  const held = (runsHere()[id] ?? []).filter((r) => !runs.some((x) => x.id === r.id) && r.number > (runs[0]?.number ?? 0));
+  useRuns.setState({ byWorkflow: { ...runsHere(), [id]: [...held, ...runs] }, older: { ...useRuns.getState().older, [id]: Array.isArray(raw) && raw.length >= WORKFLOW_RUN_PAGE } });
+}
+
+/** the page of runs before the oldest one held */
+export async function loadOlderRuns(id: string): Promise<void> {
+  const from = activeComputer();
+  const held = runsHere()[id] ?? [];
+  const oldest = held.reduce((n, r) => Math.min(n, r.number), Infinity);
+  if (!Number.isFinite(oldest) || oldest <= 1) { useRuns.setState({ older: { ...useRuns.getState().older, [id]: false } }); return; }
+  const raw = await rpc('workflows.runs', { id, limit: WORKFLOW_RUN_PAGE, before: oldest }).catch(() => undefined);
+  if (!raw || from !== activeComputer()) return;
+  const now = runsHere()[id] ?? [];
+  const more = (Array.isArray(raw) ? raw : []).flatMap((x) => { const r = asRun(x); return r && !now.some((y) => y.id === r.id) ? [r] : []; });
+  useRuns.setState({ byWorkflow: { ...runsHere(), [id]: [...now, ...more].sort((a, b) => b.number - a.number) }, older: { ...useRuns.getState().older, [id]: Array.isArray(raw) && raw.length >= WORKFLOW_RUN_PAGE } });
 }
 
 export async function createWorkflow(p: MethodParams<'workflows.create'>): Promise<Workflow | undefined> {

@@ -25,6 +25,10 @@ export const WORKFLOW_RETRIES_MAX = 5;
 export const WORKFLOW_QUEUE_MAX = 20;
 /** runs kept per workflow, newest first */
 export const WORKFLOW_RUNS_KEPT = 50;
+/** runs the board asks for at a time (its history shows them; Show older runs asks for the next) */
+export const WORKFLOW_RUN_PAGE = 20;
+/** a run's step records (its steps' tries) the board keeps, the newest */
+export const WORKFLOW_STEP_RECORDS_MAX = 2_000;
 /** a step's output kept on its run, at most */
 export const WORKFLOW_OUTPUT_MAX = 32_000;
 /** how long before each try again of a step, in turn (the last repeats) */
@@ -265,8 +269,8 @@ export const WorkflowMethods = {
     params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional(), from: Id.optional(), only: z.boolean().optional() }),
     result: WorkflowRunSchema,
   },
-  /** a workflow's runs, newest first */
-  'workflows.runs': { params: z.object({ id: Id, limit: z.number().int().min(1).max(WORKFLOW_RUNS_KEPT).optional() }), result: z.array(WorkflowRunSchema) },
+  /** a workflow's runs, newest first; `before`: only those numbered below it (the next page) */
+  'workflows.runs': { params: z.object({ id: Id, limit: z.number().int().min(1).max(WORKFLOW_RUNS_KEPT).optional(), before: z.number().int().min(1).optional() }), result: z.array(WorkflowRunSchema) },
   /** stop a run going or waiting its turn */
   'workflows.stop': { params: z.object({ runId: Id }), result: WorkflowRunSchema },
   /** a failed, stopped or declined run goes on from the steps it ended at, keeping what the steps before gave */

@@ -149,6 +149,17 @@ function words(): DashboardCard[] {
 function charts(): DashboardCard[] {
   const ledger = { ...at, botId: IDS.ledger };
   const weeks = Array.from({ length: 11 }, (_, i) => new Date(Date.UTC(2026, 8, 20 + i * 7)).toISOString().slice(0, 10));
+  const plus = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString().slice(0, 10);
+  const days14 = Array.from({ length: 14 }, (_, i) => plus(i - 13));
+  const candles = () => {
+    let p = 96_400;
+    return days14.map((_, i) => {
+      const open = p;
+      const close = Math.round(open * (1 + Math.sin(i * 1.7) * 0.018 + 0.004));
+      p = close;
+      return { open, close, high: Math.round(Math.max(open, close) * 1.009), low: Math.round(Math.min(open, close) * 0.99), volume: 18_000 + ((i * 7919) % 11) * 1_400 };
+    });
+  };
   const wave = (base: number, rise: number, wob: number) => weeks.map((_, i) => Math.round(base + rise * (i / 10) ** 2 + wob * Math.sin(i * 0.9)));
   return [
     { ...at, id: 'runs', title: 'Runs this week', kind: 'number', w: 1, h: 1, data: { value: 318, caption: 'Up 12% on last week' } },
@@ -160,6 +171,16 @@ function charts(): DashboardCard[] {
     { ...at, id: 'share', title: 'Token share', kind: 'chart', w: 2, h: 2, data: { type: 'pie', labels: ['Claude Code', 'Codex', 'OpenCode', 'Grok'], series: [{ name: 'Tokens', values: [3_920_000, 2_610_000, 880_000, 350_000] }] } },
     { ...ledger, id: 'leads', title: 'Lead funnel', kind: 'chart', w: 2, h: 2, request: 'Track the lead funnel', data: { type: 'funnel', labels: ['Sent', 'Opened', 'Replied', 'Booked', 'Won'], series: [{ name: 'Leads', values: [980, 640, 288, 74, 22] }] } },
     { ...at, id: 'weekspend', title: 'Spend per week', kind: 'chart', w: 2, h: 2, data: { type: 'area', unit: 'USD', labels: weeks, series: [{ name: 'Spend', values: wave(14, 12, 1.2) }] } },
+    { ...ledger, id: 'money', title: 'Where the money went', kind: 'chart', w: 2, h: 3, data: { type: 'sankey', unit: 'USD', labels: [], series: [], links: [
+      { source: 'Revenue', target: 'Salaries', value: 5200 }, { source: 'Revenue', target: 'Software', value: 1400 }, { source: 'Revenue', target: 'Hosting', value: 900 }, { source: 'Revenue', target: 'Saved', value: 2500 },
+      { source: 'Software', target: 'Design tools', value: 820 }, { source: 'Software', target: 'Analytics', value: 580 },
+    ] } },
+    { ...at, id: 'btc', title: 'BTC this fortnight', kind: 'chart', w: 2, h: 3, data: { type: 'candlestick', unit: 'USD', labels: days14, series: [], candles: candles() } },
+    { ...at, id: 'launch', title: 'Launch plan', kind: 'chart', w: 4, h: 4, request: 'Plan the launch', data: { type: 'gantt', labels: [], series: [], tasks: [
+      { name: 'Write the brief', start: plus(-6), end: plus(-2), group: 'Content' }, { name: 'Record the film', start: plus(-1), end: plus(4), group: 'Content' },
+      { name: 'Site update', start: plus(1), end: plus(6), group: 'Build' }, { name: 'Release build', start: plus(5), end: plus(8), group: 'Build' },
+      { name: 'Announce', start: plus(9), end: plus(9), group: 'Content' }, { name: 'Follow-ups', start: plus(10), end: plus(15), group: 'Sales' },
+    ] } },
   ];
 }
 

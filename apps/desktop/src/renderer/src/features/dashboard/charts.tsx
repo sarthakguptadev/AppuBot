@@ -1,12 +1,14 @@
 // The Dashboard's charts, drawn as SVG at the card's own size: lines and areas on smooth curves, bars (grouped,
-// stacked, or sideways), a donut with its list, a radar, a funnel and a scatter. Series take the board's eight
+// stacked, or sideways), a donut with its list, a radar, a funnel and a scatter (flows, candles and plans are in
+// chartsMore.tsx). Series take the board's eight
 // chart colours (dashboard.css). Two or more series get a legend that hides and shows them; the plot steps through
 // its points under the pointer or the arrow keys, with a frosted tooltip, and a hidden table reads it to screen readers.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { Component, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import type { DashboardChartSchema } from '@appubot/protocol';
 import type { z } from 'zod';
 import { cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
+import { Candles, Gantt, Sankey } from './chartsMore';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -168,13 +170,14 @@ export function Chart({ data, title = '', tall = true }: { data: ChartData; titl
   const [hot, setHot] = useState<number | null>(null);
   const count = data.series.length;
   const legend = tall && count >= 2 && data.type !== 'pie' && data.type !== 'funnel';
+  if (data.type === 'gantt') return <><Gantt data={data} title={title} /><DataTable data={data} title={title} /></>;
   const toggle = (i: number) => setHidden((h) => {
     const next = new Set(h);
     if (next.has(i)) next.delete(i);
     else if (count - next.size > 1) next.add(i);
     return next;
   });
-  const Body = data.type === 'pie' ? Donut : data.type === 'radar' ? Radar : data.type === 'funnel' ? Funnel : data.type === 'scatter' ? Scatter : data.type === 'bar' && data.horizontal ? BarsAcross : Plot;
+  const Body = data.type === 'sankey' ? Sankey : data.type === 'candlestick' ? Candles : data.type === 'pie' ? Donut : data.type === 'radar' ? Radar : data.type === 'funnel' ? Funnel : data.type === 'scatter' ? Scatter : data.type === 'bar' && data.horizontal ? BarsAcross : Plot;
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       {legend ? <Legend names={data.series.map((s) => s.name)} hidden={hidden} onToggle={toggle} hot={hot} onHot={setHot} /> : null}
@@ -216,7 +219,13 @@ function DataTable({ data, title }: { data: ChartData; title: string }) {
   return (
     <table className="sr-only">
       <caption>{title}</caption>
-      {data.type === 'scatter' ? (
+      {data.type === 'sankey' ? (
+        <tbody>{(data.links ?? []).map((l, i) => <tr key={i}><th scope="row">{`${l.source} → ${l.target}`}</th><td>{fmt(l.value)}</td></tr>)}</tbody>
+      ) : data.type === 'candlestick' ? (
+        <tbody>{(data.candles ?? []).map((c, i) => <tr key={i}><th scope="row">{data.labels[i]}</th><td>{fmt(c.open)}</td><td>{fmt(c.high)}</td><td>{fmt(c.low)}</td><td>{fmt(c.close)}</td></tr>)}</tbody>
+      ) : data.type === 'gantt' ? (
+        <tbody>{(data.tasks ?? []).map((k, i) => <tr key={i}><th scope="row">{k.name}</th><td>{k.start}</td><td>{k.end}</td>{k.group ? <td>{k.group}</td> : null}</tr>)}</tbody>
+      ) : data.type === 'scatter' ? (
         <>
           <thead><tr><td /><th scope="col">{data.axes?.x ?? 'x'}</th><th scope="col">{data.axes?.y ?? 'y'}</th></tr></thead>
           <tbody>{data.series.flatMap((s, k) => (s.points ?? []).map(([x, y], i) => <tr key={`${k}-${i}`}><th scope="row">{s.name}</th><td>{fmt(x)}</td><td>{fmt(y)}</td></tr>))}</tbody>
@@ -727,4 +736,16 @@ function Donut({ data, width, height, title }: BodyProps) {
       {hot && hot.x >= 0 ? <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.labels[hot.i]} rows={[{ color: seriesColor(hot.i), name: data.series[0]?.name ?? '', value: fmt(values[hot.i]!) }, ...(sharesAreValues ? [] : [{ name: t('dashboard.chart.share'), value: pct(values[hot.i]!) }])]} /> : null}
     </div>
   );
+}
+
+/** a chart that throws while drawing shows one muted line in its card instead of taking the board down */
+export class ChartGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  componentDidCatch(e: unknown): void { console.error('dashboard chart', e); }
+  render(): ReactNode { return this.state.failed ? <ChartBroken /> : this.props.children; }
+}
+function ChartBroken() {
+  const t = useT();
+  return <p className="text-[13px] text-muted">{t('dashboard.chart.broken')}</p>;
 }

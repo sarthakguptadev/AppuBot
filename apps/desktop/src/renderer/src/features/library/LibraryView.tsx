@@ -1,18 +1,21 @@
 // The Library: every picture, clip and file shared in the chats on the computer, by you or by a bot (`files.library`),
-// newest first, in three views (LibraryItems.tsx): a mosaic, a grid and a list by day. A search and three filters (who,
-// which bot, when) narrow it, type chips with a count on each pick what kind of file, and more come as the page scrolls.
+// newest first. A side panel (LibrarySide.tsx) holds the search and the places: every file, the recent ones and each
+// bot's. The page shows the place in three views (LibraryItems.tsx), under type chips with a count on each; who shared
+// it and when narrow it from the header's filter menu, and more come as the page scrolls.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
-import { AlertTriangle, ChevronDown, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search } from '../../components/ui/icons';
+import { AlertTriangle, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
+import { useRemembered } from '../../lib/remembered';
 import { useT } from '../../lib/i18n';
 import { sinceOf, type LibraryWhen } from './library';
 import { Grid, List, Mosaic, type LibraryView as View } from './LibraryItems';
+import { LibrarySide, placeKey, type Place, type Places } from './LibrarySide';
 
 /** items asked for at once */
 const PAGE = 60;
@@ -22,19 +25,16 @@ const DEBOUNCE_MS = 150;
 const AHEAD_PX = 800;
 /** while the computer still reads its chats, the page asks again this often */
 const INDEXING_MS = 1500;
-/** the page's column: wider than Search's, for rows of tiles */
-const COLUMN = 'mx-auto w-full max-w-[960px] px-6';
-/** the field: Search's (a hairline that fills under the pointer and while typing, no ring) */
-const FIELD = 'ab-pill squircle no-drag flex h-10 min-w-[200px] flex-1 items-center gap-2.5 rounded-control-lg px-3 text-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] focus-within:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
-/** a filter: the field's height and hairline, filled once it narrows the page, darker while its menu is open */
-const PILL = 'ab-press ab-pill squircle no-drag inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control-lg ps-3.5 pe-2.5 text-ui font-medium outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-const PILL_IDLE = 'text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] hover:text-fg aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] aria-expanded:text-fg';
-const PILL_SET = 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
+/** the files' area: 11px from the top, 16px from the sides */
+const AREA = 'px-4';
+/** a header button: a 32px rounded square, filled while it is chosen or its menu is open */
+export const HEADER_BUTTON = 'no-drag grid size-8 place-items-center rounded-[8px] text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg';
+const HEADER_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
 type Who = 'all' | 'you' | 'bot';
 type Type = 'all' | LibraryType;
-interface Filters { query: string; from: Who; botId: string | null; when: LibraryWhen; type: Type }
-const NONE: Filters = { query: '', from: 'all', botId: null, when: 'all', type: 'all' };
+interface Filters { place: Place; query: string; from: Who; when: LibraryWhen; type: Type }
+const NONE: Filters = { place: { kind: 'all' }, query: '', from: 'all', when: 'all', type: 'all' };
 /** the filters, kept while the app runs (leaving the page and coming back finds them as they were) */
 let kept: Filters = NONE;
 
@@ -51,12 +51,12 @@ const VIEWS: readonly { view: View; icon: typeof LayoutGrid }[] = [
 type Counts = Partial<Record<LibraryType, number>>;
 
 function paramsOf(f: Filters): MethodParams<'files.library'> {
-  const since = sinceOf(f.when);
+  const since = Math.max(sinceOf(f.when) ?? 0, f.place.kind === 'recent' ? sinceOf('week') ?? 0 : 0) || undefined;
   const query = f.query.trim();
   return {
     limit: PAGE,
     ...(f.from !== 'all' ? { from: f.from } : {}),
-    ...(f.botId ? { botId: f.botId } : {}),
+    ...(f.place.kind === 'bot' ? { botId: f.place.botId } : {}),
     ...(f.type !== 'all' ? { types: [f.type] } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(query ? { query } : {}),
@@ -67,6 +67,8 @@ export function LibraryView() {
   const t = useT();
   const [f, setF] = useState(kept);
   const set = (p: Partial<Filters>) => setF((x) => (kept = { ...x, ...p }));
+  /** another place starts afresh: no search, every type */
+  const go = (place: Place) => set({ place, query: '', type: 'all' });
   const [view, setView] = useState<View>('mosaic');
   const bots = useStore((s) => s.bots);
   const connected = useStore((s) => s.conn === 'connected');
@@ -83,8 +85,11 @@ export function LibraryView() {
   const gen = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
   const query = f.query.trim();
+  const place = placeKey(f.place);
+  const placeBot = f.place.kind === 'bot' ? bots.find((b) => b.id === (f.place as { botId: string }).botId) : undefined;
+  // the places' counts, kept per computer so the side panel shows at once (asked again as the page opens)
+  const places = useRemembered<Places>('library:places', () => rpc('files.libraryPlaces', { recentSince: sinceOf('week') ?? 0 }).catch(() => undefined));
 
   const ask = (g: number, filters: Filters, after?: string) => rpc('files.library', { ...paramsOf(filters), ...(after ? { cursor: after } : {}) }).then(
     (r) => {
@@ -103,7 +108,6 @@ export function LibraryView() {
     },
   ).finally(() => { if (g === gen.current) setMore(false); });
 
-  useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => {
     if (!connected) return;
     const g = ++gen.current;
@@ -113,7 +117,7 @@ export function LibraryView() {
       scroller.current?.scrollTo({ top: 0 });
     }, query ? DEBOUNCE_MS : 0);
     return () => clearTimeout(timer);
-  }, [connected, f.from, f.botId, f.when, f.type, query, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [connected, place, f.from, f.when, f.type, query, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the next page, as the end of this one comes near
   const next = useRef<() => void>(() => undefined);
@@ -130,14 +134,10 @@ export function LibraryView() {
     return () => io.disconnect();
   }, [items !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const narrowed = !!query || f.from !== 'all' || !!f.botId || f.when !== 'all' || f.type !== 'all';
+  const filtered = !!query || f.from !== 'all' || f.when !== 'all' || f.type !== 'all';
   const total = counts ? Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) : 0;
-  const bot = bots.find((b) => b.id === f.botId);
   const retry = () => { setItems(null); setFailed(null); setAttempt((n) => n + 1); };
-  const pick = <T,>(values: readonly T[], label: (v: T) => string, on: T, choose: (v: T) => void): MenuItem[] =>
-    values.map((v) => ({ label: label(v), checked: v === on, current: v === on, onSelect: () => choose(v) }));
-  const whoLabel = (v: Who) => t(v === 'all' ? 'library.who.all' : v === 'you' ? 'library.who.you' : 'library.who.bots');
-  const whenLabel = (v: LibraryWhen) => t(`library.when.${v}`);
+  const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : placeBot?.name ?? t('library.place.all');
 
   let body: ReactNode;
   if (items === null) body = <Loading view={view} />;
@@ -154,97 +154,90 @@ export function LibraryView() {
       </div>
     );
   } else if (!items.length) {
-    body = narrowed ? (
+    body = filtered ? (
       <EmptyState
         icon={Search}
         title={t('library.none')}
         className="py-28"
-        action={<Button size="sm" variant="secondary" onClick={() => setF((kept = NONE))}>{t('library.clear')}</Button>}
+        action={<Button size="sm" variant="secondary" onClick={() => set({ query: '', from: 'all', when: 'all', type: 'all' })}>{t('library.clear')}</Button>}
       />
-    ) : <EmptyState icon={Library} title={t('library.empty')} className="py-28" />;
+    ) : f.place.kind === 'all' ? <EmptyState icon={Library} title={t('library.empty')} className="py-28" />
+      : <EmptyState title={<span className="text-copy font-medium text-fg-2">{t('library.here.none')}</span>} className="py-28" />;
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
-    <PageFrame title={t('library.title')} actions={<ViewSwitch view={view} onChange={setView} />} panelClassName="pt-3">
-      <div className={cn(COLUMN, 'flex flex-wrap items-center gap-2 pb-3')}>
-        <label className={FIELD}>
-          <Icon icon={Search} size={16} className="shrink-0" />
-          <input
-            ref={input}
-            type="search"
-            value={f.query}
-            onChange={(e) => set({ query: e.target.value })}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            placeholder={t('library.search')}
-            aria-label={t('library.search')}
-            className="h-full min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:hidden"
-          />
-        </label>
-        <FilterPill label={whoLabel(f.from)} on={f.from !== 'all'} items={pick(WHO, whoLabel, f.from, (from) => set({ from }))} />
-        {bots.length > 1 ? (
-          <FilterPill
-            label={bot?.name ?? t('library.bots.all')}
-            leading={bot ? <BotAvatar bot={bot} size={18} still /> : undefined}
-            on={!!bot}
-            items={[
-              { label: t('library.bots.all'), checked: !bot, current: !bot, onSelect: () => set({ botId: null }) },
-              ...bots.map((b): MenuItem => ({ label: b.name, leading: <BotAvatar bot={b} size={16} still />, checked: b.id === f.botId, current: b.id === f.botId, onSelect: () => set({ botId: b.id }) })),
-            ]}
-          />
-        ) : null}
-        <FilterPill label={whenLabel(f.when)} on={f.when !== 'all'} items={pick(WHEN, whenLabel, f.when, (when) => set({ when }))} />
-      </div>
-      {counts && total > 0 && failed === null ? <TypeChips counts={counts} total={total} type={f.type} onPick={(type) => set({ type })} /> : null}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={items === null || more || undefined}>
-        <div data-image-gallery className={cn(COLUMN, 'pt-1')}>
-          {body}
-          <div ref={end} aria-hidden className="h-px" />
-          {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
+    <PageFrame
+      title={<PlaceHeading place={f.place} name={placeName} />}
+      actions={<><FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} /><ViewSwitch view={view} onChange={setView} /></>}
+      panelClassName="flex-row"
+    >
+      <LibrarySide
+        place={f.place}
+        onPlace={go}
+        places={places.data}
+        query={f.query}
+        onQuery={(q) => set({ query: q })}
+        searchLabel={f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {counts && total > 0 && failed === null ? <TypeChips counts={counts} total={total} type={f.type} onPick={(type) => set({ type })} /> : null}
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pb-6" aria-busy={items === null || more || undefined}>
+          <div data-image-gallery className={cn(AREA, counts && total > 0 ? 'pt-1' : 'pt-[11px]')}>
+            {body}
+            <div ref={end} aria-hidden className="h-px" />
+            {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
+          </div>
         </div>
       </div>
     </PageFrame>
   );
 }
 
-function FilterPill({ label, on, items, leading }: { label: string; on: boolean; items: MenuItem[]; leading?: ReactNode }) {
+/** the page's name in the header, after the bot's avatar on a bot's place */
+function PlaceHeading({ place, name }: { place: Place; name: string }) {
+  const bot = useStore((s) => (place.kind === 'bot' ? s.bots.find((b) => b.id === place.botId) : undefined));
+  if (!bot) return <>{name}</>;
+  return <span className="inline-flex max-w-full items-center gap-2 align-middle"><BotAvatar bot={bot} size={18} still /><span className="truncate">{name}</span></span>;
+}
+
+/** Who shared it and when, behind one button in the header (filled once either narrows the page). */
+function FilterMenu({ from, when, onFrom, onWhen }: { from: Who; when: LibraryWhen; onFrom: (v: Who) => void; onWhen: (v: LibraryWhen) => void }) {
+  const t = useT();
+  const whoLabel = (v: Who) => t(v === 'all' ? 'library.who.all' : v === 'you' ? 'library.who.you' : 'library.who.bots');
+  const items: MenuItem[] = [
+    { label: t('library.filter.who'), hint: <span className="text-ui text-muted">{whoLabel(from)}</span>, onSelect: () => undefined, items: WHO.map((v) => ({ label: whoLabel(v), checked: v === from, onSelect: () => onFrom(v) })) },
+    { label: t('library.filter.when'), hint: <span className="text-ui text-muted">{t(`library.when.${when}`)}</span>, onSelect: () => undefined, items: WHEN.map((v) => ({ label: t(`library.when.${v}`), checked: v === when, onSelect: () => onWhen(v) })) },
+  ];
+  const on = from !== 'all' || when !== 'all';
   return (
     <Menu
-      align="start"
+      align="end"
       items={items}
-      scrollAfter={10}
+      label={t('library.filters')}
       trigger={(p) => (
-        <button {...p} type="button" className={cn(PILL, on ? PILL_SET : PILL_IDLE, !!leading && 'ps-2')}>
-          {leading}
-          <span className="max-w-[10rem] truncate">{label}</span>
-          <Icon icon={ChevronDown} size={14} className="shrink-0 text-muted" />
-        </button>
+        <Tooltip label={t('library.filters')}>
+          <button {...p} type="button" aria-label={t('library.filters')} className={cn(HEADER_BUTTON, on && HEADER_ON)}>
+            <Icon icon={SlidersHorizontal} size={16} />
+          </button>
+        </Tooltip>
       )}
     />
   );
 }
 
-/** Mosaic, grid or list: three round icon buttons in the page's header strip, the chosen one filled. */
+/** Mosaic, grid or list: three rounded-square buttons at the header's end, the chosen one filled. */
 function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   const t = useT();
   return (
-    <div role="radiogroup" aria-label={t('library.viewLabel')} className="no-drag flex items-center gap-1">
+    <div role="radiogroup" aria-label={t('library.viewLabel')} className="no-drag flex items-center gap-0.5">
       {VIEWS.map((v) => {
         const on = v.view === view;
         const label = t(`library.view.${v.view}`);
         return (
           <Tooltip key={v.view} label={label}>
-            <Button
-              role="radio"
-              aria-checked={on}
-              aria-label={label}
-              size="icon-sm"
-              variant="ghost"
-              icon={v.icon}
-              onClick={() => onChange(v.view)}
-              className={cn(on ? 'bg-surface-3 text-fg hover:bg-surface-3' : 'text-muted')}
-            />
+            <button type="button" role="radio" aria-checked={on} aria-label={label} onClick={() => onChange(v.view)} className={cn(HEADER_BUTTON, on && HEADER_ON)}>
+              <Icon icon={v.icon} size={16} />
+            </button>
           </Tooltip>
         );
       })}
@@ -265,16 +258,16 @@ function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: num
         role="tab"
         aria-selected={on}
         onClick={() => onPick(k)}
-        className={cn(SEGMENT, 'h-7 shrink-0 px-3 text-ui', on ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg')}
+        className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-surface-2 hover:text-fg')}
       >
         {on ? <SegmentChip raised={false} /> : null}
         <span className="relative">{t(`library.type.${k}`)}</span>
-        <span className={cn('relative font-medium tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{n}</span>
+        <span className={cn('relative tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{n}</span>
       </button>
     );
   };
   return (
-    <div role="tablist" aria-label={t('library.types')} className={cn(COLUMN, 'flex min-h-8 flex-wrap items-center gap-1 pb-2')}>
+    <div role="tablist" aria-label={t('library.types')} className={cn(AREA, 'flex min-h-8 shrink-0 flex-wrap items-center gap-1 pt-[11px] pb-2 max-[720px]:flex-nowrap max-[720px]:overflow-x-auto')}>
       {chip('all', total)}
       {shown.map((k) => chip(k, counts[k] ?? 0))}
     </div>
@@ -289,11 +282,11 @@ function Loading({ view }: { view: View }) {
     <div role="status" aria-busy="true" aria-label={t('ui.loading')} className="ab-skeleton">
       {view === 'list' ? (
         <div className="flex flex-col gap-0.5 pt-1">
-          {Array.from({ length: 5 }, (_, i) => <div key={i} className={cn('h-12 rounded-row', grey)} />)}
+          {Array.from({ length: 5 }, (_, i) => <div key={i} className={cn('h-12 rounded-[8px]', grey)} />)}
         </div>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2">
-          {Array.from({ length: 12 }, (_, i) => <div key={i} className={cn('aspect-[4/3] rounded-[14px]', grey)} />)}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2.5">
+          {Array.from({ length: 12 }, (_, i) => <div key={i} className={cn('aspect-[4/3] rounded-[12px]', grey)} />)}
         </div>
       )}
     </div>
