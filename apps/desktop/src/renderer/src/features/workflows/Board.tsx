@@ -17,6 +17,8 @@ import { SearchPanel } from './SearchPanel';
 import { SelectionBar } from './SelectionBar';
 import { RunEdge } from './RunEdge';
 import { edgeTone } from './runTone';
+import { MarkLayer } from './MarkLayer';
+import { TOOL_KEYS, type MarkTool } from './annotations';
 import {
   DRAG_SLOP, GLIDE, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, cameraWay, timing, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
   type Box, type Camera, type Glide, type Point,
@@ -26,7 +28,7 @@ import {
   type BoardDoc, type Clip, type Guide,
 } from './boardOps';
 
-export type Tool = 'select' | 'pan';
+export type Tool = 'select' | 'pan' | MarkTool;
 export interface BoardHandle {
   camera: Camera;
   setCamera: (c: Camera) => void;
@@ -41,6 +43,8 @@ export interface BoardHandle {
   /** the add menu, opened from the tool bar */
   openAdd: () => void;
   openSearch: () => void;
+  /** flies the camera to centre a step */
+  centerOn: (id: string) => void;
 }
 
 /** a new step of `kind` at `at`, with its kind's defaults (an agent step asks the first bot) */
@@ -80,6 +84,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   board: Board;
   bots: Bot[];
   tool: Tool;
+  onTool?: (t: Tool) => void;
   /** the run on screen (the newest, or one picked from history) and whether it is a past one */
   run: WorkflowRun | undefined;
   viewingPast: boolean;
@@ -93,7 +98,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   onAnswer: (nodeId: string, approve: boolean, note?: string) => void;
   /** the bars over the board: shown or not, and the toggle (the board's menu offers it) */
   hud?: { shown: boolean; toggle: () => void };
-}>(function BoardCanvas({ board, bots, tool, run, viewingPast, readOnly: locked = false, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
+}>(function BoardCanvas({ board, bots, tool, onTool, run, viewingPast, readOnly: locked = false, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
   const t = useT();
   const { doc, change, selected, setSelected } = board;
   const stage = useRef<HTMLDivElement>(null);
@@ -294,6 +299,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
 
   useImperativeHandle(ref, () => ({
     camera: cam, view, setCamera: setCam, fit, addAt: (k, at) => addAt(k, at), tidy: runTidy, canTidy, openSearch: () => setSearching(true),
+    centerOn: (id) => { const n = byId.get(id); if (n) centerOn(n); },
     openAdd: () => { if (!readOnly) setAddMenu((m) => (m?.bar ? null : { screen: { x: view.w / 2, y: view.h }, bar: true })); },
     zoomBy: (f) => flyTo(zoomAt(camRef.current, camRef.current.zoom * f, { x: view.w / 2, y: view.h / 2 }), 'step'),
     zoomTo: (z) => flyTo(zoomAt(camRef.current, z, { x: view.w / 2, y: view.h / 2 }), 'step'),
@@ -548,7 +554,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       change((d) => ({ ...d, nodes: d.nodes.map((n) => (set.has(n.id) && !n.locked ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }), e.repeat ? { live: true } : {});
       return;
     }
-    if (!mod && !e.altKey && !e.shiftKey && (k === 'v' || k === 'h')) return;
+    if (!mod && !e.altKey && !e.shiftKey && TOOL_KEYS[k]) return;
     if (!mod && !e.altKey && e.key.length === 1 && ids.length === 1 && !readOnly && !byId.get(ids[0]!)?.locked) {
       const field = mainField(ids[0]!);
       if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
@@ -642,6 +648,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     >
       <div className="wf-dots" style={{ backgroundSize: `${pitch}px ${pitch}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }} />
       <div className="wf-board" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, ['--wf-zoom' as string]: cam.zoom }}>
+        <MarkLayer board={board} cam={cam} tool={tool} onTool={onTool ?? (() => undefined)} stage={stage} readOnly={readOnly} />
         {frames.filter((f) => !f.g.collapsed).map(({ g, box }) => (
           <div key={g.id} className="wf-group" data-selected={g.ids.every((id) => selected.has(id))} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
             <div data-group-head className="wf-group-head" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button,input:focus')) startMove(g.ids, e, e.shiftKey); }}>

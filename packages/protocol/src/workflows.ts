@@ -142,6 +142,81 @@ export const WorkflowGroupSchema = z.object({
 });
 export type WorkflowGroup = z.infer<typeof WorkflowGroupSchema>;
 
+/**
+ * What the person puts on the board around the steps: notes, free text, shapes and ink. Saved with the workflow but
+ * kept apart from its steps, so a run never sees them.
+ */
+export const WORKFLOW_TONES = ['yellow', 'orange', 'red', 'pink', 'blue', 'teal', 'green'] as const;
+export const WorkflowToneSchema = z.enum(WORKFLOW_TONES);
+export type WorkflowTone = z.infer<typeof WorkflowToneSchema>;
+/** a tone, or `ink`: the board's own text colour */
+export const WorkflowInkSchema = z.enum(['ink', ...WORKFLOW_TONES]);
+export type WorkflowInk = z.infer<typeof WorkflowInkSchema>;
+export const WORKFLOW_ANNOTATIONS_MAX = 300;
+export const WORKFLOW_STROKES_MAX = 500;
+export const WORKFLOW_STROKE_POINTS_MAX = 2_000;
+export const WORKFLOW_NOTE_SIDE = 240;
+export const WORKFLOW_TEXT_PX = [12, 120] as const;
+export const WORKFLOW_SHAPES = ['rect', 'circle', 'diamond', 'triangle', 'triangleDown', 'oval', 'star'] as const;
+export type WorkflowShapeKind = (typeof WORKFLOW_SHAPES)[number];
+
+const MarkBase = { id: Id, x: z.number().finite(), y: z.number().finite(), locked: z.boolean().optional() };
+export const WorkflowNoteSchema = z.object({
+  ...MarkBase,
+  kind: z.literal('note'),
+  w: z.number().positive().default(WORKFLOW_NOTE_SIDE),
+  h: z.number().positive().default(WORKFLOW_NOTE_SIDE),
+  text: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+  /** the paper's colour */
+  tone: WorkflowToneSchema.default('yellow'),
+  /** the text's colour: the paper's own text colour, or a tone mixed into it */
+  ink: WorkflowInkSchema.default('ink'),
+  font: z.enum(['sans', 'mono']).default('sans'),
+  size: z.enum(['sm', 'md', 'lg', 'xl']).default('md'),
+  align: z.enum(['left', 'center', 'right', 'justify']).default('left'),
+  bold: z.boolean().optional(),
+  /** who wrote it, shown at its foot unless \`showAuthor\` is false */
+  author: z.string().max(WORKFLOW_NAME_MAX).optional(),
+  showAuthor: z.boolean().optional(),
+});
+export const WorkflowTextSchema = z.object({
+  ...MarkBase,
+  kind: z.literal('text'),
+  text: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+  font: z.enum(['sans', 'mono']).default('sans'),
+  /** in px */
+  size: z.number().int().min(WORKFLOW_TEXT_PX[0]).max(WORKFLOW_TEXT_PX[1]).default(14),
+  /** the width it wraps at, once set by dragging a side (absent: as wide as its longest line) */
+  w: z.number().positive().optional(),
+  bold: z.boolean().optional(),
+  align: z.enum(['left', 'center', 'right', 'justify']).default('left'),
+  tone: WorkflowInkSchema.default('ink'),
+});
+export const WorkflowShapeSchema = z.object({
+  ...MarkBase,
+  kind: z.literal('shape'),
+  shape: z.enum(WORKFLOW_SHAPES).default('rect'),
+  w: z.number().positive().default(208),
+  h: z.number().positive().default(128),
+  tone: WorkflowInkSchema.default('ink'),
+  /** shown in its middle */
+  text: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+});
+export const WorkflowAnnotationSchema = z.discriminatedUnion('kind', [WorkflowNoteSchema, WorkflowTextSchema, WorkflowShapeSchema]);
+export type WorkflowAnnotation = z.infer<typeof WorkflowAnnotationSchema>;
+export type WorkflowNote = z.infer<typeof WorkflowNoteSchema>;
+export type WorkflowText = z.infer<typeof WorkflowTextSchema>;
+export type WorkflowShape = z.infer<typeof WorkflowShapeSchema>;
+/** a line drawn on the board: a thin pen or a wide see-through marker, as wide as it looked when drawn; its points as x, y pairs */
+export const WorkflowStrokeSchema = z.object({
+  id: Id,
+  pen: z.enum(['pen', 'marker']),
+  tone: WorkflowInkSchema.default('ink'),
+  width: z.number().positive().max(960),
+  points: z.array(z.number().finite()).max(WORKFLOW_STROKE_POINTS_MAX * 2).refine((p) => p.length % 2 === 0),
+});
+export type WorkflowStroke = z.infer<typeof WorkflowStrokeSchema>;
+
 export const WorkflowRunStatus = z.enum(['queued', 'running', 'waiting', 'done', 'failed', 'stopped', 'declined']);
 export type WorkflowRunStatus = z.infer<typeof WorkflowRunStatus>;
 export const WorkflowStepStatus = z.enum(['pending', 'running', 'waiting', 'done', 'failed', 'skipped', 'stopped']);
@@ -182,6 +257,8 @@ export const WorkflowSchema = z.preprocess(boardOf(true), z.object({
   nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX).default([]),
   edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX).default([]),
   groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX).default([]),
+  annotations: z.array(WorkflowAnnotationSchema).max(WORKFLOW_ANNOTATIONS_MAX).default([]),
+  strokes: z.array(WorkflowStrokeSchema).max(WORKFLOW_STROKES_MAX).default([]),
   /** when a schedule trigger runs it next (on and scheduled only) */
   nextRunAt: Timestamp.optional(),
   /** the bot that made it from its chat (`agent.workflows.create`); absent when the person made it */
@@ -256,6 +333,8 @@ const WorkflowFields = z.object({
   nodes: z.array(WorkflowNodeSchema).max(WORKFLOW_NODES_MAX),
   edges: z.array(WorkflowEdgeSchema).max(WORKFLOW_EDGES_MAX),
   groups: z.array(WorkflowGroupSchema).max(WORKFLOW_GROUPS_MAX),
+  annotations: z.array(WorkflowAnnotationSchema).max(WORKFLOW_ANNOTATIONS_MAX),
+  strokes: z.array(WorkflowStrokeSchema).max(WORKFLOW_STROKES_MAX),
 });
 
 export const WorkflowMethods = {
