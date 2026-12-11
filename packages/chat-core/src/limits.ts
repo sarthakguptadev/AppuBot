@@ -848,6 +848,12 @@ export function resetText(resetsAt: number | undefined, now = Date.now()): strin
   return tr('shared.limit.resetsAt', { when: shortReset(resetsAt, now) });
 }
 
+/** when a held message goes: "16:40" today, "Thu 09:00" on another day */
+export function holdTime(at: number, now = Date.now()): string {
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return clockTime(at);
+  return new Date(at).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
+}
+
 /** "updated just now" / "updated 2 min ago" / "updated 3 h ago" / "updated 2 d ago" */
 export function updatedAgoText(updatedAt: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - updatedAt) / 1000));

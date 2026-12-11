@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
+  BackupModelSchema, BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
@@ -506,6 +506,15 @@ export const Methods = {
    * with nothing waiting it does nothing.
    */
   'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * A message on hold (`Thread.held`): `wait` keeps it until the limit resets; `send` moves the chat to `to` and
+   * sends it now, and `remember` lets the bot switch by itself from then on (`Bot.backupAsk` off, `to` added to its
+   * backups). Refused (`not_found`) when nothing is held there.
+   */
+  'chat.hold': {
+    params: z.object({ threadId: Id, action: z.enum(['wait', 'send']), to: BackupModelSchema.optional(), remember: z.boolean().optional() }),
+    result: z.object({ ok: z.literal(true) }),
+  },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
   /**

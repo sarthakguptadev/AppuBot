@@ -176,6 +176,7 @@ export class SystemService {
       rosterFolders: true,
       botShapes: [...BotShape.options],
       backupModels: true,
+      heldMessages: true,
       globalDefaults: true,
       messageSearch: true,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

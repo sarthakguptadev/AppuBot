@@ -397,6 +397,12 @@ export function createHandlers(g: MockGateway): Handlers {
       if (!g.runs.cancel(p.threadId)) g.patchThread(p.threadId, { status: 'idle' });
       return OK;
     },
+    'chat.hold': (p) => {
+      const th = g.thread(p.threadId);
+      if (!th.held) throw new Error('mock: nothing held');
+      g.patchThread(p.threadId, p.action === 'wait' ? { held: { ...th.held, waiting: true } } : { held: undefined });
+      return OK;
+    },
     'chat.answer': (p) => {
       for (const [threadId, list] of Object.entries(g.messages)) {
         for (const m of list) {

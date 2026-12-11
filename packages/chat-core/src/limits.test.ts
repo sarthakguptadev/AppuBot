@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { LimitSample, LimitWindow, ProviderLimits } from '@appubot/protocol';
+import { clockTime } from './format';
 import { LIMIT_HISTORY_KEEP_MS, LIMIT_HISTORY_MAX, LIMIT_SAMPLE_GAP_MS, addLimitSamples, modelRowLimits } from './limits';
 import {
   shortPlanName, agentLimits, applyClaudeRateLimit, applyCodexRateLimits, backInText, classifyWindowMinutes, codexModelLabel, extraUsageText, formatResetDuration, limitsForModel,
   limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromOpenCodeGo, limitsSourcesText, modelFamily, modelLimitText, parseResetTimestamp, planLine,
-  agentWindows, limitAlerts, resetText, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
+  agentWindows, limitAlerts, resetText, holdTime, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
 } from './limits';
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0); // 6 Nov 2026 12:00 UTC
@@ -255,6 +256,11 @@ describe('words', () => {
     expect(updatedAgoText(NOW - 2 * 60_000, NOW)).toBe('updated 2 min ago');
     expect(updatedAgoText(NOW - 10_000, NOW)).toBe('updated just now');
     expect(updatedAgoText(NOW - 5 * H, NOW)).toBe('updated 5 h ago');
+  });
+  it('a held message’s time: the clock today, the weekday too on another day', () => {
+    const noon = new Date(2026, 10, 6, 12, 0).getTime();
+    expect(holdTime(noon + 2 * H, noon)).toBe(clockTime(noon + 2 * H));
+    expect(holdTime(noon + 2 * 24 * H, noon)).toMatch(/^\w{3} /);
   });
   it('names a window’s models and the sources', () => {
     const l = limitsFromClaudeUsage('claude-code', { subscription_type: 'pro', rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: null }, seven_day_opus: { utilization: 2, resets_at: null } } }, NOW);

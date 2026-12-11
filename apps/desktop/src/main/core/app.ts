@@ -231,6 +231,7 @@ export function createCore(deps: CoreDeps): Core {
       s.routines.start();
       s.dashboard.start();
       s.workflows.start();
+      s.chat.restoreHolds();
       traceMark('core:voice-routines');
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');

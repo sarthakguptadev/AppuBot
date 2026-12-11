@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Provider } from '@appubot/protocol';
-import { backupsOf, canBackUp, suggestBackups } from './backups';
+import { asksFirst, backupsOf, canBackUp, suggestBackups } from './backups';
 
 const agent = (id: string, o: Partial<Provider> = {}): Provider => ({
   id, name: id, description: '', command: id, args: [], env: {}, icon: 'bot', builtin: true, enabled: true, installed: true, authStatus: 'authenticated',
@@ -50,6 +50,13 @@ describe('suggested backup models', () => {
     expect(suggestBackups({ providerId: 'claude-code' }, providers, [{ providerId: 'kimi' }])).toEqual([{ providerId: 'copilot' }, { providerId: 'opencode' }]);
     expect(canBackUp(providers[1]!)).toBe(false);
     expect(canBackUp(providers[7]!)).toBe(false);
+  });
+
+  it('asks first by default only without backups', () => {
+    expect(asksFirst({}, [])).toBe(true);
+    expect(asksFirst({}, [{ providerId: 'codex' }])).toBe(false);
+    expect(asksFirst({ backupAsk: true }, [{ providerId: 'codex' }])).toBe(true);
+    expect(asksFirst({ backupAsk: false }, [])).toBe(false);
   });
 
   it('never offers more than the list has room for', () => {
