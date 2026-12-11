@@ -109,7 +109,7 @@ describe('apps on an AppuBot Cloud computer', () => {
     expect(await composio.finishSignIn({ code: 'good-code', state: url.searchParams.get('state')! })).toBe(true);
     expect(composio.status()).toMatchObject({ configured: true, account: 'me@example.com' });
     // the same account's apps connected elsewhere (on the user's Mac, Claude.ai…) reach the cloud's bots
-    await vi.waitFor(() => expect(composio.connectedSlugs()).toEqual(['slack']), { timeout: 10_000 });
+    await vi.waitFor(() => expect(composio.connectedSlugs()).toEqual(['slack']));
   });
 
   it('leaves an app’s link page to the device that asked, even when it didn’t say so', async () => {
@@ -120,7 +120,7 @@ describe('apps on an AppuBot Cloud computer', () => {
     expect(opened).toEqual([]);
     expect(composio.status().pending).toEqual(['gmail']);
     fake.activate('gmail');
-    await vi.waitFor(() => expect(composio.status().pending).toEqual([]), { timeout: 10_000 });
+    await vi.waitFor(() => expect(composio.status().pending).toEqual([]));
     expect(composio.connectedSlugs()).toEqual(['gmail', 'slack']);
     // nothing to bring forward on the cloud's desktop
     expect(shown).toBe(0);

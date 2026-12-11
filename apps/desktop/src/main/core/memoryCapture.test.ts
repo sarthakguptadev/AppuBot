@@ -32,7 +32,7 @@ async function send(threadId: string, text: string): Promise<void> {
   const done = new Set<string>();
   const off = owner.on('message.completed', (p) => { done.add(p.messageId); });
   const sent = await owner.call('chat.send', { threadId, text });
-  await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true), { timeout: 8000 });
+  await vi.waitFor(() => expect(done.has(sent.agentMessageId)).toBe(true));
   off();
 }
 const history = async (threadId: string): Promise<Message[]> => (await owner.call('threads.history', { id: threadId, limit: 50 })).messages;
@@ -79,7 +79,7 @@ describe('a bot saving to its memory on its own', () => {
     await new Promise((r) => setTimeout(r, 700));
     expect(captures()).toHaveLength(0);
     await send(thread.id, 'Also I stopped using Zoho; peanuts make me ill');
-    await vi.waitFor(() => expect(memory()).toContain('Moved to Bengaluru in November'), { timeout: 5000 });
+    await vi.waitFor(() => expect(memory()).toContain('Moved to Bengaluru in November'));
     expect(prompts).toHaveLength(1);
     expect(prompts[0]).toContain('Everything saved so far:\n1. [2026-01-02] Is vegetarian; no eggs.\n2. [2026-01-03] Lives in Pune.\n3. [2026-01-04] Uses Zoho Books.');
     expect(memory()).not.toMatch(/vegetarian|Zoho/);
@@ -111,7 +111,7 @@ describe('a bot saving to its memory on its own', () => {
     expect(first.indexOf('<about-you>')).toBeGreaterThanOrEqual(0);
     expect(first.indexOf('Name is Rohan; lives in Pune')).toBeLessThan(first.indexOf('<memory>'));
     await send(thread.id, 'thanks');
-    await vi.waitFor(() => expect(about()).toContain('Has a daughter, Meera, who is 7'), { timeout: 5000 });
+    await vi.waitFor(() => expect(about()).toContain('Has a daughter, Meera, who is 7'));
     expect(prompts[0]).toContain('ABOUT <fact>');
     expect(prompts[0]).toContain('<about-you>');
     expect(about().match(/Name is Rohan/g)).toHaveLength(1);
@@ -125,7 +125,7 @@ describe('a bot saving to its memory on its own', () => {
     const before = memory();
     await send(thread.id, 'what time is it');
     await send(thread.id, 'thanks');
-    await vi.waitFor(() => expect(captures()).toHaveLength(2), { timeout: 5000 });
+    await vi.waitFor(() => expect(captures()).toHaveLength(2));
     await new Promise((r) => setTimeout(r, 200));
     expect(memory()).toBe(before);
     expect((await history(thread.id)).flatMap((m) => m.parts).some((p) => p.type === 'system')).toBe(false);

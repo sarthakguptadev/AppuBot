@@ -288,7 +288,7 @@ describe('apps (Composio for You)', () => {
     expect(JSON.stringify(await owner.call('apps.status'))).not.toMatch(/at_|rt_|client_/);
 
     // apps connected elsewhere (Claude.ai, Codex…) are found by looking through the directory
-    await vi.waitFor(() => expect(core.services.composio.connectedSlugs()).toEqual(['slack']), { timeout: 10_000 });
+    await vi.waitFor(() => expect(core.services.composio.connectedSlugs()).toEqual(['slack']));
     expect((await owner.call('apps.connections')).map((c) => [c.slug, c.status])).toEqual([['slack', 'ACTIVE']]);
   });
 
@@ -317,7 +317,7 @@ describe('apps (Composio for You)', () => {
     await owner.call('apps.connect', { slug: 'notion' });
     const first = fake.accounts.find((a) => a.slug === 'notion')!.id;
     await owner.call('apps.connect', { slug: 'notion' });
-    await vi.waitFor(() => expect(fake.accounts.some((a) => a.id === first)).toBe(false), { timeout: 10_000 });
+    await vi.waitFor(() => expect(fake.accounts.some((a) => a.id === first)).toBe(false));
     expect(fake.accounts.filter((a) => a.slug === 'notion')).toHaveLength(1);
     expect((await owner.call('apps.status')).pending).toEqual(['notion']);
     expect(core.services.composio.connectedSlugs()).not.toContain('notion');
@@ -600,7 +600,7 @@ describe('apps (Composio for You)', () => {
     await signIn();
     // the client registered for this port is reused
     expect(fake.clients).toEqual(['client_1']);
-    await vi.waitFor(() => expect(core.services.composio.connectedSlugs()).toEqual(['slack']), { timeout: 10_000 });
+    await vi.waitFor(() => expect(core.services.composio.connectedSlugs()).toEqual(['slack']));
     const s = await owner.call('apps.signOut');
     expect(s).toMatchObject({ configured: false });
     core.ctx.store.flush();
