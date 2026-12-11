@@ -13,7 +13,7 @@ import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { AddMenu } from './AddMenu';
 import {
-  DRAG_SLOP, NUDGE, NUDGE_BIG, ZOOM_STEP, boundsOf, boxFrom, boxOf, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, toBoard, wheelZoom, zoomAt,
+  DRAG_SLOP, NUDGE, NUDGE_BIG, ZOOM_STEP, boundsOf, tidy as tidied, boxFrom, boxOf, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, toBoard, wheelZoom, zoomAt,
   type Camera, type Point,
 } from './geometry';
 
@@ -24,6 +24,8 @@ export interface BoardHandle {
   zoomBy: (f: number) => void;
   zoomTo: (z: number) => void;
   fit: () => void;
+  /** lays the steps out in columns by how they're joined; false when nothing would move */
+  tidy: () => boolean;
   view: { w: number; h: number };
   addAt: (kind: WorkflowNode['kind'], at?: Point) => void;
   /** the add menu, opened from the tool bar */
@@ -71,6 +73,20 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const [edgeHover, setEdgeHover] = useState<string | null>(null);
   const [addMenu, setAddMenu] = useState<{ at?: Point; screen: Point; from?: { id: string; side: 'in' | 'out' }; bar?: boolean } | null>(null);
   const fitted = useRef(false);
+  /** each card's height as drawn (its ports sit halfway down it); the ref is read where a render hasn't caught up */
+  const heightsRef = useRef<Record<string, number>>({});
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const heightOf = (n: WorkflowNode) => heightsRef.current[n.id];
+  const onHeights = useRef(new Map<string, (h: number) => void>());
+  const onHeightOf = (id: string) => {
+    let f = onHeights.current.get(id);
+    if (!f) {
+      f = (h: number) => { heightsRef.current = { ...heightsRef.current, [id]: h }; setHeights(heightsRef.current); };
+      onHeights.current.set(id, f);
+    }
+    return f;
+  };
+  const port = (n: WorkflowNode, side: 'in' | 'out') => portAt(n, side, heights[n.id] ?? heightsRef.current[n.id]);
   const readOnly = viewingPast;
   const live = !!run && !viewingPast && ['queued', 'running', 'waiting'].includes(run.status);
 
@@ -85,8 +101,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   useEffect(() => {
     if (fitted.current || !view.w) return;
     fitted.current = true;
-    setCam(fitBox(boundsOf(doc.nodes), view));
-  }, [view, doc.nodes, setCam]);
+    setCam(fitBox(boundsOf(doc.nodes, heightOf), view));
+  }, [view, doc.nodes, setCam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const local = (e: { clientX: number; clientY: number }): Point => {
     const r = stage.current!.getBoundingClientRect();
@@ -110,9 +126,16 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     setSelected(new Set([n.id]));
   }, [doc.nodes, bots, change, setSelected, readOnly, view]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fit = () => setCam(fitBox(boundsOf(doc.nodes), view));
+  const fit = () => setCam(fitBox(boundsOf(doc.nodes, heightOf), view));
+  const tidy = () => {
+    if (readOnly) return false;
+    const to = tidied(doc.nodes, doc.edges, (n) => heightOf(n) ?? boxOf(n).h);
+    if (!to) return false;
+    change((d) => ({ ...d, nodes: d.nodes.map((n) => { const p = to.get(n.id); return p ? { ...n, ...p } : n; }) }));
+    return true;
+  };
   useImperativeHandle(ref, () => ({
-    camera: cam, setCamera: setCam, view, fit, addAt: (k, at) => addAt(k, at),
+    camera: cam, setCamera: setCam, view, fit, tidy, addAt: (k, at) => addAt(k, at),
     openAdd: () => { if (!readOnly) setAddMenu((m) => (m?.bar ? null : { screen: { x: view.w / 2, y: view.h }, bar: true })); },
     zoomBy: (f) => setCam(zoomAt(camRef.current, camRef.current.zoom * f, { x: view.w / 2, y: view.h / 2 })),
     zoomTo: (z) => setCam(zoomAt(camRef.current, z, { x: view.w / 2, y: view.h / 2 })),
@@ -167,7 +190,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   };
 
   const onHeaderDown = (id: string, e: ReactPointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('button,[data-port]')) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest('button,textarea,select,a,[data-port],[role="button"],input:not([data-drag])')) return;
     e.stopPropagation();
     stage.current?.focus();
     if (tool === 'pan' || space) { setDragBoth({ kind: 'pan', start: local(e), cam: camRef.current }); stage.current?.setPointerCapture(e.pointerId); return; }
@@ -211,7 +234,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       const next = { ...d, now: p };
       setDragBoth(next);
       const box = boxFrom(toBoard(c, d.start), toBoard(c, p));
-      const hit = doc.nodes.filter((n) => intersects(box, boxOf(n))).map((n) => n.id);
+      const hit = doc.nodes.filter((n) => intersects(box, boxOf(n, heightOf(n)))).map((n) => n.id);
       setSelected(new Set([...d.base, ...hit]));
     } else if (d.kind === 'move') {
       const dx = (p.x - d.start.x) / c.zoom;
@@ -332,7 +355,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const marquee = drag?.kind === 'marquee' ? boxFrom(drag.start, drag.now) : null;
   const draft = drag?.kind === 'connect' ? (() => {
     const n = byId.get(drag.from);
-    const p = n && portAt(n, drag.side);
+    const p = n && port(n, drag.side);
     if (!p) return null;
     return drag.side === 'out' ? edgePath(p, drag.now) : edgePath(drag.now, p);
   })() : null;
@@ -359,8 +382,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           {doc.edges.map((x) => {
             const a = byId.get(x.from);
             const b = byId.get(x.to);
-            const pa = a && portAt(a, 'out');
-            const pb = b && portAt(b, 'in');
+            const pa = a && port(a, 'out');
+            const pb = b && port(b, 'in');
             if (!pa || !pb) return null;
             const d = edgePath(pa, pb);
             return (
@@ -376,8 +399,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           if (x.id !== edgeHover || readOnly) return null;
           const a = byId.get(x.from);
           const b = byId.get(x.to);
-          const pa = a && portAt(a, 'out');
-          const pb = b && portAt(b, 'in');
+          const pa = a && port(a, 'out');
+          const pb = b && port(b, 'in');
           if (!pa || !pb) return null;
           const m = edgeMid(pa, pb);
           return (
@@ -406,6 +429,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               onRetry={onRetry}
               onAnswer={(approve, note) => onAnswer(n.id, approve, note)}
               onFocusNode={() => { if (!selected.has(n.id)) setSelected(new Set([n.id])); }}
+              onHeight={onHeightOf(n.id)}
             />
           </div>
         ))}

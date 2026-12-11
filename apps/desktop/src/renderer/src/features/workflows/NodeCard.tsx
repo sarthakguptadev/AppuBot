@@ -1,16 +1,19 @@
-// A step's card on the board: its kind's tile and its name (edited in place), its run button and how it stands, the
-// fields its kind has, the settings rows, its newest result, and its ports. Kinds: a trigger (by hand or on a
-// schedule), a prompt, an agent step (a bot and its task), an approval, an output and a wait.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+// A step's card on the board. Over it, its kind's icon and its name (edited in place), how it stands and its settings;
+// in it, its kind's panels (a heading that picks the type, chips, fields, the text it's given), its newest result and a
+// full-width run button; out on its sides, its typed ports. Kinds: a trigger (by hand or on a schedule), a prompt, an
+// agent step (a bot and its task), an approval, an output and a wait.
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
-import { cronToHuman, nodeSize, workflowNodeProblem } from '@appubot/chat-core';
-import { Bot as BotIcon, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hourglass, MessageSquareText, Play, RotateCcw, Send, Square, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
+import { nodeSize, workflowNodeProblem } from '@appubot/chat-core';
+import { Bell, Bot as BotIcon, Braces, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
-import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { openThread } from '../../lib/actions';
+import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
-import { DEFAULT_SCHED, SchedulePicker, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
-import { PORT_TOP } from './geometry';
+import { ModelGlyph } from '../providers/ModelPicker';
+import { DEFAULT_SCHED, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
+import { PORT_OUT } from './geometry';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
   trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass,
@@ -25,7 +28,7 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
+export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode, onHeight }: {
   node: WorkflowNode;
   run: NodeRun;
   selected: boolean;
@@ -43,6 +46,8 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   onRetry: () => void;
   onAnswer: (approve: boolean, note?: string) => void;
   onFocusNode: () => void;
+  /** the card's height as drawn, whenever it changes (its ports sit halfway down it) */
+  onHeight?: (h: number) => void;
 }) {
   const t = useT();
   const size = nodeSize(n);
@@ -53,10 +58,24 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   const problem = workflowNodeProblem(n, botName, hasInput);
   const locked = readOnly || !!n.locked;
   const fixedHeight = n.kind === 'prompt' || n.kind === 'agent';
+  const card = useRef<HTMLDivElement>(null);
+  const reported = useRef(0);
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!el || !onHeight) return;
+    const tell = () => { const h = el.offsetHeight; if (h && h !== reported.current) { reported.current = h; onHeight(h); } };
+    tell();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(tell);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [onHeight]);
+  const kind = t(`workflows.kind.${n.kind}`);
   return (
     <div
+      ref={card}
       role="group"
-      aria-label={n.name?.trim() || t(`workflows.kind.${n.kind}`)}
+      aria-label={n.name?.trim() || kind}
       data-node={n.id}
       data-selected={selected}
       data-status={status}
@@ -64,35 +83,40 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
       className="wf-node"
       style={{ left: n.x, top: n.y, width: size.w, ...(fixedHeight ? { minHeight: size.h } : {}) }}
       onFocus={onFocusNode}
+      onPointerDown={onHeaderDown}
     >
-      <div className="flex h-8 items-center gap-2 ps-0.5" onPointerDown={onHeaderDown}>
-        <span className="squircle grid size-7 shrink-0 place-items-center rounded-[8px] bg-[var(--wf-raised)] text-[var(--wf-fg-2)] shadow-[0_0_0_1px_var(--wf-ring)]">
-          <Icon icon={KIND_ICON[n.kind]} size={14} />
-        </span>
+      <div className="wf-label">
+        <Icon icon={KIND_ICON[n.kind]} size={14} className="shrink-0" />
         <input
+          data-drag
           aria-label={t('workflows.stepName')}
           value={n.name ?? ''}
-          placeholder={t(`workflows.kind.${n.kind}`)}
+          placeholder={kind}
           readOnly={locked}
           maxLength={160}
+          size={Math.max(2, (n.name || kind).length)}
           onChange={(e) => onChange({ name: e.target.value || undefined })}
           onPointerDown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }}
           onDoubleClick={(e) => { if (!locked) (e.currentTarget as HTMLInputElement).focus(); }}
-          className="min-w-0 flex-1 cursor-default truncate bg-transparent text-[13px] font-medium text-[var(--wf-fg)] outline-none placeholder:text-[var(--wf-fg)] focus:cursor-text"
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur(); }}
+          className="wf-label-name"
         />
+        <span className="flex-1" />
         <StepStatus step={s} live={run.live} />
-        <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
+        {!locked && (n.kind === 'agent' || n.kind === 'output') ? <Settings node={n} onChange={onChange} /> : null}
       </div>
       <Body node={n} bots={bots} locked={locked} onChange={onChange} />
       {status === 'waiting' && n.kind === 'approval' && run.live && !readOnly ? <Answer onAnswer={onAnswer} /> : null}
       {s?.answer && n.kind === 'approval' ? <AnswerLine step={s} /> : null}
       <Result node={n} step={s} />
+      <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
       {ports.input ? <Port side="in" connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
       {ports.output ? <Port side="out" connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
     </div>
   );
 }
 
+/** a typed port out on the card's side, halfway down; everything a step gives and takes is text */
 function Port({ side, width = 0, connecting, onDown, onUp }: { side: 'in' | 'out'; width?: number; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
   const t = useT();
   const [hot, setHot] = useState(false);
@@ -103,12 +127,14 @@ function Port({ side, width = 0, connecting, onDown, onUp }: { side: 'in' | 'out
       data-port={side}
       data-hot={hot && connecting}
       className="wf-port"
-      style={{ left: side === 'in' ? 0 : width, top: PORT_TOP }}
+      style={{ left: side === 'in' ? -PORT_OUT : width + PORT_OUT, top: '50%' }}
       onPointerDown={(e) => { e.stopPropagation(); onDown(side, e); }}
       onPointerUp={() => onUp(side)}
       onPointerEnter={() => setHot(true)}
       onPointerLeave={() => setHot(false)}
-    />
+    >
+      <Icon icon={TextType} size={17} />
+    </span>
   );
 }
 
@@ -125,119 +151,210 @@ function StepStatus({ step, live }: { step?: WorkflowStepRun; live: boolean }) {
     return () => clearInterval(id);
   }, [running, fresh]);
   if (!step) return null;
-  if (running && step.startedAt) return <span className="text-[11px] tabular-nums text-[var(--wf-muted)]">{Math.max(0, Math.round((now - step.startedAt) / 1000))}s</span>;
-  if (step.status === 'done' && step.startedAt && ended && now - ended < 1800) return <span className="text-[11px] tabular-nums text-[var(--wf-muted)]">{Math.max(0, Math.round((ended - step.startedAt) / 1000))}s</span>;
-  if (step.status === 'done') return <Tooltip label={t('workflows.status.done')}><span className="grid text-[var(--wf-success)]"><Icon icon={CheckCircle2} size={14} /></span></Tooltip>;
+  if (running && step.startedAt) return <span className="text-[12px] tabular-nums text-[var(--wf-muted)]">{Math.max(0, Math.round((now - step.startedAt) / 1000))}s</span>;
+  if (step.status === 'done' && step.startedAt && ended && now - ended < 1800) return <span className="text-[12px] tabular-nums text-[var(--wf-muted)]">{Math.max(0, Math.round((ended - step.startedAt) / 1000))}s</span>;
   if (step.status === 'failed') return <Tooltip label={step.attempts.at(-1)?.error ?? t('workflows.status.failed')}><span className="grid text-[var(--wf-danger)]"><Icon icon={XCircle} size={14} /></span></Tooltip>;
-  if (step.status === 'waiting' && live) return <span className="text-[11px] text-[var(--wf-muted)]">{t('workflows.status.waiting')}</span>;
+  if (step.status === 'waiting' && live) return <span className="text-[12px] text-[var(--wf-muted)]">{t('workflows.status.waiting')}</span>;
   return null;
 }
 
+/** the step's run button across the card: Run now (a trigger) or Run step; Stop while it goes, Retry once it failed */
 function RunButton({ node: n, step, live, problem, locked, readOnly, onRun, onStop, onRetry }: { node: WorkflowNode; step?: WorkflowStepRun; live: boolean; problem: string | null; locked: boolean; readOnly: boolean; onRun: () => void; onStop: () => void; onRetry: () => void }) {
   const t = useT();
   if (readOnly) return null;
   const going = live && (step?.status === 'running' || step?.status === 'waiting');
   const queued = live && step?.status === 'pending';
   const failed = step?.status === 'failed' || step?.status === 'stopped';
-  const btn = 'grid size-7 shrink-0 place-items-center rounded-full text-[var(--wf-fg-2)] hover:bg-[var(--wf-hover)] hover:text-[var(--wf-fg)] disabled:opacity-40 disabled:hover:bg-transparent';
-  if (going) return <Tooltip label={t('workflows.stop')}><button type="button" aria-label={t('workflows.stop')} className={cn(btn, 'group')} onClick={onStop}><span className="group-hover:hidden"><Spinner size={14} /></span><Icon icon={Square} size={12} className="hidden group-hover:block" /></button></Tooltip>;
-  if (queued) return <Tooltip label={t('workflows.status.queued')}><span className={btn}><Spinner size={14} className="opacity-50" /></span></Tooltip>;
-  if (failed && live === false && step) return <Tooltip label={t('workflows.retry')}><button type="button" aria-label={t('workflows.retry')} className={btn} onClick={onRetry}><Icon icon={RotateCcw} size={14} /></button></Tooltip>;
+  const btn = 'wf-cta wf-run';
+  if (going) return <button type="button" className={btn} onClick={onStop}><Spinner size={14} />{t('workflows.stop')}</button>;
+  if (queued) return <button type="button" className={btn} disabled><Spinner size={14} />{t('workflows.status.queued')}</button>;
+  if (failed && live === false && step) return <button type="button" className={btn} onClick={onRetry}>{t('workflows.retry')}<Icon icon={RotateCcw} size={15} /></button>;
   const reason = locked ? t('shared.workflow.locked') : problem;
-  const label = n.kind === 'trigger' ? t('workflows.runFromTrigger') : t('workflows.runStep');
+  const label = n.kind === 'trigger' ? t('workflows.runNow') : t('workflows.runStep');
+  const button = <button type="button" className={btn} disabled={!!reason} onClick={onRun}>{label}<Icon icon={Play} size={15} /></button>;
+  return reason ? <Tooltip label={reason}><span className="grid">{button}</span></Tooltip> : button;
+}
+
+/** the step's settings that aren't on its face (retries, what a failure does), from the … over it */
+function Settings({ node: n, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' | 'output' }>; onChange: (p: Patch) => void }) {
+  const t = useT();
+  const fail = [{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }] as const;
+  const items: MenuItems = [
+    ...(n.kind === 'agent' ? [{
+      label: t('workflows.field.retries'), hint: String(n.retries), onSelect: () => undefined,
+      items: Array.from({ length: WORKFLOW_RETRIES_MAX + 1 }, (_, i) => ({ label: String(i), checked: n.retries === i, onSelect: () => onChange({ retries: i }) })),
+    }] : []),
+    {
+      label: t('workflows.field.onFail'), hint: fail.find((f) => f.value === n.onFail)?.label, onSelect: () => undefined,
+      items: fail.map((f) => ({ label: f.label, checked: n.onFail === f.value, onSelect: () => onChange({ onFail: f.value }) })),
+    },
+  ];
   return (
-    <Tooltip label={reason ?? label}>
-      <span className="grid"><button type="button" aria-label={label} disabled={!!reason} className={btn} onClick={onRun}><Icon icon={Play} size={14} /></button></span>
-    </Tooltip>
+    <Menu align="end" items={items} label={t('workflows.stepSettings')} trigger={(p) => (
+      <button {...p} type="button" aria-label={t('workflows.stepSettings')} className="wf-more"><Icon icon={MoreHorizontal} size={14} /></button>
+    )} />
   );
 }
 
-function Rows({ children }: { children: ReactNode }) { return <div className="wf-rows">{children}</div>; }
-function Row({ label, children, action }: { label: string; children: ReactNode; action?: ReactNode }) {
-  return <div className="wf-row"><span>{label}</span><div className="min-w-0">{children}</div>{action ?? <span />}</div>;
-}
-
-/** a short choice inside a row: the value as a pill that opens its options */
-function Pick<T extends string | number>({ value, options, onChange, disabled, label }: { value: T; options: { value: T; label: string; leading?: ReactNode }[]; onChange: (v: T) => void; disabled?: boolean; label: string }) {
+/** a short choice in a step: a chip showing the value, its options in a menu */
+function Chip<T extends string | number>({ value, options, onChange, disabled, label, scroll }: { value: T; options: { value: T; label: string; checked?: boolean }[]; onChange: (v: T) => void; disabled?: boolean; label: string; scroll?: boolean }) {
   const cur = options.find((o) => o.value === value);
   return (
     <Menu
       align="start"
-      items={options.map((o) => ({ label: o.label, leading: o.leading, current: o.value === value, onSelect: () => onChange(o.value) }))}
-      trigger={(p) => (
-        <button {...p} type="button" aria-label={label} disabled={disabled} className="flex h-7 max-w-full items-center gap-1.5 rounded-full px-2 text-[13px] text-[var(--wf-fg)] hover:bg-[var(--wf-hover)] aria-expanded:bg-[color-mix(in_srgb,var(--wf-fg)_10%,transparent)] disabled:opacity-60 disabled:hover:bg-transparent">
-          {cur?.leading}
-          <span className="truncate">{cur?.label ?? '—'}</span>
-          {!disabled ? <Icon icon={ChevronDown} size={12} className="shrink-0 text-[var(--wf-muted)]" /> : null}
-        </button>
-      )}
+      scrollAfter={scroll ? 10 : 8}
+      label={label}
+      items={options.map((o) => ({ label: o.label, current: o.value === value, checked: o.checked ?? o.value === value, onSelect: () => onChange(o.value) }))}
+      trigger={(p) => <button {...p} type="button" aria-label={label} disabled={disabled} className="wf-chip">{cur?.label ?? '—'}</button>}
     />
   );
 }
 
-function Text({ value, onChange, placeholder, locked, grow, label }: { value: string; onChange: (v: string) => void; placeholder: string; locked: boolean; grow?: boolean; label: string }) {
-  return (
-    <div className={cn('wf-field flex', grow && 'min-h-[96px] flex-1')}>
-      <textarea aria-label={label} value={value} readOnly={locked} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={grow ? undefined : 3} className={cn('wf-text', grow && 'h-full')} />
-    </div>
+/** a panel's heading that picks the step's type: its tile, its name and a chevron */
+function Head({ icon, tone, title, label, options, value, onPick, disabled }: { icon: IconComponent; tone?: 'orange' | 'blue'; title: string; label: string; options: { value: string; label: string }[]; value: string; onPick: (v: string) => void; disabled: boolean }) {
+  const inner = (p?: object) => (
+    <button {...p} type="button" aria-label={label} disabled={disabled} className="wf-head w-full">
+      <span className="wf-tile" data-tone={tone}><Icon icon={icon} size={14} /></span>
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      {!disabled && options.length > 1 ? <Icon icon={ChevronDown} size={14} className="shrink-0 text-[var(--wf-muted)]" /> : null}
+    </button>
   );
+  if (disabled || options.length < 2) return inner();
+  return <Menu align="start" matchWidth anchorClassName="block" label={label} items={options.map((o) => ({ label: o.label, checked: o.value === value, onSelect: () => onPick(o.value) }))} trigger={(p) => inner(p)} />;
+}
+
+function Text({ value, onChange, placeholder, locked, rows = 3, label, grow }: { value: string; onChange: (v: string) => void; placeholder: string; locked: boolean; rows?: number; label: string; grow?: boolean }) {
+  return <textarea aria-label={label} value={value} readOnly={locked} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={rows} className={cn('wf-text', grow && 'min-h-0 flex-1')} />;
 }
 
 function Body({ node: n, bots, locked, onChange }: { node: WorkflowNode; bots: Bot[]; locked: boolean; onChange: (p: Patch) => void }) {
   const t = useT();
-  const shared = n.kind === 'agent' || n.kind === 'output' ? (
-    <>
-      {n.kind === 'agent' ? <Row label={t('workflows.field.retries')}><Pick label={t('workflows.field.retries')} disabled={locked} value={n.retries} onChange={(retries) => onChange({ retries })} options={Array.from({ length: WORKFLOW_RETRIES_MAX + 1 }, (_, i) => ({ value: i, label: String(i) }))} /></Row> : null}
-      <Row label={t('workflows.field.onFail')}><Pick label={t('workflows.field.onFail')} disabled={locked} value={n.onFail} onChange={(onFail) => onChange({ onFail })} options={[{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }]} /></Row>
-    </>
-  ) : null;
   switch (n.kind) {
     case 'trigger': return <TriggerBody node={n} locked={locked} onChange={onChange} />;
-    case 'prompt': return <Text label={t('workflows.kind.prompt')} grow value={n.text} locked={locked} placeholder={t('workflows.ph.prompt')} onChange={(text) => onChange({ text })} />;
-    case 'agent': {
-      const bot = bots.find((b) => b.id === n.botId);
+    case 'prompt': return (
+      <div className="wf-panel min-h-[96px] flex-1">
+        <Text label={t('workflows.kind.prompt')} grow rows={4} value={n.text} locked={locked} placeholder={t('workflows.ph.prompt')} onChange={(text) => onChange({ text })} />
+      </div>
+    );
+    case 'agent': return <AgentBody node={n} bots={bots} locked={locked} onChange={onChange} />;
+    case 'approval': {
+      const onDecline = [{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }] as { value: 'stop' | 'continue'; label: string }[];
       return (
         <>
-          <Rows>
-            <Row label={t('workflows.field.agent')}>
-              <Pick label={t('workflows.field.agent')} disabled={locked} value={n.botId ?? ''} onChange={(botId) => onChange({ botId: botId || undefined })}
-                options={[...(n.botId && !bot ? [{ value: n.botId, label: t('workflows.botGone') }] : []), ...(!n.botId ? [{ value: '', label: t('workflows.pickBot') }] : []), ...bots.map((b) => ({ value: b.id, label: b.name, leading: <BotAvatar bot={b} size={18} still /> }))]} />
-            </Row>
-            {shared}
-          </Rows>
-          <Text label={t('workflows.field.task')} grow value={n.task} locked={locked} placeholder={t('workflows.ph.task')} onChange={(task) => onChange({ task })} />
+          <div className="wf-panel">
+            <Text label={t('workflows.field.question')} value={n.question} locked={locked} placeholder={t('workflows.ph.question')} onChange={(question) => onChange({ question })} />
+          </div>
+          <div className="wf-panel">
+            <div className="wf-chips">
+              {t('workflows.field.onDecline')}
+              <Chip label={t('workflows.field.onDecline')} disabled={locked} value={n.onDecline} onChange={(v) => onChange({ onDecline: v })} options={onDecline} />
+            </div>
+            <div className="wf-chips">
+              {t('workflows.field.expire')}
+              <Chip label={t('workflows.field.expire')} disabled={locked} value={n.expireHours ?? 0} onChange={(h) => onChange({ expireHours: h || undefined })} options={[0, 1, 4, 24, 72, 168].map((h) => ({ value: h, label: h ? t('workflows.hours', { n: h }) : t('workflows.expire.never') }))} />
+            </div>
+          </div>
         </>
       );
     }
-    case 'approval': return (
-      <>
-        <Text label={t('workflows.field.question')} value={n.question} locked={locked} placeholder={t('workflows.ph.question')} onChange={(question) => onChange({ question })} />
-        <Rows>
-          <Row label={t('workflows.field.onDecline')}><Pick label={t('workflows.field.onDecline')} disabled={locked} value={n.onDecline} onChange={(onDecline) => onChange({ onDecline })} options={[{ value: 'stop', label: t('workflows.onFail.stop') }, { value: 'continue', label: t('workflows.onFail.continue') }]} /></Row>
-          <Row label={t('workflows.field.expire')}><Pick label={t('workflows.field.expire')} disabled={locked} value={n.expireHours ?? 0} onChange={(h) => onChange({ expireHours: h || undefined })} options={[0, 1, 4, 24, 72, 168].map((h) => ({ value: h, label: h ? t('workflows.hours', { n: h }) : t('workflows.expire.never') }))} /></Row>
-        </Rows>
-      </>
-    );
     case 'output': return (
       <>
-        <Rows>
-          <Row label={t('workflows.field.sendTo')}><Pick label={t('workflows.field.sendTo')} disabled value={n.target} onChange={() => undefined} options={[{ value: 'notify', label: t('workflows.target.notify') }]} /></Row>
-          <Row label={t('workflows.field.title')}><input aria-label={t('workflows.field.title')} className="wf-input" value={n.title} readOnly={locked} placeholder={t('workflows.ph.title')} onChange={(e) => onChange({ title: e.target.value })} /></Row>
-          {shared}
-        </Rows>
-        <Text label={t('workflows.field.message')} value={n.message} locked={locked} placeholder={t('workflows.ph.message')} onChange={(message) => onChange({ message })} />
+        <div className="wf-panel">
+          <Head icon={Bell} tone="blue" title={t('workflows.target.notify')} label={t('workflows.field.sendTo')} options={[{ value: 'notify', label: t('workflows.target.notify') }]} value={n.target} onPick={() => undefined} disabled={locked} />
+          <label className="wf-field-row">
+            <span>{t('workflows.field.title')}</span>
+            <input aria-label={t('workflows.field.title')} className="wf-input" value={n.title} readOnly={locked} placeholder={t('workflows.ph.title')} onChange={(e) => onChange({ title: e.target.value })} />
+          </label>
+        </div>
+        <div className="wf-panel">
+          <Text label={t('workflows.field.message')} rows={1} value={n.message} locked={locked} placeholder={t('workflows.ph.message')} onChange={(message) => onChange({ message })} />
+        </div>
       </>
     );
     case 'wait': return (
-      <Rows>
-        <Row label={t('workflows.field.wait')}>
-          <Pick label={t('workflows.field.wait')} disabled={locked} value={n.minutes} onChange={(minutes) => onChange({ minutes })}
+      <div className="wf-panel">
+        <div className="wf-chips">
+          {t('workflows.field.wait')}
+          <Chip label={t('workflows.field.wait')} disabled={locked} value={n.minutes} onChange={(minutes) => onChange({ minutes })} scroll
             options={[...new Set([1, 5, 15, 30, 60, 240, 1440, 10080, n.minutes])].sort((a, b) => a - b).map((m) => ({ value: m, label: m % 1440 === 0 ? t('workflows.days', { n: m / 1440 }) : m % 60 === 0 ? t('workflows.hours', { n: m / 60 }) : t('workflows.minutes', { n: m }) }))} />
-        </Row>
-      </Rows>
+        </div>
+      </div>
     );
   }
 }
+
+const TOKENS = [['previous', 'workflows.var.previous'], ['input', 'workflows.var.input'], ['date', 'workflows.var.date'], ['time', 'workflows.var.time']] as const;
+
+/** an agent step: its task with {} to put a value in, its bot, and the model that bot runs on */
+function AgentBody({ node: n, bots, locked, onChange }: { node: Extract<WorkflowNode, { kind: 'agent' }>; bots: Bot[]; locked: boolean; onChange: (p: Patch) => void }) {
+  const t = useT();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const bot = bots.find((b) => b.id === n.botId);
+  const agent = useStore((s) => (bot ? s.providers.find((p) => p.id === bot.providerId) : undefined));
+  const model = useStore((s) => (bot && agent ? s.catalogs[agent.id]?.models.find((m) => m.id === (bot.modelId ?? s.catalogs[agent.id]?.defaultModelId)) : undefined));
+  const insert = (token: string) => {
+    const el = field.current;
+    const at = el ? el.selectionStart : n.task.length;
+    const end = el ? el.selectionEnd : at;
+    const text = `{{${token}}}`;
+    onChange({ task: n.task.slice(0, at) + text + n.task.slice(end) });
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + text.length, at + text.length); });
+  };
+  const options: { value: string; label: string; leading?: ReactNode }[] = [
+    ...(n.botId && !bot ? [{ value: n.botId, label: t('workflows.botGone') }] : []),
+    ...(!n.botId ? [{ value: '', label: t('workflows.pickBot') }] : []),
+    ...bots.map((b) => ({ value: b.id, label: b.name, leading: <BotAvatar bot={b} size={18} still /> })),
+  ];
+  return (
+    <div className="wf-panel min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <textarea ref={field} aria-label={t('workflows.field.task')} value={n.task} readOnly={locked} placeholder={t('workflows.ph.task')} onChange={(e) => onChange({ task: e.target.value })} rows={4} className="wf-text min-h-0 flex-1" />
+        <div className="flex items-center gap-1 px-2.5 pb-1">
+          <span className="flex-1" />
+          {!locked ? (
+            <Menu align="end" label={t('workflows.insert')} items={TOKENS.map(([k, label]) => ({ label: t(label), hint: `{{${k}}}`, onSelect: () => insert(k) }))} trigger={(p) => (
+              <Tooltip label={t('workflows.insert')}><button {...p} type="button" aria-label={t('workflows.insert')} className="wf-icon-btn"><Icon icon={Braces} size={15} /></button></Tooltip>
+            )} />
+          ) : null}
+        </div>
+        <div className="flex h-11 items-center gap-2 px-3">
+          <Menu
+            align="start"
+            anchorClassName="shrink-0"
+            label={t('workflows.field.agent')}
+            items={options.map((o) => ({ label: o.label, leading: o.leading, current: o.value === (n.botId ?? ''), checked: o.value === (n.botId ?? ''), onSelect: () => onChange({ botId: o.value || undefined }) }))}
+            trigger={(p) => (
+              <button {...p} type="button" aria-label={t('workflows.field.agent')} disabled={locked} className="wf-pick shrink-0">
+                {bot ? <BotAvatar bot={bot} size={18} still /> : null}
+                <span className="truncate">{bot?.name ?? (n.botId ? t('workflows.botGone') : t('workflows.pickBot'))}</span>
+                {!locked ? <Icon icon={ChevronDown} size={13} className="shrink-0 text-[var(--wf-muted)]" /> : null}
+              </button>
+            )}
+          />
+          <span className="min-w-2 flex-1" />
+          {agent ? (
+            <span className="flex min-w-0 items-center gap-1.5 text-[14px] text-[var(--wf-fg)]">
+              <ModelGlyph agent={agent} model={{ id: model?.id ?? bot?.modelId, name: model?.name }} size={14} className="shrink-0" />
+              <span className="truncate">{model?.name ? `${agent.name}/${model.name}` : agent.name}</span>
+            </span>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- the trigger */
+
+type Often = 'hourly' | 'daily' | 'monthly' | 'custom';
+const oftenOf = (s: SchedState): Often => (s.freq === 'weekdays' || s.freq === 'days' ? 'daily' : s.freq);
+/** Monday first, as cron numbers them (Sunday 0) */
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const dayName = (d: number) => new Date(2026, 0, 4 + d).toLocaleDateString(document.documentElement.lang || [], { weekday: 'short' });
+const timeName = (v: string) => {
+  const [h, m] = v.split(':').map(Number);
+  return new Date(2026, 0, 1, h ?? 0, m ?? 0).toLocaleTimeString(document.documentElement.lang || [], { hour: '2-digit', minute: '2-digit' });
+};
 
 function TriggerBody({ node: n, locked, onChange }: { node: Extract<WorkflowNode, { kind: 'trigger' }>; locked: boolean; onChange: (p: Patch) => void }) {
   const t = useT();
@@ -248,28 +365,74 @@ function TriggerBody({ node: n, locked, onChange }: { node: Extract<WorkflowNode
     const cron = cronOf(next);
     if (cron) onChange({ trigger: { type: 'schedule', cron } } as Patch);
   };
-  const pick = (type: 'manual' | 'schedule') => onChange({ trigger: type === 'manual' ? { type } : { type, cron: cronOf(sched) ?? cronOf(DEFAULT_SCHED)! } } as Patch);
+  const pick = (type: string) => onChange({ trigger: type === 'manual' ? { type } : { type: 'schedule', cron: cronOf(sched) ?? cronOf(DEFAULT_SCHED)! } } as Patch);
+  const scheduled = n.trigger.type === 'schedule';
   return (
-    <>
-      <Rows>
-        <Row label={t('workflows.field.type')}>
-          <Pick label={t('workflows.field.type')} disabled={locked} value={n.trigger.type} onChange={pick} options={[{ value: 'schedule', label: t('workflows.trigger.schedule') }, { value: 'manual', label: t('workflows.trigger.manual') }]} />
-        </Row>
-        {n.trigger.type === 'schedule' ? <Row label={t('workflows.field.when')}><span className="block truncate px-2 text-[13px]">{cronToHuman(n.trigger.cron)}</span></Row> : null}
-      </Rows>
-      {n.trigger.type === 'schedule' && !locked ? <div className="flex flex-col gap-2 px-1 text-[13px] [&_select]:h-8 [&_select]:text-[13px]"><SchedulePicker value={sched} onChange={patch} /></div> : null}
-    </>
+    <div className="wf-panel">
+      <Head icon={scheduled ? CalendarClock : Hand} tone={scheduled ? 'orange' : undefined} title={scheduled ? t('workflows.schedule') : t('workflows.trigger.manual')} label={t('workflows.field.type')}
+        options={[{ value: 'schedule', label: t('workflows.schedule') }, { value: 'manual', label: t('workflows.trigger.manual') }]} value={n.trigger.type} onPick={pick} disabled={locked} />
+      {scheduled ? <ScheduleChips sched={sched} locked={locked} onPatch={patch} /> : null}
+    </div>
   );
 }
+
+/** how often, on which days and at what time, each a chip: Daily on Every day at 08:00 */
+function ScheduleChips({ sched, locked, onPatch }: { sched: SchedState; locked: boolean; onPatch: (p: Partial<SchedState>) => void }) {
+  const t = useT();
+  const often = oftenOf(sched);
+  const times = [...new Set([...Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`), sched.time])].sort();
+  const daysLabel = sched.freq === 'weekdays' ? t('routines.freq.weekdays') : sched.freq === 'days' ? WEEK.filter((d) => sched.days.includes(d)).map(dayName).join(', ') : t('workflows.sched.everyDay');
+  const toggle = (d: number) => {
+    const base = sched.freq === 'days' ? sched.days : sched.freq === 'weekdays' ? [1, 2, 3, 4, 5] : WEEK;
+    const days = base.includes(d) ? base.filter((x) => x !== d) : [...base, d];
+    onPatch(days.length === 7 || !days.length ? { freq: 'daily' } : { freq: 'days', days });
+  };
+  const time = <Chip label={t('routines.dialog.time')} disabled={locked} value={sched.time} onChange={(v) => onPatch({ time: v })} scroll options={times.map((v) => ({ value: v, label: timeName(v) }))} />;
+  return (
+    <div className="wf-chips">
+      <Chip label={t('routines.dialog.howOften')} disabled={locked} value={often} onChange={(v) => onPatch(v === 'daily' ? { freq: sched.freq === 'weekdays' || sched.freq === 'days' ? sched.freq : 'daily' } : v === 'custom' ? { freq: 'custom', cron: cronOf(sched) ?? sched.cron } : { freq: v })}
+        options={[{ value: 'hourly', label: t('routines.freq.hourly') }, { value: 'daily', label: t('workflows.sched.daily') }, { value: 'monthly', label: t('routines.freq.monthly') }, { value: 'custom', label: t('routines.freq.custom') }]} />
+      {often === 'daily' ? (
+        <>
+          {t('workflows.sched.on')}
+          <Menu align="start" label={t('routines.dialog.days')} items={[
+            { label: t('workflows.sched.everyDay'), checked: sched.freq === 'daily', onSelect: () => onPatch({ freq: 'daily' }) },
+            { label: t('routines.freq.weekdays'), checked: sched.freq === 'weekdays', onSelect: () => onPatch({ freq: 'weekdays' }) },
+            'separator',
+            ...WEEK.map((d) => ({ label: dayName(d), checked: sched.freq === 'daily' || (sched.freq === 'weekdays' ? d >= 1 && d <= 5 : sched.days.includes(d)), onSelect: () => toggle(d) })),
+          ]} trigger={(p) => <button {...p} type="button" aria-label={t('routines.dialog.days')} disabled={locked} className="wf-chip">{daysLabel}</button>} />
+          {t('routines.dialog.at')}
+          {time}
+        </>
+      ) : often === 'hourly' ? (
+        <>
+          {t('routines.dialog.atMinute')}
+          <Chip label={t('routines.dialog.minutePast')} disabled={locked} value={sched.minute} onChange={(minute) => onPatch({ minute })} scroll options={Array.from({ length: 12 }, (_, i) => ({ value: i * 5, label: `:${String(i * 5).padStart(2, '0')}` }))} />
+        </>
+      ) : often === 'monthly' ? (
+        <>
+          {t('routines.dialog.onDay')}
+          <Chip label={t('routines.dialog.dayOfMonth')} disabled={locked} value={sched.day} onChange={(day) => onPatch({ day })} scroll options={Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
+          {t('routines.dialog.at')}
+          {time}
+        </>
+      ) : (
+        <input aria-label={t('routines.dialog.cron')} className="wf-chip font-mono" value={sched.cron} readOnly={locked} onChange={(e) => onPatch({ cron: e.target.value })} />
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ the answers */
 
 function Answer({ onAnswer }: { onAnswer: (approve: boolean, note?: string) => void }) {
   const t = useT();
   const [note, setNote] = useState('');
   return (
     <div className="flex items-center gap-1.5">
-      <input aria-label={t('workflows.note')} className="wf-input wf-field flex-1" value={note} placeholder={t('workflows.ph.note')} onChange={(e) => setNote(e.target.value)} />
-      <Tooltip label={t('workflows.decline')}><button type="button" aria-label={t('workflows.decline')} onClick={() => onAnswer(false, note)} className="grid size-7 place-items-center rounded-full text-[var(--wf-fg-2)] shadow-[inset_0_0_0_1px_var(--wf-ring-strong)] hover:bg-[var(--wf-hover)]"><Icon icon={X} size={14} /></button></Tooltip>
-      <Tooltip label={t('workflows.approve')}><button type="button" aria-label={t('workflows.approve')} onClick={() => onAnswer(true, note)} className="grid size-7 place-items-center rounded-full bg-[var(--wf-fg)] text-[var(--wf-canvas)] hover:opacity-90"><Icon icon={Check} size={14} /></button></Tooltip>
+      <input aria-label={t('workflows.note')} className="wf-input wf-panel flex-1 px-3" value={note} placeholder={t('workflows.ph.note')} onChange={(e) => setNote(e.target.value)} />
+      <Tooltip label={t('workflows.decline')}><button type="button" aria-label={t('workflows.decline')} onClick={() => onAnswer(false, note)} className="grid size-[30px] place-items-center rounded-[8px] bg-[var(--wf-panel)] text-[var(--wf-fg-2)] hover:bg-[var(--wf-chip)]"><Icon icon={X} size={14} /></button></Tooltip>
+      <Tooltip label={t('workflows.approve')}><button type="button" aria-label={t('workflows.approve')} onClick={() => onAnswer(true, note)} className="wf-cta size-[30px]"><Icon icon={Check} size={14} /></button></Tooltip>
     </div>
   );
 }
@@ -279,31 +442,42 @@ function AnswerLine({ step: s }: { step: WorkflowStepRun }) {
   const ok = s.answer === 'approved';
   const time = s.endedAt ? new Date(s.endedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
   return (
-    <div className={cn('rounded-[10px] px-2.5 py-1.5 text-[12px]', ok ? 'bg-[color-mix(in_srgb,var(--wf-success)_12%,transparent)] text-[var(--wf-success)]' : 'bg-[color-mix(in_srgb,var(--wf-danger)_12%,transparent)] text-[var(--wf-danger)]')}>
-      {ok ? t('workflows.approvedAt', { time }) : s.answer === 'expired' ? t('workflows.expiredStopped') : t('workflows.rejectedStopped')}
-      {s.note ? <span className="block text-[var(--wf-fg-2)]">{s.note}</span> : null}
+    <div className={ok ? 'wf-ok' : 'wf-bad'}>
+      <Icon icon={ok ? CheckCircle2 : XCircle} size={16} className="mt-0.5 shrink-0" />
+      <span className="min-w-0">
+        {ok ? t('workflows.approvedAt', { time }) : s.answer === 'expired' ? t('workflows.expiredStopped') : t('workflows.rejectedStopped')}
+        {s.note ? <span className="block text-[var(--wf-fg-2)]">{s.note}</span> : null}
+      </span>
     </div>
   );
 }
 
-/** the step's newest result, a few lines of it (all of it once opened), with copy and its chat */
+/* ------------------------------------------------------------- the result */
+
+/** the step's newest result: what an output sent, in green; anything else under Result, a few lines (all once opened) */
 function Result({ node: n, step: s }: { node: WorkflowNode; step?: WorkflowStepRun }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   const text = n.kind === 'output' ? s?.sent : n.kind === 'trigger' || n.kind === 'prompt' || n.kind === 'wait' || n.kind === 'approval' ? undefined : s?.output;
   const error = s?.status === 'failed' ? s.attempts.at(-1)?.error : undefined;
-  if (error) return <div className="rounded-[10px] bg-[color-mix(in_srgb,var(--wf-danger)_10%,transparent)] px-2.5 py-1.5 text-[12px] text-[var(--wf-danger)]">{error}</div>;
+  if (error) return <div className="wf-bad"><Icon icon={XCircle} size={16} className="mt-0.5 shrink-0" /><span className="min-w-0">{error}</span></div>;
   if (!text) return null;
-  return (
-    <div className="wf-field group relative flex min-h-0 flex-col">
-      <div ref={ref} className={cn('whitespace-pre-wrap break-words px-2.5 py-2 text-[12px] leading-[1.45] text-[var(--wf-fg-2)]', !open && 'line-clamp-4')}>{text}</div>
-      <div className="flex items-center gap-0.5 px-1 pb-1">
-        <button type="button" onClick={() => setOpen((o) => !o)} className="rounded-full px-2 py-0.5 text-[11px] text-[var(--wf-muted)] hover:bg-[var(--wf-hover)]">{open ? t('workflows.less') : t('workflows.more')}</button>
-        <span className="flex-1" />
-        {s?.threadId ? <Tooltip label={t('workflows.openChat')}><button type="button" aria-label={t('workflows.openChat')} onClick={() => void openThread(s.threadId!)} className="grid size-6 place-items-center rounded-full text-[var(--wf-muted)] hover:bg-[var(--wf-hover)]"><Icon icon={ExternalLink} size={12} /></button></Tooltip> : null}
-        <Tooltip label={t('workflows.copyResult')}><button type="button" aria-label={t('workflows.copyResult')} onClick={() => void navigator.clipboard.writeText(text)} className="grid size-6 place-items-center rounded-full text-[var(--wf-muted)] hover:bg-[var(--wf-hover)]"><Icon icon={Copy} size={12} /></button></Tooltip>
+  if (n.kind === 'output') {
+    return (
+      <div className="wf-ok">
+        <Icon icon={CheckCircle2} size={16} className="mt-0.5 shrink-0" />
+        <span className="line-clamp-3 min-w-0 overflow-hidden">{text}</span>
       </div>
+    );
+  }
+  return (
+    <div className="wf-result">
+      <div className="flex h-6 items-center gap-0.5">
+        <span className="flex-1 text-[14px] font-medium text-[var(--wf-muted)]">{t('workflows.result')}</span>
+        {s?.threadId ? <Tooltip label={t('workflows.openChat')}><button type="button" aria-label={t('workflows.openChat')} onClick={() => void openThread(s.threadId!)} className="wf-icon-btn"><Icon icon={ExternalLink} size={15} /></button></Tooltip> : null}
+        <Tooltip label={t('workflows.copyResult')}><button type="button" aria-label={t('workflows.copyResult')} onClick={() => void navigator.clipboard.writeText(text)} className="wf-icon-btn"><Icon icon={Copy} size={15} /></button></Tooltip>
+      </div>
+      <div className="wf-result-text" data-clamp={!open} onDoubleClick={() => setOpen((o) => !o)}>{text}</div>
     </div>
   );
 }

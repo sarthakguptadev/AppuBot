@@ -14,9 +14,9 @@ export const FIT_MARGIN = 64;
 export const DOT_PITCH = 20;
 /** a press moves this far before it counts as a drag */
 export const DRAG_SLOP = 4;
-/** a port's circle, and how far below a step's top its centre sits */
-export const PORT_SIZE = 28;
-export const PORT_TOP = 28;
+/** a port's circle, and how far out from a step's side its centre sits (halfway down the card) */
+export const PORT_SIZE = 34;
+export const PORT_OUT = 32;
 /** arrow keys nudge by this, or by the larger with Shift */
 export const NUDGE = 8;
 export const NUDGE_BIG = 32;
@@ -59,12 +59,12 @@ export function dotPitch(zoom: number): number {
   return p;
 }
 
-export const boxOf = (n: WorkflowNode): Box => ({ x: n.x, y: n.y, ...nodeSize(n) });
+export const boxOf = (n: WorkflowNode, h?: number): Box => { const size = nodeSize(n); return { x: n.x, y: n.y, w: size.w, h: h ?? size.h }; };
 
 /** the box around every step, or null with none */
-export function boundsOf(nodes: readonly WorkflowNode[]): Box | null {
+export function boundsOf(nodes: readonly WorkflowNode[], heightOf?: (n: WorkflowNode) => number | undefined): Box | null {
   if (!nodes.length) return null;
-  const boxes = nodes.map(boxOf);
+  const boxes = nodes.map((n) => boxOf(n, heightOf?.(n)));
   const x = Math.min(...boxes.map((b) => b.x));
   const y = Math.min(...boxes.map((b) => b.y));
   return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
@@ -75,12 +75,15 @@ export const intersects = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + 
 /** a box from two corners, either way round */
 export const boxFrom = (a: Point, b: Point): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
 
-/** where a step's input (left) or output (right) port sits on the board, or null when its kind has none */
-export function portAt(n: WorkflowNode, side: 'in' | 'out'): Point | null {
+/**
+ * Where a step's input (left) or output (right) port sits on the board, or null when its kind has none: out from the
+ * card's side, halfway down it (`h`, the card's height as drawn, else its kind's).
+ */
+export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number): Point | null {
   const ports = WORKFLOW_PORTS[n.kind];
   if (side === 'in' ? !ports.input : !ports.output) return null;
-  const { w } = nodeSize(n);
-  return { x: side === 'in' ? n.x : n.x + w, y: n.y + PORT_TOP };
+  const size = nodeSize(n);
+  return { x: side === 'in' ? n.x - PORT_OUT : n.x + size.w + PORT_OUT, y: n.y + (h ?? size.h) / 2 };
 }
 
 /** a connection's line: a curve leaving the output rightwards and arriving at the input from the left */
@@ -105,4 +108,41 @@ export function freeSpot(nodes: readonly WorkflowNode[], at: Point, zoom = 1): P
   let p = { x: snap(at.x), y: snap(at.y) };
   for (let i = 0; i < 50 && nodes.some((n) => Math.abs(n.x - p.x) < 4 && Math.abs(n.y - p.y) < 4); i++) p = { x: snap(p.x + step), y: snap(p.y + step) };
   return p;
+}
+
+/** the room tidying leaves between two steps in a column, and between columns (the ports and the connection sit there) */
+export const TIDY_GAP = 48;
+export const TIDY_COLUMN_GAP = 136;
+/**
+ * The board tidied: each step in a column by how many steps feed into it before it, columns left to right, each column's
+ * steps top to bottom in the order they have now, from where the board's top left is. Locked steps stay. Null when nothing moves.
+ */
+export function tidy(nodes: readonly WorkflowNode[], edges: readonly { from: string; to: string }[], heightOf: (n: WorkflowNode) => number = (n) => nodeSize(n).h): Map<string, Point> | null {
+  if (nodes.length < 2) return null;
+  const feeds = (id: string) => edges.filter((e) => e.to === id).map((e) => e.from);
+  const depth = new Map<string, number>();
+  const at = (id: string, seen: Set<string>): number => {
+    const known = depth.get(id);
+    if (known !== undefined) return known;
+    if (seen.has(id)) return 0;
+    seen.add(id);
+    const f = feeds(id).filter((x) => nodes.some((n) => n.id === x));
+    const v = f.length ? Math.max(...f.map((x) => at(x, seen) + 1)) : 0;
+    depth.set(id, v);
+    return v;
+  };
+  for (const n of nodes) at(n.id, new Set());
+  const cols: WorkflowNode[][] = [];
+  for (const n of [...nodes].sort((a, b) => a.y - b.y || a.x - b.x)) (cols[depth.get(n.id)!] ??= []).push(n);
+  const x0 = Math.min(...nodes.map((n) => n.x));
+  const y0 = Math.min(...nodes.map((n) => n.y));
+  const out = new Map<string, Point>();
+  let x = x0;
+  for (const col of cols) {
+    if (!col) continue;
+    let y = y0;
+    for (const n of col) { out.set(n.id, n.locked ? { x: n.x, y: n.y } : { x: snap(x), y: snap(y) }); y += heightOf(n) + TIDY_GAP; }
+    x += Math.max(...col.map((n) => nodeSize(n).w)) + TIDY_COLUMN_GAP;
+  }
+  return nodes.every((n) => { const p = out.get(n.id)!; return p.x === n.x && p.y === n.y; }) ? null : out;
 }

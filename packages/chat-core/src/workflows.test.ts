@@ -48,7 +48,7 @@ describe('the board', () => {
     expect(connectionProblem(nodes, edges, 'p', 'ok')).toBeNull();
   });
   it('sizes a step by its kind unless it was resized', () => {
-    expect(nodeSize(prompt)).toEqual({ w: 300, h: 151 });
+    expect(nodeSize(prompt)).toEqual({ w: 320, h: 151 });
     expect(nodeSize({ ...prompt, w: 400 })).toEqual({ w: 400, h: 151 });
   });
   it('says why a step can\'t run', () => {

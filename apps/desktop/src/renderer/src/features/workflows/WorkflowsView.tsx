@@ -1,11 +1,12 @@
-// Workflows: each one a board of steps joined by connections (protocol workflows.ts), filling the chat's place. The
-// board fills the page; over it float the workflow's name (a menu to switch, make, rename, pause or delete), the tools,
-// the run cluster with its history, and the zoom bar with the minimap. Picking a past run shows it on the board,
+// Workflows: each one a board of steps joined by connections (protocol workflows.ts), filling the window beside the
+// rail. Over the board, a bar: back and forward through the workflows seen, this one as a tab (renamed in place) and +
+// for a new one, then how its runs go, Paused, its history and Run workflow. On the board, All workflows (every
+// workflow and this one's actions), the tools, the zoom bar and the minimap. Picking a past run shows it on the board,
 // read-only, until Back to latest.
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
-import { ChevronDown, Copy, FlaskConical, Pause, Pencil, Play, Plus, Trash2, Waypoints } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, Menu, StatusDot, cn, type MenuItems } from '../../components/ui';
+import { ArrowLeft, ArrowRight, ChevronDown, Copy, FlaskConical, LayoutGrid, Pause, Pencil, Play, Plus, Trash2, Waypoints } from '../../components/ui/icons';
+import { Button, EmptyState, Icon, Menu, StatusDot, Tooltip, type MenuItems } from '../../components/ui';
 import { PageStrip } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { confirm } from '../../lib/actions';
@@ -13,13 +14,13 @@ import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { useBoard } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
-import { Minimap, RunCluster, ToolBar, ZoomBar, useCompact } from './Hud';
+import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import type { Camera } from './geometry';
 import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import './workflows.css';
 
-/** the workflow on screen and the HUD's choices, kept while the app runs */
-let kept: { id: string | null; minimap: boolean; hud: boolean } = { id: null, minimap: false, hud: true };
+/** the workflow on screen, the ones seen before and after it (back and forward), and the HUD's choices, kept while the app runs */
+let kept: { id: string | null; trail: string[]; at: number; minimap: boolean; hud: boolean } = { id: null, trail: [], at: -1, minimap: false, hud: true };
 
 /** a run's outcome as a status dot's tone */
 export const RUN_TONE: Record<WorkflowRun['status'], 'online' | 'busy' | 'idle' | 'error' | 'warn'> = {
@@ -32,7 +33,22 @@ export function WorkflowsView() {
   const list = useMemo(() => asWorkflows(data).sort((a, b) => a.createdAt - b.createdAt), [data]);
   const [picked, setPicked] = useState<string | null>(kept.id);
   const current = list.find((w) => w.id === picked) ?? list[0];
-  const pick = (id: string) => { kept = { ...kept, id }; setPicked(id); };
+  const pick = (id: string) => {
+    if (id === current?.id) return;
+    const trail = [...kept.trail.slice(0, kept.at + 1), ...(kept.at < 0 && current ? [current.id] : []), id];
+    kept = { ...kept, id, trail, at: trail.length - 1 };
+    setPicked(id);
+  };
+  const live = kept.trail.filter((id) => list.some((w) => w.id === id));
+  const go = (step: -1 | 1) => {
+    let at = kept.at + step;
+    while (at >= 0 && at < kept.trail.length && !list.some((w) => w.id === kept.trail[at])) at += step;
+    const id = kept.trail[at];
+    if (!id) return;
+    kept = { ...kept, id, at };
+    setPicked(id);
+  };
+  const canGo = { back: live.length > 1 && kept.trail.slice(0, kept.at).some((id) => list.some((w) => w.id === id)), forward: kept.trail.slice(kept.at + 1).some((id) => list.some((w) => w.id === id)) };
 
   const make = async () => {
     const trigger = WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } });
@@ -41,27 +57,32 @@ export function WorkflowsView() {
   };
 
   return (
-    <div className={cn('flex min-w-0 flex-1 flex-col', current && 'wf-root')}>
-      <PageStrip title={t('workflows.title')} />
+    <div className={current ? 'wf-root flex min-w-0 flex-1 flex-col' : 'flex min-w-0 flex-1 flex-col'}>
       {current ? (
-        <BoardGuard key={current.id}><Page workflow={current} list={list} onPick={pick} onNew={() => void make()} /></BoardGuard>
-      ) : data || failed ? (
-        <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} />
-      ) : null}
+        <BoardGuard key={current.id}><Page workflow={current} list={list} onPick={pick} onNew={() => void make()} onGo={go} canGo={canGo} /></BoardGuard>
+      ) : (
+        <>
+          <PageStrip title={t('workflows.title')} />
+          {data || failed ? <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} /> : null}
+        </>
+      )}
     </div>
   );
 }
 
-function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: Workflow[]; onPick: (id: string) => void; onNew: () => void }) {
+function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Workflow; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onGo: (step: -1 | 1) => void; canGo: { back: boolean; forward: boolean } }) {
+  const t = useT();
   const bots = useStore((s) => s.bots);
   const board = useBoard(w);
   const runs = useRuns((s) => s.byWorkflow[w.id]) ?? [];
   const handle = useRef<BoardHandle>(null);
   const root = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [cam, setCam] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const [tool, setTool] = useState<Tool>('select');
   const [viewing, setViewing] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [minimap, setMinimapState] = useState(kept.minimap);
   const [hud, setHudState] = useState(kept.hud);
   const setMinimap = (on: boolean) => { kept = { ...kept, minimap: on }; setMinimapState(on); };
@@ -70,7 +91,7 @@ function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: 
 
   useEffect(() => { void loadRuns(w.id); }, [w.id]);
   useLayoutEffect(() => {
-    const el = root.current;
+    const el = box.current;
     if (!el) return;
     const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
@@ -93,7 +114,7 @@ function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: 
   return (
     <div
       ref={root}
-      className="relative min-h-0 flex-1 overflow-hidden"
+      className="flex min-h-0 flex-1 flex-col"
       aria-label={w.name}
       onKeyDown={(e) => {
         if (!root.current?.contains(e.target as Node) || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
@@ -104,24 +125,17 @@ function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: 
         if (e.key === 'h' || e.key === 'H') setTool('pan');
       }}
     >
-      <BoardCanvas
-        ref={handle}
-        board={board}
-        bots={bots}
-        tool={tool}
-        run={run}
-        viewingPast={viewingPast}
-        onCamera={onCamera}
-        onRunStep={(id, only) => void start({ from: id, only })}
-        onRunAll={() => { if (board.doc.nodes.length && !viewingPast) void start(); }}
-        onStop={() => { if (run) void stopRun(run.id); }}
-        onRetry={() => { if (run) void retryRun(run.id); }}
-        onAnswer={(nodeId, approve, note) => { if (run) void answerRun(run.id, approve, note, nodeId); }}
-      />
-      {hud ? (
-        <>
-          <TitleMenu workflow={w} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
-          <RunCluster
+      <header className="wf-top drag">
+        <h1 className="sr-only">{t('workflows.title')}</h1>
+        <div className="no-drag mb-[5px] flex items-center">
+          <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canGo.back} onClick={() => onGo(-1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
+          <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canGo.forward} onClick={() => onGo(1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
+        </div>
+        <Tab workflow={w} editing={renaming} onEditing={setRenaming} />
+        <Tooltip label={t('workflows.new')} side="bottom"><button type="button" aria-label={t('workflows.new')} onClick={onNew} className="wf-top-icon no-drag mb-[3px] ms-1"><Icon icon={Plus} size={18} /></button></Tooltip>
+        <span className="flex-1" />
+        <div className="mb-[5px]">
+          <RunControls
             runs={runs}
             current={run}
             viewing={viewingPast}
@@ -132,28 +146,48 @@ function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: 
             onView={setViewing}
             onResume={() => void saveWorkflow(w.id, { enabled: true })}
           />
-          <ToolBar tool={tool} onTool={setTool} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
-          <ZoomBar
-            cam={cam}
-            onZoomBy={(f) => handle.current?.zoomBy(f)}
-            onZoomTo={(z) => handle.current?.zoomTo(z)}
-            onFit={() => handle.current?.fit()}
-            minimap={minimap}
-            onMinimap={() => setMinimap(!minimap)}
-          />
-          {minimap && !compact ? <Minimap nodes={board.doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
-        </>
-      ) : null}
+        </div>
+      </header>
+      <div ref={box} className="wf-box">
+        <BoardCanvas
+          ref={handle}
+          board={board}
+          bots={bots}
+          tool={tool}
+          run={run}
+          viewingPast={viewingPast}
+          onCamera={onCamera}
+          onRunStep={(id, only) => void start({ from: id, only })}
+          onRunAll={() => { if (board.doc.nodes.length && !viewingPast) void start(); }}
+          onStop={() => { if (run) void stopRun(run.id); }}
+          onRetry={() => { if (run) void retryRun(run.id); }}
+          onAnswer={(nodeId, approve, note) => { if (run) void answerRun(run.id, approve, note, nodeId); }}
+        />
+        {hud ? (
+          <>
+            <Switcher workflow={w} onRename={() => setRenaming(true)} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
+            <ToolBar tool={tool} onTool={setTool} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
+            <ZoomBar
+              cam={cam}
+              onZoomBy={(f) => handle.current?.zoomBy(f)}
+              onZoomTo={(z) => handle.current?.zoomTo(z)}
+              onFit={() => handle.current?.fit()}
+              onTidy={() => handle.current?.tidy()}
+              canTidy={!viewingPast && board.doc.nodes.length > 1}
+              minimap={minimap}
+              onMinimap={() => setMinimap(!minimap)}
+            />
+            {minimap && !compact ? <Minimap nodes={board.doc.nodes} cam={cam} view={size} onMove={(c) => handle.current?.setCamera(c)} /> : null}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }
 
-/** the workflow's name over the board: a menu of every workflow and this one's actions; Rename edits it in place */
-function TitleMenu({ workflow: w, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
-  workflow: Workflow; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
-}) {
+/** the workflow as a tab over its board; a double-click renames it in place */
+function Tab({ workflow: w, editing, onEditing: setEditing }: { workflow: Workflow; editing: boolean; onEditing: (on: boolean) => void }) {
   const t = useT();
-  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(w.name);
   useEffect(() => { if (!editing) setName(w.name); }, [w.name, editing]);
   const commit = () => {
@@ -162,6 +196,30 @@ function TitleMenu({ workflow: w, list, onPick, onNew, onDryRun, canRun, hasSche
     if (v && v !== w.name) void saveWorkflow(w.id, { name: v });
     else setName(w.name);
   };
+  return (
+    <div className="wf-tab no-drag ms-2" onDoubleClick={() => setEditing(true)}>
+      {editing ? (
+        <input
+          autoFocus
+          aria-label={t('workflows.name')}
+          value={name}
+          maxLength={160}
+          onChange={(e) => setName(e.target.value)}
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={commit}
+          onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setName(w.name); setEditing(false); } e.stopPropagation(); }}
+          className="wf-input h-7 min-w-0 flex-1"
+        />
+      ) : <span className="truncate">{w.name}</span>}
+    </div>
+  );
+}
+
+/** All workflows on the board's top left: every workflow to switch to, and this one's actions */
+function Switcher({ workflow: w, onRename, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
+  workflow: Workflow; onRename: () => void; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
+}) {
+  const t = useT();
   const duplicate = async () => {
     const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges });
     if (copy) onPick(copy.id);
@@ -177,7 +235,7 @@ function TitleMenu({ workflow: w, list, onPick, onNew, onDryRun, canRun, hasSche
     })),
     'separator',
     { label: t('workflows.new'), icon: Plus, onSelect: onNew },
-    { label: t('workflows.rename'), icon: Pencil, onSelect: () => setEditing(true) },
+    { label: t('workflows.rename'), icon: Pencil, onSelect: onRename },
     { label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() },
     { label: t('workflows.dryRun'), icon: FlaskConical, disabled: !canRun, onSelect: onDryRun },
     ...(hasSchedule ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => void saveWorkflow(w.id, { enabled: !w.enabled }) }] : []),
@@ -185,35 +243,20 @@ function TitleMenu({ workflow: w, list, onPick, onNew, onDryRun, canRun, hasSche
     { label: t('common.delete'), icon: Trash2, danger: true, onSelect: remove },
   ];
   return (
-    <div data-hud className="wf-glass wf-bar absolute left-2 top-2 z-10 max-w-[min(360px,calc(100%-16px))]">
-      {editing ? (
-        <input
-          autoFocus
-          aria-label={t('workflows.name')}
-          value={name}
-          maxLength={160}
-          onChange={(e) => setName(e.target.value)}
-          onFocus={(e) => e.currentTarget.select()}
-          onBlur={commit}
-          onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setName(w.name); setEditing(false); } e.stopPropagation(); }}
-          className="wf-input h-8 min-w-[160px] text-[13px] font-medium"
-        />
-      ) : (
-        <Menu
-          align="start"
-          scrollAfter={10}
-          items={items}
-          trigger={(p) => (
-            <button {...p} type="button" aria-label={t('workflows.switch')} className="wf-tool min-w-0 gap-1.5 px-3" onDoubleClick={() => setEditing(true)}>
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-[13px] font-medium text-[var(--wf-fg)]">{w.name}</span>
-                {!w.enabled && hasSchedule ? <span className={cn('rounded-full bg-[var(--wf-hover)] px-1.5 text-[11px] text-[var(--wf-muted)]')}>{t('workflows.paused')}</span> : null}
-                <Icon icon={ChevronDown} size={14} className="shrink-0 text-[var(--wf-muted)]" />
-              </span>
-            </button>
-          )}
-        />
-      )}
+    <div data-hud className="absolute left-2 top-2 z-10">
+      <Menu
+        align="start"
+        scrollAfter={10}
+        items={items}
+        trigger={(p) => (
+          <button {...p} type="button" aria-label={t('workflows.switch')} className="wf-switch">
+            <Icon icon={LayoutGrid} size={16} className="text-[var(--wf-fg-2)]" />
+            {t('workflows.all')}
+            <span className="tabular-nums text-[var(--wf-muted)]">{list.length}</span>
+            <Icon icon={ChevronDown} size={14} className="text-[var(--wf-muted)]" />
+          </button>
+        )}
+      />
     </div>
   );
 }

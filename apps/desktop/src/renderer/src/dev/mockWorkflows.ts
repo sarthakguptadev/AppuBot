@@ -34,20 +34,20 @@ function samples(): Workflow[] {
       nodes: [
         node({ id: 'n_tr', kind: 'trigger', x: 0, y: 64, trigger: { type: 'schedule', cron: '0 9 * * 1' } }),
         node({ id: 'n_tone', kind: 'prompt', name: 'House style', x: 0, y: 440, text: 'Keep it warm and short. Sign off as the accounts team.' }),
-        node({ id: 'n_find', kind: 'agent', name: 'Find unpaid', x: 384, y: 0, botId: IDS.ledger, task: 'List every invoice that is unpaid or past due, with the client, amount and days late.', retries: 2 }),
-        node({ id: 'n_draft', kind: 'agent', name: 'Draft reminders', x: 784, y: 96, botId: IDS.appu, task: 'Draft a short reminder email for each client in {{previous}}', retries: 1 }),
-        node({ id: 'n_ok', kind: 'approval', x: 1184, y: 96, question: 'Send these reminders?', expireHours: 24 }),
-        node({ id: 'n_out', kind: 'output', x: 1568, y: 96, title: 'Reminders sent' }),
+        node({ id: 'n_find', kind: 'agent', name: 'Find unpaid', x: 448, y: 0, botId: IDS.ledger, task: 'List every invoice that is unpaid or past due, with the client, amount and days late.', retries: 2 }),
+        node({ id: 'n_draft', kind: 'agent', name: 'Draft reminders', x: 936, y: 96, botId: IDS.appu, task: 'Draft a short reminder email for each client in {{previous}}', retries: 1 }),
+        node({ id: 'n_ok', kind: 'approval', x: 1424, y: 96, question: 'Send these reminders?', expireHours: 24 }),
+        node({ id: 'n_out', kind: 'output', x: 1872, y: 96, title: 'Reminders sent' }),
       ],
       edges: [edge('n_tr', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
       createdAt: ago(30 * DAY), updatedAt: ago(2 * DAY),
     }),
     WorkflowSchema.parse({
-      id: 'wfl_brief', name: 'Morning brief', enabled: true,
+      id: 'wfl_brief', name: 'Morning brief', enabled: false,
       nodes: [
-        node({ id: 'b_tr', kind: 'trigger', x: 0, y: 0, trigger: { type: 'schedule', cron: '30 8 * * 1-5' } }),
-        node({ id: 'b_sum', kind: 'agent', x: 384, y: 0, botId: IDS.appu, task: 'Read my inbox and the team chat since yesterday and sum up what needs me.' }),
-        node({ id: 'b_out', kind: 'output', x: 784, y: 0 }),
+        node({ id: 'b_tr', kind: 'trigger', x: 0, y: 48, trigger: { type: 'schedule', cron: '0 8 * * *' } }),
+        node({ id: 'b_sum', kind: 'agent', x: 448, y: 0, botId: IDS.appu, task: 'Gather yesterday’s news on AI and startups. List the five that matter most, one line each with its link.' }),
+        node({ id: 'b_out', kind: 'output', x: 952, y: 48, title: 'Morning brief' }),
       ],
       edges: [edge('b_tr', 'b_sum'), edge('b_sum', 'b_out')],
       createdAt: ago(20 * DAY), updatedAt: ago(6 * DAY),
@@ -85,9 +85,9 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
 }
 
 function pastRuns(w: Workflow): WorkflowRun[] {
-  const n = w.id === 'wfl_brief' ? 6 : 3;
+  const n = w.id === 'wfl_brief' ? 1 : 3;
   const out: WorkflowRun[] = [];
-  for (let i = 1; i <= n; i++) out.push(pastRun(w, i, ago((n - i + 1) * DAY + 2 * HOUR), w.id === 'wfl_brief' && i === 4 ? 'b_sum' : undefined));
+  for (let i = 1; i <= n; i++) out.push(pastRun(w, i, ago((n - i + 1) * DAY + 2 * HOUR), w.id === 'wfl_invoices' && i === 2 ? 'n_draft' : undefined));
   return out;
 }
 

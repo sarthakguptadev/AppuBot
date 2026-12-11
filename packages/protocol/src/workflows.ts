@@ -41,12 +41,12 @@ export const WORKFLOW_GRID = 8;
 /** a new step's size, and the bounds a step of each kind may be resized within (w × h; null: the height follows) */
 export const WORKFLOW_NODE_SIZE = { w: 300, h: 240 } as const;
 export const WORKFLOW_NODE_BOUNDS: Record<WorkflowNodeKind, { w: [number, number]; h: [number, number] | null; default: { w: number; h: number } }> = {
-  trigger: { w: [240, 480], h: null, default: { w: 300, h: 160 } },
-  prompt: { w: [240, 640], h: [151, 640], default: { w: 300, h: 151 } },
-  agent: { w: [304, 720], h: [160, 960], default: { w: 320, h: 240 } },
-  approval: { w: [240, 480], h: null, default: { w: 300, h: 180 } },
-  output: { w: [240, 480], h: null, default: { w: 300, h: 200 } },
-  wait: { w: [240, 480], h: null, default: { w: 300, h: 120 } },
+  trigger: { w: [240, 480], h: null, default: { w: 320, h: 152 } },
+  prompt: { w: [240, 640], h: [151, 640], default: { w: 320, h: 151 } },
+  agent: { w: [304, 720], h: [160, 960], default: { w: 360, h: 240 } },
+  approval: { w: [240, 480], h: null, default: { w: 320, h: 180 } },
+  output: { w: [240, 480], h: null, default: { w: 320, h: 200 } },
+  wait: { w: [240, 480], h: null, default: { w: 320, h: 120 } },
 };
 
 export const WorkflowTriggerSchema = z.discriminatedUnion('type', [

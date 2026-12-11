@@ -54,7 +54,7 @@ export function AddMenu({ at, view, compact, only, onPick, onClose, anchor }: {
       data-hud
       role="dialog"
       aria-label={compact ? t('workflows.addConnected') : t('workflows.addStep')}
-      className={cn('wf-glass absolute z-20 flex flex-col gap-1 rounded-[16px] p-1.5', compact ? 'w-[240px]' : 'w-[264px]')}
+      className={cn('wf-glass absolute z-20 flex flex-col gap-1 rounded-[14px] p-1.5', compact ? 'w-[240px]' : 'w-[264px]')}
       style={{ left: pos.x, top: pos.y }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
@@ -64,7 +64,7 @@ export function AddMenu({ at, view, compact, only, onPick, onClose, anchor }: {
       }}
     >
       {compact ? <div className="px-2 pt-1 text-[11px] text-[var(--wf-muted)]">{t('workflows.addConnected')}</div> : null}
-      <label className="flex h-8 items-center gap-2 rounded-full bg-[var(--wf-hover)] px-2.5">
+      <label className="flex h-8 items-center gap-2 rounded-[8px] bg-[var(--wf-panel)] px-2.5">
         <Icon icon={Search} size={14} className="text-[var(--wf-muted)]" />
         <input autoFocus aria-label={t('workflows.searchSteps')} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('workflows.searchSteps')} className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[var(--wf-placeholder)]" />
       </label>
@@ -76,7 +76,7 @@ export function AddMenu({ at, view, compact, only, onPick, onClose, anchor }: {
             return (
               <button key={k} type="button" onClick={() => onPick(k)} onPointerEnter={() => setHi(flat.indexOf(k))}
                 className={cn('flex h-9 items-center gap-2.5 rounded-[10px] px-2 text-start text-[13px] text-[var(--wf-fg)]', on && 'bg-[var(--wf-hover)]')}>
-                <span className="squircle grid size-6 place-items-center rounded-[7px] bg-[var(--wf-raised)] text-[var(--wf-fg-2)] shadow-[0_0_0_1px_var(--wf-ring)]"><Icon icon={KIND_ICON[k]} size={13} /></span>
+                <span className="wf-tile"><Icon icon={KIND_ICON[k]} size={13} /></span>
                 {t(`workflows.kind.${k}`)}
               </button>
             );

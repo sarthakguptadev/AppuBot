@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import type { Workflow } from '@appubot/protocol';
+import type { Bot, Workflow } from '@appubot/protocol';
 
 vi.mock('./workflowsClient', () => ({ saveWorkflow: vi.fn() }));
 
@@ -16,16 +16,17 @@ const { useBoard } = await import('./useBoard');
 
 const flow = {
   id: 'wfl_1', name: 'Morning', enabled: true, createdAt: 1, updatedAt: 1,
-  nodes: [{ id: 'n_agent', kind: 'agent', x: 40, y: 40, prompt: 'Sum up my inbox', passPrevious: true, retries: 0, onFail: 'stop' }],
+  nodes: [{ id: 'n_agent', kind: 'agent', x: 40, y: 40, task: 'Sum up my inbox', botId: 'bot_a', retries: 0, onFail: 'stop' }],
   edges: [],
 } as unknown as Workflow;
+const bots = [{ id: 'bot_a', name: 'Scout', providerId: 'p' }, { id: 'bot_b', name: 'Ledger', providerId: 'p' }] as unknown as Bot[];
 
 let seen: ReturnType<typeof useBoard> | null = null;
 function Harness() {
   const board = useBoard(flow);
   useEffect(() => { seen = board; });
   return createElement(BoardCanvas, {
-    board, bots: [], tool: 'select', run: undefined, viewingPast: false,
+    board, bots, tool: 'select', run: undefined, viewingPast: false,
     onCamera: () => undefined, onRunStep: () => undefined, onRunAll: () => undefined, onStop: () => undefined, onRetry: () => undefined, onAnswer: () => undefined,
   });
 }
@@ -46,7 +47,7 @@ function press(el: Element) {
 const byLabel = (label: string) => document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
 const item = (label: string) => [...document.querySelectorAll('[role="menuitem"]')].find((x) => x.textContent?.trim() === label) as HTMLElement;
 const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-const node = () => seen!.doc.nodes[0] as { retries: number; x: number };
+const node = () => seen!.doc.nodes[0] as { botId?: string; x: number };
 
 let root: Root;
 let host: HTMLDivElement;
@@ -68,25 +69,25 @@ afterEach(async () => {
 
 describe('controls inside a step', () => {
   it('sets the step from a choice in its menu', async () => {
-    expect(node().retries).toBe(0);
-    await act(async () => { press(byLabel('Retries')); });
-    expect(item('2')).toBeTruthy();
-    await act(async () => { press(item('2')); });
-    expect(node().retries).toBe(2);
+    expect(node().botId).toBe('bot_a');
+    await act(async () => { press(byLabel('Bot')); });
+    expect(item('Ledger')).toBeTruthy();
+    await act(async () => { press(item('Ledger')); });
+    expect(node().botId).toBe('bot_b');
     expect(document.querySelector('[role="menu"]')).toBeNull();
   });
   it('leaves a step\'s menu its own keys', async () => {
     await act(async () => { seen!.setSelected(new Set(['n_agent'])); });
-    await act(async () => { press(byLabel('Retries')); });
+    await act(async () => { press(byLabel('Bot')); });
     const before = seen!.doc.nodes[0];
-    await act(async () => { key(item('1'), 'ArrowRight'); key(item('1'), 'Backspace'); });
+    await act(async () => { key(item('Ledger'), 'ArrowRight'); key(item('Ledger'), 'Backspace'); });
     expect(seen!.doc.nodes).toEqual([before]);
     expect(seen!.selected.has('n_agent')).toBe(true);
   });
   it('leaves a button inside a step its own keys', async () => {
     await act(async () => { seen!.setSelected(new Set(['n_agent'])); });
     const x = node().x;
-    await act(async () => { key(byLabel('Retries'), 'ArrowRight'); key(byLabel('Retries'), 'Delete'); });
+    await act(async () => { key(byLabel('Bot'), 'ArrowRight'); key(byLabel('Bot'), 'Delete'); });
     expect(seen!.doc.nodes).toHaveLength(1);
     expect(node().x).toBe(x);
   });

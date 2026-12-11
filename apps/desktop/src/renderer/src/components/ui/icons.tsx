@@ -11,6 +11,7 @@ import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-f
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
+import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
 import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
@@ -179,6 +180,13 @@ export const Redo2 = createIcon(Redo02Icon, 'Redo2');
 export const MapIcon = createIcon(MapsIcon, 'Map');
 export const Scan = createIcon(FitToScreenIcon, 'Scan');
 export const History = createIcon(HistoryIcon, 'History');
+export const Braces = createIcon(BracesIcon, 'Braces');
+export const LayoutGrid = createIcon(GridViewIcon, 'LayoutGrid');
+export const PauseCircle = createIcon(PauseCircleIcon, 'PauseCircle');
+export const Tidy = createIcon(HierarchyIcon, 'Tidy');
+export const FitView = createIcon(FullScreenIcon, 'FitView');
+/** text, as a value's type: a serifed T */
+export const TextType = createIcon(TextIcon, 'TextType');
 export const Lock = createIcon(SquareLock01Icon, 'Lock');
 export const Unlock = createIcon(SquareUnlock01Icon, 'Unlock');
 export const ThumbsUp = createIcon(ThumbsUpIcon, 'ThumbsUp');

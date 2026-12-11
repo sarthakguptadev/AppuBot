@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowNode } from '@appubot/protocol';
-import { boundsOf, dotPitch, fitBox, freeSpot, portAt, snap, toBoard, toScreen, wheelZoom, zoomAt } from './geometry';
+import { boundsOf, dotPitch, fitBox, freeSpot, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt } from './geometry';
 
 const node = (id: string, x: number, y: number, kind: WorkflowNode['kind'] = 'agent'): WorkflowNode => ({ id, x, y, kind, retries: 0, onFail: 'stop', task: '' } as WorkflowNode);
 
@@ -29,13 +29,25 @@ describe('the board camera', () => {
 
 describe('the board', () => {
   it('snaps to an 8px grid', () => { expect(snap(13)).toBe(16); expect(snap(-3)).toBe(-0); });
-  it('puts an input on the left and an output on the right, and none where a kind has none', () => {
-    expect(portAt(node('a', 0, 0), 'in')).toEqual({ x: 0, y: 28 });
-    expect(portAt(node('a', 0, 0), 'out')).toEqual({ x: 320, y: 28 });
+  it('puts an input out on the left and an output out on the right, halfway down, and none where a kind has none', () => {
+    expect(portAt(node('a', 0, 0), 'in')).toEqual({ x: -32, y: 120 });
+    expect(portAt(node('a', 0, 0), 'out')).toEqual({ x: 392, y: 120 });
+    expect(portAt(node('a', 0, 0), 'out', 300)).toEqual({ x: 392, y: 150 });
     expect(portAt(node('t', 0, 0, 'trigger'), 'in')).toBeNull();
   });
   it('boxes everything, and steps a new place along while one is taken', () => {
-    expect(boundsOf([node('a', 0, 0), node('b', 400, 100)])).toEqual({ x: 0, y: 0, w: 720, h: 340 });
+    expect(boundsOf([node('a', 0, 0), node('b', 400, 100)])).toEqual({ x: 0, y: 0, w: 760, h: 340 });
     expect(freeSpot([node('a', 0, 0)], { x: 0, y: 0 })).toEqual({ x: 40, y: 40 });
+  });
+  it('tidies into columns by how steps are joined, keeping locked steps, and says when nothing would move', () => {
+    const nodes = [node('t', 500, 300, 'trigger'), node('a', 40, 0), node('b', 40, 600), { ...node('l', 999, 999), locked: true } as WorkflowNode];
+    const edges = [{ from: 't', to: 'a' }, { from: 't', to: 'b' }];
+    const to = tidy(nodes, edges)!;
+    expect(to.get('a')!.x).toBe(to.get('b')!.x);
+    expect(to.get('a')!.x).toBeGreaterThan(to.get('t')!.x + 320);
+    expect(to.get('b')!.y).toBeGreaterThan(to.get('a')!.y + 240);
+    expect(to.get('l')).toEqual({ x: 999, y: 999 });
+    const done = nodes.map((n) => ({ ...n, ...to.get(n.id)! }));
+    expect(tidy(done, edges)).toBeNull();
   });
 });

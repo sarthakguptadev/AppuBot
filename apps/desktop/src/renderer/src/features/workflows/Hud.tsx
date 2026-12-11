@@ -1,8 +1,8 @@
-// The floating bars over the board: the tools (pick, pan, add a step) at the bottom, the run cluster at the top right
-// (run, progress, stop, the history of runs), the zoom bar at the bottom left with its menu, and the minimap.
+// The bars over the board: the tools (pick, pan, add a step) at the bottom, the zoom bar at the bottom left (zoom, fit,
+// tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
-import { ArrowLeft, History, MapIcon, Minus, MousePointer2, Hand, Play, Plus, Scan, Square } from '../../components/ui/icons';
+import { ArrowLeft, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Square, Tidy } from '../../components/ui/icons';
 import { Icon, Kbd, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
@@ -21,29 +21,28 @@ export function Tip({ label, keys, side, children }: { label: string; keys?: str
 }
 
 function Bar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div data-hud className={cn('wf-glass wf-bar absolute z-10', className)}>{children}</div>;
+  return <div data-hud className={cn('wf-bar absolute z-10', className)}>{children}</div>;
 }
 
-function ToolButton({ label, keys, icon, on, onClick, disabled, children, side = 'top' }: { label: string; keys?: string[]; icon: typeof Play; on?: boolean; onClick: () => void; disabled?: boolean; children?: ReactNode; side?: 'top' | 'bottom' }) {
+function ToolButton({ label, keys, icon, on, onClick, disabled, side = 'top' }: { label: string; keys?: string[]; icon: typeof Play; on?: boolean; onClick: () => void; disabled?: boolean; side?: 'top' | 'bottom' }) {
   return (
     <Tip label={label} keys={keys} side={side}>
-      <button type="button" aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick} className={cn('wf-tool', children ? 'gap-1.5 px-3' : '')}>
-        <span className="flex items-center gap-1.5"><Icon icon={icon} size={16} />{children}</span>
-      </button>
+      <button type="button" aria-label={label} aria-pressed={on} disabled={disabled} onClick={onClick} className="wf-tool"><Icon icon={icon} size={18} /></button>
     </Tip>
   );
 }
 
+/** the tools at the bottom: pick, pan, and add a step */
 export function ToolBar({ tool, onTool, onAdd, compact, readOnly }: { tool: Tool; onTool: (t: Tool) => void; onAdd: () => void; compact: boolean; readOnly: boolean }) {
   const t = useT();
   return (
-    <Bar className="bottom-2 left-1/2 -translate-x-1/2">
+    <Bar className="bottom-2.5 left-1/2 -translate-x-1/2">
       <ToolButton label={t('workflows.tool.select')} keys={['V']} icon={MousePointer2} on={tool === 'select'} onClick={() => onTool('select')} />
       <ToolButton label={t('workflows.tool.pan')} keys={['H']} icon={Hand} on={tool === 'pan'} onClick={() => onTool('pan')} />
-      <span className="mx-1 h-4 w-px bg-[var(--wf-ring-strong)]" />
-      {compact
-        ? <ToolButton label={t('workflows.addStep')} icon={Plus} onClick={onAdd} disabled={readOnly} />
-        : <ToolButton label={t('workflows.addStep')} icon={Plus} onClick={onAdd} disabled={readOnly}><span className="text-[13px]">{t('workflows.addStep')}</span></ToolButton>}
+      <span className="wf-sep" />
+      <button type="button" aria-label={t('workflows.addStep')} disabled={readOnly} onClick={onAdd} className={cn('wf-cta h-[34px] text-[15px]', compact ? 'w-[34px]' : 'px-3.5')}>
+        <Icon icon={Plus} size={16} />{compact ? null : t('workflows.addStep')}
+      </button>
     </Bar>
   );
 }
@@ -68,7 +67,11 @@ const when = (ms: number) => {
 };
 const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.round(ms / 60_000)}m`);
 
-export function RunCluster({ runs, current, viewing, paused, canRun, onRun, onStop, onView, onResume }: {
+/**
+ * The run controls in the page's top bar: how a run is going (or where the last one failed), Paused and its play
+ * when the schedule is off, the history of runs and how many, and Run workflow (Stop while one goes).
+ */
+export function RunControls({ runs, current, viewing, paused, canRun, onRun, onStop, onView, onResume }: {
   runs: WorkflowRun[];
   /** the run the board shows */
   current?: WorkflowRun;
@@ -89,43 +92,57 @@ export function RunCluster({ runs, current, viewing, paused, canRun, onRun, onSt
   const total = going ? scoped(going).filter((s) => !s.reused).length : 0;
   const waitingAt = going?.status === 'waiting' ? going.nodes[going.stepRuns.findIndex((s) => s.status === 'waiting')] : undefined;
   const label = (n?: WorkflowNode) => n?.name?.trim() || (n ? t(`workflows.kind.${n.kind}`) : '');
-  const history: MenuItems = runs.filter((r) => !r.dryRun).slice(0, 20).map((r) => ({
+  const past = runs.filter((r) => !r.dryRun);
+  const history: MenuItems = past.slice(0, 20).map((r) => ({
     label: t('workflows.run.n', { n: r.number }),
     hint: `${when(r.startedAt ?? r.createdAt)} · ${r.status === 'done' ? t('workflows.status.done') : isLiveRun(r) ? t(`workflows.status.${r.status}`) : t(r.status === 'failed' ? 'workflows.failedAfter' : 'workflows.stoppedAfter', { time: took((r.endedAt ?? Date.now()) - (r.startedAt ?? r.createdAt)) })}`,
     current: current?.id === r.id,
     onSelect: () => onView(r.id),
   }));
   return (
-    <Bar className="right-2 top-2">
-      {viewing ? <ToolButton side="bottom" label={t('workflows.backToLatest')} icon={ArrowLeft} onClick={() => onView(null)}><span className="text-[13px]">{t('workflows.backToLatest')}</span></ToolButton> : null}
+    <div className="no-drag flex items-center gap-1">
+      {viewing ? <button type="button" className="wf-top-btn" onClick={() => onView(null)}><Icon icon={ArrowLeft} size={16} />{t('workflows.backToLatest')}</button> : null}
       {going ? (
-        <span className="flex h-8 items-center gap-1.5 px-2 text-[12px] text-[var(--wf-fg-2)]" role="status">
+        <span className="flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg-2)]" role="status">
           <ProgressRing done={done} total={total} />
-          <span className="max-w-[180px] truncate">{waitingAt ? t('workflows.waitingAt', { step: label(waitingAt) }) : going.status === 'queued' ? t('workflows.status.queued') : t('workflows.status.running')}</span>
+          <span className="max-w-[200px] truncate">{waitingAt ? t('workflows.waitingAt', { step: label(waitingAt) }) : going.status === 'queued' ? t('workflows.status.queued') : t('workflows.status.running')}</span>
           {live.length > 1 ? <span className="tabular-nums text-[var(--wf-muted)]">+{live.length - 1}</span> : null}
         </span>
       ) : current?.status === 'failed' && !viewing ? (
-        <span className="flex h-8 items-center px-2 text-[12px] text-[var(--wf-danger)]">{t('workflows.failedAt', { step: label(current.nodes[current.stepRuns.findIndex((s) => s.status === 'failed')]) })}</span>
+        <span className="flex h-7 items-center px-2 text-[14px] text-[var(--wf-danger)]">{t('workflows.failedAt', { step: label(current.nodes[current.stepRuns.findIndex((s) => s.status === 'failed')]) })}</span>
       ) : null}
-      {going ? <ToolButton side="bottom" label={t('workflows.stop')} icon={Square} onClick={() => onStop(going.id)} /> : null}
+      {paused ? (
+        <>
+          <span className="flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg)]"><Icon icon={PauseCircle} size={16} className="text-[var(--wf-muted)]" />{t('workflows.paused')}</span>
+          <Tip label={t('workflows.resume')} side="bottom"><button type="button" aria-label={t('workflows.resume')} onClick={onResume} className="wf-top-icon"><Icon icon={Play} size={17} /></button></Tip>
+        </>
+      ) : null}
       <Menu
         align="end"
         items={history.length ? history : [{ label: t('workflows.runs.empty'), disabled: true, onSelect: () => undefined }]}
-        trigger={(p) => <Tip label={t('workflows.history')}><button {...p} type="button" aria-label={t('workflows.history')} className="wf-tool"><Icon icon={History} size={16} /></button></Tip>}
+        trigger={(p) => (
+          <button {...p} type="button" aria-label={t('workflows.history')} className="wf-top-btn ms-2">
+            <Icon icon={History} size={16} />{t('workflows.historyShort')}
+            {past.length ? <span className="wf-count">{past.length}</span> : null}
+          </button>
+        )}
       />
-      {paused ? (
-        <Tip label={t('workflows.resume')}><button type="button" onClick={onResume} className="wf-tool gap-1.5 px-3 text-[13px]"><Icon icon={Play} size={14} />{t('workflows.resume')}</button></Tip>
-      ) : null}
-      <Tip label={t('workflows.runWorkflow')} keys={[MOD, '↵']}>
-        <button type="button" aria-label={t('workflows.runWorkflow')} disabled={!canRun || viewing} onClick={onRun} className="flex h-8 items-center gap-1.5 rounded-full bg-[var(--wf-fg)] px-3 text-[13px] font-medium text-[var(--wf-canvas)] hover:opacity-90 disabled:opacity-40">
-          <Icon icon={Play} size={14} />{t('workflows.run')}
-        </button>
-      </Tip>
-    </Bar>
+      <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
+      {going ? (
+        <button type="button" onClick={() => onStop(going.id)} className="wf-cta h-[26px] px-3 text-[14px]"><Icon icon={Square} size={13} />{t('workflows.stop')}</button>
+      ) : (
+        <Tip label={t('workflows.runWorkflow')} keys={[MOD, '↵']} side="bottom">
+          <button type="button" disabled={!canRun || viewing} onClick={onRun} className="wf-cta h-[26px] px-3 text-[14px]">
+            <Icon icon={Play} size={14} />{t('workflows.runWorkflow')}
+          </button>
+        </Tip>
+      )}
+    </div>
   );
 }
 
-export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, minimap, onMinimap }: { cam: Camera; onZoomBy: (f: number) => void; onZoomTo: (z: number) => void; onFit: () => void; minimap: boolean; onMinimap: () => void }) {
+/** the zoom bar at the bottom left: out, the zoom (a menu of steps), in; then fit, tidy and the minimap */
+export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, onTidy, canTidy, minimap, onMinimap }: { cam: Camera; onZoomBy: (f: number) => void; onZoomTo: (z: number) => void; onFit: () => void; onTidy: () => void; canTidy: boolean; minimap: boolean; onMinimap: () => void }) {
   const t = useT();
   const items: MenuItems = [
     ...ZOOM_PRESETS.map((z) => ({ label: `${Math.round(z * 100)}%`, current: Math.abs(cam.zoom - z) < 0.001, onSelect: () => onZoomTo(z) })),
@@ -133,17 +150,18 @@ export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, minimap, onMinimap }: 
     { label: t('workflows.zoomIn'), shortcut: shortcut('+'), onSelect: () => onZoomBy(1.2) },
     { label: t('workflows.zoomOut'), shortcut: shortcut('−'), onSelect: () => onZoomBy(1 / 1.2) },
     { label: t('workflows.zoomReset'), shortcut: shortcut('0'), onSelect: () => onZoomTo(1) },
-    { label: t('workflows.zoomFit'), icon: Scan, shortcut: '⇧1', onSelect: onFit },
-    'separator',
-    { label: t('workflows.minimap'), icon: MapIcon, checked: minimap, onSelect: onMinimap },
   ];
   return (
-    <Bar className="bottom-2 left-2">
+    <Bar className="bottom-2.5 left-2">
       <ToolButton label={t('workflows.zoomOut')} keys={[MOD, '−']} icon={Minus} disabled={cam.zoom <= ZOOM_MIN + 0.001} onClick={() => onZoomBy(1 / 1.2)} />
-      <Menu align="start" items={items} trigger={(p) => (
-        <button {...p} type="button" aria-label={t('workflows.zoom')} className="wf-tool min-w-[6ch] px-1.5 text-[12px] tabular-nums">{Math.round(cam.zoom * 100)}%</button>
+      <Menu align="start" side="bottom" items={items} trigger={(p) => (
+        <button {...p} type="button" aria-label={t('workflows.zoom')} className="wf-tool min-w-[7ch] px-1 text-[15px] tabular-nums">{Math.round(cam.zoom * 100)}%</button>
       )} />
       <ToolButton label={t('workflows.zoomIn')} keys={[MOD, '+']} icon={Plus} disabled={cam.zoom >= ZOOM_MAX - 0.001} onClick={() => onZoomBy(1.2)} />
+      <span className="wf-sep" />
+      <ToolButton label={t('workflows.zoomFit')} keys={['⇧', '1']} icon={FitView} onClick={onFit} />
+      <ToolButton label={t('workflows.tidy')} icon={Tidy} disabled={!canTidy} onClick={onTidy} />
+      <ToolButton label={t('workflows.minimap')} icon={MapIcon} on={minimap} onClick={onMinimap} />
     </Bar>
   );
 }
@@ -167,7 +185,7 @@ export function Minimap({ nodes, cam, view, onMove }: { nodes: WorkflowNode[]; c
     onMove({ ...cam, x: view.w / 2 - bx * cam.zoom, y: view.h / 2 - by * cam.zoom });
   };
   return (
-    <div data-hud className="wf-glass absolute bottom-2 right-2 z-10 overflow-hidden rounded-[12px]" style={{ width: W, height: H }}>
+    <div data-hud className="wf-glass absolute bottom-2.5 right-2.5 z-10 overflow-hidden rounded-[12px]" style={{ width: W, height: H }}>
       <svg width={W} height={H} className="cursor-pointer" onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); go(e); }} onPointerMove={(e) => { if (dragging.current) go(e); }} onPointerUp={() => { dragging.current = false; }}>
         {nodes.map((n) => { const x = boxOf(n); return <rect key={n.id} x={ox + x.x * s} y={oy + x.y * s} width={Math.max(2, x.w * s)} height={Math.max(2, x.h * s)} rx={2} fill="color-mix(in srgb, var(--wf-fg) 22%, transparent)" />; })}
         <rect x={ox + viewBox.x * s} y={oy + viewBox.y * s} width={viewBox.w * s} height={viewBox.h * s} rx={3} fill="color-mix(in srgb, var(--wf-accent) 8%, transparent)" stroke="var(--wf-accent)" strokeWidth={1} />
