@@ -2,6 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
+import { Cron } from 'croner';
 import { createBackupHandlers } from './mockBackup';
 import { createDashboardHandlers } from './mockDashboard';
 import { createWorkflowHandlers } from './mockWorkflows';
@@ -10,7 +11,7 @@ import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, 
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
-  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
+  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type RoutineRun, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
@@ -694,6 +695,22 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- routines ---------- */
     'routines.list': () => (planningState() === 'loading' ? new Promise<never>(() => undefined) : planningState() === 'error' ? Promise.reject(new GatewayError('unavailable', 'Not in the mock')) : g.db.routines),
+    // each on routine's past runs in the span from its schedule: every seventh one failed, the latest still going
+    'routines.runs': (p) => {
+      const now = Date.now();
+      const out: RoutineRun[] = [];
+      for (const r of g.db.routines) {
+        if (!r.enabled) continue;
+        let cron: Cron;
+        try { cron = new Cron(r.schedule.trim(), { paused: true }); } catch { continue; }
+        let at = cron.nextRun(new Date(p.from - 1));
+        for (let n = 0; at && at.getTime() < Math.min(p.to, now) && n < 400; n++, at = cron.nextRun(at)) {
+          const t = at.getTime();
+          out.push({ routineId: r.id, botId: r.botId, at: t, status: now - t < 60_000 ? 'running' : Math.floor(t / 60_000) % 7 === 3 ? 'failed' : 'succeeded' });
+        }
+      }
+      return out.sort((a, b) => a.at - b.at);
+    },
 
     // groups of bots (?groups=1 seeds one): a sent message gets a canned reply from the lead a moment later
     'groups.list': () => g.db.groups ?? [],

@@ -1214,6 +1214,15 @@ export const RoutineSchema = z.object({
   createdAt: Timestamp, updatedAt: Timestamp,
 });
 export type Routine = z.infer<typeof RoutineSchema>;
+/**
+ * One run of a routine, as the computer keeps it (its newest runs): when it started, the chat it ran in, and how it
+ * went (its reply still going, done, failed, stopped, or skipped while the computer was paused).
+ */
+export const RoutineRunSchema = z.object({
+  routineId: Id, botId: Id, at: Timestamp, threadId: Id.optional(),
+  status: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'skipped']),
+});
+export type RoutineRun = z.infer<typeof RoutineRunSchema>;
 
 /* ---------- channels (Telegram etc.) ---------- */
 /**

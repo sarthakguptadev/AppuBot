@@ -1,10 +1,10 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
-// runs from its schedule, in the computer's own time zone). Each run is a chip: its state, its time, its routine and its bot;
+// runs from its schedule, in the computer's own time zone; what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import type { Bot } from '@appubot/protocol';
+import type { Bot, RoutineRun } from '@appubot/protocol';
 import { clockTime, cronToHuman, intlLocale } from '@appubot/chat-core';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Plus } from '../../components/ui/icons';
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
@@ -13,6 +13,7 @@ import { setState, ui, useStore } from '../../lib/store';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
+import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
 import { ClockBand, PlanError, PlanHero, PlanSkeleton, clockChangeIn } from './PlanningStates';
@@ -79,7 +80,8 @@ export function PlanningView() {
   const setAnchor = (d: number) => { kept = { ...kept, anchor: d }; setAnchorState(d); };
 
   const days = useMemo(() => (view === 'month' ? monthDays(anchor) : view === 'week' ? weekDays(anchor) : [anchor, nextDay(anchor)]), [view, anchor]);
-  const plan = useMemo(() => planDays(routines, days, { now, timeZone }), [routines, days, now, timeZone]);
+  const history = useHistory(days, routines);
+  const plan = useMemo(() => planDays(routines, days, { now, timeZone, history }), [routines, days, now, timeZone, history]);
   const next = useMemo(() => upcoming(routines, { now, timeZone }), [routines, now, timeZone]);
   const botOf = useMemo(() => new Map(bots.map((b) => [b.id, b])), [bots]);
   const month = new Date(anchor).getMonth();
@@ -331,16 +333,44 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreat
   );
 }
 
-/** a run's state: a dot still to come, a pause mark for a routine that is off */
+const DAY_MS = 86_400_000;
+
+/**
+ * The runs kept on the computer for the days on screen (a day either side, for a clock that differs from this
+ * window's), read again when the days or routines change (a run starting saves its routine), the connection comes back or
+ * a reply finishes.
+ */
+function useHistory(days: readonly number[], routines: readonly unknown[]): RoutineRun[] {
+  const connected = useStore((s) => s.conn === 'connected');
+  const [runs, setRuns] = useState<RoutineRun[]>([]);
+  const [tick, setTick] = useState(0);
+  useEffect(() => onTurnDone(() => setTick((n) => n + 1)), []);
+  const from = days[0]! - DAY_MS;
+  const to = days[days.length - 1]! + 2 * DAY_MS;
+  useEffect(() => {
+    if (!connected || !routines.length || from > Date.now()) return;
+    let alive = true;
+    const on = activeComputer();
+    rpc('routines.runs', { from, to }).then((list) => { if (alive && activeComputer() === on) setRuns(list); }, () => undefined);
+    return () => { alive = false; };
+  }, [connected, routines, from, to, tick]);
+  return runs;
+}
+
+/** a run's state: a dot still to come or going, a pause mark for a routine that is off, a check or an X once it ran */
 function StatusMark({ run }: { run: PlanRun }) {
   return (
     <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
-      {run.status === 'paused' ? <Icon icon={Pause} size={12} className="text-muted" /> : <span className="size-2 rounded-full bg-accent" />}
+      {run.status === 'paused' ? <Icon icon={Pause} size={12} className="text-muted" />
+        : run.status === 'completed' ? <Icon icon={Check} size={12} className="text-success" />
+          : run.status === 'failed' ? <Icon icon={X} size={12} className="text-danger" />
+            : <span className="size-2 rounded-full bg-accent" />}
     </span>
   );
 }
 
-const statusText = (run: PlanRun) => tr(run.status === 'paused' ? 'routines.row.paused' : 'planning.scheduled');
+const STATUS_KEY = { scheduled: 'planning.scheduled', paused: 'routines.row.paused', running: 'planning.running', completed: 'planning.completed', failed: 'planning.failed' } as const;
+const statusText = (run: PlanRun) => tr(STATUS_KEY[run.status]);
 
 /** A run in a day: a week's is its state, time and bot over its name; a month's one line. It opens the routine. */
 function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall: boolean }) {
@@ -357,7 +387,9 @@ function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall:
         tall ? 'flex-col gap-0.5' : 'items-center gap-1',
         paused
           ? 'opacity-60 outline-1 -outline-offset-1 outline-dashed outline-[var(--ab-hairline)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)]'
-          : 'bg-surface-2 hover:bg-surface-3 active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]',
+          : run.status === 'failed'
+            ? 'bg-danger-soft hover:bg-[color-mix(in_srgb,var(--ab-danger)_22%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-danger)_28%,transparent)]'
+            : 'hover:bg-surface-2 active:bg-surface-3',
         'focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] focus-visible:outline-none',
       )}
     >
@@ -369,9 +401,9 @@ function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall:
             <span className="flex-1" />
             {bot ? <BotAvatar bot={bot} size={16} still /> : null}
           </>
-        ) : <span className="min-w-0 flex-1 truncate text-fg">{name}</span>}
+        ) : <span className={cn('min-w-0 flex-1 truncate', run.status === 'completed' ? 'text-muted' : 'text-fg')}>{name}</span>}
       </span>
-      {tall ? <span className="line-clamp-2 leading-[1.3] break-words text-fg">{name}</span> : null}
+      {tall ? <span className={cn('line-clamp-2 leading-[1.3] break-words', run.status === 'completed' ? 'text-muted' : 'text-fg')}>{name}</span> : null}
     </button>
   );
 }

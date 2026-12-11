@@ -1,13 +1,18 @@
 // Planning's runs: when each routine runs on the days on screen, worked out from its cron as the computer runs it
 // (croner, in the computer's own time zone: a cloud computer's clock can differ from this window's), shown in this
-// window's days and clock. Each run is its own entry, from now on; a routine that is switched off shows where it would
-// run, once a day.
+// window's days and clock. Each run is its own entry: what already ran comes from the computer's run history, what is
+// still to come from the schedule; a routine that is switched off shows where it would run, once a day.
 import { Cron } from 'croner';
-import type { Routine } from '@appubot/protocol';
+import type { Routine, RoutineRun } from '@appubot/protocol';
 import { timeValue } from '@appubot/chat-core';
 
-/** what a run shows: still to come, or a switched-off routine's place */
-export type RunStatus = 'scheduled' | 'paused';
+/** what a run shows: still to come, a switched-off routine's place, or (from the history) going, done or failed */
+export type RunStatus = 'scheduled' | 'paused' | 'running' | 'completed' | 'failed';
+
+/** a kept run's state as the calendar shows it */
+export function historyStatus(s: RoutineRun['status']): RunStatus {
+  return s === 'running' ? 'running' : s === 'succeeded' || s === 'cancelled' ? 'completed' : 'failed';
+}
 
 export interface PlanRun {
   routine: Routine;
@@ -74,8 +79,20 @@ function cronsOf(r: Routine, timeZone: string | undefined): (at: number) => Cron
  * Each day's runs, in time order, for the days that start at `days` (the last entry is where the last day ends): an
  * on routine's every run from `now` on, a switched-off one's first place each day from `now` on.
  */
-export function planDays(routines: readonly Routine[], days: readonly number[], o: { now: number; timeZone?: string }): Map<number, PlanRun[]> {
+export function planDays(routines: readonly Routine[], days: readonly number[], o: { now: number; timeZone?: string; history?: readonly RoutineRun[] }): Map<number, PlanRun[]> {
   const out = new Map<number, PlanRun[]>();
+  // what already ran, on the day it ran (a routine since deleted is left out)
+  if (o.history?.length) {
+    const byId = new Map(routines.map((r) => [r.id, r]));
+    for (const h of o.history) {
+      const r = byId.get(h.routineId);
+      if (!r || h.at < days[0]! || h.at >= days[days.length - 1]!) continue;
+      const day = dayStart(h.at);
+      const list = out.get(day) ?? [];
+      list.push({ routine: r, at: h.at, status: historyStatus(h.status) });
+      out.set(day, list);
+    }
+  }
   for (const r of routines) {
     const cronFor = cronsOf(r, o.timeZone);
     for (let i = 0; i + 1 < days.length; i++) {

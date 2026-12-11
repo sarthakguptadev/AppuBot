@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Routine } from '@appubot/protocol';
-import { DAY_CAP, byHour, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
+import type { Routine, RoutineRun } from '@appubot/protocol';
+import { DAY_CAP, byHour, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
 
 const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Routine => ({
   id, botId: 'bot_a', name: id, prompt: 'p', schedule, enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0, ...extra,
@@ -31,6 +31,18 @@ describe('planning', () => {
     expect(plan.get(nextDay(MON))!.map((r) => [r.routine.id, r.at, r.status])).toEqual([['digest', at(nextDay(MON), 9), 'scheduled']]);
     expect(plan.get(nextDay(MON, 5))).toBeUndefined();
     expect(plan.get(nextDay(MON, 6))!.map((r) => [r.routine.id, r.at])).toEqual([['weekly', at(nextDay(MON, 6), 18, 30)]]);
+  });
+
+  it('shows what already ran with how it went, beside what is still to come', () => {
+    const digest = routine('digest', '0 9 * * 1-5');
+    const ran = (day: number, status: RoutineRun['status'], id = 'digest'): RoutineRun => ({ routineId: id, botId: 'bot_a', at: at(day, 9), status });
+    const history = [ran(MON, 'succeeded'), ran(nextDay(MON), 'failed'), ran(nextDay(MON, 2), 'running'), ran(nextDay(MON, 2), 'succeeded', 'gone'), ran(nextDay(MON, -1), 'succeeded')];
+    const plan = planDays([digest], week, { now: at(nextDay(MON, 2), 10), history });
+    expect(plan.get(MON)!.map((r) => r.status)).toEqual(['completed']);
+    expect(plan.get(nextDay(MON))!.map((r) => r.status)).toEqual(['failed']);
+    expect(plan.get(nextDay(MON, 2))!.map((r) => r.status)).toEqual(['running']);
+    expect(plan.get(nextDay(MON, 3))!.map((r) => r.status)).toEqual(['scheduled']);
+    expect(['queued', 'succeeded', 'cancelled', 'skipped'].map((x) => historyStatus(x === 'queued' ? 'running' : x as RoutineRun['status']))).toEqual(['running', 'completed', 'completed', 'failed']);
   });
 
   it('lists every run of a routine that runs all day, in time order with the others', () => {

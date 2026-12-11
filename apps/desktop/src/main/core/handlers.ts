@@ -55,7 +55,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
   // watching a bot's own browser (taking control of it stays with full access)
   'browser.status', 'browser.watch',
-  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView', 'files.library', 'files.picture',
+  'routines.list', 'routines.runs', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView', 'files.library', 'files.picture',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
@@ -488,6 +488,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'teach.input': (p) => s.teach.viewerInput(p),
 
     'routines.list': () => s.routines.list(),
+    'routines.runs': (p) => s.routines.runs(p.from, p.to),
     'routines.create': (p) => {
       const routine = s.routines.create(p);
       s.analytics.capture('routine_created', { deliver_to: routine.deliverTo });
