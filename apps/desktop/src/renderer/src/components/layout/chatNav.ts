@@ -1,0 +1,79 @@
+// Moving between chats from the keyboard and the mouse (MainLayout.tsx): back and forward through the chats opened
+// (chatHistory.ts), and the previous or next chat in the sidebar's list.
+import { getState, ui, useStore, type AppState } from '../../lib/store';
+import { EMPTY_HISTORY, samePlace, step, visit, type History, type Place } from './chatHistory';
+
+/** ⌘[ and ⌘] on a Mac, Alt+← and Alt+→ elsewhere (mirrored when the interface reads right to left) */
+export function historyKey(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, mac: boolean, rtl = false): 'back' | 'forward' | undefined {
+  if (e.shiftKey) return undefined;
+  if (mac) {
+    if (!e.metaKey || e.ctrlKey || e.altKey) return undefined;
+    return e.key === '[' ? 'back' : e.key === ']' ? 'forward' : undefined;
+  }
+  if (!e.altKey || e.ctrlKey || e.metaKey) return undefined;
+  const left = rtl ? 'forward' : 'back';
+  return e.key === 'ArrowLeft' ? left : e.key === 'ArrowRight' ? (left === 'back' ? 'forward' : 'back') : undefined;
+}
+
+/** the mouse's own back and forward buttons */
+export const historyButton = (button: number): 'back' | 'forward' | undefined => (button === 3 ? 'back' : button === 4 ? 'forward' : undefined);
+
+/** ⌥⇧↑ and ⌥⇧↓: the chat above or below the one on screen in the list */
+export function chatStepKey(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>): -1 | 1 | undefined {
+  if (!e.altKey || !e.shiftKey || e.metaKey || e.ctrlKey) return undefined;
+  return e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : undefined;
+}
+
+/** The row to open for a step of `by` from the current one (the first or last when none is current); none past an end. */
+export function chatRowAt<T>(rows: readonly T[], current: (row: T) => boolean, by: -1 | 1): T | undefined {
+  if (!rows.length) return undefined;
+  const at = rows.findIndex(current);
+  if (at < 0) return by > 0 ? rows[0] : rows[rows.length - 1];
+  return rows[at + by];
+}
+
+export const placeOf = (s: Pick<AppState, 'selectedBotId' | 'selectedGroupId' | 'selectedThreadId'>): Place => ({
+  botId: s.selectedBotId, groupId: s.selectedGroupId, threadId: s.selectedGroupId ? null : s.selectedThreadId,
+});
+
+let history: History = EMPTY_HISTORY;
+let moving = false;
+let watching: (() => void) | null = null;
+
+/** Starts keeping the history of this window's chats (once). */
+export function watchChatHistory(): () => void {
+  watching ??= useStore.subscribe((s, prev) => {
+    const to = placeOf(s);
+    const from = placeOf(prev);
+    if (samePlace(to, from) || moving) return;
+    history = visit(history, from, to);
+  });
+  return () => { watching?.(); watching = null; history = EMPTY_HISTORY; };
+}
+
+const exists = (s: AppState) => (p: Place): boolean => (p.groupId ? s.groups.some((g) => g.id === p.groupId)
+  : p.threadId ? s.threads.some((t) => t.id === p.threadId) : !!p.botId && s.bots.some((b) => b.id === p.botId));
+
+/** Back or forward one chat. Back from a full page first shows the chat under it. */
+export function goHistory(dir: 'back' | 'forward'): void {
+  const s = getState();
+  if (dir === 'back' && s.mainPage) { ui.closePage(); return; }
+  const next = step(history, placeOf(s), dir, exists(s));
+  if (!next) return;
+  history = next.history;
+  const { to } = next;
+  moving = true;
+  try {
+    if (to.groupId) {
+      if (to.botId && to.botId !== s.selectedBotId) ui.selectBot(to.botId);
+      ui.selectGroup(to.groupId);
+    } else if (to.threadId) ui.openThread(to.threadId);
+    else ui.selectBot(to.botId);
+  } finally { moving = false; }
+}
+
+/** Opens the chat above or below the one on screen in the sidebar's list (as it is drawn, pinned ones first). */
+export function stepChat(by: -1 | 1): void {
+  const rows = [...document.querySelectorAll<HTMLButtonElement>('button[data-chat-row]')].filter((b) => b.offsetParent !== null);
+  chatRowAt(rows, (b) => b.getAttribute('aria-current') === 'true', by)?.click();
+}

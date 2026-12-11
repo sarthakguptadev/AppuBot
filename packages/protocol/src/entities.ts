@@ -417,8 +417,6 @@ export const ThreadTaskSchema = z.object({
   depth: z.number().int().positive(),
   state: z.string(),
   brief: z.string().default(''),
-  /** the files the person sent with the brief (stored files, by id): its first message carries them */
-  files: z.array(z.string()).max(20).optional().catch(undefined),
   /** who started it: the bot (`start_thread`) or the person */
   by: z.string().default('bot'),
   /** the starter's own key for this start (`start_thread` `key`): the same start again returns this thread */

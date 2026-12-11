@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GRID, LONG_TURN_MS, cornerRadius, earSize, gridScrolls, islandSize, newsReason, onIsland, openWidth, rankCells, rankWakes, workState } from './glanceModel';
+import { GRID, LONG_TURN_MS, chatsToLoad, cornerRadius, earSize, gridScrolls, islandSize, newsReason, onIsland, openWidth, rankCells, rankWakes, workState } from './glanceModel';
 
 const notch = { notchWidth: 185, notchHeight: 32, band: 37, virtual: false };
 const drawn = { notchWidth: 179, notchHeight: 32, band: 32, virtual: true };
@@ -79,5 +79,36 @@ describe('gridScrolls', () => {
     expect(gridScrolls(9, width)).toBe(false);
     expect(gridScrolls(4 * perRow, width)).toBe(false);
     expect(gridScrolls(4 * perRow + 1, width)).toBe(true);
+  });
+});
+
+describe('chatsToLoad', () => {
+  const waiting = { id: 'a', status: 'waiting' };
+  const idle = { id: 'b', status: 'idle' };
+  const room = { id: 'c', status: 'waiting', source: 'group' };
+  const entry = (o: { loaded?: boolean; loading?: boolean } = {}) => ({ loaded: false, loading: false, ...o });
+
+  it('fetches a waiting chat once, however often the store changes before it is in', () => {
+    const asked = new Set<string>();
+    expect(chatsToLoad([waiting, idle, room], {}, asked)).toEqual(['a']);
+    expect(chatsToLoad([waiting, idle, room], { a: entry() }, asked)).toEqual([]);
+    expect(chatsToLoad([waiting, idle, room], { a: entry({ loading: true }) }, asked)).toEqual([]);
+  });
+  it('leaves a failed fetch alone rather than asking again on every change', () => {
+    const asked = new Set<string>();
+    chatsToLoad([waiting], {}, asked);
+    for (let i = 0; i < 5; i++) expect(chatsToLoad([waiting], { a: entry() }, asked)).toEqual([]);
+  });
+  it('fetches again once a loaded chat is marked stale', () => {
+    const asked = new Set<string>();
+    chatsToLoad([waiting], {}, asked);
+    expect(chatsToLoad([waiting], { a: entry({ loaded: true }) }, asked)).toEqual([]);
+    expect(chatsToLoad([waiting], { a: entry() }, asked)).toEqual(['a']);
+  });
+  it('fetches several waiting chats in one pass, and none of them twice', () => {
+    const asked = new Set<string>();
+    const two = [waiting, { id: 'd', status: 'waiting' }];
+    expect(chatsToLoad(two, {}, asked)).toEqual(['a', 'd']);
+    expect(chatsToLoad(two, { a: entry({ loading: true }), d: entry() }, asked)).toEqual([]);
   });
 });
