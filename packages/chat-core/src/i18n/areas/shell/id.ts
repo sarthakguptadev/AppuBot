@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': 'Pilihan: {n}',
   'workflows.selected': '{n} dipilih',
   'workflows.openRuns': 'Jalankan terbuka: {n}',
+  "bots.backups.ask": "Tanya sebelum beralih",
+  "bots.backups.askFirst": "Tanya dulu",
+  "bots.backups.automatic": "Otomatis",
+  "bots.backups.skip.limit": "Batas tercapai · dilewati",
+  "bots.backups.skip.off": "Tidak tersedia sekarang · dilewati",
 } satisfies Translation<typeof en>;

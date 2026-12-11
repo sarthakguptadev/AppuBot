@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': 'ที่เลือก: {n}',
   'workflows.selected': 'เลือก {n} รายการ',
   'workflows.openRuns': 'การเรียกใช้ที่เปิดอยู่: {n}',
+  "bots.backups.ask": "ถามก่อนสลับ",
+  "bots.backups.askFirst": "ถามก่อน",
+  "bots.backups.automatic": "อัตโนมัติ",
+  "bots.backups.skip.limit": "ถึงขีดจำกัด · ข้าม",
+  "bots.backups.skip.off": "ไม่พร้อมใช้งานตอนนี้ · ข้าม",
 } satisfies Translation<typeof en>;

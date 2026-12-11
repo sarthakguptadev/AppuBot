@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': 'Đã chọn: {n}',
   'workflows.selected': 'Đã chọn {n}',
   'workflows.openRuns': 'Lần chạy đang mở: {n}',
+  "bots.backups.ask": "Hỏi trước khi chuyển",
+  "bots.backups.askFirst": "Hỏi trước",
+  "bots.backups.automatic": "Tự động",
+  "bots.backups.skip.limit": "Đã đạt giới hạn · bỏ qua",
+  "bots.backups.skip.off": "Hiện không khả dụng · bỏ qua",
 } satisfies Translation<typeof en>;

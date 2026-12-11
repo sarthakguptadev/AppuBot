@@ -1422,4 +1422,9 @@ export const en = {
   'workflows.selection': 'Selection: {n}',
   'workflows.selected': '{n} selected',
   'workflows.openRuns': 'Open runs: {n}',
+  'bots.backups.ask': 'Ask before switching',
+  'bots.backups.askFirst': 'Ask first',
+  'bots.backups.automatic': 'Automatic',
+  'bots.backups.skip.limit': 'Limit reached · skipped',
+  'bots.backups.skip.off': 'Not available now · skipped',
 } as const;

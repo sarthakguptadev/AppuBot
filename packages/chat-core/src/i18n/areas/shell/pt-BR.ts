@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Seleção: {n}',
   'workflows.selected': '{n} selecionados',
   'workflows.openRuns': 'Execuções abertas: {n}',
+  "bots.backups.ask": "Perguntar antes de trocar",
+  "bots.backups.askFirst": "Perguntar antes",
+  "bots.backups.automatic": "Automático",
+  "bots.backups.skip.limit": "Limite atingido · ignorado",
+  "bots.backups.skip.off": "Indisponível agora · ignorado",
 } satisfies Translation<typeof en>;

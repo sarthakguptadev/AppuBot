@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Zaznaczenie: {n}',
   'workflows.selected': 'Zaznaczono: {n}',
   'workflows.openRuns': 'Otwarte uruchomienia: {n}',
+  "bots.backups.ask": "Pytaj przed przełączeniem",
+  "bots.backups.askFirst": "Najpierw pytaj",
+  "bots.backups.automatic": "Automatycznie",
+  "bots.backups.skip.limit": "Limit osiągnięty · pominięto",
+  "bots.backups.skip.off": "Teraz niedostępny · pominięto",
 } satisfies Translation<typeof en>;

@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '選択: {n}',
   'workflows.selected': '{n} 件選択中',
   'workflows.openRuns': '開いている実行: {n}',
+  "bots.backups.ask": "切り替える前に確認",
+  "bots.backups.askFirst": "先に確認",
+  "bots.backups.automatic": "自動",
+  "bots.backups.skip.limit": "上限に達しました · スキップ",
+  "bots.backups.skip.off": "現在利用できません · スキップ",
 } satisfies Translation<typeof en>;

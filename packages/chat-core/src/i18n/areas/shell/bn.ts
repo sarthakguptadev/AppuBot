@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'বাছাই: {n}',
   'workflows.selected': '{n}টি বাছাই করা',
   'workflows.openRuns': 'খোলা রান: {n}',
+  "bots.backups.ask": "বদলানোর আগে জিজ্ঞেস করুন",
+  "bots.backups.askFirst": "আগে জিজ্ঞেস করুন",
+  "bots.backups.automatic": "স্বয়ংক্রিয়",
+  "bots.backups.skip.limit": "সীমায় পৌঁছেছে · বাদ",
+  "bots.backups.skip.off": "এখন উপলব্ধ নয় · বাদ",
 } satisfies Translation<typeof en>;

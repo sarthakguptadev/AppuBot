@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'चयन: {n}',
   'workflows.selected': '{n} चुने गए',
   'workflows.openRuns': 'खुले रन: {n}',
+  "bots.backups.ask": "बदलने से पहले पूछें",
+  "bots.backups.askFirst": "पहले पूछें",
+  "bots.backups.automatic": "अपने आप",
+  "bots.backups.skip.limit": "सीमा पूरी · छोड़ा गया",
+  "bots.backups.skip.off": "अभी उपलब्ध नहीं · छोड़ा गया",
 } satisfies Translation<typeof en>;

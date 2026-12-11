@@ -1476,4 +1476,9 @@ export default {
   'workflows.selection': 'التحديد: {n}',
   'workflows.selected': 'المحدد: {n}',
   'workflows.openRuns': 'التشغيلات المفتوحة: {n}',
+  "bots.backups.ask": "اسأل قبل التبديل",
+  "bots.backups.askFirst": "اسأل أولًا",
+  "bots.backups.automatic": "تلقائي",
+  "bots.backups.skip.limit": "تم بلوغ الحد · تم التخطي",
+  "bots.backups.skip.off": "غير متاح الآن · تم التخطي",
 } satisfies Translation<typeof en>;

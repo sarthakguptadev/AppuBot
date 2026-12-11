@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '선택: {n}',
   'workflows.selected': '{n}개 선택됨',
   'workflows.openRuns': '열린 실행: {n}',
+  "bots.backups.ask": "전환 전에 묻기",
+  "bots.backups.askFirst": "먼저 묻기",
+  "bots.backups.automatic": "자동",
+  "bots.backups.skip.limit": "한도 도달 · 건너뜀",
+  "bots.backups.skip.off": "지금 사용할 수 없음 · 건너뜀",
 } satisfies Translation<typeof en>;

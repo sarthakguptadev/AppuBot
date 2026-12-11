@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Выбрано: {n}',
   'workflows.selected': 'Выбрано: {n}',
   'workflows.openRuns': 'Открытых запусков: {n}',
+  "bots.backups.ask": "Спрашивать перед переключением",
+  "bots.backups.askFirst": "Сначала спросить",
+  "bots.backups.automatic": "Автоматически",
+  "bots.backups.skip.limit": "Лимит исчерпан · пропущено",
+  "bots.backups.skip.off": "Сейчас недоступно · пропущено",
 } satisfies Translation<typeof en>;

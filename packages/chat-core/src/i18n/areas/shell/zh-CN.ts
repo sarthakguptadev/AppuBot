@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '已选：{n}',
   'workflows.selected': '已选 {n} 个',
   'workflows.openRuns': '进行中的运行：{n}',
+  "bots.backups.ask": "切换前询问",
+  "bots.backups.askFirst": "先询问",
+  "bots.backups.automatic": "自动",
+  "bots.backups.skip.limit": "已达上限 · 已跳过",
+  "bots.backups.skip.off": "暂不可用 · 已跳过",
 } satisfies Translation<typeof en>;

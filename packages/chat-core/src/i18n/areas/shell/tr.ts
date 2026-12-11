@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Seçim: {n}',
   'workflows.selected': '{n} seçili',
   'workflows.openRuns': 'Açık çalıştırmalar: {n}',
+  "bots.backups.ask": "Geçmeden önce sor",
+  "bots.backups.askFirst": "Önce sor",
+  "bots.backups.automatic": "Otomatik",
+  "bots.backups.skip.limit": "Sınıra ulaşıldı · atlandı",
+  "bots.backups.skip.off": "Şu an kullanılamıyor · atlandı",
 } satisfies Translation<typeof en>;

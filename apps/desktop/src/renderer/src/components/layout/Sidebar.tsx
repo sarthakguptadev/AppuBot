@@ -30,7 +30,7 @@ import { asleepNow, newBotOn, outOfReach, rowOutOfReach, shownFilter, useCompute
 import { openOnComputer } from '../../features/cloud/openOn';
 import { useCloud } from '../../features/cloud/cloudAccount';
 import { useRailTab } from './railTabs';
-import { BotThreads, StatusMark, sidebarRows, type AwayThreads } from './ThreadList';
+import { BotThreads, LimitChip, StatusMark, heldLine, sidebarRows, type AwayThreads } from './ThreadList';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
@@ -310,6 +310,8 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
   const kind = useWorkKind(where?.away || presence !== 'working' ? undefined : bot.id);
   const mainOnScreen = useStore((s) => !where?.away && !!bot.mainThreadId && s.selectedThreadId === bot.mainThreadId);
   const menu = useBotMenu({ bot, where, chat: main ?? latest, unread, threadsOf });
+  // a message of its waiting on a usage limit (`Thread.held`): a clock chip and "Waiting for limit · 16:40"
+  const held = threadsOf().find((x) => x.held)?.held;
   return (
     <div
       onContextMenu={contextMenu(menu)}
@@ -341,10 +343,10 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
               {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-7 shrink-0 [anchor-name:--bot-chevron]" />}
             </span>
             <span className="min-w-1 flex-1" />
-            {expanded ? null : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
+            {expanded ? null : held && !presence ? <LimitChip held={held} /> : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
-            {rosterPreview(bot, latest, presence)}
+            {held && !presence ? heldLine(held) : rosterPreview(bot, latest, presence)}
           </span>
         </span>
       </button>
