@@ -2,7 +2,7 @@
 // newest first. A side panel (LibrarySide.tsx) holds the search and the places: every file, the recent ones and each
 // bot's. The page shows the place in three views (LibraryItems.tsx), under type chips with a count on each; who shared
 // it and when narrow it from the header's filter menu, and more come as the page scrolls.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
 import { AlertTriangle, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
@@ -15,6 +15,9 @@ import { useRemembered } from '../../lib/remembered';
 import { useT } from '../../lib/i18n';
 import { sinceOf, type LibraryWhen } from './library';
 import { Grid, List, Mosaic, type LibraryView as View } from './LibraryItems';
+import { HEADER_BUTTON, HEADER_ON } from './headerButton';
+import { FilePage } from './FilePage';
+import { closeFileViewer, useFileViewer } from '../files/FileViewer';
 import { LibrarySide, placeKey, type Place, type Places } from './LibrarySide';
 
 /** items asked for at once */
@@ -27,9 +30,6 @@ const AHEAD_PX = 800;
 const INDEXING_MS = 1500;
 /** the files' area: 11px from the top, 16px from the sides */
 const AREA = 'px-4';
-/** a header button: a 32px rounded square, filled while it is chosen or its menu is open */
-export const HEADER_BUTTON = 'no-drag grid size-8 place-items-center rounded-[8px] text-muted outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] aria-expanded:text-fg';
-const HEADER_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
 type Who = 'all' | 'you' | 'bot';
 type Type = 'all' | LibraryType;
@@ -70,6 +70,10 @@ export function LibraryView() {
   /** another place starts afresh: no search, every type */
   const go = (place: Place) => set({ place, query: '', type: 'all' });
   const [view, setView] = useState<View>('mosaic');
+  const viewing = useFileViewer((s) => !!s.file && !!s.page);
+  useEffect(() => () => { if (useFileViewer.getState().page) closeFileViewer(); }, []);
+  /** where the files were scrolled to, for coming back from a file */
+  const top = useRef(0);
   const bots = useStore((s) => s.bots);
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
@@ -84,6 +88,7 @@ export function LibraryView() {
   /** which filters the answers in flight were asked for: an older one's answer is dropped */
   const gen = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (!viewing && scroller.current) scroller.current.scrollTop = top.current; }, [viewing]);
   const end = useRef<HTMLDivElement>(null);
   const query = f.query.trim();
   const place = placeKey(f.place);
@@ -166,30 +171,35 @@ export function LibraryView() {
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
-    <PageFrame
-      title={<PlaceHeading place={f.place} name={placeName} />}
-      actions={<><FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} /><ViewSwitch view={view} onChange={setView} /></>}
-      panelClassName="flex-row"
-    >
-      <LibrarySide
-        place={f.place}
-        onPlace={go}
-        places={places.data}
-        query={f.query}
-        onQuery={(q) => set({ query: q })}
-        searchLabel={f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        {counts && total > 0 && failed === null ? <TypeChips counts={counts} total={total} type={f.type} onPick={(type) => set({ type })} /> : null}
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pb-6" aria-busy={items === null || more || undefined}>
-          <div data-image-gallery className={cn(AREA, counts && total > 0 ? 'pt-1' : 'pt-[11px]')}>
-            {body}
-            <div ref={end} aria-hidden className="h-px" />
-            {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
+    <>
+      {viewing ? <FilePage /> : null}
+      <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
+        <PageFrame
+          title={<PlaceHeading place={f.place} name={placeName} />}
+          actions={<><FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} /><ViewSwitch view={view} onChange={setView} /></>}
+          panelClassName="flex-row"
+        >
+          <LibrarySide
+            place={f.place}
+            onPlace={go}
+            places={places.data}
+            query={f.query}
+            onQuery={(q) => set({ query: q })}
+            searchLabel={f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
+          />
+          <div className="flex min-w-0 flex-1 flex-col">
+            {counts && total > 0 && failed === null ? <TypeChips counts={counts} total={total} type={f.type} onPick={(type) => set({ type })} /> : null}
+            <div ref={scroller} onScroll={(e) => { if (!viewing) top.current = e.currentTarget.scrollTop; }} className="min-h-0 flex-1 overflow-y-auto pb-6" aria-busy={items === null || more || undefined}>
+              <div data-image-gallery className={cn(AREA, counts && total > 0 ? 'pt-1' : 'pt-[11px]')}>
+                {body}
+                <div ref={end} aria-hidden className="h-px" />
+                {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
+              </div>
+            </div>
           </div>
-        </div>
+        </PageFrame>
       </div>
-    </PageFrame>
+    </>
   );
 }
 

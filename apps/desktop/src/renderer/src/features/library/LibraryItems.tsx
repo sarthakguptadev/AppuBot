@@ -182,7 +182,7 @@ function ItemMenu({ item, over, always, className }: { item: LibraryItem; over?:
 /** what a press on a file does: a picture opens the gallery, a clip or a document the viewer, a link the browser */
 function openProps(i: LibraryItem, src: string): { onClick?: (e: MouseEvent<HTMLButtonElement>) => void; [k: string]: unknown } {
   if (isPicture(i)) return src ? { ...galleryProps(src, itemName(i)), 'data-gallery-chat': chatAttr(chatOf(i)), onClick: openGalleryAt } : {};
-  if (i.file) { const f = i.file; return { onClick: () => openInApp(f, chatOf(i)) }; }
+  if (i.file) { const f = i.file; return { onClick: (e: MouseEvent<HTMLButtonElement>) => openInApp(f, chatOf(i), { page: true, from: e.currentTarget }) }; }
   if (i.link) { const url = i.link.url; return { onClick: () => void native().openExternal(url) }; }
   return {};
 }
