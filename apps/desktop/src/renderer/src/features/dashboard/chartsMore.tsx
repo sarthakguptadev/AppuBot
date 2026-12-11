@@ -225,6 +225,8 @@ const TIER_DAYS: Record<Tier, number> = { day: 1, week: 7, month: 30 };
 const tierOpacity = (pxPerDay: number, tier: Tier, min: number) => (min <= 0 ? 1 : Math.max(0, Math.min(1, (pxPerDay * TIER_DAYS[tier] - min) / (min * 0.25))));
 
 const ROW = 44;
+/** how far a task running off an edge gives way to its date pill, by the px of its bar still in view: fully at 12 or less, not at all from 28 */
+const edgeFade = (visible: number) => Math.max(0, Math.min(1, (28 - visible) / 16));
 const HEAD = 64;
 const FOOT = 40;
 const DRAG_PX = 4;
@@ -437,14 +439,18 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
                   ))}
                 </div>
                 {days.map((d) => { const tier = tierOf(d); return <span key={d} className={`dash-gantt-line dash-${tier}`} style={{ left: X(d), opacity: tierOpacity(pxd, tier, tier === 'month' ? 0 : tier === 'week' ? 32 : 28) }} />; })}
-                {rows.map((r, i) => (
-                  <div key={i} className={cn('dash-gantt-row', hover && hover.row !== i && 'dash-dimmed')} style={{ top: i * ROW, animationDelay: `${150 + Math.min(i, 24) * 35}ms` }}>
-                    <span className="dash-gantt-track" style={{ left: X(r.from) + 1 - 3, width: (r.to - r.from) * pxd - 2 + 6 }} />
-                    <span className={cn('dash-gantt-bar', onBar === r && 'dash-on')} style={{ left: X(r.from) + 1, width: Math.max(4, (r.to - r.from) * pxd - 2), background: colour(r.group) }} />
-                    <span className="dash-gantt-off dash-before" style={{ opacity: Math.max(0, Math.min(1, (v0 - r.to) * 2)) }}><Icon icon={ChevronLeft} size={12} />{range(r)}</span>
-                    <span className="dash-gantt-off dash-after" style={{ opacity: Math.max(0, Math.min(1, (r.from - v1) * 2)) }}>{range(r)}<Icon icon={ChevronRight} size={12} /></span>
-                  </div>
-                ))}
+                {rows.map((r, i) => {
+                  const before = X(r.from) < 0 ? edgeFade(X(r.to)) : 0;
+                  const after = X(r.to) > bodyW ? edgeFade(bodyW - X(r.from)) : 0;
+                  return (
+                    <div key={i} className={cn('dash-gantt-row', hover && hover.row !== i && 'dash-dimmed')} style={{ top: i * ROW, animationDelay: `${150 + Math.min(i, 24) * 35}ms` }}>
+                      <span className="dash-gantt-track" style={{ left: X(r.from) + 1 - 3, width: (r.to - r.from) * pxd - 2 + 6, opacity: 1 - Math.max(before, after) }} />
+                      <span className={cn('dash-gantt-bar', onBar === r && 'dash-on')} style={{ left: X(r.from) + 1, width: Math.max(4, (r.to - r.from) * pxd - 2), background: colour(r.group), opacity: 1 - Math.max(before, after) }} />
+                      <span className="dash-gantt-off dash-before" style={{ opacity: before }}><Icon icon={ChevronLeft} size={12} />{range(r)}</span>
+                      <span className="dash-gantt-off dash-after" style={{ opacity: after }}>{range(r)}<Icon icon={ChevronRight} size={12} /></span>
+                    </div>
+                  );
+                })}
                 <span className={cn('dash-gantt-cross', hover && !panning && 'dash-on')} style={{ left: X((hoverDay ?? 0) + 0.5) }} />
               </div>
               <div className="dash-gantt-foot-corner" aria-hidden />
