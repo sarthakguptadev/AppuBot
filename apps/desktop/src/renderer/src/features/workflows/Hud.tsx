@@ -202,7 +202,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
   );
 }
 
-/** the zoom bar at the bottom left: out, the zoom (a menu of steps), in; then fit, tidy and the minimap */
+/** the zoom bar at the bottom left: out, the zoom (a menu of steps, in, out, 100% and fit), in; then fit, tidy (when it would move anything) and the minimap */
 export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, onTidy, canTidy, minimap, onMinimap }: { cam: Camera; onZoomBy: (f: number) => void; onZoomTo: (z: number) => void; onFit: () => void; onTidy: () => void; canTidy: boolean; minimap: boolean; onMinimap: () => void }) {
   const t = useT();
   const items: MenuItems = [
@@ -211,17 +211,18 @@ export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, onTidy, canTidy, minim
     { label: t('workflows.zoomIn'), shortcut: shortcut('+'), onSelect: () => onZoomBy(1.2) },
     { label: t('workflows.zoomOut'), shortcut: shortcut('−'), onSelect: () => onZoomBy(1 / 1.2) },
     { label: t('workflows.zoomReset'), shortcut: shortcut('0'), onSelect: () => onZoomTo(1) },
+    { label: t('workflows.zoomFit'), shortcut: '⇧1', onSelect: onFit },
   ];
   return (
     <Bar mark="zoom" className="bottom-2.5 left-2">
       <ToolButton label={t('workflows.zoomOut')} keys={[MOD, '−']} icon={Minus} disabled={cam.zoom <= ZOOM_MIN + 0.001} onClick={() => onZoomBy(1 / 1.2)} />
-      <Menu align="start" side="bottom" items={items} trigger={(p) => (
+      <Menu align="start" side="bottom" items={items} scrollAfter={items.length} trigger={(p) => (
         <button {...p} type="button" aria-label={t('workflows.zoom')} className="wf-tool min-w-[7ch] px-1 text-[15px] tabular-nums">{Math.round(cam.zoom * 100)}%</button>
       )} />
       <ToolButton label={t('workflows.zoomIn')} keys={[MOD, '+']} icon={Plus} disabled={cam.zoom >= ZOOM_MAX - 0.001} onClick={() => onZoomBy(1.2)} />
       <span className="wf-sep" />
       <ToolButton label={t('workflows.zoomFit')} keys={['⇧', '1']} icon={FitView} onClick={onFit} />
-      <ToolButton label={t('workflows.tidy')} icon={Tidy} disabled={!canTidy} onClick={onTidy} />
+      {canTidy ? <ToolButton label={t('workflows.tidy')} keys={['⇧', 'T']} icon={Tidy} onClick={onTidy} /> : null}
       <ToolButton label={t('workflows.minimap')} icon={MapIcon} on={minimap} onClick={onMinimap} />
     </Bar>
   );

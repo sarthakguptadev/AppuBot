@@ -334,6 +334,8 @@ g[data-removing] > .wf-edge { stroke: var(--wf-danger); }
 .wf-grip[data-corner='se'] { border-right: calc(3px / var(--wf-zoom, 1)) solid var(--wf-grip-c); border-bottom: calc(3px / var(--wf-zoom, 1)) solid var(--wf-grip-c); border-bottom-right-radius: var(--wf-grip-r); }
 .wf-node:hover ~ .wf-grip, .wf-grip:hover ~ .wf-grip { --wf-grip-c: color-mix(in srgb, var(--wf-fg) 32%, transparent); }
 .wf-node[data-selected='true'] ~ .wf-grip, .wf-grip:hover, .wf-grip:active { --wf-grip-c: var(--wf-fg); }
+.wf-node[data-doomed]::after { box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) var(--wf-danger); }
+.wf-node[data-doomed] ~ .wf-grip { --wf-grip-c: var(--wf-danger); }
 
 /* groups: a frame behind the grouped steps with the name on top; folded, one card */
 .wf-group { position: absolute; border-radius: 20px; background: color-mix(in srgb, var(--wf-fg) 3%, transparent); box-shadow: 0 0 0 1px var(--wf-ring-strong); pointer-events: none; }

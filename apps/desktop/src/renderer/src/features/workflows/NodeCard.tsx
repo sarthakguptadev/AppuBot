@@ -40,13 +40,15 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onReplay, onStop, onRetry, onAnswer, onFocusNode, hasOutput }: {
+export function NodeCard({ node: n, run, selected, doomed, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onReplay, onStop, onRetry, onAnswer, onFocusNode, hasOutput }: {
   node: WorkflowNode;
   /** the board's steps and connections, for the fields that reach this step */
   nodes?: readonly WorkflowNode[];
   edges?: readonly WorkflowEdge[];
   run: NodeRun;
   selected: boolean;
+  /** picked and about to go: the delete button is aimed at it */
+  doomed?: boolean;
   /** a past run is on screen: nothing can be changed */
   readOnly: boolean;
   hasInput: boolean;
@@ -83,6 +85,7 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
       data-node={n.id}
       tabIndex={-1}
       data-selected={selected}
+      data-doomed={doomed || undefined}
       data-status={status}
       data-invalid={status === 'failed'}
       className="wf-node"

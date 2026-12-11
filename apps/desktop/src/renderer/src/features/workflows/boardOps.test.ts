@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { WorkflowNodeSchema, type WorkflowEdge, type WorkflowNode } from '@appubot/protocol';
-import { copyText, duplicate, group, guidesFor, insertOnEdge, paste, readClip, readingOrder, removeNodes, reorder, resetSize, resizeTo, search, toggleLock, ungroup, unlockAll, type BoardDoc } from './boardOps';
+import { copyText, duplicate, group, guidesFor, insertOnEdge, paste, readClip, readingOrder, removeNodes, reorder, resetSize, resizeTo, search, snippet, toggleLock, ungroup, unlockAll, type BoardDoc } from './boardOps';
+import { newNote, newShape, newText } from './annotations';
 import { nodeSize } from '@appubot/chat-core';
 import { TIDY_COLUMN_GAP, snap } from './geometry';
 
@@ -76,9 +77,28 @@ describe('board commands', () => {
     expect(guidesFor({ x: 150, y: 300, w: 10, h: 10 }, [{ x: 0, y: 0, w: 10, h: 10 }])).toEqual({ dx: 0, dy: 0, lines: [] });
   });
   it('finds steps by name, text or result, in reading order', () => {
-    expect(search(doc().nodes, 'unpaid').map((n) => n.id)).toEqual(['a']);
-    expect(search(doc().nodes, 'sent').map((n) => n.id)).toEqual(['o']);
-    expect(search(doc().nodes, 'acme', (id) => (id === 't' ? 'Acme Labs' : undefined)).map((n) => n.id)).toEqual(['t']);
+    expect(search(doc(), 'unpaid').map((n) => n.id)).toEqual(['a']);
+    expect(search(doc(), 'sent').map((n) => n.id)).toEqual(['o']);
+    expect(search(doc(), 'acme', (id) => (id === 't' ? 'Acme Labs' : undefined)).map((n) => n.id)).toEqual(['t']);
     expect(readingOrder([...doc().nodes].reverse()).map((n) => n.id)).toEqual(['t', 'a', 'o']);
+  });
+  it('finds notes, text and shapes and a condition\'s rule, with the text each was found in', () => {
+    const d: BoardDoc = {
+      ...doc(),
+      nodes: [...doc().nodes, node('c', 'condition', 1200, 0, { rule: 'The invoice is overdue' })],
+      annotations: [
+        { ...newNote({ x: 0, y: -400 }, 'yellow'), id: 'n', text: 'Ask finance about overdue ones' },
+        { ...newText({ x: 400, y: -300 }), id: 'x', text: 'Invoices' },
+        { ...newShape({ x: 800, y: -300 }, 'diamond', 'ink'), id: 's', text: 'Overdue?' },
+      ],
+    };
+    const kind = (k: string) => ({ note: 'Note', text: 'Text', shape: 'Shape', condition: 'Condition' })[k] ?? k;
+    expect(search(d, 'overdue', undefined, kind).map((h) => [h.id, h.kind, h.text])).toEqual([
+      ['n', 'note', 'Ask finance about overdue ones'], ['s', 'shape', 'Overdue?'], ['c', 'condition', 'The invoice is overdue'],
+    ]);
+    expect(search(d, 'note', undefined, kind).map((h) => h.id)).toEqual(['n']);
+    expect(search(d, 'invoices', undefined, kind).find((h) => h.id === 'a')).toEqual({ id: 'a', kind: 'agent', name: 'Find', text: 'Find unpaid invoices' });
+    expect(snippet('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen', 'twelve')).toBe('…n eight nine ten eleven twelve thirteen fourteen fifteen sixteen');
+    expect(snippet('short', 'nothing')).toBe('short');
   });
 });

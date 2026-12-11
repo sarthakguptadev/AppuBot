@@ -182,17 +182,45 @@ export function guidesFor(box: Box, others: readonly Box[], threshold = GUIDE_SN
 
 /* ---------------------------------------------------------------- search */
 
-/** what a step is found by: its name and the text its kind holds */
-export function searchText(n: WorkflowNode): string {
-  const own = n.kind === 'prompt' ? n.text : n.kind === 'agent' ? n.task : n.kind === 'llm' ? `${n.prompt} ${n.system}` : n.kind === 'approval' ? n.question : n.kind === 'output' ? `${n.title} ${n.message}` : '';
-  return `${n.name ?? ''} ${own}`.toLowerCase();
+/** the text each kind holds, field by field: what search looks through besides a name and the newest result */
+export function fieldsOf(n: WorkflowNode | WorkflowAnnotation): string[] {
+  switch (n.kind) {
+    case 'prompt': return [n.text];
+    case 'asset': return [n.file?.name ?? ''];
+    case 'llm': return [n.prompt, n.system];
+    case 'agent': return [n.task];
+    case 'condition': return [n.rule, n.check];
+    case 'approval': return [n.question];
+    case 'output': return [n.path ?? '', n.title, n.message];
+    case 'note': case 'text': case 'shape': return [n.text];
+    default: return [];
+  }
 }
-/** the steps `q` finds (every word somewhere in the step, or in its newest result), in the board's reading order */
-export function search(nodes: readonly WorkflowNode[], q: string, result?: (id: string) => string | undefined): WorkflowNode[] {
+export interface SearchHit { id: string; kind: WorkflowNode['kind'] | WorkflowAnnotation['kind']; name?: string; text: string }
+/**
+ * What `q` finds on the board: steps (every word in the name, the kind, a field or the newest result), then notes, text
+ * and shapes, each with the text it was found in (else its first text); in the board's reading order.
+ */
+export function search(d: Pick<BoardDoc, 'nodes' | 'annotations'>, q: string, result?: (id: string) => string | undefined, kindName: (kind: SearchHit['kind']) => string = (k) => k): SearchHit[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
-  return nodes.filter((n) => { const hay = `${searchText(n)} ${(result?.(n.id) ?? '').toLowerCase()}`; return words.every((w) => hay.includes(w)); })
-    .sort((a, b) => a.y - b.y || a.x - b.x);
+  const all = [...d.nodes.map((x) => ({ x, step: true })), ...d.annotations.map((x) => ({ x, step: false }))].sort((a, b) => a.x.y - b.x.y || a.x.x - b.x.x);
+  return all.flatMap(({ x, step }) => {
+    const name = 'name' in x ? x.name?.trim() || undefined : undefined;
+    const texts = [...fieldsOf(x), ...(step ? [result?.(x.id) ?? ''] : [])].filter((v) => v.trim());
+    const hay = [name ?? '', kindName(x.kind), ...texts].join(' ').toLowerCase();
+    if (!words.every((w) => hay.includes(w))) return [];
+    const text = texts.find((v) => words.some((w) => v.toLowerCase().includes(w))) ?? texts[0] ?? '';
+    return [{ id: x.id, kind: x.kind, name, text }];
+  });
+}
+/** a line of `text` around where `q` first shows, cut to about 72 characters */
+export function snippet(text: string, q: string): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  const word = q.toLowerCase().split(/\s+/).find((w) => w && flat.toLowerCase().includes(w));
+  const at = word ? flat.toLowerCase().indexOf(word) : 0;
+  const start = Math.max(0, at - 24);
+  return `${start > 0 ? '…' : ''}${flat.slice(start, start + 72)}${start + 72 < flat.length ? '…' : ''}`;
 }
 
 /** steps in reading order (rows top to bottom, then left to right): what Tab walks */

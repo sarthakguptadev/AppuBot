@@ -225,8 +225,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     const f = lastFit.current;
     if (f && Math.abs(c.x - f.x) < 0.5 && Math.abs(c.y - f.y) < 0.5 && Math.abs(c.zoom - f.zoom) < 1e-4) fit();
   }, [fitCover]); // eslint-disable-line react-hooks/exhaustive-deps
-  const centerOn = (n: WorkflowNode) => {
-    const b = boxOfN(n);
+  const centerOn = (n: WorkflowNode) => centerOnBox(boxOfN(n));
+  const centerOnBox = (b: Box) => {
     const z = Math.max(camRef.current.zoom, 0.75);
     flyTo({ zoom: z, x: view.w / 2 - (b.x + b.w / 2) * z, y: view.h / 2 - (b.y + b.h / 2) * z });
   };
@@ -849,6 +849,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               node={n}
               run={runOf(n.id)}
               selected={selected.has(n.id)}
+              doomed={aimed && selected.has(n.id)}
               readOnly={readOnly}
               hasInput={feedsOf(doc.edges, n.id).length > 0}
               hasOutput={doc.edges.some((x) => x.from === n.id)}
@@ -930,9 +931,14 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       ) : null}
       {searching ? (
         <SearchPanel
-          nodes={doc.nodes}
+          doc={doc}
           result={(id) => runOf(id).step?.output}
-          onPick={(n) => { setSelected(new Set([n.id])); centerOn(n); }}
+          onPick={(id) => {
+            setSelected(new Set([id]));
+            const n = byId.get(id);
+            const a = n ? undefined : doc.annotations.find((x) => x.id === id);
+            if (n) centerOn(n); else if (a) centerOnBox(a.kind === 'text' ? { x: a.x, y: a.y, ...textSizeIn(stage.current)(a) } : a);
+          }}
           onClose={() => { setSearching(false); stage.current?.focus(); }}
         />
       ) : null}
