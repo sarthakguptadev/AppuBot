@@ -22,6 +22,7 @@ import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, move
 import { Switcher } from './Switcher';
 import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
+import { toolForKey } from './toolStyle';
 import './workflows.css';
 
 /** the way back and forward through the workflows seen, the HUD's choices and the blank workflow, kept while the app runs */
@@ -243,8 +244,8 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
         const mod = e.metaKey || e.ctrlKey;
         if (mod && e.key === '/') { e.preventDefault(); setHud(!hud); return; }
         if (mod || e.altKey || e.shiftKey || (e.target as HTMLElement).closest('[data-hud]')) return;
-        if (e.key === 'v') setTool('select');
-        if (e.key === 'h') setTool('pan');
+        const next = toolForKey(e.key.toLowerCase());
+        if (next) setTool(next);
       }}
     >
       <div ref={box} className="wf-box">
@@ -253,6 +254,7 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
           board={board}
           bots={bots}
           tool={tool}
+          onTool={setTool}
           run={run}
           viewingPast={viewingPast}
           onCamera={onCamera}
