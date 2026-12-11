@@ -9,7 +9,7 @@ import { ui, useStore } from '../../lib/store';
 import { ProviderLogo } from '../providers/providerLogos';
 import { USAGE_BREAKDOWN_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_TITLE, settingAnchorId } from '../settings/nav';
 import {
-  OTHER_COLOR, agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, metricOf, modelAgent, niceTicks, percent1,
+  OTHER_COLOR, agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, metricOf, modelAgent, niceTicks, nothingPriced, percent1,
   seriesColors, shownTokens, unused, whole, type UsageMetric,
 } from './usageView';
 
@@ -78,7 +78,7 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
       <span id={settingAnchorId(USAGE_TITLE)} aria-hidden className="absolute scroll-mt-6" />
       <div className="min-w-0">
         <div className="text-[clamp(32px,calc(22px+2.2cqw),44px)] leading-[1.1] font-semibold tracking-[-0.04em] tabular-nums text-fg @max-[480px]:text-[32px]">
-          {metric === 'cost' ? formatCost(total, locale) : <Amount shown={compact(total, locale)} full={whole(total, locale)} />}
+          {metric === 'cost' ? (nothingPriced(data) ? t('prefs.usage.noPrice') : formatCost(total, locale)) : <Amount shown={compact(total, locale)} full={whole(total, locale)} />}
         </div>
         <div className={cn(MUTED, 'mt-3 flex flex-col gap-1')}>
           <p>{tn(metric === 'cost' ? 'prefs.usage.caption.cost' : 'prefs.usage.caption.tokens', sessions, { count: whole(sessions, locale) })}</p>
@@ -189,7 +189,7 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
         {data.days ? <Button size="sm" variant="ghost" className="font-normal text-muted hover:text-fg" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</Button> : null}
       </div>
       {max <= 0 ? (
-        <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>{valueText(0)}</div>
+        <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>{metric === 'cost' && nothingPriced(data) ? t('prefs.usage.noPrice') : valueText(0)}</div>
       ) : (
         <div
           role="group"
@@ -365,7 +365,8 @@ const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: Usage
   if (shown === 'day') {
     head = [t('prefs.usage.col.date'), t('prefs.usage.col.costUsd'), t('prefs.usage.col.tokens')];
     const days = [...(data.days ?? [])].reverse();
-    body = days.map((d) => [d.date, new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 12 }).format(d.costUsd), whole(shownTokens(d), locale)]);
+    const unpriced = nothingPriced(data);
+    body = days.map((d) => [d.date, unpriced && d.tokens > 0 ? t('prefs.usage.noPrice') : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 12 }).format(d.costUsd), whole(shownTokens(d), locale)]);
   } else {
     head = [label[shown], t('prefs.usage.col.cost'), t('prefs.usage.col.share'), t('prefs.usage.col.tokens'), t('prefs.usage.t.hit')];
     const sorted = byMetric(rows[shown], metric);
