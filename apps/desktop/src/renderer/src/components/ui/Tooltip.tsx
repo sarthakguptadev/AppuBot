@@ -1,11 +1,11 @@
 import { cloneElement, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { appearanceNow } from '../../lib/appearance';
+import { tipTiming } from './tooltipTiming';
 
 type TriggerProps = { onMouseEnter?: (e: React.MouseEvent) => void; onMouseLeave?: (e: React.MouseEvent) => void; onFocus?: (e: React.FocusEvent) => void; onBlur?: (e: React.FocusEvent) => void };
 type Side = 'top' | 'bottom' | 'right';
 
-const DELAY = 380;
 const GAP = 6;
 const EDGE = 8;
 
@@ -72,7 +72,7 @@ function saysNothingNew(el: HTMLElement, label: string): boolean {
 }
 
 /**
- * A tooltip around one control: hover/focus after a short delay, below (or above, or beside) the trigger. No `label`,
+ * A tooltip around one control: hover/focus after a short delay (none while moving on from another: tooltipTiming.ts), below (or above, or beside) the trigger. No `label`,
  * no tooltip. `always`: shown even with tooltips turned off, for a control whose name shows nowhere else (the rail's).
  * `keys`: the control's shortcut, shown after its name.
  */
@@ -84,10 +84,11 @@ export function Tooltip({ label, keys, children, side = 'bottom', always = false
     if (timer.current) clearTimeout(timer.current);
     // off unless the person turned tooltips on (Settings › Appearance)
     if (label === null || label === undefined || label === '' || (!always && !appearanceNow().tooltips)) return;
-    timer.current = setTimeout(() => { if (!isOpen(el)) setAnchor(el.getBoundingClientRect()); }, DELAY);
+    timer.current = setTimeout(() => { if (!isOpen(el)) setAnchor(el.getBoundingClientRect()); }, tipTiming.delay());
   };
   const hide = () => { if (timer.current) clearTimeout(timer.current); setAnchor(null); };
   useEffect(() => hide, []);
+  useEffect(() => (anchor ? tipTiming.opened() : undefined), [!!anchor]);
 
   const child = cloneElement(children, {
     onMouseEnter: (e: React.MouseEvent) => { children.props.onMouseEnter?.(e); show(e.currentTarget); },
@@ -143,7 +144,7 @@ export function TooltipHost() {
       const label = take(el);
       if (!label || !appearanceNow().tooltips) return;
       current = el;
-      timer = setTimeout(() => { if (current === el && el.isConnected && !isOpen(el) && !saysNothingNew(el, label)) setTip({ label, anchor: el.getBoundingClientRect() }); }, DELAY);
+      timer = setTimeout(() => { if (current === el && el.isConnected && !isOpen(el) && !saysNothingNew(el, label)) setTip({ label, anchor: el.getBoundingClientRect() }); }, tipTiming.delay());
     };
     const out = (e: MouseEvent) => {
       const to = e.relatedTarget instanceof Node ? e.relatedTarget : null;
@@ -170,6 +171,8 @@ export function TooltipHost() {
       window.removeEventListener('blur', clear);
     };
   }, []);
+
+  useEffect(() => (tip ? tipTiming.opened() : undefined), [!!tip]);
 
   return tip ? <TooltipBubble label={tip.label} anchor={tip.anchor} side="bottom" /> : null;
 }
