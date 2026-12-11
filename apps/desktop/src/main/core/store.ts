@@ -11,8 +11,8 @@
  */
 import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Bot, Channel, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
+import type { Bot, Channel, LibraryFolder, ChannelRequest, FileAttachment, Messenger, Group, Message, Routine, Settings, Thread, Device, PushRegistration } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, BotSchema, LibraryFolderSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, stripCitations, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, historyPage, isMemoryNoticePart, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
@@ -592,6 +592,9 @@ function parseMessages(raw: unknown): Message[] {
 /** A routine's run as kept: its reply's id tells how it went; `skipped` while the computer was paused. */
 export interface StoredRoutineRun { routineId: string; botId: string; at: number; threadId?: string; messageId?: string; skipped?: boolean }
 
+/** The Library's folders in order, which folder each file is in (by its item's key), and how many changes there were. */
+export interface LibraryFoldersFile { rev: number; folders: LibraryFolder[]; placed: Record<string, string> }
+
 export class Store {
   settings: JsonFile<Settings>;
   bots: JsonFile<Bot[]>;
@@ -605,6 +608,7 @@ export class Store {
   messengers: JsonFile<StoredMessenger[]>;
   apps: JsonFile<StoredApps>;
   files: JsonFile<FileRecord[]>;
+  libraryFolders: JsonFile<LibraryFoldersFile>;
   threads: ThreadStore;
 
   /** `systemDir`: where the computer's own state goes (AppuBot Cloud: `CorePaths.systemDir`); default `dataDir` */
@@ -649,11 +653,16 @@ export class Store {
     this.messengers = new JsonFile<StoredMessenger[]>(f('messengers.json'), () => [], 150, log, undefined, 0o600);
     this.apps = new JsonFile<StoredApps>(f('apps.json'), () => ({}), 150, log, undefined, 0o600);
     this.files = new JsonFile<FileRecord[]>(f('files.json'), () => [], 150, log);
+    this.libraryFolders = new JsonFile<LibraryFoldersFile>(f('library-folders.json'), () => ({ rev: 0, folders: [], placed: {} }), 150, log, (raw) => {
+      const r = raw as Partial<LibraryFoldersFile> | null;
+      const folders = (Array.isArray(r?.folders) ? r.folders : []).flatMap((f) => { const p = LibraryFolderSchema.safeParse(f); return p.success ? [p.data] : []; });
+      return { rev: typeof r?.rev === 'number' ? r.rev : 0, folders, placed: r?.placed && typeof r.placed === 'object' ? r.placed : {} };
+    });
     this.threads = new ThreadStore(dataDir, log);
   }
 
   flush(): void {
-    for (const j of [this.settings, this.bots, this.devices, this.routines, this.routineRuns, this.groups, this.providers, this.channels, this.apps, this.files]) (j as JsonFile<unknown>).flush();
+    for (const j of [this.settings, this.bots, this.devices, this.routines, this.routineRuns, this.groups, this.providers, this.channels, this.apps, this.files, this.libraryFolders]) (j as JsonFile<unknown>).flush();
     this.threads.flush();
   }
 }

@@ -1455,6 +1455,8 @@ export const Events = {
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
   'file.created': FileAttachmentSchema,
+  /** the Library's folders or which file is in which changed (read `files.folders` again) */
+  'library.folders': z.object({}),
   'settings.updated': SettingsSchema,
   'system.updated': SystemInfoSchema,
   /** a speech model's download moved, finished or failed; a transcription or reading started or ended */

@@ -571,6 +571,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'files.picture': (p) => s.search.picture(p.messageId, p.part),
     'files.delete': (p) => s.files.remove(p.ids),
     'files.saveToDownloads': (p) => s.files.saveToDownloads(p.id),
+    'files.folders': () => s.libraryFolders.list(),
+    'files.folderChange': (p) => s.libraryFolders.change(p.change),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId),

@@ -1,15 +1,16 @@
 /**
  * Dev-only: the Library in the browser preview (`?main=library`): two weeks of pictures, clips, songs and documents
  * shared in Appu's and Ledger's chats, by you and by the bots, drawn as small pictures here. `&library=empty` has none,
- * `&library=error` fails to load, `&library=slow` takes a while, `&library=deny` won't delete or save.
+ * `&library=error` fails to load, `&library=slow` takes a while, `&library=deny` won't delete or save. Appu's and
+ * Ledger's files sit in a few folders.
  */
-import { LibraryQuerySchema, type FileAttachment, type LibraryItem, type LibraryKind, type LibraryType } from '@appubot/protocol';
+import { FolderChangeRefused, LibraryQuerySchema, changeFolders, type LibraryFolder, type LibraryPlacement, type FileAttachment, type LibraryItem, type LibraryKind, type LibraryType } from '@appubot/protocol';
 import { libraryType } from '@appubot/chat-core';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, T0 } from './mockIds';
 import { GatewayError } from '../lib/gateway';
 
-type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.libraryPlaces' | 'files.picture' | 'files.delete' | 'files.saveToDownloads'>;
+type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.libraryPlaces' | 'files.picture' | 'files.delete' | 'files.saveToDownloads' | 'files.folders' | 'files.folderChange'>;
 
 const svg = (body: string, w = 800, h = 600) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
 const grad = (id: string, a: string, b: string, vertical = true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -76,20 +77,55 @@ function seed(): LibraryItem[] {
 export function createLibraryHandlers(mode: string | null): LibraryHandlers {
   let all = mode === 'empty' ? [] : seed();
   const typeOf = (i: LibraryItem): LibraryType => libraryType({ kind: i.kind, name: i.file?.name ?? i.link?.url ?? '', ...(i.file ? { mimeType: i.file.mimeType } : {}) });
+  let folders: LibraryFolder[] = [];
+  const placed = new Map<string, string>();
+  let n = 0;
+  let rev = 1;
+  const folder = (name: string, of: string, parentId: string | null = null, files: string[] = []): string => {
+    const botId = all.find((i) => (i.file?.name ?? i.link?.name) === of)?.botId;
+    if (!botId) return '';
+    const id = `fld_mock_${++n}`;
+    folders.push({ id, botId, parentId, name, createdAt: T0 - n * HOUR });
+    for (const name of files) { const i = all.find((x) => (x.file?.name ?? x.link?.name) === name); if (i?.botId === botId) placed.set(i.key, id); }
+    return id;
+  };
+  if (all.length) {
+    const goa = folder('Goa trip', 'goa-itinerary.md', null, ['goa-itinerary.md', 'Baga panorama.jpg']);
+    if (goa) folder('Beaches', 'goa-itinerary.md', goa, ['Baga sunset.mp4']);
+    folder('Signups', 'signups.py', null, ['signups.py', 'signups-week.png']);
+    folder('Tax', 'GSTR-1 November.pdf', null, ['GSTR-1 November.pdf', 'expenses-nov.csv']);
+  }
+  const subtree = (id: string): Set<string> => {
+    const out = new Set([id]);
+    for (let grew = true; grew;) { grew = false; for (const f of folders) if (f.parentId && out.has(f.parentId) && !out.has(f.id)) { out.add(f.id); grew = true; } }
+    return out;
+  };
+  const withFolder = (i: LibraryItem): LibraryItem => (placed.has(i.key) ? { ...i, folderId: placed.get(i.key)! } : i);
+  const listFolders = () => ({
+    rev,
+    folders,
+    stats: Object.fromEntries(folders.map((f) => {
+      const ids = subtree(f.id);
+      const mine = all.filter((i) => ids.has(placed.get(i.key) ?? ''));
+      return [f.id, { count: mine.length, ...(mine.length ? { latest: mine[0]!.createdAt } : {}), peek: mine.slice(0, 3).map(withFolder) }];
+    })),
+  });
   return {
     'files.library': async (p) => {
       if (mode === 'slow') await new Promise((r) => setTimeout(r, 60_000));
       if (mode === 'error') throw new GatewayError('unavailable', 'The computer could not read its chats');
       const q = LibraryQuerySchema.parse(p ?? {});
       const words = (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+      const inside = q.folderId ? subtree(q.folderId) : null;
       const matched = all.filter((i) => (!q.from || i.from === q.from) && (!q.botId || i.botId === q.botId) && (!q.kinds?.length || q.kinds.includes(i.kind))
+        && (!inside || inside.has(placed.get(i.key) ?? '')) && (!q.unsorted || !placed.has(i.key))
         && (q.since === undefined || i.createdAt >= q.since) && (q.until === undefined || i.createdAt < q.until)
         && words.every((w) => `${i.file?.name ?? i.link?.name ?? ''} ${i.file?.caption ?? ''}`.toLowerCase().includes(w)));
       const counts: Partial<Record<LibraryType, number>> = {};
       for (const i of matched) counts[typeOf(i)] = (counts[typeOf(i)] ?? 0) + 1;
       const hits = q.types?.length ? matched.filter((i) => q.types!.includes(typeOf(i))) : matched;
       const start = q.cursor ? Number(q.cursor) : 0;
-      const items = hits.slice(start, start + q.limit);
+      const items = hits.slice(start, start + q.limit).map(withFolder);
       return { items, ...(start + q.limit < hits.length ? { cursor: String(start + q.limit) } : {}), indexing: false, ...(q.cursor ? {} : { counts }) };
     },
     'files.libraryPlaces': async (p) => {
@@ -101,7 +137,34 @@ export function createLibraryHandlers(mode: string | null): LibraryHandlers {
         b.latest = Math.max(b.latest, i.createdAt);
         bots.set(i.botId, b);
       }
-      return { total: all.length, recent: all.filter((i) => i.createdAt >= p.recentSince).length, bots: [...bots.values()].sort((a, b) => b.latest - a.latest) };
+      return { total: all.length, recent: all.filter((i) => i.createdAt >= p.recentSince).length, bots: [...bots.values()].sort((a, b) => b.latest - a.latest), unsorted: all.filter((i) => !placed.has(i.key)).length };
+    },
+    'files.folders': () => listFolders(),
+    'files.folderChange': async (p) => {
+      await new Promise((r) => setTimeout(r, 150));
+      if (mode === 'deny') throw new GatewayError('forbidden', 'No');
+      const c = p.change;
+      const bots = new Set([...Object.values(IDS), ...all.map((i) => i.botId)]);
+      const before = { folders, placed: Object.fromEntries(placed) };
+      let after;
+      try {
+        after = changeFolders(before, c, { bots, botOf: (k) => all.find((i) => i.key === k)?.botId });
+      } catch (e) {
+        if (e instanceof FolderChangeRefused) throw new GatewayError(e.why === 'folder' || e.why === 'file' || e.why === 'bot' ? 'not_found' : 'limit', e.message);
+        throw e;
+      }
+      let dropped: LibraryPlacement[] | undefined;
+      if (c.type === 'delete') {
+        const gone = subtree(c.id);
+        dropped = [...placed].filter(([, f]) => gone.has(f)).map(([key, folderId]) => ({ key, folderId }));
+      }
+      if (after !== before) {
+        rev += 1;
+        folders = after.folders;
+        placed.clear();
+        for (const [k, f] of Object.entries(after.placed ?? {})) placed.set(k, f);
+      }
+      return { ...listFolders(), ...(dropped ? { dropped } : {}) };
     },
     'files.delete': async (p) => {
       await new Promise((r) => setTimeout(r, 250));
