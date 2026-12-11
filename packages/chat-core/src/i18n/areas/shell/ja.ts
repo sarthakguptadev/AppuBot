@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '選択: {n}',
   'workflows.selected': '{n} 件選択中',
   'workflows.openRuns': '開いている実行: {n}',
+  'workflows.menu.step': 'ステップの操作',
+  'workflows.menu.connection': '接続の操作',
+  'workflows.menu.board': 'ボードの操作',
+  'workflows.hud.hide': 'コントロールを隠す',
+  'workflows.hud.show': 'コントロールを表示',
 } satisfies Translation<typeof en>;

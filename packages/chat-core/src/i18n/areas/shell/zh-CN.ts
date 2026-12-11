@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '已选：{n}',
   'workflows.selected': '已选 {n} 个',
   'workflows.openRuns': '进行中的运行：{n}',
+  'workflows.menu.step': '步骤操作',
+  'workflows.menu.connection': '连接操作',
+  'workflows.menu.board': '画板操作',
+  'workflows.hud.hide': '隐藏控件',
+  'workflows.hud.show': '显示控件',
 } satisfies Translation<typeof en>;

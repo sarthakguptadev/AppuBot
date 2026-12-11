@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Selectie: {n}',
   'workflows.selected': '{n} geselecteerd',
   'workflows.openRuns': 'Open runs: {n}',
+  'workflows.menu.step': 'Stapacties',
+  'workflows.menu.connection': 'Verbindingsacties',
+  'workflows.menu.board': 'Bordacties',
+  'workflows.hud.hide': 'Bediening verbergen',
+  'workflows.hud.show': 'Bediening tonen',
 } satisfies Translation<typeof en>;

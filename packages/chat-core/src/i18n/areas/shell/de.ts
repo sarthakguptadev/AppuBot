@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Auswahl: {n}',
   'workflows.selected': '{n} ausgewählt',
   'workflows.openRuns': 'Offene Läufe: {n}',
+  'workflows.menu.step': 'Schritt-Aktionen',
+  'workflows.menu.connection': 'Verbindungs-Aktionen',
+  'workflows.menu.board': 'Board-Aktionen',
+  'workflows.hud.hide': 'Steuerung ausblenden',
+  'workflows.hud.show': 'Steuerung einblenden',
 } satisfies Translation<typeof en>;

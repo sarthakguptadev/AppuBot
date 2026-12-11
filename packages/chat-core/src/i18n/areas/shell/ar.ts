@@ -1476,4 +1476,9 @@ export default {
   'workflows.selection': 'التحديد: {n}',
   'workflows.selected': 'المحدد: {n}',
   'workflows.openRuns': 'التشغيلات المفتوحة: {n}',
+  'workflows.menu.step': 'إجراءات الخطوة',
+  'workflows.menu.connection': 'إجراءات الاتصال',
+  'workflows.menu.board': 'إجراءات اللوحة',
+  'workflows.hud.hide': 'إخفاء عناصر التحكم',
+  'workflows.hud.show': 'إظهار عناصر التحكم',
 } satisfies Translation<typeof en>;

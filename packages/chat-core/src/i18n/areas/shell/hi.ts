@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'चयन: {n}',
   'workflows.selected': '{n} चुने गए',
   'workflows.openRuns': 'खुले रन: {n}',
+  'workflows.menu.step': 'स्टेप के विकल्प',
+  'workflows.menu.connection': 'कनेक्शन के विकल्प',
+  'workflows.menu.board': 'बोर्ड के विकल्प',
+  'workflows.hud.hide': 'कंट्रोल छिपाएँ',
+  'workflows.hud.show': 'कंट्रोल दिखाएँ',
 } satisfies Translation<typeof en>;

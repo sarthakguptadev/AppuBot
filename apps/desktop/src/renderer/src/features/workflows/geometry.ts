@@ -110,39 +110,57 @@ export function freeSpot(nodes: readonly WorkflowNode[], at: Point, zoom = 1): P
   return p;
 }
 
-/** the room tidying leaves between two steps in a column, and between columns (the ports and the connection sit there) */
-export const TIDY_GAP = 48;
-export const TIDY_COLUMN_GAP = 136;
-/**
- * The board tidied: each step in a column by how many steps feed into it before it, columns left to right, each column's
- * steps top to bottom in the order they have now, from where the board's top left is. Locked steps stay. Null when nothing moves.
- */
-export function tidy(nodes: readonly WorkflowNode[], edges: readonly { from: string; to: string }[], heightOf: (n: WorkflowNode) => number = (n) => nodeSize(n).h): Map<string, Point> | null {
-  if (nodes.length < 2) return null;
-  const feeds = (id: string) => edges.filter((e) => e.to === id).map((e) => e.from);
-  const depth = new Map<string, number>();
-  const at = (id: string, seen: Set<string>): number => {
-    const known = depth.get(id);
-    if (known !== undefined) return known;
-    if (seen.has(id)) return 0;
-    seen.add(id);
-    const f = feeds(id).filter((x) => nodes.some((n) => n.id === x));
-    const v = f.length ? Math.max(...f.map((x) => at(x, seen) + 1)) : 0;
-    depth.set(id, v);
-    return v;
+
+/** how the camera moves: a short step (the zoom buttons and keys) or a flight (fit, a search hit) */
+export const GLIDE = {
+  step: { ms: 200, curve: [0.23, 1, 0.32, 1] },
+  flight: { ms: 240, curve: [0.77, 0, 0.175, 1] },
+} as const;
+export type Glide = keyof typeof GLIDE;
+
+/** a CSS-style cubic Bézier timing curve through (0,0), (x1,y1), (x2,y2), (1,1) as a function of time */
+export function timing([x1, y1, x2, y2]: readonly [number, number, number, number]): (t: number) => number {
+  const along = (p1: number, p2: number, u: number) => 3 * p1 * u * (1 - u) ** 2 + 3 * p2 * u * u * (1 - u) + u ** 3;
+  return (t) => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 20; i++) { const u = (lo + hi) / 2; if (along(x1, x2, u) < t) lo = u; else hi = u; }
+    return along(y1, y2, (lo + hi) / 2);
   };
-  for (const n of nodes) at(n.id, new Set());
-  const cols: WorkflowNode[][] = [];
-  for (const n of [...nodes].sort((a, b) => a.y - b.y || a.x - b.x)) (cols[depth.get(n.id)!] ??= []).push(n);
-  const x0 = Math.min(...nodes.map((n) => n.x));
-  const y0 = Math.min(...nodes.map((n) => n.y));
-  const out = new Map<string, Point>();
-  let x = x0;
-  for (const col of cols) {
-    if (!col) continue;
-    let y = y0;
-    for (const n of col) { out.set(n.id, n.locked ? { x: n.x, y: n.y } : { x: snap(x), y: snap(y) }); y += heightOf(n) + TIDY_GAP; }
-    x += Math.max(...col.map((n) => nodeSize(n).w)) + TIDY_COLUMN_GAP;
-  }
-  return nodes.every((n) => { const p = out.get(n.id)!; return p.x === n.x && p.y === n.y; }) ? null : out;
 }
+
+/**
+ * The camera's way from `a` to `b` as a function of progress 0..1, for a view `view` wide: the view's centre and its
+ * width on the board move together so that a long way pulls out to see both ends and comes back in, and a short way
+ * barely changes the zoom (a smooth zoom-and-pan path: width grows with cosh and the centre follows tanh).
+ */
+export function cameraWay(a: Camera, b: Camera, view: { w: number; h: number }): (t: number) => Camera {
+  const look = (c: Camera) => ({ x: (view.w / 2 - c.x) / c.zoom, y: (view.h / 2 - c.y) / c.zoom, w: view.w / c.zoom });
+  const from = look(a);
+  const to = look(b);
+  const at = (x: number, y: number, w: number): Camera => { const zoom = view.w / w; return { zoom, x: view.w / 2 - x * zoom, y: view.h / 2 - y * zoom }; };
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  if (dist < 1e-3) {
+    const grow = Math.log(to.w / from.w);
+    return (t) => (t >= 1 ? b : at(from.x, from.y, from.w * Math.exp(grow * t)));
+  }
+  const k = 2;
+  const end = (w: number, sign: 1 | -1) => {
+    const q = (to.w * to.w - from.w * from.w + sign * k * k * dist * dist) / (2 * w * k * dist);
+    return Math.log(Math.sqrt(q * q + 1) - q);
+  };
+  const r0 = end(from.w, 1);
+  const r1 = end(to.w, -1);
+  const ux = (to.x - from.x) / dist;
+  const uy = (to.y - from.y) / dist;
+  return (t) => {
+    if (t >= 1) return b;
+    const r = r0 + (r1 - r0) * t;
+    const s = (from.w / (k * dist)) * (Math.cosh(r0) * Math.tanh(r) - Math.sinh(r0)) * dist;
+    return at(from.x + ux * s, from.y + uy * s, (from.w * Math.cosh(r0)) / Math.cosh(r));
+  };
+}
+
+export { TIDY_COLUMN_GAP, TIDY_GAP, tidy } from './layout';

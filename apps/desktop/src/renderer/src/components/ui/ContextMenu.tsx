@@ -12,12 +12,12 @@ import { isEditable, menuPoint, mergeSections, placeAt, takeContextMenu } from '
 import { shortcut } from '../../lib/platform';
 import { t } from '../../lib/i18n';
 
-const useContextMenu = create<{ at: { x: number; y: number } | null; items: MenuItems; n: number }>()(() => ({ at: null, items: [], n: 0 }));
+const useContextMenu = create<{ at: { x: number; y: number } | null; items: MenuItems; n: number; label?: string }>()(() => ({ at: null, items: [], n: 0 }));
 
-/** Opens a menu at a point (a surface that builds its menu itself, outside a right-click). */
-export function openContextMenu(items: MenuItems, at: { x: number; y: number }): void {
+/** Opens a menu at a point (a surface that builds its menu itself, outside a right-click); `label` names what it's for. */
+export function openContextMenu(items: MenuItems, at: { x: number; y: number }, label?: string): void {
   if (!items.length) return;
-  useContextMenu.setState((s) => ({ at, items, n: s.n + 1 }));
+  useContextMenu.setState((s) => ({ at, items, n: s.n + 1, label }));
 }
 
 export function closeContextMenu(): void {
@@ -34,7 +34,7 @@ function selectionAt(target: EventTarget | null): string {
 }
 
 export function ContextMenuHost() {
-  const { at, items, n } = useContextMenu();
+  const { at, items, n, label } = useContextMenu();
 
   useEffect(() => {
     const onContext = (e: MouseEvent) => {
@@ -62,5 +62,5 @@ export function ContextMenuHost() {
   const place = useCallback((w: number, h: number) => placeAt(at?.x ?? 0, at?.y ?? 0, w, h, window.innerWidth, window.innerHeight), [at]);
   if (!at) return null;
   // a right-click menu shows whole (a long one only scrolls in a short window)
-  return <MenuPanel key={n} items={items} place={place} onClose={closeContextMenu} scrollAfter={30} />;
+  return <MenuPanel key={n} items={items} place={place} onClose={closeContextMenu} scrollAfter={30} label={label} />;
 }

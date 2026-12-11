@@ -1422,4 +1422,9 @@ export const en = {
   'workflows.selection': 'Selection: {n}',
   'workflows.selected': '{n} selected',
   'workflows.openRuns': 'Open runs: {n}',
+  'workflows.menu.step': 'Step actions',
+  'workflows.menu.connection': 'Connection actions',
+  'workflows.menu.board': 'Board actions',
+  'workflows.hud.hide': 'Hide controls',
+  'workflows.hud.show': 'Show controls',
 } as const;

@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Zaznaczenie: {n}',
   'workflows.selected': 'Zaznaczono: {n}',
   'workflows.openRuns': 'Otwarte uruchomienia: {n}',
+  'workflows.menu.step': 'Działania kroku',
+  'workflows.menu.connection': 'Działania połączenia',
+  'workflows.menu.board': 'Działania tablicy',
+  'workflows.hud.hide': 'Ukryj elementy sterujące',
+  'workflows.hud.show': 'Pokaż elementy sterujące',
 } satisfies Translation<typeof en>;

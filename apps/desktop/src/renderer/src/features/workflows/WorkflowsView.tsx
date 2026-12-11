@@ -15,7 +15,7 @@ import { useT } from '../../lib/i18n';
 import { useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
-import { tidy, type Camera } from './geometry';
+import type { Camera } from './geometry';
 import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import './workflows.css';
 
@@ -121,7 +121,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
   const past = viewing ? runs.find((r) => r.id === viewing) : undefined;
   const run = past ?? runs[0];
   const viewingPast = !!past && past.id !== runs[0]?.id;
-  const canTidy = useMemo(() => tidy(board.doc.nodes, board.doc.edges) !== null, [board.doc]);
+  const canTidy = board.doc.nodes.length > 1;
   const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
   const paused = !w.enabled && hasSchedule;
 
@@ -189,6 +189,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
           onStop={() => { if (run) void stopRun(run.id); }}
           onRetry={() => { if (run) void retryRun(run.id); }}
           onAnswer={(nodeId, approve, note) => { if (run) void answerRun(run.id, approve, note, nodeId); }}
+          hud={{ shown: hud, toggle: () => setHud(!hud) }}
         />
         {hud ? (
           <>

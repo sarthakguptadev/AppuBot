@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Выбрано: {n}',
   'workflows.selected': 'Выбрано: {n}',
   'workflows.openRuns': 'Открытых запусков: {n}',
+  'workflows.menu.step': 'Действия с шагом',
+  'workflows.menu.connection': 'Действия со связью',
+  'workflows.menu.board': 'Действия с доской',
+  'workflows.hud.hide': 'Скрыть элементы управления',
+  'workflows.hud.show': 'Показать элементы управления',
 } satisfies Translation<typeof en>;

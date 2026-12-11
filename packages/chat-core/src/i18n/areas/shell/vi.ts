@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': 'Đã chọn: {n}',
   'workflows.selected': 'Đã chọn {n}',
   'workflows.openRuns': 'Lần chạy đang mở: {n}',
+  'workflows.menu.step': 'Thao tác với bước',
+  'workflows.menu.connection': 'Thao tác với kết nối',
+  'workflows.menu.board': 'Thao tác với bảng',
+  'workflows.hud.hide': 'Ẩn điều khiển',
+  'workflows.hud.show': 'Hiện điều khiển',
 } satisfies Translation<typeof en>;

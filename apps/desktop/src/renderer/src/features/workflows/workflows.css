@@ -107,7 +107,8 @@
 
 /* a step's card: its kind over it, then its panels and its run button */
 .wf-node { position: absolute; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 16px; background: var(--wf-card); box-shadow: 0 0 0 1px var(--wf-card-ring); font-size: 14px; color: var(--wf-fg); transition: width 200ms var(--wf-ease); }
-.wf-node[data-selected='true']::after { content: ''; position: absolute; inset: calc(-3px / var(--wf-zoom, 1)); border-radius: calc(16px + 3px / var(--wf-zoom, 1)); box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) var(--wf-accent); pointer-events: none; }
+.wf-node[data-selected='true']::after { content: ''; position: absolute; inset: calc(-3px / var(--wf-zoom, 1)); border-radius: calc(16px + 3px / var(--wf-zoom, 1)); box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) color-mix(in srgb, var(--wf-fg) 40%, transparent); pointer-events: none; }
+.wf-node:not([data-selected='true']):hover { box-shadow: 0 0 0 1px var(--wf-ring-strong); }
 .wf-node[data-invalid='true'] { box-shadow: 0 0 0 1px var(--wf-danger); }
 .wf-node[data-status='running'] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-accent) 56%, transparent); }
 .wf-label { position: absolute; left: 4px; right: 0; bottom: calc(100% + 6px); display: flex; align-items: center; gap: 5px; height: 22px; font-size: 13px; color: var(--wf-label); }
@@ -174,10 +175,12 @@ input.wf-chip { width: 10ch; outline: none; }
 .wf-guide { stroke: var(--wf-accent); stroke-width: calc(1px / var(--wf-zoom, 1)); }
 
 /* resize grips: corner arcs on a picked step, the same size at any zoom */
-.wf-grip { position: absolute; transform: translate(-50%, -50%); border-radius: 9999px; cursor: nwse-resize; z-index: 2; }
-.wf-grip[data-corner='ne'], .wf-grip[data-corner='sw'] { cursor: nesw-resize; }
-.wf-grip::after { content: ''; position: absolute; inset: 25%; border-radius: 9999px; background: var(--wf-canvas); box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) var(--wf-accent); }
-.wf-grip:hover::after { background: var(--wf-fg); }
+.wf-grip { position: absolute; z-index: 2; box-sizing: border-box; --wf-grip-c: transparent; transition: border-color 120ms var(--wf-ease); }
+.wf-grip:not([data-side])::after { content: ''; position: absolute; inset: calc(-6px / var(--wf-zoom, 1)); }
+.wf-grip[data-side] { z-index: 1; }
+.wf-grip[data-corner='se'] { border-right: calc(3px / var(--wf-zoom, 1)) solid var(--wf-grip-c); border-bottom: calc(3px / var(--wf-zoom, 1)) solid var(--wf-grip-c); border-bottom-right-radius: var(--wf-grip-r); }
+.wf-node:hover ~ .wf-grip, .wf-grip:hover ~ .wf-grip { --wf-grip-c: color-mix(in srgb, var(--wf-fg) 32%, transparent); }
+.wf-node[data-selected='true'] ~ .wf-grip, .wf-grip:hover, .wf-grip:active { --wf-grip-c: var(--wf-fg); }
 
 /* groups: a frame behind the grouped steps with the name on top; folded, one card */
 .wf-group { position: absolute; border-radius: 20px; background: color-mix(in srgb, var(--wf-fg) 3%, transparent); box-shadow: 0 0 0 1px var(--wf-ring-strong); pointer-events: none; }
