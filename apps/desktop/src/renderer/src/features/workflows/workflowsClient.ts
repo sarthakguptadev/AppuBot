@@ -55,10 +55,10 @@ function runsHere(): RunsState['byWorkflow'] {
   return {};
 }
 
-/** workflows read without the steps this version doesn't know: shown to look at, never saved over */
+/** workflows read without the steps this version can't place at all: shown to look at, never saved over */
 const fromNewer = new WeakSet<Workflow>();
-/** the workflow has steps from a later version of AppuBot (left off the board, which is then only to look at) */
-export const needsNewerApp = (w: Workflow): boolean => fromNewer.has(w);
+/** the workflow has steps from a later version of AppuBot (kept as they came, or left off): its board is only to look at */
+export const needsNewerApp = (w: Workflow): boolean => fromNewer.has(w) || w.nodes.some((n) => n.kind === 'unknown');
 
 /** a workflow as read, in today's shape (without steps from a later version), or undefined when it can't be read */
 export const asWorkflow = (x: unknown): Workflow | undefined => {

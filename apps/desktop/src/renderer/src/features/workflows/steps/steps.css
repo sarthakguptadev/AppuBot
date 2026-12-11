@@ -1,0 +1,9 @@
+/* step bodies: the answer button's on state, warning lines, a condition's ways on, and connection labels */
+.wf-answer-btn[data-on='true'] { opacity: 1; color: var(--wf-fg); }
+.wf-warn { display: flex; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--wf-orange-bg); color: var(--wf-orange); font-size: 13px; line-height: 1.45; }
+.wf-branch { position: relative; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--wf-panel); font-size: 14px; font-weight: 500; color: var(--wf-fg); transition: opacity 120ms var(--wf-ease); }
+.wf-branch[data-skipped='true'] { opacity: 0.5; }
+.wf-branch-check { display: grid; margin-inline-start: auto; color: var(--wf-success); }
+.wf-edge-label { position: absolute; z-index: 1; padding: 0 6px; border-radius: 9999px; background: var(--wf-card); box-shadow: 0 0 0 1px var(--wf-ring-strong); font-size: 12px; font-weight: 500; line-height: 18px; color: var(--wf-muted); pointer-events: none; transform: translate(-50%, -50%); }
+.wf-unknown { padding: 12px 14px; font-size: 14px; color: var(--wf-muted); }
+@media (prefers-reduced-motion: reduce) { .wf-branch { transition: none; } }

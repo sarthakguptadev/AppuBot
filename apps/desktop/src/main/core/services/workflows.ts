@@ -20,11 +20,15 @@
 import { join } from 'node:path';
 import { Cron } from 'croner';
 import {
-  WORKFLOWS_MAX, WORKFLOW_OUTPUT_MAX, WORKFLOW_QUEUE_MAX, WORKFLOW_RETRY_WAIT_MS, WORKFLOW_RUNS_KEPT, WORKFLOW_TIMEOUT_DEFAULT_MIN,
+  WORKFLOWS_MAX, WORKFLOW_BYTES_MAX, WORKFLOW_NODE_KEYS_MAX, WORKFLOW_OUTPUT_MAX, WORKFLOW_QUEUE_MAX, WORKFLOW_RETRY_WAIT_MS, WORKFLOW_RUNS_KEPT, WORKFLOW_TIMEOUT_DEFAULT_MIN,
   WORKFLOW_AUTO_VERSION_MS, WORKFLOW_VERSIONS_KEPT, WorkflowFoldersSchema, WorkflowVersionSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
   type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowVersion, type WorkflowVersionInfo, type WorkflowVersionKind, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
-import { FolderRefusal, NO_FOLDERS, applyFolderAction, prunedFolders, connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, stepFailure, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
+import {
+  FolderRefusal, NO_FOLDERS, applyFolderAction, prunedFolders,
+  clipInput, connectionProblem, dryRunBoard, edgePasses, feedsOf, fieldProblems, fieldTexts, fieldsFixPrompt, fieldsOf, groupsOn, inputProblems, inputText, parseCheck,
+  checkPasses, readAnswer, readYesNo, replyTextOf, runScope, stepFailure, valueProblemsText, valuesInto, workflowNodeProblem, workflowNodeText, type FieldValues,
+} from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -39,8 +43,10 @@ const FOLDERS_FILE = 'workflow-folders.json';
 const VERSIONS_FILE = 'workflow-versions.json';
 
 type Timer = ReturnType<typeof setTimeout>;
-/** an agent step's turn going: which run and step it is for */
-interface Turn { runId: string; index: number; threadId: string; timer: Timer; timedOut?: boolean }
+/** a step's turn going (an agent step's bot, or a condition's model): which run and step it is for */
+interface Turn { runId: string; index: number; threadId: string; timer: Timer; timedOut?: boolean; /** it is the one more try at a structured answer */ fixing?: boolean }
+/** a model's choice for a step: the agent, its model and its effort (absent: the host bot's own) */
+export interface StepModel { providerId?: string; modelId?: string; effort?: string }
 
 const clip = (s: string): string => (s.length > WORKFLOW_OUTPUT_MAX ? s.slice(0, WORKFLOW_OUTPUT_MAX) : s);
 const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined): WorkflowTokens | undefined =>
@@ -114,18 +120,20 @@ export class WorkflowsService {
   }
 
   /** The board holds together: ids are unique, schedules are valid, and every connection is one the board allows. */
-  private check(w: Pick<Workflow, 'nodes' | 'edges'>): void {
+  private check(w: Pick<Workflow, 'nodes' | 'edges' | 'groups'>): void {
+    if (Buffer.byteLength(JSON.stringify({ nodes: w.nodes, edges: w.edges, groups: w.groups })) > WORKFLOW_BYTES_MAX) throw new RpcError('invalid_params', t('shared.workflow.tooLarge'));
     const ids = new Set<string>();
     for (const n of w.nodes) {
       if (ids.has(n.id)) throw new RpcError('invalid_params', `Two steps have the id ${n.id}`);
       ids.add(n.id);
+      if (Object.keys(n).length + Object.keys(n.more ?? {}).length > WORKFLOW_NODE_KEYS_MAX) throw new RpcError('invalid_params', t('shared.workflow.tooManySettings'));
       if (n.kind === 'trigger' && n.trigger.type === 'schedule') validateCron(n.trigger.cron);
     }
     const edgeIds = new Set<string>();
     w.edges.forEach((e, i) => {
       if (edgeIds.has(e.id)) throw new RpcError('invalid_params', `Two connections have the id ${e.id}`);
       edgeIds.add(e.id);
-      const problem = connectionProblem(w.nodes, w.edges.slice(0, i), e.from, e.to);
+      const problem = connectionProblem(w.nodes, w.edges.slice(0, i), e.from, e.to, e.branch);
       if (problem) throw new RpcError('invalid_params', problem);
     });
   }
@@ -133,6 +141,7 @@ export class WorkflowsService {
   /** `madeBy`: the bot that made it from its chat */
   create(p: MethodParams<'workflows.create'>, madeBy?: string): Workflow {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
+    if (p.nodes?.some((n) => n.kind === 'unknown' || n.more)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
     const now = Date.now();
     const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, ...(madeBy ? { madeBy } : {}), id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
@@ -143,6 +152,12 @@ export class WorkflowsService {
   update(id: string, patch: MethodParams<'workflows.update'>['patch']): Workflow {
     const prev = this.require(id);
     const nodes = patch.nodes ?? prev.nodes;
+    // what a newer app wrote may stay as it is, but this one can't take new settings or steps it doesn't know
+    const was = new Map(prev.nodes.map((n) => [n.id, JSON.stringify(n.kind === 'unknown' ? n.raw : n.more ?? null)]));
+    for (const n of patch.nodes ?? []) {
+      if (n.kind !== 'unknown' && !n.more) continue;
+      if (was.get(n.id) !== JSON.stringify(n.kind === 'unknown' ? n.raw : n.more ?? null)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
+    }
     const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     this.check(w);
     this.save(w, false);
@@ -312,10 +327,23 @@ export class WorkflowsService {
       const node = w.nodes.find((n) => n.id === o.from);
       if (!node) throw notFound('Step', o.from);
       if (node.locked) throw new RpcError('invalid_params', t('shared.workflow.locked'));
+      if (node.kind === 'approval' && o.only) throw new RpcError('invalid_params', t('shared.workflow.approvalAlone'));
     }
+    const scope = runScope(w.nodes, w.edges, o.from, o.only);
+    if (w.nodes.some((n) => scope.has(n.id) && (n.kind === 'unknown' || n.more))) throw new RpcError('invalid_params', t('shared.workflow.newer'));
     if (o.dryRun) return this.dryRun(w, o);
+    this.inputFits(w, scope, o.input);
     this.versionBeforeRun(w);
     return this.enqueue(w, { trigger: 'manual', input: o.input, from: o.from, only: o.only });
+  }
+
+  /** A run's input must fit the answer fields of the triggers it starts from: else it is refused, naming what doesn't. */
+  private inputFits(w: Workflow, scope: Set<string>, input: string | undefined): void {
+    for (const n of w.nodes) {
+      if (n.kind !== 'trigger' || !scope.has(n.id)) continue;
+      const { problems } = inputProblems(fieldsOf(n), input);
+      if (problems.length) throw new RpcError('invalid_params', valueProblemsText(problems));
+    }
   }
 
   private nextNumber(workflowId: string): number {
@@ -384,11 +412,10 @@ export class WorkflowsService {
     this.advance(next.id);
   }
 
-  /** a step's result passes on: it's done, or failed in a way that lets the run carry on */
-  private passes(r: WorkflowRun, id: string): boolean {
-    const i = r.nodes.findIndex((n) => n.id === id);
-    const s = r.stepRuns[i];
-    return s?.status === 'done' || (s?.status === 'failed' && r.nodes[i]!.onFail === 'continue');
+  /** the connections into step `index` that carry a result on (done, or failed and carrying on; a condition's, its way) */
+  private passing(r: WorkflowRun, index: number) {
+    const at = (id: string) => r.nodes.findIndex((n) => n.id === id);
+    return r.edges.filter((e) => e.to === r.nodes[index]!.id && edgePasses(e, r.nodes[at(e.from)], r.stepRuns[at(e.from)]));
   }
 
   /** The next step whose feeds have all settled starts (one whose feeds all failed or were skipped is skipped); with none left the run is done. */
@@ -403,7 +430,7 @@ export class WorkflowsService {
         if (r.stepRuns[i]!.status !== 'pending') continue;
         const feeds = feedsOf(r.edges, r.nodes[i]!.id);
         if (feeds.some((f) => !SETTLED.has(status(f)!))) continue;
-        if (feeds.length && !feeds.some((f) => this.passes(r, f))) { this.moveStep(runId, i, 'skip'); skipped = true; break; }
+        if (feeds.length && !this.passing(r, i).length) { this.moveStep(runId, i, 'skip'); skipped = true; break; }
         this.startStep(runId, i);
         return;
       }
@@ -413,13 +440,28 @@ export class WorkflowsService {
 
   /** what the steps feeding step `index` gave, joined */
   private previousOf(r: WorkflowRun, index: number): string | undefined {
-    const outs = feedsOf(r.edges, r.nodes[index]!.id).map((f) => r.stepRuns[r.nodes.findIndex((n) => n.id === f)]).filter((s) => s?.status === 'done' && s.output).map((s) => s!.output!.trim());
-    return outs.length ? outs.join('\n\n') : undefined;
+    const at = (id: string) => r.nodes.findIndex((n) => n.id === id);
+    const outs = this.passing(r, index).map((e) => r.stepRuns[at(e.from)]?.status === 'done' ? inputText(r.stepRuns[at(e.from)], r.nodes[at(e.from)]) : undefined).filter((x): x is string => !!x);
+    return clipInput(outs.length ? outs.join('\n\n') : undefined);
+  }
+
+  /** the newest values each step gave in this run, by step id */
+  private valuesOf(r: WorkflowRun) {
+    return (id: string) => r.stepRuns[r.nodes.findIndex((n) => n.id === id)]?.values as FieldValues | undefined;
   }
 
   private textOf(r: WorkflowRun, index: number): string | undefined {
     const node = r.nodes[index]!;
-    return workflowNodeText(node, { workflow: r.name, step: stepName(node), input: r.input, previous: this.previousOf(r, index), now: Date.now() });
+    const values = fieldTexts(r.nodes, r.edges, node.id, this.valuesOf(r), node.kind === 'agent' || node.kind === 'condition');
+    return workflowNodeText(node, { workflow: r.name, step: stepName(node), input: r.input, previous: this.previousOf(r, index), values, now: Date.now() });
+  }
+
+  /** a step that uses fields fails before it runs when they can't be filled: a field none of the steps before it gives, two give it differently, or a check that doesn't suit */
+  private fieldsBroken(r: WorkflowRun, index: number): string | null {
+    const node = r.nodes[index]!;
+    if (!fieldsOf(node).length && !r.nodes.some((n) => fieldsOf(n).length)) return null;
+    const problems = fieldProblems(r.nodes, r.edges, node.id, false).filter((p) => p.code !== 'spec');
+    return problems.length ? t('shared.workflow.fieldsBroken', { names: [...new Set(problems.map((p) => ('name' in p ? p.name : t('shared.workflow.checkName'))))].join(', ') }) : null;
   }
 
   private startStep(runId: string, index: number): void {
@@ -429,9 +471,29 @@ export class WorkflowsService {
       this.moveStep(runId, index, 'done', { ...(output !== undefined ? { output: clip(output) } : {}), ...(sent !== undefined ? { sent: clip(sent) } : {}), attempts: [{ startedAt: Date.now(), endedAt: Date.now() }], endedAt: Date.now() });
       this.advance(runId);
     };
+    const broken = node.kind === 'agent' || node.kind === 'condition' || node.kind === 'output' || node.kind === 'approval' ? this.fieldsBroken(r, index) : null;
+    if (broken) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, broken, true); return; }
     switch (node.kind) {
       case 'agent': this.attempt(runId, index); return;
-      case 'trigger': instant(r.input ?? ''); return;
+      case 'trigger': {
+        const { values } = inputProblems(fieldsOf(node), r.input);
+        if (Object.keys(values).length) this.moveStep(runId, index, null, { values });
+        instant(r.input ?? '');
+        return;
+      }
+      case 'condition': {
+        const check = node.check.trim() ? parseCheck(node.check) : null;
+        if (node.check.trim() && !check) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, t('shared.workflow.check.invalid'), true); return; }
+        if (check) {
+          const branch = checkPasses(check, valuesInto(r.nodes, r.edges, node.id, this.valuesOf(r))) ? 'yes' : 'no';
+          this.moveStep(runId, index, 'done', { branch, sent: clip(node.check.trim()), output: this.previousOf(r, index), attempts: [{ startedAt: Date.now(), endedAt: Date.now() }], endedAt: Date.now() });
+          this.advance(runId);
+          return;
+        }
+        this.attempt(runId, index);
+        return;
+      }
+      case 'unknown': this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, t('shared.workflow.newer'), true); return;
       case 'prompt': {
         const text = this.textOf(r, index) ?? '';
         if (!text) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, t('shared.workflow.noPrompt'), true); return; }
@@ -466,22 +528,38 @@ export class WorkflowsService {
     }
   }
 
-  /** One try of an agent step: its bot's turn in the step's thread. */
+  /** The bot a step's model runs as when the step names no bot: the chief, else the first. */
+  private hostBot(): string | undefined {
+    const bots = this.ctx.s.bots.list();
+    return (bots.find((b) => b.chief) ?? bots[0])?.id;
+  }
+
+  /** One try of a step that needs a turn: an agent step's bot, or a condition's model (as the host bot, on the model it names). */
   private attempt(runId: string, index: number): void {
     const r = this.getRun(runId);
-    const node = r.nodes[index] as Extract<WorkflowNode, { kind: 'agent' }>;
+    const node = r.nodes[index]!;
     const s = r.stepRuns[index]!;
     this.moveStep(runId, index, null, { attempts: [...s.attempts, { startedAt: Date.now() }], wakeAt: undefined });
     const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
     const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id));
     if (problem) { this.failed(runId, index, problem, true); return; }
-    const text = this.textOf(r, index)!;
+    const botId = node.kind === 'agent' ? node.botId! : this.hostBot();
+    if (!botId) { this.failed(runId, index, t('shared.workflow.noBot'), true); return; }
+    const model: StepModel | undefined = node.kind === 'condition' && node.providerId ? { providerId: node.providerId, modelId: node.modelId, effort: node.effort } : undefined;
+    this.turn(runId, index, botId, this.textOf(r, index)!, model);
+  }
+
+  /** A turn for step `index`: in the step's own thread (made now, on `model` when it names one), stopped after its timeout. */
+  private turn(runId: string, index: number, botId: string, text: string, model?: StepModel, fixing = false): void {
+    const r = this.getRun(runId);
+    const node = r.nodes[index]!;
+    const s = r.stepRuns[index]!;
     try {
-      const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId: node.botId!, title: r.name, workflow: { id: r.workflowId, runId } }).id;
-      this.moveStep(runId, index, null, { threadId, sent: clip(text) });
+      const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId, title: r.name, workflow: { id: r.workflowId, runId }, ...(model?.providerId ? { model } : {}) }).id;
+      this.moveStep(runId, index, null, { threadId, ...(fixing ? {} : { sent: clip(text) }) });
       const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: [], images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
       const turn: Turn = {
-        runId, index, threadId,
+        runId, index, threadId, fixing,
         timer: setTimeout(() => {
           turn.timedOut = true;
           try { void this.ctx.s.chat.cancel(threadId); } catch (e) { this.ctx.log.warn('workflow: stopping a turn that ran out of time failed', errMsg(e)); }
@@ -504,11 +582,8 @@ export class WorkflowsService {
     const s = r.stepRuns[turn.index]!;
     const tokens = e.usage ? addTokens(s.tokens, { input: e.usage.inputTokens, output: e.usage.outputTokens }) : s.tokens;
     if (tokens) this.moveStep(turn.runId, turn.index, null, { tokens });
-    if (e.status === 'complete') {
-      this.endAttempt(turn.runId, turn.index);
-      this.moveStep(turn.runId, turn.index, 'done', { output: clip(replyTextOf(e.message).trim()), endedAt: Date.now() });
-      this.advance(turn.runId);
-    } else if (turn.timedOut) {
+    if (e.status === 'complete') this.replied(turn, replyTextOf(e.message).trim());
+    else if (turn.timedOut) {
       this.failed(turn.runId, turn.index, t('main.workflows.timedOut'));
     } else if (e.status === 'cancelled') {
       // the person's Stop in the step's chat stops the run
@@ -517,6 +592,39 @@ export class WorkflowsService {
     } else {
       this.failed(turn.runId, turn.index, stepErrorLine(e.message.error));
     }
+  }
+
+  /**
+   * A turn's reply: a condition's yes or no picks its way (neither fails it); a step with answer fields takes the JSON
+   * object in it, asking once more when it doesn't fit and failing, naming the fields, when it still doesn't.
+   */
+  private replied(turn: Turn, reply: string): void {
+    const r = this.getRun(turn.runId);
+    const node = r.nodes[turn.index]!;
+    if (node.kind === 'condition') {
+      const branch = readYesNo(reply);
+      if (!branch) { this.failed(turn.runId, turn.index, t('shared.workflow.unclear'), true); return; }
+      this.endAttempt(turn.runId, turn.index);
+      this.moveStep(turn.runId, turn.index, 'done', { branch, output: this.previousOf(r, turn.index), endedAt: Date.now() });
+      this.advance(turn.runId);
+      return;
+    }
+    const fields = fieldsOf(node);
+    if (fields.length) {
+      const read = readAnswer(fields, reply);
+      if ('problems' in read) {
+        if (!turn.fixing && node.kind === 'agent' && node.botId) { this.turn(turn.runId, turn.index, node.botId, fieldsFixPrompt(fields, read.problems), undefined, true); return; }
+        this.failed(turn.runId, turn.index, t('shared.workflow.answerDidntFit', { problems: valueProblemsText(read.problems) }), true);
+        return;
+      }
+      this.endAttempt(turn.runId, turn.index);
+      this.moveStep(turn.runId, turn.index, 'done', { output: clip(JSON.stringify(read.values)), values: read.values, endedAt: Date.now() });
+      this.advance(turn.runId);
+      return;
+    }
+    this.endAttempt(turn.runId, turn.index);
+    this.moveStep(turn.runId, turn.index, 'done', { output: clip(reply), endedAt: Date.now() });
+    this.advance(turn.runId);
   }
 
   private endAttempt(runId: string, index: number, error?: string): void {
@@ -698,7 +806,7 @@ export class WorkflowsService {
       if (r.status !== 'running' && r.status !== 'waiting') continue;
       r.stepRuns.forEach((s, i) => {
         if (s.status === 'waiting' && s.wakeAt) this.timer(r.id, i, s.wakeAt);
-        else if (s.status === 'running' && r.nodes[i]!.kind === 'agent') this.failed(r.id, i, t('main.workflows.restarted'));
+        else if (s.status === 'running' && (r.nodes[i]!.kind === 'agent' || r.nodes[i]!.kind === 'condition')) this.failed(r.id, i, t('main.workflows.restarted'));
         else if (s.status === 'running') {
           // a step cut off by the restart (a notice) is done again
           this.moveStep(r.id, i, 'stop');

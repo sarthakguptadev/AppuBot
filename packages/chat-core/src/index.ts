@@ -13,6 +13,7 @@ export * from './workflowFolders';
 export * from './workflowFile';
 export * from './workflowTemplates';
 export * from './workflowChat';
+export * from './workflowFields';
 export * from './sideThreads';
 export * from './diff';
 export * from './computerSummary';

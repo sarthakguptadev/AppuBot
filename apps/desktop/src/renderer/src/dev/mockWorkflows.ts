@@ -8,7 +8,7 @@
  * own walk (chat-core `dryRunBoard`). `&workflowFolders=1` sorts the invoices board into a folder.
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowFolders, type WorkflowNode, type WorkflowVersion, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
-import { NO_FOLDERS, applyFolderAction, prunedFolders, dryRunBoard, feedsOf, groupsOn, runScope, upstreamOf, workflowNodeText } from '@appubot/chat-core';
+import { NO_FOLDERS, applyFolderAction, prunedFolders, checkPasses, dryRunBoard, edgePasses, feedsOf, fieldTexts, fieldsOf, groupsOn, parseCheck, runScope, upstreamOf, valuesInto, workflowNodeText, type FieldValues } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
@@ -28,6 +28,23 @@ const REPLIES: [RegExp, string][] = [
   [/inbox|news|brief|sum/i, 'Three things worth your time today:\n\n1. The new release is out, with 2 fixes for the sync bug.\n2. Two customers asked for SSO this week.\n3. Ad spend is 8% under plan.'],
 ];
 const replyFor = (task: string) => REPLIES.find(([re]) => re.test(task))?.[1] ?? 'Done. Everything checked out.';
+/** a step with answer fields "answers" with these */
+const SAMPLE_VALUES: FieldValues = { urgency: 'high', summary: 'Sign-in fails after the update for three customers' };
+const answerOf = (n: WorkflowNode): { output: string; values: FieldValues } | null => {
+  const fields = fieldsOf(n);
+  if (!fields.length) return null;
+  const values = Object.fromEntries(fields.map((f) => [f.name, SAMPLE_VALUES[f.name] ?? (f.type === 'number' || f.type === 'integer' ? 2 : f.type === 'boolean' ? true : f.type === 'list' ? [] : f.type === 'choice' ? f.labels[0]! : '')]));
+  return { output: JSON.stringify(values), values };
+};
+const branchOf = (r: Pick<WorkflowRun, 'nodes' | 'edges' | 'stepRuns'>, n: WorkflowNode) => {
+  if (n.kind !== 'condition') return undefined;
+  const check = n.check.trim() ? parseCheck(n.check) : null;
+  const values = valuesInto(r.nodes, r.edges, n.id, (id) => r.stepRuns[r.nodes.findIndex((x) => x.id === id)]?.values as FieldValues | undefined);
+  return !check || checkPasses(check, values) ? 'yes' as const : 'no' as const;
+};
+/** a step's inputs that carry a result on (a condition's, its way) */
+const textsOf = (r: Pick<WorkflowRun, 'nodes' | 'edges' | 'stepRuns'>, id: string) => fieldTexts(r.nodes, r.edges, id, (from) => r.stepRuns[r.nodes.findIndex((x) => x.id === from)]?.values as FieldValues | undefined, false);
+const passingInto = (r: Pick<WorkflowRun, 'nodes' | 'edges' | 'stepRuns'>, id: string) => r.edges.filter((e) => e.to === id && edgePasses(e, r.nodes.find((n) => n.id === e.from), r.stepRuns[r.nodes.findIndex((n) => n.id === e.from)]));
 
 function samples(): Workflow[] {
   return [
@@ -44,6 +61,18 @@ function samples(): Workflow[] {
       edges: [edge('n_tr', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
       groups: [{ id: 'g_send', name: 'Send reminders', ids: ['n_ok', 'n_out'] }],
       createdAt: ago(30 * DAY), updatedAt: ago(2 * DAY),
+    }),
+    WorkflowSchema.parse({
+      id: 'wfl_triage', name: 'Sort support requests', enabled: true,
+      nodes: [
+        node({ id: 't_tr', kind: 'trigger', x: 0, y: 96, trigger: { type: 'schedule', cron: '0 * * * *' } }),
+        node({ id: 't_sort', kind: 'agent', name: 'Sort the request', x: 448, y: 32, botId: IDS.appu, task: 'Read the newest support email and sort it by how urgent it is.', answer: 'urgency: high | normal | low\nsummary: text' }),
+        node({ id: 't_if', kind: 'condition', name: 'Urgent?', x: 936, y: 64, check: 'urgency = high' }),
+        node({ id: 't_ping', kind: 'output', name: 'Tell me now', x: 1424, y: -24, title: 'Urgent request', message: 'Urgent: {{summary}}' }),
+        node({ id: 't_draft', kind: 'agent', name: 'Draft a reply', x: 1424, y: 264, botId: IDS.appu, task: 'Draft a short, friendly reply about: {{summary}}' }),
+      ],
+      edges: [edge('t_tr', 't_sort'), edge('t_sort', 't_if'), { ...edge('t_if', 't_ping'), branch: 'yes' }, { ...edge('t_if', 't_draft'), branch: 'no' }],
+      createdAt: ago(9 * DAY), updatedAt: ago(DAY),
     }),
     WorkflowSchema.parse({
       id: 'wfl_brief', name: 'Morning brief', enabled: false,
@@ -70,9 +99,9 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
   for (const n of order) {
     const i = w.nodes.indexOf(n);
     const feeds = feedsOf(w.edges, n.id);
-    if (feeds.some((f) => out.stepRuns[w.nodes.findIndex((x) => x.id === f)]?.status !== 'done')) { out.stepRuns[i] = { stepId: n.id, status: 'skipped', attempts: [] }; continue; }
+    if (feeds.length && !passingInto(out, n.id).length) { out.stepRuns[i] = { stepId: n.id, status: 'skipped', attempts: [] }; continue; }
     const previous = previousOf(out, n.id);
-    const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), previous, now: t });
+    const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), previous, values: textsOf(out, n.id), now: t });
     const took = n.kind === 'agent' ? 2 * MIN : 0;
     if (n.id === failAt) {
       const busy = 'The provider is busy. Wait a few minutes, then run the step again.';
@@ -81,8 +110,10 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
       t += 3 * MIN;
       continue;
     }
-    const output = n.kind === 'agent' ? replyFor(n.task) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
-    out.stepRuns[i] = { stepId: n.id, status: 'done', attempts: [{ startedAt: t, endedAt: t + took }], ...(sent !== undefined ? { sent } : {}), ...(output !== undefined ? { output } : {}), ...(n.kind === 'approval' ? { answer: 'approved' as const } : {}), ...(n.kind === 'agent' ? { threadId: IDS.main, tokens: { input: 5200, output: 640 } } : {}), startedAt: t, endedAt: t + took };
+    const answer = answerOf(n);
+    const branch = branchOf(out, n);
+    const output = answer ? answer.output : n.kind === 'agent' ? replyFor(n.task) : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
+    out.stepRuns[i] = { stepId: n.id, status: 'done', attempts: [{ startedAt: t, endedAt: t + took }], ...(sent !== undefined ? { sent } : {}), ...(output !== undefined ? { output } : {}), ...(answer ? { values: answer.values } : {}), ...(branch ? { branch } : {}), ...(n.kind === 'approval' ? { answer: 'approved' as const } : {}), ...(n.kind === 'agent' ? { threadId: IDS.main, tokens: { input: 5200, output: 640 } } : {}), startedAt: t, endedAt: t + took };
     t += took;
   }
   return WorkflowRunSchema.parse({ ...out, endedAt: t });
@@ -131,7 +162,6 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     return r;
   };
   const patchStep = (id: string, i: number, p: Partial<WorkflowStepRun>): WorkflowRun => { const r = getRun(id); return putR({ ...r, stepRuns: r.stepRuns.map((s, j) => (j === i ? { ...s, ...p } : s)) }); };
-  const passes = (r: WorkflowRun, id: string) => { const i = r.nodes.findIndex((n) => n.id === id); const s = r.stepRuns[i]; return s?.status === 'done' || (s?.status === 'failed' && r.nodes[i]!.onFail === 'continue'); };
   const settled = (s: WorkflowStepRun) => s.status !== 'pending' && s.status !== 'running' && s.status !== 'waiting';
 
   /** start every step whose inputs are all in; end the run when nothing is left */
@@ -148,9 +178,9 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     for (const { n, i } of ready) {
       const cur = getRun(id);
       const feeds = feedsOf(cur.edges, n.id);
-      if (feeds.length && !feeds.some((f) => passes(cur, f))) { patchStep(id, i, { status: 'skipped' }); continue; }
+      if (feeds.length && !passingInto(cur, n.id).length) { patchStep(id, i, { status: 'skipped' }); continue; }
       const now = Date.now();
-      const sent = workflowNodeText(n, { workflow: cur.name, step: stepName(n), input: cur.input, previous: previousOf(cur, n.id), now });
+      const sent = workflowNodeText(n, { workflow: cur.name, step: stepName(n), input: cur.input, previous: previousOf(cur, n.id), values: textsOf(cur, n.id), now });
       const waits = n.kind === 'approval' || n.kind === 'wait';
       patchStep(id, i, { status: waits ? 'waiting' : 'running', startedAt: now, attempts: [{ startedAt: now }], ...(sent ? { sent } : {}), ...(n.kind === 'agent' ? { threadId: IDS.main } : {}), ...(n.kind === 'wait' ? { wakeAt: now + 3000 } : {}) });
       if (n.kind === 'approval') { putR({ ...getRun(id), status: 'waiting' }); continue; }
@@ -163,7 +193,8 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
         if (after.status === 'waiting' && !after.stepRuns.some((s, j) => s.status === 'waiting' && after.nodes[j]!.kind === 'approval')) putR({ ...after, status: 'running' });
         advance(id);
       };
-      if (n.kind === 'agent') setTimeout(() => done({ output: replyFor(n.task), tokens: { input: 4800 + i * 900, output: 520 + i * 60 } }), REPLY_MS + i * 300);
+      if (n.kind === 'agent') setTimeout(() => { const a = answerOf(n); done({ output: a?.output ?? replyFor(n.task), ...(a ? { values: a.values } : {}), tokens: { input: 4800 + i * 900, output: 520 + i * 60 } }); }, REPLY_MS + i * 300);
+      else if (n.kind === 'condition') setTimeout(() => done({ branch: branchOf(getRun(id), n), output: previousOf(getRun(id), n.id) }), 700);
       else if (n.kind === 'wait') setTimeout(() => done(), 3000);
       else setTimeout(() => done(), 500);
     }

@@ -22,7 +22,7 @@ const whenOf = (n: Extract<WorkflowNode, { kind: 'trigger' }>): string => (n.tri
 const took = (ms: number): string => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 /** a board's steps and connections, places aside: what changes what a run does */
 const shapeOf = (nodes: readonly WorkflowNode[], edges: readonly Pick<WorkflowEdge, 'from' | 'to'>[]): string =>
-  JSON.stringify([nodes.map(({ x: _x, y: _y, w: _w, h: _h, ...n }) => n), edges.map((e) => [e.from, e.to])]);
+  JSON.stringify([nodes.map(({ x: _x, y: _y, w: _w, h: _h, ...n }) => n), edges.map((e) => [e.from, e.to, (e as { branch?: string }).branch ?? ''])]);
 
 /** steps in the order a run reaches them (those feeding nothing after the rest), for reading */
 function ordered(nodes: readonly WorkflowNode[], edges: readonly Pick<WorkflowEdge, 'from' | 'to'>[]): WorkflowNode[] {
@@ -59,7 +59,7 @@ export class WorkflowTools {
   private board(a: AgentContext, given: MethodParams<'agent.workflows.create'>['nodes'], givenEdges?: MethodParams<'agent.workflows.create'>['edges']): { nodes: WorkflowNode[]; edges: WorkflowEdge[] } {
     const bots = this.ctx.s.bots.list();
     const parsed = AgentWorkflowNodeSchema.array().parse(given).map((n) => ({ ...n, id: n.id ?? newId('wfn') }));
-    const edges: WorkflowEdge[] = (givenEdges ?? parsed.slice(1).map((n, i) => ({ from: parsed[i]!.id, to: n.id }))).map((e) => ({ id: newId('wfe'), from: e.from, to: e.to }));
+    const edges: WorkflowEdge[] = (givenEdges ?? parsed.slice(1).map((n, i): Pick<WorkflowEdge, 'from' | 'to' | 'branch'> => ({ from: parsed[i]!.id, to: n.id }))).map((e) => ({ id: newId('wfe'), from: e.from, to: e.to, ...(e.branch ? { branch: e.branch } : {}) }));
     const depth = new Map<string, number>();
     const depthOf = (id: string, seen = new Set<string>()): number => {
       if (depth.has(id)) return depth.get(id)!;
@@ -97,6 +97,8 @@ export class WorkflowTools {
       case 'approval': return t('main.agentBridge.wfApproval', { n: k, text: clip(n.question, CARD_TEXT) });
       case 'output': return t('main.agentBridge.wfNotify', { n: k, text: clip(n.message || n.title || '…', CARD_TEXT) });
       case 'wait': return t('main.agentBridge.wfWait', { n: k, minutes: n.minutes });
+      case 'condition': return t('main.agentBridge.wfCondition', { n: k, text: clip(n.check.trim() || n.rule, CARD_TEXT) });
+      case 'unknown': return t('main.agentBridge.wfNewer', { n: k });
     }
   }
 
@@ -125,7 +127,7 @@ export class WorkflowTools {
     const w = this.workflow(id);
     const bots = [...new Set(w.nodes.flatMap((n) => (n.kind === 'agent' && n.botId ? [n.botId] : [])))].map((b) => `${this.botName(b) ?? '(a bot that is gone)'} = ${b}`);
     const problems = w.nodes.flatMap((n) => { const p = workflowNodeProblem(n, this.botName, feedsOf(w.edges, n.id).length > 0); return p ? [`${stepName(n)} (${n.id}) can't run: ${p}`] : []; });
-    const json = JSON.stringify({ name: w.name, enabled: w.enabled, nodes: w.nodes, edges: w.edges.map((e) => ({ from: e.from, to: e.to })) }, null, 2);
+    const json = JSON.stringify({ name: w.name, enabled: w.enabled, nodes: w.nodes, edges: w.edges.map((e) => ({ from: e.from, to: e.to, ...(e.branch ? { branch: e.branch } : {}) })) }, null, 2);
     return { text: [this.line(w), ...(bots.length ? [`Bots: ${bots.join(', ')}`] : []), ...problems, json].join('\n') };
   }
 
@@ -143,7 +145,7 @@ export class WorkflowTools {
   async update(a: AgentContext, id: string, patch: MethodParams<'agent.workflows.update'>['patch']): Promise<MethodResult<'agent.workflows.update'>> {
     this.notInStep(a);
     const w = this.workflow(id);
-    const board = patch.nodes ? this.board(a, patch.nodes, patch.edges ?? w.edges.map((e) => ({ from: e.from, to: e.to })).filter((e) => patch.nodes!.some((n) => n.id === e.from) && patch.nodes!.some((n) => n.id === e.to))) : patch.edges ? { nodes: w.nodes, edges: this.board(a, w.nodes, patch.edges).edges } : undefined;
+    const board = patch.nodes ? this.board(a, patch.nodes, patch.edges ?? w.edges.map((e) => ({ from: e.from, to: e.to, ...(e.branch ? { branch: e.branch } : {}) })).filter((e) => patch.nodes!.some((n) => n.id === e.from) && patch.nodes!.some((n) => n.id === e.to))) : patch.edges ? { nodes: w.nodes, edges: this.board(a, w.nodes as MethodParams<'agent.workflows.create'>['nodes'], patch.edges).edges } : undefined;
     const lines: string[] = [];
     if (board && shapeOf(board.nodes, board.edges) !== shapeOf(w.nodes, w.edges)) lines.push(`${t('main.agentBridge.label.steps')}:`, ...this.lines(board.nodes, board.edges));
     if (patch.enabled === true && !w.enabled) lines.push(`${t('main.agentBridge.label.turnedOn')}: ${t('main.agentBridge.on')} ${t('main.agentBridge.was', { was: t('main.agentBridge.off') })}`);

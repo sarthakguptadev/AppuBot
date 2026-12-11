@@ -64,14 +64,14 @@ describe('teach mode through the screen', () => {
     teach.viewerInput({ kind: 'type', text: 'ort' });
     teach.viewerInput({ kind: 'key', key: 'enter', modifiers: [] });
     teach.viewerInput({ kind: 'scroll', x: 0.5, y: 0.6, dx: 0, dy: 240 });
-    await vi.waitFor(() => expect(teach.status()?.stepCount).toBe(4), { timeout: 3000 });
+    await vi.waitFor(() => expect(teach.status()?.stepCount).toBe(4));
     // the source stayed up for the pictures
     expect(screen.stop).not.toHaveBeenCalled();
     const before = runtime.prompts.length;
     const stopped = await teach.stop(s.id, false);
     expect(stopped.status).toBe('summarizing');
     expect(screen.stop).toHaveBeenCalled();
-    await vi.waitFor(() => expect(runtime.prompts.slice(before).some((p) => textOf(p.blocks).includes('Recorded steps'))).toBe(true), { timeout: 8000 });
+    await vi.waitFor(() => expect(runtime.prompts.slice(before).some((p) => textOf(p.blocks).includes('Recorded steps'))).toBe(true));
     const prompt = runtime.prompts.slice(before).find((p) => textOf(p.blocks).includes('Recorded steps'))!;
     const text = textOf(prompt.blocks);
     expect(text).toContain('my AppuBot computer, through its screen');
@@ -82,7 +82,7 @@ describe('teach mode through the screen', () => {
     expect(text).toContain('4. Scrolled down at (720,540)');
     expect(text).toContain('1 screenshot(s) taken at key clicks are attached in order.');
     expect(prompt.blocks.filter((b) => b.type === 'image')).toHaveLength(1);
-    await vi.waitFor(() => expect(teach.status()?.status).toBe('done'), { timeout: 8000 });
+    await vi.waitFor(() => expect(teach.status()?.status).toBe('done'));
   });
 });
 

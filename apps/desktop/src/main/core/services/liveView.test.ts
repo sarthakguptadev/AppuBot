@@ -79,9 +79,9 @@ describe('live view', () => {
     const live = service(h as unknown as ReturnType<typeof fakeHelper>);
     const states: unknown[] = [];
     await live.watch({ id: 9, route: 'lan', send: (e, p) => { if (e === 'computer.liveState') states.push(p); } }, true);
-    await vi.waitFor(() => expect(states).toEqual([{ blocked: 'locked' }]), { timeout: 3000 });
+    await vi.waitFor(() => expect(states).toEqual([{ blocked: 'locked' }]));
     locked = false;
-    await vi.waitFor(() => expect(states).toEqual([{ blocked: 'locked' }, { blocked: null }]), { timeout: 4000 });
+    await vi.waitFor(() => expect(states).toEqual([{ blocked: 'locked' }, { blocked: null }]));
     await live.watch({ id: 9, route: 'lan', send: () => undefined }, false);
   });
 

@@ -136,6 +136,7 @@ export default {
   'chat.question.asks': '{name} पूछ रहा है',
   'chat.question.expired': 'यह सवाल बिना जवाब के ख़त्म हो गया।',
   'chat.quote': 'उद्धृत करें',
+  'chat.rail.label': 'आपके संदेश',
   'chat.selection.label': 'चुना गया टेक्स्ट',
   'chat.selection.ask': 'इसके बारे में पूछें',
   'chat.selection.more': 'और',

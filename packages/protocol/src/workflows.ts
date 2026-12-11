@@ -40,6 +40,17 @@ export const WORKFLOW_TIMEOUT_MAX_MIN = 24 * 60;
 export const WORKFLOW_WAIT_MAX_MIN = 7 * 24 * 60;
 /** an approval that expires does so within a week */
 export const WORKFLOW_EXPIRE_MAX_H = 7 * 24;
+/** a step's input (what feeds it, joined) is cut to this */
+export const WORKFLOW_INPUT_MAX = 32_000;
+/** a workflow as saved, at most (its JSON, in bytes) */
+export const WORKFLOW_BYTES_MAX = 1024 * 1024;
+/** a step's settings, at most */
+export const WORKFLOW_NODE_KEYS_MAX = 32;
+/** answer fields a step declares, at most */
+export const WORKFLOW_FIELDS_MAX = 20;
+export const WORKFLOW_FIELD_NAME_MAX = 40;
+/** a check expression, at most */
+export const WORKFLOW_CHECK_MAX = 500;
 
 /** the board: positions snap to this grid */
 export const WORKFLOW_GRID = 8;
@@ -52,7 +63,27 @@ export const WORKFLOW_NODE_BOUNDS: Record<WorkflowNodeKind, { w: [number, number
   approval: { w: [260, 560], h: null, default: { w: 320, h: 180 } },
   output: { w: [240, 480], h: null, default: { w: 320, h: 200 } },
   wait: { w: [240, 480], h: null, default: { w: 320, h: 120 } },
+  condition: { w: [280, 520], h: null, default: { w: 340, h: 200 } },
+  unknown: { w: [240, 480], h: null, default: { w: 320, h: 120 } },
 };
+
+/** what a step's answer field holds: text, a number, a whole number, yes or no, a list of texts, or one of its labels */
+export const WORKFLOW_FIELD_TYPES = ['text', 'number', 'integer', 'boolean', 'list', 'choice'] as const;
+export type WorkflowFieldType = (typeof WORKFLOW_FIELD_TYPES)[number];
+/** a value a step gives by name, which later steps put into text (`{{name}}`) and checks (read from a step's `answer`) */
+export interface WorkflowField {
+  name: string;
+  type: WorkflowFieldType;
+  /** a choice's labels */
+  labels: string[];
+  /** a step may leave it out */
+  optional: boolean;
+}
+/**
+ * A step's answer fields as the person writes them, a field a line (or split by `;`): `name: type`, `name?` when it
+ * may be left out, `a | b` or `one of a, b` for a choice. Kept as written, so what doesn't read yet is shown, not lost.
+ */
+const Answer = z.string().max(WORKFLOW_NOTE_MAX).optional();
 
 export const WorkflowTriggerSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('manual') }),
@@ -73,6 +104,8 @@ const NodeBase = {
   name: z.string().max(WORKFLOW_NAME_MAX).optional(),
   /** locked: it can't be moved, resized, edited or run */
   locked: z.boolean().optional(),
+  /** settings a newer version of the app wrote that this one doesn't know: kept as they are, never dropped */
+  more: z.record(z.string(), z.unknown()).optional(),
 };
 const StepBase = {
   ...NodeBase,
@@ -84,15 +117,23 @@ const StepBase = {
   onFail: z.enum(['stop', 'continue']).default('stop'),
 };
 
-export const WorkflowTriggerNodeSchema = z.object({ ...StepBase, kind: z.literal('trigger'), trigger: WorkflowTriggerSchema.default({ type: 'schedule', cron: '0 9 * * *' }) });
+export const WorkflowTriggerNodeSchema = z.object({
+  ...StepBase,
+  kind: z.literal('trigger'),
+  trigger: WorkflowTriggerSchema.default({ type: 'schedule', cron: '0 9 * * *' }),
+  /** the run's input, as named values: a run started with input gives them from one JSON object */
+  answer: Answer,
+});
 export const WorkflowPromptNodeSchema = z.object({ ...StepBase, kind: z.literal('prompt'), text: z.string().max(WORKFLOW_TEXT_MAX).default('') });
 export const WorkflowAgentNodeSchema = z.object({
   ...StepBase,
   kind: z.literal('agent'),
   /** the bot that does it (absent: none chosen yet, so it can't run) */
   botId: Id.optional(),
-  /** what the bot is asked; `{{input}}`, `{{previous}}`, `{{date}}` and `{{time}}` are filled in */
+  /** what the bot is asked; `{{input}}`, `{{previous}}`, `{{date}}`, `{{time}}` and earlier steps' fields are filled in */
   task: z.string().max(WORKFLOW_TEXT_MAX).default(''),
+  /** the answer comes back as one JSON object with these fields */
+  answer: Answer,
 });
 export const WorkflowApprovalNodeSchema = z.object({
   ...StepBase,
@@ -113,23 +154,92 @@ export const WorkflowOutputNodeSchema = z.object({
   message: z.string().max(WORKFLOW_NOTE_MAX).default(''),
 });
 export const WorkflowWaitNodeSchema = z.object({ ...StepBase, kind: z.literal('wait'), minutes: z.number().int().min(1).max(WORKFLOW_WAIT_MAX_MIN).default(5) });
+/**
+ * A fork: the run goes on down its yes or its no connections. With a `check` (tests over the fields that reach it,
+ * `priority = high and count > 2`) that decides, with no model; else a model reads the input against the `rule` and
+ * answers yes or no (on `providerId`/`modelId`/`effort`, else the model the workflow's model steps use by default).
+ */
+export const WorkflowConditionNodeSchema = z.object({
+  ...StepBase,
+  kind: z.literal('condition'),
+  rule: z.string().max(WORKFLOW_NOTE_MAX).default(''),
+  check: z.string().max(WORKFLOW_CHECK_MAX).default(''),
+  providerId: Id.optional(),
+  modelId: z.string().optional(),
+  effort: z.string().optional(),
+});
+/**
+ * A step of a kind a newer version of the app made: its settings kept whole (`raw`) and given back as they were, so
+ * the workflow loses nothing here. It can't be run or edited until the app is updated.
+ */
+export const WorkflowUnknownNodeSchema = z.object({ ...StepBase, kind: z.literal('unknown'), raw: z.record(z.string(), z.unknown()) });
 
-export const WorkflowNodeSchema = z.discriminatedUnion('kind', [WorkflowTriggerNodeSchema, WorkflowPromptNodeSchema, WorkflowAgentNodeSchema, WorkflowApprovalNodeSchema, WorkflowOutputNodeSchema, WorkflowWaitNodeSchema]);
+const NODE_SCHEMAS = {
+  trigger: WorkflowTriggerNodeSchema, prompt: WorkflowPromptNodeSchema, agent: WorkflowAgentNodeSchema, approval: WorkflowApprovalNodeSchema,
+  output: WorkflowOutputNodeSchema, wait: WorkflowWaitNodeSchema, condition: WorkflowConditionNodeSchema, unknown: WorkflowUnknownNodeSchema,
+};
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const PLACE_KEYS = ['id', 'x', 'y', 'w', 'h', 'name', 'locked'] as const;
+/**
+ * A step as read: one of a kind this version doesn't know becomes an `unknown` step holding it whole, an `unknown`
+ * step of a kind it does know is itself again, and settings it doesn't know go into `more` (and back out on the next read).
+ */
+export function readWorkflowNode(raw: unknown): unknown {
+  if (!isObj(raw)) return raw;
+  const { more, ...rest } = raw;
+  let all: Record<string, unknown> = { ...(isObj(more) ? more : {}), ...rest };
+  if (all.kind === 'unknown' && isObj(all.raw) && typeof all.raw.kind === 'string' && all.raw.kind in NODE_SCHEMAS && all.raw.kind !== 'unknown') {
+    const place = Object.fromEntries(PLACE_KEYS.filter((k) => all[k] !== undefined).map((k) => [k, all[k]]));
+    all = { ...all.raw, ...place };
+  }
+  const kind = typeof all.kind === 'string' && all.kind in NODE_SCHEMAS ? (all.kind as keyof typeof NODE_SCHEMAS) : undefined;
+  if (!kind) {
+    const place = Object.fromEntries(PLACE_KEYS.filter((k) => all[k] !== undefined).map((k) => [k, all[k]]));
+    return { ...place, kind: 'unknown', raw: all };
+  }
+  const shape = NODE_SCHEMAS[kind].shape as Record<string, unknown>;
+  const extra = Object.fromEntries(Object.entries(all).filter(([k]) => !(k in shape)));
+  const known = Object.fromEntries(Object.entries(all).filter(([k]) => k in shape));
+  // a value this version doesn't take (a newer type of trigger, say): the step is kept whole, as one of a newer kind
+  if (kind !== 'unknown' && typeof all.id === 'string' && !NODE_SCHEMAS[kind].safeParse(known).success) {
+    const place = Object.fromEntries(PLACE_KEYS.filter((k) => all[k] !== undefined).map((k) => [k, all[k]]));
+    return { ...place, kind: 'unknown', raw: all };
+  }
+  return Object.keys(extra).length ? { ...known, more: extra } : known;
+}
+
+const WorkflowNodeUnion = z.discriminatedUnion('kind', [
+  WorkflowTriggerNodeSchema, WorkflowPromptNodeSchema, WorkflowAgentNodeSchema, WorkflowApprovalNodeSchema, WorkflowOutputNodeSchema,
+  WorkflowWaitNodeSchema, WorkflowConditionNodeSchema, WorkflowUnknownNodeSchema,
+]);
+export const WorkflowNodeSchema = z.preprocess(readWorkflowNode, WorkflowNodeUnion) as unknown as z.ZodType<z.output<typeof WorkflowNodeUnion>, z.input<typeof WorkflowNodeUnion>>;
 export type WorkflowNode = z.infer<typeof WorkflowNodeSchema>;
 export type WorkflowNodeKind = WorkflowNode['kind'];
-export const WORKFLOW_NODE_KINDS = ['trigger', 'prompt', 'agent', 'approval', 'output', 'wait'] as const satisfies readonly WorkflowNodeKind[];
-/** what each kind takes in and gives out (no input: it starts a run, or is ready on its own) */
-export const WORKFLOW_PORTS: Record<WorkflowNodeKind, { input: boolean; output: boolean }> = {
-  trigger: { input: false, output: true },
-  prompt: { input: false, output: true },
-  agent: { input: true, output: true },
-  approval: { input: true, output: true },
-  output: { input: true, output: false },
-  wait: { input: true, output: true },
+/** the kinds a person can add (`unknown` only ever comes from a newer app) */
+export const WORKFLOW_NODE_KINDS = ['trigger', 'prompt', 'agent', 'approval', 'output', 'wait', 'condition'] as const satisfies readonly WorkflowNodeKind[];
+/** what flows along a connection */
+export const WORKFLOW_PORT_TYPES = ['text', 'image', 'video', 'audio', 'file'] as const;
+export type WorkflowPortType = (typeof WORKFLOW_PORT_TYPES)[number];
+/**
+ * What each kind takes in and gives out (no input: it starts a run, or is ready on its own): the types its input
+ * accepts, and `branches` for a condition, whose output is two ports, yes and no.
+ */
+export const WORKFLOW_PORTS: Record<WorkflowNodeKind, { input: boolean; output: boolean; accepts: readonly WorkflowPortType[]; branches?: true }> = {
+  trigger: { input: false, output: true, accepts: [] },
+  prompt: { input: false, output: true, accepts: [] },
+  agent: { input: true, output: true, accepts: WORKFLOW_PORT_TYPES },
+  approval: { input: true, output: true, accepts: ['text'] },
+  output: { input: true, output: false, accepts: ['text'] },
+  wait: { input: true, output: true, accepts: ['text'] },
+  condition: { input: true, output: true, accepts: ['text'], branches: true },
+  unknown: { input: true, output: true, accepts: WORKFLOW_PORT_TYPES },
 };
+/** a condition's two ways on */
+export const WorkflowBranch = z.enum(['yes', 'no']);
+export type WorkflowBranch = z.infer<typeof WorkflowBranch>;
 
-/** one step's result into another's input */
-export const WorkflowEdgeSchema = z.object({ id: Id, from: Id, to: Id });
+/** one step's result into another's input (from a condition: its yes or its no) */
+export const WorkflowEdgeSchema = z.object({ id: Id, from: Id, to: Id, branch: WorkflowBranch.optional() });
 export type WorkflowEdge = z.infer<typeof WorkflowEdgeSchema>;
 
 /** steps kept together on the board: they move as one, and fold into one card when `collapsed` */
@@ -281,6 +391,10 @@ export const WorkflowStepRunSchema = z.object({
   sent: z.string().optional(),
   /** what it gave: a bot's reply, a prompt's text, the input an approval or a wait passes on */
   output: z.string().optional(),
+  /** the named values it gave (its answer fields; a trigger's, from the run's input) */
+  values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])).optional(),
+  /** a condition's way on */
+  branch: WorkflowBranch.optional(),
   /** an approval's answer, and the person's note with it */
   answer: z.enum(['approved', 'declined', 'expired']).optional(),
   note: z.string().optional(),
@@ -411,11 +525,11 @@ export const WorkflowMethods = {
 const agentNode = <T extends z.ZodRawShape>(s: z.ZodObject<T>) => s.extend({ id: Id.optional(), x: z.number().finite().optional(), y: z.number().finite().optional() });
 export const AgentWorkflowNodeSchema = z.discriminatedUnion('kind', [
   agentNode(WorkflowTriggerNodeSchema), agentNode(WorkflowPromptNodeSchema), agentNode(WorkflowAgentNodeSchema),
-  agentNode(WorkflowApprovalNodeSchema), agentNode(WorkflowOutputNodeSchema), agentNode(WorkflowWaitNodeSchema),
+  agentNode(WorkflowApprovalNodeSchema), agentNode(WorkflowOutputNodeSchema), agentNode(WorkflowWaitNodeSchema), agentNode(WorkflowConditionNodeSchema),
 ]);
 export type AgentWorkflowNode = z.infer<typeof AgentWorkflowNodeSchema>;
-/** a connection as a bot writes it: by the steps' ids */
-export const AgentWorkflowEdgeSchema = z.object({ from: Id, to: Id });
+/** a connection as a bot writes it: by the steps' ids (from a condition, with its yes or no) */
+export const AgentWorkflowEdgeSchema = z.object({ from: Id, to: Id, branch: WorkflowBranch.optional() });
 
 const AgentWorkflowFields = z.object({
   name: z.string().min(1).max(WORKFLOW_NAME_MAX),
