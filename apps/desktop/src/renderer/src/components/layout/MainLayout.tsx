@@ -18,6 +18,8 @@ import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
 import { isRailPage } from './railPages';
 import { toggleSidebar } from './sidebarFold';
+import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
+import { IS_MAC } from '../../lib/platform';
 import { CloudPane } from '../../features/cloud/CloudPane';
 import { DesktopView } from '../../features/cloud/DesktopView';
 import { BrowserViewer } from '../../features/browser/BrowserViewer';
@@ -53,6 +55,32 @@ function useShortcuts(): void {
     const bot = getState().bots[Number(e.key) - 1];
     if (bot && !isDialogOpen()) ui.selectBot(bot.id);
   });
+  // back and forward through the chats opened (⌘[ ⌘] on a Mac, Alt+← Alt+→ elsewhere, and the mouse's side buttons);
+  // ⌥⇧↑ ⌥⇧↓ the chat above or below in the list; ⌘⇧E a new bot. None of them while a dialog or a menu has the keys
+  useEffect(watchChatHistory, []);
+  useHotkey((e) => !!historyKey(e, IS_MAC, document.documentElement.dir === 'rtl') && free(), (e) => goHistory(historyKey(e, IS_MAC, document.documentElement.dir === 'rtl')!));
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const dir = historyButton(e.button);
+      if (!dir || !free()) return;
+      e.preventDefault();
+      goHistory(dir);
+    };
+    window.addEventListener('mouseup', on);
+    return () => window.removeEventListener('mouseup', on);
+  }, []);
+  // a field with words in it keeps ⌥⇧↑ ⌥⇧↓ for selecting them
+  useHotkey((e) => !!chatStepKey(e) && free() && !typedIn(e.target), (e) => stepChat(chatStepKey(e)!));
+  useHotkey((e) => cmd(e) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e' && free(), () => ui.openModal({ kind: 'new-bot' }));
+}
+
+/** no dialog or menu holds the keys */
+const free = (): boolean => !isDialogOpen() && !document.querySelector('[role=menu]');
+
+/** a text field or editor that has something typed in it */
+function typedIn(target: EventTarget | null): boolean {
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) return target.value.length > 0;
+  return target instanceof HTMLElement && target.isContentEditable && !!target.textContent;
 }
 
 /** Mark the thread on screen read while the window has focus (a visit only counts when you can see it). */

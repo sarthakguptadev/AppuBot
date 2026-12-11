@@ -1,0 +1,40 @@
+// Back and forward through the chats opened in this window, like a browser's history: the last 50 places (a bot's
+// chat, a thread inside it, or a group's room). Opening a chat after going back drops what was ahead. Back from a
+// full page (Dashboard, Library…) first returns to the chat under it.
+
+/** Where the chat on screen is: a bot's thread, or a group's room. */
+export interface Place { botId: string | null; groupId: string | null; threadId: string | null }
+
+export interface History { back: readonly Place[]; forward: readonly Place[] }
+
+export const HISTORY_MAX = 50;
+export const EMPTY_HISTORY: History = { back: [], forward: [] };
+
+export const samePlace = (a: Place, b: Place): boolean => a.botId === b.botId && a.groupId === b.groupId && a.threadId === b.threadId;
+const blank = (p: Place): boolean => !p.botId && !p.groupId && !p.threadId;
+
+/** The person went from `from` to `to` themselves: `from` goes on the back list, and nothing is ahead any more. */
+export function visit(h: History, from: Place, to: Place): History {
+  if (samePlace(from, to)) return h;
+  if (blank(from)) return h.forward.length ? { back: h.back, forward: [] } : h;
+  const last = h.back[h.back.length - 1];
+  const back = last && samePlace(last, from) ? h.back : [...h.back, from].slice(-HISTORY_MAX);
+  return { back, forward: [] };
+}
+
+/**
+ * One step back (or forward) from `here`, skipping places that are gone (`exists`): where to go, and the history
+ * after the step. Undefined when there is nowhere to go.
+ */
+export function step(h: History, here: Place, dir: 'back' | 'forward', exists: (p: Place) => boolean): { to: Place; history: History } | undefined {
+  const from = [...(dir === 'back' ? h.back : h.forward)];
+  const other = [...(dir === 'back' ? h.forward : h.back)];
+  while (from.length) {
+    const to = from.pop()!;
+    if (!exists(to) || samePlace(to, here)) continue;
+    if (!blank(here)) other.push(here);
+    const next = other.slice(-HISTORY_MAX);
+    return { to, history: dir === 'back' ? { back: from, forward: next } : { back: next, forward: from } };
+  }
+  return undefined;
+}
