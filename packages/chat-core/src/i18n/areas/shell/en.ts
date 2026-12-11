@@ -42,6 +42,9 @@ export const en = {
   'nav.account.free': 'Free',
   // the quick switcher (⌘K)
   'nav.palette.navigate': 'Navigate',
+  'nav.palette.filter': 'Filter',
+  'nav.palette.filter.all': 'All',
+  'nav.palette.filter.messages': 'Messages',
   'nav.palette.label': 'Search AppuBot',
   'nav.palette.placeholder': 'Search bots, chats, actions and settings…',
   'nav.palette.empty': 'No bots, chats, actions or settings match that.',
