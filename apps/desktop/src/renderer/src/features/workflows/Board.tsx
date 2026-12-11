@@ -642,7 +642,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const results = lone ? resultsOf(runs, lone.id) : [];
   const making = lone && live ? makingOf(run, lone.id) : undefined;
   const stripOn = !!lone && !viewingPast && !drag && showsStrip(lone.kind, results.length, !!making);
-  /** what's on the board round the picked step: the other steps (with their ports), and the connections */
+  /** what's on the board round the picked step: the other steps (ports included), and the connections */
   const crowded = (b: Box) => {
     const reach = PORT_GAP + PORT_SIZE;
     if (shown.some((n) => !selected.has(n.id) && intersects(b, { ...boxOfN(n), x: n.x - reach, w: boxOfN(n).w + 2 * reach }))) return true;
