@@ -81,7 +81,7 @@ function Row({ row, bot, flash }: { row: BoardRow; bot: Bot | undefined; flash: 
         'threads-row squircle flex h-9 w-full min-w-0 items-center gap-3 rounded-[8px] px-2 text-start text-copy outline-none',
         'hover:bg-[var(--threads-hover)] active:bg-[var(--threads-active)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
         row.group === 'archived' && 'opacity-55',
-        flash && 'threads-flash',
+        pending ? 'bg-[var(--threads-active)]' : flash && 'threads-flash',
       )}
     >
       <TaskGlyph status={row.status} />
