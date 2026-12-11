@@ -918,7 +918,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createBackupHandlers(g),
     ...createDashboardHandlers(g),
     ...createWorkflowHandlers(g),
-    ...createLibraryHandlers(typeof location !== 'undefined' && new URLSearchParams(location.search).get('library') === 'empty'),
+    ...createLibraryHandlers(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('library') : null),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
     'providers.limitsHistory': (p = {}) => ({ samples: mockLimitHistory(g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers), p.since).filter((x) => !p.ids || p.ids.includes(x.providerId)) }),

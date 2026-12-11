@@ -1,8 +1,10 @@
 /**
  * Dev-only: the Library in the browser preview (`?main=library`): two weeks of pictures, clips, songs and documents
- * shared in Appu's and Ledger's chats, by you and by the bots, drawn as small pictures here. `&library=empty` has none.
+ * shared in Appu's and Ledger's chats, by you and by the bots, drawn as small pictures here. `&library=empty` has none,
+ * `&library=error` fails to load, `&library=slow` takes a while.
  */
-import { LibraryQuerySchema, type FileAttachment, type LibraryItem, type LibraryKind } from '@appubot/protocol';
+import { LibraryQuerySchema, type FileAttachment, type LibraryItem, type LibraryKind, type LibraryType } from '@appubot/protocol';
+import { libraryType } from '@appubot/chat-core';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, T0 } from './mockIds';
 import { GatewayError } from '../lib/gateway';
@@ -22,12 +24,14 @@ const PICTURES = {
   receipt: svg(`<rect width="800" height="600" fill="#cdb79e"/><g transform="rotate(-6 400 300)"><rect x="270" y="40" width="260" height="520" fill="#fffdf7"/>${Array.from({ length: 14 }, (_, r) => `<rect x="295" y="${90 + r * 30}" width="${r % 4 === 0 ? 120 : 150}" height="8" rx="4" fill="#c4bdb0"/><rect x="465" y="${90 + r * 30}" width="40" height="8" rx="4" fill="#c4bdb0"/>`).join('')}<rect x="295" y="520" width="210" height="12" rx="6" fill="#5e574c"/></g>`),
   cat: svg(`<defs>${grad('s', '#f3e7da', '#e2cdb6')}</defs><rect width="800" height="600" fill="url(#s)"/><ellipse cx="400" cy="420" rx="190" ry="120" fill="#6b5a4b"/><circle cx="400" cy="280" r="110" fill="#7a6857"/><path d="M310 210 L330 120 L380 190Z M490 210 L470 120 L420 190Z" fill="#7a6857"/><circle cx="360" cy="280" r="14" fill="#2c2620"/><circle cx="440" cy="280" r="14" fill="#2c2620"/><path d="M388 318 Q400 330 412 318" stroke="#2c2620" stroke-width="5" fill="none"/>`),
   whiteboard: svg(`<rect width="800" height="600" fill="#e8e9ec"/><rect x="60" y="60" width="680" height="480" rx="10" fill="#ffffff" stroke="#c9ccd3" stroke-width="6"/><rect x="110" y="120" width="160" height="80" rx="14" fill="none" stroke="#556adc" stroke-width="5"/><rect x="330" y="120" width="160" height="80" rx="14" fill="none" stroke="#ee7944" stroke-width="5"/><rect x="550" y="120" width="140" height="80" rx="14" fill="none" stroke="#1f8f55" stroke-width="5"/><path d="M270 160 H330 M490 160 H550" stroke="#444" stroke-width="5"/><path d="M190 200 Q240 380 420 330 T620 420" stroke="#444" stroke-width="5" fill="none" stroke-dasharray="14 10"/>`),
+  phone: svg(`<rect width="600" height="1000" fill="#101418"/><rect x="40" y="90" width="520" height="120" rx="28" fill="#1f2a33"/><rect x="70" y="125" width="260" height="18" rx="9" fill="#e9eef2"/><rect x="70" y="160" width="180" height="14" rx="7" fill="#7f8d98"/>${[0, 1, 2, 3, 4].map((r) => `<rect x="40" y="${250 + r * 140}" width="520" height="116" rx="24" fill="${r === 1 ? '#2b6cdf' : '#1a222a'}"/><circle cx="100" cy="${308 + r * 140}" r="26" fill="${r === 1 ? '#ffffff' : '#3a4651'}"/><rect x="146" y="${292 + r * 140}" width="${200 + (r % 3) * 60}" height="14" rx="7" fill="#e9eef2"/><rect x="146" y="${318 + r * 140}" width="140" height="12" rx="6" fill="#7f8d98"/>`).join('')}`, 600, 1000),
+  pano: svg(`<defs>${grad('s', '#ffcf9f', '#ff8f70')}</defs><rect width="1200" height="480" fill="url(#s)"/><path d="M0 300 L160 210 L300 280 L470 170 L640 260 L820 190 L1000 270 L1200 220 V480 H0Z" fill="#7a4a6b"/><path d="M0 380 Q300 320 600 370 T1200 360 V480 H0Z" fill="#4b2d4f"/><circle cx="930" cy="150" r="46" fill="#fff1d6"/>`, 1200, 480),
 } as const;
 
 /** a picture kept in its message, by item key (`files.picture`) */
 const KEPT: Record<string, keyof typeof PICTURES> = {};
 
-const file = (id: string, name: string, mimeType: string, size: number, url = `/files/${id}`, caption?: string): FileAttachment => ({ id, name, mimeType, size, url, ...(caption ? { caption } : {}) });
+const file = (id: string, name: string, mimeType: string, size: number, url = `/files/${id}`, caption?: string): FileAttachment => ({ id, name, mimeType, size, url, path: `/Users/you/AppuBot/files/${name}`, ...(caption ? { caption } : {}) });
 
 function seed(): LibraryItem[] {
   let n = 0;
@@ -45,10 +49,13 @@ function seed(): LibraryItem[] {
   add(40 * MIN, 'you', IDS.appu, IDS.main, 'image', kept, 'receipt');
   add(2 * HOUR, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_gst', 'GSTR-1 November.pdf', 'application/pdf', 182_400) });
   add(3 * HOUR, 'bot', IDS.appu, IDS.main, 'image', { file: pic('chart', 'signups-week.png') });
+  add(3 * HOUR + 20 * MIN, 'bot', IDS.appu, IDS.main, 'file', { file: file('f_lib_py', 'signups.py', 'text/x-python', 2_310) });
+  add(3 * HOUR + 40 * MIN, 'you', IDS.appu, IDS.main, 'image', { file: pic('phone', 'Screenshot 2026-12-11.png') });
   add(4 * HOUR, 'you', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_exp', 'expenses-nov.csv', 'text/csv', 12_840) });
   // yesterday
   add(DAY + 2 * HOUR, 'you', IDS.appu, IDS.appuGoa, 'image', kept, 'beach');
   add(DAY + 2 * HOUR + 4 * MIN, 'you', IDS.appu, IDS.appuGoa, 'image', kept, 'hills');
+  add(DAY + 2 * HOUR + 30 * MIN, 'bot', IDS.appu, IDS.appuGoa, 'image', { file: pic('pano', 'Baga panorama.jpg') });
   add(DAY + 3 * HOUR, 'bot', IDS.appu, IDS.appuGoa, 'video', { file: file('f_lib_clip', 'Baga sunset.mp4', 'video/mp4', 8_400_000) });
   add(DAY + 5 * HOUR, 'bot', IDS.appu, IDS.appuGoa, 'file', { file: file('f_lib_itin', 'goa-itinerary.md', 'text/markdown', 3_108) });
   add(DAY + 5 * HOUR + 30 * MIN, 'bot', IDS.appu, IDS.main, 'file', { link: { url: 'https://www.goa-tourism.com/files/goa-travel-guide-2026.pdf', name: 'Goa travel guide' } });
@@ -58,6 +65,7 @@ function seed(): LibraryItem[] {
   add(3 * DAY + HOUR, 'bot', IDS.appu, IDS.appuScreens, 'image', { file: pic('city', 'desktop-wallpaper.png') });
   add(3 * DAY + 2 * HOUR, 'you', IDS.appu, IDS.appuDaily, 'image', kept, 'cat');
   add(6 * DAY, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_inv', 'Invoice-Acme-0042.pdf', 'application/pdf', 48_213) });
+  add(6 * DAY + 30 * MIN, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_zip', 'Receipts November.zip', 'application/zip', 2_480_000) });
   add(6 * DAY + HOUR, 'bot', IDS.ledger, IDS.ledgerChat, 'file', { file: file('f_lib_q3', 'Q3 summary.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 96_500) });
   add(9 * DAY, 'you', IDS.appu, IDS.appuDaily, 'image', { file: pic('beach', 'IMG_2041.jpg') });
   add(9 * DAY + HOUR, 'you', IDS.appu, IDS.appuDaily, 'image', { file: pic('hills', 'IMG_2044.jpg') });
@@ -65,18 +73,24 @@ function seed(): LibraryItem[] {
   return out.sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export function createLibraryHandlers(empty: boolean): LibraryHandlers {
-  const all = empty ? [] : seed();
+export function createLibraryHandlers(mode: string | null): LibraryHandlers {
+  const all = mode === 'empty' ? [] : seed();
+  const typeOf = (i: LibraryItem): LibraryType => libraryType({ kind: i.kind, name: i.file?.name ?? i.link?.url ?? '', ...(i.file ? { mimeType: i.file.mimeType } : {}) });
   return {
-    'files.library': (p) => {
+    'files.library': async (p) => {
+      if (mode === 'slow') await new Promise((r) => setTimeout(r, 60_000));
+      if (mode === 'error') throw new GatewayError('unavailable', 'The computer could not read its chats');
       const q = LibraryQuerySchema.parse(p ?? {});
       const words = (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-      const hits = all.filter((i) => (!q.from || i.from === q.from) && (!q.botId || i.botId === q.botId) && (!q.kinds?.length || q.kinds.includes(i.kind))
+      const matched = all.filter((i) => (!q.from || i.from === q.from) && (!q.botId || i.botId === q.botId) && (!q.kinds?.length || q.kinds.includes(i.kind))
         && (q.since === undefined || i.createdAt >= q.since) && (q.until === undefined || i.createdAt < q.until)
         && words.every((w) => `${i.file?.name ?? i.link?.name ?? ''} ${i.file?.caption ?? ''}`.toLowerCase().includes(w)));
+      const counts: Partial<Record<LibraryType, number>> = {};
+      for (const i of matched) counts[typeOf(i)] = (counts[typeOf(i)] ?? 0) + 1;
+      const hits = q.types?.length ? matched.filter((i) => q.types!.includes(typeOf(i))) : matched;
       const start = q.cursor ? Number(q.cursor) : 0;
       const items = hits.slice(start, start + q.limit);
-      return { items, ...(start + q.limit < hits.length ? { cursor: String(start + q.limit) } : {}), indexing: false };
+      return { items, ...(start + q.limit < hits.length ? { cursor: String(start + q.limit) } : {}), indexing: false, ...(q.cursor ? {} : { counts }) };
     },
     'files.picture': (p) => {
       const name = KEPT[`${p.messageId}:${p.part}`];

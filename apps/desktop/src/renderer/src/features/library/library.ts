@@ -55,14 +55,14 @@ export function dayOf(ts: number): number {
   return d.getTime();
 }
 
-/** a day's heading: Today, Yesterday, else its date (with its year when it isn't this one) */
+/** a day's heading: Today, Yesterday, else its short date (with its year when it isn't this one) */
 export function dayHeading(day: number, now = Date.now()): string {
   const today = dayOf(now);
   if (day === today) return t('library.when.today');
   if (day === dayOf(today - 1)) return t('shared.time.yesterday');
   const d = new Date(day);
   const year = d.getFullYear() !== new Date(now).getFullYear();
-  return d.toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
+  return d.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', ...(year ? { year: 'numeric' } : {}) });
 }
 
 /** items by day, newest first, in the order they came */
@@ -91,3 +91,4 @@ export function sinceOf(when: LibraryWhen, now = Date.now()): number | undefined
     default: return undefined;
   }
 }
+

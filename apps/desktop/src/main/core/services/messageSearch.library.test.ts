@@ -128,6 +128,18 @@ describe('the Library', () => {
     expect(names({ query: 'nowhere' })).toEqual([]);
   });
 
+  it('narrows by type, and counts each type the other filters match on the first page', () => {
+    const names = (q: LibraryQuery) => everything(q).map((i) => i.file?.name ?? 'picture');
+    expect(names({ types: ['document'] })).toEqual(['notes.txt', 'Hotel receipt.pdf']);
+    expect(names({ types: ['media'] })).toEqual(['demo.mp3', 'surf.mp4']);
+    expect(library().counts).toEqual({ document: 2, media: 2, image: 2 });
+    // the type itself doesn't narrow the counts, the rest does
+    expect(library({ types: ['image'], query: 'beach' }).counts).toEqual({ media: 1, image: 1 });
+    const first = library({ limit: 1 });
+    expect(first.cursor).toBeDefined();
+    expect(library({ limit: 1, cursor: first.cursor }).counts).toBeUndefined();
+  });
+
   it('gives back a picture kept in its message, even from the archive', () => {
     const pic = library({ from: 'you', kinds: ['image'] }).items[0]!;
     expect(pic.picture).toEqual({ mimeType: 'image/png' });

@@ -10,14 +10,14 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
-import { fileKind, messageRawText } from '@appubot/chat-core';
-import { stripMarkdown, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
+import { fileKind, libraryType, messageRawText } from '@appubot/chat-core';
+import { stripMarkdown, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { loadSqlite } from './usageSqlite';
 import { errMsg, RpcError } from '../util';
 
 /** bumped when the tables or what goes in them change: an index of another version is dropped and built again */
-const VERSION = '3';
+const VERSION = '4';
 /** the background pass starts this long after launch, so it stays out of the app's start */
 const START_DELAY_MS = 20_000;
 /** new messages go in this long after they're written (a burst of them in one write) */
@@ -62,6 +62,7 @@ export interface SharedPart {
   n: number;
   k: number;
   kind: LibraryKind;
+  type: LibraryType;
   /** what a search looks in, lower case */
   words: string;
   fileId?: string;
@@ -123,14 +124,18 @@ export function sharedParts(m: Message): SharedPart[] {
     return [...more, text].filter(Boolean).join(' ').toLowerCase();
   };
   m.parts.forEach((p, n) => {
-    if (p.type === 'file') out.push({ n, k: 0, kind: libraryKind(p.file), words: words(p.file.name, p.file.caption), fileId: p.file.id, file: p.file });
-    else if (p.type === 'voice' && p.kind === 'recording') out.push({ n, k: 0, kind: 'audio', words: words(p.file.name), fileId: p.file.id, file: p.file });
+    if (p.type === 'file') {
+      const kind = libraryKind(p.file);
+      out.push({ n, k: 0, kind, type: libraryType({ kind, name: p.file.name, mimeType: p.file.mimeType }), words: words(p.file.name, p.file.caption), fileId: p.file.id, file: p.file });
+    } else if (p.type === 'voice' && p.kind === 'recording') out.push({ n, k: 0, kind: 'audio', type: 'media', words: words(p.file.name), fileId: p.file.id, file: p.file });
     else if (p.type === 'image') {
       const id = p.url ? FILE_URL.exec(p.url)?.[1] : undefined;
-      if (id) out.push({ n, k: 0, kind: 'image', words: words(), fileId: id, picture: { mimeType: p.mimeType } });
-      else if (!p.url && p.data) out.push({ n, k: 0, kind: 'image', words: words(), picture: { mimeType: p.mimeType } });
+      if (id) out.push({ n, k: 0, kind: 'image', type: 'image', words: words(), fileId: id, picture: { mimeType: p.mimeType } });
+      else if (!p.url && p.data) out.push({ n, k: 0, kind: 'image', type: 'image', words: words(), picture: { mimeType: p.mimeType } });
     } else if (p.type === 'text') {
-      linkedFiles(p.text).forEach((l, i) => out.push({ n, k: i + 1, kind: l.kind, words: words(l.name, l.url), link: { url: l.url, name: l.name } }));
+      linkedFiles(p.text).forEach((l, i) => out.push({
+        n, k: i + 1, kind: l.kind, type: libraryType({ kind: l.kind, name: new URL(l.url).pathname }), words: words(l.name, l.url), link: { url: l.url, name: l.name },
+      }));
     }
   });
   return out;
@@ -197,7 +202,7 @@ export class MessageSearchService {
         CREATE VIRTUAL TABLE IF NOT EXISTS msg_fts USING fts5 (body, content = 'msg', content_rowid = 'id', tokenize = 'unicode61 remove_diacritics 2');
         CREATE TRIGGER IF NOT EXISTS msg_ai AFTER INSERT ON msg BEGIN INSERT INTO msg_fts (rowid, body) VALUES (new.id, new.body); END;
         CREATE TRIGGER IF NOT EXISTS msg_ad AFTER DELETE ON msg BEGIN INSERT INTO msg_fts (msg_fts, rowid, body) VALUES ('delete', old.id, old.body); END;
-        CREATE TABLE IF NOT EXISTS shared (id INTEGER PRIMARY KEY, mid TEXT NOT NULL, n INTEGER NOT NULL, k INTEGER NOT NULL, thread TEXT NOT NULL, bot TEXT NOT NULL, mine INTEGER NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, words TEXT NOT NULL, part TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS shared (id INTEGER PRIMARY KEY, mid TEXT NOT NULL, n INTEGER NOT NULL, k INTEGER NOT NULL, thread TEXT NOT NULL, bot TEXT NOT NULL, mine INTEGER NOT NULL, kind TEXT NOT NULL, type TEXT NOT NULL, file TEXT NOT NULL, at INTEGER NOT NULL, words TEXT NOT NULL, part TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS shared_at ON shared (at, id);
         CREATE INDEX IF NOT EXISTS shared_bot ON shared (bot, at);
         CREATE INDEX IF NOT EXISTS shared_mid ON shared (mid);
@@ -206,7 +211,7 @@ export class MessageSearchService {
       `);
       this.put = db.prepare('INSERT INTO msg (mid, thread, bot, role, at, body) VALUES (?, ?, ?, ?, ?, ?)');
       this.drop = db.prepare('DELETE FROM msg WHERE mid = ?');
-      this.putShared = db.prepare('INSERT INTO shared (mid, n, k, thread, bot, mine, kind, at, words, part) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      this.putShared = db.prepare('INSERT INTO shared (mid, n, k, thread, bot, mine, kind, type, file, at, words, part) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
       this.dropShared = db.prepare('DELETE FROM shared WHERE mid = ?');
       this.db = db;
     } catch (e) {
@@ -225,7 +230,7 @@ export class MessageSearchService {
     const mine = m.role === 'user' && m.via !== 'bot' ? 1 : 0;
     for (const p of sharedParts(m)) {
       const part = JSON.stringify(p.file ? { file: p.file } : p.link ? { link: p.link } : { fileId: p.fileId, picture: p.picture });
-      this.putShared!.run(m.id, p.n, p.k, t.id, t.botId, mine, p.kind, m.createdAt, p.words, part);
+      this.putShared!.run(m.id, p.n, p.k, t.id, t.botId, mine, p.kind, p.type, p.file?.id ?? p.fileId ?? '', m.createdAt, p.words, part);
     }
   }
 
@@ -350,9 +355,10 @@ export class MessageSearchService {
 
   /**
    * A page of the Library, newest first: the rows that match, read in batches down the time index from where the last
-   * page ended, leaving out a deleted chat's and any file the computer no longer keeps (cleared in Storage).
+   * page ended, leaving out a deleted chat's and any file the computer no longer keeps (cleared in Storage). The first
+   * page also counts what the other filters match, by type, for the type chips.
    */
-  library(q: LibraryFilter): { items: LibraryItem[]; cursor?: string; indexing: boolean } {
+  library(q: LibraryFilter): { items: LibraryItem[]; cursor?: string; indexing: boolean; counts?: Partial<Record<LibraryType, number>> } {
     const db = this.open();
     if (!db) return { items: [], indexing: false };
     // asked before the background pass started (it waits a while after launch): it starts now
@@ -366,11 +372,13 @@ export class MessageSearchService {
     if (q.since !== undefined) { where.push('at >= ?'); args.push(q.since); }
     if (q.until !== undefined) { where.push('at < ?'); args.push(q.until); }
     for (const w of (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, WORDS_MAX)) { where.push('instr(words, ?) > 0'); args.push(w); }
+    const files = new Map(this.ctx.store.files.get().map((f) => [f.id, f]));
+    const counts = q.cursor ? undefined : this.counts(db, where, args, files);
+    if (q.types?.length) { where.push(`type IN (${q.types.map(() => '?').join(', ')})`); args.push(...q.types); }
     const page = db.prepare(`
       SELECT id, mid, n, k, thread, bot, mine, kind, at, part FROM shared
       WHERE (at < ? OR (at = ? AND id < ?)) ${where.map((w) => `AND ${w}`).join(' ')}
       ORDER BY at DESC, id DESC LIMIT ?`);
-    const files = new Map(this.ctx.store.files.get().map((f) => [f.id, f]));
     const items: LibraryItem[] = [];
     let from = parseCursor(q.cursor) ?? { at: Number.MAX_SAFE_INTEGER, id: Number.MAX_SAFE_INTEGER };
     for (;;) {
@@ -388,10 +396,28 @@ export class MessageSearchService {
           from: r.mine ? 'you' : 'bot', kind: String(r.kind) as LibraryKind, createdAt: Number(r.at),
           ...(rec ? { file: this.ctx.s.files.toAttachment(rec) } : part.link ? { link: part.link } : { picture: part.picture ?? { mimeType: 'image/png' } }),
         });
-        if (items.length >= q.limit) return { items, cursor: cursorOf(from.at, from.id), indexing: this.indexing };
+        if (items.length >= q.limit) return { items, cursor: cursorOf(from.at, from.id), indexing: this.indexing, ...(counts ? { counts } : {}) };
       }
-      if (rows.length < SHARED_BATCH) return { items, indexing: this.indexing };
+      if (rows.length < SHARED_BATCH) return { items, indexing: this.indexing, ...(counts ? { counts } : {}) };
     }
+  }
+
+  /** what the filters match, by type: the rows a page would show (a removed file's are left out, as there) */
+  private counts(db: DatabaseSync, where: string[], args: (string | number)[], files: Map<string, unknown>): Partial<Record<LibraryType, number>> {
+    const out: Partial<Record<LibraryType, number>> = {};
+    const rows = db.prepare(`SELECT type, file, thread FROM shared ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).all(...args);
+    const live = new Map<string, boolean>();
+    for (const r of rows) {
+      const file = String(r.file);
+      if (file && !files.has(file)) continue;
+      const thread = String(r.thread);
+      let ok = live.get(thread);
+      if (ok === undefined) live.set(thread, ok = searchable(this.ctx.store.threads.get(thread)));
+      if (!ok) continue;
+      const type = String(r.type) as LibraryType;
+      out[type] = (out[type] ?? 0) + 1;
+    }
+    return out;
   }
 
   /** A picture kept in a message (`LibraryItem.picture`): its bytes, from the chat's file (an archived part only if it's there). */

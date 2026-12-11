@@ -9,6 +9,7 @@ import { mergeIconParts, type IconPart } from './iconParts';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
+import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
 import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
@@ -200,6 +201,9 @@ export const SidebarLeft = createIcon(SidebarLeftIcon, 'SidebarLeft');
 export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
 // the Library page: pictures stacked on one another
 export const Library = createIcon(Album02Icon, 'Library');
+// the Library's views: tiles each as tall as its picture, even tiles (LayoutGrid), rows
+export const LayoutMasonry = createIcon(LayoutDashboardIcon, 'LayoutMasonry');
+export const LayoutList = createIcon(LayoutListIcon, 'LayoutList');
 // the Planning page: a calendar's page
 export const Calendar = createIcon(Calendar03Icon, 'Calendar');
 export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
