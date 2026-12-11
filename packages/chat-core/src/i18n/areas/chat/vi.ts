@@ -132,6 +132,7 @@ export default {
   'chat.question.asked': '{name} đã hỏi',
   'chat.question.asks': '{name} hỏi',
   'chat.question.expired': 'Câu hỏi này đã kết thúc mà không có câu trả lời.',
+  'chat.drop.label': 'Thả tệp vào đây',
   'chat.quote': 'Trích dẫn',
   'chat.rail.label': 'Tin nhắn của bạn',
   'chat.selection.label': 'Văn bản đã chọn',

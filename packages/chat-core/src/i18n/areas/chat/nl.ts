@@ -135,6 +135,7 @@ export default {
   'chat.question.asked': '{name} vroeg',
   'chat.question.asks': '{name} vraagt',
   'chat.question.expired': 'Deze vraag is afgelopen zonder antwoord.',
+  'chat.drop.label': 'Zet bestanden hier neer',
   'chat.quote': 'Citeren',
   'chat.rail.label': 'Jouw berichten',
   'chat.selection.label': 'Geselecteerde tekst',

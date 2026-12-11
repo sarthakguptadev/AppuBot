@@ -132,6 +132,7 @@ export default {
   'chat.question.asked': '{name} の質問',
   'chat.question.asks': '{name} からの質問',
   'chat.question.expired': 'この質問は回答のないまま終了しました。',
+  'chat.drop.label': 'ここにファイルをドロップ',
   'chat.quote': '引用',
   'chat.rail.label': 'あなたのメッセージ',
   'chat.selection.label': '選択したテキスト',

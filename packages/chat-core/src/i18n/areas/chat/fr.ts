@@ -135,6 +135,7 @@ export default {
   'chat.question.asked': '{name} a demandé',
   'chat.question.asks': '{name} demande',
   'chat.question.expired': 'Cette question s’est terminée sans réponse.',
+  'chat.drop.label': 'Déposez les fichiers ici',
   'chat.quote': 'Citer',
   'chat.rail.label': 'Vos messages',
   'chat.selection.label': 'Texte sélectionné',

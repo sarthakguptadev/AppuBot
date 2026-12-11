@@ -141,6 +141,7 @@ export default {
   'chat.question.asked': '{name} спросил',
   'chat.question.asks': '{name} спрашивает',
   'chat.question.expired': 'Время на ответ на этот вопрос истекло.',
+  'chat.drop.label': 'Перетащите файлы сюда',
   'chat.quote': 'Цитировать',
   'chat.rail.label': 'Ваши сообщения',
   'chat.selection.label': 'Выделенный текст',

@@ -132,6 +132,7 @@ export default {
   'chat.question.asked': '{name} bertanya',
   'chat.question.asks': '{name} bertanya',
   'chat.question.expired': 'Pertanyaan ini berakhir tanpa jawaban.',
+  'chat.drop.label': 'Lepas file di sini',
   'chat.quote': 'Kutip',
   'chat.rail.label': 'Pesan Anda',
   'chat.selection.label': 'Teks terpilih',

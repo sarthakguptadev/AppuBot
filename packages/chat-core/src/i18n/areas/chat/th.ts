@@ -132,6 +132,7 @@ export default {
   'chat.question.asked': '{name} ถาม',
   'chat.question.asks': '{name} ถาม',
   'chat.question.expired': 'คำถามนี้สิ้นสุดลงโดยไม่มีคำตอบ',
+  'chat.drop.label': 'วางไฟล์ที่นี่',
   'chat.quote': 'อ้างอิง',
   'chat.rail.label': 'ข้อความของคุณ',
   'chat.selection.label': 'ข้อความที่เลือก',

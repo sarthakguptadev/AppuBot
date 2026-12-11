@@ -137,6 +137,7 @@ export const en = {
   'chat.question.asked': '{name} asked',
   'chat.question.asks': '{name} asks',
   'chat.question.expired': 'This question ended without an answer.',
+  'chat.drop.label': 'Drop files here',
   'chat.quote': 'Quote',
   'chat.rail.label': 'Your messages',
   'chat.selection.label': 'Selected text',

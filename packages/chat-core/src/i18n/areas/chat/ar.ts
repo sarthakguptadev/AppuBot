@@ -147,6 +147,7 @@ export default {
   'chat.question.asked': 'سأل {name}',
   'chat.question.asks': 'يسأل {name}',
   'chat.question.expired': 'انتهى هذا السؤال دون رد.',
+  'chat.drop.label': 'أفلت الملفات هنا',
   'chat.quote': 'اقتباس',
   'chat.rail.label': 'رسائلك',
   'chat.selection.label': 'النص المحدد',

@@ -27,6 +27,7 @@ import { Transcript } from './Transcript';
 import { SetupPill, SuggestionPills } from './Suggestions';
 import { ThreadSearch } from './ThreadSearch';
 import { QuoteSelection } from './QuoteSelection';
+import { useDropZone } from './DropZone';
 import { CloudStateNotice, useCloudNoticeKind } from '../cloud/CloudStateNotice';
 import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
@@ -190,6 +191,8 @@ export function ThreadView() {
     opened.current.add(key);
     void rpc('threads.start', { botId }).catch(() => undefined);
   }, [botId, threadId, connected, idle, isCurrent, isEmpty]);
+  // files dragged over the chat go into this chat's draft (the same key as the composer's below)
+  const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
 
   if (!bot) {
     return (
@@ -255,6 +258,7 @@ export function ThreadView() {
         ) : (
           <motion.div
             key="chat"
+            onDragEnter={dropZone.onDragEnter}
             className="relative flex min-h-0 flex-1 flex-col"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: reduce ? 0 : 0.15, ease: 'easeOut' }}
@@ -291,6 +295,7 @@ export function ThreadView() {
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0 || !!thread?.held} />
               </div>
             </div>
+            {dropZone.panel}
           </motion.div>
         )}
       </AnimatePresence>

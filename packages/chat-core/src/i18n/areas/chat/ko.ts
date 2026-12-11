@@ -132,6 +132,7 @@ export default {
   'chat.question.asked': '{name}의 질문',
   'chat.question.asks': '{name}이(가) 묻습니다',
   'chat.question.expired': '이 질문은 답변 없이 종료되었습니다.',
+  'chat.drop.label': '여기에 파일을 놓으세요',
   'chat.quote': '인용',
   'chat.rail.label': '내 메시지',
   'chat.selection.label': '선택한 텍스트',

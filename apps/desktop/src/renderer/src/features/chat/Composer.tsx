@@ -42,6 +42,7 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
+import { DROP_EVENT, type DropRequest } from './DropZone';
 import { glideHeight } from './heightGlide';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
@@ -287,6 +288,16 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     window.addEventListener(QUOTE_EVENT, onQuote);
     return () => window.removeEventListener(QUOTE_EVENT, onQuote);
   }, [thread?.id]);
+  // files dropped on the chat around it (DropZone)
+  const addDropped = useRef<(files: globalThis.File[]) => void>(() => undefined);
+  useEffect(() => {
+    const onDrop = (e: Event) => {
+      const d = (e as CustomEvent<DropRequest>).detail;
+      if (d.draftKey === draftKey) { addDropped.current(d.files); ta.current?.focus(); }
+    };
+    window.addEventListener(DROP_EVENT, onDrop);
+    return () => window.removeEventListener(DROP_EVENT, onDrop);
+  }, [draftKey]);
   useEffect(() => { drafts.set(draftKey, text); }, [draftKey, text]);
 
   // the "/" menu of the agent's commands is off (owner's call, 2026-11-07): a "/" is just text, and a typed command
@@ -498,6 +509,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     else pushToast({ title: t('chat.composer.imageFailed'), body: t('chat.composer.imageFailedBody'), level: 'error' });
   };
 
+  addDropped.current = (picked) => { void addFiles(picked); };
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
     if (files.length) { e.preventDefault(); void addFiles(files); }

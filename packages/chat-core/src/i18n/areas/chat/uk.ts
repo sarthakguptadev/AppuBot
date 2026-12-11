@@ -141,6 +141,7 @@ export default {
   'chat.question.asked': '{name} запитав',
   'chat.question.asks': '{name} запитує',
   'chat.question.expired': 'Час на відповідь на це запитання минув.',
+  'chat.drop.label': 'Перетягніть файли сюди',
   'chat.quote': 'Цитувати',
   'chat.rail.label': 'Ваші повідомлення',
   'chat.selection.label': 'Виділений текст',
