@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine, RoutineRun } from '@appubot/protocol';
-import { DAY_CAP, byHour, droppedSettings, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
+import { DAY_CAP, byHour, droppedSettings, sameZone, historyStatus, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
 
 const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Routine => ({
   id, botId: 'bot_a', name: id, prompt: 'p', schedule, enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0, ...extra,
@@ -125,5 +125,12 @@ describe('planning', () => {
     expect(droppedSettings({ newThread: true }, got)).toBe(true);
     expect(droppedSettings({ onLimit: 'skip', onMissed: 'once' }, { ...got, onLimit: 'skip', onMissed: 'once' })).toBe(false);
     expect(droppedSettings({ onLimit: 'wait', onMissed: 'skip', newThread: false }, got)).toBe(false);
+  });
+
+  it('treats a zone and its old name as one', () => {
+    expect(sameZone('Asia/Kolkata', 'Asia/Calcutta')).toBe(true);
+    expect(sameZone('Europe/Kiev', 'Europe/Kyiv')).toBe(true);
+    expect(sameZone('Asia/Kolkata', 'Asia/Tokyo')).toBe(false);
+    expect(sameZone('Not/AZone', 'Not/AZone')).toBe(true);
   });
 });

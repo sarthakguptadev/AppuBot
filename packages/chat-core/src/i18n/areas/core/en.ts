@@ -317,4 +317,7 @@ export const en = {
   'ctx.removeReaction': 'Remove reaction',
   'ctx.remove': 'Remove',
   'ctx.showDetails': 'Show details',
+  'sidebar.hold.limit': 'Limit',
+  'sidebar.hold.line': 'Waiting for limit · {time}',
+  'sidebar.hold.lineLater': 'Waiting for limit',
 } as const;

@@ -8,8 +8,8 @@
  * own, so its next threads start on it.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
-import { botLoginsText } from '@appubot/chat-core';
+import { CLOUD_VOICE_NAMES, DEFAULT_VOICE_TTS_MODEL, findVoiceModel, offersFastMode, withModelOption, type BackupModel, type Bot, type BotFollow, type CloudReader, type ReadWith } from '@appubot/protocol';
+import { asksFirst, botLoginsText } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, MarkdownEditor, Menu, Select, SettingsCard, Switch, cn, type MenuItem } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
@@ -32,6 +32,8 @@ import { usePasswordManagers } from '../vault/PasswordManagers';
 import { PasswordManagerMark } from '../settings/brandLogos';
 import { openUsage } from '../usage/usageFocus';
 
+/** no default backups (a stable empty list for the store's selector) */
+const NO_BACKUPS: readonly BackupModel[] = [];
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
 const ROW_LABEL = 'shrink-0 text-copy text-fg';
 /** a picker at a row's end: its value in the row's own type, its chevron on the row's right edge, a long name cut short */
@@ -288,7 +290,9 @@ export function BotPanel() {
   /** the bot whose backup models are open */
   const [backupsFor, setBackupsFor] = useState<string | null>(null);
   const backupModels = useStore((s) => !!s.system?.backupModels);
-  const defaultBackups = useStore((s) => s.settings?.defaultBackups?.length ?? 0);
+  const defaultList = useStore((s) => s.settings?.defaultBackups ?? NO_BACKUPS);
+  const defaultBackups = defaultList.length;
+  const holds = useStore((s) => !!s.system?.heldMessages);
   const own = useOwnValues(bot);
   if (!bot) return <EmptyState title={t('bots.panel.none')} body={t('bots.panel.none.body')} />;
   // the chat on screen, when it is this bot's
@@ -388,7 +392,10 @@ export function BotPanel() {
             className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
           >
             <span className={ROW_LABEL}>{t('bots.panel.backups')}</span>
-            <span className="min-w-0 flex-1 truncate text-end text-ui tabular-nums text-muted">{bot.backups?.length ? bot.backups.length : defaultBackups ? t('bots.panel.backups.default', { count: defaultBackups }) : t('bots.panel.backups.none')}</span>
+            <span className="min-w-0 flex-1 truncate text-end text-ui tabular-nums text-muted">
+              {holds ? `${asksFirst(bot, bot.backups?.length ? bot.backups : defaultList) ? t('bots.backups.askFirst') : t('bots.backups.automatic')} · ` : ''}
+              {bot.backups?.length ? bot.backups.length : defaultBackups ? t('bots.panel.backups.default', { count: defaultBackups }) : t('bots.panel.backups.none')}
+            </span>
             <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted" />
           </button>
         ) : null}

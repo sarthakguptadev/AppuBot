@@ -291,4 +291,7 @@ export default {
   'ctx.removeReaction': 'Hapus reaksi',
   'ctx.remove': 'Hapus',
   'ctx.showDetails': 'Lihat detail',
+  "sidebar.hold.limit": "Batas",
+  "sidebar.hold.line": "Menunggu batas · {time}",
+  "sidebar.hold.lineLater": "Menunggu batas",
 } satisfies Translation<typeof en>;

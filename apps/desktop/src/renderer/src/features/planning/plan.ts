@@ -57,6 +57,20 @@ export function zoneOffset(timeZone: string, at: number): number | null {
 
 export const localZone = (): string | undefined => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 
+/**
+ * Whether two zones keep the same clock: one zone under two names (Asia/Calcutta, Asia/Kolkata), or two whose
+ * offsets agree all through the coming year.
+ */
+export function sameZone(a: string, b: string, now = Date.now()): boolean {
+  if (a === b) return true;
+  for (let m = 0; m < 12; m += 3) {
+    const at = now + m * 30 * 86_400_000;
+    const x = zoneOffset(a, at), y = zoneOffset(b, at);
+    if (x === null || y === null || x !== y) return false;
+  }
+  return true;
+}
+
 /** a routine came back without settings it was sent: the computer's AppuBot is older and dropped them */
 export function droppedSettings(sent: Pick<Routine, 'once' | 'onLimit' | 'onMissed' | 'newThread'>, got: Routine): boolean {
   return (sent.once != null && got.once == null) || (!!sent.newThread && !got.newThread)
@@ -70,7 +84,8 @@ export function droppedSettings(sent: Pick<Routine, 'once' | 'onLimit' | 'onMiss
  */
 function cronsOf(r: Routine, computerZone: string | undefined): (at: number) => Cron | null {
   const timeZone = r.timeZone ?? computerZone;
-  const own = !timeZone || timeZone === localZone();
+  const here = localZone();
+  const own = !timeZone || !here || sameZone(timeZone, here);
   const crons = new Map<number | 'local', Cron | null>();
   return (at) => {
     const offset = own ? 'local' : zoneOffset(timeZone!, at) ?? 'local';

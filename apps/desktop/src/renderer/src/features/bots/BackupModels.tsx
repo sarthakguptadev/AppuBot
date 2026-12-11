@@ -7,9 +7,10 @@
  */
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { BACKUP_MODELS_MAX, type BackupModel, type Bot } from '@appubot/protocol';
-import { agentDisplayName, backupsOf, suggestBackups } from '@appubot/chat-core';
+import { agentDisplayName, asksFirst, backupSkip, backupsOf, suggestBackups } from '@appubot/chat-core';
 import { ArrowDown, ArrowUp, ChevronLeft, Plus, X } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, SETTINGS_ROW, SettingsCard, cn } from '../../components/ui';
+import { Button, EmptyState, Icon, SETTINGS_ROW, SettingsCard, Switch, cn } from '../../components/ui';
+import { useNow } from '../../lib/hooks';
 import { updateBot } from '../../lib/actions';
 import { getState, ui, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -30,6 +31,9 @@ export function BackupModels({ bot, onBack }: { bot: Bot; onBack: () => void }) 
   const list = backupsOf(bot, settings);
   const inherited = !bot.backups?.length && list.length > 0;
   const save = (backups: BackupModel[]) => void updateBot(bot, { backups }, { errorTitle: t('bots.backups.saveFailed') });
+  // a computer that holds a message at a usage limit (`Thread.held`) asks first, or switches by itself
+  const holds = useStore((s) => !!s.system?.heldMessages);
+  const ask = asksFirst(bot, list);
   return (
     <div className="flex h-full flex-col overflow-y-auto px-3.5 pt-1 pb-24">
       <div className="mb-2 flex h-8 shrink-0 items-center gap-2">
@@ -42,6 +46,14 @@ export function BackupModels({ bot, onBack }: { bot: Bot; onBack: () => void }) 
           {t('bots.panel.backups')}
         </button>
       </div>
+      {holds ? (
+        <SettingsCard className="mb-3 shrink-0">
+          <div className="flex min-h-11 items-center gap-3 ps-3.5 pe-3">
+            <span className="min-w-0 flex-1 truncate text-copy text-fg">{t('bots.backups.ask')}</span>
+            <Switch checked={ask} onChange={(v) => void updateBot(bot, { backupAsk: v }, { errorTitle: t('bots.backups.saveFailed') })} label={t('bots.backups.ask')} />
+          </div>
+        </SettingsCard>
+      ) : null}
       <BackupList list={list} own={bot} save={save} title={inherited ? t('bots.backups.default') : undefined} />
       {bot.backups?.length && settings?.defaultBackups?.length ? (
         <div className="mt-2 flex shrink-0 justify-end">
@@ -64,6 +76,8 @@ export function BackupList({ list, own: ownModel, save, title, settings }: {
 }) {
   const t = useT();
   const providers = useStore((s) => s.providers);
+  const limits = useStore((s) => s.limits);
+  const now = useNow();
   const own = { providerId: ownModel.providerId, ...(ownModel.modelId ? { modelId: ownModel.modelId } : {}) };
   const suggested = useMemo(() => suggestBackups(own, providers, list), [own.providerId, own.modelId, providers, list]);
   // the rows name their models from each agent's catalog, read here since no picker has been opened yet
@@ -110,6 +124,10 @@ export function BackupList({ list, own: ownModel, save, title, settings }: {
                 onChange={(n) => save(list.map((x, j) => (j === i ? picked(x, n) : x)))}
               />
             </span>
+            {(() => {
+              const skip = backupSkip(b, providers, limits, now);
+              return skip ? <span className="me-1 hidden min-w-0 shrink truncate text-note text-muted @[360px]:inline">{t(skip === 'limit' ? 'bots.backups.skip.limit' : 'bots.backups.skip.off')}</span> : null;
+            })()}
             <Button size="icon-xs" variant="ghost" icon={ArrowUp} disabled={i === 0} onClick={() => move(i, -1)} aria-label={t('bots.backups.moveUp')} title={t('bots.backups.moveUp')} />
             <Button size="icon-xs" variant="ghost" icon={ArrowDown} disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={t('bots.backups.moveDown')} title={t('bots.backups.moveDown')} />
             <Button size="icon-xs" variant="ghost" icon={X} onClick={() => save(list.filter((_, j) => j !== i))} aria-label={t('bots.backups.remove')} title={t('bots.backups.remove')} />

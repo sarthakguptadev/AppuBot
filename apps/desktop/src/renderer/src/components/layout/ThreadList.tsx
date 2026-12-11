@@ -1,10 +1,11 @@
 import { t as tr, useT } from '../../lib/i18n';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition } from 'motion/react';
-import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread } from '@appubot/protocol';
-import { isGoing, isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
-import { MoreHorizontal, RefreshCw, Square, Trash2 } from '../ui/icons';
-import { Button, Menu, Spinner, cn, contextMenu, type MenuItem } from '../ui';
+import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread, type ThreadHold } from '@appubot/protocol';
+import { holdTime, isGoing, isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
+import { Clock, MoreHorizontal, RefreshCw, Square, Trash2 } from '../ui/icons';
+import { Button, Icon, Menu, Spinner, cn, contextMenu, type MenuItem } from '../ui';
+import { useNow } from '../../lib/hooks';
 import { threadMenuItems } from './rowMenus';
 import { call, deleteThread, openThread, renameThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -299,7 +300,7 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, away
               <SideCount count={side.under} />
               <StatusMark mark={side.mark} fresh={side.fresh} />
             </>
-          ) : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
+          ) : t.held ? <LimitChip held={t.held} /> : markOf(state) ? <StatusMark mark={markOf(state)} /> : timeAgo(threadActiveAt(t))}
         </span>
       </button>
       <span className="pointer-events-none absolute top-1/2 end-1 flex -translate-y-1/2 opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
@@ -309,6 +310,26 @@ function ThreadRow({ t, state, side, nested, renaming, onRename, onRenamed, away
         />
       </span>
     </div>
+  );
+}
+
+/** when a held message goes (`Thread.held`): "16:40" today, "Thu 09:00" on another day; undefined while not known */
+const heldTime = (held: ThreadHold, now: number): string | undefined => (held.until && held.until > now ? holdTime(held.until, now) : undefined);
+
+/** a row's line while its message waits on a usage limit: "Waiting for limit · 16:40" */
+export function heldLine(held: ThreadHold, now = Date.now()): string {
+  const time = heldTime(held, now);
+  return time ? tr('sidebar.hold.line', { time }) : tr('sidebar.hold.lineLater');
+}
+
+/** A row whose message waits on a usage limit: a small grey chip with a clock and when it goes ("Limit" while not known). */
+export function LimitChip({ held }: { held: ThreadHold }) {
+  const now = useNow();
+  return (
+    <span title={heldLine(held, now)} className="ab-pill inline-flex h-4 shrink-0 items-center gap-[3px] rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] ps-1 pe-1.5 text-[10.5px] leading-none font-medium tabular-nums text-muted">
+      <Icon icon={Clock} size={10} className="shrink-0" />
+      {heldTime(held, now) ?? tr('sidebar.hold.limit')}
+    </span>
   );
 }
 

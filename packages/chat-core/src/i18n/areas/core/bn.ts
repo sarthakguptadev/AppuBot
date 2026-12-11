@@ -292,4 +292,7 @@ export default {
   'ctx.removeReaction': 'প্রতিক্রিয়া সরান',
   'ctx.remove': 'সরান',
   'ctx.showDetails': 'বিস্তারিত দেখুন',
+  "sidebar.hold.limit": "সীমা",
+  "sidebar.hold.line": "সীমার অপেক্ষা · {time}",
+  "sidebar.hold.lineLater": "সীমার অপেক্ষা",
 } satisfies Translation<typeof en>;

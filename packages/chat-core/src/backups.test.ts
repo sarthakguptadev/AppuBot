@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Provider } from '@appubot/protocol';
-import { asksFirst, backupsOf, canBackUp, suggestBackups } from './backups';
+import type { Provider, ProviderLimits } from '@appubot/protocol';
+import { asksFirst, backupSkip, backupsOf, canBackUp, holdPick, suggestBackups } from './backups';
 
 const agent = (id: string, o: Partial<Provider> = {}): Provider => ({
   id, name: id, description: '', command: id, args: [], env: {}, icon: 'bot', builtin: true, enabled: true, installed: true, authStatus: 'authenticated',
@@ -62,5 +62,28 @@ describe('suggested backup models', () => {
   it('never offers more than the list has room for', () => {
     const have = Array.from({ length: 7 }, (_, i) => ({ providerId: `x${i}` }));
     expect(suggestBackups({ providerId: 'claude-code' }, [agent('codex'), agent('grok')], have)).toHaveLength(1);
+  });
+});
+
+describe('a held message\u2019s backups', () => {
+  const NOW = Date.UTC(2026, 11, 11, 9, 0);
+  const out = (providerId: string): ProviderLimits => ({
+    providerId, status: 'ok', updatedAt: NOW, source: 'codex',
+    windows: [{ id: 'five_hour', label: '5-hour', minutes: 300, usedPercent: 100, resetsAt: NOW + 3_600_000, scope: { kind: 'all' }, status: 'rejected' }],
+  });
+  const providers = [agent('claude-code'), agent('codex'), agent('grok'), agent('kimi', { auth: { state: 'logged_out', checkedAt: 0 } })];
+
+  it('skips one at its limit, and one whose agent can\u2019t run now', () => {
+    expect(backupSkip({ providerId: 'codex' }, providers, [out('codex')], NOW)).toBe('limit');
+    expect(backupSkip({ providerId: 'kimi' }, providers, [], NOW)).toBe('off');
+    expect(backupSkip({ providerId: 'gone' }, providers, [], NOW)).toBe('off');
+    expect(backupSkip({ providerId: 'grok' }, providers, [out('codex')], NOW)).toBeUndefined();
+  });
+
+  it('offers the first backup that can answer, else a suggestion, never the model it is held on', () => {
+    const held = { providerId: 'claude-code', modelId: 'opus' };
+    expect(holdPick(held, [{ providerId: 'kimi' }, { providerId: 'codex', modelId: 'm1' }, { providerId: 'grok' }], providers, [out('codex')], NOW)).toEqual({ providerId: 'grok' });
+    expect(holdPick(held, [held], providers, [], NOW)).toEqual({ providerId: 'codex' });
+    expect(holdPick(held, [], [agent('claude-code')], [], NOW)).toBeUndefined();
   });
 });

@@ -291,4 +291,7 @@ export default {
   'ctx.removeReaction': 'リアクションを取り消す',
   'ctx.remove': '削除',
   'ctx.showDetails': '詳細を表示',
+  "sidebar.hold.limit": "上限",
+  "sidebar.hold.line": "上限を待機中 · {time}",
+  "sidebar.hold.lineLater": "上限を待機中",
 } satisfies Translation<typeof en>;

@@ -1,13 +1,13 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
+import { SEGMENT_RECT, SEGMENT_TRACK_RECT } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer, rpc } from '../../lib/gateway';
@@ -17,7 +17,7 @@ import { onTurnDone } from '../../lib/events';
 import { t as tr, useT } from '../../lib/i18n';
 import { CreateCard, type CreateAt } from './PlanningCreate';
 import { ClockBand, PlanError, PlanHero, PlanSkeleton, clockChangeIn } from './PlanningStates';
-import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, upcoming, weekDays, type PlanRun } from './plan';
+import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, sameZone, upcoming, weekDays, type PlanRun } from './plan';
 
 type View = 'day' | 'week' | 'month';
 /** runs a day shows before "+N more" */
@@ -76,7 +76,7 @@ function useZoneMove(routines: readonly Routine[], loaded: boolean): void {
   const answered = useStore((s) => s.remembered[key] !== undefined);
   useEffect(() => {
     if (!loaded || !zone || answered) return;
-    const stale = routines.filter((r) => r.once == null && r.timeZone && r.timeZone !== zone);
+    const stale = routines.filter((r) => r.once == null && r.timeZone && !sameZone(r.timeZone, zone));
     if (!stale.length) return;
     const from = activeComputer();
     const id = `zone-move:${from}`;
@@ -116,6 +116,7 @@ export function PlanningView() {
   const routines = useStore((s) => s.routines);
   const bots = useStore((s) => s.bots);
   const timeZone = useStore((s) => s.system?.timeZone);
+  const host = useStore((s) => s.system?.hostName);
   const narrow = useNarrow();
   const today = dayStart(now);
   const [view, setViewState] = useState<View>(kept.view);
@@ -192,7 +193,7 @@ export function PlanningView() {
 
   return (
     <PageFrame
-      title={t('planning.title')}
+      title={narrow && host ? <>{t('planning.title')} <span className="font-normal text-muted">/ {host}</span></> : t('planning.title')}
       titleRef={title}
       className="planning-page"
       lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
@@ -279,6 +280,23 @@ const onEmpty = (e: { target: EventTarget }) => !(e.target as HTMLElement).close
 /** Day, Week or Month: segments on a rounded track */
 function ViewSwitch({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
   const group = useRef<HTMLDivElement>(null);
+  // the chosen segment's pill: it slides to a new pick, and is put in place without sliding on first paint or a resize
+  const [pill, setPill] = useState<{ left: number; width: number; slide: boolean } | null>(null);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    const el = group.current;
+    if (!el) return;
+    const place = (slide: boolean) => {
+      const b = el.querySelector<HTMLElement>('[aria-checked="true"]');
+      if (b) setPill({ left: b.offsetLeft, width: b.offsetWidth, slide });
+    };
+    place(placed.current);
+    placed.current = true;
+    let size = el.offsetWidth;
+    const ro = new ResizeObserver(() => { if (el.offsetWidth !== size) { size = el.offsetWidth; place(false); } });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
   const onKey = (e: ReactKeyboardEvent) => {
     const next = radioTarget(e.key, options.findIndex((o) => o.value === value), options.length);
     if (next === null) return;
@@ -287,7 +305,14 @@ function ViewSwitch({ value, onChange, options, label }: { value: View; onChange
     group.current?.querySelectorAll('button')[next]?.focus();
   };
   return (
-    <div ref={group} role="radiogroup" aria-label={label} className={SEGMENT_TRACK_RECT} onKeyDown={onKey}>
+    <div ref={group} role="radiogroup" aria-label={label} className={cn(SEGMENT_TRACK_RECT, 'relative gap-[3px] rounded-[8px] shadow-[inset_0_0_0_1px_var(--ab-hairline)]')} onKeyDown={onKey}>
+      {pill ? (
+        <span
+          aria-hidden
+          style={{ left: pill.left, width: pill.width }}
+          className={cn('squircle absolute top-[3px] bottom-[3px] rounded-[6px] bg-surface shadow-lift dark:bg-[rgba(255,255,255,.07)]', pill.slide && 'transition-[left,width] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none')}
+        />
+      ) : null}
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -297,10 +322,9 @@ function ViewSwitch({ value, onChange, options, label }: { value: View; onChange
             role="radio"
             aria-checked={on}
             tabIndex={on ? 0 : -1}
-            className={cn(SEGMENT_RECT, SEGMENT_SIZE.md, on ? 'text-fg' : 'text-muted hover:text-fg')}
+            className={cn(SEGMENT_RECT, 'h-7 rounded-[6px] px-3 text-[14px]', on ? 'text-fg' : 'text-muted hover:text-fg')}
             onClick={() => onChange(o.value)}
           >
-            {on ? <SegmentChip rect /> : null}
             <span className="relative">{o.label}</span>
           </button>
         );

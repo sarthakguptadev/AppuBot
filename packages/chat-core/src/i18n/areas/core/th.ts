@@ -291,4 +291,7 @@ export default {
   'ctx.removeReaction': 'เอาความรู้สึกออก',
   'ctx.remove': 'เอาออก',
   'ctx.showDetails': 'ดูรายละเอียด',
+  "sidebar.hold.limit": "ขีดจำกัด",
+  "sidebar.hold.line": "รอขีดจำกัด · {time}",
+  "sidebar.hold.lineLater": "รอขีดจำกัด",
 } satisfies Translation<typeof en>;

@@ -291,4 +291,7 @@ export default {
   'ctx.removeReaction': 'Bỏ cảm xúc',
   'ctx.remove': 'Gỡ',
   'ctx.showDetails': 'Xem chi tiết',
+  "sidebar.hold.limit": "Giới hạn",
+  "sidebar.hold.line": "Đang chờ giới hạn · {time}",
+  "sidebar.hold.lineLater": "Đang chờ giới hạn",
 } satisfies Translation<typeof en>;

@@ -292,4 +292,7 @@ export default {
   'ctx.removeReaction': 'Tepkiyi kaldır',
   'ctx.remove': 'Kaldır',
   'ctx.showDetails': 'Ayrıntıları göster',
+  "sidebar.hold.limit": "Sınır",
+  "sidebar.hold.line": "Sınır bekleniyor · {time}",
+  "sidebar.hold.lineLater": "Sınır bekleniyor",
 } satisfies Translation<typeof en>;

@@ -292,4 +292,7 @@ export default {
   'ctx.removeReaction': 'Reaktion entfernen',
   'ctx.remove': 'Entfernen',
   'ctx.showDetails': 'Details zeigen',
+  "sidebar.hold.limit": "Limit",
+  "sidebar.hold.line": "Wartet auf Limit · {time}",
+  "sidebar.hold.lineLater": "Wartet auf Limit",
 } satisfies Translation<typeof en>;

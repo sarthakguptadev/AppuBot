@@ -291,4 +291,7 @@ export default {
   'ctx.removeReaction': '반응 취소',
   'ctx.remove': '제거',
   'ctx.showDetails': '자세히 보기',
+  "sidebar.hold.limit": "한도",
+  "sidebar.hold.line": "한도 대기 중 · {time}",
+  "sidebar.hold.lineLater": "한도 대기 중",
 } satisfies Translation<typeof en>;
