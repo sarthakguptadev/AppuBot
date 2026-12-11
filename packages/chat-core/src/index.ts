@@ -9,6 +9,8 @@ export * from './handoff';
 export * from './botNames';
 export * from './goals';
 export * from './workflows';
+export * from './workflowFolders';
+export * from './workflowFile';
 export * from './workflowTemplates';
 export * from './workflowChat';
 export * from './sideThreads';

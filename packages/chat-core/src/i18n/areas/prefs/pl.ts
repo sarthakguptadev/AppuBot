@@ -64,6 +64,7 @@ export default {
   "prefs.kw.clock": "czas format zegar godzina time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "animacja ruch kropki piksele tło pusty czat dither dots pixels animation motion empty chat background field",
   "prefs.kw.tooltips": "podpowiedzi pomoc etykiety tooltips tooltip hints hover labels titles help",
+  "prefs.kw.sounds": "dźwięki dźwięk klik ton audio",
   "prefs.kw.shape": "przyciski kształt okrągły pigułka koło rogi zaokrąglone kwadrat buttons shape round pill pills circle circles squircle corners rounded square",
   "prefs.kw.language": "język tłumaczenie interfejs language locale translation interface idioma langue sprache lingua",
   "prefs.kw.model": "domyślny dostawca agent model default provider agent claude codex model",

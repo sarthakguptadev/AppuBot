@@ -21,10 +21,10 @@ import { join } from 'node:path';
 import { Cron } from 'croner';
 import {
   WORKFLOWS_MAX, WORKFLOW_OUTPUT_MAX, WORKFLOW_QUEUE_MAX, WORKFLOW_RETRY_WAIT_MS, WORKFLOW_RUNS_KEPT, WORKFLOW_TIMEOUT_DEFAULT_MIN,
-  WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
-  type MethodParams, type Workflow, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
+  WORKFLOW_AUTO_VERSION_MS, WORKFLOW_VERSIONS_KEPT, WorkflowFoldersSchema, WorkflowVersionSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
+  type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowVersion, type WorkflowVersionInfo, type WorkflowVersionKind, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
-import { connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, stepFailure, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
+import { FolderRefusal, NO_FOLDERS, applyFolderAction, prunedFolders, connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, stepFailure, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -35,6 +35,8 @@ import { nextRunStatus, nextStepStatus, type RunEvent, type StepEvent } from './
 
 const FILE = 'workflows.json';
 const RUNS_FILE = 'workflow-runs.json';
+const FOLDERS_FILE = 'workflow-folders.json';
+const VERSIONS_FILE = 'workflow-versions.json';
 
 type Timer = ReturnType<typeof setTimeout>;
 /** an agent step's turn going: which run and step it is for */
@@ -44,6 +46,8 @@ const clip = (s: string): string => (s.length > WORKFLOW_OUTPUT_MAX ? s.slice(0,
 const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined): WorkflowTokens | undefined =>
   (a || b ? { input: (a?.input ?? 0) + (b?.input ?? 0), output: (a?.output ?? 0) + (b?.output ?? 0) } : undefined);
 const SETTLED = new Set<WorkflowStepRun['status']>(['done', 'failed', 'skipped', 'stopped']);
+/** a board as one string, to tell whether two boards are the same */
+const boardKey = (b: Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>): string => JSON.stringify([b.nodes, b.edges, b.groups ?? [], b.annotations ?? [], b.strokes ?? []]);
 /** a step's name in words: the person's, else its kind's */
 export const stepName = (n: WorkflowNode): string => n.name?.trim() || t(`main.workflows.kind.${n.kind}`);
 
@@ -69,6 +73,10 @@ export function stepErrorLine(error: string | undefined, raw = false): string {
 export class WorkflowsService {
   private file: JsonFile<Workflow[]>;
   private runsFile: JsonFile<WorkflowRun[]>;
+  /** the folders the workflows are sorted into */
+  private foldersFile: JsonFile<WorkflowFolders>;
+  /** saved versions of the boards, newest last */
+  private versionsFile: JsonFile<WorkflowVersion[]>;
   /** schedule triggers' jobs, by `<workflowId>:<nodeId>` */
   private jobs = new Map<string, Cron>();
   /** a step's timer (a wait's end, a try again, an approval's expiry), by `<runId>:<index>` */
@@ -83,6 +91,10 @@ export class WorkflowsService {
     const runs = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((r) => { const p = WorkflowRunSchema.safeParse(r); return p.success ? [p.data] : []; });
     this.file = new JsonFile<Workflow[]>(join(ctx.paths.dataDir, FILE), () => [], 150, ctx.log, workflows);
     this.runsFile = new JsonFile<WorkflowRun[]>(join(ctx.paths.dataDir, RUNS_FILE), () => [], 150, ctx.log, runs);
+    const folders = (raw: unknown) => { const p = WorkflowFoldersSchema.safeParse(raw); return p.success ? p.data : NO_FOLDERS; };
+    this.foldersFile = new JsonFile<WorkflowFolders>(join(ctx.paths.dataDir, FOLDERS_FILE), () => NO_FOLDERS, 150, ctx.log, folders);
+    const versions = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((v) => { const p = WorkflowVersionSchema.safeParse(v); return p.success ? [p.data] : []; });
+    this.versionsFile = new JsonFile<WorkflowVersion[]>(join(ctx.paths.dataDir, VERSIONS_FILE), () => [], 300, ctx.log, versions);
   }
 
   /* ------------------------------------------------------------ workflows */
@@ -134,6 +146,10 @@ export class WorkflowsService {
     const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     this.check(w);
     this.save(w, false);
+    if ((patch.nodes || patch.edges || patch.groups || patch.annotations || patch.strokes) && boardKey(w) !== boardKey(prev)) {
+      const newest = this.versionsOf(id)[0];
+      if (!newest || w.updatedAt - newest.at >= WORKFLOW_AUTO_VERSION_MS) this.addVersion(w, 'auto');
+    }
     return this.schedule(w, true);
   }
 
@@ -143,8 +159,69 @@ export class WorkflowsService {
     this.unschedule(id);
     this.file.update((l) => l.filter((x) => x.id !== id));
     this.runsFile.update((l) => l.filter((r) => r.workflowId !== id));
+    this.versionsFile.update((l) => l.filter((v) => v.workflowId !== id));
     this.ctx.bus.emit('workflow.deleted', { id });
+    const f = this.foldersFile.get();
+    const pruned = prunedFolders(f, new Set(this.list().map((w) => w.id)));
+    if (pruned !== f) { this.foldersFile.set(pruned); this.ctx.bus.emit('workflow.folders', pruned); }
     return { ok: true };
+  }
+
+  /* ------------------------------------------------------------- versions */
+
+  private versionsOf(id: string): WorkflowVersion[] { return this.versionsFile.get().filter((v) => v.workflowId === id).sort((a, b) => b.at - a.at); }
+
+  versions(id: string): WorkflowVersionInfo[] {
+    this.require(id);
+    return this.versionsOf(id).map(({ id: vid, workflowId, kind, at }) => ({ id: vid, workflowId, kind, at }));
+  }
+
+  version(id: string, versionId: string): WorkflowVersion {
+    const v = this.versionsOf(id).find((x) => x.id === versionId);
+    if (!v) throw notFound('Version', versionId);
+    return v;
+  }
+
+  /** Saves the board as it is now as a version (the newest `WORKFLOW_VERSIONS_KEPT` kept) and tells the screen. */
+  private addVersion(w: Workflow, kind: WorkflowVersionKind): void {
+    const at = Math.max(Date.now(), (this.versionsOf(w.id)[0]?.at ?? 0) + 1);
+    const v: WorkflowVersion = { id: newId('wfv'), workflowId: w.id, kind, at, nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes };
+    const keep = new Set([v, ...this.versionsOf(w.id)].slice(0, WORKFLOW_VERSIONS_KEPT).map((x) => x.id));
+    this.versionsFile.update((l) => [...l.filter((x) => x.workflowId !== w.id || keep.has(x.id)), v]);
+    this.ctx.bus.emit('workflow.versions', { id: w.id, versions: this.versions(w.id) });
+  }
+
+  /** A real run starts: the board it runs is saved as a version unless the newest version is that board already. */
+  private versionBeforeRun(w: Workflow): void {
+    const newest = this.versionsOf(w.id)[0];
+    if (!newest || boardKey(newest) !== boardKey(w)) this.addVersion(w, 'run');
+  }
+
+  /** The board goes back to a version; the board as it was is saved first (`restore`), so the restore can be undone. */
+  restore(id: string, versionId: string): Workflow {
+    const w = this.require(id);
+    const v = this.version(id, versionId);
+    this.addVersion(w, 'restore');
+    return this.update(id, { nodes: v.nodes, edges: v.edges, groups: v.groups, annotations: v.annotations, strokes: v.strokes });
+  }
+
+  /* -------------------------------------------------------------- folders */
+
+  folders(): WorkflowFolders { return prunedFolders(this.foldersFile.get(), new Set(this.list().map((w) => w.id))); }
+
+  folderAction(a: WorkflowFolderAction): WorkflowFolders {
+    const before = this.folders();
+    let next: WorkflowFolders;
+    try {
+      next = applyFolderAction(before, a, new Set(this.list().map((w) => w.id)));
+    } catch (e) {
+      if (e instanceof FolderRefusal) throw new RpcError(e.reason === 'unknown-folder' || e.reason === 'unknown-workflow' ? 'not_found' : 'invalid_params', e.message);
+      throw e;
+    }
+    if (next === before) return before;
+    this.foldersFile.set(next);
+    this.ctx.bus.emit('workflow.folders', next);
+    return next;
   }
 
   private unschedule(id: string): void {
@@ -182,7 +259,7 @@ export class WorkflowsService {
     if (!w) return;
     try {
       if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
-      else this.enqueue(w, { trigger: 'schedule', from: nodeId });
+      else { this.versionBeforeRun(w); this.enqueue(w, { trigger: 'schedule', from: nodeId }); }
     } catch (e) {
       this.ctx.log.warn(`workflow ${w.name}: its scheduled run didn't start`, errMsg(e));
     }
@@ -236,7 +313,9 @@ export class WorkflowsService {
       if (!node) throw notFound('Step', o.from);
       if (node.locked) throw new RpcError('invalid_params', t('shared.workflow.locked'));
     }
-    return o.dryRun ? this.dryRun(w, o) : this.enqueue(w, { trigger: 'manual', input: o.input, from: o.from, only: o.only });
+    if (o.dryRun) return this.dryRun(w, o);
+    this.versionBeforeRun(w);
+    return this.enqueue(w, { trigger: 'manual', input: o.input, from: o.from, only: o.only });
   }
 
   private nextNumber(workflowId: string): number {

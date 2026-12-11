@@ -5,16 +5,16 @@
  * `&workflows=empty` starts with none; `&workflows=running` opens with a run going; `old`, `fail` and `slow` show a
  * computer too old for workflows, a list that can't be read and one still on its way; `newer`, a board with a step from
  * a later version (`&role=limited`: a device that may only look); `made`, Appu making one from its chat 6 s in. Dry runs use the computer's
- * own walk (chat-core `dryRunBoard`).
+ * own walk (chat-core `dryRunBoard`). `&workflowFolders=1` sorts the invoices board into a folder.
  */
-import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
-import { dryRunBoard, feedsOf, groupsOn, runScope, upstreamOf, workflowNodeText } from '@appubot/chat-core';
+import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowFolders, type WorkflowNode, type WorkflowVersion, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
+import { NO_FOLDERS, applyFolderAction, prunedFolders, dryRunBoard, feedsOf, groupsOn, runScope, upstreamOf, workflowNodeText } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, ago } from './mockIds';
 
-type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer'>;
+type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.folders' | 'workflows.folder' | 'workflows.versions' | 'workflows.version' | 'workflows.restore' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer'>;
 
 const BOT_NAMES: Record<string, string> = { [IDS.appu]: 'Appu', [IDS.ledger]: 'Ledger' };
 /** how long a bot "takes" in the preview */
@@ -98,6 +98,18 @@ function pastRuns(w: Workflow): WorkflowRun[] {
 export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
   const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('workflows') : null;
   let workflows: Workflow[] = mode === 'empty' ? [] : samples();
+  const sorted = typeof location !== 'undefined' && new URLSearchParams(location.search).get('workflowFolders') === '1' && mode !== 'empty';
+  // saved versions: the invoices board as it was before its approval step, and before its last run
+  let versions: WorkflowVersion[] = workflows.flatMap((w) => (w.id !== 'wfl_invoices' ? [] : [
+    { id: 'wfv_1', workflowId: w.id, kind: 'auto' as const, at: ago(3 * DAY), nodes: w.nodes.filter((n) => n.kind !== 'approval'), edges: w.edges.filter((e) => e.from !== 'n_ok' && e.to !== 'n_ok'), groups: [], annotations: [], strokes: [] },
+    { id: 'wfv_2', workflowId: w.id, kind: 'run' as const, at: ago(2 * DAY + 3 * HOUR), nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes },
+  ]));
+  const versionInfos = (id: string) => versions.filter((v) => v.workflowId === id).sort((a, b) => b.at - a.at).map(({ id: vid, workflowId, kind, at }) => ({ id: vid, workflowId, kind, at }));
+  const addVersion = (w: Workflow, kind: WorkflowVersion['kind']) => {
+    versions = [...versions, { id: newId('wfv'), workflowId: w.id, kind, at: Date.now(), nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes }];
+    g.emit('workflow.versions', { id: w.id, versions: versionInfos(w.id) });
+  };
+  let folders: WorkflowFolders = sorted ? { folders: [{ id: 'fld_money', name: 'Finance' }], placement: { wfl_invoices: 'fld_money' } } : NO_FOLDERS;
   let runs: WorkflowRun[] = workflows.flatMap(pastRuns);
   for (const w of workflows) { const last = runs.filter((r) => r.workflowId === w.id).at(-1); if (last) w.lastRun = { id: last.id, number: last.number, status: last.status, at: last.startedAt! }; }
 
@@ -195,7 +207,22 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
       return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, id: newId('wfl'), createdAt: now, updatedAt: now }));
     },
     'workflows.update': (p) => { const w = find(p.id); const nodes = p.patch.nodes ?? w.nodes; return putW(WorkflowSchema.parse({ ...w, ...p.patch, groups: groupsOn(nodes, p.patch.groups ?? w.groups), id: w.id, updatedAt: Date.now() })); },
-    'workflows.delete': (p) => { find(p.id); workflows = workflows.filter((x) => x.id !== p.id); runs = runs.filter((r) => r.workflowId !== p.id); g.emit('workflow.deleted', { id: p.id }); return { ok: true }; },
+    'workflows.delete': (p) => { find(p.id); workflows = workflows.filter((x) => x.id !== p.id); runs = runs.filter((r) => r.workflowId !== p.id); g.emit('workflow.deleted', { id: p.id }); folders = prunedFolders(folders, new Set(workflows.map((x) => x.id))); g.emit('workflow.folders', folders); return { ok: true }; },
+    'workflows.versions': (p) => { find(p.id); return versionInfos(p.id); },
+    'workflows.version': (p) => { const v = versions.find((x) => x.workflowId === p.id && x.id === p.versionId); if (!v) throw new GatewayError('not_found', 'No such version'); return v; },
+    'workflows.restore': (p) => {
+      const w = find(p.id);
+      const v = versions.find((x) => x.workflowId === p.id && x.id === p.versionId);
+      if (!v) throw new GatewayError('not_found', 'No such version');
+      addVersion(w, 'restore');
+      return putW(WorkflowSchema.parse({ ...w, nodes: v.nodes, edges: v.edges, groups: v.groups, annotations: v.annotations, strokes: v.strokes, updatedAt: Date.now() }));
+    },
+    'workflows.folders': () => folders,
+    'workflows.folder': (p) => {
+      try { folders = applyFolderAction(folders, p, new Set(workflows.map((x) => x.id))); } catch (e) { throw new GatewayError('invalid_params', String(e)); }
+      g.emit('workflow.folders', folders);
+      return folders;
+    },
     'workflows.run': (p) => {
       const w = find(p.id);
       if (!p.dryRun) return start(w, p);

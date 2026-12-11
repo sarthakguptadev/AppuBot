@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'เงาแบบจุดลอยช้า ๆ หลังแชทว่าง คลิกที่ว่างเพื่อสร้างระลอก หยุดนิ่งเมื่อเปิดลดการเคลื่อนไหว',
   'appearance.tooltips': 'คำแนะนำเครื่องมือ',
   'appearance.tooltips.desc': 'ป้ายเล็ก ๆ ที่ปรากฏเมื่อวางตัวชี้ค้างไว้บนปุ่ม',
+  'appearance.sounds': 'เสียง',
+  'appearance.sounds.desc': 'เสียงคลิกเบาๆ เมื่อเลือกบางอย่าง และเสียงต่ำเมื่อเกิดข้อผิดพลาด',
   'appearance.chatBackground': 'พื้นหลังแชต',
   'appearance.chatBackground.none': 'ไม่มี',
   'appearance.chatBackground.mountains': 'ภูเขา',

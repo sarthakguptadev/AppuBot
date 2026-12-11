@@ -4,7 +4,8 @@
 // the protocol's schemas first, so a workflow saved in an older shape (a list of steps) shows as a board and one
 // that can't be read is left out instead of breaking the page.
 import { create } from 'zustand';
-import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowFoldersSchema, WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, WorkflowVersionInfoSchema, WorkflowVersionSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowRun, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
+import { NO_FOLDERS, applyFolderAction } from '@appubot/chat-core';
 import { GatewayError, activeComputer, rpc, type ComputerId } from '../../lib/gateway';
 import { call as callOn } from '../../lib/actions';
 import { t } from '../../lib/i18n';
@@ -13,6 +14,8 @@ import { remember } from '../../lib/remembered';
 import { tellMade } from './madeToast';
 
 export const WORKFLOWS_KEY = 'workflows';
+/** the folders the workflows are sorted into, remembered per computer as the boards are */
+export const FOLDERS_KEY = 'workflowFolders';
 
 interface RunsState {
   /** the computer the runs below are from */
@@ -33,6 +36,16 @@ function markOld(on: ComputerId, old: boolean): void {
 const call: typeof callOn = (method, params, opts = {}) => callOn(method, params, { errorTitle: t('workflows.failed'), ...opts });
 
 export const useRuns = create<RunsState>(() => ({ computer: activeComputer(), byWorkflow: {}, older: {} }));
+
+/** the saved versions of the workflows opened, newest first (fresh from the computer each time one opens) */
+export const useVersions = create<{ computer: string; byWorkflow: Record<string, WorkflowVersionInfo[]> }>(() => ({ computer: activeComputer(), byWorkflow: {} }));
+const versionsHere = (): Record<string, WorkflowVersionInfo[]> => {
+  const s = useVersions.getState();
+  if (s.computer === activeComputer()) return s.byWorkflow;
+  useVersions.setState({ computer: activeComputer(), byWorkflow: {} });
+  return {};
+};
+const asVersionInfos = (raw: unknown): WorkflowVersionInfo[] => (Array.isArray(raw) ? raw.flatMap((x) => { const r = WorkflowVersionInfoSchema.safeParse(x); return r.success ? [r.data] : []; }) : []);
 
 /** the runs kept for the computer on screen (those of another are dropped first) */
 function runsHere(): RunsState['byWorkflow'] {
@@ -116,11 +129,18 @@ export function workflowUpdated(raw: Workflow): void {
 }
 export function workflowDeleted(id: string): void {
   remember(WORKFLOWS_KEY, keptList().filter((x) => idOf(x) !== id));
+  const { [id]: _versions, ...versions } = versionsHere();
+  useVersions.setState({ byWorkflow: versions });
   const { [id]: _gone, ...rest } = runsHere();
   const { [id]: _more, ...older } = useRuns.getState().older;
   useRuns.setState({ byWorkflow: rest, older });
 }
 export function workflowRun(r: WorkflowRun): void { putRun(r); }
+export function workflowVersions(p: { id: string; versions: unknown }): void { useVersions.setState({ byWorkflow: { ...versionsHere(), [p.id]: asVersionInfos(p.versions) } }); }
+export function workflowFolders(raw: unknown): void { const f = asFolders(raw); if (f) remember(FOLDERS_KEY, f); }
+
+export const asFolders = (x: unknown): WorkflowFolders | undefined => { const r = WorkflowFoldersSchema.safeParse(x); return r.success ? r.data : undefined; };
+export const foldersNow = (): WorkflowFolders => asFolders(getState().remembered[FOLDERS_KEY]?.value) ?? NO_FOLDERS;
 
 /* ---------------------------------------------------------- the calls */
 
@@ -134,6 +154,46 @@ export function loadWorkflows(): Promise<unknown[] | undefined> {
 }
 
 /** a workflow's newest page of runs */
+export async function loadVersions(id: string): Promise<void> {
+  const from = activeComputer();
+  const raw = await rpc('workflows.versions', { id }).catch(() => undefined);
+  if (raw === undefined || from !== activeComputer()) return;
+  useVersions.setState({ byWorkflow: { ...versionsHere(), [id]: asVersionInfos(raw) } });
+}
+
+/** one version with its board, to look at (undefined: it couldn't be read) */
+export async function loadVersion(id: string, versionId: string): Promise<WorkflowVersion | undefined> {
+  const r = WorkflowVersionSchema.safeParse(await call('workflows.version', { id, versionId }).catch(() => undefined));
+  return r.success ? r.data : undefined;
+}
+
+/** the board goes back to a version (the computer saves the board as it was first) */
+export async function restoreVersion(id: string, versionId: string): Promise<Workflow | undefined> {
+  const w = asWorkflow(await call('workflows.restore', { id, versionId }));
+  if (w) putWorkflow(w);
+  return w;
+}
+
+export const loadFolders = (): Promise<WorkflowFolders | undefined> => rpc('workflows.folders').then(asFolders, () => undefined);
+
+/**
+ * A change to the folders: shown at once, then the computer's answer (or, when it says no, the folders it has: the
+ * caller tells the person in one line).
+ */
+export async function changeFolders(a: WorkflowFolderAction): Promise<boolean> {
+  const before = foldersNow();
+  try { remember(FOLDERS_KEY, applyFolderAction(before, a, new Set(workflowsNow().map((w) => w.id)))); } catch { /* the computer decides */ }
+  try {
+    const f = asFolders(await rpc('workflows.folder', a));
+    if (f) remember(FOLDERS_KEY, f);
+    return true;
+  } catch {
+    const f = await loadFolders();
+    remember(FOLDERS_KEY, f ?? before);
+    return false;
+  }
+}
+
 export async function loadRuns(id: string): Promise<void> {
   const from = activeComputer();
   const raw = await rpc('workflows.runs', { id, limit: WORKFLOW_RUN_PAGE }).catch(() => undefined);

@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Punktschattierungen, die langsam hinter einem leeren Chat treiben. Klick ins Leere für eine Welle. Steht still, wenn Bewegung reduzieren an ist.',
   'appearance.tooltips': 'Tooltips',
   'appearance.tooltips.desc': 'Kleine Hinweise, die erscheinen, wenn der Zeiger auf einer Schaltfläche ruht.',
+  'appearance.sounds': 'Töne',
+  'appearance.sounds.desc': 'Ein leises Klicken bei einer Auswahl und ein tiefer Ton bei Fehlern.',
   'appearance.chatBackground': 'Chat-Hintergrund',
   'appearance.chatBackground.none': 'Keiner',
   'appearance.chatBackground.mountains': 'Berge',
