@@ -496,6 +496,10 @@ export class TelegramRunner {
       try { this.ctx.s.agentBridge.answer(q.id, text); return; } catch { /* question expired: treat as a new message */ }
     }
 
+    // a workflow listening here takes it, and the bot doesn't answer it too
+    const who = [cx.from.first_name, cx.from.last_name].filter(Boolean).join(' ') || cx.from.username || userId;
+    if (text && !hasMedia(m) && this.ctx.s.workflows.messageIn({ service: 'telegram', via: this.id, conv: chatId, convName: 'title' in cx.chat ? cx.chat.title : who, replyTo: String(m.message_id), who, text })) return;
+
     // an album arrives as one message per photo or file: they go to the bot together
     const group = m.media_group_id ? `${chatId}:${m.media_group_id}` : undefined;
     let inbox = group ? this.albums.get(group) : undefined;
@@ -634,6 +638,13 @@ export class TelegramRunner {
         await api.sendMessage(chatId, htmlToPlain(html), { link_preview_options: { is_disabled: true }, ...reply });
       }
     }
+  }
+
+  /** `emoji` on message `messageId` in chat `chatId` (Telegram's heart is the plain one) */
+  async react(chatId: string, messageId: number, emoji: string): Promise<void> {
+    const api = this.tg?.api;
+    if (!api) throw new Error(t('telegram.error.generic'));
+    await api.setMessageReaction(chatId, messageId, [{ type: 'emoji', emoji: emoji.replace('\uFE0F', '') as never }]);
   }
 
   /** A file the bot sent, as Telegram's own kind of message (photo, audio, voice, video…), else as a document. */

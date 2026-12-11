@@ -184,7 +184,7 @@ export function guidesFor(box: Box, others: readonly Box[], threshold = GUIDE_SN
 
 /** what a step is found by: its name and the text its kind holds */
 export function searchText(n: WorkflowNode): string {
-  const own = n.kind === 'prompt' ? n.text : n.kind === 'agent' ? n.task : n.kind === 'approval' ? n.question : n.kind === 'output' ? `${n.title} ${n.message}` : '';
+  const own = n.kind === 'prompt' ? n.text : n.kind === 'agent' ? n.task : n.kind === 'llm' ? `${n.prompt} ${n.system}` : n.kind === 'approval' ? n.question : n.kind === 'output' ? `${n.title} ${n.message}` : '';
   return `${n.name ?? ''} ${own}`.toLowerCase();
 }
 /** the steps `q` finds (every word somewhere in the step, or in its newest result), in the board's reading order */

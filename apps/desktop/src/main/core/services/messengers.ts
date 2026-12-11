@@ -70,6 +70,8 @@ export interface MessengerTransport {
   finishButtons(p: Place, ref: string, md: string): Promise<void>;
   /** shows the bot is working on a message (a reaction, typing), or stops */
   working(p: Place, on: boolean): void;
+  /** puts an emoji on the message `p.replyTo` (a service that has reactions) */
+  react?(p: Place, emoji: string): Promise<void>;
   /** the conversation with one person (to tell them they were let in) */
   openDm(userId: string): Promise<string>;
   /** the largest file the service takes from a bot */
@@ -393,6 +395,27 @@ export class MessengersService {
     this.retries.set(id, r);
   }
 
+  /* ------------------------------------------------------------ workflows */
+
+  /**
+   * A workflow's text out on account `id` into `place`, or `emoji` on the message `place.replyTo` there: 'off' when the
+   * account is gone or switched off, 'down' when it isn't connected now, 'cant' when the service has no reactions;
+   * throws when the service refuses it.
+   */
+  async deliver(id: string, place: Place, o: { text?: string; emoji?: string }): Promise<'ok' | 'off' | 'down' | 'cant'> {
+    const m = this.stored(id);
+    if (!m?.enabled) return 'off';
+    const tr = this.live.get(id)?.tr;
+    if (!tr || m.status !== 'connected') return 'down';
+    if (o.emoji) {
+      if (!tr.react || !place.replyTo) return 'cant';
+      await tr.react(place, o.emoji);
+      return 'ok';
+    }
+    await tr.sendText(place, o.text ?? '');
+    return 'ok';
+  }
+
   /* --------------------------------------------------------- messages in */
 
   private async onMessage(id: string, msg: Inbound): Promise<void> {
@@ -410,6 +433,8 @@ export class MessengersService {
       if (q.ref) await tr.finishButtons(q.place, q.ref, `❓ ${words}`).catch(() => undefined);
       try { this.ctx.s.agentBridge.answer(q.id, words); return; } catch { /* expired: a new message */ }
     }
+    // a workflow listening here takes it, and the bot doesn't answer it too
+    if (words && this.ctx.s.workflows.messageIn({ service: m.kind as MessengerKind, via: id, conv: msg.place.conv, thread: msg.place.thread, replyTo: msg.place.replyTo, who: msg.user.name ?? msg.user.id, text: words })) return;
     const botId = this.botIdOf(m);
     if (!botId) return;
     const threadId = this.ctx.s.threads.chatFor(botId).id;
