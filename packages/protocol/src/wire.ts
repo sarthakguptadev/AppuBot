@@ -412,7 +412,11 @@ export const Methods = {
    * thread (`currentChat`) takes turns that name no thread; a new one (`threads.start`) begins a fresh session that
    * knows only the bot's memory, which is what carries over. Telegram chats are threads of their own.
    */
-  'threads.list': { params: z.object({ botId: Id.optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
+  /**
+   * `side`: only side threads, of every bot unless `botId` names one (the Threads page). A computer from before lists
+   * every thread then, so the caller still keeps only the side threads.
+   */
+  'threads.list': { params: z.object({ botId: Id.optional(), side: z.boolean().optional(), limit: z.number().default(100) }).default({ limit: 100 }), result: z.array(ThreadSchema) },
   /** kept for phones on older builds: returns the bot's current thread (made on first use), never a new one */
   'threads.create': { params: z.object({ botId: Id, title: z.string().optional(), cwd: z.string().optional() }), result: ThreadSchema },
   /**
@@ -817,7 +821,7 @@ export const Methods = {
   'routines.list': { params: Empty, result: z.array(RoutineSchema) },
   /** the runs that started in [from, to), oldest first */
   'routines.runs': { params: z.object({ from: Timestamp, to: Timestamp }), result: z.array(RoutineRunSchema) },
-  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
+  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true, once: true, timeZone: true, onLimit: true, onMissed: true, newThread: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
   'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true })) }), result: RoutineSchema },
   'routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'routines.runNow': { params: z.object({ id: Id }), result: ThreadSchema },

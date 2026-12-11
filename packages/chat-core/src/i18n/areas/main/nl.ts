@@ -246,6 +246,8 @@ export default {
   'main.bots.noSuchMember': 'Die persoon heeft geen apparaat op deze computer',
   'main.bots.characterGone': 'Dat personage staat niet meer in de bibliotheek',
   'main.routines.promptRequired': 'De opdracht is verplicht',
+  'main.routines.oncePassed': 'Dat tijdstip is al voorbij.',
+  'main.routines.badZone': 'Onbekende tijdzone: {zone}',
   'notify.routines.skippedTitle': 'Routines gepauzeerd terwijl AppuBot Cloud gepauzeerd was',
   'main.goals.notInGroup': 'Doelen lopen in je eigen chat, niet in een groep',
   'main.goals.noGoal': 'Er staat geen doel aan in deze chat',

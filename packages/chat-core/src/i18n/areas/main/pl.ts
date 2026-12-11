@@ -250,6 +250,8 @@ export default {
   'main.bots.noSuchMember': 'Ta osoba nie ma żadnego urządzenia na tym komputerze',
   'main.bots.characterGone': 'Tej postaci nie ma już w bibliotece',
   'main.routines.promptRequired': 'Polecenie jest wymagane',
+  'main.routines.oncePassed': 'Ten czas już minął.',
+  'main.routines.badZone': 'Nieznana strefa czasowa: {zone}',
   'notify.routines.skippedTitle': 'Rutyny wstrzymane na czas wstrzymania AppuBot Cloud',
   'main.goals.notInGroup': 'Cele działają w Twoim własnym czacie, nie w grupie',
   'main.goals.noGoal': 'W tym czacie nie ma aktywnego celu',

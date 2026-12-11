@@ -250,6 +250,8 @@ export default {
   'main.bots.noSuchMember': 'Ця людина не має пристроїв на цьому комп’ютері',
   'main.bots.characterGone': 'Цього персонажа вже немає в бібліотеці',
   'main.routines.promptRequired': 'Потрібна інструкція',
+  'main.routines.oncePassed': 'Цей час уже минув.',
+  'main.routines.badZone': 'Невідомий часовий пояс: {zone}',
   'notify.routines.skippedTitle': 'Рутини призупинено, поки AppuBot Cloud був на паузі',
   'main.goals.notInGroup': 'Цілі виконуються у вашому власному чаті, а не в групі',
   'main.goals.noGoal': 'У цьому чаті немає активної цілі',

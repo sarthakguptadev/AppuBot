@@ -110,3 +110,98 @@ export function createLibraryHandlers(mode: string | null): LibraryHandlers {
     },
   };
 }
+
+/** A one-page PDF with a heading and a few lines (the viewer's preview of the Library's PDFs). */
+function samplePdf(title: string, lines: string[]): string {
+  const esc = (s: string) => s.replace(/[\\()]/g, (c) => `\\${c}`);
+  const text = [`BT /F1 22 Tf 56 760 Td (${esc(title)}) Tj ET`, ...lines.map((l, i) => `BT /F1 12 Tf 56 ${720 - i * 20} Td (${esc(l)}) Tj ET`)].join('\n');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${text.length} >>\nstream\n${text}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objects.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return `data:application/pdf;base64,${btoa(out)}`;
+}
+
+const SAMPLE_PY = `"""Weekly sign-ups from the CSV export, by source."""
+import csv
+from collections import Counter
+from datetime import date, timedelta
+
+
+def week_of(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def signups(path: str) -> dict[date, Counter]:
+    weeks: dict[date, Counter] = {}
+    with open(path, newline="") as f:
+        for row in csv.DictReader(f):
+            day = date.fromisoformat(row["created_at"][:10])
+            weeks.setdefault(week_of(day), Counter())[row["source"]] += 1
+    return weeks
+
+
+if __name__ == "__main__":
+    for week, sources in sorted(signups("signups.csv").items()):
+        total = sum(sources.values())
+        top = ", ".join(f"{s} {n}" for s, n in sources.most_common(3))
+        print(f"{week:%d %b}  {total:>4}  {top}")
+`;
+
+const SAMPLE_MD = `# Goa, 18 to 21 December
+
+A slow four days: beaches in the north, Panjim's old quarter, a quiet last morning in the south.
+
+## Day 1: North
+- Land at Mopa around noon, check in near **Assagao**
+- Sunset at Vagator, dinner at Gunpowder
+
+## Day 2: Beaches
+- Ashwem and Mandrem in the morning
+- Afternoon nap, then the night market in Arpora
+
+## Day 3: Panjim
+- Walk Fontainhas, coffee at Café Bodega
+- Feni tasting at 5 pm (booked)
+
+## Day 4: South
+- Palolem at sunrise
+- Fly out 4:40 pm
+
+| Day | Stay | Paid |
+|---|---|---|
+| 1 to 3 | Assagao villa | Yes |
+| 3 to 4 | Palolem huts | On arrival |
+`;
+
+const SAMPLE_CSV = `Date,Item,Category,Amount (₹)
+2026-11-02,Cloud hosting,Software,4200
+2026-11-03,Team lunch,Meals,3150
+2026-11-06,Train to Pune,Travel,1890
+2026-11-09,Design tool,Software,1650
+2026-11-12,Office snacks,Meals,840
+2026-11-15,Cab to airport,Travel,1120
+2026-11-21,Domain renewal,Software,999
+2026-11-27,Client dinner,Meals,5400
+`;
+
+/** The Library's sample files' contents for the web preview's viewer (null: the generic placeholder). */
+export function librarySample(url: string): string | null {
+  const id = url.split('/').pop() ?? '';
+  const text = (s: string, type = 'text/plain') => `data:${type};charset=utf-8,${encodeURIComponent(s)}`;
+  if (id === 'f_lib_py') return text(SAMPLE_PY);
+  if (id === 'f_lib_itin') return text(SAMPLE_MD, 'text/markdown');
+  if (id === 'f_lib_exp') return text(SAMPLE_CSV, 'text/csv');
+  if (id === 'f_lib_gst') return samplePdf('GSTR-1, November 2026', ['Outward supplies: 42 invoices', 'Taxable value: 18,40,500', 'IGST: 1,12,300   CGST: 1,09,560   SGST: 1,09,560', 'Filed on 11 December 2026']);
+  if (id === 'f_lib_inv') return samplePdf('Invoice ACME-0042', ['Acme Traders, Bengaluru', 'Consulting, November: 48,000', 'GST 18%: 8,640', 'Total due: 56,640']);
+  return null;
+}

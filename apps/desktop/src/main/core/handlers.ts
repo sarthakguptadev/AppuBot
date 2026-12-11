@@ -242,7 +242,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'characters.rename': (p) => s.characters.rename(p.id, p.name),
     'characters.delete': (p) => s.characters.delete(p.id),
 
-    'threads.list': (p) => s.threads.list({ botId: p.botId, limit: p.limit }),
+    'threads.list': (p) => s.threads.list({ botId: p.botId, side: p.side, limit: p.limit }),
     // older phones call this whenever they open a bot: they get its current thread, never a new one
     'threads.create': (p) => s.threads.chatFor(s.bots.require(p.botId).id),
     'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile'),

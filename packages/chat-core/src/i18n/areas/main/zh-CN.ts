@@ -244,6 +244,8 @@ export default {
   'main.bots.noSuchMember': '此人在这台电脑上没有设备',
   'main.bots.characterGone': '该角色已不在库中',
   'main.routines.promptRequired': '需要填写指令',
+  'main.routines.oncePassed': '该时间已经过去。',
+  'main.routines.badZone': '未知时区：{zone}',
   'notify.routines.skippedTitle': 'AppuBot Cloud 暂停期间，例行任务也已暂停',
   'main.goals.notInGroup': '目标在你自己的聊天中运行，而不是在群组中',
   'main.goals.noGoal': '此聊天中没有进行中的目标',

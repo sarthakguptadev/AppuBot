@@ -246,6 +246,8 @@ export default {
   'main.bots.noSuchMember': 'Bu kişinin bu bilgisayarda cihazı yok',
   'main.bots.characterGone': 'Bu karakter artık kütüphanede değil',
   'main.routines.promptRequired': 'Talimat zorunlu',
+  'main.routines.oncePassed': 'Bu zaman çoktan geçti.',
+  'main.routines.badZone': 'Bilinmeyen saat dilimi: {zone}',
   'notify.routines.skippedTitle': 'AppuBot Cloud duraklatılmışken rutinler duraklatıldı',
   'main.goals.notInGroup': 'Hedefler grupta değil, kendi sohbetinizde çalışır',
   'main.goals.noGoal': 'Bu sohbette etkin bir hedef yok',

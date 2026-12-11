@@ -5,7 +5,7 @@ import { Button, EmptyState, Icon, Menu, Skeleton, Switch, cn } from '../../comp
 import { PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { call, confirm, openThread } from '../../lib/actions';
 import { optimisticCall } from '../../lib/optimistic';
-import { cronToHuman, timeAgo, timeUntil } from '@appubot/chat-core';
+import { routineScheduleText, timeAgo, timeUntil } from '@appubot/chat-core';
 import { useNow } from '../../lib/hooks';
 import { byId, getState, pushToast, selectSelectedBot, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer } from '../../lib/gateway';
@@ -56,7 +56,7 @@ function RoutineRow({ r, now }: { r: Routine; now: number }) {
         </span>
         <span className={cn('min-w-0 flex-1', !r.enabled && 'opacity-60')}>
           <span className="block truncate text-copy font-medium text-fg">{r.name}</span>
-          <span className="block truncate text-note text-fg-2">{cronToHuman(r.schedule)}</span>
+          <span className="block truncate text-note text-fg-2">{routineScheduleText(r)}</span>
           <span className="mt-0.5 block truncate text-note text-muted">
             {r.enabled ? t('routines.row.next', { time: timeUntil(r.nextRunAt, now) }) : t('routines.row.paused')} · {t('routines.row.last', { time: lastLabel })} · {r.deliverTo === 'notify' ? t('routines.row.notifies') : t('routines.row.staysInChat')}
           </span>

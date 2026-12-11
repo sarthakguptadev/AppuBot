@@ -1,0 +1,20 @@
+/* the Threads page (ThreadsPage.tsx): row fills, the box once rows scroll under it, a new row's fill fading out */
+.threads-page {
+  --threads-hover: color-mix(in srgb, var(--ab-fg) 4.5%, transparent);
+  --threads-active: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+}
+.threads-box { transition: background-color 160ms ease-out; }
+.threads-box[data-stuck] {
+  background: color-mix(in srgb, var(--page-canvas) 82%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.threads-flash { animation: threads-flash 1600ms ease-out both; }
+@keyframes threads-flash {
+  from { background-color: var(--threads-active); }
+  to { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .threads-flash { animation: none; }
+  .threads-box { transition: none; }
+}

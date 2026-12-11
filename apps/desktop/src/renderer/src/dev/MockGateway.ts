@@ -36,6 +36,7 @@ import { mainActions } from './mockMessages';
 import { FRAME_H, FRAME_W, frameImage, placeholderFileUrl } from './mockFrame';
 import { createHandlers, type Handlers } from './mockHandlers';
 import { mockPageUrl } from './mockDocuments';
+import { librarySample } from './mockLibrary';
 import { benchMessages } from './benchThread';
 import { installBench } from './mockBench';
 import { Runs } from './mockChat';
@@ -75,7 +76,7 @@ export class MockGateway implements GatewayLike {
   readonly cloud: boolean;
 
   /** what this computer names in its hello: side threads with `?tasks=1` */
-  get serverFeatures(): readonly string[] { return [IMESSAGE_FEATURE, ...(this.opts.tasks || this.opts.mainThread ? [THREADS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
+  get serverFeatures(): readonly string[] { return [IMESSAGE_FEATURE, ...(this.opts.tasks || this.opts.mainThread || this.opts.board ? [THREADS_FEATURE] : []), ...(this.cloud && mockLive() ? [WATCH_FEATURE, WATCH_CALLS_FEATURE] : [])]; }
 
   constructor(opts: { cloud?: boolean; hostName?: string } = {}) {
     this.cloud = !!opts.cloud;
@@ -188,6 +189,8 @@ export class MockGateway implements GatewayLike {
   fileUrl(file: Pick<FileAttachment, 'url'> | string): string {
     const rel = typeof file === 'string' ? file : file.url;
     if (/^(data:|blob:|https?:)/.test(rel)) return rel;
+    const sample = librarySample(rel);
+    if (sample) return sample;
     const f = this.files.find((x) => x.url === rel || rel.startsWith(`${x.url}?`));
     return placeholderFileUrl(f?.name ?? rel.split('/').pop() ?? 'file', f?.mimeType ?? 'image/png');
   }

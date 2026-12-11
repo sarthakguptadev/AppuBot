@@ -244,6 +244,8 @@ export default {
   'main.bots.noSuchMember': 'Orang ini tidak punya perangkat di komputer ini',
   'main.bots.characterGone': 'Karakter itu sudah tidak ada di pustaka',
   'main.routines.promptRequired': 'Instruksi wajib diisi',
+  'main.routines.oncePassed': 'Waktu itu sudah lewat.',
+  'main.routines.badZone': 'Zona waktu tidak dikenal: {zone}',
   'notify.routines.skippedTitle': 'Rutinitas dijeda selama AppuBot Cloud dijeda',
   'main.goals.notInGroup': 'Tujuan berjalan di chat Anda sendiri, bukan di grup',
   'main.goals.noGoal': 'Tidak ada tujuan aktif di chat ini',

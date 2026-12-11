@@ -244,6 +244,8 @@ export default {
   'main.bots.noSuchMember': 'Người này không có thiết bị nào trên máy tính này',
   'main.bots.characterGone': 'Nhân vật đó không còn trong thư viện',
   'main.routines.promptRequired': 'Cần có chỉ dẫn',
+  'main.routines.oncePassed': 'Thời điểm đó đã qua.',
+  'main.routines.badZone': 'Múi giờ không xác định: {zone}',
   'notify.routines.skippedTitle': 'Các thói quen đã tạm dừng trong lúc AppuBot Cloud tạm dừng',
   'main.goals.notInGroup': 'Mục tiêu chạy trong cuộc trò chuyện riêng của bạn, không phải trong nhóm',
   'main.goals.noGoal': 'Không có mục tiêu nào đang hoạt động trong cuộc trò chuyện này',
