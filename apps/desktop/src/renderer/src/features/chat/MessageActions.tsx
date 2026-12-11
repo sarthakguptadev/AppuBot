@@ -1,4 +1,4 @@
-// The hover actions beside a message bubble: react (bot replies only) and copy, with when it was sent under ⋯ (a
+// The hover actions beside a message bubble: react (bot replies only), copy and the time it was sent, with more under ⋯ (a
 // reply) or (i) (your own message: where it was sent from, the exact time and what it carried, `messageInfo.ts`; the
 // chat shows no "from your phone" line under the bubble). ⋯ and (i) open the same menu (`DetailsMenu`), so both read
 // alike in either theme. They sit on the bubble's open side: right of the bot's reply, left of your own message,
@@ -19,6 +19,13 @@ export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-ho
 
 const fullTime = (t: number) =>
   new Date(t).toLocaleString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockHours() });
+
+/** the time beside the hover actions: today's as a clock, another day's with its date ("Dec 9, 4:43 PM") */
+export function hoverTime(at: number, now = Date.now()): string {
+  const d = new Date(at);
+  const today = new Date(now).toDateString() === d.toDateString();
+  return d.toLocaleString(intlLocale(), { ...(today ? {} : { month: 'short', day: 'numeric' }), hour: 'numeric', minute: '2-digit', ...clockHours() });
+}
 
 const ACTION_BUTTON = 'ab-pill inline-flex size-6 items-center justify-center rounded-md text-muted hover:bg-fg/5 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
@@ -75,9 +82,11 @@ export function MessageActions({ text, msg, sent, at, side, replied, className }
     : <DetailsMenu label={t('chat.message.more')} icon={MoreHorizontal} rows={[{ label: t(replied ? 'chat.message.repliedAt' : 'chat.message.sentAt', { time: fullTime(at) }), icon: Clock }]} side={side} />;
   const copy = text?.trim() ? <CopyButton text={msg ? stripCitations(text) : text} label={msg ? t('chat.message.copyReply') : t('chat.message.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
+  // when it was sent, at the row's far end: after a reply's buttons, before your message's
+  const time = <time dateTime={new Date(at).toISOString()} className={cn('px-1 text-[13px] leading-4 text-muted tabular-nums', side === 'right' ? 'ms-0.5' : 'me-0.5')}>{hoverTime(at)}</time>;
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, className)}>
-      {side === 'right' ? <>{react}{copy}{more}</> : <>{more}{copy}{react}</>}
+      {side === 'right' ? <>{react}{copy}{more}{time}</> : <>{time}{more}{copy}{react}</>}
     </div>
   );
 }

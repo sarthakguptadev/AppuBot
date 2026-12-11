@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'পরিচিতি',
   'shared.file.file': 'ফাইল',
   'shared.conversation.today': 'আজ {time}',
+  'shared.conversation.yesterday': 'গতকাল {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'আপনার {machine}',
   'shared.messageInfo.computer.from': 'আপনার {machine} থেকে',

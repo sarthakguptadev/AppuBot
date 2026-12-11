@@ -437,6 +437,7 @@ export default {
   'shared.file.contact': 'Kontakt',
   'shared.file.file': 'Plik',
   'shared.conversation.today': 'Dziś {time}',
+  'shared.conversation.yesterday': 'Wczoraj {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Twój {machine}',
   'shared.messageInfo.computer.from': 'Z twojego urządzenia ({machine})',

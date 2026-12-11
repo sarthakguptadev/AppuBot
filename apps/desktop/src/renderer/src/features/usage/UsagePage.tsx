@@ -180,7 +180,7 @@ export function UsagePage() {
               </Tooltip>
             ) : null}
             <Tooltip label={t('prefs.usage.readAgain')}>
-              <Button size="icon-xs" variant="ghost" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} className="rounded-full" disabled={loading} onClick={() => void reload()} />
+              <Button size="icon-xs" variant="ghost" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} aria-busy={loading} className={cn('rounded-full', loading && 'disabled:opacity-100 [&_svg]:animate-[spin_600ms_linear_infinite] motion-reduce:[&_svg]:animate-none')} disabled={loading} onClick={() => void reload()} />
             </Tooltip>
           </div>
         </>

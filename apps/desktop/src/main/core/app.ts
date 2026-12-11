@@ -55,6 +55,7 @@ import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
 import { MemorySearchService } from './services/memorySearch';
 import { MessageSearchService } from './services/messageSearch';
+import { LibraryFoldersService } from './services/libraryFolders';
 import { TodayDigestService } from './services/todayDigest';
 import { UsageService } from './services/usage';
 import { LimitsService } from './services/limits';
@@ -124,6 +125,7 @@ export function createCore(deps: CoreDeps): Core {
   s.liveCall = new LiveCallService(ctx);
   s.memory = new MemorySearchService(ctx);
   s.search = new MessageSearchService(ctx);
+  s.libraryFolders = new LibraryFoldersService(ctx);
   s.usage = new UsageService(ctx);
   s.limits = new LimitsService(ctx);
   s.storage = new StorageService(ctx);

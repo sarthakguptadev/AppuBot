@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': '連絡先',
   'shared.file.file': 'ファイル',
   'shared.conversation.today': '今日 {time}',
+  'shared.conversation.yesterday': '昨日 {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'あなたの{machine}',
   'shared.messageInfo.computer.from': 'あなたの{machine}から',

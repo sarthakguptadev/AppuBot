@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': '联系人',
   'shared.file.file': '文件',
   'shared.conversation.today': '今天 {time}',
+  'shared.conversation.yesterday': '昨天 {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '你的{machine}',
   'shared.messageInfo.computer.from': '来自你的{machine}',

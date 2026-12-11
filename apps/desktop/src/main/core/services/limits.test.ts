@@ -251,6 +251,26 @@ describe('LimitsService', () => {
     expect(saved.v).toBe(1);
     expect(saved.samples.filter((x) => x[0] === 'claude-code' && x[1] === 'seven_day').at(-1)?.[3]).toBe(31);
   });
+
+  it('asks a custom agent its usage command privately, at most every 5 minutes, and keeps the answer as it is', async () => {
+    const before = fake.reply;
+    fake.reply = async (text, sid) => (text === '/stats' ? 'Requests today: 412 of 2,000\nResets at midnight' : before ? before(text, sid) : undefined);
+    await s().providers.upsert({ id: 'qwen-code', name: 'Qwen Code', command: 'fake-qwen', args: [], env: {}, usageCommand: ' /stats ' });
+    await s().providers.refresh(['qwen-code']);
+    await s().limits.request('', ['qwen-code'], 'force');
+    expect(s().limits.list().find((l) => l.providerId === 'qwen-code')).toMatchObject({ status: 'ok', windows: [], text: 'Requests today: 412 of 2,000\nResets at midnight' });
+    const asked = () => fake.prompts.filter((p) => p.blocks.some((b) => b.type === 'text' && b.text === '/stats')).length;
+    expect(asked()).toBe(1);
+    const entry = (s().limits as unknown as { entries: Map<string, { fetchedAt?: number }> }).entries.get('qwen-code')!;
+    entry.fetchedAt = Date.now() - 60_000;
+    await s().limits.request('', ['qwen-code'], 'force');
+    expect(asked()).toBe(1);
+    // its switch keeps the command
+    await s().providers.upsert({ id: 'qwen-code', name: 'Qwen Code', command: 'fake-qwen', args: [], env: {}, enabled: true });
+    expect(s().providers.list().find((p) => p.id === 'qwen-code')?.usageCommand).toBe('/stats');
+    await s().providers.delete('qwen-code');
+    fake.reply = before;
+  });
 });
 
 describe('LimitsService on a person’s own server', () => {

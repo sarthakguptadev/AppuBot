@@ -14,6 +14,7 @@ import { fileKind, libraryType, messageRawText } from '@appubot/chat-core';
 import { stripMarkdown, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
+import type { LiveFolders } from './libraryFolders';
 import { loadSqlite } from './usageSqlite';
 import { errMsg, RpcError } from '../util';
 
@@ -146,6 +147,11 @@ export function sharedParts(m: Message): SharedPart[] {
 
 /** a Library page's end: the last row's time and its row id */
 const cursorOf = (at: number, id: number): string => `${at}.${id}`;
+/** a row's item key (`LibraryItem.key`), in SQL and from a row */
+const KEY_SQL = "(mid || ':' || n || CASE WHEN k > 0 THEN ':' || k ELSE '' END)";
+const keyOf = (r: Record<string, unknown>): string => (Number(r.k) ? `${r.mid}:${r.n}:${r.k}` : `${r.mid}:${r.n}`);
+/** a part as kept in a row */
+type RowPart = { file?: FileAttachment; fileId?: string; picture?: { mimeType: string }; link?: { url: string; name: string } };
 function parseCursor(c: string | undefined): { at: number; id: number } | null {
   const m = c ? /^(\d+)\.(\d+)$/.exec(c) : null;
   return m ? { at: Number(m[1]), id: Number(m[2]) } : null;
@@ -375,6 +381,16 @@ export class MessageSearchService {
     if (q.since !== undefined) { where.push('at >= ?'); args.push(q.since); }
     if (q.until !== undefined) { where.push('at < ?'); args.push(q.until); }
     for (const w of (q.query ?? '').toLowerCase().split(/\s+/).filter(Boolean).slice(0, WORDS_MAX)) { where.push('instr(words, ?) > 0'); args.push(w); }
+    const folders = this.ctx.s.libraryFolders.live();
+    if (q.folderId) {
+      const ids = this.ctx.s.libraryFolders.subtree(q.folderId, folders.folders);
+      where.push(`${KEY_SQL} IN (SELECT value FROM json_each(?))`);
+      args.push(JSON.stringify([...folders.placed].filter(([, f]) => ids.has(f)).map(([k]) => k)));
+    }
+    if (q.unsorted && folders.placed.size) {
+      where.push(`${KEY_SQL} NOT IN (SELECT value FROM json_each(?))`);
+      args.push(JSON.stringify([...folders.placed.keys()]));
+    }
     const files = this.shownFiles();
     const counts = q.cursor ? undefined : this.counts(db, where, args, files);
     if (q.types?.length) { where.push(`type IN (${q.types.map(() => '?').join(', ')})`); args.push(...q.types); }
@@ -388,21 +404,80 @@ export class MessageSearchService {
       const rows = page.all(from.at, from.at, from.id, ...args, SHARED_BATCH);
       for (const r of rows) {
         from = { at: Number(r.at), id: Number(r.id) };
-        const t = this.ctx.store.threads.get(String(r.thread));
-        if (!searchable(t)) continue;
-        const part = JSON.parse(String(r.part)) as { file?: FileAttachment; fileId?: string; picture?: { mimeType: string }; link?: { url: string; name: string } };
-        const fileId = part.file?.id ?? part.fileId;
-        const rec = fileId ? files.get(fileId) : undefined;
-        if (fileId && !rec) continue;
-        items.push({
-          key: Number(r.k) ? `${r.mid}:${r.n}:${r.k}` : `${r.mid}:${r.n}`, threadId: t.id, botId: t.botId, messageId: String(r.mid), part: Number(r.n),
-          from: r.mine ? 'you' : 'bot', kind: String(r.kind) as LibraryKind, createdAt: Number(r.at),
-          ...(rec ? { file: this.ctx.s.files.toAttachment(rec) } : part.link ? { link: part.link } : { picture: part.picture ?? { mimeType: 'image/png' } }),
-        });
+        const item = this.itemOf(r, files, folders.placed);
+        if (!item) continue;
+        items.push(item);
         if (items.length >= q.limit) return { items, cursor: cursorOf(from.at, from.id), indexing: this.indexing, ...(counts ? { counts } : {}) };
       }
       if (rows.length < SHARED_BATCH) return { items, indexing: this.indexing, ...(counts ? { counts } : {}) };
     }
+  }
+
+  /** a row as the Library shows it; null for a gone chat's, or a file the computer no longer keeps */
+  private itemOf(r: Record<string, unknown>, files: Map<string, FileRecord>, placed: Map<string, string>): LibraryItem | null {
+    const t = this.ctx.store.threads.get(String(r.thread));
+    if (!searchable(t)) return null;
+    const part = JSON.parse(String(r.part)) as RowPart;
+    const fileId = part.file?.id ?? part.fileId;
+    const rec = fileId ? files.get(fileId) : undefined;
+    if (fileId && !rec) return null;
+    const key = keyOf(r);
+    const folderId = placed.get(key);
+    return {
+      key, threadId: t.id, botId: t.botId, messageId: String(r.mid), part: Number(r.n),
+      from: r.mine ? 'you' : 'bot', kind: String(r.kind) as LibraryKind, createdAt: Number(r.at),
+      ...(rec ? { file: this.ctx.s.files.toAttachment(rec) } : part.link ? { link: part.link } : { picture: part.picture ?? { mimeType: 'image/png' } }),
+      ...(folderId ? { folderId } : {}),
+    };
+  }
+
+  /**
+   * For the folders: how many files each holds (its subfolders' included), when its newest came and its newest three;
+   * `seen`, the placed files still in the Library, once every chat is read (else null: some may yet turn up).
+   */
+  folderStats(live: LiveFolders): { stats: Map<string, { count: number; latest: number; peek: LibraryItem[] }>; seen: Set<string> | null } {
+    const stats = new Map<string, { count: number; latest: number; peek: LibraryItem[] }>();
+    const db = this.open();
+    if (!db || !live.placed.size) return { stats, seen: db && !this.indexing ? new Set() : null };
+    if (!this.passDone) void this.indexAll();
+    this.flush();
+    const files = this.shownFiles();
+    const seen = new Set<string>();
+    const top = new Map<string, Record<string, unknown>[]>();
+    this.eachShown(db, 'id, mid, n, k, bot, mine, kind, at, part', [`${KEY_SQL} IN (SELECT value FROM json_each(?))`], [JSON.stringify([...live.placed.keys()])], files, (r) => {
+      const key = keyOf(r);
+      seen.add(key);
+      const at = Number(r.at);
+      for (let f = live.byId.get(live.placed.get(key) ?? ''), n = 0; f && n < 10; f = f.parentId ? live.byId.get(f.parentId) : undefined, n++) {
+        const s = stats.get(f.id) ?? { count: 0, latest: 0, peek: [] };
+        s.count++;
+        s.latest = Math.max(s.latest, at);
+        stats.set(f.id, s);
+        const list = top.get(f.id) ?? [];
+        list.push(r);
+        list.sort((a, b) => Number(b.at) - Number(a.at) || Number(b.id) - Number(a.id));
+        if (list.length > 3) list.length = 3;
+        top.set(f.id, list);
+      }
+    });
+    for (const [id, rows] of top) {
+      const s = stats.get(id)!;
+      s.peek = rows.map((r) => this.itemOf(r, files, live.placed)).filter((i): i is LibraryItem => !!i);
+    }
+    return { stats, seen: this.indexing ? null : seen };
+  }
+
+  /** each shown file's bot, by its item key (those not in the Library are left out) */
+  botsOf(keys: string[]): Map<string, string> {
+    const out = new Map<string, string>();
+    const db = this.open();
+    if (!db || !keys.length) return out;
+    this.flush();
+    this.eachShown(db, 'mid, n, k', [`${KEY_SQL} IN (SELECT value FROM json_each(?))`], [JSON.stringify(keys)], this.shownFiles(), (r) => {
+      const t = this.ctx.store.threads.get(String(r.thread));
+      if (t) out.set(keyOf(r), t.botId);
+    });
+    return out;
   }
 
   /** whether a stored file is still on disk, by its path, checked again after a while */
@@ -445,18 +520,21 @@ export class MessageSearchService {
   }
 
   /** The Library's places (`files.libraryPlaces`): every file, the recent ones, and each bot's, with its newest. */
-  libraryPlaces(recentSince: number): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[] } {
+  libraryPlaces(recentSince: number): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[]; unsorted: number } {
     const db = this.open();
-    if (!db) return { total: 0, recent: 0, bots: [] };
+    if (!db) return { total: 0, recent: 0, bots: [], unsorted: 0 };
     if (!this.passDone) void this.indexAll();
     this.flush();
     const files = this.shownFiles();
     let total = 0;
     let recent = 0;
+    let unsorted = 0;
+    const { placed } = this.ctx.s.libraryFolders.live();
     const bots = new Map<string, { botId: string; count: number; latest: number }>();
-    this.eachShown(db, 'bot, at', [], [], files, (r) => {
+    this.eachShown(db, 'bot, at, mid, n, k', [], [], files, (r) => {
       const at = Number(r.at);
       total++;
+      if (!placed.has(keyOf(r))) unsorted++;
       if (at >= recentSince) recent++;
       const id = String(r.bot);
       const b = bots.get(id) ?? { botId: id, count: 0, latest: 0 };
@@ -464,7 +542,7 @@ export class MessageSearchService {
       b.latest = Math.max(b.latest, at);
       bots.set(id, b);
     });
-    return { total, recent, bots: [...bots.values()].sort((a, b) => b.latest - a.latest) };
+    return { total, recent, bots: [...bots.values()].sort((a, b) => b.latest - a.latest), unsorted };
   }
 
   /** A picture kept in a message (`LibraryItem.picture`): its bytes, from the chat's file (an archived part only if it's there). */

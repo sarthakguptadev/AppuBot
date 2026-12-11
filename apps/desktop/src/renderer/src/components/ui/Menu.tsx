@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronRight, MoreHorizontal, Pin, type LucideIcon } from './icons';
 import { cn } from './cn';
@@ -23,6 +23,8 @@ export interface MenuItem {
   checked?: boolean;
   /** one of a single-choice group: told to screen readers as a radio, its `checked` with no check drawn */
   radio?: boolean;
+  /** a separator line above it (in a submenu, or a menu given as a plain list) */
+  separatorBefore?: boolean;
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
   items?: Omit<MenuItem, 'items' | 'more'>[];
   /**
@@ -329,18 +331,20 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
               style={{ top: subPos?.top ?? -9999, left: subPos?.left ?? -9999 }}
               className={cn(MENU_PANEL, 'no-drag fixed z-[61] min-w-[180px]')}
             >
-              {((items[sub.index] as MenuItem).items ?? (items[sub.index] as MenuItem).more ?? []).map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  role="menuitem"
-                  disabled={s.disabled}
-                  aria-keyshortcuts={s.shortcut}
-                  onClick={() => pick(s)}
-                  className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
-                >
-                  {itemBody(s)}
-                </button>
+              {((items[sub.index] as MenuItem).items ?? (items[sub.index] as MenuItem).more ?? []).map((s, n) => (
+                <Fragment key={`${n}:${s.label}`}>
+                  {s.separatorBefore ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={s.disabled}
+                    aria-keyshortcuts={s.shortcut}
+                    onClick={() => pick(s)}
+                    className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
+                  >
+                    {itemBody(s)}
+                  </button>
+                </Fragment>
               ))}
             </div>,
             document.body,
@@ -359,9 +363,9 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
 export function Menu({ trigger, items, align = 'end', side = 'bottom', className, anchorClassName, scrollAfter = 8, matchWidth = false, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
   items: MenuItems;
-  align?: 'start' | 'end';
-  /** under its trigger, or beside it at its end (its top edge level with the trigger's), 10px away */
-  side?: 'bottom' | 'right';
+  align?: 'start' | 'center' | 'end';
+  /** under its trigger, over it (12px away), or beside it at its end (its top edge level with the trigger's), 10px away */
+  side?: 'bottom' | 'top' | 'right';
   className?: string;
   /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
   anchorClassName?: string;
@@ -382,9 +386,11 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', className
       const left = rtl ? Math.max(8, r.left - 10 - w) : Math.min(r.right + 10, window.innerWidth - w - 8);
       return { top: Math.max(8, Math.min(r.top, window.innerHeight - h - 8)), left };
     }
-    let top = r.bottom + 6;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-    const left = align === 'end' ? Math.max(8, r.right - w) : Math.min(r.left, window.innerWidth - w - 8);
+    let top = side === 'top' ? r.top - h - 12 : r.bottom + 6;
+    if (side === 'top' ? top < 8 : top + h > window.innerHeight - 8) top = side === 'top' ? Math.min(r.bottom + 6, window.innerHeight - h - 8) : Math.max(8, r.top - h - 6);
+    const left = align === 'end' ? Math.max(8, r.right - w)
+      : align === 'center' ? Math.max(8, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 8))
+      : Math.min(r.left, window.innerWidth - w - 8);
     return { top, left, minWidth: matchWidth ? Math.max(r.width, 220) : undefined };
   }, [align, side, matchWidth]);
 

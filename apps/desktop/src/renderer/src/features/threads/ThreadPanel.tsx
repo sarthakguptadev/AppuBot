@@ -1,6 +1,7 @@
 /**
- * The Threads page's reading panel: the thread a row opened, at the page's right. Its header has the thread's mark and
- * title, Archive (Restore once archived), Open in chat and ✕; under it the thread as the chat draws it, its approvals
+ * The Threads page's reading panel: the thread a row opened, at the page's right. Its header has the thread's mark (its
+ * state on hover) and title, Archive (Restore once archived; off while it works), Open in chat (out of Archived first)
+ * and ✕; under it the thread as the chat draws it, its approvals
  * and a box to answer in it (Stop while it works). Its left edge drags to resize it (kept for this install); Esc
  * closes it. Opening grows it in from the edge, another row swaps what it shows with a small slide.
  */
@@ -18,6 +19,7 @@ import { useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { boardGroup, boardStatus } from './board';
 import { TaskGlyph } from './TaskGlyph';
+import { statusText } from './status';
 import { PANEL_MIN, clampPanel } from './panelSize';
 
 const NONE: PermissionRequest[] = [];
@@ -26,6 +28,12 @@ const CLOSE = { duration: 0.2, ease: [0.5, 0, 0.75, 1] as const };
 
 /** a header button: a 28px circle with a light fill under the pointer, the darker one pressed */
 const HEAD_BUTTON = 'flex size-7 shrink-0 items-center justify-center rounded-full text-muted outline-none hover:bg-[var(--threads-hover)] hover:text-fg active:bg-[var(--threads-active)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+
+/** an archived thread comes out of Archived before its chat opens */
+async function openInChat(thread: Thread, archived: boolean, failed: string): Promise<void> {
+  if (archived && !(await call('threads.archive', { id: thread.id, archived: false }, { errorTitle: failed }))) return;
+  void openThread(thread.id);
+}
 
 function PanelBody({ thread, bot }: { thread: Thread; bot: Bot | undefined }) {
   const t = useT();
@@ -143,22 +151,23 @@ export function ThreadPanel({ thread, bot, width, onWidth, onClose, pageWidth }:
                 className="flex min-h-0 flex-1 flex-col"
               >
                 <header className="flex h-10 shrink-0 items-center gap-2 ps-3 pe-2">
-                  <TaskGlyph status={status} />
+                  <Tooltip label={statusText(status)}>
+                    <span role="img" aria-label={statusText(status)} className="flex shrink-0"><TaskGlyph status={status} /></span>
+                  </Tooltip>
                   <h2 className="min-w-0 flex-1 truncate text-copy font-semibold text-fg" title={threadTitle(thread)}>{threadTitle(thread)}</h2>
-                  {!going ? (
-                    <Tooltip label={archived ? t('chat.thread.unarchive') : t('chat.thread.archive')}>
-                      <button
-                        type="button"
-                        aria-label={archived ? t('chat.thread.unarchive') : t('chat.thread.archive')}
-                        onClick={() => void call('threads.archive', { id: thread.id, archived: !archived }, { errorTitle: archived ? t('threads.restoreFailed') : t('threads.archiveFailed') })}
-                        className={HEAD_BUTTON}
-                      >
-                        <Icon icon={archived ? Unarchive : Archive} size={16} />
-                      </button>
-                    </Tooltip>
-                  ) : null}
+                  <Tooltip label={archived ? t('chat.thread.unarchive') : t('chat.thread.archive')}>
+                    <button
+                      type="button"
+                      aria-label={archived ? t('chat.thread.unarchive') : t('chat.thread.archive')}
+                      disabled={going}
+                      onClick={() => void call('threads.archive', { id: thread.id, archived: !archived }, { errorTitle: archived ? t('threads.restoreFailed') : t('threads.archiveFailed') })}
+                      className={cn(HEAD_BUTTON, 'disabled:pointer-events-none disabled:opacity-40')}
+                    >
+                      <Icon icon={archived ? Unarchive : Archive} size={16} />
+                    </button>
+                  </Tooltip>
                   <Tooltip label={t('routines.row.openInChat')}>
-                    <button type="button" aria-label={t('routines.row.openInChat')} onClick={() => void openThread(thread.id)} className={HEAD_BUTTON}>
+                    <button type="button" aria-label={t('routines.row.openInChat')} onClick={() => void openInChat(thread, archived, t('threads.restoreFailed'))} className={HEAD_BUTTON}>
                       <Icon icon={MessageSquare} size={16} />
                     </button>
                   </Tooltip>

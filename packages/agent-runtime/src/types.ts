@@ -27,6 +27,8 @@ export interface ProviderSpec {
   registry?: { id: string; version: string };
   /** the registry's monochrome SVG icon */
   iconSvg?: string;
+  /** a custom agent's usage command (AppuBot's bookkeeping; the runtime ignores it) */
+  usageCommand?: string;
   /**
    * A profile of a built-in (protocol ProviderProfileSchema): it runs `of`'s command with `home` as its config folder
    * (`PROFILE_HOME_ENV`); its id is `<of>@<slug>`.

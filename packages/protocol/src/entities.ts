@@ -106,6 +106,9 @@ export const AuthMethodSchema = z.object({
 });
 export type AuthMethod = z.infer<typeof AuthMethodSchema>;
 
+/** the longest usage command a custom agent can have */
+export const USAGE_COMMAND_MAX = 256;
+
 export const ProviderSchema = z.object({
   id: Id,                                  // 'claude-code' | 'codex' | 'cursor' | 'grok' | 'copilot' | 'opencode' | custom
   name: z.string(),
@@ -117,6 +120,8 @@ export const ProviderSchema = z.object({
   builtin: z.boolean().default(false),
   enabled: z.boolean().default(true),
   installHint: z.string().optional(),      // e.g. "npm i -g @zed-industries/claude-code-acp"
+  /** a custom agent's usage command (`/usage`), sent to it privately at most every 5 minutes; its answer is `ProviderLimits.text` */
+  usageCommand: z.string().max(USAGE_COMMAND_MAX).optional(),
   installed: z.boolean().default(false),
   /** `providers.install` is installing the agent on the computer right now (its own download or its maker's installer) */
   installing: z.boolean().optional(),
@@ -1261,6 +1266,8 @@ export type Routine = z.infer<typeof RoutineSchema>;
 export const RoutineRunSchema = z.object({
   routineId: Id, botId: Id, at: Timestamp, threadId: Id.optional(),
   status: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'skipped']),
+  /** started by hand (Run now), not at its time */
+  manual: z.boolean().optional(),
 });
 export type RoutineRun = z.infer<typeof RoutineRunSchema>;
 
