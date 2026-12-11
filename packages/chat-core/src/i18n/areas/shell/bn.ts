@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'সব সাইট থেকে সাইন আউট করুন',
   'browser.forgetConfirm': '{bot}-কে সব সাইট থেকে সাইন আউট করবেন?',
   'browser.forgetYes': 'সাইন আউট',
+  'rail.more': 'আরও',
+  'rail.keep': '{name} রেলে রাখুন',
   'dashboard.title': 'ড্যাশবোর্ড',
   'dashboard.empty': 'তোমার কোনো বটকে এখানে একটি চার্ট, একটি সংখ্যা বা একটি নোট যোগ করতে বলো।',
   'dashboard.loadFailed': 'ড্যাশবোর্ড লোড করা যায়নি',

@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Von allen Websites abmelden',
   'browser.forgetConfirm': '{bot} von allen Websites abmelden?',
   'browser.forgetYes': 'Abmelden',
+  'rail.more': 'Mehr',
+  'rail.keep': '{name} in der Leiste behalten',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Bitte einen deiner Bots, hier ein Diagramm, eine Zahl oder eine Notiz abzulegen.',
   'dashboard.loadFailed': 'Dashboard konnte nicht geladen werden',

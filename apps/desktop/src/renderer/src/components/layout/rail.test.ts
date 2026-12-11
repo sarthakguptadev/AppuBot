@@ -1,5 +1,5 @@
 /**
- * The rail at the window's left edge: AppuBot's icon, its tabs (Bots, for now), the Dashboard, then Chat with us and who is signed
+ * The rail at the window's left edge: AppuBot's icon, its tabs (Bots, for now), the pages pinned and the ⋯ of every page, then Chat with us and who is signed
  * in (Settings and the account in its menu). The computers moved to the sidebar's top strip: a filter of All, each
  * computer's icon (a computer off screen with a bot waiting, or on hold, carries the attention dot) and Add a computer,
  * left of search and +. Connect apps is a full-width pill at the sidebar's foot with four apps' logos after its name.
@@ -44,6 +44,14 @@ vi.mock('../../features/cloud/attention', async (orig) => {
   const real = await orig<typeof import('../../features/cloud/attention')>();
   const useAttention = Object.assign(<T,>(sel: (s: typeof attention) => T): T => sel(attention), { getState: () => attention, setState: (p: Partial<typeof attention>) => Object.assign(attention, p), subscribe: () => () => {} });
   return { ...real, useAttention };
+});
+
+// the person's pins (railPages.ts), a plain object for the same reason
+const railPins: { pins: Record<string, boolean> } = { pins: {} };
+vi.mock('./railPages', async (orig) => {
+  const real = await orig<typeof import('./railPages')>();
+  const useRailPins = Object.assign(<T,>(sel: (s: typeof railPins) => T): T => sel(railPins), { getState: () => railPins, setState: (p: Partial<typeof railPins>) => Object.assign(railPins, p), subscribe: () => () => {} });
+  return { ...real, useRailPins };
 });
 
 describe('rail', async () => {
@@ -102,8 +110,34 @@ describe('rail', async () => {
     expect(html).not.toContain('aria-label="Add a');
   });
 
+  it('keeps the Dashboard in the ⋯ while it has no cards, every page there with its pin, and in the rail once pinned', async () => {
+    show(await mockCloudView('running'), { computer: 'local' });
+    railPins.pins = {};
+    const buttons = [...rail().matchAll(/<button[^>]*>/g)].map((m) => m[0]);
+    expect(buttons.some((b) => b.includes('aria-label="Dashboard"'))).toBe(false);
+    const library = buttons.findIndex((b) => b.includes('aria-label="Library"'));
+    expect(buttons[buttons.findIndex((b) => b.includes('aria-label="Bots"')) + 1]).toBe(buttons[library]);
+    // the ⋯ after the last page, dressed as they are
+    const more = buttons.find((b) => b.includes('aria-label="More"'))!;
+    expect(buttons.indexOf(more)).toBe(buttons.findIndex((b) => b.includes('aria-label="Usage"')) + 1);
+    expect(more).toContain('aria-haspopup="menu"');
+    // the person unpinned the Library: it leaves the rail
+    railPins.pins = { library: false };
+    expect(rail()).not.toContain('aria-label="Library"');
+    railPins.pins = { dashboard: true };
+    expect(rail()).toContain('aria-label="Dashboard"');
+    const { railPinned } = await import('./railPages');
+    // with neither choice: the Dashboard with a card or open, the others always
+    expect(railPinned('dashboard', {}, { dashboardCards: 0, open: null })).toBe(false);
+    expect(railPinned('dashboard', {}, { dashboardCards: 2, open: null })).toBe(true);
+    expect(railPinned('dashboard', {}, { dashboardCards: 0, open: 'dashboard' })).toBe(true);
+    expect(railPinned('dashboard', { dashboard: false }, { dashboardCards: 2, open: 'dashboard' })).toBe(false);
+    expect(railPinned('usage', {}, { dashboardCards: 0, open: null })).toBe(true);
+  });
+
   it('has the Dashboard right under the Bots tab, a rounded square dressed as the tab is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
+    railPins.pins = { dashboard: true };
     const html = rail();
     const buttons = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const tab = buttons.findIndex((b) => b.includes('aria-label="Bots"'));
@@ -123,6 +157,7 @@ describe('rail', async () => {
 
   it('has the Library under the Dashboard, dressed as it is, filled while the page is open', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
+    railPins.pins = { dashboard: true };
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
     const at = buttons(rail());

@@ -1,9 +1,12 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
-import { BarChart3, Calendar, LayoutDashboard, Library, Mail, MessageCircle, Plus, Search, SupportBubble, User, Workflow, type LucideIcon } from '../ui/icons';
+import type { Dashboard } from '@appubot/protocol';
+import { Mail, MessageCircle, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { shortcut } from '../../lib/platform';
-import { RAIL_WIDTH, getState, setState, ui, useStore, type MainPage } from '../../lib/store';
+import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
+import { rpc } from '../../lib/gateway';
+import { useRemembered } from '../../lib/remembered';
 import { forgetCloud } from '../../features/cloud/cloudClient';
 import { paywallStart, signInToCloud, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
 import { emailSupport, openSupport } from '../../features/support/support';
@@ -11,6 +14,7 @@ import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../fe
 import { accountMenuItems, accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
+import { RAIL_PAGES, isRailPage, railPinned, railShown, setRailPin, useRailPins, type RailPageItem, type RailRule } from './railPages';
 import { UsageRings } from './UsageRings';
 
 /**
@@ -61,24 +65,53 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
   );
 }
 
-/** the pages under the tabs, in this order: each takes the chat's place */
-const RAIL_PAGES = [
-  { page: 'dashboard', icon: LayoutDashboard, label: 'dashboard.title' },
-  { page: 'library', icon: Library, label: 'library.title' },
-  { page: 'planning', icon: Calendar, label: 'planning.title' },
-  { page: 'workflows', icon: Workflow, label: 'workflows.title' },
-  { page: 'usage', icon: BarChart3, label: 'settings.page.usage' },
-] as const satisfies readonly { page: MainPage; icon: LucideIcon; label: string }[];
-const isRailPage = (p: MainPage | null): boolean => RAIL_PAGES.some((x) => x.page === p);
-
-/** A page under the tabs (the Dashboard, the Library, Planning, Usage): a square like theirs, filled while the page is open. */
-export function PageButton({ item, on }: { item: (typeof RAIL_PAGES)[number]; on: boolean }) {
+/** A page under the tabs (railPages.ts): a square like theirs, filled while the page is open; a right-click unpins it. */
+export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
   const t = useT();
   const label = t(item.label);
   return (
-    <RailButton label={label} on={on} aria-pressed={on} onClick={() => ui.openPage(item.page)}>
+    <RailButton
+      label={label}
+      on={on}
+      aria-pressed={on}
+      onClick={() => ui.openPage(item.page)}
+      onContextMenu={contextMenu([{ label: t('sidebar.unpin'), icon: PinOff, onSelect: () => setRailPin(item.page, false) }])}
+    >
       <Icon icon={item.icon} {...RAIL_ICON} />
     </RailButton>
+  );
+}
+
+/** what the pages' own rules go by: the cards on the Dashboard (kept current by its change events) and the page open */
+function useRailRule(): RailRule {
+  const { data } = useRemembered<Dashboard>('dashboard', () => rpc('dashboard.get').catch(() => undefined));
+  const open = useStore((s) => s.mainPage);
+  return { dashboardCards: data?.cards.length ?? 0, open };
+}
+
+/**
+ * Every page, in the rail or not, each opening its page and with its pin at the row's end (toggling it keeps the menu
+ * open). Filled while the page open is one the rail doesn't show.
+ */
+function MoreButton({ rule, on }: { rule: RailRule; on: boolean }) {
+  const t = useT();
+  const pins = useRailPins((s) => s.pins);
+  const label = t('rail.more');
+  return (
+    <Menu
+      side="right"
+      anchorClassName="flex shrink-0"
+      items={RAIL_PAGES.map((item) => {
+        const name = t(item.label);
+        const pinned = railPinned(item.page, pins, rule);
+        return { label: name, icon: item.icon, onSelect: () => ui.openPage(item.page), pin: { on: pinned, label: t('rail.keep', { name }), onToggle: () => setRailPin(item.page, !pinned) } };
+      })}
+      trigger={(p) => (
+        <RailButton {...p} label={label} on={p['aria-expanded'] || on}>
+          <Icon icon={MoreHorizontal} {...RAIL_ICON} />
+        </RailButton>
+      )}
+    />
   );
 }
 
@@ -164,21 +197,25 @@ function AccountButton() {
 
 /**
  * The window's left edge, a quiet column of buttons on the sidebar's own background: the tabs at the top (railTabs.ts:
- * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights), the one picked filled, and the Dashboard
- * below them; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
+ * Bots, for now; the first level with the sidebar's first row, under macOS's traffic lights), the one picked filled, the pages
+ * pinned below them (railPages.ts) and the ⋯ with every page; at the foot, the support chat and who is signed in (Settings and the account in its menu). No words: each
  * name is in its tooltip. The computers are the sidebar's filter now (ComputerFilter.tsx). The room between drags the
  * window.
  */
 export function Rail() {
   const picked = useRailTab((s) => s.tab);
   const page = useStore((s) => s.mainPage);
+  const pins = useRailPins((s) => s.pins);
+  const rule = useRailRule();
+  const shown = railShown(pins, rule);
   return (
     <div className="drag flex h-full shrink-0 flex-col items-center pt-[72px] pb-4" style={{ width: RAIL_WIDTH }}>
       <div role="tablist" aria-orientation="vertical" className="flex flex-col items-center gap-1.5">
         {RAIL_TABS.map((tab) => <TabButton key={tab.id} tab={tab} on={tab.id === picked && !isRailPage(page)} />)}
       </div>
       <div className="mt-1.5 flex flex-col items-center gap-1.5">
-        {RAIL_PAGES.map((item) => <PageButton key={item.page} item={item} on={page === item.page} />)}
+        {shown.map((item) => <PageButton key={item.page} item={item} on={page === item.page} />)}
+        <MoreButton rule={rule} on={isRailPage(page) && !shown.some((x) => x.page === page)} />
       </div>
       <div className="min-h-2 flex-1" />
       <UsageRings />

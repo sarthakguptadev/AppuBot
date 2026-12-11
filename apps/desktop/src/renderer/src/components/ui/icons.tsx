@@ -9,7 +9,7 @@ import { mergeIconParts, type IconPart } from './iconParts';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
-import { DragDropVerticalIcon, FlaskConicalIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
+import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -155,6 +155,7 @@ export const Pause = createIcon(PauseIcon, 'Pause');
 export const Square = createIcon(SquareIcon, 'Square');
 export const Stop = createIcon(StopIcon, 'Stop');
 export const Pin = createIcon(Pin02Icon, 'Pin');
+export const PinOff = createIcon(PinOffIcon, 'PinOff');
 /** outlined; filled with `fill-current` on its paths (a favourite) */
 export const Star = createIcon(StarIcon, 'Star');
 export const Wand2 = createIcon(MagicWand01Icon, 'Wand2');

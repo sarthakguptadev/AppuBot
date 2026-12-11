@@ -1214,6 +1214,8 @@ export default {
   'browser.forget': 'تسجيل الخروج من كل المواقع',
   'browser.forgetConfirm': 'هل تريد تسجيل خروج {bot} من كل المواقع؟',
   'browser.forgetYes': 'تسجيل الخروج',
+  'rail.more': 'المزيد',
+  'rail.keep': 'إبقاء {name} في الشريط',
   'dashboard.title': 'لوحة المعلومات',
   'dashboard.empty': 'اطلب من أحد بوتاتك إضافة رسم بياني أو رقم أو ملاحظة هنا.',
   'dashboard.loadFailed': 'تعذّر تحميل لوحة التحكم',

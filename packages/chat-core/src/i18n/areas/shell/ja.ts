@@ -1079,6 +1079,8 @@ export default {
   'browser.forget': 'すべてのサイトからサインアウト',
   'browser.forgetConfirm': '{bot}をすべてのサイトからサインアウトしますか？',
   'browser.forgetYes': 'サインアウト',
+  'rail.more': 'その他',
+  'rail.keep': '{name}をレールに表示',
   'dashboard.title': 'ダッシュボード',
   'dashboard.empty': 'ボットに頼んで、グラフや数値、メモをここに追加しましょう。',
   'dashboard.loadFailed': 'ダッシュボードを読み込めませんでした',

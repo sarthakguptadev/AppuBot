@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Uitloggen bij alle sites',
   'browser.forgetConfirm': '{bot} uitloggen bij alle sites?',
   'browser.forgetYes': 'Uitloggen',
+  'rail.more': 'Meer',
+  'rail.keep': '{name} in de balk houden',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Vraag een van je bots om hier een grafiek, een getal of een notitie te zetten.',
   'dashboard.loadFailed': 'Dashboard kon niet worden geladen',

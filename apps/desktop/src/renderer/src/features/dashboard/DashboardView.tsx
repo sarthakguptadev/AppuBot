@@ -71,7 +71,7 @@ export function DashboardView() {
   const cards = data?.cards ?? [];
   return (
     <section aria-labelledby="dash-title" className="dash-board flex min-w-0 flex-1 flex-col">
-      <header className="app-header drag flex h-16 shrink-0 items-center gap-2 ps-4 pe-3">
+      <header className="app-header drag flex h-[38px] shrink-0 items-center gap-2 pt-[2px] ps-2 pe-3">
         <h2 id="dash-title" tabIndex={-1} className="min-w-0 truncate text-[14px] leading-5 font-medium text-fg outline-none">{t('dashboard.title')}</h2>
       </header>
       <div className="dash-content flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">

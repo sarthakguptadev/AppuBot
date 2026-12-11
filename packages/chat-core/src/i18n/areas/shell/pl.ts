@@ -1160,6 +1160,8 @@ export default {
   'browser.forget': 'Wyloguj ze wszystkich stron',
   'browser.forgetConfirm': 'Wylogować {bot} ze wszystkich stron?',
   'browser.forgetYes': 'Wyloguj',
+  'rail.more': 'Więcej',
+  'rail.keep': 'Zostaw {name} na pasku',
   'dashboard.title': 'Pulpit',
   'dashboard.empty': 'Poproś jednego ze swoich botów, by dodał tu wykres, liczbę lub notatkę.',
   'dashboard.loadFailed': 'Nie udało się wczytać pulpitu',

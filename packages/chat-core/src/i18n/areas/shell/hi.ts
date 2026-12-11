@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'सभी साइटों से साइन आउट करें',
   'browser.forgetConfirm': '{bot} को सभी साइटों से साइन आउट करें?',
   'browser.forgetYes': 'साइन आउट',
+  'rail.more': 'और',
+  'rail.keep': '{name} को रेल में रखें',
   'dashboard.title': 'डैशबोर्ड',
   'dashboard.empty': 'अपने किसी बॉट से यहाँ एक चार्ट, एक संख्या या एक नोट जोड़ने को कहो।',
   'dashboard.loadFailed': 'डैशबोर्ड लोड नहीं हो सका',

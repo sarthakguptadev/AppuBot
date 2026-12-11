@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Esci da tutti i siti',
   'browser.forgetConfirm': 'Disconnettere {bot} da tutti i siti?',
   'browser.forgetYes': 'Esci',
+  'rail.more': 'Altro',
+  'rail.keep': 'Tieni {name} nella barra',
   'dashboard.title': 'Dashboard',
   'dashboard.empty': 'Chiedi a uno dei tuoi bot di mettere qui un grafico, un numero o una nota.',
   'dashboard.loadFailed': 'Impossibile caricare la Dashboard',

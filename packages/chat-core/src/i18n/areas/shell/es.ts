@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Cerrar sesión en todos los sitios',
   'browser.forgetConfirm': '¿Cerrar la sesión de {bot} en todos los sitios?',
   'browser.forgetYes': 'Cerrar sesión',
+  'rail.more': 'Más',
+  'rail.keep': 'Mantener {name} en la barra',
   'dashboard.title': 'Panel',
   'dashboard.empty': 'Pide a uno de tus bots que ponga aquí un gráfico, un número o una nota.',
   'dashboard.loadFailed': 'No se pudo cargar el panel',

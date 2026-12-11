@@ -1079,6 +1079,8 @@ export default {
   'browser.forget': '退出所有网站',
   'browser.forgetConfirm': '让 {bot} 退出所有网站？',
   'browser.forgetYes': '退出登录',
+  'rail.more': '更多',
+  'rail.keep': '将 {name} 保留在侧栏',
   'dashboard.title': '仪表板',
   'dashboard.empty': '让你的某个机器人在这里放一张图表、一个数字或一条笔记。',
   'dashboard.loadFailed': '无法加载仪表板',

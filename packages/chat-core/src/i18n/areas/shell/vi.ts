@@ -1079,6 +1079,8 @@ export default {
   'browser.forget': 'Đăng xuất khỏi mọi trang',
   'browser.forgetConfirm': 'Đăng xuất {bot} khỏi mọi trang?',
   'browser.forgetYes': 'Đăng xuất',
+  'rail.more': 'Thêm',
+  'rail.keep': 'Giữ {name} trên thanh bên',
   'dashboard.title': 'Bảng điều khiển',
   'dashboard.empty': 'Hãy nhờ một bot của bạn thêm biểu đồ, con số hoặc ghi chú vào đây.',
   'dashboard.loadFailed': 'Không tải được Bảng điều khiển',

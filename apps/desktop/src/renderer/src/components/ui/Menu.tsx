@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronRight, MoreHorizontal, type LucideIcon } from './icons';
+import { Check, ChevronRight, MoreHorizontal, Pin, type LucideIcon } from './icons';
 import { cn } from './cn';
 import { Icon } from './Icon';
 import { menuTarget } from './menuKeys';
@@ -32,6 +32,11 @@ export interface MenuItem {
   more?: Omit<MenuItem, 'items' | 'more'>[];
   /** the ⋯'s name for screen readers */
   moreLabel?: string;
+  /**
+   * A pushpin at the row's end, a check of its own: shown under the pointer and with keyboard focus, always while on.
+   * Toggling it leaves the menu open; a click anywhere else on the row picks the item.
+   */
+  pin?: { on: boolean; label: string; onToggle: () => void };
 }
 
 /**
@@ -79,7 +84,7 @@ function itemBody(it: MenuItem) {
 
 /** A menu's items that can take focus, in order. */
 function menuItems(root: HTMLElement | null): HTMLElement[] {
-  return root ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled)')) : [];
+  return root ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled), [role="menuitemcheckbox"]:not(:disabled)')) : [];
 }
 
 /** Item height and the menu's padding (both sides), in px. */
@@ -228,6 +233,31 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
           {items.map((it, i) =>
             it === 'separator' ? (
               <div key={`s${i}`} role="separator" className={MENU_SEPARATOR} />
+            ) : it.pin ? (
+              <div key={it.label} role="none" className="group/pin relative">
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={it.disabled}
+                  data-current={it.current || undefined}
+                  data-index={i}
+                  onMouseEnter={() => { if (sub) setSub(null); }}
+                  onClick={() => pick(it)}
+                  className={cn(MENU_ITEM, MENU_ITEM_IDLE, 'pe-9')}
+                >
+                  {itemBody(it)}
+                </button>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={it.pin.on}
+                  aria-label={it.pin.label}
+                  onClick={it.pin.onToggle}
+                  className={cn('squircle absolute end-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] hover:text-fg focus-visible:opacity-100 focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] group-hover/pin:opacity-100 group-focus-within/pin:opacity-100', it.pin.on ? 'text-fg' : 'text-muted opacity-0')}
+                >
+                  <Icon icon={Pin} size={16} />
+                </button>
+              </div>
             ) : it.more ? (
               <div
                 key={it.label}
@@ -324,10 +354,12 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
  * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
  * Esc or a pick hands focus back to where it was. A right-click on its trigger opens it too, under the trigger.
  */
-export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, matchWidth = false, label }: {
+export function Menu({ trigger, items, align = 'end', side = 'bottom', className, anchorClassName, scrollAfter = 8, matchWidth = false, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
   items: MenuItems;
   align?: 'start' | 'end';
+  /** under its trigger, or beside it at its end (its top edge level with the trigger's), 10px away */
+  side?: 'bottom' | 'right';
   className?: string;
   /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
   anchorClassName?: string;
@@ -343,11 +375,16 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   const place = useCallback<MenuPlace>((width, h) => {
     const r = anchor.current!.getBoundingClientRect();
     const w = Math.max(width, matchWidth ? r.width : 0);
+    if (side === 'right') {
+      const rtl = document.dir === 'rtl';
+      const left = rtl ? Math.max(8, r.left - 10 - w) : Math.min(r.right + 10, window.innerWidth - w - 8);
+      return { top: Math.max(8, Math.min(r.top, window.innerHeight - h - 8)), left };
+    }
     let top = r.bottom + 6;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
     const left = align === 'end' ? Math.max(8, r.right - w) : Math.min(r.left, window.innerWidth - w - 8);
     return { top, left, minWidth: matchWidth ? Math.max(r.width, 220) : undefined };
-  }, [align, matchWidth]);
+  }, [align, side, matchWidth]);
 
   return (
     <>

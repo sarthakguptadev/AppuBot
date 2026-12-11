@@ -1079,6 +1079,8 @@ export default {
   'browser.forget': 'ออกจากระบบทุกเว็บไซต์',
   'browser.forgetConfirm': 'ให้ {bot} ออกจากระบบทุกเว็บไซต์ไหม',
   'browser.forgetYes': 'ออกจากระบบ',
+  'rail.more': 'เพิ่มเติม',
+  'rail.keep': 'เก็บ {name} ไว้ในแถบ',
   'dashboard.title': 'แดชบอร์ด',
   'dashboard.empty': 'ขอให้บอตของคุณเพิ่มกราฟ ตัวเลข หรือโน้ตไว้ที่นี่',
   'dashboard.loadFailed': 'โหลดแดชบอร์ดไม่ได้',

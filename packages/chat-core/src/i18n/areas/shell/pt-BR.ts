@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Sair de todos os sites',
   'browser.forgetConfirm': 'Desconectar {bot} de todos os sites?',
   'browser.forgetYes': 'Sair',
+  'rail.more': 'Mais',
+  'rail.keep': 'Manter {name} na barra',
   'dashboard.title': 'Painel',
   'dashboard.empty': 'Peça a um dos seus bots para colocar aqui um gráfico, um número ou uma nota.',
   'dashboard.loadFailed': 'Não foi possível carregar o painel',

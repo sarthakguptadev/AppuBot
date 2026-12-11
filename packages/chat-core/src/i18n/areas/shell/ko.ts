@@ -1079,6 +1079,8 @@ export default {
   'browser.forget': '모든 사이트에서 로그아웃',
   'browser.forgetConfirm': '{bot}을(를) 모든 사이트에서 로그아웃할까요?',
   'browser.forgetYes': '로그아웃',
+  'rail.more': '더 보기',
+  'rail.keep': '{name}을(를) 레일에 고정',
   'dashboard.title': '대시보드',
   'dashboard.empty': '봇에게 여기에 차트, 숫자 또는 메모를 추가해 달라고 해 보세요.',
   'dashboard.loadFailed': '대시보드를 불러오지 못했어요',

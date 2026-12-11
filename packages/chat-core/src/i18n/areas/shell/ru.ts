@@ -1160,6 +1160,8 @@ export default {
   'browser.forget': 'Выйти со всех сайтов',
   'browser.forgetConfirm': 'Выйти со всех сайтов для {bot}?',
   'browser.forgetYes': 'Выйти',
+  'rail.more': 'Ещё',
+  'rail.keep': 'Оставить {name} на панели',
   'dashboard.title': 'Панель',
   'dashboard.empty': 'Попросите одного из ботов добавить сюда график, число или заметку.',
   'dashboard.loadFailed': 'Не удалось загрузить панель',

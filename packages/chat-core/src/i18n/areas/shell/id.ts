@@ -1079,6 +1079,8 @@ export default {
   'browser.forget': 'Keluar dari semua situs',
   'browser.forgetConfirm': 'Keluarkan {bot} dari semua situs?',
   'browser.forgetYes': 'Keluar',
+  'rail.more': 'Lainnya',
+  'rail.keep': 'Simpan {name} di bilah',
   'dashboard.title': 'Dasbor',
   'dashboard.empty': 'Minta salah satu bot kamu menaruh grafik, angka, atau catatan di sini.',
   'dashboard.loadFailed': 'Dasbor tidak dapat dimuat',

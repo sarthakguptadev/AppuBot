@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Se déconnecter de tous les sites',
   'browser.forgetConfirm': 'Déconnecter {bot} de tous les sites ?',
   'browser.forgetYes': 'Se déconnecter',
+  'rail.more': 'Plus',
+  'rail.keep': 'Garder {name} dans la barre',
   'dashboard.title': 'Tableau de bord',
   'dashboard.empty': 'Demande à l’un de tes bots d’ajouter ici un graphique, un chiffre ou une note.',
   'dashboard.loadFailed': 'Impossible de charger le tableau de bord',

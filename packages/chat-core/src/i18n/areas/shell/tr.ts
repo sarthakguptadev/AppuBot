@@ -1106,6 +1106,8 @@ export default {
   'browser.forget': 'Tüm sitelerden çıkış yap',
   'browser.forgetConfirm': '{bot} tüm sitelerden çıkış yapsın mı?',
   'browser.forgetYes': 'Çıkış yap',
+  'rail.more': 'Diğer',
+  'rail.keep': '{name} çubukta kalsın',
   'dashboard.title': 'Pano',
   'dashboard.empty': 'Botlarından birinden buraya bir grafik, bir sayı ya da bir not eklemesini iste.',
   'dashboard.loadFailed': 'Pano yüklenemedi',
