@@ -2,14 +2,14 @@
 // choices, then one line below with the next run, a hint or what is wrong. The state behind it is scheduleSentence.ts.
 // The older fields below (SchedState) are the workflow trigger's.
 import { Cron } from 'croner';
-import { clockTime, cronToSpec, intlLocale, parseTimeValue, shortDayName, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { clockTime, cronToSpec, intlLocale, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import './schedule.css';
-import { Button, FIELD_HINT, Icon, Menu, Popover, cn, type MenuItems } from '../../components/ui';
-import { AlarmClock, ChevronLeft, ChevronRight } from '../../components/ui/icons';
-import { CHIP, DayChip, DaysChip, HoursChip, TimeChip } from './scheduleParts';
+import { FIELD_HINT, Icon, Menu, cn, type MenuItems } from '../../components/ui';
+import { AlarmClock } from '../../components/ui/icons';
+import { CHIP, DateChip, DayChip, DaysChip, HoursChip, TimeChip, YEARLY_YEAR } from './scheduleParts';
 import { useT } from '../../lib/i18n';
-import { CRON_MAX, SCHED_KINDS, WEEK, cronOfSentence, hourlyMinute, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
+import { CRON_MAX, SCHED_KINDS, cronOfSentence, hourlyMinute, dateValue, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
 
 type Freq = ScheduleSpec['kind'];
 
@@ -55,59 +55,6 @@ function Chip({ label, text, items, scroll }: { label: string; text: string; ite
       items={items}
       trigger={(p) => <button {...p} type="button" aria-label={label + ': ' + text} className={CHIP}><span className="min-w-0 truncate">{text}</span></button>}
     />
-  );
-}
-
-const monthName = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString(intlLocale(), { month: 'short' });
-/** a one-off's day: the date, opening a month to pick from (from today on) */
-function DateChip({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const anchor = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const picked = new Date(`${value}T00:00`);
-  const valid = !Number.isNaN(picked.getTime());
-  const [month, setMonth] = useState(() => { const d = valid ? picked : new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); });
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const first = new Date(month);
-  // Monday first: the blanks before the 1st, then each day of the month
-  const lead = (first.getDay() + 6) % 7;
-  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const step = (by: number) => setMonth(new Date(first.getFullYear(), first.getMonth() + by, 1).getTime());
-  const text = valid ? picked.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', ...(picked.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) }) : '—';
-  return (
-    <>
-      <button ref={anchor} type="button" aria-label={label + ': ' + text} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} className={CHIP}><span className="min-w-0 truncate">{text}</span></button>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} className="w-[252px] p-2">
-        <div className="flex items-center gap-1 pb-1">
-          <Button variant="ghost" size="icon-xs" icon={ChevronLeft} aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" disabled={first.getTime() <= new Date(today.getFullYear(), today.getMonth(), 1).getTime()} onClick={() => step(-1)} />
-          <span className="flex-1 text-center text-copy font-medium text-fg">{first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })}</span>
-          <Button variant="ghost" size="icon-xs" icon={ChevronRight} aria-label={new Date(first.getFullYear(), first.getMonth() + 1, 1).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" onClick={() => step(1)} />
-        </div>
-        <div role="grid" aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="grid grid-cols-7 gap-0.5 text-center">
-          {WEEK.map((d) => <span key={d} aria-hidden className="py-1 text-note text-muted">{shortDayName(d).slice(0, 2)}</span>)}
-          {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
-          {Array.from({ length: count }, (_, i) => {
-            const day = new Date(first.getFullYear(), first.getMonth(), i + 1);
-            const v = dateValue(day.getTime());
-            const on = v === value;
-            const past = day.getTime() < today.getTime();
-            return (
-              <button
-                key={v}
-                type="button"
-                disabled={past}
-                aria-pressed={on}
-                aria-label={day.toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}
-                onClick={() => { onChange(v); setOpen(false); }}
-                className={cn('squircle grid h-8 place-items-center rounded-[8px] text-copy tabular-nums outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:text-muted disabled:opacity-50',
-                  on ? 'bg-fg text-bg' : 'text-fg hover:bg-surface-2 active:bg-surface-3', day.getTime() === today.getTime() && !on && 'font-semibold text-accent')}
-              >
-                {i + 1}
-              </button>
-            );
-          })}
-        </div>
-      </Popover>
-    </>
   );
 }
 
@@ -206,10 +153,7 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
             <>{phrase('on', dayChip(31), { flex: true })}{phrase('at', timeChip)}</>
           ) : s.kind === 'yearly' ? (
             <>
-              {phrase('on', <>
-                <Chip scroll label={t('planning.sched.month')} text={monthName(s.month)} items={range(1, 12).map((m) => ({ label: monthName(m), checked: m === s.month, current: m === s.month, onSelect: () => set({ month: m }) }))} />
-                {dayChip(daysIn(s.month))}
-              </>, { flex: true })}
+              {phrase('on', <DateChip yearly label={t('planning.sched.date')} value={dateValue(new Date(YEARLY_YEAR, s.month - 1, s.day).getTime())} onChange={(v) => { const [, m, d] = v.split('-').map(Number); set({ month: m!, day: d! }); }} />, { flex: true })}
               {phrase('at', timeChip)}
             </>
           ) : (

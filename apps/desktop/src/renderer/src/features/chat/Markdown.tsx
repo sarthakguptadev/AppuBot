@@ -57,6 +57,8 @@ export function CopyButton({ text, className, label: own, iconOnly, describe }: 
 
 /** Whether the markdown around a code block is still streaming (code blocks throttle re-highlighting). */
 const StreamingCtx = createContext(false);
+/** Where a ```chart block may draw as a chart (a Dashboard text card): its drawing, or null to show the block as code. */
+export const ChartFenceCtx = createContext<((code: string) => ReactNode) | null>(null);
 
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
@@ -89,7 +91,9 @@ function CodeBlock({ node }: { node?: HastNode }) {
   const cls = Array.isArray(classes) ? classes.map(String) : typeof classes === 'string' ? [classes] : [];
   const fence = cls.find((c) => c.startsWith('language-'))?.slice('language-'.length);
   const code = hastText(codeEl ?? node).replace(/\n$/, '');
-  return <CodeView code={code} fence={fence} className="chat-markdown-codeblock" />;
+  const drawChart = useContext(ChartFenceCtx);
+  const chart = drawChart && fence?.toLowerCase() === 'chart' ? drawChart(code) : null;
+  return chart ?? <CodeView code={code} fence={fence} className="chat-markdown-codeblock" />;
 }
 
 /**

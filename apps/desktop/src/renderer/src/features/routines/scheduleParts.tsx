@@ -2,11 +2,11 @@
 // clock) and days (a strip of seven, Sunday first). The chips read short: "9 AM", "Mon–Fri", "4 days".
 import { clockHours, clockTime, intlLocale, parseTimeValue, shortDayName, timeValue } from '@appubot/chat-core';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Icon, Menu, Popover, cn } from '../../components/ui';
-import { Check } from '../../components/ui/icons';
+import { Button, Icon, Menu, Popover, cn } from '../../components/ui';
+import { Check, ChevronLeft, ChevronRight } from '../../components/ui/icons';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { tn, useT } from '../../lib/i18n';
-import { HOUR_STEPS, WEEKDAYS, runsPerDay, type HoursWindow } from './scheduleSentence';
+import { DEFAULT_WINDOW, HOUR_STEPS, WEEKDAYS, dateValue, runsPerDay, type HoursWindow } from './scheduleSentence';
 
 /** a part of the sentence: its value, opening its choices */
 export const CHIP = 'sched-chip squircle inline-flex h-7 min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-[4px] bg-surface-2 px-3 text-lead whitespace-nowrap text-fg outline-none hover:bg-surface-3 hover:shadow-[inset_0_0_0_1px_var(--ab-hairline)] aria-expanded:bg-surface-3 aria-expanded:shadow-[inset_0_0_0_1px_var(--ab-hairline)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-50';
@@ -244,8 +244,6 @@ export function hoursLabel(window: HoursWindow | null, minute: number, t: (k: st
 }
 const timeName24 = (v: string) => { const t = parseTimeValue(v) ?? { hour: 0, minute: 0 }; return clockTime(new Date(2000, 0, 1, t.hour, t.minute).getTime()); };
 
-/** the window last picked while All day is on, kept while the panel is open */
-const DEFAULT_WINDOW: HoursWindow = { start: '09:00', end: '18:00' };
 
 /** An hourly routine's hours: all day, or between two times; how many runs that makes a day; how far apart they are. */
 export function HoursChip({ label, window, every, minute, onWindow, onEvery }: {
@@ -313,3 +311,111 @@ export function HoursChip({ label, window, every, minute, onWindow, onEvery }: {
 
 /** Hourly, else every 3 hours */
 const everyName = (n: number, t: (k: string) => string) => (n === 1 ? t('planning.sched.hourly') : `${t('planning.sched.every')} ${new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(n)}`);
+
+/** the year a yearly routine's dates are picked in: a leap year, so February has its 29th */
+export const YEARLY_YEAR = 2024;
+const parseDate = (v: string) => { const [y = 1970, m = 1, d = 1] = v.split('-').map(Number); return new Date(y, m - 1, d); };
+const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
+/** arrow keys: a day either way, a week up or down */
+const STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+/**
+ * A date: its chip opens a month to pick from. A one-off's starts at today (past days can't be picked), with the
+ * weekdays over it; a yearly one's is a month and a day in any year, its months going round.
+ */
+export function DateChip({ label, value, onChange, yearly = false }: { label: string; value: string; onChange: (v: string) => void; yearly?: boolean }) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const picked = parseDate(value);
+  const thisYear = new Date().getFullYear();
+  const text = Number.isNaN(picked.getTime()) ? '—' : picked.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', ...(yearly || picked.getFullYear() === thisYear ? {} : { year: 'numeric' }) });
+  const full = yearly ? text : picked.toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
+  return (
+    <>
+      <button ref={anchor} type="button" title={text} aria-label={`${label}: ${full}`} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} className={CHIP}>
+        <span className="min-w-0 truncate">{text}</span>
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} className="rounded-[12px] p-2">
+        <MonthGrid value={value} yearly={yearly} onPick={(v) => { onChange(v); setOpen(false); anchor.current?.focus(); }} />
+      </Popover>
+    </>
+  );
+}
+
+function MonthGrid({ value, yearly, onPick }: { value: string; yearly: boolean; onPick: (v: string) => void }) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayKey = dateValue(today.getTime());
+  const [month, setMonth] = useState(() => monthStart(parseDate(value)));
+  const [focusKey, setFocusKey] = useState(value);
+  const grid = useRef<HTMLDivElement>(null);
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    if (!pending.current) return;
+    grid.current?.querySelector<HTMLElement>(`[data-date="${pending.current}"]`)?.focus();
+    pending.current = null;
+  });
+  const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const keys = Array.from({ length: count }, (_, i) => dateValue(new Date(month.getFullYear(), month.getMonth(), i + 1).getTime()));
+  const past = (k: string) => !yearly && k < todayKey;
+  const stop = keys.includes(focusKey) && !past(focusKey) ? focusKey : keys.find((k) => !past(k)) ?? '';
+  // a yearly date stays in its one year: past December is January again
+  const inYear = (d: Date) => (yearly && d.getFullYear() !== YEARLY_YEAR ? new Date(YEARLY_YEAR, d.getMonth(), d.getDate()) : d);
+  const show = (by: number) => setMonth(inYear(new Date(month.getFullYear(), month.getMonth() + by, 1)));
+  const canBack = yearly || month.getTime() > monthStart(today).getTime();
+  const title = month.toLocaleDateString(intlLocale(), yearly ? { month: 'long' } : { month: 'long', year: 'numeric' });
+  const onKey = (e: ReactKeyboardEvent<HTMLButtonElement>, key: string) => {
+    const step = STEPS[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
+    const by = rtl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') ? -step : step;
+    const d = parseDate(key);
+    const next = inYear(new Date(d.getFullYear(), d.getMonth(), d.getDate() + by));
+    const nextKey = dateValue(next.getTime());
+    if (past(nextKey)) return;
+    setFocusKey(nextKey);
+    setMonth(monthStart(next));
+    pending.current = nextKey;
+  };
+  const t = useT();
+  return (
+    <div className="grid w-[236px] gap-1">
+      <div className="flex items-center justify-between pb-1">
+        <Button variant="ghost" size="icon-xs" icon={ChevronLeft} aria-label={`${t('planning.previous')} · ${t('planning.month')}`} className="rtl:-scale-x-100" disabled={!canBack} onClick={() => show(-1)} />
+        <span aria-live="polite" className="text-copy font-medium text-fg">{title}</span>
+        <Button variant="ghost" size="icon-xs" icon={ChevronRight} aria-label={`${t('planning.next')} · ${t('planning.month')}`} className="rtl:-scale-x-100" onClick={() => show(1)} />
+      </div>
+      {yearly ? null : (
+        <div aria-hidden className="grid grid-cols-7 gap-0.5 text-center text-ui text-muted">
+          {STRIP.map((d) => <span key={d}>{dayName(d, 'narrow')}</span>)}
+        </div>
+      )}
+      <div ref={grid} role="group" aria-label={title} className="grid grid-cols-7 gap-0.5">
+        {yearly ? null : Array.from({ length: month.getDay() }, (_, i) => <span key={`b${i}`} />)}
+        {keys.map((k) => {
+          const d = parseDate(k);
+          const on = k === value;
+          return (
+            <button
+              key={k}
+              type="button"
+              data-date={k}
+              tabIndex={k === stop ? 0 : -1}
+              disabled={past(k)}
+              aria-pressed={on}
+              aria-current={!yearly && k === todayKey ? 'date' : undefined}
+              aria-label={d.toLocaleDateString(intlLocale(), yearly ? { month: 'long', day: 'numeric' } : { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+              onFocus={() => setFocusKey(k)}
+              onKeyDown={(e) => onKey(e, k)}
+              onClick={() => onPick(k)}
+              className={cn(DAY, 'disabled:opacity-[.32]', on ? 'bg-fg text-bg' : 'text-fg-2 hover:bg-surface-2 hover:text-fg enabled:active:bg-surface-3', !on && !yearly && k === todayKey && 'text-accent')}
+            >
+              {d.getDate()}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

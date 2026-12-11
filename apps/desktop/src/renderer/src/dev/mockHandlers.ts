@@ -357,7 +357,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const id = `th_side_${now.toString(36)}`;
       const t = ThreadSchema.parse({
         id, botId: parent.botId, title: p.title, providerId: parent.providerId, cwd: parent.cwd, status: 'idle', createdAt: now, updatedAt: now, lastActiveAt: 0,
-        task: { parentId: parent.id, rootId: parent.task?.rootId ?? parent.id, depth: (parent.task?.depth ?? 0) + 1, state: 'queued', brief: p.brief, by: 'person', startedAt: now },
+        task: { parentId: parent.id, rootId: parent.task?.rootId ?? parent.id, depth: (parent.task?.depth ?? 0) + 1, state: 'queued', brief: p.brief, ...(p.attachments?.length ? { files: p.attachments.map((a) => a.id) } : {}), by: 'person', startedAt: now },
       });
       g.db.threads = [t, ...g.db.threads];
       g.emit('thread.updated', t);

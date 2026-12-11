@@ -68,10 +68,12 @@ export interface ComposerProps {
   /** who "@" offers in a group's room: its members (and @everyone when there are several); a bot's chat offers the user's other bots */
   mentionable?: readonly Bot[];
   /**
-   * the Threads page's box: this in the +'s place (its bot picker), text only (pasted pictures and dropped files left
-   * out), and the round button is always Send
+   * the Threads page's box: this in the +'s place (its bot picker), pasted pictures and dropped files as in a chat (the
+   * box grows to two rows with them), and the round button is always Send
    */
   lead?: ReactNode;
+  /** what the box opens with besides its draft: pictures and files handed back (the Threads page's undo) */
+  seed?: { images: readonly { mimeType: string; data: string }[]; paths: readonly string[]; blobs: readonly File[] };
 }
 
 /** What you sent in this thread, newest first (the text you typed; repeats once): ↑ in an empty box walks back through it. */
@@ -247,7 +249,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   );
 });
 
-export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable, lead }: ComposerProps) {
+export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable, lead, seed }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);
@@ -274,11 +276,17 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
 
-  // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts)
+  // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts); what the
+  // box is handed back (`seed`) comes instead
   const extras = useRef<DraftExtras>({ images, paths, files, quotes });
   extras.current = { images, paths, files, quotes };
+  const seeded = useRef(seed);
+  seeded.current = seed;
   useEffect(() => {
-    const kept = draftExtras(draftKey);
+    const s = seeded.current;
+    const kept = s
+      ? { images: s.images.map((im, i) => ({ ...im, id: `seed${i}`, preview: `data:${im.mimeType};base64,${im.data}` })), paths: [...s.paths], files: [...s.blobs], quotes: [] }
+      : draftExtras(draftKey);
     setText(drafts.get(draftKey) ?? ''); setImages(kept?.images ?? []); setPaths(kept?.paths ?? []); setFiles(kept?.files ?? []); setQuotes(kept?.quotes ?? []);
     recall.current = null;
     if (autoFocus) ta.current?.focus();
@@ -494,12 +502,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
-    if (files.length && !lead) { e.preventDefault(); void addFiles(files); }
+    if (files.length) { e.preventDefault(); void addFiles(files); }
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault(); setDragging(false);
     const files = Array.from(e.dataTransfer.files);
-    if (files.length && !lead) void addFiles(files);
+    if (files.length) void addFiles(files);
   };
 
   return (
