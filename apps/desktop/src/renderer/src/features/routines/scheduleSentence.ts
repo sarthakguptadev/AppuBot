@@ -216,11 +216,33 @@ export function scheduleFields(s: Sentence, was?: { once?: number | null }, now 
   return was?.once != null ? { schedule, once: null } : { schedule };
 }
 
-/** Switching kind keeps what was picked: Custom starts from the cron so far, a day carries between weekly and daily. */
-export function switchKind(s: Sentence, kind: SchedKind): Sentence {
+/** the window an hourly routine starts with */
+export const DEFAULT_WINDOW: HoursWindow = { start: '09:00', end: '18:00' };
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
+
+/**
+ * Switching kind keeps what carries over and fills the rest from today: the time so far (a one-off today, or tomorrow
+ * once that time has passed); the days so far (a weekly routine's one day), else every day; a monthly or yearly day.
+ * Custom starts from the cron so far.
+ */
+export function switchKind(s: Sentence, kind: SchedKind, now = Date.now()): Sentence {
   if (kind === s.kind) return s;
-  if (kind === 'custom') return { ...s, kind, cron: cronOfSentence(s) ?? s.cron };
-  if (kind === 'weekly' && s.kind === 'daily' && s.days.length) return { ...s, kind, weekday: WEEK.find((d) => s.days.includes(d))! };
-  if (kind === 'daily' && s.kind === 'weekly') return { ...s, kind, days: [s.weekday] };
-  return { ...s, kind };
+  const today = new Date(now);
+  const days = s.kind === 'daily' || s.kind === 'hourly' ? [...s.days].sort((a, b) => a - b) : s.kind === 'weekly' ? [s.weekday] : null;
+  switch (kind) {
+    case 'once': {
+      const t = parseTimeValue(s.time) ?? { hour: 9, minute: 0 };
+      const passed = t.hour * 60 + t.minute <= today.getHours() * 60 + today.getMinutes();
+      return { ...s, kind, date: dateValue(passed ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1).getTime() : now) };
+    }
+    case 'hourly': return { ...s, kind, every: 1, days: days ?? [...EVERY_DAY], window: { ...DEFAULT_WINDOW } };
+    case 'daily': return { ...s, kind, days: days ?? [...EVERY_DAY] };
+    case 'weekly': return { ...s, kind, weekday: days?.[0] ?? today.getDay() };
+    case 'monthly': return { ...s, kind, day: s.kind === 'yearly' ? s.day : today.getDate() };
+    case 'yearly': {
+      const month = today.getMonth() + 1;
+      return { ...s, kind, month, day: s.kind === 'monthly' ? Math.min(s.day, daysIn(month)) : today.getDate() };
+    }
+    case 'custom': return { ...s, kind, cron: cronOfSentence(s) ?? s.cron };
+  }
 }

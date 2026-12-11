@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ThreadSchema, type Thread } from '@appubot/protocol';
-import { ARCHIVED_SHOWN, START_TITLE_MAX, boardRows, statusTone, startTitle } from './board';
+import { ARCHIVED_SHOWN, START_TITLE_MAX, boardRows, filesTitle, splitFileLines, statusTone, startTitle } from './board';
 import { pendingThread } from './starts';
 
 const side = (id: string, state: string, at: number, more: Partial<Thread> = {}): Thread => ThreadSchema.parse({
@@ -44,7 +44,7 @@ describe('the Threads board', () => {
   });
 
   it('shows a start still waiting as a queued row of its bot', () => {
-    const t = pendingThread({ id: 'start:1', botId: 'b2', text: 'Find venues', title: 'Find venues', at: 3 });
+    const t = pendingThread({ id: 'start:1', botId: 'b2', text: 'Find venues', title: 'Find venues', at: 3, images: [], blobs: [] });
     const [g] = boardRows([t], new Set());
     expect(g!.group).toBe('waiting');
     expect(g!.rows[0]!.thread.botId).toBe('b2');
@@ -77,5 +77,21 @@ describe('a start\'s title', () => {
     const title = startTitle(long);
     expect(title.length).toBeLessThanOrEqual(START_TITLE_MAX);
     expect(title.endsWith('word…')).toBe(true);
+  });
+});
+
+describe('a start with files', () => {
+  it('keeps what was typed apart from the file lines under it', () => {
+    expect(splitFileLines('Sum this up\n\nFiles: /Users/a/sales.csv\nFiles: /Users/a/q3 notes.pdf')).toEqual({ typed: 'Sum this up', paths: ['/Users/a/sales.csv', '/Users/a/q3 notes.pdf'] });
+    expect(splitFileLines('Files: /tmp/x.png')).toEqual({ typed: '', paths: ['/tmp/x.png'] });
+    expect(splitFileLines('Read the Files: section')).toEqual({ typed: 'Read the Files: section', paths: [] });
+  });
+
+  it('takes its first file\'s name as its title when nothing was typed', () => {
+    expect(filesTitle(['/Users/a/sales.csv', '/Users/a/b.pdf'], [])).toBe('sales.csv');
+    expect(filesTitle(['C:\\Users\\a\\deck.pptx'], [])).toBe('deck.pptx');
+    expect(filesTitle([], ['photo.heic'])).toBe('photo.heic');
+    expect(filesTitle([], [])).toBe('');
+    expect(filesTitle([`/x/${'a'.repeat(100)}.txt`], []).length).toBe(START_TITLE_MAX);
   });
 });

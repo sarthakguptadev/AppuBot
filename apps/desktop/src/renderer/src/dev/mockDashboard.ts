@@ -175,6 +175,7 @@ function charts(): DashboardCard[] {
       { source: 'Revenue', target: 'Salaries', value: 5200 }, { source: 'Revenue', target: 'Software', value: 1400 }, { source: 'Revenue', target: 'Hosting', value: 900 }, { source: 'Revenue', target: 'Saved', value: 2500 },
       { source: 'Software', target: 'Design tools', value: 820 }, { source: 'Software', target: 'Analytics', value: 580 },
     ] } },
+    { ...at, id: 'signups', title: 'Sign-ups', kind: 'note', w: 2, h: 3, data: { text: 'Sign-ups held up after the price change.\n\n```chart\ntype: bar\nweek,Sign-ups\nW1,42\nW2,51\nW3,47\nW4,63\nW5,70\n```' } },
     { ...at, id: 'btc', title: 'BTC this fortnight', kind: 'chart', w: 2, h: 3, data: { type: 'candlestick', unit: 'USD', labels: days14, series: [], candles: candles() } },
     { ...at, id: 'launch', title: 'Launch plan', kind: 'chart', w: 4, h: 4, request: 'Plan the launch', data: { type: 'gantt', labels: [], series: [], tasks: [
       { name: 'Write the brief', start: plus(-6), end: plus(-2), group: 'Content' }, { name: 'Record the film', start: plus(-1), end: plus(4), group: 'Content' },

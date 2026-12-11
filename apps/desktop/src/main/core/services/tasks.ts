@@ -38,7 +38,7 @@ import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
-import { RpcError, errMsg } from '../util';
+import { RpcError, errMsg, notFound } from '../util';
 import { t } from '../i18n';
 import type { TurnCompleted } from './chat';
 import { GOAL_GAP_MS } from './goals';
@@ -115,6 +115,8 @@ interface StartAsk {
   maxTurns?: number;
   hours?: number;
   key?: string;
+  /** stored files that go with the brief (the person's start) */
+  files?: string[];
   by: 'bot' | 'person';
   source: 'desktop' | 'mobile';
 }
@@ -337,7 +339,9 @@ export class TasksService {
   startSide(p: MethodParams<'threads.startSide'>, source: 'desktop' | 'mobile'): Thread {
     this.require();
     const parent = this.ctx.s.threads.require(p.parentId);
-    const r = this.start(parent, { title: p.title, brief: p.brief, agent: p.providerId, model: p.modelId, effort: p.effort, by: 'person', source });
+    const files = (p.attachments ?? []).map((a) => a.id);
+    for (const id of files) if (!this.ctx.s.files.getRecord(id)) throw notFound('File', id);
+    const r = this.start(parent, { title: p.title, brief: p.brief, agent: p.providerId, model: p.modelId, effort: p.effort, ...(files.length ? { files } : {}), by: 'person', source });
     return this.ctx.s.threads.require(r.threadId);
   }
 
@@ -357,7 +361,7 @@ export class TasksService {
     const depth = (parent.task?.depth ?? 0) + 1;
     const now = Date.now();
     // the same start again (a tool call retried): the thread it started
-    const key = o.key ? `key:${parent.id}:${o.key}` : `same:${createHash('sha256').update(`${parent.id}\n${o.title}\n${o.brief}`).digest('hex').slice(0, 32)}`;
+    const key = o.key ? `key:${parent.id}:${o.key}` : `same:${createHash('sha256').update(`${parent.id}\n${o.title}\n${o.brief}\n${(o.files ?? []).join(',')}`).digest('hex').slice(0, 32)}`;
     const again = this.outbox.get().starts.find((s) => s.key === key && now - s.at < (o.key ? START_KEY_MS : SAME_BRIEF_MS) && !!threads.get(s.threadId));
     if (again) return this.started(threads.require(again.threadId), caps);
     if (depth > caps.depth) throw new RpcError('depth_limit', `No side threads from here: a task goes ${caps.depth} level${caps.depth === 1 ? '' : 's'} deep at most. Do this part yourself.`, { depth: caps.depth });
@@ -381,7 +385,7 @@ export class TasksService {
     const room = this.room(rootId, bot);
     const task: ThreadTask = {
       parentId: parent.id, rootId, depth, state: nextTaskState('new', room ? 'start' : 'queue'), brief: o.brief.trim(), by: o.by,
-      ...(o.key ? { key: o.key } : {}), ...(tools ? { tools } : {}),
+      ...(o.files?.length ? { files: o.files } : {}), ...(o.key ? { key: o.key } : {}), ...(tools ? { tools } : {}),
       maxTurns: Math.min(o.maxTurns ?? caps.turns, SIDE_THREAD_MAX.turns), ...(o.hours ? { until: now + o.hours * 3_600_000 } : {}),
       turns: 0, live: 0, total: 0, startedAt: now,
     };
@@ -493,7 +497,10 @@ export class TasksService {
     return parentChoice ? toOfferedMode(agent, parentChoice) : undefined;
   }
 
-  /** A side thread gets its slot: its brief as its first message (from its bot), or a turn to carry on when it had one. */
+  /**
+   * A side thread gets its slot: its brief (with the files the person sent along) as its first message (from its bot),
+   * or a turn to carry on when it had one.
+   */
   private launch(id: string): void {
     const threads = this.ctx.s.threads;
     const th = threads.get(id);
@@ -505,7 +512,7 @@ export class TasksService {
         const parent = threads.get(th.task.parentId);
         // the chat shows the brief as the person would write it; its agent also reads how it came and its limits
         const preface = taskBriefPreface({ title: th.title, from: parent?.title ?? bot.name, depthLeft: this.caps(bot).depth - th.task.depth, maxTurns: th.task.maxTurns });
-        this.ctx.s.chat.send({ threadId: id, text: th.task.brief, attachments: [], images: [] }, 'bot', { quiet: true, from: { botId: bot.id, name: bot.name }, preface });
+        this.ctx.s.chat.send({ threadId: id, text: th.task.brief, attachments: (th.task.files ?? []).map((f) => ({ id: f })), images: [] }, 'bot', { quiet: true, from: { botId: bot.id, name: bot.name }, preface });
       } else this.ctx.s.chat.ownTurn(id, taskContinuePrompt({ turns: th.task.turns, maxTurns: th.task.maxTurns, quiet: this.quiet.get(id) ?? 0 }));
     } catch (e) {
       this.ctx.log.warn(`side thread ${id} couldn't start`, errMsg(e));

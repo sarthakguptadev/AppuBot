@@ -1,10 +1,10 @@
 // What each kind of Dashboard card shows inside its frame (DashboardView.tsx draws the frame).
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Link01Icon } from '@hugeicons/core-free-icons';
-import type { DashboardCard } from '@appubot/protocol';
+import { DashboardChartSchema, chartFromText, type DashboardCard } from '@appubot/protocol';
 import { Check } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
-import { ChatMarkdown } from '../chat/Markdown';
+import { ChartFenceCtx, ChatMarkdown } from '../chat/Markdown';
 import { fileUrl } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { Chart, ChartGuard } from './charts';
@@ -39,7 +39,18 @@ const LINK_MARK = { '--dash-link-mark': `url("data:image/svg+xml,${encodeURIComp
 function NoteBody({ text }: { text: string }) {
   const t = useT();
   const linked = useMemo(() => text.replace(/!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/g, (_m, alt: string, url: string) => `[${alt.trim() || t('dashboard.openImage')}](${url})`), [text, t]);
-  return <div className="dash-note h-full overflow-hidden" style={LINK_MARK}><ChatMarkdown text={linked} /></div>;
+  return (
+    <div className="dash-note h-full overflow-hidden" style={LINK_MARK}>
+      <ChartFenceCtx.Provider value={noteChart}><ChatMarkdown text={linked} /></ChartFenceCtx.Provider>
+    </div>
+  );
+}
+
+/** a ```chart block in a note (type line, header row, rows: protocol dashboardChartText.ts) drawn as a chart; one that doesn't read stays code */
+function noteChart(code: string): ReactNode {
+  let data: ReturnType<typeof DashboardChartSchema.parse>;
+  try { data = DashboardChartSchema.parse(chartFromText(code)); } catch { return null; }
+  return <div className="dash-note-chart"><ChartGuard><Chart data={data} title={data.type} /></ChartGuard></div>;
 }
 
 /** the figure (its unit after it) and, under it, its line in words: a change given without one stands in for it */
