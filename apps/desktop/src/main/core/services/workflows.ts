@@ -24,7 +24,7 @@ import {
   WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
   type MethodParams, type Workflow, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
-import { connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
+import { connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, stepFailure, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -46,6 +46,25 @@ const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined)
 const SETTLED = new Set<WorkflowStepRun['status']>(['done', 'failed', 'skipped', 'stopped']);
 /** a step's name in words: the person's, else its kind's */
 export const stepName = (n: WorkflowNode): string => n.name?.trim() || t(`main.workflows.kind.${n.kind}`);
+
+/**
+ * A model turn's error as its step says it: one line on what went wrong and what to do (wait and run it again, check
+ * the connection or the plan, choose another model, change the input). `raw`: an error that isn't the model's keeps
+ * its own words.
+ */
+export function stepErrorLine(error: string | undefined, raw = false): string {
+  const f = stepFailure(error);
+  const reason = f.reason;
+  switch (f.kind) {
+    case 'timedOut': return t('main.workflows.timedOut');
+    case 'notPermitted': return reason ? t('main.workflows.err.notPermittedReason', { reason }) : t('main.workflows.err.notPermitted');
+    case 'refused': return reason ? t('main.workflows.err.refusedReason', { reason }) : t('main.workflows.err.refused');
+    case 'failed':
+      if (raw && error?.trim()) return error.trim();
+      return reason ? t('main.workflows.err.providerSaid', { reason }) : t('main.workflows.turnFailed');
+    default: return t(`main.workflows.err.${f.kind}`);
+  }
+}
 
 export class WorkflowsService {
   private file: JsonFile<Workflow[]>;
@@ -390,7 +409,7 @@ export class WorkflowsService {
       turn.timer.unref?.();
       this.turns.set(agentMessageId, turn);
     } catch (e) {
-      this.failed(runId, index, errMsg(e));
+      this.failed(runId, index, stepErrorLine(errMsg(e), true));
     }
   }
 
@@ -415,7 +434,7 @@ export class WorkflowsService {
       this.endAttempt(turn.runId, turn.index, t('main.workflows.stoppedInChat'));
       this.stopRun(turn.runId, false);
     } else {
-      this.failed(turn.runId, turn.index, e.message.error || t('main.workflows.turnFailed'));
+      this.failed(turn.runId, turn.index, stepErrorLine(e.message.error));
     }
   }
 

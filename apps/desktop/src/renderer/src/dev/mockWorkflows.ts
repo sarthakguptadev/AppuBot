@@ -73,8 +73,9 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
     const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), previous, now: t });
     const took = n.kind === 'agent' ? 2 * MIN : 0;
     if (n.id === failAt) {
-      out.stepRuns[i] = { stepId: n.id, status: 'failed', attempts: [{ startedAt: t, endedAt: t + MIN, error: 'The bot couldn’t finish' }, { startedAt: t + 2 * MIN, endedAt: t + 3 * MIN, error: 'The bot couldn’t finish' }], ...(sent ? { sent } : {}), threadId: IDS.main, startedAt: t, endedAt: t + 3 * MIN };
-      out.error = 'The bot couldn’t finish';
+      const busy = 'The provider is busy. Wait a few minutes, then run the step again.';
+      out.stepRuns[i] = { stepId: n.id, status: 'failed', attempts: [{ startedAt: t, endedAt: t + MIN, error: busy }, { startedAt: t + 2 * MIN, endedAt: t + 3 * MIN, error: busy }], ...(sent ? { sent } : {}), threadId: IDS.main, startedAt: t, endedAt: t + 3 * MIN };
+      out.error = busy;
       t += 3 * MIN;
       continue;
     }
