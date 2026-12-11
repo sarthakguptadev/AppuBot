@@ -1,14 +1,17 @@
 // An asset step's card: the file it gives (a picture shows as itself; a clip or a sound as its kind and name), chosen
-// from the Library (recent, pictures, clips and sounds, with a search) or uploaded, then replaced or downloaded.
+// from the Library (recent, pictures, clips and sounds, with a search) or uploaded, then replaced, viewed full screen
+// (a picture or a clip) or downloaded.
 import { useEffect, useRef, useState } from 'react';
 import { LibraryItemSchema, WORKFLOW_ASSET_TYPES, type FileAttachment, type LibraryItem, type WorkflowNode } from '@appubot/protocol';
-import { Download, FileText, Image as ImageIcon, Music, RotateCcw, Search, Upload, Video } from '../../../components/ui/icons';
+import { Download, FileText, Image as ImageIcon, Maximize2, Music, RotateCcw, Search, Upload, Video } from '../../../components/ui/icons';
 import type { IconComponent } from '../../../components/ui/icons';
 import { Icon, Popover, SettingsSegmented, Spinner, Tooltip, cn } from '../../../components/ui';
 import { ROW_HOVER, ROW_PRESS } from '../../../components/ui/Menu';
 import { rpc, upload } from '../../../lib/gateway';
 import { useT } from '../../../lib/i18n';
 import { useFileSrc } from '../../cloud/remoteFiles';
+import { openInApp, viewerKind } from '../../files/FileViewer';
+import { useGallery } from '../../chat/imageGallery';
 import './steps.css';
 
 type Asset = Extract<WorkflowNode, { kind: 'asset' }>;
@@ -18,7 +21,7 @@ const DAY = 86_400_000;
 export const isAssetType = (mime: string): boolean => (WORKFLOW_ASSET_TYPES as readonly string[]).includes(mime);
 const kindIcon = (mime: string): IconComponent => (mime.startsWith('image/') ? ImageIcon : mime.startsWith('video/') ? Video : mime.startsWith('audio/') ? Music : FileText);
 /** what the file input offers: the asset types, and the matching extensions for systems that go by those */
-export const ASSET_ACCEPT = [...WORKFLOW_ASSET_TYPES, '.png', '.jpg', '.jpeg', '.webp', '.mp4', '.mov', '.mp3', '.m4a', '.wav', '.aac', '.ogg', '.flac'].join(',');
+export const ASSET_ACCEPT = [...WORKFLOW_ASSET_TYPES, '.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.mov', '.mp3', '.m4a', '.wav', '.aac', '.ogg', '.flac'].join(',');
 
 /** A file of the person's put on the computer, as an attachment; refused (one line) when it isn't an asset type. */
 export async function uploadAsset(f: File, t: ReturnType<typeof useT>): Promise<FileAttachment> {
@@ -101,6 +104,11 @@ export function AssetBody({ node: n, locked, onChange }: { node: Asset; locked: 
     try { pick(await uploadAsset(f, t)); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   };
   const choose = n.file ? t('workflows.asset.replace') : t('workflows.asset.choose');
+  const full = (file: FileAttachment, at: HTMLElement) => {
+    const r = anchor.current?.getBoundingClientRect();
+    if (file.mimeType.startsWith('image/') && src) useGallery.setState({ gallery: { images: [{ src, title: file.name }], index: 0, ...(r ? { from: { x: r.x, y: r.y, width: r.width, height: r.height } } : {}) } });
+    else openInApp(file, undefined, { from: at });
+  };
   return (
     <div className="wf-panel">
       <button ref={anchor} type="button" disabled={locked} aria-label={n.file ? t('workflows.asset.current', { name: n.file.name }) : choose} className="wf-asset" onClick={() => setOpen((v) => !v)}>
@@ -110,6 +118,7 @@ export function AssetBody({ node: n, locked, onChange }: { node: Asset; locked: 
         <div className="flex h-10 items-center gap-1 px-2">
           <span className="min-w-0 flex-1 truncate px-1 text-[13px] text-[var(--wf-muted)]">{n.file.name}</span>
           {!locked ? <Tooltip label={choose}><button type="button" aria-label={choose} className="wf-icon-btn" onClick={() => setOpen(true)}><Icon icon={RotateCcw} size={15} /></button></Tooltip> : null}
+          {viewerKind(n.file) ? <Tooltip label={t('workflows.asset.view')}><button type="button" aria-label={t('workflows.asset.view')} className="wf-icon-btn" onClick={(e) => full(n.file!, e.currentTarget)}><Icon icon={Maximize2} size={15} /></button></Tooltip> : null}
           {src ? <Tooltip label={t('workflows.asset.download')}><a href={src} download={n.file.name} aria-label={t('workflows.asset.download')} className="wf-icon-btn"><Icon icon={Download} size={15} /></a></Tooltip> : null}
         </div>
       ) : null}

@@ -1760,4 +1760,5 @@ export default {
   'workflows.file.noFiles': 'Máy này không lưu được tệp nên các tệp sẽ không được nhập.',
   'workflows.file.assetMissing': 'Không đọc được tệp trong {steps}.',
   'workflows.file.assetTooLarge': 'Tệp trong {steps} quá lớn để xuất.',
+  'workflows.asset.view': 'Xem toàn màn hình',
 } satisfies Translation<typeof en>;

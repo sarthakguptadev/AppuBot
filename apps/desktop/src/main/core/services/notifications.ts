@@ -24,6 +24,8 @@ export interface NotifyOptions {
   computer?: string;
   /** a Settings section a click on the OS notification opens (`storage`), for a notice about no chat */
   settings?: string;
+  /** the workflow a click on the notice opens (one waiting on an approval, one whose run failed) */
+  workflow?: string;
   /** what a bot's notice is about: a kind switched off in Settings leaves it out of the OS's notifications */
   about?: NotifyAbout;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
@@ -71,7 +73,7 @@ export class NotificationsService {
    * (`kind`), which follows the same rule (`lib/store.ts` `toastHere`).
    */
   notify(o: NotifyOptions): void {
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     if (o.push) {
@@ -97,13 +99,15 @@ export class NotificationsService {
   }
 
   /**
-   * An OS notification was clicked: its Settings section opens (`openSettings`) or its chat on its computer (`openChat`);
-   * one about neither brings the window forward.
+   * An OS notification was clicked: its Settings section opens (`openSettings`), its workflow (`openWorkflow`) or its
+   * chat on its computer (`openChat`); one about none of them brings the window forward.
    */
   private clicked(o: NotifyOptions): void {
     const d = this.ctx.deps;
     if (o.settings && d.openSettings) {
       d.openSettings(o.settings);
+    } else if (o.workflow && d.openWorkflow) {
+      d.openWorkflow(o.workflow);
     } else if (d.openChat && (o.threadId || o.groupId || o.computer)) {
       d.openChat({ computer: o.computer ?? 'local', ...(o.threadId ? { threadId: o.threadId } : {}), ...(o.groupId ? { groupId: o.groupId } : {}) });
     } else d.showApp?.(o.threadId);

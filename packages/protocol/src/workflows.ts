@@ -201,9 +201,9 @@ export const WorkflowOutputNodeSchema = z.object({
   emoji: z.string().max(16).optional(),
 });
 export const WorkflowWaitNodeSchema = z.object({ ...StepBase, kind: z.literal('wait'), minutes: z.number().int().min(1).max(WORKFLOW_WAIT_MAX_MIN).default(5) });
-/** the files an asset step takes: pictures (PNG, JPEG, WebP), clips (MP4, MOV) and sounds (MP3, M4A, WAV, AAC, OGG, FLAC) */
+/** the files an asset step takes: pictures (PNG, JPEG, GIF, WebP), clips (MP4, MOV) and sounds (MP3, M4A, WAV, AAC, OGG, FLAC) */
 export const WORKFLOW_ASSET_TYPES = [
-  'image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/quicktime',
+  'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'video/mp4', 'video/quicktime',
   'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/x-flac',
 ] as const;
 /** A file kept on this computer (one of the Library's, or one uploaded to it), ready on its own: its output is the file. */

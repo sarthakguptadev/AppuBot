@@ -1798,4 +1798,5 @@ export default {
   'workflows.file.noFiles': 'Este computador não pode guardar arquivos, então eles ficam de fora.',
   'workflows.file.assetMissing': 'Não foi possível ler o arquivo em {steps}.',
   'workflows.file.assetTooLarge': 'O arquivo em {steps} é grande demais para exportar.',
+  'workflows.asset.view': 'Ver em tela cheia',
 } satisfies Translation<typeof en>;

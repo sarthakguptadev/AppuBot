@@ -16,7 +16,7 @@ export {
   MenuPanel, type MenuItem, type MenuItems,
 } from './Menu';
 export { ContextMenuHost, openContextMenu, closeContextMenu } from './ContextMenu';
-export { addContextMenu, claimContextMenu, contextMenu, type MenuSource } from './contextMenuEvents';
+export { addContextMenu, claimContextMenu, contextMenu, inFocusedField, type MenuSource } from './contextMenuEvents';
 export { Popover } from './Popover';
 export type { TabItem } from './Tabs';
 export { Tooltip, TooltipHost } from './Tooltip';

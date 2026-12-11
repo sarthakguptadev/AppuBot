@@ -1760,4 +1760,5 @@ export default {
   'workflows.file.noFiles': 'Komputer ini tidak bisa menyimpan file, jadi file tidak diimpor.',
   'workflows.file.assetMissing': 'Tidak bisa membaca file di {steps}.',
   'workflows.file.assetTooLarge': 'File di {steps} terlalu besar untuk diekspor.',
+  'workflows.asset.view': 'Lihat layar penuh',
 } satisfies Translation<typeof en>;

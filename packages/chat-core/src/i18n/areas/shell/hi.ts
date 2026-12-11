@@ -1798,4 +1798,5 @@ export default {
   'workflows.file.noFiles': 'यह कंप्यूटर फ़ाइलें नहीं रख सकता, इसलिए फ़ाइलें नहीं आएँगी।',
   'workflows.file.assetMissing': '{steps} की फ़ाइल पढ़ी नहीं जा सकी।',
   'workflows.file.assetTooLarge': '{steps} की फ़ाइल एक्सपोर्ट के लिए बहुत बड़ी है।',
+  'workflows.asset.view': 'फ़ुल स्क्रीन में देखें',
 } satisfies Translation<typeof en>;

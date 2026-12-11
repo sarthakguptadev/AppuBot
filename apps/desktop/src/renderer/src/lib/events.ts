@@ -1,5 +1,5 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
+import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
@@ -7,6 +7,7 @@ import { settingsFromServer } from './choices';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
+import { openWorkflow } from '../features/workflows/madeToast';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
 import { LONG_TURN_MS, playBotAct } from './botActs';
@@ -445,7 +446,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (n.kind && toastHere(s)) return;
       // a group's notice (a member's report, its goal done or stuck): the room on screen needs none
       if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
-      pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}) });
+      // a workflow's (an approval waiting, a run that failed): Open goes to it
+      const wf = n.workflowId;
+      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf); } }] } : {}) });
       return;
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */

@@ -5,7 +5,7 @@
 // open the row is marked single and the tab has no ×.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowRightToLine, Pencil, Plus, Workflow as WorkflowIcon, X, XCircle } from '../../components/ui/icons';
-import { Icon, Spinner, Tooltip, claimContextMenu, cn, openContextMenu, type MenuItems } from '../../components/ui';
+import { Icon, Spinner, Tooltip, claimContextMenu, cn, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
 export interface TabInfo { id: string; name: string; running: boolean }
@@ -218,6 +218,7 @@ function TabRow({ tabs, current, readOnly, renaming, onRenaming, actions }: {
   const rename = (id: string) => { if (!readOnly) { tabEl(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); onRenaming(id); } };
 
   const menu = (e: ReactMouseEvent, id: string) => {
+    if (inFocusedField(e.target)) return;
     claimContextMenu(e);
     const at = tabs.findIndex((x) => x.id === id);
     const items: MenuItems = [

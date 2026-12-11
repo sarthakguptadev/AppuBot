@@ -1798,4 +1798,5 @@ export default {
   'workflows.file.noFiles': 'Bu bilgisayar dosya saklayamıyor, bu yüzden dosyalar alınmayacak.',
   'workflows.file.assetMissing': '{steps} içindeki dosya okunamadı.',
   'workflows.file.assetTooLarge': '{steps} içindeki dosya dışa aktarmak için çok büyük.',
+  'workflows.asset.view': 'Tam ekran görüntüle',
 } satisfies Translation<typeof en>;

@@ -1760,4 +1760,5 @@ export default {
   'workflows.file.noFiles': '这台电脑无法存储文件，因此不会导入文件。',
   'workflows.file.assetMissing': '无法读取 {steps} 中的文件。',
   'workflows.file.assetTooLarge': '{steps} 中的文件太大，无法导出。',
+  'workflows.asset.view': '全屏查看',
 } satisfies Translation<typeof en>;
