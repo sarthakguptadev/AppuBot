@@ -86,3 +86,24 @@ describe('hourly windows', () => {
     expect(runsPerDay({ window: { start: '22:00', end: '02:00' }, every: 1 })).toBe(5);
   });
 });
+
+describe('switching kind', () => {
+  // Wednesday 10 June 2026, 14:30
+  const now = new Date(2026, 5, 10, 14, 30).getTime();
+  it('starts a one-off today, or tomorrow once its time has passed', () => {
+    expect(switchKind(s({ kind: 'daily', time: '16:00' }), 'once', now).date).toBe('2026-06-10');
+    expect(switchKind(s({ kind: 'daily', time: '09:00' }), 'once', now).date).toBe('2026-06-11');
+  });
+  it('carries the days over, else every day; a weekly day is the first one, else today', () => {
+    expect(switchKind(s({ kind: 'weekly', weekday: 2 }), 'hourly', now)).toMatchObject({ days: [2], every: 1, window: { start: '09:00', end: '18:00' } });
+    expect(switchKind(s({ kind: 'monthly' }), 'daily', now).days).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(switchKind(s({ kind: 'daily', days: [5, 1] }), 'weekly', now).weekday).toBe(1);
+    expect(switchKind(s({ kind: 'monthly' }), 'weekly', now).weekday).toBe(3);
+  });
+  it('takes a monthly or yearly day from today, or from the other', () => {
+    expect(switchKind(s({ kind: 'daily' }), 'monthly', now).day).toBe(10);
+    expect(switchKind(s({ kind: 'yearly', month: 2, day: 29 }), 'monthly', now).day).toBe(29);
+    expect(switchKind(s({ kind: 'daily' }), 'yearly', now)).toMatchObject({ month: 6, day: 10 });
+    expect(switchKind(s({ kind: 'monthly', day: 31 }), 'yearly', now)).toMatchObject({ month: 6, day: 30 });
+  });
+});
