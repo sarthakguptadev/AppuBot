@@ -1,13 +1,16 @@
-// Export and import (chat-core workflowFile.ts). Export saves the workflow as one file wherever the person picks, or
-// says in one line why it can't (something that looks like a secret, naming each step and field; too large). Import
-// reads a file the person picks and shows the import dialog: the file's name, that the copy starts paused, and each
-// bot the file names with the bot here to use (matched by name, else Choose later). A file that can't be used says
-// why in one line: not a workflow file, damaged, or from a newer app (with the version and the unknown steps).
+// Export and import (chat-core workflowFile.ts). Export saves the workflow, with its file steps' files, as one file
+// wherever the person picks, or says in one line why it can't (something that looks like a secret, naming each step
+// and field; a file that couldn't be read or is too large, naming the step; too large as a whole). Import reads a file
+// the person picks and shows the import dialog: the file's name, that the copy starts paused, each bot the file names
+// with the bot here to use (matched by name, else Choose later), and how many files go up with it (or that this
+// computer can't store them). A file that can't be used says why in one line: not a workflow file, damaged, or from a
+// newer app (with the version and the unknown steps).
 import { useState } from 'react';
-import type { Bot, Workflow } from '@appubot/protocol';
-import { decodeWorkflowFile, encodeWorkflowFile, matchBots, workflowFromFile, type WorkflowExportProblem, type WorkflowFile, type WorkflowImportProblem } from '@appubot/chat-core';
+import type { Bot, FileAttachment, Workflow } from '@appubot/protocol';
+import { WORKFLOW_FILE_ASSET_MAX_BYTES, decodeWorkflowFile, encodeWorkflowFile, fileUploads, matchBots, workflowFiles, workflowFromFile, type WorkflowExportProblem, type WorkflowFile, type WorkflowImportProblem } from '@appubot/chat-core';
 import { Button, Dialog, FIELD_LABEL, Select } from '../../components/ui';
-import { browserSave } from '../cloud/remoteFiles';
+import { browserSave, fileBytes } from '../cloud/remoteFiles';
+import { canUpload, upload } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { pushToast } from '../../lib/store';
 import { t as tr, useT } from '../../lib/i18n';
@@ -18,6 +21,8 @@ const appVersion = (): string => native().version;
 
 export function exportProblemText(t: T, p: WorkflowExportProblem): string {
   if (p.kind === 'too-large') return t('workflows.file.tooLarge');
+  if (p.kind === 'asset-too-large') return t('workflows.file.assetTooLarge', { steps: p.steps.join(', ') });
+  if (p.kind === 'asset-missing') return t('workflows.file.assetMissing', { steps: p.steps.join(', ') });
   const fields = p.fields.map((f) => (f.node ? `${f.step} (${f.field})` : f.field)).join(', ');
   return t('workflows.file.secret', { fields });
 }
@@ -29,11 +34,22 @@ export function importProblemText(t: T, p: WorkflowImportProblem): string {
   return p.steps.length ? `${head} ${t('workflows.file.unknownSteps', { steps: p.steps.join(', ') })}` : head;
 }
 
-/** saves the workflow as a file (the system asks where), or says in one line why it can't */
-export function exportWorkflow(w: Workflow, bots: readonly Pick<Bot, 'id' | 'name'>[]): void {
+const toBase64 = (bytes: Uint8Array): string => {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const fromBase64 = (data: string, type: string): Blob => new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type });
+
+/** saves the workflow, its file steps' files with it, as a file (the system asks where), or says in one line why it can't */
+export async function exportWorkflow(w: Workflow, bots: readonly Pick<Bot, 'id' | 'name'>[]): Promise<void> {
   try {
     const names = new Map(bots.map((b) => [b.id, b.name]));
-    const out = encodeWorkflowFile(w, { appVersion: appVersion(), botName: (id) => names.get(id) });
+    const files: Record<string, string | null> = {};
+    await Promise.all(workflowFiles(w.nodes).filter((f) => f.size <= WORKFLOW_FILE_ASSET_MAX_BYTES).map(async (f) => {
+      files[f.id] = await fileBytes(f).then(toBase64, () => null);
+    }));
+    const out = encodeWorkflowFile(w, { appVersion: appVersion(), botName: (id) => names.get(id), files });
     if (!out.ok) { pushToast({ title: exportProblemText(tr, out.problem), level: 'error' }); return; }
     browserSave(new TextEncoder().encode(out.text), out.name, 'application/json');
   } catch {
@@ -64,11 +80,16 @@ export function ImportDialog({ file, bots, onClose, onImported }: { file: Workfl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refs = Object.entries(file.bots);
+  const uploads = fileUploads(file);
+  const storable = canUpload();
   const confirm = async () => {
     setBusy(true);
     setError(null);
     try {
-      const w = await createWorkflow({ ...workflowFromFile(file, choices), enabled: false });
+      const files: Record<string, FileAttachment> = {};
+      // a file that won't go up leaves its step waiting for one; the rest of the copy still comes in
+      if (storable) for (const { key, asset } of uploads) await upload(fromBase64(asset.data, asset.type), asset.name).then((f) => { files[key] = f; }, () => undefined);
+      const w = await createWorkflow({ ...workflowFromFile(file, choices, files), enabled: false });
       if (w) { onImported(w); onClose(); } else setError(t('workflows.file.importFailed'));
     } catch {
       setError(t('workflows.file.importFailed'));
@@ -110,6 +131,7 @@ export function ImportDialog({ file, bots, onClose, onImported }: { file: Workfl
             ))}
           </section>
         ) : null}
+        {uploads.length ? <p className="text-note text-muted">{storable ? t('workflows.file.files', { n: uploads.length }) : t('workflows.file.noFiles')}</p> : null}
         {error ? <p role="alert" className="text-note text-danger">{error}</p> : null}
       </div>
     </Dialog>

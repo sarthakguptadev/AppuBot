@@ -1756,4 +1756,8 @@ export default {
   'workflows.field.timeout': '制限時間',
   'workflows.settings.inputs': '入力',
   'workflows.settings.use': 'この設定を使う',
+  'workflows.file.files': 'アップロードするファイル: {n}',
+  'workflows.file.noFiles': 'このコンピュータはファイルを保存できないため、ファイルは取り込まれません。',
+  'workflows.file.assetMissing': '{steps} のファイルを読み込めませんでした。',
+  'workflows.file.assetTooLarge': '{steps} のファイルは大きすぎて書き出せません。',
 } satisfies Translation<typeof en>;

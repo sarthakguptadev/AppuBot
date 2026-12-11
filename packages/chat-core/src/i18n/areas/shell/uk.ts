@@ -1870,4 +1870,8 @@ export default {
   'workflows.field.timeout': 'Ліміт часу',
   'workflows.settings.inputs': 'Вхідні дані',
   'workflows.settings.use': 'Використати ці налаштування',
+  'workflows.file.files': 'Файлів до завантаження: {n}',
+  'workflows.file.noFiles': 'Цей комп’ютер не може зберігати файли, тож їх не буде імпортовано.',
+  'workflows.file.assetMissing': 'Не вдалося прочитати файл у {steps}.',
+  'workflows.file.assetTooLarge': 'Файл у {steps} завеликий для експорту.',
 } satisfies Translation<typeof en>;

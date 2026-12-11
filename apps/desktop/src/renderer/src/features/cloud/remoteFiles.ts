@@ -237,6 +237,22 @@ async function bring(ref: RemoteRef): Promise<{ path?: string; bytes?: Uint8Arra
   return loader.bring(ref, { wake: onScreen(ref) });
 }
 
+/** A file's bytes: from this computer's gateway, or brought over from the remote computer on screen. Throws when it can't. */
+export async function fileBytes(file: Partial<Pick<FileAttachment, 'id' | 'size'>> & Pick<FileAttachment, 'url' | 'name'>): Promise<Uint8Array> {
+  const ref = refFor(file);
+  if (!ref) {
+    const res = await fetch(fileUrl(file));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const got = await bring(ref);
+  if (got.bytes) return got.bytes;
+  const rf = native().remoteFile;
+  const read = typeof rf === 'function' ? await rf({ op: 'read', ref }) : null;
+  if (read instanceof Uint8Array) return read;
+  throw new Error(t('cloud.files.downloadFailedName', { name: file.name }));
+}
+
 /** Open on a remote computer: brought to this Mac (progress on its card), then opened in its own app. */
 export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<void> {
   const ref = refFor(file);

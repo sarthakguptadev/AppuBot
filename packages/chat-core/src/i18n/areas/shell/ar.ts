@@ -1946,4 +1946,8 @@ export default {
   'workflows.field.timeout': 'المهلة',
   'workflows.settings.inputs': 'المدخلات',
   'workflows.settings.use': 'استخدام هذه الإعدادات',
+  'workflows.file.files': 'ملفات للرفع: {n}',
+  'workflows.file.noFiles': 'لا يمكن لهذا الكمبيوتر حفظ الملفات، لذا لن تُستورد.',
+  'workflows.file.assetMissing': 'تعذّرت قراءة الملف في {steps}.',
+  'workflows.file.assetTooLarge': 'الملف في {steps} أكبر من أن يُصدَّر.',
 } satisfies Translation<typeof en>;

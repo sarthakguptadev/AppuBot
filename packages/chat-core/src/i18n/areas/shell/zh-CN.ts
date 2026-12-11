@@ -1756,4 +1756,8 @@ export default {
   'workflows.field.timeout': '时间限制',
   'workflows.settings.inputs': '输入',
   'workflows.settings.use': '使用这些设置',
+  'workflows.file.files': '待上传的文件：{n}',
+  'workflows.file.noFiles': '这台电脑无法存储文件，因此不会导入文件。',
+  'workflows.file.assetMissing': '无法读取 {steps} 中的文件。',
+  'workflows.file.assetTooLarge': '{steps} 中的文件太大，无法导出。',
 } satisfies Translation<typeof en>;

@@ -1794,4 +1794,8 @@ export default {
   'workflows.field.timeout': 'সময়সীমা',
   'workflows.settings.inputs': 'ইনপুট',
   'workflows.settings.use': 'এই সেটিংস ব্যবহার করুন',
+  'workflows.file.files': 'আপলোড করার ফাইল: {n}',
+  'workflows.file.noFiles': 'এই কম্পিউটার ফাইল রাখতে পারে না, তাই ফাইলগুলো আসবে না।',
+  'workflows.file.assetMissing': '{steps}-এর ফাইল পড়া গেল না।',
+  'workflows.file.assetTooLarge': '{steps}-এর ফাইল রপ্তানির জন্য অনেক বড়।',
 } satisfies Translation<typeof en>;

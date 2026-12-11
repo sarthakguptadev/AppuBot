@@ -1794,4 +1794,8 @@ export default {
   'workflows.field.timeout': 'Süre sınırı',
   'workflows.settings.inputs': 'Girdiler',
   'workflows.settings.use': 'Bu ayarları kullan',
+  'workflows.file.files': 'Yüklenecek dosyalar: {n}',
+  'workflows.file.noFiles': 'Bu bilgisayar dosya saklayamıyor, bu yüzden dosyalar alınmayacak.',
+  'workflows.file.assetMissing': '{steps} içindeki dosya okunamadı.',
+  'workflows.file.assetTooLarge': '{steps} içindeki dosya dışa aktarmak için çok büyük.',
 } satisfies Translation<typeof en>;

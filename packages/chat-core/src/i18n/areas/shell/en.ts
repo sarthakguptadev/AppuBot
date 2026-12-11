@@ -1849,4 +1849,8 @@ export const en = {
   'workflows.field.timeout': 'Time limit',
   'workflows.settings.inputs': 'Inputs',
   'workflows.settings.use': 'Use these settings',
+  'workflows.file.files': 'Files to upload: {n}',
+  'workflows.file.noFiles': 'This computer can’t store files, so the files stay out.',
+  'workflows.file.assetMissing': 'Couldn’t read the file in {steps}.',
+  'workflows.file.assetTooLarge': 'The file in {steps} is too large to export.',
 } as const;

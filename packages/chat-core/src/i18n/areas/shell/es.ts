@@ -1794,4 +1794,8 @@ export default {
   'workflows.field.timeout': 'Límite de tiempo',
   'workflows.settings.inputs': 'Entradas',
   'workflows.settings.use': 'Usar estos ajustes',
+  'workflows.file.files': 'Archivos que se subirán: {n}',
+  'workflows.file.noFiles': 'Este ordenador no puede guardar archivos, así que no se importan.',
+  'workflows.file.assetMissing': 'No se pudo leer el archivo de {steps}.',
+  'workflows.file.assetTooLarge': 'El archivo de {steps} es demasiado grande para exportarlo.',
 } satisfies Translation<typeof en>;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowNode } from '@appubot/protocol';
-import { decodeWorkflowFile, encodeWorkflowFile, looksSecret, matchBots, workflowFileName, workflowFromFile } from './workflowFile';
+import { WORKFLOW_FILE_ASSET_MAX_BYTES, decodeWorkflowFile, encodeWorkflowFile, fileUploads, looksSecret, matchBots, workflowFileName, workflowFiles, workflowFromFile } from './workflowFile';
 
 const nodes = [
   { id: 't', kind: 'trigger', x: 0, y: 0, trigger: { type: 'schedule', cron: '0 9 * * *' } },
@@ -60,6 +60,37 @@ describe('workflow files', () => {
     expect(decodeWorkflowFile('{"format":"appubot.workflow","version":1,"name":"","nodes":[]}', '1.0.0')).toEqual({ ok: false, problem: { kind: 'invalid' } });
     expect(decodeWorkflowFile('{"format":"appubot.workflow","version":2,"minAppVersion":"9.1.0","name":"X","nodes":[]}', '1.0.0')).toEqual({ ok: false, problem: { kind: 'newer', minAppVersion: '9.1.0', steps: [] } });
     expect(decodeWorkflowFile('{"format":"appubot.workflow","version":1,"minAppVersion":"0.9.0","name":"X","nodes":[{"id":"q","kind":"teleport","x":0,"y":0}]}', '1.0.0')).toEqual({ ok: false, problem: { kind: 'newer', minAppVersion: null, steps: ['teleport'] } });
+  });
+
+  it('carries the files its file steps hold, once each, and puts them back on the copy\'s steps', () => {
+    const logo = { id: 'f_logo', name: 'logo.png', mimeType: 'image/png', size: 3, url: '/files/f_logo', path: '/Users/ada/logo.png' };
+    const files = [
+      { id: 'p1', kind: 'asset', x: 0, y: 400, file: logo, name: 'Logo' },
+      { id: 'p2', kind: 'asset', x: 400, y: 400, file: logo },
+      { id: 'p3', kind: 'asset', x: 800, y: 400 },
+    ] as unknown as WorkflowNode[];
+    const board = { ...w, nodes: [...nodes, ...files] };
+    expect(workflowFiles(board.nodes).map((f) => f.id)).toEqual(['f_logo']);
+    const out = encodeWorkflowFile(board, { appVersion: '1.4.0', botName: (id) => names[id], files: { f_logo: 'iVBO' } });
+    if (!out.ok) throw new Error(out.problem.kind);
+    expect(out.text).not.toContain('/files/f_logo');
+    expect(out.text).not.toContain('/Users/ada');
+    const back = decodeWorkflowFile(out.text, '1.4.0');
+    if (!back.ok) throw new Error(back.problem.kind);
+    expect(back.file.assets).toEqual({ 'file-1': { name: 'logo.png', type: 'image/png', data: 'iVBO' } });
+    expect(fileUploads(back.file)).toEqual([{ key: 'file-1', asset: { name: 'logo.png', type: 'image/png', data: 'iVBO' } }]);
+    const here = { id: 'f_new', name: 'logo.png', mimeType: 'image/png', size: 3, url: '/files/f_new' };
+    const made = workflowFromFile(back.file, {}, { 'file-1': here }).nodes.filter((n) => n.kind === 'asset');
+    expect(made.map((n) => (n as { file?: { id: string } }).file?.id)).toEqual(['f_new', 'f_new', undefined]);
+    expect(workflowFromFile(back.file, {}).nodes.filter((n) => n.kind === 'asset').every((n) => !(n as { file?: unknown }).file)).toBe(true);
+  });
+
+  it('refuses a file step whose file couldn\'t be read or is too large, naming the step', () => {
+    const big = { id: 'p1', kind: 'asset', x: 0, y: 0, name: 'Clip', file: { id: 'f_big', name: 'clip.mp4', mimeType: 'video/mp4', size: WORKFLOW_FILE_ASSET_MAX_BYTES + 1, url: '/files/f_big' } } as unknown as WorkflowNode;
+    const read = { id: 'p2', kind: 'asset', x: 0, y: 0, file: { id: 'f_gone', name: 'a.png', mimeType: 'image/png', size: 3, url: '/files/f_gone' } } as unknown as WorkflowNode;
+    const enc = (n: WorkflowNode, files: Record<string, string | null>) => encodeWorkflowFile({ ...w, nodes: [n] }, { appVersion: '1.4.0', botName: () => undefined, files });
+    expect(enc(big, { f_big: 'AAAA' })).toEqual({ ok: false, problem: { kind: 'asset-too-large', steps: ['Clip'] } });
+    expect(enc(read, { f_gone: null })).toEqual({ ok: false, problem: { kind: 'asset-missing', steps: ['asset'] } });
   });
 
   it('makes a safe file name', () => {

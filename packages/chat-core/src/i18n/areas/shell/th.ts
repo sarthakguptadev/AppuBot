@@ -1756,4 +1756,8 @@ export default {
   'workflows.field.timeout': 'เวลาจำกัด',
   'workflows.settings.inputs': 'อินพุต',
   'workflows.settings.use': 'ใช้การตั้งค่านี้',
+  'workflows.file.files': 'ไฟล์ที่จะอัปโหลด: {n}',
+  'workflows.file.noFiles': 'คอมพิวเตอร์นี้เก็บไฟล์ไม่ได้ จึงไม่นำเข้าไฟล์',
+  'workflows.file.assetMissing': 'อ่านไฟล์ใน {steps} ไม่ได้',
+  'workflows.file.assetTooLarge': 'ไฟล์ใน {steps} ใหญ่เกินกว่าจะส่งออก',
 } satisfies Translation<typeof en>;

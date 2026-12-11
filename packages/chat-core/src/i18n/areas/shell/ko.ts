@@ -1756,4 +1756,8 @@ export default {
   'workflows.field.timeout': '시간 제한',
   'workflows.settings.inputs': '입력',
   'workflows.settings.use': '이 설정 사용',
+  'workflows.file.files': '업로드할 파일: {n}',
+  'workflows.file.noFiles': '이 컴퓨터는 파일을 저장할 수 없어 파일은 가져오지 않습니다.',
+  'workflows.file.assetMissing': '{steps}의 파일을 읽을 수 없습니다.',
+  'workflows.file.assetTooLarge': '{steps}의 파일이 너무 커서 내보낼 수 없습니다.',
 } satisfies Translation<typeof en>;

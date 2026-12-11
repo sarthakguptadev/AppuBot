@@ -1756,4 +1756,8 @@ export default {
   'workflows.field.timeout': 'Giới hạn thời gian',
   'workflows.settings.inputs': 'Đầu vào',
   'workflows.settings.use': 'Dùng các cài đặt này',
+  'workflows.file.files': 'Tệp sẽ tải lên: {n}',
+  'workflows.file.noFiles': 'Máy này không lưu được tệp nên các tệp sẽ không được nhập.',
+  'workflows.file.assetMissing': 'Không đọc được tệp trong {steps}.',
+  'workflows.file.assetTooLarge': 'Tệp trong {steps} quá lớn để xuất.',
 } satisfies Translation<typeof en>;

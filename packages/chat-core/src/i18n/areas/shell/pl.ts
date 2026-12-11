@@ -1870,4 +1870,8 @@ export default {
   'workflows.field.timeout': 'Limit czasu',
   'workflows.settings.inputs': 'Wejścia',
   'workflows.settings.use': 'Użyj tych ustawień',
+  'workflows.file.files': 'Pliki do przesłania: {n}',
+  'workflows.file.noFiles': 'Ten komputer nie może przechowywać plików, więc pliki nie zostaną zaimportowane.',
+  'workflows.file.assetMissing': 'Nie udało się odczytać pliku w {steps}.',
+  'workflows.file.assetTooLarge': 'Plik w {steps} jest za duży do eksportu.',
 } satisfies Translation<typeof en>;

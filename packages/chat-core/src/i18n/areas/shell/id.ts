@@ -1756,4 +1756,8 @@ export default {
   'workflows.field.timeout': 'Batas waktu',
   'workflows.settings.inputs': 'Masukan',
   'workflows.settings.use': 'Pakai pengaturan ini',
+  'workflows.file.files': 'File yang diunggah: {n}',
+  'workflows.file.noFiles': 'Komputer ini tidak bisa menyimpan file, jadi file tidak diimpor.',
+  'workflows.file.assetMissing': 'Tidak bisa membaca file di {steps}.',
+  'workflows.file.assetTooLarge': 'File di {steps} terlalu besar untuk diekspor.',
 } satisfies Translation<typeof en>;

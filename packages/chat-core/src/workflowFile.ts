@@ -1,19 +1,22 @@
 /**
  * A workflow as one portable file (`<name>.appubot-workflow.json`): its board, with each bot an agent step uses
- * written by name (`bots`) instead of this computer's id, and room for the files steps keep (`assets`, none
- * yet). Exporting refuses a board with something in it that looks like a secret, naming each step and field, and one
- * too large to carry. Reading a file says why it can't be used: not a workflow file, damaged, or made by a newer app
+ * written by name (`bots`) instead of this computer's id, and the files its file steps hold (`assets`, by key, in
+ * base64). Exporting refuses a board with something in it that looks like a secret, naming each step and field, a
+ * file step whose file couldn't be read or is too large to carry, and a board too large as a whole. Reading a file says why it can't be used: not a workflow file, damaged, or made by a newer app
  * (the version it needs, and the step kinds this one doesn't know). On import each bot is matched by name, or left
- * for the person to choose; the copy starts paused.
+ * for the person to choose, and the files are uploaded to this computer for the new copy's file steps (a step whose
+ * file isn't in the file, or couldn't be uploaded, waits for one); the copy starts paused.
  */
-import { WORKFLOW_ANNOTATIONS_MAX, WORKFLOW_NODE_KINDS, WORKFLOW_NAME_MAX, WORKFLOW_NODES_MAX, WORKFLOW_STROKES_MAX, WorkflowAnnotationSchema, WorkflowEdgeSchema, WorkflowGroupSchema, WorkflowNodeSchema, WorkflowStrokeSchema, type Workflow, type WorkflowNode } from '@appubot/protocol';
+import { WORKFLOW_ANNOTATIONS_MAX, type FileAttachment, WORKFLOW_NODE_KINDS, WORKFLOW_NAME_MAX, WORKFLOW_NODES_MAX, WORKFLOW_STROKES_MAX, WorkflowAnnotationSchema, WorkflowEdgeSchema, WorkflowGroupSchema, WorkflowNodeSchema, WorkflowStrokeSchema, type Workflow, type WorkflowNode } from '@appubot/protocol';
 import { compareVersions } from './whatsNew';
 
 export const WORKFLOW_FILE_FORMAT = 'appubot.workflow';
 export const WORKFLOW_FILE_VERSION = 1;
 export const WORKFLOW_FILE_EXTENSION = 'appubot-workflow.json';
 /** a file larger than this isn't read or written */
-export const WORKFLOW_FILE_MAX_BYTES = 8 * 1024 * 1024;
+export const WORKFLOW_FILE_MAX_BYTES = 96 * 1024 * 1024;
+/** a file step's file larger than this isn't carried */
+export const WORKFLOW_FILE_ASSET_MAX_BYTES = 25 * 1024 * 1024;
 
 export interface WorkflowFileBot { kind: 'bot'; name: string }
 export interface WorkflowFileAsset { name: string; type: string; data: string }
@@ -33,7 +36,7 @@ export interface WorkflowFile {
 
 /** a field that looks like a secret: the step or mark (its id and name) and the field */
 export interface SecretField { node: string; step: string; field: string }
-export type WorkflowExportProblem = { kind: 'secret'; fields: SecretField[] } | { kind: 'too-large' };
+export type WorkflowExportProblem = { kind: 'secret'; fields: SecretField[] } | { kind: 'asset-too-large'; steps: string[] } | { kind: 'asset-missing'; steps: string[] } | { kind: 'too-large' };
 export type WorkflowImportProblem = { kind: 'not-file' } | { kind: 'invalid' } | { kind: 'newer'; minAppVersion: string | null; steps: string[] };
 
 const SECRET_PATTERNS: RegExp[] = [
@@ -62,7 +65,15 @@ const stepLabel = (n: WorkflowNode): string => n.name?.trim() || n.kind;
 /** the text fields of a step a person typed (where a secret could be pasted) */
 const TEXT_FIELDS = ['name', 'task', 'text', 'question', 'title', 'message', 'rule', 'check'] as const;
 
-export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>, o: { appVersion: string; botName: (id: string) => string | undefined }):
+/** the files a board's file steps hold, each once (what an export reads, by id; those too large aren't worth reading) */
+export function workflowFiles(nodes: readonly WorkflowNode[]): FileAttachment[] {
+  const seen = new Map<string, FileAttachment>();
+  for (const n of nodes) if (n.kind === 'asset' && n.file && !seen.has(n.file.id)) seen.set(n.file.id, n.file);
+  return [...seen.values()];
+}
+
+/** `files`: each file step's file in base64 by its id, null when it couldn't be read */
+export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>, o: { appVersion: string; botName: (id: string) => string | undefined; files?: Readonly<Record<string, string | null>> }):
   { ok: true; text: string; name: string } | { ok: false; problem: WorkflowExportProblem } {
   const secrets: SecretField[] = [
     ...(looksSecret(w.name) ? [{ node: '', step: '', field: 'name' }] : []),
@@ -73,9 +84,21 @@ export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' 
     ...(w.annotations ?? []).flatMap((a) => (a.text && looksSecret(a.text) ? [{ node: a.id, step: a.kind, field: 'text' }] : [])),
   ];
   if (secrets.length) return { ok: false, problem: { kind: 'secret', fields: secrets } };
+  const withFile = w.nodes.filter((n): n is Extract<WorkflowNode, { kind: 'asset' }> & { file: FileAttachment } => n.kind === 'asset' && !!n.file);
+  const big = withFile.filter((n) => n.file.size > WORKFLOW_FILE_ASSET_MAX_BYTES).map(stepLabel);
+  if (big.length) return { ok: false, problem: { kind: 'asset-too-large', steps: big } };
+  const missing = withFile.filter((n) => typeof o.files?.[n.file.id] !== 'string').map(stepLabel);
+  if (missing.length) return { ok: false, problem: { kind: 'asset-missing', steps: missing } };
+  const assets: Record<string, WorkflowFileAsset> = {};
+  const fileKeys = new Map<string, string>();
   const keys = new Map<string, string>();
   const named: Record<string, WorkflowFileBot> = {};
   const nodes = w.nodes.map((n) => {
+    if (n.kind === 'asset' && n.file) {
+      let key = fileKeys.get(n.file.id);
+      if (!key) { key = `file-${fileKeys.size + 1}`; fileKeys.set(n.file.id, key); assets[key] = { name: n.file.name, type: n.file.mimeType, data: o.files![n.file.id]! }; }
+      return { ...n, file: { id: key, name: n.file.name, mimeType: n.file.mimeType, size: n.file.size, url: '' } };
+    }
     if (n.kind !== 'agent' || !n.botId) return n;
     const name = o.botName(n.botId);
     const { botId, ...rest } = n;
@@ -84,7 +107,7 @@ export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' 
     if (!key) { key = `bot-${keys.size + 1}`; keys.set(botId, key); named[key] = { kind: 'bot', name }; }
     return { ...rest, botId: key } as WorkflowNode;
   });
-  const file: WorkflowFile = { format: WORKFLOW_FILE_FORMAT, version: WORKFLOW_FILE_VERSION, minAppVersion: o.appVersion, name: w.name, nodes, edges: w.edges, groups: w.groups ?? [], annotations: w.annotations ?? [], strokes: w.strokes ?? [], bots: named, assets: {} };
+  const file: WorkflowFile = { format: WORKFLOW_FILE_FORMAT, version: WORKFLOW_FILE_VERSION, minAppVersion: o.appVersion, name: w.name, nodes, edges: w.edges, groups: w.groups ?? [], annotations: w.annotations ?? [], strokes: w.strokes ?? [], bots: named, assets };
   const text = `${JSON.stringify(file, null, 2)}\n`;
   if (text.length > WORKFLOW_FILE_MAX_BYTES) return { ok: false, problem: { kind: 'too-large' } };
   return { ok: true, text, name: workflowFileName(w.name) };
@@ -145,9 +168,22 @@ export function matchBots(file: WorkflowFile, bots: readonly { id: string; name:
   return out;
 }
 
-/** the board to create from a file: each bot as chosen (none chosen: the step waits for one) */
-export function workflowFromFile(file: WorkflowFile, bots: Readonly<Record<string, string>>): Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'> {
+/** the files the file's steps use, by key (what import uploads) */
+export function fileUploads(file: WorkflowFile): { key: string; asset: WorkflowFileAsset }[] {
+  const keys = new Set(file.nodes.flatMap((n) => (n.kind === 'asset' && n.file && file.assets[n.file.id] ? [n.file.id] : [])));
+  return [...keys].map((key) => ({ key, asset: file.assets[key]! }));
+}
+
+/**
+ * The board to create from a file: each bot as chosen (none chosen: the step waits for one), and each file step with
+ * its file as uploaded here (`files`, by key; not uploaded: the step waits for a file).
+ */
+export function workflowFromFile(file: WorkflowFile, bots: Readonly<Record<string, string>>, files: Readonly<Record<string, FileAttachment>> = {}): Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'> {
   const nodes = file.nodes.map((n) => {
+    if (n.kind === 'asset' && n.file) {
+      const here = files[n.file.id];
+      return { ...n, file: here } as WorkflowNode;
+    }
     if (n.kind !== 'agent' || !n.botId) return n;
     const { botId, ...rest } = n;
     const id = bots[botId];

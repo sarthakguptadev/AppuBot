@@ -1794,4 +1794,8 @@ export default {
   'workflows.field.timeout': 'Tijdslimiet',
   'workflows.settings.inputs': 'Invoer',
   'workflows.settings.use': 'Deze instellingen gebruiken',
+  'workflows.file.files': 'Te uploaden bestanden: {n}',
+  'workflows.file.noFiles': 'Deze computer kan geen bestanden opslaan, dus de bestanden blijven buiten.',
+  'workflows.file.assetMissing': 'Het bestand in {steps} kon niet worden gelezen.',
+  'workflows.file.assetTooLarge': 'Het bestand in {steps} is te groot om te exporteren.',
 } satisfies Translation<typeof en>;

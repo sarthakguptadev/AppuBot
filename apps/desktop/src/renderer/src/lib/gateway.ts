@@ -122,6 +122,12 @@ export function upload(file: Blob, name: string): Promise<FileAttachment> {
   return uploadTo(gateway(), file, name);
 }
 
+/** Whether the computer on screen can store a file sent to it (`upload`). */
+export function canUpload(): boolean {
+  const g = active === 'cloud' && cloud ? cloud : client;
+  return !!g && (!!g.upload || g instanceof GatewayClient);
+}
+
 /** Stores a file on one computer (`POST /api/files`): the one a queued message goes to (lib/outbox.ts). */
 export function uploadTo(g: GatewayLike, file: Blob, name: string): Promise<FileAttachment> {
   // the cloud's client brings its own (through the end-to-end channel: no token on any URL)
