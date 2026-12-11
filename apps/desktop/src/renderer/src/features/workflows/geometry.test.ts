@@ -17,7 +17,7 @@ describe('the board camera', () => {
     expect(wheelZoom(1, 1000)).toBeCloseTo(1 / 1.2);
   });
   it('fits everything with a margin, never past 100%', () => {
-    const c = fitBox({ x: 0, y: 0, w: 1000, h: 500 }, { w: 628, h: 400 });
+    const c = fitBox({ x: 0, y: 0, w: 1000, h: 500 }, { w: 740, h: 490 });
     expect(c.zoom).toBeCloseTo(0.5);
     expect(fitBox({ x: 0, y: 0, w: 10, h: 10 }, { w: 800, h: 600 }).zoom).toBe(1);
   });

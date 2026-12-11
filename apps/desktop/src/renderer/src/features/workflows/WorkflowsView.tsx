@@ -26,7 +26,7 @@ import { VersionBar } from './Versions';
 import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
-import { takeWanted } from './madeToast';
+import { takeWanted, useWanted } from './madeToast';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
@@ -114,10 +114,11 @@ export function WorkflowsView() {
     setTrail(visit(trail, id, shownId || undefined));
     setTabs(openTab(drawn, id), id);
   };
+  const wanted = useWanted((s) => s.id);
   useEffect(() => {
     const id = takeWanted((x) => known.has(x));
     if (id) pick(id);
-  }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [known, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (by: -1 | 1) => {
     const next = step(trail, by, openIds);
     const id = next?.ids[next.at];

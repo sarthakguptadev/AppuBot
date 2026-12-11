@@ -55,6 +55,11 @@ const api: AppuBotDesktopApi = {
     ipcRenderer.on('appubot:quitCancel', h);
     return () => ipcRenderer.off('appubot:quitCancel', h);
   },
+  onQuitHint: (cb) => {
+    const h = (_e: unknown, hint: { botIds: string[]; working: number } | null) => cb(hint);
+    ipcRenderer.on('appubot:quitHint', h);
+    return () => ipcRenderer.off('appubot:quitHint', h);
+  },
   quitAck: (id) => ipcRenderer.send('appubot:quitAck', id),
   answerQuit: (id, ok) => ipcRenderer.send('appubot:quitAnswer', id, ok),
   voiceBarSize: (size) => ipcRenderer.send('appubot:voiceBarSize', size),
@@ -99,7 +104,7 @@ const api: AppuBotDesktopApi = {
   },
   endVoiceBar: () => ipcRenderer.send('appubot:voiceBarHangUp'),
   onNavigate: (cb) => {
-    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps'; id?: string; computer?: string; groupId?: string }) => cb(to);
+    const h = (_e: Electron.IpcRendererEvent, to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow'; id?: string; computer?: string; groupId?: string }) => cb(to);
     ipcRenderer.on('appubot:navigate', h);
     return () => ipcRenderer.off('appubot:navigate', h);
   },

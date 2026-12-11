@@ -3,6 +3,7 @@ import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type 
 import { AppsAdd, ArrowLeft, AudioLines, ChartArea, Brain, CalendarClock, Check, ChevronRight, GraduationCap, LayoutDashboard, Library, Mail, MessageCircle, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, Sun, Users, Workflow, Zap, type LucideIcon } from '../ui/icons';
 import { canSearchMessages, openMessage, searchMessages } from '../../features/search/messageSearch';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
+import { PanelTabs } from '../ui/PanelTabs';
 import { openBot, openThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
@@ -81,6 +82,12 @@ const THREAD_LIMIT = 12;
 const SETTINGS_LIMIT = 6;
 /** chats found by their messages, under the rest */
 const MESSAGE_LIMIT = 8;
+/** the filters at the field's end: everything, or one kind of result (with no limit to how many) */
+type PaletteFilter = 'all' | 'bots' | 'groups' | 'threads' | 'messages';
+const FILTERS: PaletteFilter[] = ['all', 'bots', 'groups', 'threads', 'messages'];
+const FILTER_LABEL = {
+  all: 'nav.palette.filter.all', bots: 'nav.palette.group.bots', groups: 'nav.palette.group.groups', threads: 'nav.palette.group.threads', messages: 'nav.palette.filter.messages',
+} as const satisfies Record<PaletteFilter, string>;
 /** how long a search runs with nothing found before grey rows stand in for its results */
 const SKELETON_AFTER_MS = 120;
 
@@ -209,7 +216,7 @@ function threadRow(t: Thread, botName: string, withBot: boolean): Row {
  * an action (voice, find, background mode…), open a setting, or pick from a sub-page (theme, the chat's model and
  * effort, a new thread with another bot, a settings page).
  *
- * Reworked on 2026-11-24: 576 wide, 420 at most, rows of 36, a footer of keys; matching
+ * Reworked on 2026-11-24: 640 wide (room for the filters), 420 at most, rows of 36, a footer of keys; matching
  * and ranking (paletteSearch.ts) with the matched words in semibold; Recent rows (paletteRecent.ts);
  * sub-pages (Backspace on an empty field or Escape goes back, Tab or Enter goes in) and its shortcuts inside the
  * palette (⌘1…⌘9 a bot, ⌘N, ⌘F, ⌘, as everywhere).
@@ -238,6 +245,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   // the sub-pages gone into, each with the query it left behind (back restores it)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
   const [active, setActive] = useState(0);
+  const [filter, setFilter] = useState<PaletteFilter>('all');
   const [picks] = useState<PalettePick[]>(loadPicks);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -270,7 +278,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, locale]);
   const page = pageId ? sub[pageId] : null;
 
-  const view = useMemo<Group[]>(() => {
+  const sections = useMemo<Group[]>(() => {
     const n = foldQuery(query);
     const botName = (id: string) => bots.find((x) => x.id === id)?.name ?? '';
     // a sub-page: its rows, the search narrowing them
@@ -338,7 +346,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       [
         { group: { id: 'bots', label: tr('nav.palette.group.bots'), limit: Infinity }, items: botRows },
         { group: { id: 'groups', label: tr('nav.palette.group.groups'), limit: Infinity }, items: groupRows },
-        { group: { id: 'threads', label: tr('nav.palette.group.threads'), limit: THREAD_LIMIT }, items: threadRows },
+        { group: { id: 'threads', label: tr('nav.palette.group.threads'), limit: filter === 'threads' ? Infinity : THREAD_LIMIT }, items: threadRows },
         { group: { id: 'actions', label: tr('nav.palette.group.actions'), limit: Infinity }, items: [...actionRows, ...nestedRows] },
         { group: { id: 'settings', label: tr('common.settings'), limit: SETTINGS_LIMIT }, items: settingRows() },
       ],
@@ -353,6 +361,7 @@ function Palette({ onClose }: { onClose: () => void }) {
     // In messages (a search of the messages this app holds: the chats opened or fetched ahead, ≤ 40): the
     // chats whose messages say it that aren't listed already, the best match of each, the closest and newest first
     // searched on the computer, every chat: each chat once, at its best match, then the whole list on the Search page
+    const messageLimit = filter === 'messages' ? Infinity : MESSAGE_LIMIT;
     if (canSearchMessages()) {
       if (remote?.query !== query.trim() || !remote.hits.length) return out;
       const listed = new Set(out.flatMap((g) => g.rows.map((r) => r.key)));
@@ -360,7 +369,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       const messageRows: Row[] = [];
       for (const h of remote.hits) {
         const t = threads.find((x) => x.id === h.threadId);
-        if (!t || seen.has(t.id) || listed.has(`thread:${t.id}`) || messageRows.length >= MESSAGE_LIMIT) continue;
+        if (!t || seen.has(t.id) || listed.has(`thread:${t.id}`) || messageRows.length >= messageLimit) continue;
         seen.add(t.id);
         messageRows.push({
           ...threadRow(t, botName(t.botId), true), time: h.createdAt, run: () => void openMessage(t.id, h.messageId),
@@ -390,13 +399,17 @@ function Palette({ onClose }: { onClose: () => void }) {
       if (best) found.push(best);
     }
     found.sort((a, b) => b.quality - a.quality || b.at - a.at);
-    const messageRows: Row[] = found.slice(0, MESSAGE_LIMIT).map((f) => ({
+    const messageRows: Row[] = found.slice(0, messageLimit).map((f) => ({
       ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
     }));
     return messageRows.length ? [...out, { id: 'messages', label: tr('nav.palette.group.messages'), rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote, rosters, awayKey]);
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, locale, remote, rosters, awayKey, filter]);
 
+  // one kind of result: that section alone (a sub-page has no filters)
+  const filters = page ? [] : FILTERS.filter((f) => f !== 'groups' || !!groups);
+  const view = useMemo(() => (filter === 'all' || page ? sections : sections.filter((g) => g.id === filter)), [sections, filter, page]);
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
+  const pickFilter = (f: PaletteFilter) => { setFilter(f); setActive(0); input.current?.focus(); };
   // the list changes under the highlight as chats move: it stays in range
   const at = Math.min(active, Math.max(0, rows.length - 1));
   const current = rows[at];
@@ -458,6 +471,11 @@ function Palette({ onClose }: { onClose: () => void }) {
     } else if (e.key === 'Tab' && !e.shiftKey && current?.page) {
       e.preventDefault();
       enter(current.page);
+    } else if (e.key === 'Tab' && filters.length) {
+      // Tab and ⇧Tab go round the filters (Tab into a row's sub-page comes first)
+      e.preventDefault();
+      const i = Math.max(0, filters.indexOf(filter));
+      pickFilter(filters[(i + (e.shiftKey ? -1 : 1) + filters.length) % filters.length]!);
     } else if ((e.key === 'Backspace' && q === '' && stack.length) || (e.key === 'Escape' && stack.length)) {
       // the dialog would close on Escape: a sub-page goes back instead
       e.preventDefault();
@@ -473,7 +491,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       hideClose
       label={tr('nav.palette.label')}
-      className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(576px,calc(100vw-48px))] self-start"
+      className="mt-[10vh] max-h-[min(420px,calc(100vh-48px))] w-[min(640px,calc(100vw-48px))] self-start"
       bodyClassName="flex flex-col overflow-hidden p-0!"
     >
       <div className="hairline-b flex shrink-0 items-center gap-2.5 px-4">
@@ -501,6 +519,11 @@ function Palette({ onClose }: { onClose: () => void }) {
           aria-activedescendant={current ? `${listId}-${at}` : undefined}
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
+        {filters.length ? (
+          <div className="-me-1.5 shrink-0">
+            <PanelTabs small items={filters.map((f) => ({ id: f, label: tr(FILTER_LABEL[f]) }))} value={filter} onChange={pickFilter} />
+          </div>
+        ) : null}
       </div>
       <div ref={list} id={listId} role="listbox" aria-label={tr('settings.results')} aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {(slow ? [] : view).map((g) => (
@@ -555,7 +578,7 @@ function Palette({ onClose }: { onClose: () => void }) {
         {!rows.length && !slow ? <div role="presentation" className="px-3 py-10 text-center text-copy text-muted">{empty}</div> : null}
       </div>
       {/* the footer: the keys the list answers to */}
-      <PaletteFooter verb={slow || !current ? undefined : tr(VERB_KEY[current.verb])} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? tr('common.back') : tr('common.close')} />
+      <PaletteFooter verb={slow || !current ? undefined : tr(VERB_KEY[current.verb])} escKeys={page ? ['⌫', 'esc'] : ['esc']} escLabel={page ? tr('common.back') : tr('common.close')} filter={filters.length > 0} />
     </Dialog>
   );
 }

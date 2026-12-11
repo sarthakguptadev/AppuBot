@@ -76,17 +76,29 @@ export function tidy(items: MenuItems): MenuItems {
   return out;
 }
 
+const FIELD = 'input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+
 /** A field you type in: it keeps the platform's own Cut, Copy and Paste (main/electron/editMenu.ts). */
 export function isEditable(target: EventTarget | null): boolean {
   const el = target as (Element & { isContentEditable?: boolean }) | null;
   if (!el || typeof el.closest !== 'function') return false;
-  const field = el.closest('input, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]');
+  const field = el.closest(FIELD);
   if (!field) return false;
   if (field.tagName === 'INPUT') {
     const type = (field as HTMLInputElement).type;
     return !['button', 'checkbox', 'radio', 'range', 'color', 'file', 'submit', 'reset', 'image'].includes(type);
   }
   return true;
+}
+
+/**
+ * A right-click in the field being typed in (`active`, the focused element, is the field or inside it): it gets the
+ * platform's Cut, Copy and Paste, where a right-click on the same field without focus opens what it sits on's menu.
+ */
+export function inFocusedField(target: EventTarget | null, active: Element | null = typeof document === 'undefined' ? null : document.activeElement): boolean {
+  if (!active || !isEditable(target)) return false;
+  const field = (target as Element).closest(FIELD);
+  return !!field && (field === active || field.contains(active));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addContextMenu, claimContextMenu, isEditable, menuPoint, mergeSections, placeAt, takeContextMenu } from './contextMenuEvents';
+import { addContextMenu, claimContextMenu, inFocusedField, isEditable, menuPoint, mergeSections, placeAt, takeContextMenu } from './contextMenuEvents';
 import type { MenuItems } from './Menu';
 
 const row = (label: string) => ({ label, onSelect: () => {} });
@@ -70,5 +70,14 @@ describe('fields you type in', () => {
     expect(isEditable(el({ tagName: 'INPUT', type: 'checkbox' }))).toBe(false);
     expect(isEditable(el(null))).toBe(false);
     expect(isEditable(null)).toBe(false);
+  });
+  it('get the platform’s menu only while they have focus', () => {
+    const field = { tagName: 'TEXTAREA', contains: (x: unknown) => x === field } as unknown as Element;
+    const other = { contains: () => false } as unknown as Element;
+    const at = { closest: () => field } as unknown as EventTarget;
+    expect(inFocusedField(at, field)).toBe(true);
+    expect(inFocusedField(at, other)).toBe(false);
+    expect(inFocusedField(at, null)).toBe(false);
+    expect(inFocusedField(el(null), field)).toBe(false);
   });
 });

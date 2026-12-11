@@ -89,6 +89,7 @@ describe('a clicked OS notification', () => {
         nativeNotify: async (_t: string, _b: string, onClick?: () => void) => { if (onClick) clicked.push(onClick); return o.failed ? { shown: false, error: 'denied' } : { shown: true }; },
         showApp: (threadId?: string) => { shown.push(threadId); },
         ...(o.openChat === false ? {} : { openChat: (to: unknown) => { opened.push(to); } }),
+        openWorkflow: (id: string) => { opened.push({ workflow: id }); },
       },
       bus: { emit: (_: string, p: { threadId?: string }) => { inApp.push(p); } },
       s: { settings: { get: () => ({ notifications: { desktop: true } }) } },
@@ -105,6 +106,14 @@ describe('a clicked OS notification', () => {
     clicked.forEach((f) => f());
     expect(opened).toEqual([{ computer: 'local', threadId: 'thr_1' }, { computer: 'local', groupId: 'grp_1' }]);
     expect(shown).toEqual([]);
+  });
+
+  it('opens the workflow of a notice about one (an approval waiting, a run that failed)', async () => {
+    const { svc, clicked, opened } = clicks();
+    svc.notify({ title: 'Morning brief', body: 'Waiting for your approval', workflow: 'wf_1' });
+    await settle();
+    clicked.forEach((f) => f());
+    expect(opened).toEqual([{ workflow: 'wf_1' }]);
   });
 
   it('names the cloud computer a notice came from, so the window switches to it first', async () => {

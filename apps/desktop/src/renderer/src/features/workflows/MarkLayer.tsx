@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactM
 import { createPortal } from 'react-dom';
 import { WORKFLOW_NOTE_SIDE, newId, type WorkflowAnnotation } from '@appubot/protocol';
 import { BringToFront, Copy, Lock, SendToBack, Trash2, Unlock } from '../../components/ui/icons';
-import { openContextMenu } from '../../components/ui';
+import { inFocusedField, openContextMenu } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { pushToast } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -267,7 +267,7 @@ export function MarkLayer({ board, cam, tool, onTool, stage, readOnly }: {
   };
 
   const markMenu = (a: WorkflowAnnotation, e: ReactMouseEvent) => {
-    if (!host?.contains(e.target as Node)) return;
+    if (!host?.contains(e.target as Node) || inFocusedField(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     const ids = selected.has(a.id) ? picked.map((x) => x.id) : [a.id];

@@ -7,7 +7,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, WorkflowNodeSchema, newId, type Bot, type WorkflowBranch, type WorkflowGroup, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
 import { connectionProblem, feedsOf, nodeSize } from '@appubot/chat-core';
 import { BringToFront, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Group as GroupIcon, Tidy, Lock, Play, Plus, Redo2, Scan, Search, SendToBack, Trash2, Undo2, Unlock, X } from '../../components/ui/icons';
-import { Icon, openContextMenu, type MenuItems } from '../../components/ui';
+import { Icon, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import type { Board } from './useBoard';
@@ -648,7 +648,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     openContextMenu(items, at, t('workflows.menu.step'));
   };
   const canvasMenu = (e: React.MouseEvent) => {
-    if (fromOutside(e) || (e.target as HTMLElement).closest('[data-node],[data-hud]')) return;
+    if (fromOutside(e) || inFocusedField(e.target) || (e.target as HTMLElement).closest('[data-node],[data-hud]')) return;
     e.preventDefault();
     const p = local(e);
     const anyLocked = doc.nodes.some((n) => n.locked);
@@ -831,7 +831,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
         {frames.filter((f) => f.g.collapsed).map(({ g, box }) => (
           <div key={g.id} role="group" aria-label={g.name.trim() || t('workflows.groupName')} className="wf-node wf-folded" data-selected={g.ids.every((id) => selected.has(id))} data-status={worstOf(g.ids)}
             style={{ left: box.x, top: box.y, width: FOLDED_W, minHeight: FOLDED_H }}
-            onContextMenu={(e) => { if (fromOutside(e)) return; e.preventDefault(); e.stopPropagation(); setSelected(new Set(g.ids)); }}>
+            onContextMenu={(e) => { if (fromOutside(e) || inFocusedField(e.target)) return; e.preventDefault(); e.stopPropagation(); setSelected(new Set(g.ids)); }}>
             <div data-group-head className="flex h-8 items-center gap-2 ps-0.5" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button,input:focus')) startMove(g.ids, e, e.shiftKey); }}>
               <span className="squircle grid size-7 shrink-0 place-items-center rounded-[8px] bg-[var(--wf-chip)] text-[var(--wf-fg-2)] shadow-[0_0_0_1px_var(--wf-ring)]"><Icon icon={GroupIcon} size={14} /></span>
               <GroupName group={g} readOnly={readOnly} onName={(name) => setGroup(g.id, { name })} />
@@ -844,7 +844,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           </div>
         ))}
         {shown.map((n) => (
-          <div key={n.id} onContextMenu={(e) => { if (fromOutside(e)) return; e.preventDefault(); e.stopPropagation(); nodeMenu(n, { x: e.clientX, y: e.clientY }); }}>
+          <div key={n.id} onContextMenu={(e) => { if (fromOutside(e) || inFocusedField(e.target)) return; e.preventDefault(); e.stopPropagation(); nodeMenu(n, { x: e.clientX, y: e.clientY }); }}>
             <NodeCard
               node={n}
               run={runOf(n.id)}
