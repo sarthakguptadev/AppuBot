@@ -409,6 +409,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'workflow.run':
       workflowRun(payload as P<'workflow.run'>);
       return;
+    case 'workflow.chat':
+    case 'workflow.chat.edit':
+      return;
     case 'notification': {
       const n = payload as P<'notification'>;
       // main sends a notice here only while the app is in front, or when its OS notification couldn't go out. A

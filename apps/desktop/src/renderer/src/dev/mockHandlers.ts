@@ -6,6 +6,7 @@ import { Cron } from 'croner';
 import { createBackupHandlers } from './mockBackup';
 import { createDashboardHandlers } from './mockDashboard';
 import { createWorkflowHandlers } from './mockWorkflows';
+import { createWorkflowChatHandlers } from './mockWorkflowChat';
 import { createLibraryHandlers } from './mockLibrary';
 import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProblems, handoffNext, historyPage, keywordRecall, aboutTemplate, memoryTemplate, replaceInMemory, vaultAnswerText, withoutSecrets } from '@appubot/chat-core';
 import {
@@ -201,6 +202,7 @@ export function createHandlers(g: MockGateway): Handlers {
     return summarizing;
   };
 
+  const workflowHandlers = createWorkflowHandlers(g);
   return {
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
     // `&copies=1`: every cloud computer starts with a copy, as one opened here before has (the sidebar lists its bots)
@@ -954,7 +956,8 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createDeviceLoginHandlers(g, signedIn),
     ...createBackupHandlers(g),
     ...createDashboardHandlers(g),
-    ...createWorkflowHandlers(g),
+    ...workflowHandlers,
+    ...createWorkflowChatHandlers(g, workflowHandlers),
     ...createLibraryHandlers(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('library') : null),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },

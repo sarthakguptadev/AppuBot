@@ -1000,6 +1000,8 @@ export default {
   'menu.openLink': 'Buka Tautan',
   'menu.copyLink': 'Salin Tautan',
   'main.workflows.untitled': 'Alur kerja baru',
+  'main.workflowChat.noBot': 'Tambahkan bot dulu',
+  'main.workflowChat.busy': 'Tunggu balasannya dulu',
   'main.workflows.tooMany': 'Maksimal {max} alur kerja',
   'main.workflows.noSteps': 'Tambahkan langkah dulu',
   'main.workflows.queueFull': 'Alur kerja ini sudah punya {max} jalannya yang menunggu',

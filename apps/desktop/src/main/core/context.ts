@@ -35,6 +35,7 @@ import type { DocumentsService } from './services/documents';
 import type { DashboardService } from './services/dashboard';
 import type { WorkflowsService } from './services/workflows';
 import type { WorkflowTools } from './services/workflowTools';
+import type { WorkflowChatService } from './services/workflowChat';
 import type { DevicesService } from './services/devices';
 import type { ConnectDeps, ConnectService } from './services/connect';
 import type { PushService } from './services/push';
@@ -455,6 +456,8 @@ export interface Services {
   workflows: WorkflowsService;
   /** a bot's workflow tools, with the person's Allow (`services/workflowTools.ts`) */
   workflowTools: WorkflowTools;
+  /** a workflow's chat: a bot changes the board from plain words (`services/workflowChat.ts`) */
+  workflowChat: WorkflowChatService;
   devices: DevicesService;
   connect: ConnectService;
   push: PushService;

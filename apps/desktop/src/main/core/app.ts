@@ -49,6 +49,7 @@ import { DocumentsService } from './services/documents';
 import { DashboardService } from './services/dashboard';
 import { WorkflowsService } from './services/workflows';
 import { WorkflowTools } from './services/workflowTools';
+import { WorkflowChatService } from './services/workflowChat';
 import { DevicesService } from './services/devices';
 import { VoiceService } from './services/voice';
 import { LiveCallService } from './services/liveCall';
@@ -166,6 +167,7 @@ export function createCore(deps: CoreDeps): Core {
   s.dashboard = new DashboardService(ctx);
   s.workflows = new WorkflowsService(ctx);
   s.workflowTools = new WorkflowTools(ctx);
+  s.workflowChat = new WorkflowChatService(ctx);
   s.teach = new TeachService(ctx);
   s.routines = new RoutinesService(ctx);
   s.groups = new GroupsService(ctx);
@@ -232,6 +234,7 @@ export function createCore(deps: CoreDeps): Core {
       s.dashboard.start();
       s.workflows.start();
       s.chat.restoreHolds();
+      s.workflowChat.start();
       traceMark('core:voice-routines');
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');
@@ -297,6 +300,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('routines', () => s.routines.stop());
       await step('dashboard', () => s.dashboard.stop());
       await step('workflows', () => s.workflows.stop());
+      s.workflowChat.stop();
       s.groups.shutdown();
       s.desktopControl.shutdown();
       s.handoffs.shutdown();
