@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Bahasa, model untuk bot baru, menjaga {machine} tetap aktif, notifikasi, dan saat mulai.',
   'settings.page.appearance': 'Tampilan',
   'settings.page.appearance.desc': 'Skema warna, kaca, dan tampilan obrolan.',
+  'settings.page.keyboard': 'Keyboard',
+  'settings.page.keyboard.desc': 'Pintasan jendela, di perangkat ini.',
   'settings.page.computer': 'Kontrol komputer',
   'settings.page.computer.desc': 'Cara bot melihat dan mengendalikan {thisMachine}.',
   'settings.page.permissions': 'Izin',

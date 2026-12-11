@@ -8,7 +8,7 @@ import { Archive, Bot, CircleCheck, Copy, Folder, FolderMinus, FolderOpen, Folde
 import type { MenuItem, MenuItems } from '../ui/Menu';
 import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
-import { newBotKeys } from '../../lib/platform';
+import { commandLabel } from '../../lib/keys';
 
 type Act = () => void;
 const sep = 'separator' as const;
@@ -140,7 +140,7 @@ export function newMenuItems(n: NewMenu): MenuItems {
   return [
     n.computers?.length
       ? { label: t('sidebar.newBot'), icon: Bot, onSelect: () => {}, items: n.computers }
-      : { label: t('sidebar.newBot'), icon: Bot, shortcut: newBotKeys(), onSelect: n.on.bot },
+      : { label: t('sidebar.newBot'), icon: Bot, shortcut: commandLabel('newBot'), onSelect: n.on.bot },
     ...(n.groups ? [{ label: t('sidebar.newGroup'), icon: Users, onSelect: n.on.group }] : []),
     ...(n.folders ? [{ label: t('sidebar.newFolder'), icon: FolderPlus, onSelect: n.on.folder }] : []),
   ];

@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'ภาษา โมเดลสำหรับบอทใหม่ การไม่ให้ {machine} หลับ การแจ้งเตือน และการเริ่มต้น',
   'settings.page.appearance': 'รูปลักษณ์',
   'settings.page.appearance.desc': 'ชุดสี กระจก และรูปแบบการแสดงแชท',
+  'settings.page.keyboard': 'แป้นพิมพ์',
+  'settings.page.keyboard.desc': 'ปุ่มลัดของหน้าต่างบนอุปกรณ์นี้',
   'settings.page.computer': 'การใช้คอมพิวเตอร์',
   'settings.page.computer.desc': 'บอทมองเห็นและควบคุม {thisMachine} อย่างไร',
   'settings.page.permissions': 'สิทธิ์',

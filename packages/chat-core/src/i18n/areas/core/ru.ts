@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Язык, модель для новых ботов, бодрствование {machine}, уведомления и запуск.',
   'settings.page.appearance': 'Оформление',
   'settings.page.appearance.desc': 'Цветовая схема, стекло и то, как читаются чаты.',
+  'settings.page.keyboard': 'Клавиатура',
+  'settings.page.keyboard.desc': 'Сочетания клавиш окна на этом устройстве.',
   'settings.page.computer': 'Управление ПК',
   'settings.page.computer.desc': 'Как боты видят {thisMachine} и управляют им.',
   'settings.page.permissions': 'Разрешения',

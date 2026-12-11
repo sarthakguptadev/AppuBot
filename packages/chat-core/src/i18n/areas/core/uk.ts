@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Мова, модель для нових ботів, підтримання {machine} без сну, сповіщення та запуск.',
   'settings.page.appearance': 'Вигляд',
   'settings.page.appearance.desc': 'Колірна схема, скло та вигляд чатів.',
+  'settings.page.keyboard': 'Клавіатура',
+  'settings.page.keyboard.desc': 'Сполучення клавіш вікна на цьому пристрої.',
   'settings.page.computer': 'Керування ПК',
   'settings.page.computer.desc': 'Як боти бачать {thisMachine} і керують ним.',
   'settings.page.permissions': 'Дозволи',

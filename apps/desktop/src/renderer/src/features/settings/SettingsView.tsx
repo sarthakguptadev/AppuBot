@@ -34,6 +34,7 @@ import { TeamSection } from './sections/Team';
 import { TransferSection } from './sections/Transfer';
 import { ImportSection } from './sections/Import';
 import { ApiSection } from './sections/Api';
+import { KeyboardSection } from './sections/Keyboard';
 import { useCloudLink } from '../cloud/cloudClient';
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
@@ -70,6 +71,7 @@ const PAGES: Record<SettingsPageId, ComponentType> = {
   transfer: TransferSection,
   import: ImportSection,
   api: ApiSection,
+  keyboard: KeyboardSection,
 };
 
 /*

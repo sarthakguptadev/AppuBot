@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'ভাষা, নতুন বটের মডেল, {machine} জাগিয়ে রাখা, বিজ্ঞপ্তি ও স্টার্টআপ।',
   'settings.page.appearance': 'চেহারা',
   'settings.page.appearance.desc': 'রঙের স্কিম, গ্লাস, আর চ্যাট কেমন দেখাবে।',
+  'settings.page.keyboard': 'কীবোর্ড',
+  'settings.page.keyboard.desc': 'এই ডিভাইসে উইন্ডোর শর্টকাট।',
   'settings.page.computer': 'কম্পিউটার ব্যবহার',
   'settings.page.computer.desc': 'বট কীভাবে {thisMachine} দেখে ও নিয়ন্ত্রণ করে।',
   'settings.page.permissions': 'অনুমতি',

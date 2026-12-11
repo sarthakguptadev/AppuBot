@@ -3,6 +3,7 @@ import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
+import { chordMatches, commandChord, type KeyCommand } from '../../lib/keys';
 import { chatInFront, getState, saveChatInFront, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
@@ -36,20 +37,23 @@ const composerOnScreen = (): HTMLTextAreaElement | undefined =>
 
 function useShortcuts(): void {
   const cmd = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
-  useHotkey((e) => cmd(e) && e.key.toLowerCase() === 'k', () => {
+  // the window's own keys, as this device has them (Settings › Keyboard: lib/keys.ts)
+  const is = (e: KeyboardEvent, id: KeyCommand) => chordMatches(e, commandChord(id));
+  useHotkey((e) => is(e, 'search'), () => {
     const m = getState().modal;
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
-  useHotkey((e) => cmd(e) && e.key === ',', () => ui.openSettings());
+  useHotkey((e) => is(e, 'settings'), () => ui.openSettings());
+  useHotkey((e) => is(e, 'keyboard'), () => ui.openSettings('keyboard'));
   // ⇧Esc from anywhere in the window: back to typing in the chat on screen (not while a dialog holds the keys)
-  useHotkey((e) => e.shiftKey && e.key === 'Escape' && !cmd(e) && !e.altKey && !document.querySelector('[role=dialog], [role=alertdialog]') && !!composerOnScreen(), () => {
+  useHotkey((e) => is(e, 'composer') && !document.querySelector('[role=dialog], [role=alertdialog]') && !!composerOnScreen(), () => {
     const el = composerOnScreen();
     if (!el) return;
     el.focus();
     el.setSelectionRange(el.value.length, el.value.length);
   });
   // ⌘B / Ctrl+B folds the sidebar to its strip of avatars, or opens it again (an editor's own ⌘B, bold, comes first)
-  useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b', () => toggleSidebar());
+  useHotkey((e) => is(e, 'sidebar'), () => toggleSidebar());
   // ⌘1…⌘9 jump to the n-th bot
   useHotkey((e) => cmd(e) && !e.shiftKey && /^[1-9]$/.test(e.key), (e) => {
     const bot = getState().bots[Number(e.key) - 1];
@@ -71,7 +75,7 @@ function useShortcuts(): void {
   }, []);
   // a field with words in it keeps ⌥⇧↑ ⌥⇧↓ for selecting them
   useHotkey((e) => !!chatStepKey(e) && free() && !typedIn(e.target), (e) => stepChat(chatStepKey(e)!));
-  useHotkey((e) => cmd(e) && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'e' && free(), () => ui.openModal({ kind: 'new-bot' }));
+  useHotkey((e) => is(e, 'newBot') && free(), () => ui.openModal({ kind: 'new-bot' }));
 }
 
 /** no dialog or menu holds the keys */

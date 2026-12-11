@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Lingua, modello per i nuovi bot, tenere sveglio il {machine}, notifiche e avvio.',
   'settings.page.appearance': 'Aspetto',
   'settings.page.appearance.desc': 'Schema di colori, vetro e come si leggono le chat.',
+  'settings.page.keyboard': 'Tastiera',
+  'settings.page.keyboard.desc': 'Scorciatoie della finestra, su questo dispositivo.',
   'settings.page.computer': 'Uso del computer',
   'settings.page.computer.desc': 'Come i bot vedono e controllano {thisMachine}.',
   'settings.page.permissions': 'Permessi',

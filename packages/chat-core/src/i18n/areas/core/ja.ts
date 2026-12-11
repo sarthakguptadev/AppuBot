@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': '言語、新しいボットのモデル、{machine}をスリープさせない設定、通知、起動。',
   'settings.page.appearance': '外観',
   'settings.page.appearance.desc': '配色、ガラス、チャットの読みやすさ。',
+  'settings.page.keyboard': 'キーボード',
+  'settings.page.keyboard.desc': 'このデバイスでのウインドウのショートカット。',
   'settings.page.computer': 'コンピュータ操作',
   'settings.page.computer.desc': 'ボットが{thisMachine}をどう見て操作するか。',
   'settings.page.permissions': '権限',

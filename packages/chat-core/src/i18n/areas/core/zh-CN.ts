@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': '语言、新机器人的模型、让{machine}保持唤醒、通知和启动。',
   'settings.page.appearance': '外观',
   'settings.page.appearance.desc': '配色方案、玻璃效果，以及聊天的阅读方式。',
+  'settings.page.keyboard': '键盘',
+  'settings.page.keyboard.desc': '此设备上窗口的快捷键。',
   'settings.page.computer': '操作电脑',
   'settings.page.computer.desc': '机器人如何查看和控制{thisMachine}。',
   'settings.page.permissions': '权限',

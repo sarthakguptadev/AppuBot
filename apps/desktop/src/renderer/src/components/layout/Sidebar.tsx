@@ -10,6 +10,7 @@ import { botMenuItems, groupMenuItems, newMenuItems, type FolderMove } from './r
 import { call, deleteBot, openBot, openBotDetails, openThread, setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
 import { shortcut } from '../../lib/platform';
+import { commandLabel } from '../../lib/keys';
 import { SIDEBAR_WIDTH, getState, setState, threadFor, ui, useStore } from '../../lib/store';
 import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
@@ -610,7 +611,7 @@ function UnfoldButton() {
   const t = useT();
   const label = t('sidebar.unfold');
   return (
-    <Tooltip label={label} keys={shortcut('B')} side="right">
+    <Tooltip label={label} keys={commandLabel('sidebar')} side="right">
       <button type="button" aria-label={label} aria-expanded={false} aria-keyshortcuts="Meta+B Control+B" onClick={() => setSidebarFolded(false)} className={cn(STRIP_BUTTON, RAISED)}>
         <Icon icon={SidebarLeft} size={16} className="rtl:-scale-x-100" />
       </button>
@@ -881,11 +882,11 @@ export function Sidebar() {
             Connect apps is at the foot. The room between drags the window. */}
         <div className="drag flex h-16 shrink-0 items-center justify-end gap-[11px] pe-2.5 pl-6">
           <ComputerFilter />
-          <Tooltip label={t('common.search')} keys={shortcut('K')}>
+          <Tooltip label={t('common.search')} keys={commandLabel('search')}>
             <button
               type="button" aria-label={t('common.search')} onClick={() => ui.openModal({ kind: 'quick' })} className={cn(STRIP_BUTTON, RAISED)}
               onContextMenu={contextMenu(() => [
-                { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
+                { label: t('common.search'), icon: Search, shortcut: commandLabel('search'), onSelect: () => ui.openModal({ kind: 'quick' }) },
                 ...(getState().selectedThreadId ? [{ label: t('nav.palette.action.find'), icon: Search, shortcut: shortcut('F'), onSelect: openFind }] : []),
               ])}
             >

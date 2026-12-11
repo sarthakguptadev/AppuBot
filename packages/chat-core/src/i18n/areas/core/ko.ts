@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': '언어, 새 봇의 모델, {machine} 깨어 있기, 알림, 시작.',
   'settings.page.appearance': '모양',
   'settings.page.appearance.desc': '색상 테마, 유리 효과, 채팅이 읽히는 방식.',
+  'settings.page.keyboard': '키보드',
+  'settings.page.keyboard.desc': '이 기기에서 쓰는 창 단축키.',
   'settings.page.computer': '컴퓨터 제어',
   'settings.page.computer.desc': '봇이 {thisMachine}을(를) 보고 제어하는 방식.',
   'settings.page.permissions': '권한',

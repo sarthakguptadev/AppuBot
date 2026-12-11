@@ -10,7 +10,7 @@ import { CircleArrowUp, CreditCard, Headset, LogIn, LogOut, Mail, MessageCircle,
 import type { MenuItem, MenuItems } from '../ui/Menu';
 import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
-import { shortcut } from '../../lib/platform';
+import { commandLabel } from '../../lib/keys';
 
 /** the top plan of each kind: there is nothing to upgrade to from it */
 const TOP_PERSONAL = CloudPersonalPlanId.options[CloudPersonalPlanId.options.length - 1];
@@ -87,7 +87,7 @@ export function accountMenuItems(a: AccountMenu): MenuItems {
       { label: t('nav.account.chat'), icon: MessageCircle, onSelect: a.on.chat },
       { label: t('nav.account.email'), icon: Mail, onSelect: a.on.email },
     ] },
-    { label: t('common.settings'), icon: Settings, shortcut: shortcut(','), onSelect: a.on.settings },
+    { label: t('common.settings'), icon: Settings, shortcut: commandLabel('settings'), onSelect: a.on.settings },
     ...(a.supported && a.signedIn ? [sep, { label: t('nav.account.logOut'), icon: LogOut, onSelect: a.on.logOut }] : []),
   ]);
 }

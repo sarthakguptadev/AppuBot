@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Taal, model voor nieuwe bots, de {machine} wakker houden, meldingen en opstarten.',
   'settings.page.appearance': 'Weergave',
   'settings.page.appearance.desc': 'Kleurenschema, glas en hoe chats lezen.',
+  'settings.page.keyboard': 'Toetsenbord',
+  'settings.page.keyboard.desc': 'Sneltoetsen voor het venster, op dit apparaat.',
   'settings.page.computer': 'Computergebruik',
   'settings.page.computer.desc': 'Hoe bots {thisMachine} zien en bedienen.',
   'settings.page.permissions': 'Toestemmingen',

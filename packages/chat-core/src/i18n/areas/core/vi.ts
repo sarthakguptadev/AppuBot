@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Ngôn ngữ, mô hình cho bot mới, giữ {machine} luôn thức, thông báo và khởi động.',
   'settings.page.appearance': 'Giao diện',
   'settings.page.appearance.desc': 'Bảng màu, hiệu ứng kính và cách hiển thị cuộc trò chuyện.',
+  'settings.page.keyboard': 'Bàn phím',
+  'settings.page.keyboard.desc': 'Phím tắt của cửa sổ trên thiết bị này.',
   'settings.page.computer': 'Dùng máy tính',
   'settings.page.computer.desc': 'Cách bot nhìn và điều khiển {thisMachine}.',
   'settings.page.permissions': 'Quyền',

@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Dil, yeni botların modeli, {machine}’i uyanık tutma, bildirimler ve başlangıç.',
   'settings.page.appearance': 'Görünüm',
   'settings.page.appearance.desc': 'Renk düzeni, cam ve sohbetlerin görünümü.',
+  'settings.page.keyboard': 'Klavye',
+  'settings.page.keyboard.desc': 'Bu cihazda pencerenin kısayolları.',
   'settings.page.computer': 'PC kullanımı',
   'settings.page.computer.desc': 'Botların {thisMachine} bilgisayarını nasıl görüp denetlediği.',
   'settings.page.permissions': 'İzinler',

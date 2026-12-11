@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Język, model dla nowych botów, utrzymywanie {machine} w gotowości, powiadomienia i uruchamianie.',
   'settings.page.appearance': 'Wygląd',
   'settings.page.appearance.desc': 'Schemat kolorów, szkło i wygląd czatów.',
+  'settings.page.keyboard': 'Klawiatura',
+  'settings.page.keyboard.desc': 'Skróty okna na tym urządzeniu.',
   'settings.page.computer': 'Sterowanie PC',
   'settings.page.computer.desc': 'Jak boty widzą i sterują komputerem {thisMachine}.',
   'settings.page.permissions': 'Uprawnienia',

@@ -3,7 +3,8 @@ import { useT } from '../../lib/i18n';
 import type { Dashboard } from '@appubot/protocol';
 import { AppWindow, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
-import { PLATFORM, shortcut } from '../../lib/platform';
+import { PLATFORM } from '../../lib/platform';
+import { commandLabel } from '../../lib/keys';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
 import { rpc } from '../../lib/gateway';
 import { useRemembered } from '../../lib/remembered';
@@ -62,7 +63,7 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
       onClick={() => { pickRailTab(tab.id); if (isRailPage(getState().mainPage)) setState({ mainPage: null }); }}
       onContextMenu={contextMenu([
         { label: t('sidebar.newBot'), icon: Plus, onSelect: () => ui.openModal({ kind: 'new-bot' }) },
-        { label: t('common.search'), icon: Search, shortcut: shortcut('K'), onSelect: () => ui.openModal({ kind: 'quick' }) },
+        { label: t('common.search'), icon: Search, shortcut: commandLabel('search'), onSelect: () => ui.openModal({ kind: 'quick' }) },
       ])}
     >
       <Icon icon={tab.icon} {...RAIL_ICON} />

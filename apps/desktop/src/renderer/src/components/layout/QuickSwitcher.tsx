@@ -7,6 +7,7 @@ import { PanelTabs } from '../ui/PanelTabs';
 import { openBot, openThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, threadTitle, timeAgo } from '@appubot/chat-core';
 import { COMPUTER_USE, TEACH, shortcut } from '../../lib/platform';
+import { chordLabel, chordOf, commandLabel } from '../../lib/keys';
 import { getState, macSettingsOf, ui, useStore } from '../../lib/store';
 import { setThreadEffort, setThreadModel } from '../../lib/choices';
 import { macCall, updateMacSettings } from '../../lib/thisMac';
@@ -174,7 +175,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('email-support', Mail, t('nav.palette.action.supportEmail', { email: 'sarthak@appubot.com' }), emailSupport, undefined, 'help contact feedback bug problem mail'),
     a('whats-new', Sparkles, t('settings.page.whats-new'), openWhatsNew, undefined, 'changelog release notes'),
     a('update', RefreshCw, t('nav.palette.action.update'), () => void macCall('system.checkForUpdate', {}, { errorTitle: t('nav.palette.action.updateFailed') }), undefined, 'upgrade version'),
-    a('settings', Settings, t('common.settings'), () => ui.openSettings(), shortcut(','), 'preferences options'),
+    a('settings', Settings, t('common.settings'), () => ui.openSettings(), commandLabel('settings'), 'preferences options'),
     ...page('settings', t('nav.palette.action.settingsPage'), 'preferences options'),
   ];
 }
@@ -456,8 +457,9 @@ function Palette({ onClose }: { onClose: () => void }) {
       return;
     }
     // an action's own shortcut (⌘N, ⌘F, ⌘,) runs it from here too, whatever the list shows
-    if (cmd && e.key.length === 1) {
-      const hit = actions(selectedBotId, sub).find((r) => r.hint && r.hint.slice(-1).toLowerCase() === e.key.toLowerCase());
+    const pressed = chordOf(e);
+    if (pressed && (pressed.mod || pressed.alt)) {
+      const hit = actions(selectedBotId, sub).find((r) => r.hint === chordLabel(pressed));
       if (hit) { e.preventDefault(); choose(hit); return; }
     }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

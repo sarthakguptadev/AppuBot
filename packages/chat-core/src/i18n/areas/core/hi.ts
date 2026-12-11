@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'भाषा, नए बॉट के लिए मॉडल, {machine} को जगाए रखना, सूचनाएँ और स्टार्टअप।',
   'settings.page.appearance': 'दिखावट',
   'settings.page.appearance.desc': 'रंग योजना, ग्लास, और चैट कैसे पढ़ी जाती है।',
+  'settings.page.keyboard': 'कीबोर्ड',
+  'settings.page.keyboard.desc': 'इस डिवाइस पर विंडो के शॉर्टकट।',
   'settings.page.computer': 'कंप्यूटर का उपयोग',
   'settings.page.computer.desc': 'बॉट {thisMachine} को कैसे देखते और चलाते हैं।',
   'settings.page.permissions': 'अनुमतियाँ',

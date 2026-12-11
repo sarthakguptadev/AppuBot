@@ -1,6 +1,6 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
-  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsGear, SettingsGlobe, SettingsHistory, SettingsInfo,
+  SettingsBlocks, SettingsCard, SettingsCode, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsGear, SettingsGlobe, SettingsHistory, SettingsInfo, SettingsKeyboard,
   SettingsMic, SettingsMonitor, SettingsChannels, SettingsShield, SettingsSparkles, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
@@ -83,6 +83,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('import', SettingsDownload),
   page('general', SettingsGear),
   page('appearance', SettingsSun),
+  page('keyboard', SettingsKeyboard),
   page('computer', SettingsMonitor),
   page('permissions', SettingsShield),
   page('devices', SettingsDevices),
@@ -130,6 +131,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('computer', 'backups'),
   // the app itself
   row('app', 'appearance'),
+  row('app', 'keyboard'),
   row('app', 'about'),
   row('app', 'whats-new'),
 ];

@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'Langue, modèle des nouveaux bots, maintien du {machine} éveillé, notifications et démarrage.',
   'settings.page.appearance': 'Apparence',
   'settings.page.appearance.desc': 'Thème de couleurs, verre, et la lecture des discussions.',
+  'settings.page.keyboard': 'Clavier',
+  'settings.page.keyboard.desc': 'Raccourcis de la fenêtre, sur cet appareil.',
   'settings.page.computer': 'Usage ordinateur',
   'settings.page.computer.desc': 'Comment les bots voient et contrôlent {thisMachine}.',
   'settings.page.permissions': 'Autorisations',

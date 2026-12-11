@@ -100,6 +100,8 @@ export const en = {
   'settings.page.general.desc': 'Language, model for new bots, keeping the {machine} awake, notifications and startup.',
   'settings.page.appearance': 'Appearance',
   'settings.page.appearance.desc': 'Colour scheme, glass, and how chats read.',
+  'settings.page.keyboard': 'Keyboard',
+  'settings.page.keyboard.desc': 'Shortcuts for the window, on this device.',
   'settings.page.computer': 'Computer use',
   'settings.page.computer.desc': 'How bots see and control {thisMachine}.',
   'settings.page.permissions': 'Permissions',

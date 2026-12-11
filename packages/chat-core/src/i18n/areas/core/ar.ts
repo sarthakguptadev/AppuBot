@@ -81,6 +81,8 @@ export default {
   'settings.page.general.desc': 'اللغة ونموذج الروبوتات الجديدة وإبقاء {machine} مستيقظًا والإشعارات وبدء التشغيل.',
   'settings.page.appearance': 'المظهر',
   'settings.page.appearance.desc': 'نظام الألوان والزجاج وكيف تُقرأ المحادثات.',
+  'settings.page.keyboard': 'لوحة المفاتيح',
+  'settings.page.keyboard.desc': 'اختصارات النافذة على هذا الجهاز.',
   'settings.page.computer': 'استخدام الكمبيوتر',
   'settings.page.computer.desc': 'كيف ترى الروبوتات {thisMachine} وتتحكم به.',
   'settings.page.permissions': 'الأذونات',
