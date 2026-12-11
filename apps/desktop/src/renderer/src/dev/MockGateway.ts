@@ -17,6 +17,7 @@
  *               ?cloud=signed-out|no-plan|sold-out|provisioning|running|asleep|waking|on-hold|past-due|ending|scheduled|export-only|failed|suspended
  *               (AppuBot Cloud's account, dev/mockCloud.ts; &on=cloud starts on the cloud computer's bots, &catalog=0 hides the plans' prices,
  *               &teamcloud=<state> puts the team's shared computer in that state; teams: team-admin|team-member|team-invite|personal-team,
+ *               &signedinto=<state> is where a sign-in lands (personal-team: a returning account with two computers),
  *               &kind=work&members=12&billing=y opens the paywall on Work,
  *               &needs=cloud|team|local a bot starts waiting on that computer just after launch: the rail's dot on a computer off screen)
  */

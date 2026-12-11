@@ -673,6 +673,7 @@ export default {
   'onboarding.cloud.makingNote': 'คุณรอที่นี่ได้ หรือตั้งค่า{thisMachine}ไปพลางๆ ก่อน: เมื่อพร้อม คอมพิวเตอร์คลาวด์จะอยู่ในเมนูคอมพิวเตอร์ที่แถบด้านข้าง',
   'onboarding.cloud.ownMeanwhile': 'ตั้งค่า{thisMachine}ระหว่างรอ',
   'onboarding.cloud.ready': '{name} พร้อมแล้ว',
+  'onboarding.cloud.welcomeBack': 'ยินดีต้อนรับกลับมา',
   'onboarding.cloud.readyBody': 'บอทของคุณทำงานที่นั่นทั้งกลางวันและกลางคืน รวม Claude ด้วย คุณตั้งค่า{thisMachine}ได้ทุกเมื่อจากเมนูคอมพิวเตอร์',
   'onboarding.cloud.open': 'เปิด',
   'onboarding.cloud.heldNote': 'เมื่อตั้งค่าเสร็จ ดูสิ่งที่ต้องทำได้ที่การเรียกเก็บเงินในการตั้งค่า',

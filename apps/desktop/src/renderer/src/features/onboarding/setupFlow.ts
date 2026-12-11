@@ -6,8 +6,8 @@
  * its bots run on, permissions, a phone, and done).
  */
 import type { CloudAccountView } from '@appubot/protocol';
-import { computerDisplayName } from '@appubot/chat-core';
-import { canWork, cloudPhase, hasComputer, ownComputerName, phaseWords, teamAsView } from '../cloud/cloudView';
+import { computerDisplayName, computerSlot } from '@appubot/chat-core';
+import { canWork, cloudPhase, computerAsView, extraComputers, hasComputer, ownComputerName, phaseWords, teamAsView } from '../cloud/cloudView';
 
 export type OnboardingStep = 'welcome' | 'tour' | 'demo' | 'computer' | 'plans' | 'cloud' | 'agents' | 'permissions' | 'pair' | 'follow' | 'done';
 /** the two ways through setup after the choice */
@@ -66,21 +66,38 @@ export type CloudStage =
   | { kind: 'sold-out' }
   /** paid for, being set up */
   | { kind: 'making'; line: string }
-  /** a computer to open: their own first, else a team's */
-  | { kind: 'ready'; team?: string; name: string }
+  /** a computer to open: the person's own first, else another; `computers` when the account has more than one to choose from */
+  | { kind: 'ready'; team?: string; name: string; computers?: SetupComputer[] }
   /** theirs, but it can't be opened (payment on hold, a review, a plan that ended): what to do is in Billing */
   | { kind: 'held'; label: string; line: string };
+
+/** One computer the account has, for a returning account's list: `label` says why it can't be opened ('' when it can). */
+export interface SetupComputer { team?: string; name: string; label: string }
+
+/** Every computer the account has (the person's own, any extra ones, each team's), in the computer menu's order. */
+export function setupComputers(v: CloudAccountView | null | undefined, now = Date.now()): SetupComputer[] {
+  if (!v?.signedIn) return [];
+  const all: { team?: string; name: string; view: CloudAccountView }[] = [{ name: ownComputerName(v), view: v }];
+  for (const c of extraComputers(v)) all.push({ team: computerSlot(c.id), name: c.name, view: computerAsView(v, c) });
+  for (const t of v.teams ?? []) all.push({ team: t.team.id, name: computerDisplayName({ team: t.team.name }), view: teamAsView(v, t) });
+  return all.filter((c) => hasComputer(c.view)).map(({ team, name, view }) => {
+    const phase = cloudPhase(view);
+    return { ...(team ? { team } : {}), name, label: canWork(phase) ? '' : phaseWords(phase, view, now).label };
+  });
+}
 
 export function cloudStage(v: CloudAccountView | null | undefined, now = Date.now()): CloudStage {
   if (!v) return { kind: 'loading' };
   if (!v.signedIn) return { kind: 'sign-in' };
   const phase = cloudPhase(v);
-  if (hasComputer(v) && canWork(phase)) return { kind: 'ready', name: ownComputerName(v) };
+  const computers = setupComputers(v, now);
+  const choice = computers.length > 1 ? { computers } : {};
+  if (hasComputer(v) && canWork(phase)) return { kind: 'ready', name: ownComputerName(v), ...choice };
   if (phase === 'provisioning') return { kind: 'making', line: phaseWords(phase, v, now).line };
-  // a team's computer that works is somewhere to go, whatever their own plan's state
+  // another computer that works (an extra one, a team's) is somewhere to go, whatever the person's own plan's state
+  const open = computers.find((c) => !c.label);
+  if (open) return { kind: 'ready', ...(open.team ? { team: open.team } : {}), name: open.name, ...choice };
   const teams = (v.teams ?? []).map((t) => ({ t, tv: teamAsView(v, t) }));
-  const team = teams.find(({ tv }) => hasComputer(tv) && canWork(cloudPhase(tv)));
-  if (team) return { kind: 'ready', team: team.t.team.id, name: computerDisplayName({ team: team.t.team.name }) };
   // a team just bought here: its computer is being set up
   const making = teams.find(({ tv }) => cloudPhase(tv) === 'provisioning');
   if (making) return { kind: 'making', line: phaseWords('provisioning', making.tv, now).line };

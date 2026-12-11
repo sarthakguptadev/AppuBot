@@ -673,6 +673,7 @@ export default {
   'onboarding.cloud.makingNote': 'Bạn có thể chờ ở đây, hoặc thiết lập {thisMachine} trong lúc đó: máy tính đám mây sẽ có trong menu máy tính ở thanh bên khi sẵn sàng.',
   'onboarding.cloud.ownMeanwhile': 'Thiết lập {thisMachine} trong lúc chờ',
   'onboarding.cloud.ready': '{name} đã sẵn sàng',
+  'onboarding.cloud.welcomeBack': 'Chào mừng bạn quay lại',
   'onboarding.cloud.readyBody': 'Bot của bạn làm việc ở đó cả ngày lẫn đêm, đã bao gồm Claude. Bạn cũng có thể thiết lập {thisMachine} bất cứ lúc nào từ menu máy tính.',
   'onboarding.cloud.open': 'Mở',
   'onboarding.cloud.heldNote': 'Mục Thanh toán trong Cài đặt sẽ hướng dẫn bạn khi thiết lập xong.',

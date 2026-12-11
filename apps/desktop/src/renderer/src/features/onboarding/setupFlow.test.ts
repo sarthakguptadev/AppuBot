@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CloudAccountView } from '@appubot/protocol';
 import { mockCloudView } from '../../dev/mockCloud';
 import { lastCloudComputer } from '../cloud/cloudClient';
-import { PHASES, cloudOffered, cloudStage, knownStep, pathOf, phaseOf, stepsFor, type OnboardingStep } from './setupFlow';
+import { PHASES, cloudOffered, cloudStage, knownStep, pathOf, phaseOf, setupComputers, stepsFor, type OnboardingStep } from './setupFlow';
 
 type State = Parameters<typeof mockCloudView>[0];
 /** the account alone: the mock remembers the teams of the state asked for before */
@@ -79,6 +79,26 @@ describe('first-run setup', () => {
     // an invitation is somewhere to go even while sign-ups are closed
     const closed = view('sold-out');
     expect(cloudStage({ ...closed, account: { ...closed.account!, invites: invited.account!.invites } }).kind).toBe('plans');
+  });
+
+  it('lists a returning account’s computers when there is more than one to open', () => {
+    const both = withTeams('personal-team');
+    expect(setupComputers(both)).toEqual([
+      { name: expect.stringContaining('Cloud Computer'), label: '' },
+      { team: 'team_acme', name: 'Acme Cloud Computer', label: '' },
+    ]);
+    expect(cloudStage(both)).toMatchObject({ kind: 'ready', computers: setupComputers(both) });
+    // one computer: straight to it, no list
+    expect(cloudStage(view('running'))).not.toHaveProperty('computers');
+    expect(cloudStage(withTeams('team-member'))).not.toHaveProperty('computers');
+    expect(setupComputers(view('signed-out'))).toEqual([]);
+    expect(setupComputers(view('no-plan'))).toEqual([]);
+    // the person's own on hold: listed with why, and the team's opens
+    const held = { ...view('on-hold'), teams: both.teams };
+    const list = setupComputers(held);
+    expect(list).toHaveLength(2);
+    expect(list[0]!.label).not.toBe('');
+    expect(cloudStage(held)).toMatchObject({ kind: 'ready', team: 'team_acme', computers: list });
   });
 
   it('offers the cloud computer unless it can’t be had', () => {

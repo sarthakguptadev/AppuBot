@@ -695,6 +695,7 @@ export default {
   'onboarding.cloud.makingNote': 'আপনি এখানে অপেক্ষা করতে পারেন, অথবা এই ফাঁকে {thisMachine} সেট আপ করুন: প্রস্তুত হলে আপনার ক্লাউড কম্পিউটার সাইডবারের কম্পিউটার মেনুতে থাকবে।',
   'onboarding.cloud.ownMeanwhile': 'এই ফাঁকে {thisMachine} সেট আপ করুন',
   'onboarding.cloud.ready': '{name} প্রস্তুত',
+  'onboarding.cloud.welcomeBack': 'আবার স্বাগতম',
   'onboarding.cloud.readyBody': 'আপনার বট সেখানে দিনরাত কাজ করে, Claude সহ। আপনি যেকোনো সময় কম্পিউটার মেনু থেকে {thisMachine}-ও সেট আপ করতে পারেন।',
   'onboarding.cloud.open': 'এটি খুলুন',
   'onboarding.cloud.heldNote': 'সেট আপ শেষ হলে সেটিংসের বিলিং-এ কী করতে হবে লেখা থাকবে।',

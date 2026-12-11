@@ -673,6 +673,7 @@ export default {
   'onboarding.cloud.makingNote': '你可以在这里等，也可以同时设置{thisMachine}：云电脑准备好后会出现在侧栏的电脑菜单中。',
   'onboarding.cloud.ownMeanwhile': '同时设置{thisMachine}',
   'onboarding.cloud.ready': '{name}已准备就绪',
+  'onboarding.cloud.welcomeBack': '欢迎回来',
   'onboarding.cloud.readyBody': '你的机器人在那里日夜工作，并已包含 Claude。你也可以随时从电脑菜单设置{thisMachine}。',
   'onboarding.cloud.open': '打开',
   'onboarding.cloud.heldNote': '设置完成后，可在“设置”的“账单”中查看需要处理的事项。',

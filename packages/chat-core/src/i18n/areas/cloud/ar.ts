@@ -783,6 +783,7 @@ export default {
   'onboarding.cloud.makingNote': 'يمكنك الانتظار هنا، أو إعداد {thisMachine} في الأثناء: سيظهر كمبيوترك السحابي في قائمة الكمبيوتر بالشريط الجانبي عندما يصبح جاهزًا.',
   'onboarding.cloud.ownMeanwhile': 'إعداد {thisMachine} في الأثناء',
   'onboarding.cloud.ready': '{name} جاهز',
+  'onboarding.cloud.welcomeBack': 'مرحبًا بعودتك',
   'onboarding.cloud.readyBody': 'تعمل بوتاتك هناك ليلًا ونهارًا، وClaude مشمول. ويمكنك إعداد {thisMachine} أيضًا في أي وقت من قائمة الكمبيوتر.',
   'onboarding.cloud.open': 'افتحه',
   'onboarding.cloud.heldNote': 'ستجد ما عليك فعله في الفوترة ضمن الإعدادات بعد انتهاء الإعداد.',

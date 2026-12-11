@@ -739,6 +739,7 @@ export default {
   'onboarding.cloud.makingNote': 'Możesz poczekać tutaj albo w tym czasie skonfigurować {thisMachine}: Twój komputer w chmurze pojawi się w menu komputerów na pasku bocznym, gdy będzie gotowy.',
   'onboarding.cloud.ownMeanwhile': 'W tym czasie skonfiguruj {thisMachine}',
   'onboarding.cloud.ready': '{name} jest gotowy',
+  'onboarding.cloud.welcomeBack': 'Witaj ponownie',
   'onboarding.cloud.readyBody': 'Twoje boty pracują tam dniem i nocą, z Claude w cenie. W każdej chwili możesz też skonfigurować {thisMachine} z menu komputerów.',
   'onboarding.cloud.open': 'Otwórz',
   'onboarding.cloud.heldNote': 'W Ustawieniach, w Płatnościach, znajdziesz, co zrobić po zakończeniu konfiguracji.',

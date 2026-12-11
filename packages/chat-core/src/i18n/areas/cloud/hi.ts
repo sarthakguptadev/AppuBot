@@ -695,6 +695,7 @@ export default {
   'onboarding.cloud.makingNote': 'आप यहाँ इंतज़ार कर सकते हैं, या तब तक {thisMachine} को सेट अप करें: तैयार होने पर आपका क्लाउड कंप्यूटर साइडबार के कंप्यूटर मेन्यू में होगा।',
   'onboarding.cloud.ownMeanwhile': 'तब तक {thisMachine} को सेट अप करें',
   'onboarding.cloud.ready': '{name} तैयार है',
+  'onboarding.cloud.welcomeBack': 'फिर से स्वागत है',
   'onboarding.cloud.readyBody': 'आपके बॉट वहाँ दिन-रात काम करते हैं, Claude के साथ। आप कभी भी कंप्यूटर मेन्यू से {thisMachine} को भी सेट अप कर सकते हैं।',
   'onboarding.cloud.open': 'इसे खोलें',
   'onboarding.cloud.heldNote': 'सेट अप पूरा होने पर सेटिंग्स में बिलिंग बताएगा कि क्या करना है।',

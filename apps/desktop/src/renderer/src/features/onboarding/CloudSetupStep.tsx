@@ -1,13 +1,13 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { setupComputer, setupTrialTerms, withMachine } from '@appubot/chat-core';
 import { Check, Cloud, ExternalLink, type IconComponent } from '../../components/ui/icons';
-import { Icon, Spinner } from '../../components/ui';
+import { Button, Icon, Spinner } from '../../components/ui';
 import { buyCloud, loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { soldOutText } from '../cloud/names';
 import { machineParams, useT } from '../../lib/i18n';
 import type { PlanPick } from './PlansStep';
-import type { CloudStage } from './setupFlow';
+import type { CloudStage, SetupComputer } from './setupFlow';
 import { StepShell } from './StepShell';
 import type { StepAction } from './ui';
 
@@ -28,7 +28,7 @@ function Mark({ icon, tone = 'accent', spin }: { icon?: IconComponent; tone?: 'a
   );
 }
 
-interface Screen { mark: ReactNode; title: string; body: ReactNode; note?: string; primary?: StepAction; second?: { title: string; onClick: () => void }; /** a quiet link under the note: the way on with this computer, where the footer's buttons are taken */ quiet?: boolean }
+interface Screen { mark: ReactNode; title: string; body?: ReactNode; note?: string; list?: SetupComputer[]; primary?: StepAction; second?: { title: string; onClick: () => void }; /** a quiet link under the note: the way on with this computer, where the footer's buttons are taken */ quiet?: boolean }
 
 /**
  * Setup's cloud path after a plan is picked: the browser has the sign-in, then the checkout, then the computer is
@@ -111,11 +111,14 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
           second: { title: t('onboarding.cloud.ownMeanwhile', { thisMachine }), onClick: onOwn },
         };
       case 'ready':
+        // a returning account with more than one: each to open, or a start on this computer
+        if (stage.computers) return { mark: <Mark icon={Cloud} tone="quiet" />, title: t('onboarding.cloud.welcomeBack'), list: stage.computers, second: useOwn };
         return {
           mark: <Mark icon={Check} tone="success" />,
           title: t('onboarding.cloud.ready', { name: stage.name }),
           body: t('onboarding.cloud.readyBody', { thisMachine }),
           primary: { title: t('onboarding.cloud.open'), loading: opening, onClick: () => onOpen(stage.team) },
+          second: useOwn,
         };
       case 'held':
         return {
@@ -145,6 +148,7 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
       primary={screen.primary}
       secondary={screen.second}
     >
+      {screen.list ? <ComputerList computers={screen.list} opening={opening} onOpen={onOpen} /> : null}
       {screen.note ? <p className="text-center text-ui leading-relaxed text-balance text-muted">{screen.note}</p> : null}
       {screen.quiet ? (
         <button type="button" onClick={onOwn} className="ab-pill squircle no-drag mx-auto mt-3 block rounded-control-sm px-3 py-1.5 text-ui text-muted hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
@@ -152,5 +156,29 @@ export function CloudSetupStep({ stage, pick, trialDays, trialPrice, opening, on
         </button>
       ) : null}
     </StepShell>
+  );
+}
+
+/** A returning account's computers, one row each: Open (a spinner on the one opening), or why it can't be opened. */
+function ComputerList({ computers, opening, onOpen }: { computers: SetupComputer[]; opening: boolean; onOpen: (team?: string) => void }) {
+  const t = useT();
+  const [picked, setPicked] = useState<string | undefined>();
+  return (
+    <div className="squircle mx-auto flex w-full max-w-[400px] flex-col rounded-card bg-surface-2 p-1.5">
+      {computers.map((c) => (
+        <div key={c.team ?? ''} className="flex h-12 items-center gap-3 ps-3 pe-2">
+          <Icon icon={Cloud} size={18} className="shrink-0 text-fg-2" />
+          <span className="min-w-0 flex-1 truncate text-start text-copy font-medium text-fg">{c.name}</span>
+          {c.label ? <span className="shrink-0 text-ui text-muted">{c.label}</span> : (
+            <Button
+              variant="primary" size="sm" loading={opening && picked === c.team} disabled={opening}
+              onClick={() => { setPicked(c.team); onOpen(c.team); }}
+            >
+              {t('ctx.open')}
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

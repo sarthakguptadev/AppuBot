@@ -695,6 +695,7 @@ export default {
   'onboarding.cloud.makingNote': 'Vous pouvez attendre ici, ou configurer {thisMachine} en attendant : votre ordinateur cloud sera dans le menu des ordinateurs de la barre latérale dès qu’il sera prêt.',
   'onboarding.cloud.ownMeanwhile': 'Configurer {thisMachine} en attendant',
   'onboarding.cloud.ready': '{name} est prêt',
+  'onboarding.cloud.welcomeBack': 'Bon retour',
   'onboarding.cloud.readyBody': 'Vos bots y travaillent jour et nuit, Claude inclus. Vous pouvez aussi configurer {thisMachine} à tout moment, depuis le menu des ordinateurs.',
   'onboarding.cloud.open': 'L’ouvrir',
   'onboarding.cloud.heldNote': 'Facturation, dans les Réglages, indique quoi faire une fois la configuration terminée.',

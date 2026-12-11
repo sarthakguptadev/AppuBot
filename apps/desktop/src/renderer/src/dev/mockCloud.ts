@@ -100,6 +100,12 @@ export const mockNeedsAt = (): number => Number(q().get('needsat')) || 1500;
 let noticed = false;
 const noticesOf = (base: number, kind: 'cloud' | 'team' | 'computer'): number => base + (noticed && mockNeeds() === kind ? 1 : 0);
 
+/** `&signedinto=<state>`: where a sign-in lands (a returning account's computers, `personal-team`), else no plan yet */
+const signedInto = (): MockCloudState => {
+  const s = q().get('signedinto') as MockCloudState | null;
+  return s && s !== 'signed-out' && STATES.includes(s) ? s : 'no-plan';
+};
+
 /** `&on=cloud`: the cloud computer's bots on screen from the start */
 export const mockStartOnCloud = (): boolean => q().get('on') === 'cloud';
 
@@ -564,8 +570,8 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   return {
     // a refresh reads afresh (a few seconds old at most), as main's service does
     'cloudAccount.status': (p) => (p?.refresh ? (view = { ...view, readAt: Date.now() }) : view),
-    'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://appu.bot/app/sign-in?mock=1', state: 'mock-state' }; },
-    'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
+    'cloudAccount.signIn': () => { move(signedInto(), 1800); return { url: 'https://appu.bot/app/sign-in?mock=1', state: 'mock-state' }; },
+    'cloudAccount.finishSignIn': () => { state = signedInto(); view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
     'cloudAccount.checkout': (p) => {
       if (workPlan(p.plan)) {

@@ -673,6 +673,7 @@ export default {
   'onboarding.cloud.makingNote': 'Anda bisa menunggu di sini, atau menyiapkan {thisMachine} sementara itu: komputer cloud Anda ada di menu komputer pada bilah samping setelah siap.',
   'onboarding.cloud.ownMeanwhile': 'Siapkan {thisMachine} sementara itu',
   'onboarding.cloud.ready': '{name} sudah siap',
+  'onboarding.cloud.welcomeBack': 'Selamat datang kembali',
   'onboarding.cloud.readyBody': 'Bot Anda bekerja di sana siang dan malam, termasuk Claude. Anda juga bisa menyiapkan {thisMachine} kapan saja dari menu komputer.',
   'onboarding.cloud.open': 'Buka',
   'onboarding.cloud.heldNote': 'Petunjuknya ada di Tagihan, di Pengaturan, setelah penyiapan selesai.',

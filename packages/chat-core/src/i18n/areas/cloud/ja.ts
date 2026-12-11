@@ -673,6 +673,7 @@ export default {
   'onboarding.cloud.makingNote': 'ここで待つか、その間に{thisMachine}をセットアップできます。準備ができると、クラウドコンピュータはサイドバーのコンピュータメニューに表示されます。',
   'onboarding.cloud.ownMeanwhile': 'その間に{thisMachine}をセットアップ',
   'onboarding.cloud.ready': '{name}の準備ができました',
+  'onboarding.cloud.welcomeBack': 'おかえりなさい',
   'onboarding.cloud.readyBody': 'ボットはそこで昼も夜も働きます。Claudeも含まれています。{thisMachine}もコンピュータメニューからいつでもセットアップできます。',
   'onboarding.cloud.open': '開く',
   'onboarding.cloud.heldNote': 'セットアップ完了後、設定の「請求」で必要な手続きを確認できます。',

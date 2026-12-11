@@ -695,6 +695,7 @@ export default {
   'onboarding.cloud.makingNote': 'Du kannst hier warten oder in der Zwischenzeit {thisMachine} einrichten: Dein Cloud-Computer erscheint im Computermenü der Seitenleiste, sobald er bereit ist.',
   'onboarding.cloud.ownMeanwhile': 'In der Zwischenzeit {thisMachine} einrichten',
   'onboarding.cloud.ready': '{name} ist bereit',
+  'onboarding.cloud.welcomeBack': 'Willkommen zurück',
   'onboarding.cloud.readyBody': 'Deine Bots arbeiten dort Tag und Nacht, Claude inklusive. Du kannst jederzeit auch {thisMachine} einrichten, über das Computermenü.',
   'onboarding.cloud.open': 'Öffnen',
   'onboarding.cloud.heldNote': 'Unter Abrechnung in den Einstellungen steht, was zu tun ist, sobald die Einrichtung fertig ist.',

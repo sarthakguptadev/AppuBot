@@ -673,6 +673,7 @@ export default {
   'onboarding.cloud.makingNote': '여기서 기다리거나, 그동안 {thisMachine}을(를) 설정할 수 있습니다. 준비되면 클라우드 컴퓨터가 사이드바의 컴퓨터 메뉴에 나타납니다.',
   'onboarding.cloud.ownMeanwhile': '그동안 {thisMachine} 설정하기',
   'onboarding.cloud.ready': '{name} 준비 완료',
+  'onboarding.cloud.welcomeBack': '다시 오신 것을 환영합니다',
   'onboarding.cloud.readyBody': '봇이 그곳에서 밤낮으로 작업하며, Claude가 포함되어 있습니다. {thisMachine}도 컴퓨터 메뉴에서 언제든 설정할 수 있습니다.',
   'onboarding.cloud.open': '열기',
   'onboarding.cloud.heldNote': '설정이 끝나면 설정의 결제에서 해야 할 일을 확인하세요.',

@@ -739,6 +739,7 @@ export default {
   'onboarding.cloud.makingNote': 'Можна зачекати тут або тим часом налаштувати {thisMachine}: хмарний комп’ютер з’явиться в меню комп’ютерів на бічній панелі, коли буде готовий.',
   'onboarding.cloud.ownMeanwhile': 'Поки налаштувати {thisMachine}',
   'onboarding.cloud.ready': '{name} готовий',
+  'onboarding.cloud.welcomeBack': 'З поверненням',
   'onboarding.cloud.readyBody': 'Ваші боти працюють там удень і вночі, Claude включено. Налаштувати {thisMachine} можна будь-коли, з меню комп’ютерів.',
   'onboarding.cloud.open': 'Відкрити',
   'onboarding.cloud.heldNote': 'У розділі Оплата в Налаштуваннях буде написано, що робити, коли налаштування завершиться.',
