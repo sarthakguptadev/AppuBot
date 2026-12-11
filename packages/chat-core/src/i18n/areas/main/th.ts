@@ -1039,4 +1039,7 @@ export default {
   "main.hold.later_other": "บอท {count} ตัวกำลังรอ จะลองอีกครั้งภายหลัง",
   "main.hold.channel": "{bot} ใช้งานถึงขีดจำกัดจนถึง {time} ข้อความของคุณจะส่งเมื่อถึงเวลานั้น",
   "main.hold.channelLater": "{bot} ใช้งานถึงขีดจำกัดแล้ว ข้อความของคุณจะส่งเมื่อรีเซ็ต",
+  "main.machine.alert.cpu": "CPU อยู่ที่ {percent}%",
+  "main.machine.alert.memory": "หน่วยความจำเต็ม {percent}%",
+  "main.machine.alert.disk": "ดิสก์เต็ม {percent}%",
 } satisfies Translation<typeof en>;

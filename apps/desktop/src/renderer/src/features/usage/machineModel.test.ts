@@ -20,6 +20,13 @@ describe('machine meter', () => {
     expect(readings({ cpu: 0, cores: 1, memory: { used: 1, total: 2 } }).disk).toBeUndefined();
   });
 
+  it('colours each reading at the computer’s own levels, danger only when a level is off', () => {
+    const r = readings({ cpu: 0.85, cores: 4, memory: { used: 92, total: 100 }, disk: { used: 97, total: 100 } }, { cpu: 80, memory: 0, disk: 0 });
+    expect(r.cpu.tone).toBe('warn');
+    expect(r.memory.tone).toBe('ok');
+    expect(r.disk?.tone).toBe('alert');
+  });
+
   it('shows whole percents and says 100% only when full', () => {
     expect(wholePercent(0.644, 'en-US')).toBe('64%');
     expect(wholePercent(0.998, 'en-US')).toBe('99%');

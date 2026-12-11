@@ -1048,4 +1048,7 @@ export default {
   "main.hold.later_other": "{count} bots aguardando, nova tentativa mais tarde",
   "main.hold.channel": "{bot} atingiu o limite de uso até {time}. Sua mensagem vai nesse horário.",
   "main.hold.channelLater": "{bot} atingiu o limite de uso. Sua mensagem vai quando ele renovar.",
+  "main.machine.alert.cpu": "CPU em {percent}%",
+  "main.machine.alert.memory": "Memória {percent}% cheia",
+  "main.machine.alert.disk": "Disco {percent}% cheio",
 } satisfies Translation<typeof en>;

@@ -1039,4 +1039,7 @@ export default {
   "main.hold.later_other": "봇 {count}개가 대기 중, 나중에 다시 시도합니다",
   "main.hold.channel": "{bot}이(가) {time}까지 사용 한도에 도달했습니다. 메시지는 그때 전송됩니다.",
   "main.hold.channelLater": "{bot}이(가) 사용 한도에 도달했습니다. 메시지는 초기화되면 전송됩니다.",
+  "main.machine.alert.cpu": "CPU {percent}% 사용 중",
+  "main.machine.alert.memory": "메모리 {percent}% 사용 중",
+  "main.machine.alert.disk": "디스크 {percent}% 사용 중",
 } satisfies Translation<typeof en>;

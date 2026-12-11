@@ -846,4 +846,5 @@ export default {
   "prefs.usage.machine.cores_other": "코어 {count}개",
   "prefs.providers.pool": "한도에 도달하면 계정 전환",
   "prefs.providers.poolFor": "한도에 도달하면 {agent} 계정 전환",
+  "prefs.storage.alerts": "알림",
 } satisfies Translation<typeof en>;

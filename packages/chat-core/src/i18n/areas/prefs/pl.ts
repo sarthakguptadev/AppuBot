@@ -915,4 +915,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} rdzenia",
   "prefs.providers.pool": "Zmieniaj konto po osiągnięciu limitu",
   "prefs.providers.poolFor": "Zmieniaj konto {agent} po osiągnięciu limitu",
+  "prefs.storage.alerts": "Alerty",
 } satisfies Translation<typeof en>;

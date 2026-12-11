@@ -869,4 +869,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} core",
   "prefs.providers.pool": "Cambia account al limite",
   "prefs.providers.poolFor": "Cambia account {agent} al limite",
+  "prefs.storage.alerts": "Avvisi",
 } satisfies Translation<typeof en>;

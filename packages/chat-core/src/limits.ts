@@ -872,6 +872,23 @@ export function modelLimitText(m: ModelLimits, now = Date.now()): string {
   return `${m.left}%`;
 }
 
+/**
+ * The picker's badge for an agent whose every model is past a limit (a window over all its models used up, or its
+ * spending cap) and that doesn't carry on with credits: "Week limit · resets Thu 09:00", "Limit · resets 16:40" when
+ * the window's length isn't known, else "Limit reached". Undefined while any of its models can still answer.
+ */
+export function agentOutText(limits: ProviderLimits | undefined, now = Date.now()): string | undefined {
+  if (!limits || limits.status === 'unavailable' || limits.status === 'signed_out' || carriesOn(limits)) return undefined;
+  // `rest` covers every model only when no window is a model's own
+  const whole = limits.windows.some((w) => w.scope.kind !== 'all' && w.scope.kind !== 'rest') ? ['all'] : ['all', 'rest'];
+  const outs = limits.windows.filter((w) => whole.includes(w.scope.kind) && windowOut(w, now));
+  if (!outs.length) return limits.spendLimitReached ? tr('shared.limit.reached') : undefined;
+  const last = outs.reduce((a, b) => ((b.resetsAt ?? 0) > (a.resetsAt ?? 0) ? b : a));
+  if (!last.resetsAt || last.resetsAt <= now) return tr('shared.limit.reached');
+  const when = holdTime(last.resetsAt, now);
+  return last.minutes ? tr('shared.limit.windowResets', { window: windowLabel(last.minutes), when }) : tr('shared.limit.limitResets', { when });
+}
+
 /** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Claude included" stays */
 export function shortPlanName(plan: string): string {
   if (plan === tr('shared.limit.launchBonus')) return plan;

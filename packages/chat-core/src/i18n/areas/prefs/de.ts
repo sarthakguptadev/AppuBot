@@ -869,4 +869,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} Kerne",
   "prefs.providers.pool": "Konto beim Limit wechseln",
   "prefs.providers.poolFor": "{agent}-Konten beim Limit wechseln",
+  "prefs.storage.alerts": "Warnungen",
 } satisfies Translation<typeof en>;

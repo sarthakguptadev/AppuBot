@@ -1138,4 +1138,7 @@ export default {
   'shared.workflow.conn.noInput': 'ขั้นตอนนี้ไม่รับอินพุต',
   'shared.workflow.conn.noOutput': 'ขั้นตอนนี้ไม่มีเอาต์พุต',
   'shared.workflow.conn.loop': 'จะทำให้เกิดวงวน',
+  "shared.limit.windowResets": "ขีดจำกัด {window} · รีเซ็ต {when}",
+  "shared.limit.limitResets": "ขีดจำกัด · รีเซ็ต {when}",
+  "shared.limit.reached": "ถึงขีดจำกัดแล้ว",
 } satisfies Translation<typeof en>;

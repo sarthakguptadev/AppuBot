@@ -1209,4 +1209,7 @@ export default {
   'shared.workflow.conn.noInput': 'Bu adım girdi almaz',
   'shared.workflow.conn.noOutput': 'Bu adım çıktı vermez',
   'shared.workflow.conn.loop': 'Bu bir döngü oluşturur',
+  "shared.limit.windowResets": "{window} sınırı · sıfırlanma {when}",
+  "shared.limit.limitResets": "Sınır · sıfırlanma {when}",
+  "shared.limit.reached": "Sınıra ulaşıldı",
 } satisfies Translation<typeof en>;

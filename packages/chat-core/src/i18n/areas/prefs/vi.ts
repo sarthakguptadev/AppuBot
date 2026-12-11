@@ -846,4 +846,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} lõi",
   "prefs.providers.pool": "Đổi tài khoản khi chạm giới hạn",
   "prefs.providers.poolFor": "Đổi tài khoản {agent} khi chạm giới hạn",
+  "prefs.storage.alerts": "Cảnh báo",
 } satisfies Translation<typeof en>;

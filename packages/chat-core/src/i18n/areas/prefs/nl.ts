@@ -869,4 +869,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} kernen",
   "prefs.providers.pool": "Van account wisselen bij een limiet",
   "prefs.providers.poolFor": "Van {agent}-account wisselen bij een limiet",
+  "prefs.storage.alerts": "Meldingen",
 } satisfies Translation<typeof en>;

@@ -869,4 +869,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} çekirdek",
   "prefs.providers.pool": "Sınırda hesap değiştir",
   "prefs.providers.poolFor": "Sınırda {agent} hesabını değiştir",
+  "prefs.storage.alerts": "Uyarılar",
 } satisfies Translation<typeof en>;

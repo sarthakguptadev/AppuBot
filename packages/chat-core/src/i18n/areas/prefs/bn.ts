@@ -869,4 +869,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count}টি কোর",
   "prefs.providers.pool": "সীমায় পৌঁছালে অ্যাকাউন্ট বদলান",
   "prefs.providers.poolFor": "সীমায় পৌঁছালে {agent} অ্যাকাউন্ট বদলান",
+  "prefs.storage.alerts": "সতর্কতা",
 } satisfies Translation<typeof en>;

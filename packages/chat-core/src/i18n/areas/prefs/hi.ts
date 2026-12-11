@@ -869,4 +869,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} कोर",
   "prefs.providers.pool": "सीमा पर खाता बदलें",
   "prefs.providers.poolFor": "सीमा पर {agent} खाता बदलें",
+  "prefs.storage.alerts": "अलर्ट",
 } satisfies Translation<typeof en>;

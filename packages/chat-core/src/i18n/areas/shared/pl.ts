@@ -1351,4 +1351,7 @@ export default {
   'shared.workflow.conn.noInput': 'Ten krok nie przyjmuje wejścia',
   'shared.workflow.conn.noOutput': 'Ten krok nie daje wyjścia',
   'shared.workflow.conn.loop': 'To utworzyłoby pętlę',
+  "shared.limit.windowResets": "Limit {window} · odnowi się {when}",
+  "shared.limit.limitResets": "Limit · odnowi się {when}",
+  "shared.limit.reached": "Limit osiągnięty",
 } satisfies Translation<typeof en>;

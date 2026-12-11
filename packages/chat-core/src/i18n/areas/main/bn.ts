@@ -1048,4 +1048,7 @@ export default {
   "main.hold.later_other": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
   "main.hold.channel": "{bot} {time} পর্যন্ত ব্যবহারের সীমায় আছে। তখন আপনার বার্তা যাবে।",
   "main.hold.channelLater": "{bot} ব্যবহারের সীমায় আছে। রিসেট হলে আপনার বার্তা যাবে।",
+  "main.machine.alert.cpu": "CPU {percent}%-এ আছে",
+  "main.machine.alert.memory": "মেমরি {percent}% পূর্ণ",
+  "main.machine.alert.disk": "ডিস্ক {percent}% পূর্ণ",
 } satisfies Translation<typeof en>;

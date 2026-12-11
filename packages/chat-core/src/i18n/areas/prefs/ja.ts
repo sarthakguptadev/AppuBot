@@ -846,4 +846,5 @@ export default {
   "prefs.usage.machine.cores_other": "{count} コア",
   "prefs.providers.pool": "上限でアカウントを切り替える",
   "prefs.providers.poolFor": "上限で{agent}のアカウントを切り替える",
+  "prefs.storage.alerts": "アラート",
 } satisfies Translation<typeof en>;

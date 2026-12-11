@@ -1138,4 +1138,7 @@ export default {
   'shared.workflow.conn.noInput': '이 단계는 입력을 받지 않아요',
   'shared.workflow.conn.noOutput': '이 단계는 출력이 없어요',
   'shared.workflow.conn.loop': '순환이 생겨요',
+  "shared.limit.windowResets": "{window} 한도 · {when} 초기화",
+  "shared.limit.limitResets": "한도 · {when} 초기화",
+  "shared.limit.reached": "한도 도달",
 } satisfies Translation<typeof en>;
