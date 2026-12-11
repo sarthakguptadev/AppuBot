@@ -1220,6 +1220,8 @@ export default {
   'planning.next': 'Dalej',
   'planning.empty': 'Nic nie zaplanowano',
   'workflows.title': 'Przepływy',
+  'workflows.broken': 'Nie udało się otworzyć tego przepływu',
+  'workflows.tryAgain': 'Spróbuj ponownie',
   'workflows.new': 'Nowy przepływ',
   'workflows.empty': 'Brak przepływów',
   'workflows.more': 'Więcej',

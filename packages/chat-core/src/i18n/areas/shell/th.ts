@@ -1139,6 +1139,8 @@ export default {
   'planning.next': 'ถัดไป',
   'planning.empty': 'ไม่มีแผน',
   'workflows.title': 'เวิร์กโฟลว์',
+  'workflows.broken': 'เปิดเวิร์กโฟลว์นี้ไม่ได้',
+  'workflows.tryAgain': 'ลองอีกครั้ง',
   'workflows.new': 'เวิร์กโฟลว์ใหม่',
   'workflows.empty': 'ยังไม่มีเวิร์กโฟลว์',
   'workflows.more': 'เพิ่มเติม',

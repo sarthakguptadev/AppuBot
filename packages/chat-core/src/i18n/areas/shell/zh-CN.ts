@@ -1139,6 +1139,8 @@ export default {
   'planning.next': '下一个',
   'planning.empty': '没有计划',
   'workflows.title': '工作流',
+  'workflows.broken': '无法打开此工作流',
+  'workflows.tryAgain': '重试',
   'workflows.new': '新工作流',
   'workflows.empty': '还没有工作流',
   'workflows.more': '更多',

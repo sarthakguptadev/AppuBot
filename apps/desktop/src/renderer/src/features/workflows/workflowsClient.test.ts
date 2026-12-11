@@ -1,0 +1,42 @@
+/**
+ * Workflows as the page reads them: the screen cache from before the board (a trigger and a list of steps) shows as
+ * a board, something unreadable is left out, and an event or an answer in the old shape is read the same way.
+ */
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../lib/gateway', () => ({ activeComputer: () => 'mac', rpc: vi.fn() }));
+vi.mock('../../lib/actions', () => ({ call: vi.fn() }));
+
+const { setState } = await import('../../lib/store');
+const { WORKFLOWS_KEY, asWorkflows, workflowUpdated, workflowsNow } = await import('./workflowsClient');
+
+const oldShape = {
+  id: 'wfl_old', name: 'Morning brief', enabled: true, trigger: { kind: 'schedule', cron: '30 8 * * 1-5' },
+  steps: [
+    { id: 'wfs_1', kind: 'ask', botId: 'bot_1', prompt: 'Sum up my inbox', passPrevious: true, retries: 0, onFail: 'stop' },
+    { id: 'wfs_2', kind: 'notify', text: '{{previous}}', retries: 0, onFail: 'stop' },
+  ],
+  createdAt: 1, updatedAt: 2,
+};
+const board = { id: 'wfl_new', name: 'Board', enabled: true, nodes: [{ id: 'n1', kind: 'prompt', x: 0, y: 0, text: 'Hi' }], edges: [], createdAt: 3, updatedAt: 3 };
+
+describe('workflows as read', () => {
+  it('shows a cached workflow saved as a list as a board, and leaves out what can\'t be read', () => {
+    setState({ remembered: { [WORKFLOWS_KEY]: { at: 1, value: [oldShape, { id: 'broken' }, null, board] } } } as never);
+    const list = workflowsNow();
+    expect(list.map((w) => w.id)).toEqual(['wfl_old', 'wfl_new']);
+    const old = list[0]!;
+    expect(old.nodes.map((n) => n.kind)).toEqual(['trigger', 'agent', 'output']);
+    expect(old.edges).toHaveLength(2);
+  });
+  it('reads anything that isn\'t a list as no workflows', () => {
+    expect(asWorkflows(undefined)).toEqual([]);
+    expect(asWorkflows({ workflows: [] })).toEqual([]);
+  });
+  it('takes an update in the old shape as a board, and ignores one it can\'t read', () => {
+    setState({ remembered: {} } as never);
+    workflowUpdated(oldShape as never);
+    workflowUpdated({ id: 'junk' } as never);
+    expect(workflowsNow().map((w) => [w.id, w.nodes.length])).toEqual([['wfl_old', 3]]);
+  });
+});

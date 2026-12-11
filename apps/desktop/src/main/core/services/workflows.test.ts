@@ -1,7 +1,7 @@
 /**
  * Workflows: a board's steps run once what feeds them is done (a bot's turn in a thread of its own, approvals, notices,
  * waits), a step tries again on its own and the run stops or carries on when it fails for good, a run can start from
- * one step and reuse the results before it, runs wait their turn and never drop, a dry run asks nobody, a schedule
+ * one step and reuse the results before it, runs wait in turn and never drop, a dry run asks nobody, a schedule
  * trigger starts runs, and a run picks up where it was after a restart.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';

@@ -1166,6 +1166,8 @@ export default {
   'planning.next': 'Sonraki',
   'planning.empty': 'Planlanmış bir şey yok',
   'workflows.title': 'İş akışları',
+  'workflows.broken': 'Bu iş akışı açılamadı',
+  'workflows.tryAgain': 'Tekrar dene',
   'workflows.new': 'Yeni iş akışı',
   'workflows.empty': 'Henüz iş akışı yok',
   'workflows.more': 'Daha fazla',

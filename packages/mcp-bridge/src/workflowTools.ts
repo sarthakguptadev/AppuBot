@@ -1,17 +1,17 @@
 /**
  * Workflows' tools (`agent.workflows.*`): the bot lists and reads the person's workflows, makes and changes them, runs
- * them (or walks one through as a dry run) and reads how their runs went. Making one, new steps or a new schedule,
+ * them (or walks one through as a dry run) and reads how the runs went. Making one, new steps or a new schedule,
  * turning one on and a real run wait for the person's Allow in the bot's chat; the tools say so, so the bot tells them.
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { AgentWorkflowEdgeSchema, AgentWorkflowNodeSchema, WORKFLOW_EDGES_MAX, WORKFLOW_NAME_MAX, WORKFLOW_NODES_MAX, WORKFLOW_TEXT_MAX, type MethodName } from '@appubot/protocol';
 
-const STEPS_HELP = 'A workflow is a board of steps joined by connections; a step runs once every step feeding it is done, and gets their results as its input. nodes: each one of {kind: "trigger", trigger: {type: "manual"} or {type: "schedule", cron}} (starts a run; a schedule runs it on its own), {kind: "prompt", text} (text that feeds the next step), {kind: "agent", botId (from list_bots; leave it out for yourself), task} (a turn of that bot in a chat of the step\'s own, its reply the step\'s result), {kind: "approval", question, onDecline? ("stop" (default) | "continue"), expireHours?} (waits for the user\'s OK, with a note they may add), {kind: "output", target: "notify", title?, message? (empty: its input)} (a notification to the user), {kind: "wait", minutes}. Any step may have id, name, x and y (its place on the board; left out, it is placed for you), retries? (0 to 5, tried again after a growing wait), timeoutMin? (an agent step\'s time limit, 30 by default) and onFail? ("stop" (default) | "continue"). edges: [{from, to}] by step id; left out, each step is joined to the one before in the order given. In a task, question or message, {{input}} is what the run was started with, {{previous}} the step\'s input, {{date}} and {{time}} today and now. Keep a step\'s id (from get_workflow) when you keep the step.';
+const STEPS_HELP = 'A workflow is a board of steps joined by connections; a step runs once every step feeding it is done, and gets those results as its input. nodes: each one of {kind: "trigger", trigger: {type: "manual"} or {type: "schedule", cron}} (starts a run; a schedule runs it on its own), {kind: "prompt", text} (text that feeds the next step), {kind: "agent", botId (from list_bots; leave it out for yourself), task} (a turn of that bot in a chat of the step\'s own, its reply the step\'s result), {kind: "approval", question, onDecline? ("stop" (default) | "continue"), expireHours?} (waits for the user\'s OK, with a note they may add), {kind: "output", target: "notify", title?, message? (empty: its input)} (a notification to the user), {kind: "wait", minutes}. Any step may have id, name, x and y (its place on the board; left out, it is placed for you), retries? (0 to 5, tried again after a growing wait), timeoutMin? (an agent step\'s time limit, 30 by default) and onFail? ("stop" (default) | "continue"). edges: [{from, to}] by step id; left out, each step is joined to the one before in the order given. In a task, question or message, {{input}} is what the run was started with, {{previous}} the step\'s input, {{date}} and {{time}} today and now. Keep a step\'s id (from get_workflow) when you keep the step.';
 
 export const WORKFLOW_TOOLS = {
   list_workflows: {
-    description: 'The user\'s workflows (the Workflows page): steps that run on their own, by hand or on a schedule. Each with its id, its triggers, whether it is on or paused, its number of steps and its last run.',
+    description: 'The user\'s workflows (the Workflows page): steps that run by themselves, by hand or on a schedule. Each with its id, its triggers, whether it is on or paused, its number of steps and its last run.',
     input: z.object({}),
   },
   get_workflow: {
@@ -19,7 +19,7 @@ export const WORKFLOW_TOOLS = {
     input: z.object({ workflow_id: z.string() }),
   },
   create_workflow: {
-    description: 'Make a workflow when the user wants a few steps done in order, now and again or on a schedule ("every Monday have Scout gather the news, then let me OK it, then have Quill write the post"). The user sees it on a card in your chat and it waits for their "Allow". For a single prompt on a schedule, create_routine is simpler. ' + STEPS_HELP,
+    description: 'Make a workflow when the user wants a few steps done in order, now and again or on a schedule ("every Monday have Scout gather the news, then let me OK it, then have Quill write the post"). The user sees it on a card in your chat and it waits for the user\'s "Allow". For a single prompt on a schedule, create_routine is simpler. ' + STEPS_HELP,
     input: z.object({
       name: z.string().min(1).max(WORKFLOW_NAME_MAX),
       nodes: z.array(AgentWorkflowNodeSchema).min(1).max(WORKFLOW_NODES_MAX),
@@ -56,7 +56,7 @@ type Result = { content: { type: 'text'; text: string }[]; isError?: boolean };
 const text = (t: string): Result => ({ content: [{ type: 'text', text: t }] });
 const fail = (e: unknown): Result => ({ content: [{ type: 'text', text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true });
 
-/** Registers Workflows' tools on the bridge's server. Returns their names. */
+/** Registers Workflows' tools on the bridge's server. Returns the tool names. */
 export function addWorkflowTools(server: McpServer, call: Call): string[] {
   const names: string[] = [];
   const add = <K extends keyof typeof WORKFLOW_TOOLS>(name: K, run: (a: z.infer<(typeof WORKFLOW_TOOLS)[K]['input']>) => Promise<unknown>) => {

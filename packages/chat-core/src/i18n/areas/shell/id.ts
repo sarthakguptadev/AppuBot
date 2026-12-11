@@ -1139,6 +1139,8 @@ export default {
   'planning.next': 'Berikutnya',
   'planning.empty': 'Tidak ada rencana',
   'workflows.title': 'Alur kerja',
+  'workflows.broken': 'Alur kerja ini tidak bisa dibuka',
+  'workflows.tryAgain': 'Coba lagi',
   'workflows.new': 'Alur kerja baru',
   'workflows.empty': 'Belum ada alur kerja',
   'workflows.more': 'Lainnya',

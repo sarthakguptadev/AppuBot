@@ -1139,6 +1139,8 @@ export default {
   'planning.next': '다음',
   'planning.empty': '예정된 항목 없음',
   'workflows.title': '워크플로',
+  'workflows.broken': '이 워크플로를 열 수 없어요',
+  'workflows.tryAgain': '다시 시도',
   'workflows.new': '새 워크플로',
   'workflows.empty': '아직 워크플로가 없습니다',
   'workflows.more': '더 보기',

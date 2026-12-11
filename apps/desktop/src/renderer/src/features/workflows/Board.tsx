@@ -1,5 +1,5 @@
 // The board itself: the dot grid under a camera that pans and zooms, the steps' cards, the connections drawn between
-// their ports, and everything the pointer and keys do on it: pick (click, Shift-click, a box), drag (snapped to the
+// the steps' ports, and everything the pointer and keys do on it: pick (click, Shift-click, a box), drag (snapped to the
 // grid), connect (from an output to an input, refused with the reason), pan (empty space, the hand, the wheel), zoom
 // (pinch or Ctrl/⌘ and the wheel, around the pointer), delete, undo, and the right-click menus.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -149,8 +149,13 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   }, [setCam]);
 
   /* ------------------------------------------------------------- the pointer */
+  /**
+   * An event from a menu or popover opened inside the board: React passes it up through the board's handlers although
+   * the menu sits in a portal outside it, so the board leaves it alone (else its pointer capture would take the click).
+   */
+  const fromOutside = (e: { target: EventTarget | null }) => !stage.current?.contains(e.target as Node);
   const onStageDown = (e: ReactPointerEvent) => {
-    if (e.button === 2) return;
+    if (e.button === 2 || fromOutside(e)) return;
     if ((e.target as HTMLElement).closest('[data-node],[data-hud],[data-edge-x]')) return;
     stage.current?.focus();
     setAddMenu(null);
@@ -197,6 +202,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
 
   const onMove = (e: ReactPointerEvent) => {
     const d = dragRef.current;
+    if (!d && fromOutside(e)) return;
     if (!d) return;
     const p = local(e);
     const c = camRef.current;
@@ -261,8 +267,9 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const typing = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]');
-    if (typing) return;
+    if (fromOutside(e)) return;
+    const own = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"],[data-node] button,[data-node] [role]');
+    if (own) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
     if (e.key === ' ') { setSpace(true); e.preventDefault(); return; }
@@ -300,7 +307,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     openContextMenu(items, at);
   };
   const canvasMenu = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest('[data-node],[data-hud]')) return;
+    if (fromOutside(e) || (e.target as HTMLElement).closest('[data-node],[data-hud]')) return;
     e.preventDefault();
     const p = local(e);
     openContextMenu([
@@ -381,7 +388,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           );
         })}
         {doc.nodes.map((n) => (
-          <div key={n.id} onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); nodeMenu(n, { x: e.clientX, y: e.clientY }); }}>
+          <div key={n.id} onContextMenu={(e) => { if (fromOutside(e)) return; e.preventDefault(); e.stopPropagation(); nodeMenu(n, { x: e.clientX, y: e.clientY }); }}>
             <NodeCard
               node={n}
               run={runOf(n.id)}

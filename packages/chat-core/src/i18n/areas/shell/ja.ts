@@ -1139,6 +1139,8 @@ export default {
   'planning.next': '次へ',
   'planning.empty': '予定はありません',
   'workflows.title': 'ワークフロー',
+  'workflows.broken': 'このワークフローを開けませんでした',
+  'workflows.tryAgain': '再試行',
   'workflows.new': '新しいワークフロー',
   'workflows.empty': 'ワークフローはまだありません',
   'workflows.more': 'その他',

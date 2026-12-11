@@ -2,7 +2,7 @@
 // board fills the page; over it float the workflow's name (a menu to switch, make, rename, pause or delete), the tools,
 // the run cluster with its history, and the zoom bar with the minimap. Picking a past run shows it on the board,
 // read-only, until Back to latest.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { ChevronDown, Copy, FlaskConical, Pause, Pencil, Play, Plus, Trash2, Waypoints } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, Menu, StatusDot, cn, type MenuItems } from '../../components/ui';
@@ -15,7 +15,7 @@ import { useBoard } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunCluster, ToolBar, ZoomBar, useCompact } from './Hud';
 import type { Camera } from './geometry';
-import { WORKFLOWS_KEY, answerRun, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
+import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import './workflows.css';
 
 /** the workflow on screen and the HUD's choices, kept while the app runs */
@@ -28,8 +28,8 @@ export const RUN_TONE: Record<WorkflowRun['status'], 'online' | 'busy' | 'idle' 
 
 export function WorkflowsView() {
   const t = useT();
-  const { data, failed } = useRemembered<Workflow[]>(WORKFLOWS_KEY, loadWorkflows);
-  const list = useMemo(() => [...(data ?? [])].sort((a, b) => a.createdAt - b.createdAt), [data]);
+  const { data, failed } = useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
+  const list = useMemo(() => asWorkflows(data).sort((a, b) => a.createdAt - b.createdAt), [data]);
   const [picked, setPicked] = useState<string | null>(kept.id);
   const current = list.find((w) => w.id === picked) ?? list[0];
   const pick = (id: string) => { kept = { ...kept, id }; setPicked(id); };
@@ -44,7 +44,7 @@ export function WorkflowsView() {
     <div className={cn('flex min-w-0 flex-1 flex-col', current && 'wf-root')}>
       <PageStrip title={t('workflows.title')} />
       {current ? (
-        <Page key={current.id} workflow={current} list={list} onPick={pick} onNew={() => void make()} />
+        <BoardGuard key={current.id}><Page workflow={current} list={list} onPick={pick} onNew={() => void make()} /></BoardGuard>
       ) : data || failed ? (
         <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} />
       ) : null}
@@ -96,7 +96,7 @@ function Page({ workflow: w, list, onPick, onNew }: { workflow: Workflow; list: 
       className="relative min-h-0 flex-1 overflow-hidden"
       aria-label={w.name}
       onKeyDown={(e) => {
-        if ((e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
+        if (!root.current?.contains(e.target as Node) || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
         const mod = e.metaKey || e.ctrlKey;
         if (mod && e.key === '/') { e.preventDefault(); setHud(!hud); return; }
         if (mod || e.altKey) return;
@@ -214,6 +214,25 @@ function TitleMenu({ workflow: w, list, onPick, onNew, onDryRun, canRun, hasSche
           )}
         />
       )}
+    </div>
+  );
+}
+
+/** a workflow that fails to draw shows one line and Try again instead of taking the page (and the window) down */
+class BoardGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
+  componentDidCatch(e: unknown): void { console.error('workflow board', e); }
+  render(): ReactNode {
+    return this.state.failed ? <BoardFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+  }
+}
+function BoardFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
+  return (
+    <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 text-copy text-muted">
+      {t('workflows.broken')}
+      <Button variant="secondary" onClick={onRetry}>{t('workflows.tryAgain')}</Button>
     </div>
   );
 }

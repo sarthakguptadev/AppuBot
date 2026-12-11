@@ -1220,6 +1220,8 @@ export default {
   'planning.next': 'Вперёд',
   'planning.empty': 'Ничего не запланировано',
   'workflows.title': 'Сценарии',
+  'workflows.broken': 'Не удалось открыть этот процесс',
+  'workflows.tryAgain': 'Повторить',
   'workflows.new': 'Новый сценарий',
   'workflows.empty': 'Сценариев пока нет',
   'workflows.more': 'Ещё',

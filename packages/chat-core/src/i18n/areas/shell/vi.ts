@@ -1139,6 +1139,8 @@ export default {
   'planning.next': 'Sau',
   'planning.empty': 'Không có kế hoạch',
   'workflows.title': 'Quy trình',
+  'workflows.broken': 'Không mở được quy trình này',
+  'workflows.tryAgain': 'Thử lại',
   'workflows.new': 'Quy trình mới',
   'workflows.empty': 'Chưa có quy trình nào',
   'workflows.more': 'Thêm',

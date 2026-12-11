@@ -1166,6 +1166,8 @@ export default {
   'planning.next': 'अगला',
   'planning.empty': 'कुछ तय नहीं',
   'workflows.title': 'वर्कफ़्लो',
+  'workflows.broken': 'यह वर्कफ़्लो नहीं खुल सका',
+  'workflows.tryAgain': 'फिर से कोशिश करें',
   'workflows.new': 'नया वर्कफ़्लो',
   'workflows.empty': 'अभी कोई वर्कफ़्लो नहीं',
   'workflows.more': 'और',

@@ -1,6 +1,6 @@
 /**
- * Workflows (protocol `workflows.ts`): boards of steps that run on their own, kept in `<dataDir>/workflows.json` with
- * their runs in `<dataDir>/workflow-runs.json` (`JsonFile`: atomic writes), the newest `WORKFLOW_RUNS_KEPT` a workflow.
+ * Workflows (protocol `workflows.ts`): boards of steps that run by themselves, kept in `<dataDir>/workflows.json` with
+ * the runs in `<dataDir>/workflow-runs.json` (`JsonFile`: atomic writes), the newest `WORKFLOW_RUNS_KEPT` a workflow.
  *
  * A run starts by hand (the whole board, a trigger, one step, or one step and what follows it), on a schedule trigger's
  * time (croner, as routines), or again from where it ended (retry). One run of a workflow goes at a time; one started
@@ -15,7 +15,7 @@
  * - `approval`: the run waits for the person (a notice, and the board), until it expires if it may; it passes its
  *   input on. `output`: a notice to the person. `wait`: a timer, then its input passes on.
  * A run that ends archives its steps' threads, and a failed one tells the person once. After a restart a step that
- * was mid-turn counts as a failed try, and waits, tries again and approvals' expiries go on from their saved times.
+ * was mid-turn counts as a failed try, and waits, tries again and approvals' expiries go on from the saved times.
  */
 import { join } from 'node:path';
 import { Cron } from 'croner';
@@ -553,7 +553,7 @@ export class WorkflowsService {
     const stepRuns = r.stepRuns.map((s) => (s.status === 'pending' ? { ...s, status: nextStepStatus(s.status, 'skip') } : s));
     this.putRun({ ...r, stepRuns, status: nextRunStatus(r.status, event), endedAt: Date.now(), ...(error ? { error } : {}) });
     const ended = this.getRun(runId);
-    // the steps' chats go to Archived: the run keeps their links
+    // the steps' chats go to Archived: the run keeps the links
     for (const s of ended.stepRuns) {
       if (!s.threadId || s.reused) continue;
       try { if (this.ctx.s.threads.get(s.threadId)) this.ctx.s.threads.archive(s.threadId, true); } catch (e) { this.ctx.log.warn('workflow: archiving a step\'s chat failed', errMsg(e)); }
@@ -587,7 +587,7 @@ export class WorkflowsService {
 
   /**
    * Schedules every workflow and picks up runs from before a restart: a step that was mid-turn counts as a failed try,
-   * timers go on from their saved times, and runs waiting their turn start.
+   * timers go on from the saved times, and queued runs start.
    */
   start(): void {
     this.started = true;

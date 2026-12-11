@@ -1166,6 +1166,8 @@ export default {
   'planning.next': 'Successivo',
   'planning.empty': 'Niente in programma',
   'workflows.title': 'Workflow',
+  'workflows.broken': 'Impossibile aprire questo flusso',
+  'workflows.tryAgain': 'Riprova',
   'workflows.new': 'Nuovo workflow',
   'workflows.empty': 'Ancora nessun workflow',
   'workflows.more': 'Altro',

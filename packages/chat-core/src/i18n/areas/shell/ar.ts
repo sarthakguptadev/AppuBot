@@ -1274,6 +1274,8 @@ export default {
   'planning.next': 'التالي',
   'planning.empty': 'لا شيء مخطط',
   'workflows.title': 'سير العمل',
+  'workflows.broken': 'تعذّر فتح سير العمل هذا',
+  'workflows.tryAgain': 'إعادة المحاولة',
   'workflows.new': 'سير عمل جديد',
   'workflows.empty': 'لا يوجد سير عمل بعد',
   'workflows.more': 'المزيد',

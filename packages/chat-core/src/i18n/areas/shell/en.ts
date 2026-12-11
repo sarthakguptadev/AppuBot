@@ -1220,6 +1220,8 @@ export const en = {
   'planning.next': 'Next',
   'planning.empty': 'Nothing planned',
   'workflows.title': 'Workflows',
+  'workflows.broken': 'This workflow couldn’t open',
+  'workflows.tryAgain': 'Try again',
   'workflows.new': 'New workflow',
   'workflows.empty': 'No workflows yet',
   'workflows.more': 'More',

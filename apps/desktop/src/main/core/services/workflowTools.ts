@@ -1,6 +1,6 @@
 /**
  * A bot's workflow tools (protocol `agent.workflows.*`): it lists and reads workflows, makes and changes them, runs
- * them and reads how their runs went. Each answer is in words for the bot. What makes the computer act on its own waits
+ * them and reads how the runs went. Each answer is in words for the bot. What makes the computer act on its own waits
  * for the person's Allow in the bot's chat: a new workflow, new steps, connections or schedules, turning one on, and a
  * real run. A new name, pausing one and a dry run don't. A bot answering as a workflow's step can't make, change or run one.
  */
