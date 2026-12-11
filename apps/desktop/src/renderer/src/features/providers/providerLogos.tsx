@@ -13,7 +13,7 @@ export function ProviderLogo({ id, size = 16, className }: { id: string; size?: 
   return (
     <svg viewBox={mark.viewBox} width={size} height={size} className={cn('shrink-0', className)} aria-hidden preserveAspectRatio="xMidYMid meet">
       {mark.paths.map((p, i) => (
-        <path key={i} d={p.d} fill={mark.color ?? 'currentColor'} fillOpacity={p.opacity} fillRule={p.evenOdd ? 'evenodd' : undefined} />
+        <path key={i} d={p.d} fill={p.color ?? mark.color ?? 'currentColor'} fillOpacity={p.opacity} fillRule={p.evenOdd ? 'evenodd' : undefined} />
       ))}
     </svg>
   );

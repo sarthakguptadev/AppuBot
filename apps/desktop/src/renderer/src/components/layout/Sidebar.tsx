@@ -198,7 +198,7 @@ function GroupRow({ group, selected, members: theirs, where }: { group: Group; s
     >
       {selected ? <RowWash /> : null}
       <OutTip where={where}>
-      <button type="button" aria-current={selected || undefined} onClick={open} className={cn(ROW_BUTTON, where?.out && OUT)}>
+      <button type="button" aria-current={selected || undefined} data-chat-row onClick={open} className={cn(ROW_BUTTON, where?.out && OUT)}>
         <span className="relative grid size-9 shrink-0 place-items-center">
           <GroupTile members={members} />
         </span>
@@ -272,6 +272,7 @@ function GroupPinTile({ group, selected, members: theirs, where }: { group: Grou
       <button
         type="button"
         aria-current={selected || undefined}
+        data-chat-row
         onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: group.id }) : ui.selectGroup(group.id))}
         className={cn(TILE_BUTTON, where?.out && OUT)}
       >
@@ -325,6 +326,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
       <button
         type="button"
         aria-current={selected || undefined}
+        data-chat-row
         onClick={() => {
           if (where?.away) { openAway(where, bot, main); return; }
           onOpen(main?.id ?? threadFor(getState(), bot.id));
@@ -436,6 +438,7 @@ function BotTile({ bot, main, selected, unread, presence, where, threadsOf }: { 
       <button
         type="button"
         aria-current={selected || undefined}
+        data-chat-row
         onClick={() => (where?.away ? openAway(where, bot, main) : openBot(bot.id))}
         className={cn(TILE_BUTTON, where?.out && OUT)}
       >
@@ -634,6 +637,7 @@ function StripBot({ r, selected, where }: { r: BotListing; selected: boolean; wh
         type="button"
         aria-label={r.bot.name}
         aria-current={selected || undefined}
+        data-chat-row
         onClick={() => {
           if (where?.away) { openAway(where, r.bot, r.chat); return; }
           if (r.chat) void openThread(r.chat.id);
@@ -656,6 +660,7 @@ function StripGroup({ g, selected, where }: { g: GroupListing; selected: boolean
         type="button"
         aria-label={g.group.name}
         aria-current={selected || undefined}
+        data-chat-row
         onClick={() => (where?.away ? void openOnComputer(where.c.key, { groupId: g.group.id }) : ui.selectGroup(g.group.id))}
         className={cn(STRIP_BOT, selected && STRIP_ON, where?.out && OUT)}
       >

@@ -1001,6 +1001,8 @@ export default {
   'menu.openLink': 'Mở liên kết',
   'menu.copyLink': 'Sao chép liên kết',
   'main.workflows.untitled': 'Quy trình mới',
+  'main.workflowChat.noBot': 'Hãy thêm một bot trước',
+  'main.workflowChat.busy': 'Hãy chờ câu trả lời trước',
   'main.workflows.tooMany': 'Bạn chỉ có thể giữ tối đa {max} quy trình',
   'main.workflows.noSteps': 'Hãy thêm một bước trước',
   'main.workflows.queueFull': 'Quy trình này đã có {max} lượt chạy đang chờ',

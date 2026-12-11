@@ -11,6 +11,8 @@ export * from './goals';
 export * from './workflows';
 export * from './workflowFolders';
 export * from './workflowFile';
+export * from './workflowTemplates';
+export * from './workflowChat';
 export * from './sideThreads';
 export * from './diff';
 export * from './computerSummary';

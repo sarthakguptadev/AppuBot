@@ -12,6 +12,7 @@ import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { runTime } from './Hud';
 import { VERSION_NOTE } from './Versions';
+import { useWorkflowAccess } from './access';
 import { FOLDERS_KEY, asFolders, changeFolders, createWorkflow, loadFolders } from './workflowsClient';
 
 /** a run's outcome as a status dot's tone */
@@ -26,7 +27,7 @@ export const isPaused = (w: Pick<Workflow, 'enabled' | 'nodes'>): boolean => !w.
 
 type Edit = { kind: 'workflow'; value: string } | { kind: 'folder'; id: string; value: string; before: string };
 
-export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly = false, versions = [], viewing = null, versionsDisabled = false, onVersion, onExport, onImport }: {
+export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly: lockedHere = false, versions = [], viewing = null, versionsDisabled = false, onVersion, onExport, onImport }: {
   workflow: Workflow; blank: boolean; onSave: (patch: { name?: string; enabled?: boolean }) => void; onDelete: () => void; list: Workflow[];
   onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean; readOnly?: boolean;
   /** the saved versions (newest first), the one on screen (null: the live board), and opening one (null: back to live) */
@@ -34,6 +35,8 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   onExport?: () => void; onImport?: () => void;
 }) {
   const t = useT();
+  const access = useWorkflowAccess();
+  const readOnly = lockedHere || access.readOnly;
   const { data } = useRemembered<unknown>(FOLDERS_KEY, loadFolders);
   const folders = asFolders(data) ?? NO_FOLDERS;
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -42,7 +45,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   const folder = (a: Parameters<typeof changeFolders>[0]) => void changeFolders(a).then((ok) => { if (!ok) failed(); });
 
   const duplicate = async () => {
-    const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges, groups: w.groups });
+    const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes });
     if (copy) onPick(copy.id);
   };
   const newFolder = () => {

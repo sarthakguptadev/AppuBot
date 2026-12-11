@@ -2,7 +2,9 @@
  * Dev-only: Workflows in the browser preview (`?main=workflows`): two sample boards with a few past runs, and runs that
  * go step by step on timers (a bot's reply after a moment, an approval that waits for its buttons, a wait of a few
  * seconds; steps whose inputs are all in start together), so the board can be shown being made and run.
- * `&workflows=empty` starts with none; `&workflows=running` opens with a run going. Dry runs use the computer's
+ * `&workflows=empty` starts with none; `&workflows=running` opens with a run going; `old`, `fail` and `slow` show a
+ * computer too old for workflows, a list that can't be read and one still on its way; `newer`, a board with a step from
+ * a later version (`&role=limited`: a device that may only look); `made`, Appu making one from its chat 6 s in. Dry runs use the computer's
  * own walk (chat-core `dryRunBoard`). `&workflowFolders=1` sorts the invoices board into a folder.
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowFolders, type WorkflowNode, type WorkflowVersion, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
@@ -99,12 +101,12 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
   const sorted = typeof location !== 'undefined' && new URLSearchParams(location.search).get('workflowFolders') === '1' && mode !== 'empty';
   // saved versions: the invoices board as it was before its approval step, and before its last run
   let versions: WorkflowVersion[] = workflows.flatMap((w) => (w.id !== 'wfl_invoices' ? [] : [
-    { id: 'wfv_1', workflowId: w.id, kind: 'auto' as const, at: ago(3 * DAY), nodes: w.nodes.filter((n) => n.kind !== 'approval'), edges: w.edges.filter((e) => e.from !== 'n_ok' && e.to !== 'n_ok'), groups: [] },
-    { id: 'wfv_2', workflowId: w.id, kind: 'run' as const, at: ago(2 * DAY + 3 * HOUR), nodes: w.nodes, edges: w.edges, groups: w.groups },
+    { id: 'wfv_1', workflowId: w.id, kind: 'auto' as const, at: ago(3 * DAY), nodes: w.nodes.filter((n) => n.kind !== 'approval'), edges: w.edges.filter((e) => e.from !== 'n_ok' && e.to !== 'n_ok'), groups: [], annotations: [], strokes: [] },
+    { id: 'wfv_2', workflowId: w.id, kind: 'run' as const, at: ago(2 * DAY + 3 * HOUR), nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes },
   ]));
   const versionInfos = (id: string) => versions.filter((v) => v.workflowId === id).sort((a, b) => b.at - a.at).map(({ id: vid, workflowId, kind, at }) => ({ id: vid, workflowId, kind, at }));
   const addVersion = (w: Workflow, kind: WorkflowVersion['kind']) => {
-    versions = [...versions, { id: newId('wfv'), workflowId: w.id, kind, at: Date.now(), nodes: w.nodes, edges: w.edges, groups: w.groups }];
+    versions = [...versions, { id: newId('wfv'), workflowId: w.id, kind, at: Date.now(), nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes }];
     g.emit('workflow.versions', { id: w.id, versions: versionInfos(w.id) });
   };
   let folders: WorkflowFolders = sorted ? { folders: [{ id: 'fld_money', name: 'Finance' }], placement: { wfl_invoices: 'fld_money' } } : NO_FOLDERS;
@@ -183,12 +185,26 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     return r;
   };
   if (mode === 'running' && workflows[0]) start(workflows[0], {});
+  // Appu makes a workflow from its chat a few seconds in (shown to whoever sent Appu a message here meanwhile)
+  if (mode === 'made') {
+    setTimeout(() => {
+      const now = Date.now();
+      putW(WorkflowSchema.parse({ ...samples()[1], id: newId('wfl'), name: 'Weekly sales digest', enabled: false, madeBy: IDS.appu, createdAt: now, updatedAt: now }));
+    }, 6000);
+  }
 
   return {
-    'workflows.list': () => workflows,
+    'workflows.list': () => {
+      if (mode === 'old') throw new GatewayError('unknown_method', 'Unknown method workflows.list');
+      if (mode === 'fail') throw new GatewayError('internal', 'The workflows file could not be read');
+      if (mode === 'slow') return new Promise<Workflow[]>(() => {});
+      // a step of a kind from a later version, on the first board
+      if (mode === 'newer') return workflows.map((w, i) => (i ? w : { ...w, nodes: [...w.nodes, { id: 'n_later', kind: 'sketch', x: 1424, y: 440 }], edges: [...w.edges, edge('n_draft', 'n_later')] })) as Workflow[];
+      return workflows;
+    },
     'workflows.create': (p) => {
       const now = Date.now();
-      return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now }));
+      return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, id: newId('wfl'), createdAt: now, updatedAt: now }));
     },
     'workflows.update': (p) => { const w = find(p.id); const nodes = p.patch.nodes ?? w.nodes; return putW(WorkflowSchema.parse({ ...w, ...p.patch, groups: groupsOn(nodes, p.patch.groups ?? w.groups), id: w.id, updatedAt: Date.now() })); },
     'workflows.delete': (p) => { find(p.id); workflows = workflows.filter((x) => x.id !== p.id); runs = runs.filter((r) => r.workflowId !== p.id); g.emit('workflow.deleted', { id: p.id }); folders = prunedFolders(folders, new Set(workflows.map((x) => x.id))); g.emit('workflow.folders', folders); return { ok: true }; },
@@ -199,7 +215,7 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
       const v = versions.find((x) => x.workflowId === p.id && x.id === p.versionId);
       if (!v) throw new GatewayError('not_found', 'No such version');
       addVersion(w, 'restore');
-      return putW(WorkflowSchema.parse({ ...w, nodes: v.nodes, edges: v.edges, groups: v.groups, updatedAt: Date.now() }));
+      return putW(WorkflowSchema.parse({ ...w, nodes: v.nodes, edges: v.edges, groups: v.groups, annotations: v.annotations, strokes: v.strokes, updatedAt: Date.now() }));
     },
     'workflows.folders': () => folders,
     'workflows.folder': (p) => {

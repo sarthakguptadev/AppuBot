@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { cn } from '../../components/ui';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { useT } from '../../lib/i18n';
-import { Tip, dateLabels, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
+import { Glide, HeldTip, Tip, dateLabels, keyStep, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -60,13 +60,28 @@ export function Sankey({ data, width, height, title }: BodyProps) {
   const last = Math.max(...[...names].map((n) => textW(n)), 0) + 48;
   const lay = useMemo(() => sankeyLayout(data.links ?? [], Math.max(40, width - last), Math.max(20, height - 8)), [data.links, width, height, last]);
   const at = (e: PointerEvent, kind: 'link' | 'node', i: number) => { const b = box.current!.getBoundingClientRect(); setHot({ kind, i, x: e.clientX - b.left, y: e.clientY - b.top }); };
+  // the keys step through the flows, the tooltip at each band's middle
+  const step = (e: KeyboardEvent) => {
+    const n = lay.links.length;
+    if (!n) return;
+    if (e.key === 'Escape') { setHot(null); return; }
+    const was = hot?.kind === 'link' ? hot.i : null;
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const i = d ? Math.max(0, Math.min(n - 1, (was ?? (d > 0 ? -1 : n)) + d)) : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
+    if (i === null) return;
+    e.preventDefault();
+    const l = lay.links[i]!;
+    const x0 = lay.nodes[l.source]!.x + 16;
+    const x1 = lay.nodes[l.target]!.x;
+    setHot({ kind: 'link', i, x: (x0 + x1) / 2, y: 4 + (l.sy + l.ty) / 2 + l.w / 2 });
+  };
   const outOf = (i: number) => lay.links.filter((l) => l.source === i).reduce((a, l) => a + l.value, 0);
   const link = hot?.kind === 'link' ? lay.links[hot.i] : undefined;
   const node = hot?.kind === 'node' ? lay.nodes[hot.i] : undefined;
   return (
-    <div ref={box} className={PLOT} role="img" aria-label={title} onPointerLeave={() => setHot(null)}>
+    <div ref={box} className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerLeave={() => setHot(null)} onKeyDown={step} onBlur={() => setHot(null)}>
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
-        <g transform="translate(0, 4)">
+        <g transform="translate(0, 4)" className="dash-reveal">
           {lay.links.map((l, i) => {
             const s = lay.nodes[l.source]!;
             const d = lay.nodes[l.target]!;
@@ -89,12 +104,12 @@ export function Sankey({ data, width, height, title }: BodyProps) {
           ))}
         </g>
       </svg>
-      {link ? (
+      <HeldTip tip={link ? (
         <Tip x={hot!.x} y={hot!.y} width={width} height={height} title={`${lay.nodes[link.source]!.name} → ${lay.nodes[link.target]!.name}`}
           rows={[{ color: lay.nodes[link.source]!.colour, name: data.series[0]?.name ?? lay.nodes[link.source]!.name, value: fmt(link.value) }, { name: t('dashboard.chart.share'), value: `${Math.round((link.value / (outOf(link.source) || 1)) * 100)}%` }]} />
       ) : node ? (
         <Tip x={hot!.x} y={hot!.y} width={width} height={height} title={node.name} rows={[{ color: node.colour, name: data.series[0]?.name ?? node.name, value: fmt(node.value) }]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -149,8 +164,8 @@ export function Candles({ data, width, height, title }: BodyProps) {
             <text x={left - 12} y={y(v)} dy="0.32em" textAnchor="end" className={AXIS}>{fmt(v, true)}</text>
           </g>
         ))}
-        {at ? <rect x={left + band * at.i + 1} y={top} width={Math.max(0, band - 2)} height={h} rx={6} className="dash-band" /> : null}
-        {candles.map((k, i) => {
+        {at ? <Glide to={[left + band * at.i + 1]} on>{([bx]) => <rect x={bx} y={top} width={Math.max(0, band - 2)} height={h} rx={6} className="dash-band" />}</Glide> : null}
+        <g className="dash-reveal">{candles.map((k, i) => {
           const up = k.close >= k.open;
           const colour = up ? seriesColor(2) : seriesColor(7);
           const x = xAt(i);
@@ -162,17 +177,17 @@ export function Candles({ data, width, height, title }: BodyProps) {
               <rect x={x - body / 2} y={y(Math.max(k.open, k.close))} width={body} height={Math.max(1, Math.abs(y(k.open) - y(k.close)))} rx={Math.min(2, body / 4)} fill={colour} />
             </g>
           );
-        })}
+        })}</g>
         {short.map((l, i) => (i % every === 0 ? <text key={i} x={xAt(i)} y={height - 6} textAnchor="middle" className={AXIS}>{l}</text> : null))}
       </svg>
-      {at && c ? (
-        <Tip x={at.x} y={at.y} width={width} height={height} title={long[at.i]}
+      <HeldTip tip={at && c ? (
+        <Tip x={xAt(at.i)} y={y(c.high)} width={width} height={height} title={long[at.i]}
           rows={[
             { name: t('dashboard.chart.open'), value: fmt(c.open) }, { name: t('dashboard.chart.high'), value: fmt(c.high) },
             { name: t('dashboard.chart.low'), value: fmt(c.low) }, { color: c.close >= c.open ? seriesColor(2) : seriesColor(7), name: t('dashboard.chart.close'), value: fmt(c.close) },
             ...(c.volume !== undefined ? [{ name: t('dashboard.chart.volume'), value: unitFormat()(c.volume, true) }] : []),
           ]} />
-      ) : null}
+      ) : null} />
     </div>
   );
 }
@@ -222,6 +237,19 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
   if (ticks[0] !== from && (ticks.length === 0 || x(ticks[0]!) >= 64)) ticks.unshift(from);
   useLayoutEffect(() => { scroller.current?.scrollTo({ left: 0 }); }, [scale, earlier]);
   const scales: Scale[] = ['day', 'week', 'month'];
+  const onKey = (e: KeyboardEvent) => {
+    const k = keyStep(e.key, hot ? shown.findIndex((r) => r.i === hot.i) : null, shown.length);
+    if (k === undefined) return;
+    if (k === null) { setHot(null); return; }
+    e.preventDefault();
+    const { k: task, i } = shown[k]!;
+    const x0 = Math.max(x(dayOf(task.start)), 0);
+    const x1 = x(dayOf(task.end) + DAY);
+    const box = scroller.current!;
+    const left = labelW + x0;
+    if (left < box.scrollLeft + labelW || labelW + x1 > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, x0 - 24);
+    setHot({ i, x: labelW + (x0 + Math.min(x1, x0 + box.clientWidth - labelW)) / 2, y: 24 + k * 44 + 22 });
+  };
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -246,7 +274,7 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
         ) : null}
       </div>
       <div ref={ref} className="relative min-h-0 flex-1">
-        <div ref={scroller} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)}>
+        <div ref={scroller} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)} onKeyDown={onKey} onBlur={() => setHot(null)}>
           {width > 0 ? (
             <div className="relative flex" style={{ width: labelW + timeW, height: tall }}>
               <div className="dash-gantt-names flex shrink-0 flex-col" style={{ width: labelW, paddingTop: 24 }}>
@@ -265,16 +293,16 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
                   const x1 = x(dayOf(k.end) + DAY);
                   return (
                     <rect key={i} x={x0} y={24 + row * 44 + 12} width={Math.max(4, x1 - x0)} height={20} rx={5} fill={seriesColor(g)} opacity={hot && hot.i !== i ? 0.45 : 1}
-                      className="transition-opacity duration-150"
+                      className="dash-gantt-bar transition-opacity duration-150" style={{ animationDelay: `${Math.round((row / Math.max(1, shown.length - 1)) * 1600)}ms` }}
                       onPointerMove={(e) => { const b = scroller.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + scroller.current!.scrollLeft, y: e.clientY - b.top + scroller.current!.scrollTop }); }} />
                   );
                 })}
                 {inRange ? <line x1={x(today)} x2={x(today)} y1={18} y2={tall} stroke="var(--ab-fg)" strokeWidth={1} /> : null}
               </svg>
-              {hot ? (
+              <HeldTip tip={hot ? (
                 <Tip x={hot.x} y={hot.y} width={labelW + timeW} height={tall} title={tasks[hot.i]!.name}
                   rows={[{ color: seriesColor(groups.indexOf(tasks[hot.i]!.group ?? '')), name: tasks[hot.i]!.group || title, value: `${fmtDay.format(new Date(dayOf(tasks[hot.i]!.start)))} – ${fmtDay.format(new Date(dayOf(tasks[hot.i]!.end)))}` }]} />
-              ) : null}
+              ) : null} />
             </div>
           ) : null}
         </div>

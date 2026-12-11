@@ -1008,6 +1008,8 @@ export default {
   'menu.openLink': 'Open link',
   'menu.copyLink': 'Kopieer link',
   'main.workflows.untitled': 'Nieuwe workflow',
+  'main.workflowChat.noBot': 'Voeg eerst een bot toe',
+  'main.workflowChat.busy': 'Wacht eerst op het antwoord',
   'main.workflows.tooMany': 'Je kunt maximaal {max} workflows hebben',
   'main.workflows.noSteps': 'Voeg eerst een stap toe',
   'main.workflows.queueFull': 'Deze workflow heeft al {max} runs in de wacht',

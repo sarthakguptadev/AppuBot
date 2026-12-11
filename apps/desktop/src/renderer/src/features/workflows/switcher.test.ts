@@ -89,7 +89,7 @@ describe('All workflows', () => {
     await settle();
     await act(async () => { dismissToast(getState().toasts.at(-1)!.id); });
     await settle();
-    expect(call).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_b' });
+    expect(call).toHaveBeenCalledWith('workflows.delete', { id: 'wfl_b' }, expect.objectContaining({ errorTitle: expect.any(String) }));
     expect(picked()).toBe('Gamma');
   });
 });

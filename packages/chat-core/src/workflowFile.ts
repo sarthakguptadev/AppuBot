@@ -6,7 +6,7 @@
  * (the version it needs, and the step kinds this one doesn't know). On import each bot is matched by name, or left
  * for the person to choose; the copy starts paused.
  */
-import { WORKFLOW_NODE_KINDS, WORKFLOW_NAME_MAX, WORKFLOW_NODES_MAX, WorkflowEdgeSchema, WorkflowGroupSchema, WorkflowNodeSchema, type Workflow, type WorkflowNode } from '@appubot/protocol';
+import { WORKFLOW_ANNOTATIONS_MAX, WORKFLOW_NODE_KINDS, WORKFLOW_NAME_MAX, WORKFLOW_NODES_MAX, WORKFLOW_STROKES_MAX, WorkflowAnnotationSchema, WorkflowEdgeSchema, WorkflowGroupSchema, WorkflowNodeSchema, WorkflowStrokeSchema, type Workflow, type WorkflowNode } from '@appubot/protocol';
 import { compareVersions } from './whatsNew';
 
 export const WORKFLOW_FILE_FORMAT = 'appubot.workflow';
@@ -25,11 +25,13 @@ export interface WorkflowFile {
   nodes: WorkflowNode[];
   edges: Workflow['edges'];
   groups: Workflow['groups'];
+  annotations: Workflow['annotations'];
+  strokes: Workflow['strokes'];
   bots: Record<string, WorkflowFileBot>;
   assets: Record<string, WorkflowFileAsset>;
 }
 
-/** a field that looks like a secret: the step (its id and name) and the field */
+/** a field that looks like a secret: the step or mark (its id and name) and the field */
 export interface SecretField { node: string; step: string; field: string }
 export type WorkflowExportProblem = { kind: 'secret'; fields: SecretField[] } | { kind: 'too-large' };
 export type WorkflowImportProblem = { kind: 'not-file' } | { kind: 'invalid' } | { kind: 'newer'; minAppVersion: string | null; steps: string[] };
@@ -60,7 +62,7 @@ const stepLabel = (n: WorkflowNode): string => n.name?.trim() || n.kind;
 /** the text fields of a step a person typed (where a secret could be pasted) */
 const TEXT_FIELDS = ['name', 'task', 'text', 'question', 'title', 'message', 'rule', 'check'] as const;
 
-export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups'>, o: { appVersion: string; botName: (id: string) => string | undefined }):
+export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>, o: { appVersion: string; botName: (id: string) => string | undefined }):
   { ok: true; text: string; name: string } | { ok: false; problem: WorkflowExportProblem } {
   const secrets: SecretField[] = [
     ...(looksSecret(w.name) ? [{ node: '', step: '', field: 'name' }] : []),
@@ -68,6 +70,7 @@ export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' 
       const v = (n as Record<string, unknown>)[f];
       return typeof v === 'string' && v && looksSecret(v) ? [{ node: n.id, step: stepLabel(n), field: f }] : [];
     })),
+    ...(w.annotations ?? []).flatMap((a) => (a.text && looksSecret(a.text) ? [{ node: a.id, step: a.kind, field: 'text' }] : [])),
   ];
   if (secrets.length) return { ok: false, problem: { kind: 'secret', fields: secrets } };
   const keys = new Map<string, string>();
@@ -81,7 +84,7 @@ export function encodeWorkflowFile(w: Pick<Workflow, 'name' | 'nodes' | 'edges' 
     if (!key) { key = `bot-${keys.size + 1}`; keys.set(botId, key); named[key] = { kind: 'bot', name }; }
     return { ...rest, botId: key } as WorkflowNode;
   });
-  const file: WorkflowFile = { format: WORKFLOW_FILE_FORMAT, version: WORKFLOW_FILE_VERSION, minAppVersion: o.appVersion, name: w.name, nodes, edges: w.edges, groups: w.groups ?? [], bots: named, assets: {} };
+  const file: WorkflowFile = { format: WORKFLOW_FILE_FORMAT, version: WORKFLOW_FILE_VERSION, minAppVersion: o.appVersion, name: w.name, nodes, edges: w.edges, groups: w.groups ?? [], annotations: w.annotations ?? [], strokes: w.strokes ?? [], bots: named, assets: {} };
   const text = `${JSON.stringify(file, null, 2)}\n`;
   if (text.length > WORKFLOW_FILE_MAX_BYTES) return { ok: false, problem: { kind: 'too-large' } };
   return { ok: true, text, name: workflowFileName(w.name) };
@@ -103,7 +106,12 @@ export function decodeWorkflowFile(text: string, appVersion: string): { ok: true
   const nodes = raw.nodes.map((n) => WorkflowNodeSchema.safeParse(n));
   const edges = (Array.isArray(raw.edges) ? raw.edges : []).map((e) => WorkflowEdgeSchema.safeParse(e));
   const groups = (Array.isArray(raw.groups) ? raw.groups : []).map((g) => WorkflowGroupSchema.safeParse(g));
-  if ([...nodes, ...edges, ...groups].some((r) => !r.success)) return { ok: false, problem: { kind: 'invalid' } };
+  const rawMarks = Array.isArray(raw.annotations) ? raw.annotations : [];
+  const rawStrokes = Array.isArray(raw.strokes) ? raw.strokes : [];
+  if (rawMarks.length > WORKFLOW_ANNOTATIONS_MAX || rawStrokes.length > WORKFLOW_STROKES_MAX) return { ok: false, problem: { kind: 'invalid' } };
+  const annotations = rawMarks.map((a) => WorkflowAnnotationSchema.safeParse(a));
+  const strokes = rawStrokes.map((x) => WorkflowStrokeSchema.safeParse(x));
+  if ([...nodes, ...edges, ...groups, ...annotations, ...strokes].some((r) => !r.success)) return { ok: false, problem: { kind: 'invalid' } };
   const named: Record<string, WorkflowFileBot> = {};
   for (const [k, v] of Object.entries(isRecord(raw.bots) ? raw.bots : {})) {
     if (!isRecord(v) || v.kind !== 'bot' || typeof v.name !== 'string') return { ok: false, problem: { kind: 'invalid' } };
@@ -117,6 +125,7 @@ export function decodeWorkflowFile(text: string, appVersion: string): { ok: true
   const file: WorkflowFile = {
     format: WORKFLOW_FILE_FORMAT, version: raw.version, minAppVersion: min ?? '', name: raw.name.trim(),
     nodes: nodes.map((r) => r.data as WorkflowNode), edges: edges.map((r) => r.data as Workflow['edges'][number]), groups: groups.map((r) => r.data as Workflow['groups'][number]),
+    annotations: annotations.map((r) => r.data as Workflow['annotations'][number]), strokes: strokes.map((r) => r.data as Workflow['strokes'][number]),
     bots: named, assets,
   };
   const ids = new Set(file.nodes.map((n) => n.id));
@@ -137,12 +146,12 @@ export function matchBots(file: WorkflowFile, bots: readonly { id: string; name:
 }
 
 /** the board to create from a file: each bot as chosen (none chosen: the step waits for one) */
-export function workflowFromFile(file: WorkflowFile, bots: Readonly<Record<string, string>>): Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups'> {
+export function workflowFromFile(file: WorkflowFile, bots: Readonly<Record<string, string>>): Pick<Workflow, 'name' | 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'> {
   const nodes = file.nodes.map((n) => {
     if (n.kind !== 'agent' || !n.botId) return n;
     const { botId, ...rest } = n;
     const id = bots[botId];
     return (id ? { ...rest, botId: id } : rest) as WorkflowNode;
   });
-  return { name: file.name, nodes, edges: file.edges, groups: file.groups };
+  return { name: file.name, nodes, edges: file.edges, groups: file.groups, annotations: file.annotations, strokes: file.strokes };
 }

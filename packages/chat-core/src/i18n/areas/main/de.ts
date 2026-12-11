@@ -991,6 +991,8 @@ export default {
   'menu.openLink': 'Link öffnen',
   'menu.copyLink': 'Link kopieren',
   'main.workflows.untitled': 'Neuer Workflow',
+  'main.workflowChat.noBot': 'Füge zuerst einen Bot hinzu',
+  'main.workflowChat.busy': 'Warte zuerst auf die Antwort',
   'main.workflows.tooMany': 'Höchstens {max} Workflows möglich',
   'main.workflows.noSteps': 'Zuerst einen Schritt hinzufügen',
   'main.workflows.queueFull': 'Bei diesem Workflow warten schon {max} Läufe',

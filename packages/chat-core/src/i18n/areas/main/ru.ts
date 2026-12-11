@@ -1022,6 +1022,8 @@ export default {
   'menu.openLink': 'Открыть ссылку',
   'menu.copyLink': 'Копировать ссылку',
   'main.workflows.untitled': 'Новый сценарий',
+  'main.workflowChat.noBot': 'Сначала добавьте бота',
+  'main.workflowChat.busy': 'Сначала дождитесь ответа',
   'main.workflows.tooMany': 'Можно хранить не больше {max} сценариев',
   'main.workflows.noSteps': 'Сначала добавьте шаг',
   'main.workflows.queueFull': 'У этого сценария уже {max} запусков в очереди',

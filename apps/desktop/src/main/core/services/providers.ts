@@ -408,12 +408,15 @@ export class ProvidersService {
     // so does a profile (its switch, name and env come through here; it keeps running its agent from its folder)
     const profile = this.ctx.store.providers.get().find((x) => x.id === p.id && x.profile)?.profile;
     const profileName = this.ctx.store.providers.get().find((x) => x.id === p.id)?.profileName;
+    // a custom agent's usage command: kept when the call doesn't name one (its switch), cleared by an empty one
+    const usageCommand = builtin || fromRegistry || profile ? undefined : (p.usageCommand ?? this.ctx.store.providers.get().find((x) => x.id === p.id)?.usageCommand)?.trim();
     const spec: ProviderSpec = {
       id: p.id, name: p.name, description: p.description ?? '', command: p.command.trim(), args: p.args ?? [], env: p.env ?? {},
       icon: p.icon ?? 'bot', enabled: p.enabled ?? true, installHint: p.installHint, builtin: !!builtin,
       ...(fromRegistry ? { registry: fromRegistry.registry, ...(fromRegistry.iconSvg ? { iconSvg: fromRegistry.iconSvg } : {}) } : {}),
       ...(profile ? { profile } : {}),
       ...(profileName ? { profileName } : {}),
+      ...(usageCommand ? { usageCommand } : {}),
     };
     this.ctx.store.providers.update((l) => [...l.filter((x) => x.id !== p.id), spec]);
     this.applyCustom();

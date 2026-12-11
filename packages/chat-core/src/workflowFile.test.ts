@@ -7,7 +7,7 @@ const nodes = [
   { id: 'a', kind: 'agent', x: 400, y: 0, botId: 'bot_ada_123', task: 'Sum up the news', name: 'Brief' },
   { id: 'b', kind: 'agent', x: 800, y: 0, botId: 'bot_ada_123', task: 'Shorten it' },
 ] as unknown as WorkflowNode[];
-const w = { name: 'Morning', nodes, edges: [{ id: 'e1', from: 't', to: 'a' }, { id: 'e2', from: 'a', to: 'b' }], groups: [] };
+const w = { name: 'Morning', nodes, edges: [{ id: 'e1', from: 't', to: 'a' }, { id: 'e2', from: 'a', to: 'b' }], groups: [], annotations: [], strokes: [] };
 const names: Record<string, string> = { bot_ada_123: 'Ada' };
 const encode = (x = w) => encodeWorkflowFile(x, { appVersion: '1.4.0', botName: (id) => names[id] });
 
@@ -39,6 +39,19 @@ describe('workflow files', () => {
     expect(encode(leaky)).toEqual({ ok: false, problem: { kind: 'secret', fields: [{ node: 'b', step: 'agent', field: 'task' }] } });
     expect(looksSecret('password: hunter22hunter')).toBe(true);
     expect(looksSecret('Sum up the news')).toBe(false);
+  });
+
+  it('carries the notes, text, shapes and ink on the board, and checks the notes for secrets too', () => {
+    const note = { id: 'm1', kind: 'note', x: 0, y: 300, text: 'Ask Priya first' } as const;
+    const ink = { id: 's1', pen: 'pen', width: 2, points: [0, 0, 10, 10] } as const;
+    const out = encodeWorkflowFile({ ...w, annotations: [note as never], strokes: [ink as never] }, { appVersion: '1.4.0', botName: (id) => names[id] });
+    if (!out.ok) throw new Error('refused');
+    const back = decodeWorkflowFile(out.text, '1.4.0');
+    if (!back.ok) throw new Error(back.problem.kind);
+    expect(back.file.annotations.map((a) => a.id)).toEqual(['m1']);
+    expect(workflowFromFile(back.file, {}).strokes.map((x) => x.id)).toEqual(['s1']);
+    const leaky = encodeWorkflowFile({ ...w, annotations: [{ ...note, text: 'password: hunter22hunter' } as never], strokes: [] }, { appVersion: '1.4.0', botName: (id) => names[id] });
+    expect(leaky).toEqual({ ok: false, problem: { kind: 'secret', fields: [{ node: 'm1', step: 'note', field: 'text' }] } });
   });
 
   it('says why a file can\'t be read: not a workflow, damaged, or from a newer app', () => {

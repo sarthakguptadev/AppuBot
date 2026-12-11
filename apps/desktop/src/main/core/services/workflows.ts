@@ -47,7 +47,7 @@ const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined)
   (a || b ? { input: (a?.input ?? 0) + (b?.input ?? 0), output: (a?.output ?? 0) + (b?.output ?? 0) } : undefined);
 const SETTLED = new Set<WorkflowStepRun['status']>(['done', 'failed', 'skipped', 'stopped']);
 /** a board as one string, to tell whether two boards are the same */
-const boardKey = (b: Pick<Workflow, 'nodes' | 'edges' | 'groups'>): string => JSON.stringify([b.nodes, b.edges, b.groups ?? []]);
+const boardKey = (b: Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>): string => JSON.stringify([b.nodes, b.edges, b.groups ?? [], b.annotations ?? [], b.strokes ?? []]);
 /** a step's name in words: the person's, else its kind's */
 export const stepName = (n: WorkflowNode): string => n.name?.trim() || t(`main.workflows.kind.${n.kind}`);
 
@@ -130,10 +130,11 @@ export class WorkflowsService {
     });
   }
 
-  create(p: MethodParams<'workflows.create'>): Workflow {
+  /** `madeBy`: the bot that made it from its chat */
+  create(p: MethodParams<'workflows.create'>, madeBy?: string): Workflow {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
     const now = Date.now();
-    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now });
+    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, ...(madeBy ? { madeBy } : {}), id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
     this.save(w, false);
     return this.schedule(w, true);
@@ -145,7 +146,7 @@ export class WorkflowsService {
     const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     this.check(w);
     this.save(w, false);
-    if ((patch.nodes || patch.edges || patch.groups) && boardKey(w) !== boardKey(prev)) {
+    if ((patch.nodes || patch.edges || patch.groups || patch.annotations || patch.strokes) && boardKey(w) !== boardKey(prev)) {
       const newest = this.versionsOf(id)[0];
       if (!newest || w.updatedAt - newest.at >= WORKFLOW_AUTO_VERSION_MS) this.addVersion(w, 'auto');
     }
@@ -184,7 +185,7 @@ export class WorkflowsService {
   /** Saves the board as it is now as a version (the newest `WORKFLOW_VERSIONS_KEPT` kept) and tells the screen. */
   private addVersion(w: Workflow, kind: WorkflowVersionKind): void {
     const at = Math.max(Date.now(), (this.versionsOf(w.id)[0]?.at ?? 0) + 1);
-    const v: WorkflowVersion = { id: newId('wfv'), workflowId: w.id, kind, at, nodes: w.nodes, edges: w.edges, groups: w.groups };
+    const v: WorkflowVersion = { id: newId('wfv'), workflowId: w.id, kind, at, nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes };
     const keep = new Set([v, ...this.versionsOf(w.id)].slice(0, WORKFLOW_VERSIONS_KEPT).map((x) => x.id));
     this.versionsFile.update((l) => [...l.filter((x) => x.workflowId !== w.id || keep.has(x.id)), v]);
     this.ctx.bus.emit('workflow.versions', { id: w.id, versions: this.versions(w.id) });
@@ -201,7 +202,7 @@ export class WorkflowsService {
     const w = this.require(id);
     const v = this.version(id, versionId);
     this.addVersion(w, 'restore');
-    return this.update(id, { nodes: v.nodes, edges: v.edges, groups: v.groups });
+    return this.update(id, { nodes: v.nodes, edges: v.edges, groups: v.groups, annotations: v.annotations, strokes: v.strokes });
   }
 
   /* -------------------------------------------------------------- folders */

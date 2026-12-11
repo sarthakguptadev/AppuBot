@@ -1022,6 +1022,8 @@ export default {
   'menu.openLink': 'Otwórz link',
   'menu.copyLink': 'Kopiuj link',
   'main.workflows.untitled': 'Nowy przepływ',
+  'main.workflowChat.noBot': 'Najpierw dodaj bota',
+  'main.workflowChat.busy': 'Najpierw poczekaj na odpowiedź',
   'main.workflows.tooMany': 'Możesz mieć najwyżej {max} przepływów',
   'main.workflows.noSteps': 'Najpierw dodaj krok',
   'main.workflows.queueFull': 'Ten przepływ ma już {max} uruchomień w kolejce',

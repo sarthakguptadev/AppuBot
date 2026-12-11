@@ -1001,6 +1001,8 @@ export default {
   'menu.openLink': '打开链接',
   'menu.copyLink': '拷贝链接',
   'main.workflows.untitled': '新工作流',
+  'main.workflowChat.noBot': '请先添加一个机器人',
+  'main.workflowChat.busy': '请先等待回复',
   'main.workflows.tooMany': '最多可保留 {max} 个工作流',
   'main.workflows.noSteps': '请先添加一个步骤',
   'main.workflows.queueFull': '此工作流已有 {max} 次运行在排队',

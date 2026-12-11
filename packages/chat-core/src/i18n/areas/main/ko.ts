@@ -1001,6 +1001,8 @@ export default {
   'menu.openLink': '링크 열기',
   'menu.copyLink': '링크 복사',
   'main.workflows.untitled': '새 워크플로',
+  'main.workflowChat.noBot': '먼저 봇을 추가하세요',
+  'main.workflowChat.busy': '먼저 답장을 기다리세요',
   'main.workflows.tooMany': '워크플로는 최대 {max}개까지 만들 수 있습니다',
   'main.workflows.noSteps': '먼저 단계를 추가하세요',
   'main.workflows.queueFull': '이 워크플로에는 이미 대기 중인 실행이 {max}개 있습니다',

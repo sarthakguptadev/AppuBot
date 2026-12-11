@@ -1001,6 +1001,8 @@ export default {
   'menu.openLink': 'เปิดลิงก์',
   'menu.copyLink': 'คัดลอกลิงก์',
   'main.workflows.untitled': 'เวิร์กโฟลว์ใหม่',
+  'main.workflowChat.noBot': 'เพิ่มบอทก่อน',
+  'main.workflowChat.busy': 'รอคำตอบก่อน',
   'main.workflows.tooMany': 'เก็บเวิร์กโฟลว์ได้สูงสุด {max} รายการ',
   'main.workflows.noSteps': 'เพิ่มขั้นตอนก่อน',
   'main.workflows.queueFull': 'เวิร์กโฟลว์นี้มีการรัน {max} รายการรออยู่แล้ว',

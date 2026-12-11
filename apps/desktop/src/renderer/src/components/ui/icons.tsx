@@ -8,15 +8,17 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
 import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Pdf02Icon } from '@hugeicons/core-free-icons';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
-import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
+import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon, UnavailableIcon } from '@hugeicons/core-free-icons';
 import { BrowserIcon } from '@hugeicons/core-free-icons';
+import { AlarmClockIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
-import { ArrowRightToLineIcon, FolderInputIcon } from '@hugeicons/core-free-icons';
+import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
 import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
 import { GroupLayersIcon, LayerBringToFrontIcon, LayerSendToBackIcon, UnfoldLessIcon, UngroupLayersIcon } from '@hugeicons/core-free-icons';
+import { EraserIcon, HighlighterIcon, PencilIcon, TextAlignCenterIcon, TextAlignJustifyLeftIcon, TextAlignLeftIcon, TextAlignRightIcon, TextBoldIcon, UserPenIcon } from '@hugeicons/core-free-icons';
 import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, ChipIcon, MemoryStickIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
@@ -252,6 +254,7 @@ export const WifiOff = createIcon(WifiOff01Icon, 'WifiOff');
 export const Wifi = createIcon(Wifi01Icon, 'Wifi');
 export const Bell = createIcon(BellIcon, 'Bell');
 export const Clock = createIcon(Clock01Icon, 'Clock');
+export const AlarmClock = createIcon(AlarmClockIcon, 'AlarmClock');
 
 /* ---------- things ---------- */
 // lucide's File is the blank folded page (the work rows' file reads); FileText keeps the lines
@@ -274,9 +277,11 @@ export const FileEdit = createIcon(FileEditIcon, 'FileEdit');
 export const FolderOpen = createIcon(FolderOpenIcon, 'FolderOpen');
 export const Folder = createIcon(Folder01Icon, 'Folder');
 export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
-export const FolderInput = createIcon(FolderInputIcon, 'FolderInput');
 export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');
 export const FolderSearch = createIcon(FolderSearchIcon, 'FolderSearch');
+export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
+export const Inbox = createIcon(InboxIcon, 'Inbox');
+export const Unavailable = createIcon(UnavailableIcon, 'Unavailable');
 export const Globe = createIcon(Globe02Icon, 'Globe');
 // the globe for small slots (the work trail's 14px): one meridian and the equator, where Globe's four lines blur together
 export const GlobeSimple = createIcon(InternetIcon, 'GlobeSimple');
@@ -302,6 +307,16 @@ export const Cpu = createIcon(ChipIcon, 'Cpu');
 export const MemoryStick = createIcon(MemoryStickIcon, 'MemoryStick');
 // clearing out what is no longer needed (Settings › Storage's Clean up now)
 export const Eraser = createIcon(CleanIcon, 'Eraser');
+// the Workflows board's drawing: the pen, the marker and the eraser, text formatting, a note's author
+export const PenTool = createIcon(PencilIcon, 'PenTool');
+export const Highlighter = createIcon(HighlighterIcon, 'Highlighter');
+export const InkEraser = createIcon(EraserIcon, 'InkEraser');
+export const Bold = createIcon(TextBoldIcon, 'Bold');
+export const AlignLeft = createIcon(TextAlignLeftIcon, 'AlignLeft');
+export const AlignCenter = createIcon(TextAlignCenterIcon, 'AlignCenter');
+export const AlignRight = createIcon(TextAlignRightIcon, 'AlignRight');
+export const AlignJustify = createIcon(TextAlignJustifyLeftIcon, 'AlignJustify');
+export const UserPen = createIcon(UserPenIcon, 'UserPen');
 export const Bot = createIcon(RoboticIcon, 'Bot');
 export const CreditCard = createIcon(CreditCardIcon, 'CreditCard');
 export const Contact = createIcon(ContactBookIcon, 'Contact');

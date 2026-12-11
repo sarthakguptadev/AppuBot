@@ -1026,7 +1026,7 @@ export class ChatService {
     if (!reason || !thread || !bot) return undefined;
     const scope = this.ctx.s.logins.scopeOfBot(bot);
     const failed = { providerId: thread.providerId, modelId: thread.modelId };
-    this.backups.strike(scope, failed, reason);
+    this.backups.strike(scope, failed, reason, error);
     tried.push({ ...failed, reason });
     // when its limit comes back is read now, so the chat returns to it on time
     if (reason === 'limit') void this.ctx.s.limits.request(scope, [thread.providerId], 'force').catch(() => undefined);

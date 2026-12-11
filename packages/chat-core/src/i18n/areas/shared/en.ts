@@ -221,6 +221,10 @@ export const en = {
   'shared.trail.dryRanWorkflowLive': 'Trying out a workflow',
   'shared.trail.readWorkflowRuns': 'Read a workflow’s runs',
   'shared.trail.readWorkflowRunsLive': 'Reading a workflow’s runs',
+  'shared.trail.readLibrary': 'Looked at the Library folders',
+  'shared.trail.readLibraryLive': 'Looking at the Library folders',
+  'shared.trail.organizedLibrary': 'Tidied the Library folders',
+  'shared.trail.organizedLibraryLive': 'Tidying the Library folders',
   'shared.trail.lookedInVault': 'Looked in your Vault',
   'shared.trail.lookedInVaultLive': 'Looking in your Vault',
   'shared.trail.filledFromVault': 'Filled in from your Vault',
@@ -438,6 +442,7 @@ export const en = {
 
   // Chat separators between sittings (conversation.ts); {date} like "Sun, Aug 16", {time} like "1:54 PM"
   'shared.conversation.today': 'Today {time}',
+  'shared.conversation.yesterday': 'Yesterday {time}',
   'shared.conversation.dateTime': '{date} {time}',
 
   // A sent message's info (messageInfo): where it came from, when, what it carried. {machine}: "Mac", "PC" or "computer"

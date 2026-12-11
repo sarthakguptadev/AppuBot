@@ -1012,6 +1012,8 @@ export const en = {
   'menu.copyLink': 'Copy Link',
   // Workflows (services/workflows.ts)
   'main.workflows.untitled': 'New workflow',
+  'main.workflowChat.noBot': 'Add a bot first',
+  'main.workflowChat.busy': 'Wait for the reply first',
   'main.workflows.tooMany': 'You can keep {max} workflows at most',
   'main.workflows.noSteps': 'Add a step first',
   'main.workflows.queueFull': 'This workflow already has {max} runs waiting',

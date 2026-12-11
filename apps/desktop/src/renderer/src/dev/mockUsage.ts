@@ -1,5 +1,5 @@
 /** Dev-only: Settings › Usage in the browser preview, with made-up but plausible numbers (`?settings=usage`). */
-import type { MethodParams, MethodResult, UsageBucket, UsageRange, UsageTotals } from '@appubot/protocol';
+import { USAGE_WORKFLOWS_DIR, type MethodParams, type MethodResult, type UsageBucket, type UsageRange, type UsageTotals } from '@appubot/protocol';
 import { IDS } from './mockIds';
 
 type Summary = MethodResult<'usage.summary'>;
@@ -32,10 +32,10 @@ const AGENTS = [
   { id: 'grok', name: 'Grok', share: 0.04 },
 ];
 
-/** each bot's share of the bots' part, by folder */
+/** each bot's share of the bots' part, by folder (and the workflow steps' turns) */
 const BOTS = [
   { dir: 'pixel', share: 0.24 }, { dir: 'rivet', share: 0.19 }, { dir: 'scout', share: 0.15 }, { dir: 'nova', share: 0.12 }, { dir: 'quill', share: 0.1 },
-  { dir: 'juno', share: 0.08 }, { dir: 'tally', share: 0.07 }, { dir: 'echo', share: 0.05 }, { dir: 'appu', share: 0.6 }, { dir: 'ledger', share: 0.4 },
+  { dir: 'juno', share: 0.08 }, { dir: 'tally', share: 0.07 }, { dir: 'echo', share: 0.05 }, { dir: 'appu', share: 0.6 }, { dir: 'ledger', share: 0.4 }, { dir: USAGE_WORKFLOWS_DIR, share: 0.06 },
 ];
 
 /** the chats that used the most, by their mock ids (mockData.ts) */

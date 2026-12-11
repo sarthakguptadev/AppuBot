@@ -6,6 +6,7 @@ import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
+import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
 import { LONG_TURN_MS, playBotAct } from './botActs';
@@ -24,6 +25,13 @@ const turnListeners = new Set<(threadId: string, botId: string | undefined) => v
 export function onTurnDone(fn: (threadId: string, botId: string | undefined) => void): () => void {
   turnListeners.add(fn);
   return () => { turnListeners.delete(fn); };
+}
+
+const folderListeners = new Set<() => void>();
+/** The Library's folders changed on this computer, here or elsewhere (`features/library/useFolders.ts`). */
+export function onLibraryFolders(fn: () => void): () => void {
+  folderListeners.add(fn);
+  return () => { folderListeners.delete(fn); };
 }
 
 function stub(threadId: string, messageId: string): () => Message {
@@ -291,6 +299,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     }
 
+    case 'library.folders': {
+      for (const l of folderListeners) l();
+      return;
+    }
+
     /* ---------- routines, channels ---------- */
     case 'routine.updated': {
       const r = payload as P<'routine.updated'>;
@@ -414,6 +427,12 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'workflow.versions':
       workflowVersions(payload as P<'workflow.versions'>);
+      return;
+    case 'workflow.chat':
+      workflowChatUpdated(payload);
+      return;
+    case 'workflow.chat.edit':
+      workflowChatEdited(payload as P<'workflow.chat.edit'>);
       return;
     case 'notification': {
       const n = payload as P<'notification'>;

@@ -148,6 +148,7 @@ describe('the Library', () => {
         { botId: ben.id, count: 2, latest: T0 + 801_000 },
         { botId: ada.id, count: 4, latest: T0 + 3000 },
       ],
+      unsorted: 6,
     });
   });
 
@@ -282,5 +283,102 @@ describe('what counts as shared', () => {
       { n: 1, kind: 'file', fileId: 'file_chart.html', words: 'chart.html here you go' },
       { n: 2, kind: 'image', fileId: 'file_x', words: 'here you go' },
     ]);
+  });
+});
+
+describe("the Library's folders", () => {
+  const folder = (id: string, botId: string, name: string, parentId: string | null = null) => ({ id, botId, parentId, name, createdAt: T0 });
+
+  it("puts files in nested folders: a folder shows its own and its subfolders', counted up, newest on top", () => {
+    const t = core.services.threads.create({ botId: ada.id, title: 'Reports' });
+    const a = upload('q3.pdf', 'application/pdf', t.id);
+    const b = upload('q4.pdf', 'application/pdf', t.id);
+    const c = upload('loose.txt', 'text/plain', t.id);
+    core.services.threads.addMessage(message(t.id, 970, 'user', [{ type: 'file', file: a }, { type: 'file', file: b }, { type: 'file', file: c }]));
+    const folders = core.services.libraryFolders;
+    const key = (f: FileAttachment) => everything({ botId: ada.id }).find((i) => i.file?.id === f.id)!.key;
+    folders.change({ type: 'create', folder: folder('fld_reports', ada.id, 'Reports'), keys: [key(a)] });
+    const made = folders.change({ type: 'create', folder: folder('fld_2026', ada.id, '2026', 'fld_reports') });
+    expect(made.rev).toBe(2);
+    folders.change({ type: 'place', keys: [key(b)], folderId: 'fld_2026' });
+    expect(everything({ folderId: 'fld_reports' }).map((i) => i.file?.name).sort()).toEqual(['q3.pdf', 'q4.pdf']);
+    expect(everything({ folderId: 'fld_2026' }).map((i) => i.file?.name)).toEqual(['q4.pdf']);
+    expect(everything({ unsorted: true }).map((i) => i.file?.name)).toContain('loose.txt');
+    expect(everything({ unsorted: true }).map((i) => i.file?.name)).not.toContain('q3.pdf');
+    expect(everything({ botId: ada.id }).find((i) => i.file?.id === b.id)?.folderId).toBe('fld_2026');
+    const listed = folders.list();
+    expect(listed.folders.map((f) => f.id)).toEqual(['fld_reports', 'fld_2026']);
+    expect(listed.stats.fld_reports).toMatchObject({ count: 2 });
+    expect(listed.stats.fld_reports?.peek.map((i) => i.file?.name)).toEqual(['q4.pdf', 'q3.pdf']);
+    expect(listed.stats.fld_2026).toMatchObject({ count: 1 });
+    const places = core.services.search.libraryPlaces(0);
+    expect(places.unsorted).toBe(places.total - 2);
+    // a file goes only in its own bot's folders, and an unknown file nowhere
+    const song = everything({ botId: ben.id })[0]!;
+    expect(() => folders.change({ type: 'place', keys: [song.key], folderId: 'fld_reports' })).toThrow();
+    expect(() => folders.change({ type: 'place', keys: ['msg_nope:0'], folderId: 'fld_reports' })).toThrow();
+    // out of any folder
+    folders.change({ type: 'place', keys: [key(a)], folderId: null });
+    expect(everything({ folderId: 'fld_reports' }).map((i) => i.file?.name)).toEqual(['q4.pdf']);
+  });
+
+  it('deletes a folder with its subfolders, the files staying with the bot, and puts it all back', () => {
+    const t = core.services.threads.create({ botId: ben.id, title: 'Mixes' });
+    const a = upload('mix.mp3', 'audio/mpeg', t.id);
+    core.services.threads.addMessage(message(t.id, 980, 'user', [{ type: 'file', file: a }]));
+    const folders = core.services.libraryFolders;
+    const key = everything({ botId: ben.id }).find((i) => i.file?.id === a.id)!.key;
+    folders.change({ type: 'create', folder: folder('fld_mixes', ben.id, 'Mixes') });
+    folders.change({ type: 'create', folder: folder('fld_old', ben.id, 'Old', 'fld_mixes'), keys: [key] });
+    const at = folders.list().folders.findIndex((f) => f.id === 'fld_mixes');
+    const gone = folders.change({ type: 'delete', id: 'fld_mixes' });
+    expect(gone.dropped).toEqual([{ key, folderId: 'fld_old' }]);
+    expect(gone.folders.some((f) => f.id === 'fld_mixes' || f.id === 'fld_old')).toBe(false);
+    expect(everything({ botId: ben.id }).find((i) => i.key === key)?.folderId).toBeUndefined();
+    const back = folders.change({ type: 'restore', folders: [{ folder: folder('fld_mixes', ben.id, 'Mixes'), at }, { folder: folder('fld_old', ben.id, 'Old', 'fld_mixes'), at: at + 1 }], placed: gone.dropped! });
+    expect(back.folders.findIndex((f) => f.id === 'fld_mixes')).toBe(at);
+    expect(everything({ folderId: 'fld_mixes' }).map((i) => i.key)).toEqual([key]);
+  });
+
+  it('nests five deep at most, and leaves out a removed bot\'s folders', async () => {
+    const folders = core.services.libraryFolders;
+    let parentId: string | null = null;
+    for (let n = 1; n <= 5; n++) { folders.change({ type: 'create', folder: folder(`fld_l${n}`, ben.id, `Level ${n}`, parentId) }); parentId = `fld_l${n}`; }
+    expect(() => folders.change({ type: 'create', folder: folder('fld_l6', ben.id, 'Level 6', parentId) })).toThrow();
+    const gone = core.services.bots.create({ name: 'Gone', providerId: 'claude-code' });
+    folders.change({ type: 'create', folder: folder('fld_gone', gone.id, 'Old') });
+    await core.services.bots.delete(gone.id, false);
+    expect(folders.list().folders.some((f) => f.id === 'fld_gone')).toBe(false);
+  });
+});
+
+describe("a bot's Library folder tools", () => {
+  it('lists its own folders by path and organizes them by path and file key, never reaching another bot\'s', () => {
+    const cleo = core.services.bots.create({ name: 'Cleo', providerId: 'claude-code' });
+    const t = core.services.threads.create({ botId: cleo.id, title: 'Trip' });
+    const a = upload('beach.png', 'image/png', t.id);
+    const b = upload('plan.md', 'text/markdown', t.id);
+    core.services.threads.addMessage(message(t.id, 990, 'user', [{ type: 'file', file: a }, { type: 'file', file: b }]));
+    const me = { botId: cleo.id, threadId: t.id };
+    const tools = core.services.libraryTools;
+    const key = (f: FileAttachment) => everything({ botId: cleo.id }).find((i) => i.file?.id === f.id)!.key;
+    expect(tools.folders(me, {}).text).toContain('You have no Library folders yet.');
+    expect(tools.organize(me, { action: 'create', folder: 'Trips/Goa', files: [key(a)] }).text).toBe('Made Trips/Goa, and put 1 file in it.');
+    const listed = tools.folders(me, {}).text;
+    expect(listed).toContain('Trips/Goa/');
+    expect(listed).toContain(`${key(a)}: beach.png`);
+    expect(listed).toContain(`${key(b)}: plan.md`);
+    expect(tools.organize(me, { action: 'place', to: 'trips/goa', files: [key(b)] }).text).toBe('Put 1 file in Trips/Goa.');
+    expect(tools.organize(me, { action: 'rename', folder: 'Trips/Goa', name: 'Goa 2026' }).text).toBe('Renamed Trips/Goa to Trips/Goa 2026.');
+    expect(tools.organize(me, { action: 'move', folder: 'Trips/Goa 2026' }).text).toBe('Moved Goa 2026 to the top.');
+    expect(tools.organize(me, { action: 'delete', folder: 'Trips' }).text).toBe('Deleted Trips. 0 files now in no folder; nothing changed on disk.');
+    expect(tools.organize(me, { action: 'delete', folder: 'Goa 2026' }).text).toBe('Deleted Goa 2026. 2 files now in no folder; nothing changed on disk.');
+    expect(() => tools.organize(me, { action: 'rename', folder: 'Nowhere', name: 'X' })).toThrow(/No folder "Nowhere"/);
+    // another bot's files and folders stay out of reach
+    const song = everything({ botId: ben.id })[0]!;
+    expect(() => tools.organize(me, { action: 'place', to: 'Music', files: [song.key] })).toThrow('Only your own files go in your folders.');
+    expect(() => tools.organize(me, { action: 'place', to: 'Music', files: ['msg_nope:0'] })).toThrow('A file key is not in the Library');
+    expect(tools.folders(me, {}).text).not.toContain('Music');
+    expect(tools.folders(me, {}).text).not.toContain('Mixes');
   });
 });

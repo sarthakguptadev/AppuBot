@@ -19,7 +19,7 @@ const textOf = (r: unknown) => ((r as { content: { text: string }[] }).content[0
 describe('the Workflows tools in the bridge', () => {
   it('offers list, read, make, change, run and runs, and says what waits for the user\'s Allow', async () => {
     const { client, names } = await connect(() => ({ text: '' }));
-    expect(names).toEqual(['list_workflows', 'get_workflow', 'create_workflow', 'update_workflow', 'run_workflow', 'list_workflow_runs']);
+    expect(names).toEqual(['list_workflows', 'get_workflow', 'create_workflow', 'update_workflow', 'edit_workflow', 'run_workflow', 'list_workflow_runs']);
     const { tools } = await client.listTools();
     const by = (n: string) => tools.find((t) => t.name === n)!;
     for (const n of ['create_workflow', 'update_workflow', 'run_workflow']) expect(by(n).description).toMatch(/Allow/);

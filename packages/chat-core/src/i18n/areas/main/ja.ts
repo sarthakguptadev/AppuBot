@@ -1001,6 +1001,8 @@ export default {
   'menu.openLink': 'リンクを開く',
   'menu.copyLink': 'リンクをコピー',
   'main.workflows.untitled': '新しいワークフロー',
+  'main.workflowChat.noBot': '先にボットを追加してください',
+  'main.workflowChat.busy': '先に返信を待ってください',
   'main.workflows.tooMany': 'ワークフローは最大 {max} 件です',
   'main.workflows.noSteps': '先にステップを追加してください',
   'main.workflows.queueFull': 'このワークフローはすでに {max} 件の実行待ちがあります',

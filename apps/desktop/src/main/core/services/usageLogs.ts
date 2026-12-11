@@ -10,7 +10,7 @@
  * updates carry a turn's usage per model with xAI's own cost; OpenCode's assistant messages and Pi's entries may carry
  * a cost of their own (zero means unknown). Gemini CLI's and Copilot's readers are AppuBot's own.
  */
-import type { UsageAgentRow, UsageBucket, UsageModelRow, UsageRange, UsageScope, UsageSummary, UsageTotals } from '@appubot/protocol';
+import { USAGE_WORKFLOWS_DIR, type UsageAgentRow, type UsageBucket, type UsageModelRow, type UsageRange, type UsageScope, type UsageSummary, type UsageTotals } from '@appubot/protocol';
 
 /** One model request, as read from a log. */
 export interface UsageRecord {
@@ -648,9 +648,14 @@ export const USAGE_CHATS = 20;
 
 /**
  * Adds up the records inside the range; each dedupe key counts once over all agents. `chats`: which chat each agent
- * session ran for (the session index, usage.ts), so a record of a known session counts for its chat too.
+ * session ran for (the session index, usage.ts), so a record of a known session counts for its chat too. `workflows`:
+ * the chats of workflow steps, whose records count for the Workflows row (`USAGE_WORKFLOWS_DIR`) instead of the bot's.
  */
-export function summarize(agents: AgentRecords[], range: UsageRange, now: number, table = MODEL_PRICES, scope: UsageScope = 'all', chats?: ReadonlyMap<string, string>, bot?: string): UsageSummary {
+export function summarize(agents: AgentRecords[], range: UsageRange, now: number, table = MODEL_PRICES, scope: UsageScope = 'all', chats?: ReadonlyMap<string, string>, bot?: string, workflows?: ReadonlySet<string>): UsageSummary {
+  const dirOf = (r: UsageRecord): string | undefined => {
+    const threadId = r.session && workflows?.size ? chats?.get(r.session) : undefined;
+    return threadId && workflows!.has(threadId) ? USAGE_WORKFLOWS_DIR : r.dir;
+  };
   const from = rangeStart(range, now);
   const perDay = new Map<string, { date: string; tokens: number; costUsd: number; cacheRead: number }>();
   const sessions = new Set<string>();
@@ -670,7 +675,7 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
     const row: UsageAgentRow = { id: a.id, name: a.name, ...zero() };
     const own = { id: a.id, tokens: starts.map(() => 0), costUsd: starts.map(() => 0), cacheRead: starts.map(() => 0) };
     for (const r of a.records) {
-      if (r.ts <= now && (since === undefined || r.ts < since) && (scope !== 'bots' || r.bot) && (bot === undefined || r.dir === bot)) since = r.ts;
+      if (r.ts <= now && (since === undefined || r.ts < since) && (scope !== 'bots' || r.bot) && (bot === undefined || dirOf(r) === bot)) since = r.ts;
       if (r.ts < from || r.ts > now) continue;
       if (r.key) {
         if (seen.has(r.key)) continue;
@@ -678,7 +683,8 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       }
       // after the key, so a copy logged twice counts as the first one did, as with everything
       if (scope === 'bots' && !r.bot) continue;
-      if (bot !== undefined && (!r.bot || r.dir !== bot)) continue;
+      const dir = r.bot ? dirOf(r) : undefined;
+      if (bot !== undefined && dir !== bot) continue;
       const priced = r.costUsd !== undefined || priceOf(r.model, table) !== undefined;
       const cost = costOf(r, table);
       const savings = cacheSavingsOf(r, table);
@@ -703,9 +709,9 @@ export function summarize(agents: AgentRecords[], range: UsageRange, now: number
       if (!day) perDay.set(date, (day = { date, tokens: 0, costUsd: 0, cacheRead: 0 }));
       day.tokens += tokens; day.costUsd += cost; day.cacheRead += r.cacheRead;
       if (r.session) sessions.add(`${a.id}:${r.session}`); else loose++;
-      if (r.bot && r.dir) {
-        let row = perBot.get(r.dir);
-        if (!row) perBot.set(r.dir, (row = { dir: r.dir, tokens: 0, costUsd: 0, series: starts.map(() => 0), cacheRead: 0, output: 0 }));
+      if (dir) {
+        let row = perBot.get(dir);
+        if (!row) perBot.set(dir, (row = { dir, tokens: 0, costUsd: 0, series: starts.map(() => 0), cacheRead: 0, output: 0 }));
         row.tokens += tokens; row.costUsd += cost; row.series[i]! += tokens; row.cacheRead += r.cacheRead; row.output += r.output;
       }
       const threadId = r.session ? chats?.get(r.session) : undefined;

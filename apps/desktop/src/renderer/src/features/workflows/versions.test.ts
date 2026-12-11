@@ -58,7 +58,7 @@ describe('Version history', () => {
     await openVersions();
     await click(rows().find((x) => x.textContent?.endsWith('Auto-saved')));
     await settle(20);
-    expect(call).toHaveBeenCalledWith('workflows.version', { id: 'wfl_a', versionId: 'wfv_1' });
+    expect(call).toHaveBeenCalledWith('workflows.version', { id: 'wfl_a', versionId: 'wfv_1' }, expect.objectContaining({ errorTitle: expect.any(String) }));
     expect(bar()).toBeTruthy();
     expect(document.querySelector('[aria-label="Add step"]')).toBeNull();
     expect(document.querySelectorAll('[data-node]')).toHaveLength(2);
@@ -73,7 +73,7 @@ describe('Version history', () => {
     await click(rows().find((x) => x.textContent?.endsWith('Auto-saved')));
     await settle(20);
     await click([...bar()!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Make current'));
-    expect(call).toHaveBeenCalledWith('workflows.restore', { id: 'wfl_a', versionId: 'wfv_1' });
+    expect(call).toHaveBeenCalledWith('workflows.restore', { id: 'wfl_a', versionId: 'wfv_1' }, expect.objectContaining({ errorTitle: expect.any(String) }));
     expect(bar()).toBeNull();
   });
 });
