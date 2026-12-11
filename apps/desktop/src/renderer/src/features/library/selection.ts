@@ -13,8 +13,8 @@ export const NO_SELECTION: Selection = { on: false, keys: new Set(), anchor: nul
 
 /**
  * A click on `key` while selecting (or with Mod or Shift): Shift picks the range from the anchor to it among `order`
- * (the files that can be picked, as shown) on top of what's picked; otherwise it flips the one file. Either way the page
- * is in select mode after.
+ * (the files that can be picked, as shown) on top of what's picked, the anchor staying where the last plain click set
+ * it; otherwise it flips the one file, which becomes the anchor. Either way the page is in select mode after.
  */
 export function pick(s: Selection, key: string, order: readonly string[], shift: boolean): Selection {
   const keys = new Set(s.keys);
@@ -23,7 +23,7 @@ export function pick(s: Selection, key: string, order: readonly string[], shift:
     const b = order.indexOf(key);
     if (a >= 0 && b >= 0) {
       for (const k of order.slice(Math.min(a, b), Math.max(a, b) + 1)) keys.add(k);
-      return { on: true, keys, anchor: key };
+      return { on: true, keys, anchor: s.anchor };
     }
   }
   if (keys.has(key)) keys.delete(key); else keys.add(key);

@@ -108,7 +108,8 @@ function TabRow({ tabs, current, readOnly, renaming, onRenaming, actions }: {
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    const ro = new ResizeObserver(() => { place(); edges(); });
+    // the row narrowing (a smaller window) keeps the picked tab in view, and its shape under it
+    const ro = new ResizeObserver(() => { scrollToPicked(); place(); edges(); });
     ro.observe(box);
     const onScroll = () => { place(); edges(); };
     const onWheel = (e: WheelEvent) => {

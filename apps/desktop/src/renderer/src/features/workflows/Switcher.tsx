@@ -17,7 +17,7 @@ export function Switcher({ workflow: w, blank, readOnly = false, onDeleted, onSa
 }) {
   const t = useT();
   const duplicate = async () => {
-    const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges });
+    const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges, annotations: w.annotations, strokes: w.strokes });
     if (copy) onPick(copy.id);
   };
   const remove = () => confirm({ title: t('workflows.deleteTitle', { name: w.name }), body: '', confirmLabel: t('common.delete'), danger: true, onConfirm: () => deleteWorkflow(w.id).then(() => onDeleted(w.id)) });

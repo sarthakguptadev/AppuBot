@@ -9,7 +9,8 @@ import { useStore } from '../../lib/store';
 import { FolderPlus, MoreHorizontal, Pencil, Star, Trash2 } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, RevealImg, cn, type MenuItems } from '../../components/ui';
 import { TypeBadge, isPicture, useItemSrc } from './LibraryItems';
-import { canNest, childrenOf, type FolderInfo } from './folders';
+import { canNest, childrenOf, subtreeOf, type FolderInfo } from './folders';
+import { useDragOps } from './useDrag';
 import { useNameField, useSideState } from './LibrarySide';
 import { useFolderOps } from './useFolders';
 
@@ -22,12 +23,31 @@ const FAN: { x: string; rest: number; lift: number; turn: number; turnUp: number
 /** which of FAN the newest, second and third file take: the newest in front */
 const SLOTS = [2, 0, 1];
 
-export function FolderTiles({ folders, owners, onOpen }: { folders: FolderInfo[]; owners: boolean; onOpen: (f: FolderInfo, then?: () => void) => void }) {
+export function FolderTiles({ folders, owners, ghost, onOpen }: {
+  folders: FolderInfo[]; owners: boolean;
+  /** while files are dragged: a last tile that makes a folder (at a bot's top, or in one) with them */
+  ghost?: { botId: string; parentId: string | null } | null;
+  onOpen: (f: FolderInfo, then?: () => void) => void;
+}) {
   const t = useT();
-  if (!folders.length) return null;
+  if (!folders.length && !ghost) return null;
   return (
     <ul aria-label={t('library.folders')} className="grid grid-cols-[repeat(auto-fill,minmax(196px,1fr))] gap-x-3 gap-y-4 pb-4">
       {folders.map((f) => <li key={f.id}><FolderTile folder={f} owner={owners} onOpen={(then) => onOpen(f, then)} /></li>)}
+      {ghost ? (
+        <li aria-hidden>
+          <div
+            data-drop={JSON.stringify({ kind: 'ghost', botId: ghost.botId, parentId: ghost.parentId })}
+            data-drop-name={t('library.folder.new')}
+            className="grid h-[164px] place-items-center rounded-[14px] text-fg-2 outline-dashed outline-1 -outline-offset-1 outline-[color-mix(in_srgb,var(--ab-fg)_22%,transparent)] data-[drop-on]:bg-accent-soft data-[drop-on]:text-accent data-[drop-on]:shadow-[inset_0_0_0_1px_var(--color-accent-strong)] data-[drop-on]:outline-transparent"
+          >
+            <span className="flex flex-col items-center gap-2 text-copy">
+              <Icon icon={FolderPlus} size={20} />
+              {t('library.folder.new')}
+            </span>
+          </div>
+        </li>
+      ) : null}
     </ul>
   );
 }
@@ -55,16 +75,24 @@ function FolderTile({ folder, owner, onOpen }: { folder: FolderInfo; owner: bool
   const sheets = folder.peek.slice(0, 3);
   const id = `folder-tile-${folder.id}`;
   const avatar = owner && bot;
+  const drag = useDragOps();
+  const dragging = drag?.dragging ?? null;
+  const lifted = dragging?.kind === 'folder' && subtreeOf(all, dragging.folder.id).has(folder.id);
   return (
-    <div className="group/folder relative h-[164px]">
-      <button type="button" onClick={() => onOpen()} disabled={!!naming} aria-labelledby={`${id}-name ${id}-detail`} className="absolute inset-0 rounded-[14px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
-        <span aria-hidden className="absolute start-0 top-0 h-[22px] w-[42%] rounded-t-[14px] bg-[var(--ab-surface)]" />
-        <span aria-hidden className="absolute inset-x-0 top-[14px] bottom-0 rounded-[14px] rounded-ss-none bg-[var(--ab-surface)]" />
+    <div
+      data-drop={JSON.stringify({ kind: 'folder', folderId: folder.id })}
+      data-drop-name={folder.name}
+      data-spring={`folder:${folder.botId}:${folder.id}`}
+      className={cn('group/folder relative h-[164px] transition-opacity duration-[120ms]', lifted && 'opacity-40')}
+    >
+      <button type="button" onClick={() => onOpen()} onPointerDown={(e) => { if (!naming) drag?.pressFolder(e, folder); }} onDragStart={(e) => e.preventDefault()} disabled={!!naming} aria-labelledby={`${id}-name ${id}-detail`} className="absolute inset-0 rounded-[14px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+        <span aria-hidden className="absolute start-0 top-0 h-[22px] w-[42%] rounded-t-[14px] bg-[var(--ab-surface)] group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--ab-surface))]" />
+        <span aria-hidden className="absolute inset-x-0 top-[14px] bottom-0 rounded-[14px] rounded-ss-none bg-[var(--ab-surface)] group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--ab-surface))]" />
         <span aria-hidden className="absolute inset-x-3 top-[30px] h-24">
-          {sheets.map((item, n) => ({ item, slot: SLOTS[n]! })).sort((a, b) => a.slot - b.slot).map(({ item, slot }) => <Sheet key={item.key} item={item} at={FAN[slot]!} />)}
+          {sheets.map((item, n) => ({ item, slot: SLOTS[n]! })).sort((a, b) => a.slot - b.slot).map(({ item, slot }) => <Sheet key={item.key} item={item} at={FAN[slot]!} still={!!dragging} />)}
         </span>
       </button>
-      <span className={cn('pointer-events-none absolute inset-x-0 bottom-0 flex h-[60px] flex-col justify-center rounded-[14px] border-t-2 border-[var(--ab-content)] bg-[color-mix(in_srgb,var(--ab-fg)_6%,var(--ab-surface))] ps-3 group-hover/folder:bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))]', avatar ? 'pe-11' : 'pe-9')}>
+      <span className={cn('pointer-events-none absolute inset-x-0 bottom-0 flex h-[60px] flex-col justify-center rounded-[14px] border-t-2 border-[var(--ab-content)] lib-panel bg-[color-mix(in_srgb,var(--ab-fg)_6%,var(--ab-surface))] ps-3 group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_18%,var(--ab-surface))]', !dragging && 'group-hover/folder:bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))]', avatar ? 'pe-11' : 'pe-9')}>
         {naming ? <TileName folder={folder} /> : <span id={`${id}-name`} className="block truncate text-copy font-medium text-fg">{folder.name}</span>}
         <span id={`${id}-detail`} className="block truncate text-ui text-fg-2">{detail}</span>
       </span>
@@ -91,13 +119,13 @@ function FolderTile({ folder, owner, onOpen }: { folder: FolderInfo; owner: bool
 }
 
 /** one of a folder's newest files peeking out: the picture itself, else its type's badge */
-function Sheet({ item, at }: { item: LibraryItem; at: (typeof FAN)[number] }) {
+function Sheet({ item, at, still }: { item: LibraryItem; at: (typeof FAN)[number]; still: boolean }) {
   const src = useItemSrc(item);
   const style = { '--x': at.x, '--y': `${at.rest}px`, '--r': `${at.turn}deg`, '--y2': `${at.lift}px`, '--r2': `${at.turnUp}deg` } as CSSProperties;
   return (
     <span
       style={style}
-      className="chat-page absolute start-[22%] top-0 aspect-[4/3] w-[56%] overflow-hidden rounded-[8px] border-2 border-[var(--ab-content)] bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))] transition-transform duration-[160ms] ease-out [transform:translate(var(--x),var(--y))_rotate(var(--r))] [@media(hover:hover)]:group-hover/folder:[transform:translate(var(--x),var(--y2))_rotate(var(--r2))] motion-reduce:transition-none"
+      className={cn('chat-page absolute start-[22%] top-0 aspect-[4/3] w-[56%] overflow-hidden rounded-[8px] border-2 border-[var(--ab-content)] bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))] transition-transform duration-[160ms] ease-out [transform:translate(var(--x),var(--y))_rotate(var(--r))] group-data-[drop-on]/folder:[transform:translate(var(--x),var(--y2))_rotate(var(--r2))] motion-reduce:transition-none', !still && '[@media(hover:hover)]:group-hover/folder:[transform:translate(var(--x),var(--y2))_rotate(var(--r2))]')}
     >
       {isPicture(item) && src ? <RevealImg src={src} cells={6} className="absolute inset-0 size-full" imgClassName="size-full object-cover" />
         : <span className="absolute inset-0 grid place-items-center"><TypeBadge item={item} size={40} /></span>}

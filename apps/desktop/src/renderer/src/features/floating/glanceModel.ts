@@ -10,6 +10,27 @@ export const isAsk = (r: Reason): boolean => r === 'question' || r === 'approval
 /** One thing the island wakes for: an ask waiting on the person, or news they haven't seen. */
 export interface Wake { key: string; botId: string; botName: string; reason: Reason; at: number }
 
+/**
+ * The waiting chats to fetch so the question each one waits on shows: each once, never while it loads, and again only after it has
+ * loaded (a reconnect marks loaded chats stale). `asked` is the caller's record of what it has fetched, kept here.
+ * Fetching touches the store, so asking for the same chat on every change would never settle.
+ */
+export function chatsToLoad(
+  threads: readonly { id: string; status: string; source?: string }[],
+  convo: Readonly<Record<string, { loaded: boolean; loading: boolean } | undefined>>,
+  asked: Set<string>,
+): string[] {
+  const out: string[] = [];
+  for (const th of threads) {
+    const c = convo[th.id];
+    if (c?.loaded) { asked.delete(th.id); continue; }
+    if (th.status !== 'waiting' || th.source === 'group' || c?.loading || asked.has(th.id)) continue;
+    asked.add(th.id);
+    out.push(th.id);
+  }
+  return out;
+}
+
 /** a finished turn at least this long is a long task done, not just a reply */
 export const LONG_TURN_MS = 2 * 60_000;
 
