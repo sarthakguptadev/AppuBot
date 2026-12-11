@@ -34,7 +34,7 @@ import { createLinuxPowerHost, createPowerHost, createWindowsPowerHost } from '.
 import { svgToJpeg } from './electron/svgImage';
 import { printPdf, svgToPng } from './electron/documents';
 import { pageFont } from './electron/pageFont';
-import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchSystemQuit } from './electron/quit';
+import { requestQuit, settleQuitPrompt, stillRunningHint, systemQuitting, watchQuitKeys, watchSystemQuit } from './electron/quit';
 import { relaunchHidden } from './core/services/updateRestart';
 import { voiceBarBot } from './electron/voiceBar';
 import { loginItem, notificationAccess, openedAtLogin, requestNotifications } from './electron/systemAccess';
@@ -42,7 +42,7 @@ import { createTray } from './electron/tray';
 import { startFloating } from './electron/floatingViews';
 import { startAppIcon } from './electron/appIcon';
 import { computerName, onComputerName } from './electron/computerName';
-import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, showChat, showMainWindow, showSettings } from './electron/window';
+import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, onMainWindow, showChat, showMainWindow, showSettings } from './electron/window';
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
@@ -358,6 +358,7 @@ async function main(): Promise<void> {
   setCloudLinksCore(core);
   // the window first: its page loads in its own process while the menu and the tray are built here
   // started by the OS at login, or back from an update restart that began out of sight: stay in the menu bar / tray
+  onMainWindow((w) => watchQuitKeys(() => core, w));
   const win = createMainWindow({ hidden: openedAtLogin() || relaunchHidden(paths.dataDir, app.getVersion()) });
   traceMark('main:window-created');
   win.once('ready-to-show', () => traceMark('win:ready-to-show'));

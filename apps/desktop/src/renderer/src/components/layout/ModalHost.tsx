@@ -9,6 +9,7 @@ import { ui, useStore, type Modal } from '../../lib/store';
 import { answerQuit, quitBody } from '../../lib/quit';
 import { useT } from '../../lib/i18n';
 import { QuickSwitcher } from './QuickSwitcher';
+import { QuitHint } from './QuitHint';
 import { WhatsNewDialog } from '../../features/whatsNew/WhatsNew';
 import { ImageGallery } from '../../features/chat/GalleryDialog';
 import { FileViewer } from '../../features/files/FileViewer';
@@ -156,6 +157,7 @@ export function ModalHost() {
       <ImageGallery />
       <FileViewer />
       <QuitDialog />
+      <QuitHint />
     </>
   );
 }

@@ -156,6 +156,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     relaunch: () => window.location.reload(),
     onQuitRequest: off,
     onQuitCancel: off,
+    onQuitHint: off,
     quitAck: noop,
     answerQuit: noop,
     voiceBarSize: noop,

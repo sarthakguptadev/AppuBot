@@ -147,6 +147,10 @@ export const en = {
   'app.quit.working_one': '{count} bot is working right now and will stop.',
   'app.quit.working_other': '{count} bots are working right now and will stop.',
   'app.quit.body': 'Your bots and routines stop, your phone can’t reach {thisMachine}, and Telegram goes quiet until you open AppuBot again.',
+  'app.quitHint.one': '{name} is working',
+  'app.quitHint.two': '{a} and {b} are working',
+  'app.quitHint.more': '{a}, {b} and others are working',
+  'app.quitHint.hold': 'Hold {keys} to quit',
   // this computer’s name when it has none of its own
   'app.thisMac': 'This Mac',
   'app.thisPc': 'This PC',
