@@ -83,7 +83,8 @@ export function Sankey({ data, width, height, title }: BodyProps) {
   return (
     <div ref={box} className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerLeave={() => setHot(null)} onKeyDown={step} onBlur={() => setHot(null)}>
       <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
-        <g transform="translate(0, 4)" className="dash-reveal">
+        <g transform="translate(0, 4)">
+          <g className="dash-reveal" style={{ animationDuration: '700ms' }}>
           {lay.links.map((l, i) => {
             const s = lay.nodes[l.source]!;
             const d = lay.nodes[l.target]!;
@@ -96,10 +97,11 @@ export function Sankey({ data, width, height, title }: BodyProps) {
                 fill={s.colour} opacity={dim ? 0.12 : 0.32} className="transition-opacity duration-150" onPointerMove={(e) => at(e, 'link', i)} />
             );
           })}
+          </g>
           {lay.nodes.map((n, i) => (
             <g key={i} onPointerMove={(e) => at(e, 'node', i)}>
-              <rect x={n.x} y={n.y} width={16} height={n.h} rx={Math.min(4, n.h / 2)} fill={n.colour} />
-              <text x={n.x + 22} y={n.y + n.h / 2} dy="0.32em" className="fill-[var(--ab-fg)] text-[12px] font-medium">
+              <rect x={n.x} y={n.y} width={16} height={n.h} rx={Math.min(4, n.h / 2)} fill={n.colour} className="dash-node-in" style={{ animationDelay: `${450 + Math.min(i, 10) * 20}ms` }} />
+              <text x={n.x + 22} y={n.y + n.h / 2} dy="0.32em" className="dash-fade fill-[var(--ab-fg)] text-[12px] font-medium" style={{ animationDelay: '800ms', animationDuration: '300ms' }}>
                 {n.name}<tspan className="fill-[var(--ab-muted)] font-normal tabular-nums">{`  ${fmt(n.value, true)}`}</tspan>
               </text>
             </g>
