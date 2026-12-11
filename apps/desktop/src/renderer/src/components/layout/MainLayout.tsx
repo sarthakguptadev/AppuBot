@@ -28,6 +28,10 @@ import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 
+/** the composer of the chat on screen: the last one in the window that can take the keys */
+const composerOnScreen = (): HTMLTextAreaElement | undefined =>
+  [...document.querySelectorAll<HTMLTextAreaElement>('textarea[data-composer]')].filter((t) => !t.disabled && t.offsetParent !== null).at(-1);
+
 function useShortcuts(): void {
   const cmd = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
   useHotkey((e) => cmd(e) && e.key.toLowerCase() === 'k', () => {
@@ -35,6 +39,13 @@ function useShortcuts(): void {
     if (m?.kind === 'quick') ui.closeModal(); else if (!isDialogOpen()) ui.openModal({ kind: 'quick' });
   });
   useHotkey((e) => cmd(e) && e.key === ',', () => ui.openSettings());
+  // ⇧Esc from anywhere in the window: back to typing in the chat on screen (not while a dialog holds the keys)
+  useHotkey((e) => e.shiftKey && e.key === 'Escape' && !cmd(e) && !e.altKey && !document.querySelector('[role=dialog], [role=alertdialog]') && !!composerOnScreen(), () => {
+    const el = composerOnScreen();
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  });
   // ⌘B / Ctrl+B folds the sidebar to its strip of avatars, or opens it again (an editor's own ⌘B, bold, comes first)
   useHotkey((e) => cmd(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b', () => toggleSidebar());
   // ⌘1…⌘9 jump to the n-th bot
