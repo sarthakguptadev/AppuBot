@@ -2,12 +2,13 @@
 // choices, then one line below with the next run, a hint or what is wrong. The state behind it is scheduleSentence.ts.
 // The older fields below (SchedState) are the workflow trigger's.
 import { Cron } from 'croner';
-import { clockHours, clockTime, cronToSpec, intlLocale, parseTimeValue, shortDayName, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
+import { clockTime, cronToSpec, intlLocale, parseTimeValue, shortDayName, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
 import { useRef, useState } from 'react';
 import { Button, FIELD_HINT, Icon, Menu, Popover, cn, type MenuItems } from '../../components/ui';
 import { ChevronLeft, ChevronRight, Clock } from '../../components/ui/icons';
+import { CHIP, DayChip, DaysChip, TimeChip, hourName } from './scheduleParts';
 import { useT } from '../../lib/i18n';
-import { CRON_MAX, HOUR_STEPS, SCHED_KINDS, WEEK, WEEKDAYS, cronOfSentence, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
+import { CRON_MAX, HOUR_STEPS, SCHED_KINDS, WEEK, cronOfSentence, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
 
 type Freq = ScheduleSpec['kind'];
 
@@ -44,9 +45,6 @@ export function cronOf(st: SchedState): string | null {
   return specToCron({ kind: st.freq, ...t });
 }
 
-/** a part of the sentence: its value, opening its choices */
-const CHIP = 'squircle inline-flex h-7 shrink-0 items-center rounded-[8px] bg-surface-2 px-2.5 text-copy text-fg outline-none hover:bg-surface-3 aria-expanded:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-50';
-
 function Chip({ label, text, items, scroll }: { label: string; text: string; items: MenuItems; scroll?: boolean }) {
   return (
     <Menu
@@ -59,13 +57,6 @@ function Chip({ label, text, items, scroll }: { label: string; text: string; ite
   );
 }
 
-/** an hour: 4 PM on a 12-hour clock, 16:00 on a 24-hour one */
-const hourName = (h: number) => {
-  const twelve = new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric', ...clockHours() }).resolvedOptions().hourCycle?.startsWith('h1');
-  return twelve ? new Date(2000, 0, 1, h).toLocaleTimeString(intlLocale(), { hour: 'numeric', ...clockHours() }) : clockTime(new Date(2000, 0, 1, h).getTime());
-};
-/** a time as a chip shows it: on the hour just the hour (4 PM), else with its minutes (8:55 AM) */
-const timeName = (v: string) => { const t = parseTimeValue(v) ?? { hour: 9, minute: 0 }; return t.minute ? clockTime(new Date(2000, 0, 1, t.hour, t.minute).getTime()) : hourName(t.hour); };
 const monthName = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString(intlLocale(), { month: 'short' });
 const hoursName = (n: number) => new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(n);
 const minuteName = (m: number) => ':' + String(m).padStart(2, '0');
@@ -121,7 +112,6 @@ function DateChip({ value, onChange, label }: { value: string; onChange: (v: str
   );
 }
 
-const TIMES = Array.from({ length: 96 }, (_, i) => timeValue(Math.floor(i / 4), (i % 4) * 15));
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 /** How often and when, as one sentence; `onChange` gets the whole schedule. */
@@ -129,19 +119,8 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
   const t = useT();
   const set = (p: Partial<Sentence>) => onChange({ ...s, ...p });
   const word = (k: string) => <span className="text-copy text-muted">{t('planning.sched.' + k)}</span>;
-  const weekdays = s.days.length === 5 && WEEKDAYS.every((d) => s.days.includes(d));
-  const daysText = s.days.length === 7 ? t('planning.sched.everyDay') : weekdays ? t('planning.sched.weekdays') : WEEK.filter((d) => s.days.includes(d)).map(shortDayName).join(', ');
-  const toggleDay = (d: number) => set({ days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d] });
-  const daysChip = (
-    <Chip label={t('routines.dialog.days')} text={daysText || '—'} items={[
-      { label: t('planning.sched.everyDay'), checked: s.days.length === 7, onSelect: () => set({ days: [...WEEK] }) },
-      { label: t('planning.sched.weekdays'), checked: weekdays, onSelect: () => set({ days: [...WEEKDAYS] }) },
-      'separator',
-      ...WEEK.map((d) => ({ label: shortDayName(d), checked: s.days.includes(d), onSelect: () => toggleDay(d) })),
-    ]} />
-  );
-  const times = [...new Set([...TIMES, s.time])].sort();
-  const timeChip = <Chip scroll label={t('routines.dialog.time')} text={timeName(s.time)} items={times.map((v) => ({ label: timeName(v), checked: v === s.time, current: v === s.time, onSelect: () => set({ time: v }) }))} />;
+  const daysChip = <DaysChip label={t('routines.dialog.days')} days={s.days} onChange={(days) => set({ days })} />;
+  const timeChip = <TimeChip label={t('routines.dialog.time')} value={s.time} onChange={(time) => set({ time })} />;
   const hourChip = (label: string, value: number, hours: number[], key: 'from' | 'to') => (
     <Chip scroll label={label} text={hourName(value)} items={hours.map((h) => ({ label: hourName(h), checked: h === value, current: h === value, onSelect: () => set({ [key]: h }) }))} />
   );
@@ -192,7 +171,7 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
         ) : s.kind === 'weekly' ? (
           <>
             {word('on')}
-            <Chip label={t('routines.dialog.days')} text={shortDayName(s.weekday)} items={WEEK.map((d) => ({ label: shortDayName(d), checked: d === s.weekday, onSelect: () => set({ weekday: d }) }))} />
+            <DayChip label={t('routines.dialog.days')} day={s.weekday} onChange={(weekday) => set({ weekday })} />
             {word('at')}
             {timeChip}
           </>

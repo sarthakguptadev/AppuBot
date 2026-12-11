@@ -220,7 +220,7 @@ export class RoutinesService {
       if (!list.some((s) => s.id === r.id)) list.push({ id: r.id, name: r.name, at: Date.now() });
       this.skipped.set(r.botId, list);
       this.ctx.log.info(`routine ${r.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
-      this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true });
+      this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true, ...(o.due ? {} : { manual: true }) });
       this.finish(r, {}, o.due);
       return this.ctx.s.threads.chatFor(r.botId);
     }
@@ -250,7 +250,7 @@ export class RoutinesService {
     // "Just keep it in the chat": no notification when it's done (errors still notify)
     // (named on the message, so the chat shows it as one line under its name and folds its runs with nothing to say)
     const sent = this.ctx.s.chat.send({ threadId: thread.id, text: r.prompt, attachments: [], images: [] }, 'routine', { quiet: r.deliverTo === 'thread', routine: { id: r.id, name: r.name } });
-    this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), threadId: thread.id, messageId: sent.agentMessageId });
+    this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), threadId: thread.id, messageId: sent.agentMessageId, ...(o.due ? {} : { manual: true }) });
     this.finish(r, { lastRunAt: Date.now(), lastThreadId: thread.id }, o.due);
     return this.ctx.s.threads.require(thread.id);
   }
@@ -285,7 +285,7 @@ export class RoutinesService {
     };
     const now = Date.now();
     return kept.map((x) => ({
-      routineId: x.routineId, botId: x.botId, at: x.at, ...(x.threadId ? { threadId: x.threadId } : {}),
+      routineId: x.routineId, botId: x.botId, at: x.at, ...(x.threadId ? { threadId: x.threadId } : {}), ...(x.manual ? { manual: true } : {}),
       status: x.skipped ? 'skipped' : runStatus(x.threadId && x.messageId ? replyOf(x.threadId, x.messageId) : undefined, x.at, now),
     }));
   }
