@@ -10,6 +10,7 @@ import { onLibraryFolders } from '../../lib/events';
 import { pushToast, useStore } from '../../lib/store';
 import { t, tn } from '../../lib/i18n';
 import { batches, childrenOf, freeName, subtreeOf, type FolderInfo } from './folders';
+import { botName } from './botNames';
 
 /** a folder's name field: in the side panel or on its tile; `fresh` for one just made */
 export interface Naming { id: string; where: 'side' | 'tile'; fresh: boolean }
@@ -30,6 +31,11 @@ export interface FolderOps {
   remove(id: string): void;
   /** files into a folder of the bot they came from, or out of any (null) */
   move(files: LibraryItem[], folderId: string | null): void;
+  /**
+   * A folder into another of its bot's (or its top: null), before a sibling (null: last). Into a new place it says so
+   * in a toast with Undo (back where it was); between siblings it just moves.
+   */
+  relocate(id: string, parentId: string | null, before?: string | null): void;
   /** the page moved on: an open name field keeps what it has */
   settle(): void;
 }
@@ -237,7 +243,7 @@ export function useFolders(o: {
       if (!base || !f) return;
       const ids = subtreeOf(base.folders, id);
       const gone = base.folders.flatMap((x, at) => (ids.has(x.id) ? [{ folder: x, at }] : []));
-      const bot = bots.find((b) => b.id === f.botId)?.name ?? '';
+      const bot = botName(bots, f.botId);
       live.current.onGone(ids, f.botId);
       change({ type: 'delete', id }, (r) => {
         live.current.onChanged();
@@ -252,6 +258,26 @@ export function useFolders(o: {
       });
     },
     move(files, folderId) { if (files.length) moveFiles(files, folderId); },
+    relocate(id, parentId, before) {
+      settle();
+      const base = q.current.shown;
+      const f = base?.folders.find((x) => x.id === id);
+      if (!base || !f) return;
+      const siblings = childrenOf(base.folders, f.botId, f.parentId);
+      const next = siblings[siblings.indexOf(f) + 1]?.id ?? null;
+      const from = f.parentId;
+      const ok = change({ type: 'move', id, parentId, ...(before ? { before } : {}) });
+      if (!ok || from === parentId) return;
+      const place = parentId ? q.current.shown?.folders.find((x) => x.id === parentId)?.name ?? '' : botName(bots, f.botId);
+      pushToast({
+        level: 'success',
+        title: t('library.folder.moved', { name: f.name, place }),
+        actions: [{ label: t('library.undo'), onClick: () => {
+          const back = next && q.current.shown?.folders.some((x) => x.id === next && x.parentId === from) ? next : undefined;
+          change({ type: 'move', id, parentId: from, ...(back ? { before: back } : {}) });
+        } }],
+      });
+    },
     settle,
   };
 }

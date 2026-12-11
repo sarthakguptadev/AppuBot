@@ -130,7 +130,7 @@ export class WorkflowsService {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
     if (p.nodes?.some((n) => n.kind === 'unknown' || n.more)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
     const now = Date.now();
-    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), ...(madeBy ? { madeBy } : {}), id: newId('wfl'), createdAt: now, updatedAt: now });
+    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, ...(madeBy ? { madeBy } : {}), id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
     this.save(w, false);
     return this.schedule(w, true);

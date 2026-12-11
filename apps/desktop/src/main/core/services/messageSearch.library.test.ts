@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LibraryQuerySchema, type Bot, type FileAttachment, type LibraryItem, type LibraryQuery, type Message, type Part } from '@appubot/protocol';
+import { LibraryQuerySchema, WORKFLOW_CHAT_RUN, type Bot, type FileAttachment, type LibraryItem, type LibraryQuery, type Message, type Part } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -349,5 +349,93 @@ describe("the Library's folders", () => {
     folders.change({ type: 'create', folder: folder('fld_gone', gone.id, 'Old') });
     await core.services.bots.delete(gone.id, false);
     expect(folders.list().folders.some((f) => f.id === 'fld_gone')).toBe(false);
+  });
+});
+
+describe("a bot's Library folder tools", () => {
+  it('lists its own folders by path and organizes them by path and file key, never reaching another bot\'s', () => {
+    const cleo = core.services.bots.create({ name: 'Cleo', providerId: 'claude-code' });
+    const t = core.services.threads.create({ botId: cleo.id, title: 'Trip' });
+    const a = upload('beach.png', 'image/png', t.id);
+    const b = upload('plan.md', 'text/markdown', t.id);
+    core.services.threads.addMessage(message(t.id, 990, 'user', [{ type: 'file', file: a }, { type: 'file', file: b }]));
+    const me = { botId: cleo.id, threadId: t.id };
+    const tools = core.services.libraryTools;
+    const key = (f: FileAttachment) => everything({ botId: cleo.id }).find((i) => i.file?.id === f.id)!.key;
+    expect(tools.folders(me, {}).text).toContain('You have no Library folders yet.');
+    expect(tools.organize(me, { action: 'create', folder: 'Trips/Goa', files: [key(a)] }).text).toBe('Made Trips/Goa, and put 1 file in it.');
+    const listed = tools.folders(me, {}).text;
+    expect(listed).toContain('Trips/Goa/');
+    expect(listed).toContain(`${key(a)}: beach.png`);
+    expect(listed).toContain(`${key(b)}: plan.md`);
+    expect(tools.organize(me, { action: 'place', to: 'trips/goa', files: [key(b)] }).text).toBe('Put 1 file in Trips/Goa.');
+    expect(tools.organize(me, { action: 'rename', folder: 'Trips/Goa', name: 'Goa 2026' }).text).toBe('Renamed Trips/Goa to Trips/Goa 2026.');
+    expect(tools.organize(me, { action: 'move', folder: 'Trips/Goa 2026' }).text).toBe('Moved Goa 2026 to the top.');
+    expect(tools.organize(me, { action: 'delete', folder: 'Trips' }).text).toBe('Deleted Trips. 0 files now in no folder; nothing changed on disk.');
+    expect(tools.organize(me, { action: 'delete', folder: 'Goa 2026' }).text).toBe('Deleted Goa 2026. 2 files now in no folder; nothing changed on disk.');
+    expect(() => tools.organize(me, { action: 'rename', folder: 'Nowhere', name: 'X' })).toThrow(/No folder "Nowhere"/);
+    // another bot's files and folders stay out of reach
+    const song = everything({ botId: ben.id })[0]!;
+    expect(() => tools.organize(me, { action: 'place', to: 'Music', files: [song.key] })).toThrow('Only your own files go in your folders.');
+    expect(() => tools.organize(me, { action: 'place', to: 'Music', files: ['msg_nope:0'] })).toThrow('A file key is not in the Library');
+    expect(tools.folders(me, {}).text).not.toContain('Music');
+    expect(tools.folders(me, {}).text).not.toContain('Mixes');
+  });
+});
+
+describe("a workflow's outputs", () => {
+  it('list apart, count for a bot only once in its folder, and leave the workflow\'s own chat out', () => {
+    const w = core.services.workflows.create({ name: 'Morning brief', nodes: [], edges: [] });
+    const run = core.services.threads.create({ botId: ada.id, title: 'Morning brief', workflow: { id: w.id, runId: 'wfr_1' } } as never);
+    const old = core.services.threads.create({ botId: ada.id, title: 'Gone flow', workflow: { id: 'wf_gone', runId: 'wfr_2' } } as never);
+    const builder = core.services.threads.create({ botId: ada.id, title: 'Morning brief', workflow: { id: w.id, runId: WORKFLOW_CHAT_RUN } } as never);
+    const a = upload('brief.pdf', 'application/pdf', run.id);
+    const b = upload('old.txt', 'text/plain', old.id);
+    const c = upload('draft.md', 'text/markdown', builder.id);
+    core.services.threads.addMessage(message(run.id, 1000, 'agent', [{ type: 'file', file: a }]));
+    core.services.threads.addMessage(message(old.id, 1001, 'agent', [{ type: 'file', file: b }]));
+    core.services.threads.addMessage(message(builder.id, 1002, 'agent', [{ type: 'file', file: c }]));
+    const names = (q: LibraryQuery) => everything(q).map((i) => i.file?.name);
+    const brief = everything({}).find((i) => i.file?.id === a.id)!;
+    expect(brief.workflow).toEqual({ id: w.id, name: 'Morning brief' });
+    expect(everything({}).find((i) => i.file?.id === b.id)?.workflow).toEqual({ id: 'wf_gone', name: 'Gone flow' });
+    expect(everything({}).find((i) => i.file?.id === c.id)?.workflow).toBeUndefined();
+    expect(names({ workflowId: w.id })).toEqual(['brief.pdf']);
+    // not the bot's, not in Recent's held files, not in no folder
+    expect(names({ botId: ada.id })).not.toContain('brief.pdf');
+    expect(names({ botId: ada.id })).toContain('draft.md');
+    expect(names({ held: true })).not.toContain('brief.pdf');
+    expect(names({ unsorted: true })).not.toContain('brief.pdf');
+    const before = core.services.search.libraryPlaces(0);
+    expect(before.workflows).toEqual(expect.arrayContaining([{ workflowId: w.id, name: 'Morning brief', count: 1 }, { workflowId: 'wf_gone', name: 'Gone flow', count: 1 }]));
+    // in one of the bot's folders it counts as the bot's
+    core.services.libraryFolders.change({ type: 'create', folder: { id: 'fld_briefs', botId: ada.id, parentId: null, name: 'Briefs', createdAt: T0 }, keys: [brief.key] });
+    expect(names({ botId: ada.id })).toContain('brief.pdf');
+    expect(names({ held: true })).toContain('brief.pdf');
+    expect(names({ folderId: 'fld_briefs' })).toEqual(['brief.pdf']);
+    expect(names({ workflowId: w.id })).toEqual(['brief.pdf']);
+    const after = core.services.search.libraryPlaces(0);
+    expect(after.bots.find((x) => x.botId === ada.id)!.count).toBe(before.bots.find((x) => x.botId === ada.id)!.count + 1);
+    expect(after.unsorted).toBe(before.unsorted);
+    expect(after.total).toBe(before.total);
+  });
+
+  it("go in any bot's folders, and a bot's tools reach one only once it is in that bot's folder", () => {
+    const w = core.services.workflows.create({ name: 'Digest', nodes: [], edges: [] });
+    const run = core.services.threads.create({ botId: ada.id, title: 'Digest', workflow: { id: w.id, runId: 'wfr_9' } } as never);
+    const a = upload('digest.md', 'text/markdown', run.id);
+    core.services.threads.addMessage(message(run.id, 1010, 'agent', [{ type: 'file', file: a }]));
+    const key = everything({ workflowId: w.id })[0]!.key;
+    const folders = core.services.libraryFolders;
+    folders.change({ type: 'create', folder: { id: 'fld_ben_reads', botId: ben.id, parentId: null, name: 'Reads', createdAt: T0 } });
+    const me = { botId: ben.id, threadId: run.id };
+    expect(() => core.services.libraryTools.organize(me, { action: 'place', to: 'Reads', files: [key] })).toThrow('Only your own files go in your folders.');
+    folders.change({ type: 'place', keys: [key], folderId: 'fld_ben_reads' });
+    expect(everything({ botId: ben.id }).map((i) => i.file?.name)).toContain('digest.md');
+    expect(everything({ botId: ada.id }).map((i) => i.file?.name)).not.toContain('digest.md');
+    expect(core.services.search.libraryPlaces(0).bots.find((x) => x.botId === ben.id)!.count).toBeGreaterThan(0);
+    expect(core.services.libraryTools.organize(me, { action: 'place', to: 'Reads/Later', files: [key] }).text).toBe('Put 1 file in Reads/Later.');
+    const ada2 = { botId: ada.id, threadId: run.id };
+    expect(() => core.services.libraryTools.organize(ada2, { action: 'create', folder: 'Mine', files: [key] })).toThrow('Only your own files go in your folders.');
   });
 });

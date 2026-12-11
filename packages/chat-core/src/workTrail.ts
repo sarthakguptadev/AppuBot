@@ -482,6 +482,8 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'update_workflow': return { verb: tr(k('shared.trail.changedWorkflow')) };
     case 'run_workflow': return { verb: tr(k(r.dry_run === true ? 'shared.trail.dryRanWorkflow' : 'shared.trail.ranWorkflow')) };
     case 'list_workflow_runs': return { verb: tr(k('shared.trail.readWorkflowRuns')) };
+    case 'library_folders': return { verb: tr(k('shared.trail.readLibrary')) };
+    case 'library_organize': return { verb: tr(k('shared.trail.organizedLibrary')) };
     case 'vault_list': return { verb: tr(k('shared.trail.lookedInVault')) };
     case 'vault_fill': return { verb: tr(k('shared.trail.filledFromVault')) };
     case 'vault_key': return { verb: tr(k('shared.trail.usedVaultKey')) };
