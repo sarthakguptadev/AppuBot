@@ -87,6 +87,7 @@ export default {
   'nav.account.support': 'Support',
   'nav.account.chat': 'Mit uns chatten',
   'nav.account.email': 'E-Mail an uns',
+  'nav.help.report': 'Problem melden',
   'nav.account.logOut': 'Abmelden',
   'app.error.generic': 'Etwas ist schiefgelaufen',
   'app.error.loadThread': 'Thread konnte nicht geladen werden',

@@ -89,6 +89,7 @@ export default {
   'nav.account.support': 'Pomoc',
   'nav.account.chat': 'Napisz do nas na czacie',
   'nav.account.email': 'Napisz e-mail',
+  'nav.help.report': 'Zgłoś problem',
   'nav.account.logOut': 'Wyloguj się',
   'app.error.generic': 'Coś poszło nie tak',
   'app.error.loadThread': 'Nie udało się wczytać wątku',

@@ -87,6 +87,7 @@ export default {
   'nav.account.support': 'Destek',
   'nav.account.chat': 'Bizimle sohbet et',
   'nav.account.email': 'Bize e-posta gönder',
+  'nav.help.report': 'Sorun bildir',
   'nav.account.logOut': 'Oturumu kapat',
   'app.error.generic': 'Bir şeyler ters gitti',
   'app.error.loadThread': 'Konuşma yüklenemedi',

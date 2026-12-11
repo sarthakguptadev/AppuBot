@@ -103,6 +103,7 @@ export const en = {
   'nav.account.support': 'Support',
   'nav.account.chat': 'Chat with us',
   'nav.account.email': 'Email us',
+  'nav.help.report': 'Report a problem',
   'nav.account.logOut': 'Log out',
   // what the renderer’s lib shows: toasts, errors, confirmations
   'app.error.generic': 'Something went wrong',

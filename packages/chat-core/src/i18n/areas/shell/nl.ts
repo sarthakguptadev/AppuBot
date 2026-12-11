@@ -87,6 +87,7 @@ export default {
   'nav.account.support': 'Support',
   'nav.account.chat': 'Chat met ons',
   'nav.account.email': 'Mail ons',
+  'nav.help.report': 'Probleem melden',
   'nav.account.logOut': 'Uitloggen',
   'app.error.generic': 'Er ging iets mis',
   'app.error.loadThread': 'Gesprek kon niet worden geladen',

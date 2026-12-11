@@ -87,6 +87,7 @@ export default {
   'nav.account.support': 'সহায়তা',
   'nav.account.chat': 'আমাদের সাথে চ্যাট করুন',
   'nav.account.email': 'আমাদের ইমেল করুন',
+  'nav.help.report': 'সমস্যা জানান',
   'nav.account.logOut': 'লগ আউট',
   'app.error.generic': 'কিছু একটা ভুল হয়েছে',
   'app.error.loadThread': 'থ্রেড লোড করা যায়নি',

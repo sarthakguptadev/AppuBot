@@ -86,6 +86,7 @@ export default {
   'nav.account.support': 'ฝ่ายช่วยเหลือ',
   'nav.account.chat': 'แชทกับเรา',
   'nav.account.email': 'ส่งอีเมลถึงเรา',
+  'nav.help.report': 'รายงานปัญหา',
   'nav.account.logOut': 'ออกจากระบบ',
   'app.error.generic': 'เกิดข้อผิดพลาด',
   'app.error.loadThread': 'โหลดบทสนทนาไม่ได้',

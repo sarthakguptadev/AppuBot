@@ -86,6 +86,7 @@ export default {
   'nav.account.support': 'サポート',
   'nav.account.chat': 'チャットで問い合わせ',
   'nav.account.email': 'メールで問い合わせ',
+  'nav.help.report': '問題を報告',
   'nav.account.logOut': 'ログアウト',
   'app.error.generic': '問題が発生しました',
   'app.error.loadThread': 'スレッドを読み込めませんでした',

@@ -86,6 +86,7 @@ export default {
   'nav.account.support': '支持',
   'nav.account.chat': '与我们聊天',
   'nav.account.email': '给我们发邮件',
+  'nav.help.report': '报告问题',
   'nav.account.logOut': '退出登录',
   'app.error.generic': '出了点问题',
   'app.error.loadThread': '无法加载对话',

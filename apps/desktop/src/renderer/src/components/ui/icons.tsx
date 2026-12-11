@@ -11,6 +11,7 @@ import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardCopyIcon, Clipboar
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon, UnavailableIcon } from '@hugeicons/core-free-icons';
 import { BrowserIcon } from '@hugeicons/core-free-icons';
 import { AlarmClockIcon } from '@hugeicons/core-free-icons';
+import { Bug01Icon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { DecimalsArrowRightIcon, HashtagIcon, LeftToRightListBulletIcon, PackageIcon, RadioButtonIcon } from '@hugeicons/core-free-icons';
 import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
@@ -244,6 +245,7 @@ export const Gauge = createIcon(DashboardSpeed01Icon, 'Gauge');
 /* ---------- status ---------- */
 export const Info = createIcon(InformationCircleIcon, 'Info');
 export const AlertCircle = createIcon(AlertCircleIcon, 'AlertCircle');
+export const Bug = createIcon(Bug01Icon, 'Bug');
 export const AlertTriangle = createIcon(Alert02Icon, 'AlertTriangle');
 export const CheckCircle2 = createIcon(CheckmarkCircle02Icon, 'CheckCircle2');
 export const CircleCheck = CheckCircle2;

@@ -87,6 +87,7 @@ export default {
   'nav.account.support': 'Soporte',
   'nav.account.chat': 'Chatea con nosotros',
   'nav.account.email': 'Escríbenos',
+  'nav.help.report': 'Informar de un problema',
   'nav.account.logOut': 'Cerrar sesión',
   'app.error.generic': 'Algo salió mal',
   'app.error.loadThread': 'No se pudo cargar el hilo',

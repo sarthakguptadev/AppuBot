@@ -87,6 +87,7 @@ export default {
   'nav.account.support': 'Assistance',
   'nav.account.chat': 'Discuter avec nous',
   'nav.account.email': 'Nous écrire',
+  'nav.help.report': 'Signaler un problème',
   'nav.account.logOut': 'Se déconnecter',
   'app.error.generic': 'Une erreur s’est produite',
   'app.error.loadThread': 'Impossible de charger le fil',

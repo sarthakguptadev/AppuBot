@@ -86,6 +86,7 @@ export default {
   'nav.account.support': '지원',
   'nav.account.chat': '채팅 문의',
   'nav.account.email': '이메일 문의',
+  'nav.help.report': '문제 신고',
   'nav.account.logOut': '로그아웃',
   'app.error.generic': '문제가 발생했습니다',
   'app.error.loadThread': '스레드를 불러올 수 없습니다',
