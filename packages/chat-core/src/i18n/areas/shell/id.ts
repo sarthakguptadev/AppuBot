@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Kirim pesan ke {name} di sini',
   'threads.resize': 'Ubah ukuran',
   'threads.archiveFailed': 'Utas tidak dapat diarsipkan',
+  'threads.loadFailed': 'Utas tidak dapat dimuat',
   'threads.restoreFailed': 'Utas tidak dapat dikembalikan',
   'threads.empty.line1': 'Serahkan pekerjaannya ke bot.',
   'threads.empty.line2': 'Kembali saat sudah {done}.',

@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Написать {name} здесь',
   'threads.resize': 'Изменить размер',
   'threads.archiveFailed': 'Не удалось архивировать тред',
+  'threads.loadFailed': 'Не удалось загрузить треды',
   'threads.restoreFailed': 'Не удалось вернуть тред',
   'threads.empty.line1': 'Отдайте работу боту.',
   'threads.empty.line2': 'Вернитесь, когда всё {done}.',

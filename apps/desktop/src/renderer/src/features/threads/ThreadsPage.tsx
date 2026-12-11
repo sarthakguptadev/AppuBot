@@ -12,13 +12,14 @@ import { PageFrame } from '../../components/layout/PageHeader';
 import { BotAvatar, Button, Icon, Tooltip, cn } from '../../components/ui';
 import { AlertCircle, X } from '../../components/ui/icons';
 import { Composer } from '../chat/Composer';
-import { rpc } from '../../lib/gateway';
+import { call } from '../../lib/actions';
 import { t as tr, useT } from '../../lib/i18n';
 import { getState, upsertThreads, useStore } from '../../lib/store';
-import { ARCHIVED_SHOWN, boardRows, statusTone, type BoardGroup, type BoardRow, type BoardStatus } from './board';
+import { ARCHIVED_SHOWN, boardRows, statusTone, type BoardGroup, type BoardRow } from './board';
 import { BotPick } from './BotPick';
 import { TaskGlyph } from './TaskGlyph';
 import { ThreadPanel } from './ThreadPanel';
+import { statusText } from './status';
 import { ThreadsEmpty } from './ThreadsEmpty';
 import { loadPanelWidth, savePanelWidth } from './panelSize';
 import { START_DRAFT, commitStart, dismissStartError, dismissTook, isPendingId, pendingThread, queueStart, reassignStart, undoStart, useStarts } from './starts';
@@ -34,19 +35,6 @@ const GROUP_LABEL: Record<BoardGroup, () => string> = {
   waiting: () => tr('threads.group.waiting'),
   archived: () => tr('chat.threads.archived'),
 };
-
-function statusText(status: BoardStatus, live: string | undefined): string {
-  switch (status) {
-    case 'working': return live ?? tr('threads.status.working');
-    case 'approval': return tr('threads.status.approval');
-    case 'waiting': return tr('threads.status.waiting');
-    case 'blocked': return tr('threads.status.blocked');
-    case 'queued': return tr('sidebar.task.queued');
-    case 'done': return tr('threads.status.done');
-    case 'failed': return tr('sidebar.task.failed');
-    case 'stopped': return tr('sidebar.task.stopped');
-  }
-}
 
 const TONE: Record<ReturnType<typeof statusTone>, string> = {
   working: 'text-fg-2', attention: 'text-accent', danger: 'text-danger', quiet: 'text-muted',
@@ -227,7 +215,7 @@ export function ThreadsPage() {
   const [listed, setListed] = useState(false);
   useEffect(() => {
     if (conn !== 'connected') return;
-    void rpc('threads.list', { side: true, limit: LIST_LIMIT }).then((l) => upsertThreads(l.filter((x) => !!x.task))).catch(() => undefined).finally(() => setListed(true));
+    void call('threads.list', { side: true, limit: LIST_LIMIT }, { errorTitle: tr('threads.loadFailed') }).then((l) => { if (l) upsertThreads(l.filter((x) => !!x.task)); }).finally(() => setListed(true));
   }, [conn]);
 
   // undo: what was typed and its bot back in the box

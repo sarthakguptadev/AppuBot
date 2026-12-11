@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Nachricht an {name} hier',
   'threads.resize': 'Größe ändern',
   'threads.archiveFailed': 'Thread konnte nicht archiviert werden',
+  'threads.loadFailed': 'Threads konnten nicht geladen werden',
   'threads.restoreFailed': 'Thread konnte nicht zurückgeholt werden',
   'threads.empty.line1': 'Gib einem Bot die Arbeit.',
   'threads.empty.line2': 'Komm zurück, wenn sie {done} ist.',

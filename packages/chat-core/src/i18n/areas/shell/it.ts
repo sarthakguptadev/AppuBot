@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Scrivi a {name} qui',
   'threads.resize': 'Ridimensiona',
   'threads.archiveFailed': 'Impossibile archiviare il thread',
+  'threads.loadFailed': 'Impossibile caricare i thread',
   'threads.restoreFailed': 'Impossibile ripristinare il thread',
   'threads.empty.line1': 'Affida il lavoro a un bot.',
   'threads.empty.line2': 'Torna quando è {done}.',

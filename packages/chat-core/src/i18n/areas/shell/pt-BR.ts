@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Mensagem para {name} aqui',
   'threads.resize': 'Redimensionar',
   'threads.archiveFailed': 'Não foi possível arquivar a thread',
+  'threads.loadFailed': 'Não foi possível carregar as threads',
   'threads.restoreFailed': 'Não foi possível restaurar a thread',
   'threads.empty.line1': 'Passe o trabalho para um bot.',
   'threads.empty.line2': 'Volte quando estiver {done}.',

@@ -41,6 +41,7 @@ export const en = {
   'threads.reply': 'Message {name} here',
   'threads.resize': 'Resize',
   'threads.archiveFailed': 'Couldn’t archive the thread',
+  'threads.loadFailed': 'Couldn’t load threads',
   'threads.restoreFailed': 'Couldn’t bring the thread back',
   'threads.empty.line1': 'Give a bot the work.',
   'threads.empty.line2': 'Come back to it {done}.',

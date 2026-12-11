@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'এখানে {name}-কে লিখুন',
   'threads.resize': 'আকার বদলান',
   'threads.archiveFailed': 'থ্রেড আর্কাইভ করা গেল না',
+  'threads.loadFailed': 'থ্রেড লোড করা যায়নি',
   'threads.restoreFailed': 'থ্রেড ফেরানো গেল না',
   'threads.empty.line1': 'কাজটা একটা বটকে দিন।',
   'threads.empty.line2': 'ফিরে এসে দেখুন {done}।',

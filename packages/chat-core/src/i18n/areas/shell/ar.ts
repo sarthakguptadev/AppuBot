@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'راسل {name} هنا',
   'threads.resize': 'تغيير الحجم',
   'threads.archiveFailed': 'تعذّرت أرشفة المحادثة',
+  'threads.loadFailed': 'تعذّر تحميل المحادثات',
   'threads.restoreFailed': 'تعذّرت استعادة المحادثة',
   'threads.empty.line1': 'أعطِ العمل لبوت.',
   'threads.empty.line2': 'وعُد إليه وقد {done}.',

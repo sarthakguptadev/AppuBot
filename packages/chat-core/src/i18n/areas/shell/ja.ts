@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'ここで{name}にメッセージ',
   'threads.resize': 'サイズを変更',
   'threads.archiveFailed': 'スレッドをアーカイブできませんでした',
+  'threads.loadFailed': 'スレッドを読み込めませんでした',
   'threads.restoreFailed': 'スレッドを戻せませんでした',
   'threads.empty.line1': '仕事はボットに任せて。',
   'threads.empty.line2': '戻ったら{done}。',

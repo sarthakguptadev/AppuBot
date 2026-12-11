@@ -37,6 +37,7 @@ export default {
   'threads.reply': '{name} için buraya yaz',
   'threads.resize': 'Yeniden boyutlandır',
   'threads.archiveFailed': 'Dizi arşivlenemedi',
+  'threads.loadFailed': 'Diziler yüklenemedi',
   'threads.restoreFailed': 'Dizi geri getirilemedi',
   'threads.empty.line1': 'İşi bir bota ver.',
   'threads.empty.line2': 'Geri döndüğünde {done}.',

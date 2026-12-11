@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Bericht aan {name} hier',
   'threads.resize': 'Formaat wijzigen',
   'threads.archiveFailed': 'Thread kon niet worden gearchiveerd',
+  'threads.loadFailed': 'Threads konden niet worden geladen',
   'threads.restoreFailed': 'Thread kon niet worden teruggezet',
   'threads.empty.line1': 'Geef een bot het werk.',
   'threads.empty.line2': 'Kom terug als het {done} is.',

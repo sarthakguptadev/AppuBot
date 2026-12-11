@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Escribe a {name} aquí',
   'threads.resize': 'Cambiar tamaño',
   'threads.archiveFailed': 'No se pudo archivar el hilo',
+  'threads.loadFailed': 'No se pudieron cargar los hilos',
   'threads.restoreFailed': 'No se pudo recuperar el hilo',
   'threads.empty.line1': 'Dale el trabajo a un bot.',
   'threads.empty.line2': 'Vuelve cuando esté {done}.',

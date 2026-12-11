@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Napisz tu do {name}',
   'threads.resize': 'Zmień rozmiar',
   'threads.archiveFailed': 'Nie udało się zarchiwizować wątku',
+  'threads.loadFailed': 'Nie udało się wczytać wątków',
   'threads.restoreFailed': 'Nie udało się przywrócić wątku',
   'threads.empty.line1': 'Daj botowi robotę.',
   'threads.empty.line2': 'Wróć, gdy będzie {done}.',

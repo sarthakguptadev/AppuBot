@@ -37,6 +37,7 @@ export default {
   'threads.reply': '{name} को यहाँ लिखें',
   'threads.resize': 'आकार बदलें',
   'threads.archiveFailed': 'थ्रेड आर्काइव नहीं हो सका',
+  'threads.loadFailed': 'थ्रेड लोड नहीं हो सके',
   'threads.restoreFailed': 'थ्रेड वापस नहीं लाया जा सका',
   'threads.empty.line1': 'काम किसी बॉट को दें।',
   'threads.empty.line2': 'लौटें तो {done} मिले।',

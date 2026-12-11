@@ -37,6 +37,7 @@ export default {
   'threads.reply': '여기서 {name}에게 메시지',
   'threads.resize': '크기 조절',
   'threads.archiveFailed': '스레드를 보관하지 못했어요',
+  'threads.loadFailed': '스레드를 불러오지 못했어요',
   'threads.restoreFailed': '스레드를 되돌리지 못했어요',
   'threads.empty.line1': '일은 봇에게 맡기세요.',
   'threads.empty.line2': '돌아오면 {done}.',

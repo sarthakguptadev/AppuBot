@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'ส่งข้อความถึง {name} ที่นี่',
   'threads.resize': 'ปรับขนาด',
   'threads.archiveFailed': 'เก็บเธรดไม่ได้',
+  'threads.loadFailed': 'โหลดเธรดไม่ได้',
   'threads.restoreFailed': 'นำเธรดกลับมาไม่ได้',
   'threads.empty.line1': 'ส่งงานให้บอท',
   'threads.empty.line2': 'กลับมาแล้วงาน{done}',

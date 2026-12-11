@@ -6,6 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'motion/react';
 import '@fontsource-variable/caveat/wght.css';
+import type { BotMood } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
 import { BotAvatar, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -19,6 +20,8 @@ const SLOTS: { slot: SampleSlot; label: 'sidebar.needsYou' | 'threads.group.work
   { slot: 'working', label: 'threads.group.working', status: 'working' },
   { slot: 'waiting', label: 'threads.group.waiting', status: 'queued' },
 ];
+/** each sample's face as its errand moves: resting while it waits, at work, pleased once it has answered */
+const MOOD = { waiting: 'rest', working: 'working', needs: 'happy' } as const satisfies Record<SampleSlot, BotMood>;
 const ARRIVE = { duration: 0.62, ease: [0.16, 1, 0.3, 1] as const };
 const MOVE = { duration: 0.76, ease: [0.22, 1, 0.36, 1] as const };
 const LEAVE = { duration: 0.6, ease: 'easeOut' as const };
@@ -35,7 +38,7 @@ function SampleBoard({ bots }: { bots: readonly Bot[] }) {
   const slots = sampleSlots(n);
   const face = (k: number) => (bots.length ? bots[k % bots.length] : undefined);
   return (
-    <div aria-hidden inert className="threads-samples pointer-events-none mt-6 flex select-none flex-col gap-4 opacity-60">
+    <div aria-hidden inert className="threads-samples pointer-events-none mt-4 flex select-none flex-col gap-4 opacity-60">
       <LayoutGroup>
         {SLOTS.map(({ slot, label, status }) => {
           const k = slots[slot];
@@ -62,7 +65,7 @@ function SampleBoard({ bots }: { bots: readonly Bot[] }) {
                       <span className={cn('shrink truncate text-ui', slot === 'needs' ? 'text-accent' : slot === 'working' ? 'text-fg-2' : 'text-muted')}>
                         {slot === 'needs' ? t('threads.status.done') : slot === 'working' ? t(sampleOf(k).doing) : t('sidebar.task.queued')}
                       </span>
-                      {face(k) ? <BotAvatar bot={face(k)!} size={18} still /> : <span className="size-[18px] shrink-0" />}
+                      {face(k) ? <BotAvatar bot={face(k)!} size={18} mood={MOOD[slot]} still={!!reduce} /> : <span className="size-[18px] shrink-0" />}
                     </motion.div>
                   ) : null}
                 </AnimatePresence>

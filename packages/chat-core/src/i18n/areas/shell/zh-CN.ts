@@ -37,6 +37,7 @@ export default {
   'threads.reply': '在这里给{name}发消息',
   'threads.resize': '调整大小',
   'threads.archiveFailed': '无法归档线程',
+  'threads.loadFailed': '无法加载线程',
   'threads.restoreFailed': '无法恢复线程',
   'threads.empty.line1': '把活儿交给机器人。',
   'threads.empty.line2': '回来时已{done}。',

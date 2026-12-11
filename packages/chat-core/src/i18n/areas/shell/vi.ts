@@ -37,6 +37,7 @@ export default {
   'threads.reply': 'Nhắn {name} tại đây',
   'threads.resize': 'Đổi kích thước',
   'threads.archiveFailed': 'Không thể lưu trữ luồng',
+  'threads.loadFailed': 'Không thể tải các luồng',
   'threads.restoreFailed': 'Không thể khôi phục luồng',
   'threads.empty.line1': 'Giao việc cho một bot.',
   'threads.empty.line2': 'Quay lại khi đã {done}.',
