@@ -1,7 +1,9 @@
+import { useId, type ReactNode, type Ref } from 'react';
 import { HEADER_STRIP } from '../../features/chat/ChatHeader';
+import { cn } from '../ui';
 
 /**
- * A page in the chat's place (the Dashboard, the Library, Planning, Search): the chat header's strip, empty, so the
+ * A page in the chat's place that the rail doesn't open (Search): the chat header's strip, empty, so the
  * page starts where a chat does and the window drags from it. The page's name is for screen readers only.
  */
 export function PageStrip({ title }: { title: string }) {
@@ -9,6 +11,30 @@ export function PageStrip({ title }: { title: string }) {
     <header className={HEADER_STRIP}>
       <h1 className="sr-only">{title}</h1>
     </header>
+  );
+}
+
+/**
+ * A page the rail opens (Dashboard, Workflows, Usage, Planning, Library): a 38px header on the window's colour (the
+ * page's name, then its controls at the end, the room between dragging the window), and the page itself on a rounded
+ * panel under it. `lead` goes before the name (a back button in a narrow window); `titleHidden` leaves the name to
+ * screen readers when the lead already shows what the page is.
+ */
+export function PageFrame({ title, titleRef, titleHidden, lead, actions, className, panelClassName, children }: {
+  title: ReactNode; titleRef?: Ref<HTMLHeadingElement>; titleHidden?: boolean; lead?: ReactNode; actions?: ReactNode;
+  className?: string; panelClassName?: string; children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className={cn('page-frame flex min-w-0 flex-1 flex-col text-fg', className)}>
+      <header className="app-header drag flex min-h-[38px] shrink-0 flex-wrap items-center gap-x-2 pt-[2px] ps-[26px] pe-3">
+        {lead}
+        <h1 id={id} ref={titleRef} tabIndex={-1} className={titleHidden ? 'sr-only' : 'min-w-0 flex-1 truncate text-[14px] leading-5 font-medium text-fg outline-none'}>{title}</h1>
+        {titleHidden ? <span className="flex-1" /> : null}
+        {actions ? <div className="no-drag flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      </header>
+      <div className={cn('page-panel flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
+    </section>
   );
 }
 

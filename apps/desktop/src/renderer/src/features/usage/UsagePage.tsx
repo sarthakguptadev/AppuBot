@@ -3,6 +3,7 @@ import { threadTitle, updatedAgoText } from '@appubot/chat-core';
 import type { UsageSummary } from '@appubot/protocol';
 import { ArrowLeft, Download, RefreshCw } from '../../components/ui/icons';
 import { Button, Select, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { rpc } from '../../lib/gateway';
 import { onTurnDone } from '../../lib/events';
 import { IS_WEB } from '../../lib/platform';
@@ -156,18 +157,13 @@ export function UsagePage() {
   };
 
   return (
-    <div className="usage-page flex min-w-0 flex-1 flex-col text-fg">
-      <header className="app-header drag @container hairline-b flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-6 py-3 @max-[480px]:px-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {narrow ? (
-            <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag rounded-full" onClick={() => ui.closePage()} />
-          ) : null}
-          <h1 ref={title} tabIndex={-1} className="min-w-0 truncate text-lead font-semibold text-fg outline-none">
-            {t('settings.page.usage')}
-            {narrow ? <span className="font-normal text-muted"> / {computer.name}</span> : null}
-          </h1>
-        </div>
-        <div className="no-drag flex flex-wrap items-center gap-3 @max-[480px]:w-full">
+    <PageFrame
+      title={<>{t('settings.page.usage')}{narrow ? <span className="font-normal text-muted"> / {computer.name}</span> : null}</>}
+      titleRef={title}
+      className="usage-page"
+      lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag rounded-full" onClick={() => ui.closePage()} /> : null}
+      actions={(
+        <>
           <Select small fit aria-label={t('prefs.usage.col.bot')} value={botId} onChange={(e) => setBotId(e.target.value)}>
             <option value="">{t('prefs.usage.allBots')}</option>
             {bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
@@ -189,8 +185,9 @@ export function UsagePage() {
               <Button size="icon-xs" variant="secondary" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} className="rounded-full" disabled={loading} onClick={() => void reload()} />
             </Tooltip>
           </div>
-        </div>
-      </header>
+        </>
+      )}
+    >
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]" aria-busy={loading}>
         <div className="@container mx-auto flex w-full max-w-[1200px] flex-col gap-8 p-6 @min-[850px]:gap-12 @min-[850px]:px-12 @min-[850px]:py-8">
           {elsewhere.answers.length && data ? (
@@ -225,7 +222,7 @@ export function UsagePage() {
           )}
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

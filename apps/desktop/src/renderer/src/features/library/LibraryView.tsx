@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { LibraryItem, LibraryKind, MethodParams } from '@appubot/protocol';
 import { ChevronDown, ExternalLink, FileText, Image, Library, MessageCircle, Music, Play, Search, Video } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Menu, RevealImg, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
-import { PAGE_LABEL, PageStrip } from '../../components/layout/PageHeader';
+import { PAGE_LABEL, PageFrame } from '../../components/layout/PageHeader';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
@@ -135,8 +135,7 @@ export function LibraryView() {
   const kindLabel = (v: Kind) => t(`library.kind.${v}`);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <PageStrip title={t('library.title')} />
+    <PageFrame title={t('library.title')} panelClassName="pt-3">
       <div className={cn(COLUMN, 'flex flex-wrap items-center gap-2 pb-3')}>
         <label className={FIELD}>
           <Icon icon={Search} size={16} className="shrink-0" />
@@ -177,7 +176,7 @@ export function LibraryView() {
           {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

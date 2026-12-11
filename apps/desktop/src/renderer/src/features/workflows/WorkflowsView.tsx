@@ -7,7 +7,7 @@ import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, us
 import { WorkflowNodeSchema, newId, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { ArrowLeft, ArrowRight, ChevronDown, Copy, FlaskConical, LayoutGrid, Pause, Pencil, Play, Plus, Trash2, Waypoints } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, Menu, StatusDot, Tooltip, type MenuItems } from '../../components/ui';
-import { PageStrip } from '../../components/layout/PageHeader';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { confirm } from '../../lib/actions';
 import { useStore } from '../../lib/store';
@@ -57,16 +57,13 @@ export function WorkflowsView() {
   };
 
   return (
-    <div className={current ? 'wf-root flex min-w-0 flex-1 flex-col' : 'flex min-w-0 flex-1 flex-col'}>
-      {current ? (
-        <BoardGuard key={current.id}><Page workflow={current} list={list} onPick={pick} onNew={() => void make()} onGo={go} canGo={canGo} /></BoardGuard>
-      ) : (
-        <>
-          <PageStrip title={t('workflows.title')} />
-          {data || failed ? <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} /> : null}
-        </>
-      )}
-    </div>
+    current ? (
+      <BoardGuard key={current.id}><Page workflow={current} list={list} onPick={pick} onNew={() => void make()} onGo={go} canGo={canGo} /></BoardGuard>
+    ) : (
+      <PageFrame title={t('workflows.title')}>
+        {data || failed ? <EmptyState icon={Waypoints} title={t('workflows.empty')} className="py-28" action={<Button variant="primary" icon={Plus} onClick={() => void make()}>{t('workflows.new')}</Button>} /> : null}
+      </PageFrame>
+    )
   );
 }
 
@@ -112,6 +109,34 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
   const onCamera = useCallback((c: Camera) => setCam(c), []);
 
   return (
+    <PageFrame
+      title={t('workflows.title')}
+      titleHidden
+      className="wf-root"
+      lead={(
+        <>
+          <div className="no-drag flex items-center">
+            <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canGo.back} onClick={() => onGo(-1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
+            <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canGo.forward} onClick={() => onGo(1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
+          </div>
+          <Tab workflow={w} editing={renaming} onEditing={setRenaming} />
+          <Tooltip label={t('workflows.new')} side="bottom"><button type="button" aria-label={t('workflows.new')} onClick={onNew} className="wf-top-icon no-drag ms-1"><Icon icon={Plus} size={18} /></button></Tooltip>
+        </>
+      )}
+      actions={(
+        <RunControls
+          runs={runs}
+          current={run}
+          viewing={viewingPast}
+          paused={paused}
+          canRun={board.doc.nodes.length > 0}
+          onRun={() => void start()}
+          onStop={(id) => void stopRun(id)}
+          onView={setViewing}
+          onResume={() => void saveWorkflow(w.id, { enabled: true })}
+        />
+      )}
+    >
     <div
       ref={root}
       className="flex min-h-0 flex-1 flex-col"
@@ -125,29 +150,6 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
         if (e.key === 'h' || e.key === 'H') setTool('pan');
       }}
     >
-      <header className="wf-top drag">
-        <h1 className="sr-only">{t('workflows.title')}</h1>
-        <div className="no-drag mb-[5px] flex items-center">
-          <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canGo.back} onClick={() => onGo(-1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
-          <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canGo.forward} onClick={() => onGo(1)} className="wf-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
-        </div>
-        <Tab workflow={w} editing={renaming} onEditing={setRenaming} />
-        <Tooltip label={t('workflows.new')} side="bottom"><button type="button" aria-label={t('workflows.new')} onClick={onNew} className="wf-top-icon no-drag mb-[3px] ms-1"><Icon icon={Plus} size={18} /></button></Tooltip>
-        <span className="flex-1" />
-        <div className="mb-[5px]">
-          <RunControls
-            runs={runs}
-            current={run}
-            viewing={viewingPast}
-            paused={paused}
-            canRun={board.doc.nodes.length > 0}
-            onRun={() => void start()}
-            onStop={(id) => void stopRun(id)}
-            onView={setViewing}
-            onResume={() => void saveWorkflow(w.id, { enabled: true })}
-          />
-        </div>
-      </header>
       <div ref={box} className="wf-box">
         <BoardCanvas
           ref={handle}
@@ -182,6 +184,7 @@ function Page({ workflow: w, list, onPick, onNew, onGo, canGo }: { workflow: Wor
         ) : null}
       </div>
     </div>
+    </PageFrame>
   );
 }
 

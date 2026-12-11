@@ -99,15 +99,6 @@
 /* a note's diagrams fit its card instead of scrolling sideways */
 .dash-card .chat-markdown .chat-markdown-mermaid svg { max-width: 100%; }
 
-/* the page in the window's frame: the header on the frame's colour, the board on its own panel below it */
-.dash-frame { background: var(--ab-coat-solid, var(--ab-bg)); --dash-canvas: #f5f5f6; }
-.dark .dash-frame { --dash-canvas: #1a1a1a; }
-.dash-frame > .dash-content {
-  margin: 0 4px 4px 0;
-  border-radius: 12px;
-  background: var(--dash-canvas);
-  box-shadow: 0 0 0 1px var(--dash-border);
-}
 /* a note: 13px text, lines 1.45 apart, a long word broken anywhere */
 .dash-note .chat-markdown { font-size: 13px; line-height: 1.45; color: var(--ab-fg); overflow-wrap: anywhere; }
 /* its lines and spaces kept as the bot wrote them, bold as bold, links in the text's colour, underlined */

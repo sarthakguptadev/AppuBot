@@ -6,6 +6,7 @@ import type { Bot } from '@appubot/protocol';
 import { clockTime, cronToHuman, intlLocale } from '@appubot/chat-core';
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { ui, useStore } from '../../lib/store';
@@ -117,12 +118,13 @@ export function PlanningView() {
   const unit = t(view === 'day' ? 'planning.day' : view === 'week' ? 'planning.week' : 'planning.month');
 
   return (
-    <div className="planning-page flex min-w-0 flex-1 flex-col text-fg">
-      <header className="app-header drag flex h-16 shrink-0 items-center gap-2 px-6">
-        {narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
-        <h1 ref={title} tabIndex={-1} className="min-w-0 flex-1 truncate text-lead font-semibold text-fg outline-none">{t('planning.title')}</h1>
-        {zone ? <p className="shrink-0 truncate text-note text-muted">{zone}</p> : null}
-      </header>
+    <PageFrame
+      title={t('planning.title')}
+      titleRef={title}
+      className="planning-page"
+      lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
+      actions={zone ? <p className="truncate text-note text-muted">{zone}</p> : null}
+    >
       <div className="@container min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
         <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -186,7 +188,7 @@ export function PlanningView() {
           </div>
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

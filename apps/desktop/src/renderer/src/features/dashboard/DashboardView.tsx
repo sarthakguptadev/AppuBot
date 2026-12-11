@@ -9,6 +9,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardE
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
 import { AlertTriangle, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { openBot, toastCallError } from '../../lib/actions';
 import { dismissToast, getState, pushToast, useStore } from '../../lib/store';
@@ -70,16 +71,13 @@ export function DashboardView() {
   const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
   return (
-    <section aria-labelledby="dash-title" className="dash-board dash-frame flex min-w-0 flex-1 flex-col">
-      <header className="app-header drag flex h-[38px] shrink-0 items-center gap-2 pt-[2px] ps-[26px] pe-3">
-        <h2 id="dash-title" tabIndex={-1} className="min-w-0 truncate text-[14px] leading-5 font-medium text-fg outline-none">{t('dashboard.title')}</h2>
-      </header>
-      <div className="dash-content flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
+    <PageFrame title={t('dashboard.title')} className="dash-board">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <Notice text={t('dashboard.empty')} />
           : !data && failed ? <Notice text={t('dashboard.loadFailed')} /> : null}
         {cards.length ? <Board cards={cards} /> : null}
       </div>
-    </section>
+    </PageFrame>
   );
 }
 

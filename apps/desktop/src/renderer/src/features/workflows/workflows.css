@@ -75,8 +75,7 @@
   --wf-done: #9085e9;
 }
 
-/* the page: a bar on top (the workflow's tab, its state, history and run), the board in a box below */
-.wf-top { display: flex; align-items: flex-end; gap: 4px; height: 40px; flex-shrink: 0; padding: 0 10px 0 8px; }
+/* the page's header (PageFrame): the workflow's tab, its state, history and run; the board in the panel below */
 .wf-top-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: var(--wf-fg); white-space: nowrap; }
 .wf-top-btn:hover { background: var(--wf-hover); }
 .wf-top-btn[aria-expanded='true'], .wf-top-btn:active { background: color-mix(in srgb, var(--wf-fg) 10%, transparent); }
@@ -84,8 +83,8 @@
 .wf-top-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--wf-fg); }
 .wf-top-icon:hover { background: var(--wf-hover); }
 .wf-top-icon:disabled { opacity: 0.3; pointer-events: none; }
-.wf-tab { position: relative; z-index: 1; display: flex; align-items: center; height: 34px; min-width: 140px; max-width: 260px; margin-bottom: -1px; padding: 0 14px; border-radius: 10px 10px 0 0; background: var(--wf-canvas); box-shadow: inset 1px 0 0 var(--wf-line), inset -1px 0 0 var(--wf-line), inset 0 1px 0 var(--wf-line); font-size: 14px; color: var(--wf-fg); }
-.wf-box { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--wf-canvas); border-top: 1px solid var(--wf-line); border-left: 1px solid var(--wf-line); border-radius: 12px 0 0 0; }
+.wf-tab { position: relative; z-index: 1; align-self: flex-end; display: flex; align-items: center; height: 34px; min-width: 140px; max-width: 260px; margin-bottom: -1px; padding: 0 14px; border-radius: 10px 10px 0 0; background: var(--wf-canvas); box-shadow: inset 1px 0 0 var(--wf-line), inset -1px 0 0 var(--wf-line), inset 0 1px 0 var(--wf-line); font-size: 14px; color: var(--wf-fg); }
+.wf-box { position: relative; min-height: 0; flex: 1; overflow: hidden; background: var(--wf-canvas); }
 .wf-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 8px; background: var(--wf-cta); color: var(--wf-cta-fg); font-weight: 500; white-space: nowrap; }
 .wf-cta:hover { background: var(--wf-cta-hover); }
 .wf-cta:disabled { opacity: 0.4; pointer-events: none; }
