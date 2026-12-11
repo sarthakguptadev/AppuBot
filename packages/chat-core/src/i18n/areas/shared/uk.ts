@@ -437,6 +437,7 @@ export default {
   'shared.file.contact': 'Контакт',
   'shared.file.file': 'Файл',
   'shared.conversation.today': 'Сьогодні {time}',
+  'shared.conversation.yesterday': 'Учора {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Ваш {machine}',
   'shared.messageInfo.computer.from': 'З вашого пристрою ({machine})',

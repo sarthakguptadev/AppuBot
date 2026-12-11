@@ -1046,6 +1046,8 @@ export default {
   "main.hold.until_other": "{count} बॉट {time} तक प्रतीक्षा में",
   "main.hold.later_one": "{count} बॉट प्रतीक्षा में, बाद में फिर कोशिश होगी",
   "main.hold.later_other": "{count} बॉट प्रतीक्षा में, बाद में फिर कोशिश होगी",
+  "main.hold.channel": "{bot} {time} तक अपनी उपयोग सीमा पर है। आपका संदेश तब जाएगा।",
+  "main.hold.channelLater": "{bot} अपनी उपयोग सीमा पर है। रीसेट होने पर आपका संदेश जाएगा।",
   "main.machine.alert.cpu": "CPU {percent}% पर है",
   "main.machine.alert.memory": "मेमोरी {percent}% भरी है",
   "main.machine.alert.disk": "डिस्क {percent}% भरी है",

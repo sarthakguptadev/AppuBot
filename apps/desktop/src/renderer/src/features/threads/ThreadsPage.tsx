@@ -258,7 +258,7 @@ export function ThreadsPage() {
       <StartError />
       <Composer
         key={`start-${restore?.n ?? 0}`}
-        seed={restore ?? undefined}
+        seed={restore && restore.images.length + restore.paths.length + restore.blobs.length > 0 ? restore : undefined}
         bot={bot}
         draftKey={START_DRAFT}
         placeholder={t('threads.placeholder')}

@@ -1082,6 +1082,8 @@ export default {
   "main.hold.later_few": "{count} روبوتات تنتظر، ستُعاد المحاولة لاحقًا",
   "main.hold.later_many": "{count} روبوتًا ينتظر، ستُعاد المحاولة لاحقًا",
   "main.hold.later_other": "{count} روبوت ينتظر، ستُعاد المحاولة لاحقًا",
+  "main.hold.channel": "بلغ {bot} حد الاستخدام حتى {time}. ستُرسل رسالتك حينها.",
+  "main.hold.channelLater": "بلغ {bot} حد الاستخدام. ستُرسل رسالتك عند إعادة ضبطه.",
   "main.machine.alert.cpu": "المعالج عند {percent}%",
   "main.machine.alert.memory": "الذاكرة ممتلئة بنسبة {percent}%",
   "main.machine.alert.disk": "القرص ممتلئ بنسبة {percent}%",

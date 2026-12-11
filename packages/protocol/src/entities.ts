@@ -106,6 +106,9 @@ export const AuthMethodSchema = z.object({
 });
 export type AuthMethod = z.infer<typeof AuthMethodSchema>;
 
+/** the longest usage command a custom agent can have */
+export const USAGE_COMMAND_MAX = 256;
+
 export const ProviderSchema = z.object({
   id: Id,                                  // 'claude-code' | 'codex' | 'cursor' | 'grok' | 'copilot' | 'opencode' | custom
   name: z.string(),
@@ -117,6 +120,8 @@ export const ProviderSchema = z.object({
   builtin: z.boolean().default(false),
   enabled: z.boolean().default(true),
   installHint: z.string().optional(),      // e.g. "npm i -g @zed-industries/claude-code-acp"
+  /** a custom agent's usage command (`/usage`), sent to it privately at most every 5 minutes; its answer is `ProviderLimits.text` */
+  usageCommand: z.string().max(USAGE_COMMAND_MAX).optional(),
   installed: z.boolean().default(false),
   /** `providers.install` is installing the agent on the computer right now (its own download or its maker's installer) */
   installing: z.boolean().optional(),
@@ -1470,6 +1475,13 @@ export const SettingsSchema = z.object({
   defaultModeId: z.string().default('bypassPermissions'),
   /** backup models for every bot without its own list (`Bot.backups`); absent: none. Older computers leave it out. */
   defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /**
+   * Switching accounts at a usage limit, per agent (`claude-code`, `codex`…): when the account a turn runs on is at
+   * its limit, the turn carries on with the same model on the agent's next signed-in plan account, in `order`
+   * (accounts left out of it follow in the app's order), before any backup model. `off`: never. Absent: on, in the
+   * app's order. Older computers leave it out.
+   */
+  accountPools: z.record(z.string(), z.object({ off: z.boolean().optional(), order: z.array(z.string()).optional() })).optional(),
   /**
    * Who may reach the gateway. bind `tailscale`: tailnet peers (checked with `tailscale whois` when
    * requireTailscalePeer) and, with allowLan, peers on the local network (private addresses), so a paired phone on

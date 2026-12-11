@@ -1037,6 +1037,8 @@ export default {
   "main.hold.title": "{agent}の使用上限に達しました",
   "main.hold.until_other": "{count}個のボットが{time}まで待機中",
   "main.hold.later_other": "{count}個のボットが待機中、後で再試行します",
+  "main.hold.channel": "{bot}は{time}まで使用上限に達しています。メッセージはその時に送られます。",
+  "main.hold.channelLater": "{bot}は使用上限に達しています。メッセージはリセット後に送られます。",
   "main.machine.alert.cpu": "CPU 使用率 {percent}%",
   "main.machine.alert.memory": "メモリ使用率 {percent}%",
   "main.machine.alert.disk": "ディスク使用率 {percent}%",

@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Kişi',
   'shared.file.file': 'Dosya',
   'shared.conversation.today': 'Bugün {time}',
+  'shared.conversation.yesterday': 'Dün {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine}’iniz',
   'shared.messageInfo.computer.from': '{machine}’inizden',

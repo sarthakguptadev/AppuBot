@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': '모두 중지',
   'chat.markdown.copy': '복사',
   'chat.markdown.copied': '복사됨',
+  'chat.markdown.copyTableMd': '표를 Markdown으로 복사',
+  'chat.markdown.copyTableCsv': '표를 CSV로 복사',
   'chat.markdown.showDiagram': '다이어그램 보기',
   'chat.markdown.showSource': '소스 보기',
   'chat.markdown.wrapOff': '줄 바꿈 끄기',
@@ -185,6 +187,7 @@ export default {
   'chat.transcript.new': '새 메시지',
   'chat.transcript.loadFailed': '이전 메시지를 불러올 수 없습니다',
   'chat.transcript.scrollDown': '아래로 스크롤',
+  'chat.transcript.newReplies_other': '새 답장 {count}개',
   'chat.trail.hideWork': '작업 숨기기',
   'chat.trail.showWork': '작업 보기',
   'chat.trail.hideSteps': '{title} 단계 숨기기',
@@ -370,4 +373,6 @@ export default {
   "chat.limit.extraDetail": "플랜 한도를 다 썼습니다. {time}까지 크레딧을 사용합니다.",
   "chat.limit.extraLater": "플랜 한도를 다 썼습니다. 당분간 크레딧을 사용합니다.",
   "chat.limit.dismiss": "닫기",
+  "chat.hold.detailChannel": "아직 시작하지 않았습니다. {agent}을(를) 다른 모델로 옮기거나 {time}까지 기다리세요.",
+  "chat.hold.detailChannelLater": "아직 시작하지 않았습니다. {agent}을(를) 다른 모델로 옮기거나 한도가 끝날 때까지 기다리세요.",
 } satisfies Translation<typeof en>;

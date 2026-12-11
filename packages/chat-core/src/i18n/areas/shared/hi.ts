@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'संपर्क',
   'shared.file.file': 'फ़ाइल',
   'shared.conversation.today': 'आज {time}',
+  'shared.conversation.yesterday': 'कल {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'आपका {machine}',
   'shared.messageInfo.computer.from': 'आपके {machine} से',

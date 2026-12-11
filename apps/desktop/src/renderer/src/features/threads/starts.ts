@@ -84,7 +84,7 @@ export function undoStart(): void {
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp' };
 
-/** store the pictures and files that go with a start; their ids, in order */
+/** store the pictures and files that go with a start: the stored ids, in order */
 async function stored(p: PendingStart): Promise<{ id: string }[]> {
   const out: { id: string }[] = [];
   for (const [i, img] of p.images.entries()) {
