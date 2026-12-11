@@ -7,6 +7,7 @@
 import type { WorkflowBranch, WorkflowEdge, WorkflowGroup, WorkflowNode, WorkflowPortType, WorkflowStepRun } from '@appubot/protocol';
 import { WORKFLOW_INPUT_MAX, WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS } from '@appubot/protocol';
 import { t } from './i18n';
+import { answersMessage, isMessageTrigger, originProblem, sendProblem } from './workflowSend';
 import { checkPasses, fieldTexts, fieldsOf, fieldsPrompt, inputProblems, parseCheck, valueLines, valueProblemsText, valuesInto, type FieldValues } from './workflowFields';
 
 /** `{{input}}`, `{{previous}}`, `{{date}}`, `{{time}}` (any case, spaces inside allowed), and earlier steps' fields by name */
@@ -214,7 +215,8 @@ export function workflowNodeProblem(node: WorkflowNode, botName: (id: string) =>
     case 'prompt': return node.text.trim() ? null : t('shared.workflow.noPrompt');
     case 'llm': return node.prompt.trim() ? null : t('shared.workflow.noPrompt');
     case 'approval': return node.question.trim() ? null : t('shared.workflow.noQuestion');
-    case 'output': return hasInput || node.message.trim() ? null : t('shared.workflow.needsInput');
+    case 'output': return sendProblem(node, botName) ?? (hasInput || node.message.trim() || (answersMessage(node) && node.action === 'react') ? null : t('shared.workflow.needsInput'));
+    case 'trigger': return isMessageTrigger(node.trigger) && !node.trigger.via ? t('shared.workflow.noAccount') : null;
     case 'condition':
       if (!hasInput) return t('shared.workflow.needsInput');
       return node.check.trim() && !parseCheck(node.check) ? t('shared.workflow.check.invalid') : null;
@@ -244,7 +246,7 @@ export function dryRunBoard(nodes: readonly WorkflowNode[], edges: readonly Work
       const passing = ins.filter((e) => edgePasses(e, byId.get(e.from), runs.get(e.from)));
       if (ins.length && !passing.length) { runs.set(n.id, { stepId: n.id, status: 'skipped', attempts: [] }); continue; }
       const previous = clipInput(passing.map((e) => inputText(runs.get(e.from), byId.get(e.from))).filter((x): x is string => !!x).join('\n\n') || undefined);
-      const problem = workflowNodeProblem(n, o.botName, ins.length > 0);
+      const problem = workflowNodeProblem(n, o.botName, ins.length > 0) ?? originProblem(nodes, n.id, upstreamOf(edges, n.id));
       if (problem) { runs.set(n.id, { stepId: n.id, status: 'failed', attempts: [{ ...at, error: problem }], ...at }); continue; }
       const step = n.name?.trim() || n.kind;
       const valuesOf = (id: string) => runs.get(id)?.values as FieldValues | undefined;

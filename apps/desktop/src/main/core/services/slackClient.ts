@@ -12,6 +12,8 @@ import { SignInError } from './messengers';
 import { t } from '../i18n';
 
 const API = 'https://slack.com/api/';
+/** Slack names its emoji */
+const SLACK_EMOJI: Record<string, string> = { '👍': 'thumbsup', '👀': 'eyes', '🎉': 'tada', '❤️': 'heart', '🔥': 'fire' };
 /** Slack sends a ping about every 30 s: this long without anything means the socket is dead */
 const SILENT_MS = 120_000;
 const RECONNECT_MS = [1000, 2000, 5000, 15_000, 30_000, 60_000];
@@ -203,6 +205,10 @@ export class SlackClient implements MessengerTransport {
   working(p: Place, on: boolean): void {
     if (!p.replyTo) return;
     void this.call(on ? 'reactions.add' : 'reactions.remove', { channel: p.conv, timestamp: p.replyTo, name: 'eyes' }).catch(() => undefined);
+  }
+
+  async react(p: Place, emoji: string): Promise<void> {
+    await this.call('reactions.add', { channel: p.conv, timestamp: p.replyTo, name: SLACK_EMOJI[emoji] ?? 'thumbsup' });
   }
 
   async sendFile(p: Place, f: OutFile): Promise<void> {

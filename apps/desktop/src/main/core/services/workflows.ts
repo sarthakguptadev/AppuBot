@@ -17,16 +17,18 @@
  * A run that ends archives its steps' threads, and a failed one tells the person once. After a restart a step that
  * was mid-turn counts as a failed try, and waits, tries again and approvals' expiries go on from the saved times.
  */
-import { join } from 'node:path';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { Cron } from 'croner';
 import {
   WORKFLOWS_MAX, WORKFLOW_BYTES_MAX, WORKFLOW_NODE_KEYS_MAX, WORKFLOW_OUTPUT_MAX, WORKFLOW_QUEUE_MAX, WORKFLOW_RETRY_WAIT_MS, WORKFLOW_RUNS_KEPT, WORKFLOW_TIMEOUT_DEFAULT_MIN,
-  WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
+  WORKFLOW_TEXT_MAX, WorkflowPlaceSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, newId, type WorkflowOrigin, type WorkflowPlace, type WorkflowService,
   type MethodParams, type Workflow, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
 import {
   clipInput, connectionProblem, dryRunBoard, edgePasses, feedsOf, fieldProblems, fieldTexts, fieldsFixPrompt, fieldsOf, groupsOn, inputProblems, inputText, parseCheck,
-  checkPasses, readAnswer, readYesNo, replyTextOf, runScope, stepFailure, usesModel, valueProblemsText, valuesInto, workflowNodeProblem, workflowNodeText, type FieldValues,
+  checkPasses, readAnswer, readYesNo, replyTextOf, runScope, stepFailure, usesModel, answersMessage, listensTo, originProblem, upstreamOf, valueProblemsText, valuesInto, workflowNodeProblem, workflowNodeText, type FieldValues,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -38,6 +40,9 @@ import { nextRunStatus, nextStepStatus, type RunEvent, type StepEvent } from './
 
 const FILE = 'workflows.json';
 const RUNS_FILE = 'workflow-runs.json';
+const PLACES_FILE = 'workflow-places.json';
+/** the conversations kept for the pickers, at most */
+const PLACES_MAX = 60;
 
 type Timer = ReturnType<typeof setTimeout>;
 /** a step's turn going (an agent step's bot, or a condition's model): which run and step it is for */
@@ -74,6 +79,7 @@ export function stepErrorLine(error: string | undefined, raw = false): string {
 export class WorkflowsService {
   private file: JsonFile<Workflow[]>;
   private runsFile: JsonFile<WorkflowRun[]>;
+  private placesFile: JsonFile<WorkflowPlace[]>;
   /** schedule triggers' jobs, by `<workflowId>:<nodeId>` */
   private jobs = new Map<string, Cron>();
   /** a step's timer (a wait's end, a try again, an approval's expiry), by `<runId>:<index>` */
@@ -88,6 +94,8 @@ export class WorkflowsService {
     const runs = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((r) => { const p = WorkflowRunSchema.safeParse(r); return p.success ? [p.data] : []; });
     this.file = new JsonFile<Workflow[]>(join(ctx.paths.dataDir, FILE), () => [], 150, ctx.log, workflows);
     this.runsFile = new JsonFile<WorkflowRun[]>(join(ctx.paths.dataDir, RUNS_FILE), () => [], 150, ctx.log, runs);
+    const places = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((x) => { const p = WorkflowPlaceSchema.safeParse(x); return p.success ? [p.data] : []; });
+    this.placesFile = new JsonFile<WorkflowPlace[]>(join(ctx.paths.dataDir, PLACES_FILE), () => [], 1000, ctx.log, places);
   }
 
   /* ------------------------------------------------------------ workflows */
@@ -266,6 +274,39 @@ export class WorkflowsService {
     }
   }
 
+  /**
+   * A message to one of the bots' chat accounts: every workflow that is on, with a message trigger it fits, runs from
+   * that trigger with the message as its input. True when one took it (the bot doesn't answer it as well then).
+   */
+  messageIn(m: { service: WorkflowService; via: string; conv: string; convName?: string; thread?: string; replyTo?: string; who?: string; text: string }): boolean {
+    this.notePlace(m);
+    let took = false;
+    for (const w of this.list()) {
+      if (!w.enabled) continue;
+      for (const n of w.nodes) {
+        if (n.kind !== 'trigger' || n.locked || !listensTo(n.trigger, m)) continue;
+        const input = m.text.slice(0, WORKFLOW_TEXT_MAX);
+        try {
+          this.inputFits(w, runScope(w.nodes, w.edges, n.id), input);
+          const origin: WorkflowOrigin = { service: m.service, via: m.via, conv: m.conv, ...(m.thread ? { thread: m.thread } : {}), ...(m.replyTo ? { replyTo: m.replyTo } : {}), ...(m.who ? { who: m.who } : {}) };
+          this.enqueue(w, { trigger: 'message', input, from: n.id, origin });
+          took = true;
+        } catch (e) {
+          this.ctx.log.warn(`workflow ${w.id}: a message didn't start it`, errMsg(e));
+        }
+      }
+    }
+    return took;
+  }
+
+  /** the conversations the bots' accounts had messages from lately, newest first */
+  places(): WorkflowPlace[] { return this.placesFile.get(); }
+
+  private notePlace(m: { service: WorkflowService; via: string; conv: string; convName?: string; who?: string }): void {
+    const name = m.convName ?? m.who;
+    this.placesFile.update((l) => [{ service: m.service, via: m.via, conv: m.conv, ...(name ? { name } : {}), at: Date.now() }, ...l.filter((p) => p.via !== m.via || p.conv !== m.conv)].slice(0, PLACES_MAX));
+  }
+
   private nextNumber(workflowId: string): number {
     return this.runsOf(workflowId).reduce((n, r) => Math.max(n, r.number), 0) + 1;
   }
@@ -302,14 +343,14 @@ export class WorkflowsService {
     return out;
   }
 
-  private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string; from?: string; only?: boolean }): WorkflowRun {
+  private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string; from?: string; only?: boolean; origin?: WorkflowOrigin }): WorkflowRun {
     const live = this.runsOf(w.id).filter(isLiveRun);
     if (live.length > WORKFLOW_QUEUE_MAX) throw new RpcError('busy', t('main.workflows.queueFull', { max: WORKFLOW_QUEUE_MAX }));
     const scope = runScope(w.nodes, w.edges, o.from, o.only);
     const reused = o.from ? this.reused(w, scope) : new Map<string, WorkflowStepRun>();
     const now = Date.now();
     const run = WorkflowRunSchema.parse({
-      id: newId('wfr'), workflowId: w.id, number: this.nextNumber(w.id), trigger: o.trigger, ...(o.input ? { input: o.input } : {}),
+      id: newId('wfr'), workflowId: w.id, number: this.nextNumber(w.id), trigger: o.trigger, ...(o.input ? { input: o.input } : {}), ...(o.origin ? { origin: o.origin } : {}),
       ...(o.from ? { from: { nodeId: o.from, ...(o.only ? { only: true } : {}) } } : {}),
       status: 'queued', name: w.name, nodes: w.nodes, edges: w.edges,
       stepRuns: w.nodes.map((n) => reused.get(n.id) ?? { stepId: n.id, status: scope.has(n.id) ? 'pending' : 'skipped', attempts: [] }),
@@ -422,13 +463,26 @@ export class WorkflowsService {
         return;
       }
       case 'output': {
-        const text = this.textOf(r, index) ?? '';
+        const react = answersMessage(node) && node.action === 'react';
+        const text = react ? node.emoji ?? '' : this.textOf(r, index) ?? '';
         this.moveStep(runId, index, null, { sent: clip(text), attempts: [{ startedAt: Date.now() }] });
-        if (!text) { this.failed(runId, index, t('shared.workflow.needsInput'), true); return; }
-        this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info' });
-        this.endAttempt(runId, index);
-        this.moveStep(runId, index, 'done', { endedAt: Date.now() });
-        this.advance(runId);
+        const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
+        const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id), true) ?? (text ? null : t('shared.workflow.needsInput'));
+        if (problem) { this.failed(runId, index, problem, true); return; }
+        if (node.target === 'notify') {
+          this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info' });
+          this.endAttempt(runId, index);
+          this.moveStep(runId, index, 'done', { endedAt: Date.now() });
+          this.advance(runId);
+          return;
+        }
+        void this.send(r, node, text).catch((e) => t('main.workflows.send.refused', { error: errMsg(e) })).then((error) => {
+          if (this.getRun(runId).stepRuns[index]?.status !== 'running') return;
+          if (error) { this.failed(runId, index, error, true); return; }
+          this.endAttempt(runId, index);
+          this.moveStep(runId, index, 'done', { endedAt: Date.now() });
+          this.advance(runId);
+        });
         return;
       }
       case 'wait': {
@@ -450,6 +504,41 @@ export class WorkflowsService {
   }
 
   /** The bot a step's model runs as when the step names no bot: the chief, else the first. */
+  /** A send step's text where it goes (a file, a bot's chat, a chat account); null once it's there, else why not (one line). */
+  private async send(r: WorkflowRun, node: Extract<WorkflowNode, { kind: 'output' }>, text: string): Promise<string | null> {
+    switch (node.target) {
+      case 'file': {
+        const raw = node.path!.trim();
+        const path = raw.startsWith('~/') ? join(homedir(), raw.slice(2)) : raw;
+        try {
+          await mkdir(dirname(path), { recursive: true });
+          await writeFile(path, text.endsWith('\n') ? text : `${text}\n`);
+          return null;
+        } catch (e) {
+          return t('main.workflows.send.fileFailed', { error: errMsg(e) });
+        }
+      }
+      case 'chat': {
+        const threadId = this.ctx.s.threads.chatFor(node.botId!).id;
+        if (node.asNote) this.ctx.s.chat.say(threadId, text);
+        else this.ctx.s.chat.send({ threadId, text, attachments: [], images: [] }, 'routine', { routine: { id: r.workflowId, name: r.name } });
+        return null;
+      }
+      default: {
+        const o = r.origin;
+        const back = answersMessage(node);
+        if (back && (!o || (node.target !== 'message' && o.service !== node.target))) return originProblem(r.nodes, node.id, upstreamOf(r.edges, node.id)) ?? t('shared.workflow.send.notFromMessage');
+        const via = back ? o!.via : node.via!;
+        const place = back ? { conv: o!.conv, thread: o!.thread, replyTo: o!.replyTo } : { conv: node.conv!.trim() };
+        const what = node.action === 'react' ? { emoji: text } : { text };
+        const telegram = this.ctx.s.channels.stored(via);
+        const res = telegram ? await this.ctx.s.channels.deliver(via, place.conv, { ...what, replyTo: back ? place.replyTo : undefined })
+          : this.ctx.s.messengers.stored(via) ? await this.ctx.s.messengers.deliver(via, back ? place : { conv: place.conv }, what) : 'off';
+        return res === 'ok' ? null : res === 'down' ? t('main.workflows.send.down') : res === 'cant' ? t('main.workflows.send.noReactions') : t('main.workflows.send.off');
+      }
+    }
+  }
+
   private hostBot(): string | undefined {
     const bots = this.ctx.s.bots.list();
     return (bots.find((b) => b.chief) ?? bots[0])?.id;

@@ -5,7 +5,7 @@
  * trigger starts runs, and a run picks up where it was after a restart.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newId, type Bot, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
@@ -179,6 +179,41 @@ describe('workflows', () => {
     const r2 = core.services.workflows.run(w2.id);
     await settled(r2.id);
     expect(run(r2.id).stepRuns[0]!.attempts.at(-1)!.error).toBe('Write a prompt');
+  });
+
+  it('starts from a message on a bot account, replies there, writes a file, and keeps the chat for the pickers', async () => {
+    answer = (text) => (text.includes('Sum up') ? 'Printer is jammed' : 'ok');
+    const listen = { ...at, id: newId('wfn'), kind: 'trigger', trigger: { type: 'slack', via: 'sl_x', contains: 'help' } } as WorkflowNode;
+    const sum = agent(ada.id, 'Sum up {{input}}');
+    const reply = { ...at, id: newId('wfn'), kind: 'output', target: 'slack', action: 'reply', title: '', message: 'Got it: {{previous}}' } as WorkflowNode;
+    const file = join(root, 'out', 'note.txt');
+    const write = { ...at, id: newId('wfn'), kind: 'output', target: 'file', path: file, title: '', message: '' } as WorkflowNode;
+    const w = core.services.workflows.create({ name: 'Help desk', nodes: [listen, sum, reply, write], edges: [link(listen, sum), link(sum, reply), link(sum, write)] });
+    const sentOut: unknown[] = [];
+    const deliver = vi.spyOn(core.services.messengers, 'deliver').mockImplementation(async (...a) => { sentOut.push(a); return 'ok'; });
+    const stored = vi.spyOn(core.services.messengers, 'stored').mockImplementation((id) => (id === 'sl_x' ? ({ id } as never) : undefined));
+    const msg = { service: 'slack' as const, via: 'sl_x', conv: 'C1', convName: '#ops', replyTo: '171.2', who: 'Maya', text: 'help, the printer' };
+    expect(core.services.workflows.messageIn({ ...msg, text: 'just saying hi' })).toBe(false);
+    expect(core.services.workflows.messageIn({ ...msg, via: 'sl_other' })).toBe(false);
+    expect(core.services.workflows.messageIn(msg)).toBe(true);
+    const r = core.services.workflows.runs(w.id)[0]!;
+    expect(r).toMatchObject({ trigger: 'message', input: 'help, the printer', origin: { service: 'slack', via: 'sl_x', conv: 'C1', replyTo: '171.2', who: 'Maya' } });
+    await settled(r.id);
+    expect(run(r.id).status).toBe('done');
+    expect(sentOut).toEqual([['sl_x', { conv: 'C1', replyTo: '171.2' }, { text: 'Got it: Printer is jammed' }]]);
+    expect(readFileSync(file, 'utf8')).toBe('Printer is jammed\n');
+    expect(core.services.workflows.places()[0]).toMatchObject({ service: 'slack', via: 'sl_x', conv: 'C1', name: '#ops' });
+
+    const r2 = core.services.workflows.run(w.id, { from: reply.id, only: true });
+    await settled(r2.id);
+    expect(run(r2.id).stepRuns[2]!.attempts.at(-1)!.error).toBe('This run didn’t start from a message');
+    deliver.mockResolvedValue('down');
+    core.services.workflows.messageIn(msg);
+    const r3 = core.services.workflows.runs(w.id)[0]!;
+    await settled(r3.id);
+    expect(run(r3.id).stepRuns[2]!.attempts.at(-1)!.error).toBe('The account isn’t connected right now');
+    deliver.mockRestore();
+    stored.mockRestore();
   });
 
   it('asks once more when a structured answer doesn’t fit, then fails naming the fields', async () => {

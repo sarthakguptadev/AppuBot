@@ -18,7 +18,7 @@ const RUN_TEXT = 600;
 const GAP = { x: WORKFLOW_NODE_SIZE.w + 64, y: WORKFLOW_NODE_SIZE.h + 40 };
 
 const clip = (s: string, n: number): string => { const one = s.replace(/\s+/g, ' ').trim(); return one.length > n ? `${one.slice(0, n - 1)}…` : one; };
-const whenOf = (n: Extract<WorkflowNode, { kind: 'trigger' }>): string => (n.trigger.type === 'schedule' ? cronToHuman(n.trigger.cron) : t('main.agentBridge.byHand'));
+const whenOf = (n: Extract<WorkflowNode, { kind: 'trigger' }>): string => (n.trigger.type === 'schedule' ? cronToHuman(n.trigger.cron) : n.trigger.type === 'manual' ? t('main.agentBridge.byHand') : n.trigger.type === 'message' ? t('main.agentBridge.onMessage') : t('main.agentBridge.onMessageIn', { service: n.trigger.type }));
 const took = (ms: number): string => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 /** a board's steps and connections, places aside: what changes what a run does */
 const shapeOf = (nodes: readonly WorkflowNode[], edges: readonly Pick<WorkflowEdge, 'from' | 'to'>[]): string =>
@@ -95,7 +95,7 @@ export class WorkflowTools {
       case 'prompt': return t('main.agentBridge.wfPrompt', { n: k, text: clip(n.text, CARD_TEXT) });
       case 'agent': return t('main.agentBridge.wfAsk', { n: k, bot: (n.botId && this.botName(n.botId)) ?? '?', text: clip(n.task, CARD_TEXT) });
       case 'approval': return t('main.agentBridge.wfApproval', { n: k, text: clip(n.question, CARD_TEXT) });
-      case 'output': return t('main.agentBridge.wfNotify', { n: k, text: clip(n.message || n.title || '…', CARD_TEXT) });
+      case 'output': return n.target === 'notify' ? t('main.agentBridge.wfNotify', { n: k, text: clip(n.message || n.title || '…', CARD_TEXT) }) : t('main.agentBridge.wfSend', { n: k, where: n.target === 'file' ? n.path ?? 'file' : n.action ? `${n.target} ${n.action}` : n.target, text: clip(n.message || '…', CARD_TEXT) });
       case 'wait': return t('main.agentBridge.wfWait', { n: k, minutes: n.minutes });
       case 'llm': return t('main.agentBridge.wfLlm', { n: k, text: clip(n.prompt, CARD_TEXT) });
       case 'condition': return t('main.agentBridge.wfCondition', { n: k, text: clip(n.check.trim() || n.rule, CARD_TEXT) });

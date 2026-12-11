@@ -8,13 +8,13 @@
  * own walk (chat-core `dryRunBoard`).
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
-import { checkPasses, dryRunBoard, edgePasses, feedsOf, fieldTexts, fieldsOf, groupsOn, parseCheck, runScope, upstreamOf, valuesInto, workflowNodeText, type FieldValues } from '@appubot/chat-core';
+import { checkPasses, dryRunBoard, edgePasses, feedsOf, fieldTexts, fieldsOf, groupsOn, isMessageTrigger, parseCheck, runScope, upstreamOf, valuesInto, workflowNodeText, type FieldValues } from '@appubot/chat-core';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, ago } from './mockIds';
 
-type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer'>;
+type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer' | 'workflows.places'>;
 
 const BOT_NAMES: Record<string, string> = { [IDS.appu]: 'Appu', [IDS.ledger]: 'Ledger' };
 /** how long a bot "takes" in the preview */
@@ -66,13 +66,14 @@ function samples(): Workflow[] {
     WorkflowSchema.parse({
       id: 'wfl_triage', name: 'Sort support requests', enabled: true,
       nodes: [
-        node({ id: 't_tr', kind: 'trigger', x: 0, y: 96, trigger: { type: 'schedule', cron: '0 * * * *' } }),
-        node({ id: 't_sort', kind: 'agent', name: 'Sort the request', x: 448, y: 32, botId: IDS.appu, task: 'Read the newest support email and sort it by how urgent it is.', answer: 'urgency: high | normal | low\nsummary: text' }),
+        node({ id: 't_tr', kind: 'trigger', x: 0, y: 96, trigger: { type: 'slack', via: 'sl_appu', conv: 'C0SUPPORT' } }),
+        node({ id: 't_sort', kind: 'agent', name: 'Sort the request', x: 448, y: 32, botId: IDS.appu, task: 'Sort this support request by how urgent it is: {{input}}', answer: 'urgency: high | normal | low\nsummary: text' }),
         node({ id: 't_if', kind: 'condition', name: 'Urgent?', x: 936, y: 64, check: 'urgency = high' }),
         node({ id: 't_ping', kind: 'output', name: 'Tell me now', x: 1424, y: -24, title: 'Urgent request', message: 'Urgent: {{summary}}' }),
         node({ id: 't_draft', kind: 'llm', name: 'Draft a reply', x: 1424, y: 336, prompt: 'Draft a short, friendly reply about: {{summary}}', system: 'Warm and plain. Three sentences at most.' }),
+        node({ id: 't_reply', kind: 'output', name: 'Answer in Slack', x: 1912, y: 336, target: 'slack', action: 'reply' }),
       ],
-      edges: [edge('t_tr', 't_sort'), edge('t_sort', 't_if'), { ...edge('t_if', 't_ping'), branch: 'yes' }, { ...edge('t_if', 't_draft'), branch: 'no' }],
+      edges: [edge('t_tr', 't_sort'), edge('t_sort', 't_if'), { ...edge('t_if', 't_ping'), branch: 'yes' }, { ...edge('t_if', 't_draft'), branch: 'no' }, edge('t_draft', 't_reply')],
       createdAt: ago(9 * DAY), updatedAt: ago(DAY),
     }),
     WorkflowSchema.parse({
@@ -94,7 +95,9 @@ const previousOf = (r: Pick<WorkflowRun, 'nodes' | 'edges' | 'stepRuns'>, id: st
 
 /** a finished run of the whole board at `at`; `failAt` fails that step and skips what comes after */
 function pastRun(w: Workflow, number: number, at: number, failAt?: string): WorkflowRun {
-  const out: WorkflowRun = { id: `${w.id}_r${number}`, workflowId: w.id, number, trigger: 'schedule', dryRun: false, status: failAt ? 'failed' : 'done', name: w.name, nodes: w.nodes, edges: w.edges, stepRuns: w.nodes.map((n) => ({ stepId: n.id, status: 'pending', attempts: [] })), createdAt: at, startedAt: at };
+  const heard = w.nodes.some((n) => n.kind === 'trigger' && isMessageTrigger(n.trigger));
+  const said = heard ? { trigger: 'message' as const, input: 'Hi, sign-in fails since the update. Three of us are stuck.', origin: { service: 'slack' as const, via: 'sl_appu', conv: 'C0SUPPORT', replyTo: '1765440000.0001', who: 'Maya' } } : { trigger: 'schedule' as const };
+  const out: WorkflowRun = { id: `${w.id}_r${number}`, workflowId: w.id, number, ...said, dryRun: false, status: failAt ? 'failed' : 'done', name: w.name, nodes: w.nodes, edges: w.edges, stepRuns: w.nodes.map((n) => ({ stepId: n.id, status: 'pending', attempts: [] })), createdAt: at, startedAt: at };
   let t = at;
   const order = [...w.nodes].sort((a, b) => a.x - b.x);
   for (const n of order) {
@@ -102,7 +105,7 @@ function pastRun(w: Workflow, number: number, at: number, failAt?: string): Work
     const feeds = feedsOf(w.edges, n.id);
     if (feeds.length && !passingInto(out, n.id).length) { out.stepRuns[i] = { stepId: n.id, status: 'skipped', attempts: [] }; continue; }
     const previous = previousOf(out, n.id);
-    const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), previous, values: textsOf(out, n.id), now: t });
+    const sent = workflowNodeText(n, { workflow: w.name, step: stepName(n), input: out.input, previous, values: textsOf(out, n.id), now: t });
     const took = n.kind === 'agent' || n.kind === 'llm' ? 2 * MIN : 0;
     if (n.id === failAt) {
       const busy = 'The provider is busy. Wait a few minutes, then run the step again.';
@@ -248,6 +251,11 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
       setTimeout(() => advance(next.id), 300);
       return next;
     },
+    'workflows.places': () => [
+      { service: 'slack', via: 'sl_appu', conv: 'C0SUPPORT', name: '#support', at: ago(HOUR) },
+      { service: 'telegram', via: 'telegram', conv: '5521', name: 'Sarthak', at: ago(2 * HOUR) },
+      { service: 'slack', via: 'sl_appu', conv: 'C0TEAM', name: '#team', at: ago(DAY) },
+    ],
     'workflows.answer': (p) => {
       const r = getRun(p.runId);
       const i = p.nodeId ? r.nodes.findIndex((n) => n.id === p.nodeId) : r.stepRuns.findIndex((s) => s.status === 'waiting');

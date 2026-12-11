@@ -3,9 +3,9 @@
 // full-width run button; out on its sides, its typed ports. Kinds: a trigger (by hand or on a schedule), a prompt, an
 // agent step (a bot and its task), an LLM step (a prompt and a model), a condition, an approval, an output and a wait.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowBranch, type WorkflowEdge, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
+import { WORKFLOW_OUTPUT_TARGETS, WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowBranch, type WorkflowEdge, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
 import { nodeSize, workflowNodeProblem } from '@appubot/chat-core';
-import { Bell, Bot as BotIcon, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, Sparkles, Split, StepUnknown, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
+import { Bell, Bot as BotIcon, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, FileText, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, Sparkles, Split, StepUnknown, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { openThread } from '../../lib/actions';
@@ -18,6 +18,7 @@ import { AnswerButton, FieldProblems, checkNames } from './steps/AnswerEditor';
 import { InsertMenu, insertAt } from './steps/InsertMenu';
 import { ConditionBody, UnknownBody } from './steps/ConditionBody';
 import { LlmBody } from './steps/LlmBody';
+import { MessageWatch, SendRows, ServiceMark, type MessageKind } from './steps/Messaging';
 import { StepModel } from './steps/StepModel';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
@@ -25,6 +26,9 @@ export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
 };
 
 type Patch = Partial<WorkflowNode>;
+const MESSAGE_KINDS: MessageKind[] = ['message', 'telegram', 'slack', 'discord'];
+/** the send step's own targets (a chat service shows its brand mark) */
+const TARGET_ICON: Partial<Record<string, IconComponent>> = { notify: Bell, file: FileText, chat: BotIcon, message: MessageSquareText };
 export interface NodeRun {
   /** the step's part of the run on screen */
   step?: WorkflowStepRun;
@@ -213,16 +217,16 @@ function Chip<T extends string | number>({ value, options, onChange, disabled, l
 }
 
 /** a panel's heading that picks the step's type: its tile, its name and a chevron */
-function Head({ icon, tone, title, label, options, value, onPick, disabled }: { icon: IconComponent; tone?: 'orange' | 'blue'; title: string; label: string; options: { value: string; label: string }[]; value: string; onPick: (v: string) => void; disabled: boolean }) {
+function Head({ icon, mark, tone, title, label, options, value, onPick, disabled }: { icon: IconComponent; mark?: ReactNode; tone?: 'orange' | 'blue'; title: string; label: string; options: { value: string; label: string; leading?: ReactNode }[]; value: string; onPick: (v: string) => void; disabled: boolean }) {
   const inner = (p?: object) => (
     <button {...p} type="button" aria-label={label} disabled={disabled} className="wf-head w-full">
-      <span className="wf-tile" data-tone={tone}><Icon icon={icon} size={14} /></span>
+      <span className="wf-tile" data-tone={mark ? 'brand' : tone}>{mark ?? <Icon icon={icon} size={14} />}</span>
       <span className="min-w-0 flex-1 truncate">{title}</span>
       {!disabled && options.length > 1 ? <Icon icon={ChevronDown} size={14} className="shrink-0 text-[var(--wf-muted)]" /> : null}
     </button>
   );
   if (disabled || options.length < 2) return inner();
-  return <Menu align="start" matchWidth anchorClassName="block" label={label} items={options.map((o) => ({ label: o.label, checked: o.value === value, onSelect: () => onPick(o.value) }))} trigger={(p) => inner(p)} />;
+  return <Menu align="start" matchWidth anchorClassName="block" label={label} items={options.map((o) => ({ label: o.label, leading: o.leading, checked: o.value === value, onSelect: () => onPick(o.value) }))} trigger={(p) => inner(p)} />;
 }
 
 function Text({ value, onChange, placeholder, locked, rows = 3, label, grow }: { value: string; onChange: (v: string) => void; placeholder: string; locked: boolean; rows?: number; label: string; grow?: boolean }) {
@@ -263,15 +267,20 @@ function Body({ node: n, bots, locked, nodes, edges, onChange }: { node: Workflo
     case 'output': return (
       <>
         <div className="wf-panel">
-          <Head icon={Bell} tone="blue" title={t('workflows.target.notify')} label={t('workflows.field.sendTo')} options={[{ value: 'notify', label: t('workflows.target.notify') }]} value={n.target} onPick={() => undefined} disabled={locked} />
-          <label className="wf-field-row">
-            <span>{t('workflows.field.title')}</span>
-            <input aria-label={t('workflows.field.title')} className="wf-input" value={n.title} readOnly={locked} placeholder={t('workflows.ph.title')} onChange={(e) => onChange({ title: e.target.value })} />
-          </label>
+          <Head icon={TARGET_ICON[n.target] ?? Bell} mark={TARGET_ICON[n.target] ? undefined : <ServiceMark kind={n.target as MessageKind} size={14} />} tone="blue" title={t(`workflows.target.${n.target}`)} label={t('workflows.field.sendTo')}
+            options={WORKFLOW_OUTPUT_TARGETS.map((v) => ({ value: v, label: t(`workflows.target.${v}`), leading: TARGET_ICON[v] ? <Icon icon={TARGET_ICON[v]} size={16} /> : <ServiceMark kind={v as MessageKind} /> }))} value={n.target} onPick={(target) => onChange({ target } as Patch)} disabled={locked} />
+          {n.target === 'notify' ? (
+            <label className="wf-field-row">
+              <span>{t('workflows.field.title')}</span>
+              <input aria-label={t('workflows.field.title')} className="wf-input" value={n.title} readOnly={locked} placeholder={t('workflows.ph.title')} onChange={(e) => onChange({ title: e.target.value })} />
+            </label>
+          ) : <SendRows node={n} locked={locked} onChange={onChange} />}
         </div>
-        <div className="wf-panel">
-          <Text label={t('workflows.field.message')} rows={1} value={n.message} locked={locked} placeholder={t('workflows.ph.message')} onChange={(message) => onChange({ message })} />
-        </div>
+        {n.action === 'react' && n.target !== 'notify' && n.target !== 'file' && n.target !== 'chat' ? null : (
+          <div className="wf-panel">
+            <Text label={t('workflows.field.message')} rows={1} value={n.message} locked={locked} placeholder={t('workflows.ph.message')} onChange={(message) => onChange({ message })} />
+          </div>
+        )}
       </>
     );
     case 'condition':
@@ -358,13 +367,17 @@ function TriggerBody({ node: n, locked, onChange }: { node: Extract<WorkflowNode
     const cron = cronOf(next);
     if (cron) onChange({ trigger: { type: 'schedule', cron } } as Patch);
   };
-  const pick = (type: string) => onChange({ trigger: type === 'manual' ? { type } : { type: 'schedule', cron: cronOf(sched) ?? cronOf(DEFAULT_SCHED)! } } as Patch);
-  const scheduled = n.trigger.type === 'schedule';
+  const pick = (type: string) => onChange({ trigger: type === 'manual' || MESSAGE_KINDS.includes(type as MessageKind) ? { type } : { type: 'schedule', cron: cronOf(sched) ?? cronOf(DEFAULT_SCHED)! } } as Patch);
+  const tr = n.trigger;
+  const scheduled = tr.type === 'schedule';
+  const name = (type: string) => (type === 'schedule' ? t('workflows.schedule') : t(`workflows.trigger.${type}`));
+  const brand = tr.type === 'telegram' || tr.type === 'slack' || tr.type === 'discord';
   return (
     <div className="wf-panel">
-      <Head icon={scheduled ? CalendarClock : Hand} tone={scheduled ? 'orange' : undefined} title={scheduled ? t('workflows.schedule') : t('workflows.trigger.manual')} label={t('workflows.field.type')}
-        options={[{ value: 'schedule', label: t('workflows.schedule') }, { value: 'manual', label: t('workflows.trigger.manual') }]} value={n.trigger.type} onPick={pick} disabled={locked} />
+      <Head icon={scheduled ? CalendarClock : tr.type === 'message' ? MessageSquareText : Hand} mark={brand ? <ServiceMark kind={tr.type} size={14} /> : undefined} tone={scheduled ? 'orange' : tr.type === 'message' ? 'blue' : undefined} title={name(tr.type)} label={t('workflows.field.type')}
+        options={(['schedule', 'manual', ...MESSAGE_KINDS] as const).map((v) => ({ value: v, label: name(v), leading: v === 'schedule' ? <Icon icon={CalendarClock} size={16} /> : v === 'manual' ? <Icon icon={Hand} size={16} /> : <ServiceMark kind={v} /> }))} value={tr.type} onPick={pick} disabled={locked} />
       {scheduled ? <ScheduleChips sched={sched} locked={locked} onPatch={patch} /> : null}
+      {tr.type !== 'schedule' && tr.type !== 'manual' ? <MessageWatch trigger={tr} locked={locked} onChange={(trigger) => onChange({ trigger } as Patch)} /> : null}
     </div>
   );
 }
