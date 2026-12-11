@@ -13,7 +13,7 @@ import { useRemembered } from '../../lib/remembered';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { activeComputer } from '../../lib/gateway';
-import { useBoard, type BoardDoc } from './useBoard';
+import { docOf, useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import type { Camera } from './geometry';
@@ -137,7 +137,7 @@ function blankWorkflow(name: string): Workflow {
   const now = Date.now();
   const id = newId('wfl');
   blanks.add(id);
-  return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], createdAt: now, updatedAt: now } as Workflow;
+  return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], annotations: [], strokes: [], createdAt: now, updatedAt: now } as Workflow;
 }
 
 function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, onDeleted, onGo, canGo }: {
@@ -148,9 +148,9 @@ function Page({ workflow: w, blank, list, tabs, tabActions, onPick, onCreated, o
   const bots = useStore((s) => s.bots);
   // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
   const created = useRef<Promise<string | undefined> | null>(null);
-  const latest = useRef<BoardDoc>({ nodes: w.nodes, edges: w.edges, groups: w.groups });
+  const latest = useRef<BoardDoc>(docOf(w));
   const create = (patch: { name?: string; enabled?: boolean } = {}, doc = latest.current): Promise<string | undefined> => {
-    created.current ??= createWorkflow({ ...patch, nodes: doc.nodes, edges: doc.edges, groups: doc.groups }).then((x) => {
+    created.current ??= createWorkflow({ ...patch, ...doc }).then((x) => {
       if (!x) { created.current = null; return undefined; }
       if (latest.current !== doc) void saveWorkflow(x.id, latest.current);
       onCreated(w.id, x.id);

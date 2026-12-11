@@ -42,6 +42,15 @@
   --wf-ring: color-mix(in srgb, var(--wf-fg) 6%, transparent);
   --wf-ring-strong: color-mix(in srgb, var(--wf-fg) 10%, transparent);
   --wf-hover: color-mix(in srgb, var(--wf-fg) 6%, transparent);
+  --wf-tone-yellow: #9c5200;
+  --wf-tone-orange: #a8521a;
+  --wf-tone-red: #c0141d;
+  --wf-tone-pink: #a3478f;
+  --wf-tone-blue: #1a66c4;
+  --wf-tone-teal: #127589;
+  --wf-tone-green: #187a41;
+  --wf-paper: #f0f0f0;
+  --wf-paper-text: #141414;
   --wf-ease: cubic-bezier(0.23, 1, 0.32, 1);
   position: relative;
   color: var(--wf-fg);
@@ -82,6 +91,13 @@
   --wf-chart-blue: #3987e5;
   --wf-chart-orange: #d95926;
   --wf-chart-violet: #9085e9;
+  --wf-tone-yellow: #ff9412;
+  --wf-tone-orange: #f0a06a;
+  --wf-tone-red: #fd2f3b;
+  --wf-tone-pink: #d98ac9;
+  --wf-tone-blue: #74b9ff;
+  --wf-tone-teal: #6bc7d9;
+  --wf-tone-green: #31cf76;
 }
 
 /* the page's header (PageFrame): the workflow's tab, its state, history and run; the board in the panel below */
