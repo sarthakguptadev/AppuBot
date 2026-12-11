@@ -20,8 +20,6 @@ import { messageText, type ChatCard, type ChatNote } from './chatSession';
 import { useChatSession, type ChatSession, type Message } from './useChatSession';
 import type { Board } from './useBoard';
 import type { BoardHandle } from './Board';
-import { useCloud } from '../cloud/cloudAccount';
-import { useCloudLink } from '../cloud/cloudClient';
 import { ChatCursors, BuilderMark } from './ChatCursors';
 import { panelMorph, toolsPlacement, type Placement } from './chatLayout';
 import './workflowChat.css';
@@ -440,16 +438,6 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
       {dropping && !minimized ? <div className="wf-chat-drop">{t('workflows.chat.drop')}</div> : null}
     </section>
   );
-}
-
-/**
- * Whether this person may use the workflow chat: on the person's own computer, yes; on a team's computer, its admins only (it
- * runs the computer's bots on its own).
- */
-export function useChatAllowed(): boolean {
-  const teamId = useCloudLink((st) => (st.computer === 'cloud' ? st.team : undefined));
-  const admin = useCloud((st) => !!st.view?.teams?.find((x) => x.team.id === teamId)?.team.canManage);
-  return !teamId || admin;
 }
 
 /** the chat and its cursors over the board, for the workflow on it */

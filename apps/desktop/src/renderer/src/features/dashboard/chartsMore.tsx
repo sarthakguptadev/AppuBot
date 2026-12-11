@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { cn } from '../../components/ui';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { useT } from '../../lib/i18n';
-import { Tip, dateLabels, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
+import { Tip, dateLabels, keyStep, niceTicks, seriesColor, unitFormat, useSize, type BodyProps } from './charts';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
 
@@ -237,6 +237,19 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
   if (ticks[0] !== from && (ticks.length === 0 || x(ticks[0]!) >= 64)) ticks.unshift(from);
   useLayoutEffect(() => { scroller.current?.scrollTo({ left: 0 }); }, [scale, earlier]);
   const scales: Scale[] = ['day', 'week', 'month'];
+  const onKey = (e: KeyboardEvent) => {
+    const k = keyStep(e.key, hot ? shown.findIndex((r) => r.i === hot.i) : null, shown.length);
+    if (k === undefined) return;
+    if (k === null) { setHot(null); return; }
+    e.preventDefault();
+    const { k: task, i } = shown[k]!;
+    const x0 = Math.max(x(dayOf(task.start)), 0);
+    const x1 = x(dayOf(task.end) + DAY);
+    const box = scroller.current!;
+    const left = labelW + x0;
+    if (left < box.scrollLeft + labelW || labelW + x1 > box.scrollLeft + box.clientWidth) box.scrollLeft = Math.max(0, x0 - 24);
+    setHot({ i, x: labelW + (x0 + Math.min(x1, x0 + box.clientWidth - labelW)) / 2, y: 24 + k * 44 + 22 });
+  };
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -261,7 +274,7 @@ export function Gantt({ data, title }: { data: ChartData; title: string }) {
         ) : null}
       </div>
       <div ref={ref} className="relative min-h-0 flex-1">
-        <div ref={scroller} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)}>
+        <div ref={scroller} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)} onKeyDown={onKey} onBlur={() => setHot(null)}>
           {width > 0 ? (
             <div className="relative flex" style={{ width: labelW + timeW, height: tall }}>
               <div className="dash-gantt-names flex shrink-0 flex-col" style={{ width: labelW, paddingTop: 24 }}>

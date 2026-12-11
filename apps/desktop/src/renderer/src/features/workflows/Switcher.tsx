@@ -12,8 +12,8 @@ export const RUN_TONE: Record<WorkflowRun['status'], 'online' | 'busy' | 'idle' 
 };
 
 /** All workflows on the board's top left: every workflow to switch to, and this one's actions */
-export function Switcher({ workflow: w, blank, onDeleted, onSave, onRename, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
-  workflow: Workflow; blank: boolean; onDeleted: (id: string) => void; onSave: (patch: { enabled?: boolean }) => void; onRename: () => void; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
+export function Switcher({ workflow: w, blank, readOnly = false, onDeleted, onSave, onRename, list, onPick, onNew, onDryRun, canRun, hasSchedule }: {
+  workflow: Workflow; blank: boolean; readOnly?: boolean; onDeleted: (id: string) => void; onSave: (patch: { enabled?: boolean }) => void; onRename: () => void; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean;
 }) {
   const t = useT();
   const duplicate = async () => {
@@ -29,6 +29,9 @@ export function Switcher({ workflow: w, blank, onDeleted, onSave, onRename, list
       leading: <StatusDot tone={x.lastRun ? RUN_TONE[x.lastRun.status] : 'idle'} />,
       onSelect: () => onPick(x.id),
     })),
+  ];
+  // a workflow that can't be changed here lists the others, without this one's actions
+  const actions: MenuItems = [
     'separator',
     { label: t('workflows.new'), icon: Plus, onSelect: onNew },
     { label: t('workflows.rename'), icon: Pencil, onSelect: onRename },
@@ -42,7 +45,7 @@ export function Switcher({ workflow: w, blank, onDeleted, onSave, onRename, list
       <Menu
         align="start"
         scrollAfter={10}
-        items={items}
+        items={readOnly ? items : [...items, ...actions]}
         trigger={(p) => (
           <button {...p} type="button" aria-label={t('workflows.switch')} className="wf-switch">
             <Icon icon={LayoutGrid} size={16} className="text-[var(--wf-fg-2)]" />

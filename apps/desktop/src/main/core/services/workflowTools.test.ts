@@ -67,7 +67,7 @@ describe('a bot making a workflow', () => {
     expect(q.options).toEqual(['Allow', "Don't allow"]);
     const r = await done;
     const w = core.services.workflows.list().find((x) => x.id === r.id)!;
-    expect(w).toMatchObject({ name: 'Morning news', enabled: true });
+    expect(w).toMatchObject({ name: 'Morning news', enabled: true, madeBy: bot.id });
     expect(w.nodes[0]).toMatchObject({ kind: 'trigger', trigger: { type: 'schedule', cron: '0 9 * * 1-5' } });
     expect(w.nodes[1]).toMatchObject({ kind: 'agent', botId: bot.id, retries: 0 });
     expect(new Set(w.nodes.map((s) => s.id)).size).toBe(4);

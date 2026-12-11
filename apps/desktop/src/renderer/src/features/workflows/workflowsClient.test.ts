@@ -4,11 +4,13 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../lib/gateway', () => ({ activeComputer: () => 'mac', rpc: vi.fn() }));
+class GatewayError extends Error { constructor(public code: string, message: string) { super(message); } }
+const rpc = vi.fn();
+vi.mock('../../lib/gateway', () => ({ activeComputer: () => 'mac', rpc, GatewayError }));
 vi.mock('../../lib/actions', () => ({ call: vi.fn() }));
 
 const { setState } = await import('../../lib/store');
-const { WORKFLOWS_KEY, asWorkflows, keepNewestRecords, workflowUpdated, workflowsNow } = await import('./workflowsClient');
+const { WORKFLOWS_KEY, asWorkflows, keepNewestRecords, loadWorkflows, needsNewerApp, useWorkflowSupport, workflowUpdated, workflowsNow } = await import('./workflowsClient');
 
 const oldShape = {
   id: 'wfl_old', name: 'Morning brief', enabled: true, trigger: { kind: 'schedule', cron: '30 8 * * 1-5' },
@@ -53,5 +55,46 @@ describe('a run\'s step records', () => {
   it('leaves a run under the cap as it is', () => {
     const r = run([[1, 2]]);
     expect(keepNewestRecords(r, 5)).toBe(r);
+  });
+});
+
+describe('whether the computer has workflows', () => {
+  it('marks a computer that doesn\'t know the list as too old, and clears it once the list comes', async () => {
+    rpc.mockRejectedValueOnce(new GatewayError('unknown_method', 'Unknown method workflows.list'));
+    expect(await loadWorkflows()).toBeUndefined();
+    expect(useWorkflowSupport.getState().old).toEqual(['mac']);
+    rpc.mockResolvedValueOnce([board]);
+    expect(asWorkflows(await loadWorkflows()).map((w) => w.id)).toEqual(['wfl_new']);
+    expect(useWorkflowSupport.getState().old).toEqual([]);
+  });
+  it('takes any other failure as a list that couldn\'t be read, not an old computer', async () => {
+    rpc.mockRejectedValueOnce(new GatewayError('internal', 'Disk full'));
+    expect(await loadWorkflows()).toBeUndefined();
+    expect(useWorkflowSupport.getState().old).toEqual([]);
+  });
+});
+
+describe('a workflow with steps from a later version', () => {
+  const later = {
+    ...board, id: 'wfl_later',
+    nodes: [...board.nodes, { id: 'n2', kind: 'sketch', x: 400, y: 0 }, { id: 'n3', kind: 'output', x: 800, y: 0 }],
+    edges: [{ id: 'e1', from: 'n1', to: 'n2' }, { id: 'e2', from: 'n2', to: 'n3' }],
+    groups: [{ id: 'g1', name: '', ids: ['n2', 'n3'] }],
+  };
+  it('is read without them, marked, leaving out the connections and group places of those steps', () => {
+    const [w] = asWorkflows([later]);
+    expect(w!.nodes.map((n) => n.id)).toEqual(['n1', 'n3']);
+    expect(w!.edges).toEqual([]);
+    expect(w!.groups.map((g) => g.ids)).toEqual([['n3']]);
+    expect(needsNewerApp(w!)).toBe(true);
+    expect(needsNewerApp(asWorkflows([board])[0]!)).toBe(false);
+  });
+  it('is kept as it came, so it reads as newer again and other workflows stay as they were', () => {
+    setState({ remembered: { [WORKFLOWS_KEY]: { at: 1, value: [later] } } } as never);
+    workflowUpdated(board as never);
+    workflowUpdated({ ...later, name: 'Renamed' } as never);
+    const list = workflowsNow();
+    expect(list.map((w) => w.name)).toEqual(['Renamed', 'Board']);
+    expect(needsNewerApp(list[0]!)).toBe(true);
   });
 });

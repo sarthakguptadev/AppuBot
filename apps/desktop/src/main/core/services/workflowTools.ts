@@ -136,7 +136,7 @@ export class WorkflowTools {
     const off = p.enabled === false;
     const me = this.ctx.s.bots.require(a.botId).name;
     await this.allow(a, [t('main.agentBridge.newWorkflow', { name: me, workflow: name }), '', ...this.lines(nodes, edges), ...(off ? ['', t('main.agentBridge.wfPaused')] : [])], `the workflow ${name} was not made`);
-    const w = this.ctx.s.workflows.create({ name, nodes, edges, ...(off ? { enabled: false } : {}) });
+    const w = this.ctx.s.workflows.create({ name, nodes, edges, ...(off ? { enabled: false } : {}) }, a.botId);
     return { id: w.id, text: `Made:\n${this.line(w)}` };
   }
 

@@ -2,7 +2,9 @@
  * Dev-only: Workflows in the browser preview (`?main=workflows`): two sample boards with a few past runs, and runs that
  * go step by step on timers (a bot's reply after a moment, an approval that waits for its buttons, a wait of a few
  * seconds; steps whose inputs are all in start together), so the board can be shown being made and run.
- * `&workflows=empty` starts with none; `&workflows=running` opens with a run going. Dry runs use the computer's
+ * `&workflows=empty` starts with none; `&workflows=running` opens with a run going; `old`, `fail` and `slow` show a
+ * computer too old for workflows, a list that can't be read and one still on its way; `newer`, a board with a step from
+ * a later version (`&role=limited`: a device that may only look); `made`, Appu making one from its chat 6 s in. Dry runs use the computer's
  * own walk (chat-core `dryRunBoard`).
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
@@ -171,9 +173,23 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     return r;
   };
   if (mode === 'running' && workflows[0]) start(workflows[0], {});
+  // Appu makes a workflow from its chat a few seconds in (shown to whoever sent Appu a message here meanwhile)
+  if (mode === 'made') {
+    setTimeout(() => {
+      const now = Date.now();
+      putW(WorkflowSchema.parse({ ...samples()[1], id: newId('wfl'), name: 'Weekly sales digest', enabled: false, madeBy: IDS.appu, createdAt: now, updatedAt: now }));
+    }, 6000);
+  }
 
   return {
-    'workflows.list': () => workflows,
+    'workflows.list': () => {
+      if (mode === 'old') throw new GatewayError('unknown_method', 'Unknown method workflows.list');
+      if (mode === 'fail') throw new GatewayError('internal', 'The workflows file could not be read');
+      if (mode === 'slow') return new Promise<Workflow[]>(() => {});
+      // a step of a kind from a later version, on the first board
+      if (mode === 'newer') return workflows.map((w, i) => (i ? w : { ...w, nodes: [...w.nodes, { id: 'n_later', kind: 'sketch', x: 1424, y: 440 }], edges: [...w.edges, edge('n_draft', 'n_later')] })) as Workflow[];
+      return workflows;
+    },
     'workflows.create': (p) => {
       const now = Date.now();
       return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now }));

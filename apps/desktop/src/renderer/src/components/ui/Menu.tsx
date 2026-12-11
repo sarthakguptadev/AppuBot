@@ -139,6 +139,18 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
     setPos({ ...p, up: !!t && p.top + h <= t.top + 1 });
   }, [place]);
 
+  // a page that scrolls under an open menu takes the menu along with its trigger
+  useEffect(() => {
+    const follow = (e: Event) => {
+      if (e.type === 'scroll' && e.target instanceof Node && menu.current?.contains(e.target)) return;
+      const p = place(menu.current?.offsetWidth ?? 220, menu.current?.offsetHeight ?? 0);
+      setPos((was) => (was && (was.top !== p.top || was.left !== p.left) ? { ...was, ...p } : was));
+    };
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    return () => { window.removeEventListener('scroll', follow, true); window.removeEventListener('resize', follow); };
+  }, [place]);
+
   // a long list opens on the item that is checked (a picker's current choice), if there is one
   useLayoutEffect(() => {
     if (!maxHeight) return;

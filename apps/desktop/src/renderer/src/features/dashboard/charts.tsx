@@ -257,6 +257,15 @@ function useStepper(n: number) {
   return { at, setAt, onKey };
 }
 
+/** the item an arrow, Home or End steps to from `at` among `n`; null for Escape, undefined for any other key */
+export function keyStep(key: string, at: number | null, n: number): number | null | undefined {
+  if (key === 'Escape') return null;
+  if (!n) return undefined;
+  const d = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0;
+  if (d) return at === null ? (d > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, at + d));
+  return key === 'Home' ? 0 : key === 'End' ? n - 1 : undefined;
+}
+
 const PLOT = 'dash-plot absolute inset-0 outline-none';
 const AXIS = 'fill-[var(--ab-muted)] text-[12px] tabular-nums';
 
@@ -697,10 +706,24 @@ function Donut({ data, width, height, title }: BodyProps) {
   const slices = values.map((v) => { const a0 = a; a += total > 0 ? (v / total) * Math.PI * 2 : 0; return [a0, a] as const; });
   const centre = hot ? { value: fmt(values[hot.i]!), name: data.labels[hot.i]! } : { value: fmt(total), name: t('dashboard.chart.total') };
   const box = useRef<HTMLDivElement>(null);
+  const ring = useRef<SVGSVGElement>(null);
+  const drawn = values.flatMap((v, i) => (v > 0 ? [i] : []));
+  const onKey = (e: KeyboardEvent) => {
+    const k = keyStep(e.key, hot ? drawn.indexOf(hot.i) : null, drawn.length);
+    if (k === undefined) return;
+    if (k === null) { setHot(null); return; }
+    e.preventDefault();
+    const i = drawn[k]!;
+    const b = box.current!.getBoundingClientRect();
+    const c = ring.current!.getBoundingClientRect();
+    const mid = (slices[i]![0] + slices[i]![1]) / 2;
+    const rr = (r0 + r1) / 2;
+    setHot({ i, x: c.left - b.left + r1 + Math.cos(mid) * rr, y: c.top - b.top + r1 + Math.sin(mid) * rr });
+  };
   return (
-    <div ref={box} className={cn('absolute inset-0 flex items-center', wide ? 'flex-row gap-8' : 'flex-col gap-3')} role="img" aria-label={title} onPointerLeave={() => setHot(null)}>
+    <div ref={box} tabIndex={0} className={cn('dash-plot absolute inset-0 flex items-center outline-none', wide ? 'flex-row gap-8' : 'flex-col gap-3')} role="img" aria-label={title} onPointerLeave={() => setHot(null)} onKeyDown={onKey} onBlur={() => setHot(null)}>
       <div className="relative flex min-w-0 flex-1 items-center justify-center self-stretch">
-        <svg width={size} height={size} className="dash-sweep block shrink-0 overflow-visible" aria-hidden>
+        <svg ref={ring} width={size} height={size} className="dash-sweep block shrink-0 overflow-visible" aria-hidden>
           {total > 0 ? values.map((v, i) => (v > 0 ? (
             <path key={i} d={ringSlice(r1, r1, r0, r1, slices[i]![0], slices[i]![1])} fill={seriesColor(i)} opacity={hot && hot.i !== i ? 0.4 : 1} className="transition-opacity duration-150"
               onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left, y: e.clientY - b.top }); }} />
