@@ -2,7 +2,9 @@ import { RenameBotDialog } from '../../features/bots/RenameBotDialog';
 import { FolderDialog } from '../../features/folders/FolderDialog';
 import { useRef, useState, type ReactNode } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
-import { Button, Dialog } from '../ui';
+import { Button, Dialog, Icon, cn } from '../ui';
+import { AlertTriangle, Info } from '../ui/icons';
+import { runConfirm } from './confirmRun';
 import { ui, useStore, type Modal } from '../../lib/store';
 import { answerQuit, quitBody } from '../../lib/quit';
 import { useT } from '../../lib/i18n';
@@ -41,34 +43,60 @@ function OnceOpened({ open, children }: { open: boolean; children: ReactNode }) 
   return ever ? children : null;
 }
 
+/**
+ * "Delete …?" and the like: an icon tile (red for what can't be undone), the question and its line, Cancel and the
+ * action. The action shows its progress; the dialog closes once it's done, and stays open with the reason when it
+ * fails.
+ */
 function ConfirmDialog({ modal }: { modal: Extract<Modal, { kind: 'confirm' }> | null }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const t = useT();
+  // keeps its text while it animates out; a new one starts without the last one's error
+  const last = useRef(modal);
+  if (modal && modal !== last.current) { last.current = modal; if (error) setError(''); }
+  const shown = last.current;
+  const danger = !!shown?.danger;
   return (
     <Dialog
       open={!!modal}
       onClose={ui.closeModal}
       size="sm"
-      title={modal?.title}
+      label={shown?.title}
+      hideClose
+      bodyClassName="pt-6 pb-5"
       footer={
         <>
           <Button variant="ghost" onClick={ui.closeModal}>{t('common.cancel')}</Button>
           <Button
-            variant={modal?.danger ? 'danger' : 'primary'}
+            variant={danger ? 'danger' : 'primary'}
             loading={busy}
             data-autofocus
             onClick={async () => {
               if (!modal) return;
               setBusy(true);
-              try { await modal.onConfirm(); } finally { setBusy(false); ui.closeModal(); }
+              setError('');
+              const done = await runConfirm(modal.onConfirm, t('app.error.generic'));
+              setBusy(false);
+              if (done.ok) ui.closeModal();
+              else setError(done.error);
             }}
           >
-            {modal?.confirmLabel ?? t('nav.confirm')}
+            {shown?.confirmLabel ?? t('nav.confirm')}
           </Button>
         </>
       }
     >
-      <p className="text-copy leading-relaxed text-fg-2">{modal?.body}</p>
+      <div className="flex gap-4">
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', danger ? 'bg-danger-soft text-danger' : 'bg-surface-2 text-fg-2')}>
+          <Icon icon={danger ? AlertTriangle : Info} size={20} />
+        </span>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h2 className="text-[16px] leading-snug font-semibold tracking-ui text-fg">{shown?.title}</h2>
+          {shown?.body ? <p className="mt-1 text-copy leading-normal text-muted">{shown.body}</p> : null}
+          {error ? <p role="alert" className="mt-3 text-ui leading-snug text-danger">{error}</p> : null}
+        </div>
+      </div>
     </Dialog>
   );
 }
