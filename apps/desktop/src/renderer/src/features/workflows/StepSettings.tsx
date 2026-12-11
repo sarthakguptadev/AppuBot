@@ -1,4 +1,4 @@
-// What made a result: a step's settings as they were when the picked run reached it (the bot, the task as it was sent,
+// What made a result: a step's settings as they were when the picked run reached it (the bot, the task as written,
 // its retries, time limit and what happens if it fails), and what came into it from the steps before, each copyable.
 // Use these settings puts them back on the step.
 import { useRef, useState } from 'react';
@@ -83,7 +83,7 @@ export function StepSettings({ run, node, bots, locked, when, onUse }: {
         <dl className="wf-set-facts">
           {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
-        {src.step.sent || was.task ? <Block title={t('workflows.field.task')} value={src.step.sent ?? was.task} /> : null}
+        {was.task ? <Block title={t('workflows.field.task')} value={was.task} /> : null}
         {src.inputs.length ? (
           <section className="wf-set-inputs">
             <h3>{t('workflows.settings.inputs')}</h3>

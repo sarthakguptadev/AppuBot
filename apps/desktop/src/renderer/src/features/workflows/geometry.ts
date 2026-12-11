@@ -15,13 +15,14 @@ export const DOT_PITCH = 20;
 /** a press moves this far before it counts as a drag */
 export const DRAG_SLOP = 4;
 /**
- * A port's circle, the room between it and its step's side, and how far below the side's middle its centre sits, all at
- * 100%; zoomed out they grow so they stay as big on screen, up to twice the size (`portScale`).
+ * A port's circle, the room between it and its step's side, and how far below the side's middle its centre sits, on the
+ * board (they zoom with it, so ports of steps side by side never run into each other). Below `PORT_GLYPH_ZOOM` the
+ * circle is too small for its type's letter and shows as a plain dot.
  */
 export const PORT_SIZE = 28;
 export const PORT_GAP = 12;
 export const PORT_DROP = 11;
-export const portScale = (zoom: number): number => Math.min(2, Math.max(1, 1 / zoom));
+export const PORT_GLYPH_ZOOM = 0.65;
 /** arrow keys nudge by this, or by the larger with Shift */
 export const NUDGE = 8;
 export const NUDGE_BIG = 32;
@@ -84,13 +85,12 @@ export const boxFrom = (a: Point, b: Point): Box => ({ x: Math.min(a.x, b.x), y:
  * Where a step's input (left) or output (right) port sits on the board at `zoom`, or null when its kind has none: out
  * from the card's side, a little below halfway down it (`h`, the card's height as drawn, else its kind's).
  */
-export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number, zoom = 1): Point | null {
+export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number): Point | null {
   const ports = WORKFLOW_PORTS[n.kind];
   if (side === 'in' ? !ports.input : !ports.output) return null;
   const size = nodeSize(n);
-  const k = portScale(zoom);
-  const out = (PORT_GAP + PORT_SIZE / 2) * k;
-  return { x: side === 'in' ? n.x - out : n.x + size.w + out, y: n.y + (h ?? size.h) / 2 + PORT_DROP * k };
+  const out = PORT_GAP + PORT_SIZE / 2;
+  return { x: side === 'in' ? n.x - out : n.x + size.w + out, y: n.y + (h ?? size.h) / 2 + PORT_DROP };
 }
 
 /** a connection's line: a curve leaving the output rightwards and arriving at the input from the left */

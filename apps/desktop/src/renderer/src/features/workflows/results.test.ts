@@ -71,3 +71,12 @@ describe('step settings of a result', () => {
     expect(resultSource(r, 'n_gone')).toBeUndefined();
   });
 });
+
+describe('the strip on screen', () => {
+  it('is as tall as the toolbar and grows with its results up to seven', async () => {
+    const { STRIP_H, stripWidth } = await import('./ResultStrip');
+    expect(STRIP_H).toBe(40);
+    expect(stripWidth(3)).toBeLessThan(stripWidth(4));
+    expect(stripWidth(7)).toBe(stripWidth(30));
+  });
+});

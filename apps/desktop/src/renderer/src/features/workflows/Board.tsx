@@ -15,14 +15,14 @@ import { NodeCard, type NodeRun } from './NodeCard';
 import { AddMenu } from './AddMenu';
 import { SearchPanel } from './SearchPanel';
 import { BAR_H, BAR_W, SelectionBar } from './SelectionBar';
-import { ResultStrip, STRIP_ROOM, makingOf, resultHint, resultsOf, showsStrip } from './ResultStrip';
+import { ResultStrip, STRIP_H, STRIP_ROOM, makingOf, resultHint, resultsOf, showsStrip, stripWidth } from './ResultStrip';
 import { StepSettings } from './StepSettings';
 import { RunEdge } from './RunEdge';
 import { edgeTone } from './runTone';
 import { MarkLayer } from './MarkLayer';
 import { TOOL_KEYS, type MarkTool } from './annotations';
 import {
-  DRAG_SLOP, GLIDE, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, cameraWay, timing, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
+  DRAG_SLOP, PORT_GAP, PORT_GLYPH_ZOOM, PORT_SIZE, GLIDE, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, cameraWay, timing, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
   type Box, type Camera, type Glide, type Point,
 } from './geometry';
 import {
@@ -168,7 +168,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     if (!n || (side === 'in' ? !WORKFLOW_PORTS[n.kind].input : !WORKFLOW_PORTS[n.kind].output)) return null;
     const f = folded.get(id);
     if (f) return { x: side === 'in' ? f.box.x : f.box.x + FOLDED_W, y: f.box.y + FOLDED_H / 2 };
-    return portAt(n, side, sizeOf(n).h, cam.zoom);
+    return portAt(n, side, sizeOf(n).h);
   };
 
   /* ------------------------------------------------------ camera */
@@ -642,24 +642,63 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const results = lone ? resultsOf(runs, lone.id) : [];
   const making = lone && live ? makingOf(run, lone.id) : undefined;
   const stripOn = !!lone && !viewingPast && !drag && showsStrip(lone.kind, results.length, !!making);
-  /** the toolbar goes below when the room above is off screen or under a bar and the room below isn't, or when the room
-   * above covers another step and the room below doesn't */
-  const barBelow = (() => {
-    if (!pickedBox || !stage.current) return false;
+  /** what's on the board round the picked step: the other steps (with their ports), and the connections */
+  const crowded = (b: Box) => {
+    const reach = PORT_GAP + PORT_SIZE;
+    if (shown.some((n) => !selected.has(n.id) && intersects(b, { ...boxOfN(n), x: n.x - reach, w: boxOfN(n).w + 2 * reach }))) return true;
+    return doc.edges.some((x) => {
+      const a = portOf(x.from, 'out'), c = portOf(x.to, 'in');
+      if (!a || !c) return false;
+      const dx = Math.max(48, Math.abs(c.x - a.x) / 2);
+      for (let i = 0; i <= 24; i++) {
+        const k = i / 24, m = 1 - k;
+        const x0 = m ** 3 * a.x + 3 * m * m * k * (a.x + dx) + 3 * m * k * k * (c.x - dx) + k ** 3 * c.x;
+        const y0 = m ** 3 * a.y + 3 * m * m * k * a.y + 3 * m * k * k * c.y + k ** 3 * c.y;
+        if (x0 >= b.x && x0 <= b.x + b.w && y0 >= b.y && y0 <= b.y + b.h) return true;
+      }
+      return false;
+    });
+  };
+  /** the screen's top and bottom on the board, and the bars over it, which the strip and the toolbar keep out from under */
+  const hudBoxes = (): { top: number; bottom: number; bars: Box[] } => {
     const z = cam.zoom;
-    const zone = (y: number): Box => ({ x: pickedBox.x + pickedBox.w / 2 - BAR_W / 2 / z, y, w: BAR_W / z, h: BAR_H / z });
-    const above = zone(pickedBox.y - 28 - (10 + BAR_H) / z);
-    const below = zone(pickedBox.y + pickedBox.h + (stripOn ? STRIP_ROOM : 12) / z);
     const top = toBoard(cam, { x: 0, y: 0 }).y;
-    const bottom = top + view.h / z;
-    const r0 = stage.current.getBoundingClientRect();
-    const bars = [...(stage.current.parentElement?.querySelectorAll<HTMLElement>('[data-hud]') ?? [])]
+    const r0 = stage.current?.getBoundingClientRect();
+    const bars = !r0 ? [] : [...(stage.current?.parentElement?.querySelectorAll<HTMLElement>('[data-hud]') ?? [])]
       .filter((el) => !el.matches('.wf-selbar, .wf-strip'))
       .map((el) => {
         const r = el.getBoundingClientRect();
         const a = toBoard(cam, { x: r.left - r0.left, y: r.top - r0.top });
         return { x: a.x, y: a.y, w: r.width / z, h: r.height / z };
       });
+    return { top, bottom: top + view.h / z, bars };
+  };
+  /** the strip goes over the step when the room under it is taken (another step, a port or a connection, a bar, the
+   * screen's edge) and the room over it isn't */
+  const stripAbove = (() => {
+    if (!stripOn || !lone || !stage.current) return false;
+    const z = cam.zoom, b = boxOfN(lone);
+    const w = stripWidth(results.length + (making ? 1 : 0)) / z;
+    const zone = (y: number): Box => ({ x: b.x + b.w / 2 - w / 2, y, w, h: STRIP_H / z });
+    const below = zone(b.y + b.h + 8 / z);
+    const above = zone(b.y - 28 - (8 + STRIP_H) / z);
+    const { top, bottom, bars } = hudBoxes();
+    const blocked = (x: Box) => x.y < top || x.y + x.h > bottom || bars.some((o) => intersects(x, o));
+    if (!crowded(below) && !blocked(below)) return false;
+    return !crowded(above) && !blocked(above);
+  })();
+  /** how far over the picked step the toolbar sits (past the strip when that's over it too), and under it likewise */
+  const overRoom = 10 + (stripAbove ? STRIP_ROOM : 0);
+  const underRoom = stripOn && !stripAbove ? STRIP_ROOM : 12;
+  /** the toolbar goes below when the room above is off screen or under a bar and the room below isn't, or when the room
+   * above covers another step and the room below doesn't */
+  const barBelow = (() => {
+    if (!pickedBox || !stage.current) return false;
+    const z = cam.zoom;
+    const zone = (y: number): Box => ({ x: pickedBox.x + pickedBox.w / 2 - BAR_W / 2 / z, y, w: BAR_W / z, h: BAR_H / z });
+    const above = zone(pickedBox.y - 28 - (overRoom + BAR_H) / z);
+    const below = zone(pickedBox.y + pickedBox.h + underRoom / z);
+    const { top, bottom, bars } = hudBoxes();
     const blocked = (b: Box) => b.y < top || b.y + b.h > bottom || bars.some((o) => intersects(b, o));
     const onStep = (b: Box) => shown.some((n) => !selected.has(n.id) && intersects(b, boxOfN(n)));
     if (blocked(above)) return !blocked(below);
@@ -690,7 +729,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       onContextMenu={canvasMenu}
     >
       <div className="wf-dots" style={{ backgroundSize: `${pitch}px ${pitch}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }} />
-      <div className="wf-board" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, ['--wf-zoom' as string]: cam.zoom }}>
+      <div className="wf-board" data-far={cam.zoom < PORT_GLYPH_ZOOM || undefined} style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, ['--wf-zoom' as string]: cam.zoom }}>
         <MarkLayer board={board} cam={cam} tool={tool} onTool={onTool ?? (() => undefined)} stage={stage} readOnly={readOnly} />
         {frames.filter((f) => !f.g.collapsed).map(({ g, box }) => (
           <div key={g.id} className="wf-group" data-selected={g.ids.every((id) => selected.has(id))} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
@@ -792,8 +831,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       {showBar && pickedBox ? (
         <SelectionBar
           at={barBelow
-            ? (() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y + pickedBox.h }); return { x: s.x, y: s.y + (stripOn ? STRIP_ROOM : 12) }; })()
-            : (() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y - 28 }); return { x: s.x, y: s.y - 10 }; })()}
+            ? (() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y + pickedBox.h }); return { x: s.x, y: s.y + underRoom }; })()
+            : (() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y - 28 }); return { x: s.x, y: s.y - overRoom }; })()}
           below={barBelow}
           count={picked.length}
           name={lone ? nameOf(lone) : undefined}
@@ -823,7 +862,11 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           making={making}
           shown={picks[lone.id] ?? runOf(lone.id).runId}
           kind={lone.kind}
-          at={(() => { const b = boxOfN(lone); const s = toScreen(cam, { x: b.x + b.w / 2, y: b.y + b.h }); return { x: s.x, y: s.y + 8 }; })()}
+          at={(() => {
+            const b = boxOfN(lone);
+            if (stripAbove) { const s = toScreen(cam, { x: b.x + b.w / 2, y: b.y - 28 }); return { x: s.x, y: s.y - 8 - STRIP_H }; }
+            const s = toScreen(cam, { x: b.x + b.w / 2, y: b.y + b.h }); return { x: s.x, y: s.y + 8 };
+          })()}
           onPick={(id) => setPicks((p) => ({ ...p, [lone.id]: id }))}
         />
       ) : null}

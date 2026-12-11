@@ -33,8 +33,6 @@ describe('the board', () => {
     expect(portAt(node('a', 0, 0), 'in')).toEqual({ x: -26, y: 131 });
     expect(portAt(node('a', 0, 0), 'out')).toEqual({ x: 386, y: 131 });
     expect(portAt(node('a', 0, 0), 'out', 300)).toEqual({ x: 386, y: 161 });
-    expect(portAt(node('a', 0, 0), 'out', 300, 0.25)).toEqual({ x: 412, y: 172 });
-    expect(portAt(node('a', 0, 0), 'out', 300, 0.8)).toEqual({ x: 392.5, y: 163.75 });
     expect(portAt(node('t', 0, 0, 'trigger'), 'in')).toBeNull();
   });
   it('boxes everything, and steps a new place along while one is taken', () => {

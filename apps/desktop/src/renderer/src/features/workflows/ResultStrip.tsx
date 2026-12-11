@@ -42,8 +42,11 @@ export const listsResults = (kind: WorkflowNode['kind']) => kind !== 'approval';
 /** the strip shows once a step has more than one result, counting one being made */
 export const showsStrip = (kind: WorkflowNode['kind'], results: number, making: boolean) => listsResults(kind) && results + (making ? 1 : 0) > 1;
 
-/** how tall the strip is, with its gaps: a toolbar below the step goes under it */
-export const STRIP_ROOM = 8 + 52 + 8;
+/** the strip's height on screen (the toolbar's), and its room with the gaps round it: a toolbar on its side goes past it */
+export const STRIP_H = 40;
+export const STRIP_ROOM = 8 + STRIP_H + 8;
+/** about how wide the strip is on screen for this many results (at most seven show before it scrolls) */
+export const stripWidth = (n: number) => Math.min(n, 7) * 38 + 2 * 28 + 2 * 6 + 8;
 
 type T = ReturnType<typeof useT>;
 /** a result's name (the run it came from, or a run of the step alone) and when it finished */
@@ -97,7 +100,7 @@ export function ResultStrip({ results, making, shown, kind, at, onPick }: {
   return (
     <fieldset data-hud className="wf-strip" data-kind={kind} aria-label={t('workflows.result.list')} style={{ left: at.x, top: at.y }}
       onPointerDown={(e) => e.stopPropagation()} onWheel={(e) => e.stopPropagation()}>
-      <button type="button" aria-label={t('workflows.result.previous')} disabled={index <= 0} onClick={() => onPick(results[index - 1]!.runId)}><Icon icon={ChevronLeft} size={16} /></button>
+      <button type="button" aria-label={t('workflows.result.previous')} disabled={index <= 0} onClick={() => onPick(results[index - 1]!.runId)}><Icon icon={ChevronLeft} size={14} /></button>
       <span ref={list} className="wf-strip-list" onWheel={wheel}>
         {results.map((r, i) => {
           const name = nameOf(r);
@@ -106,7 +109,7 @@ export function ResultStrip({ results, making, shown, kind, at, onPick }: {
             <Tooltip key={r.runId} label={t('workflows.result.hint', { name, time })}>
               <button type="button" className="wf-strip-item" aria-pressed={r.runId === shown} data-failed={r.failed || undefined}
                 aria-label={t('workflows.result.label', { n: i + 1, name, time })} onClick={() => onPick(r.runId)}>
-                {r.failed ? <Icon icon={XCircle} size={18} /> : i + 1}
+                {r.failed ? <Icon icon={XCircle} size={14} /> : i + 1}
               </button>
             </Tooltip>
           );
@@ -122,7 +125,7 @@ export function ResultStrip({ results, making, shown, kind, at, onPick }: {
           </Tooltip>
         ) : null}
       </span>
-      <button type="button" aria-label={t('workflows.result.next')} disabled={index < 0 || index >= results.length - 1} onClick={() => onPick(results[index + 1]!.runId)}><Icon icon={ChevronRight} size={16} /></button>
+      <button type="button" aria-label={t('workflows.result.next')} disabled={index < 0 || index >= results.length - 1} onClick={() => onPick(results[index + 1]!.runId)}><Icon icon={ChevronRight} size={14} /></button>
     </fieldset>
   );
 }
