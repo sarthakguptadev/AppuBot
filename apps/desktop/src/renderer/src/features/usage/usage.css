@@ -1,4 +1,4 @@
-/* The Usage page's series colours (one per agent: Codex, Claude, Grok, then the others in order), the savings green and the plans' grey, in both themes. */
+/* The Usage page's series colours: one per agent (Codex, Claude, Grok, then the others in order), in both themes. */
 .usage-page {
   --usage-lilac: #8f7cf0;
   --usage-claude: #d97757;
@@ -7,8 +7,6 @@
   --usage-green: #3aa466;
   --usage-amber: #d99a28;
   --usage-blue: #4683e8;
-  --usage-saved: #17a058;
-  --usage-plan: #a6a6a6;
 }
 .dark .usage-page {
   --usage-lilac: #b0a2fa;
@@ -18,8 +16,6 @@
   --usage-green: #5cc98a;
   --usage-amber: #f0bd55;
   --usage-blue: #78acf8;
-  --usage-saved: #30c871;
-  --usage-plan: #8c8c8c;
 }
 
 /* a table too wide for the page scrolls sideways, fading at the edge it hides */
@@ -35,31 +31,3 @@
 }
 .usage-in { animation: usage-in 150ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .usage-in { animation: none; } }
-
-/* the savings band: with money saved, two soft green washes, a green-tinted edge, and it rises in */
-.usage-savings[data-saved] {
-  border-color: color-mix(in srgb, var(--usage-saved) 22%, var(--ab-border-subtle));
-  background-image:
-    radial-gradient(60% 80% at 0% 0%, color-mix(in srgb, var(--usage-saved) 12%, transparent), transparent 70%),
-    radial-gradient(60% 80% at 100% 100%, color-mix(in srgb, var(--usage-saved) 9%, transparent), transparent 70%);
-  animation: usage-rise 300ms ease-out;
-}
-@keyframes usage-rise { from { opacity: 0; transform: translateY(16px); } }
-
-/* the saved part of the plans' bar: a dashed green outline over diagonal hatching */
-.usage-saved-part {
-  border: 2px dashed var(--usage-saved);
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--usage-saved) 20%, transparent) 0 2px, transparent 2px 8px);
-}
-
-/* the bars grow from the start edge, the second a beat later; the saved label and the multiple pop in after */
-.usage-grow { transform-origin: left; animation: usage-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-[dir='rtl'] .usage-grow { transform-origin: right; }
-.usage-grow-late { animation-delay: 300ms; }
-@keyframes usage-grow { from { transform: scaleX(0); } }
-.usage-pop { animation: usage-pop 360ms cubic-bezier(0.22, 1, 0.36, 1) 1.2s both; }
-.usage-pop-late { animation: usage-pop 360ms cubic-bezier(0.22, 1, 0.36, 1) 1.35s both; }
-@keyframes usage-pop { from { opacity: 0; transform: scale(1.6); } }
-@media (prefers-reduced-motion: reduce) {
-  .usage-savings[data-saved], .usage-grow, .usage-pop, .usage-pop-late { animation: none; }
-}
