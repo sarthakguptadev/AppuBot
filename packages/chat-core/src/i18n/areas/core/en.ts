@@ -268,6 +268,8 @@ export const en = {
   'sidebar.phonesOnline_other': '{count} phones online',
   'sidebar.unread': 'Unread',
   'sidebar.needsYou': 'Needs you',
+  'sidebar.need.review': 'Review',
+  'sidebar.need.answer': 'Answer',
   'sidebar.actions': '{name} actions',
   'sidebar.pin': 'Pin to top',
   'sidebar.unpin': 'Unpin',

@@ -246,6 +246,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} هاتف متصل',
   'sidebar.unread': 'غير مقروء',
   'sidebar.needsYou': 'يحتاج إليك',
+  'sidebar.need.review': 'مراجعة',
+  'sidebar.need.answer': 'رد',
   'sidebar.actions': 'إجراءات {name}',
   'sidebar.pin': 'تثبيت في الأعلى',
   'sidebar.unpin': 'إلغاء التثبيت',

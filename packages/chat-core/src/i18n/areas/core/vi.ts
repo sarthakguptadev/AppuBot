@@ -241,6 +241,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} điện thoại đang trực tuyến',
   'sidebar.unread': 'Chưa đọc',
   'sidebar.needsYou': 'Cần bạn',
+  'sidebar.need.review': 'Xem lại',
+  'sidebar.need.answer': 'Trả lời',
   'sidebar.actions': 'Thao tác với {name}',
   'sidebar.pin': 'Ghim lên đầu',
   'sidebar.unpin': 'Bỏ ghim',

@@ -244,6 +244,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} телефону в мережі',
   'sidebar.unread': 'Непрочитане',
   'sidebar.needsYou': 'Потребує вас',
+  'sidebar.need.review': 'Переглянути',
+  'sidebar.need.answer': 'Відповісти',
   'sidebar.actions': 'Дії для {name}',
   'sidebar.pin': 'Закріпити вгорі',
   'sidebar.unpin': 'Відкріпити',

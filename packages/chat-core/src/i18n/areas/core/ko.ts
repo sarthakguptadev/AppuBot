@@ -241,6 +241,8 @@ export default {
   'sidebar.phonesOnline_other': '휴대폰 {count}대 온라인',
   'sidebar.unread': '읽지 않음',
   'sidebar.needsYou': '확인 필요',
+  'sidebar.need.review': '검토',
+  'sidebar.need.answer': '답하기',
   'sidebar.actions': '{name} 작업',
   'sidebar.pin': '맨 위에 고정',
   'sidebar.unpin': '고정 해제',

@@ -242,6 +242,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} telefon çevrimiçi',
   'sidebar.unread': 'Okunmadı',
   'sidebar.needsYou': 'Size ihtiyacı var',
+  'sidebar.need.review': 'İncele',
+  'sidebar.need.answer': 'Yanıtla',
   'sidebar.actions': '{name} eylemleri',
   'sidebar.pin': 'En üste sabitle',
   'sidebar.unpin': 'Sabitlemeyi kaldır',

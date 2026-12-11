@@ -242,6 +242,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} telefoons online',
   'sidebar.unread': 'Ongelezen',
   'sidebar.needsYou': 'Heeft je nodig',
+  'sidebar.need.review': 'Bekijken',
+  'sidebar.need.answer': 'Antwoorden',
   'sidebar.actions': 'Acties voor {name}',
   'sidebar.pin': 'Bovenaan vastzetten',
   'sidebar.unpin': 'Losmaken',

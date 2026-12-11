@@ -241,6 +241,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} 部手机在线',
   'sidebar.unread': '未读',
   'sidebar.needsYou': '需要你',
+  'sidebar.need.review': '查看',
+  'sidebar.need.answer': '回答',
   'sidebar.actions': '{name}的操作',
   'sidebar.pin': '置顶',
   'sidebar.unpin': '取消置顶',

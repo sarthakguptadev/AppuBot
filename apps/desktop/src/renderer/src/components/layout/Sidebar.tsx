@@ -32,6 +32,7 @@ import { openOnComputer } from '../../features/cloud/openOn';
 import { useCloud } from '../../features/cloud/cloudAccount';
 import { useRailTab } from './railTabs';
 import { BotThreads, LimitChip, StatusMark, heldLine, sidebarRows, type AwayThreads } from './ThreadList';
+import { NeedsYouChip, needOf, waitingAsk } from './needsYou';
 import { closedBots, setBotOpen, shownFromRow, threadShown } from './openBots';
 import { AnimatePresence } from 'motion/react';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
@@ -314,6 +315,9 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
   const menu = useBotMenu({ bot, where, chat: main ?? latest, unread, threadsOf });
   // a message of its waiting on a usage limit (`Thread.held`): a clock chip and "Waiting for limit · 16:40"
   const held = threadsOf().find((x) => x.held)?.held;
+  // waiting on you: an amber chip (Review, Answer) and, under the name, the step or the question it waits on
+  const ask = useStore((s) => (where?.away ? undefined : waitingAsk(s.pendingPermissions, bot.id)));
+  const need = presence === 'needs-you' ? needOf(ask, threadsOf().find((x) => x.id === ask?.threadId || x.status === 'waiting') ?? latest) : null;
   return (
     <div
       onContextMenu={contextMenu(menu)}
@@ -342,14 +346,14 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
             <span className="flex min-w-0 items-center gap-px">
               <span dir="auto" className={ROW_NAME}>{bot.name}</span>
               <DeviceMark where={where} size={ROW_MARK} className="ms-1.5" />
-              <TitleTag title={bot.title} className="ms-1.5" />
+              {need && !expanded ? null : <TitleTag title={bot.title} className="ms-1.5" />}
               {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-7 shrink-0 [anchor-name:--bot-chevron]" />}
             </span>
             <span className="min-w-1 flex-1" />
-            {expanded ? null : held && !presence ? <LimitChip held={held} /> : <StatusMark mark={presence === 'needs-you' ? 'waiting' : presence === 'working' ? 'working' : unread ? 'unread' : null} />}
+            {expanded ? null : held && !presence ? <LimitChip held={held} /> : need ? <NeedsYouChip kind={need.kind} /> : <StatusMark mark={presence === 'working' ? 'working' : unread ? 'unread' : null} />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
-            {held && !presence ? heldLine(held) : rosterPreview(bot, latest, presence)}
+            {held && !presence ? heldLine(held) : need ? need.line : rosterPreview(bot, latest, presence)}
           </span>
         </span>
       </button>

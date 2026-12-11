@@ -241,6 +241,8 @@ export default {
   'sidebar.phonesOnline_other': 'โทรศัพท์ออนไลน์ {count} เครื่อง',
   'sidebar.unread': 'ยังไม่อ่าน',
   'sidebar.needsYou': 'ต้องการคุณ',
+  'sidebar.need.review': 'ตรวจดู',
+  'sidebar.need.answer': 'ตอบ',
   'sidebar.actions': 'การดำเนินการของ {name}',
   'sidebar.pin': 'ปักหมุดไว้บนสุด',
   'sidebar.unpin': 'เลิกปักหมุด',

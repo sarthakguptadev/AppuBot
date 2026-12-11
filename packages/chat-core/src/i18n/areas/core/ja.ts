@@ -241,6 +241,8 @@ export default {
   'sidebar.phonesOnline_other': '{count}台のスマートフォンがオンライン',
   'sidebar.unread': '未読',
   'sidebar.needsYou': 'あなたの対応待ち',
+  'sidebar.need.review': '確認',
+  'sidebar.need.answer': '回答',
   'sidebar.actions': '{name}の操作',
   'sidebar.pin': '上部にピン留め',
   'sidebar.unpin': 'ピン留めを外す',

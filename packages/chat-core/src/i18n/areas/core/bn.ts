@@ -242,6 +242,8 @@ export default {
   'sidebar.phonesOnline_other': '{count}টি ফোন অনলাইন',
   'sidebar.unread': 'অপঠিত',
   'sidebar.needsYou': 'আপনাকে দরকার',
+  'sidebar.need.review': 'দেখুন',
+  'sidebar.need.answer': 'উত্তর দিন',
   'sidebar.actions': '{name}-এর কাজ',
   'sidebar.pin': 'উপরে পিন করুন',
   'sidebar.unpin': 'আনপিন করুন',

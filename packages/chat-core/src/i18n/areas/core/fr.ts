@@ -242,6 +242,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} téléphones en ligne',
   'sidebar.unread': 'Non lu',
   'sidebar.needsYou': 'A besoin de vous',
+  'sidebar.need.review': 'Vérifier',
+  'sidebar.need.answer': 'Répondre',
   'sidebar.actions': 'Actions de {name}',
   'sidebar.pin': 'Épingler en haut',
   'sidebar.unpin': 'Désépingler',

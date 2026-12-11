@@ -241,6 +241,8 @@ export default {
   'sidebar.phonesOnline_other': '{count} ponsel daring',
   'sidebar.unread': 'Belum dibaca',
   'sidebar.needsYou': 'Membutuhkan Anda',
+  'sidebar.need.review': 'Tinjau',
+  'sidebar.need.answer': 'Jawab',
   'sidebar.actions': 'Tindakan {name}',
   'sidebar.pin': 'Sematkan di atas',
   'sidebar.unpin': 'Lepas sematan',
