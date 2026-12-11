@@ -925,4 +925,13 @@ export default {
   "prefs.usage.savings.title_few": "Сэкономлено с тарифами · {count} дня",
   "prefs.usage.savings.title_many": "Сэкономлено с тарифами · {count} дней",
   "prefs.usage.savings.title_other": "Сэкономлено с тарифами · {count} дня",
+  "prefs.usage.machine.cpu": "ЦП",
+  "prefs.usage.machine.memory": "Память",
+  "prefs.usage.machine.disk": "Диск",
+  "prefs.usage.machine.usedOf": "{used} из {total}",
+  "prefs.usage.machine.label": "ЦП {cpu}, память {memory}",
+  "prefs.usage.machine.cores_one": "{count} ядро",
+  "prefs.usage.machine.cores_few": "{count} ядра",
+  "prefs.usage.machine.cores_many": "{count} ядер",
+  "prefs.usage.machine.cores_other": "{count} ядра",
 } satisfies Translation<typeof en>;

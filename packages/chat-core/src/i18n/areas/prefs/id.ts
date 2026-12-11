@@ -856,4 +856,10 @@ export default {
   "prefs.usage.savings.show": "Tampilkan penghematan",
   "prefs.usage.savings.hide": "Sembunyikan penghematan",
   "prefs.usage.savings.title_other": "Hemat dengan paket Anda · {count} hari",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "Memori",
+  "prefs.usage.machine.disk": "Disk",
+  "prefs.usage.machine.usedOf": "{used} dari {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, memori {memory}",
+  "prefs.usage.machine.cores_other": "{count} inti",
 } satisfies Translation<typeof en>;

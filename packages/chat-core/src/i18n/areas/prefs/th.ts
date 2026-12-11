@@ -856,4 +856,10 @@ export default {
   "prefs.usage.savings.show": "แสดงการประหยัด",
   "prefs.usage.savings.hide": "ซ่อนการประหยัด",
   "prefs.usage.savings.title_other": "ประหยัดด้วยแพ็กเกจ · {count} วัน",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "หน่วยความจำ",
+  "prefs.usage.machine.disk": "ดิสก์",
+  "prefs.usage.machine.usedOf": "{used} จาก {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, หน่วยความจำ {memory}",
+  "prefs.usage.machine.cores_other": "{count} คอร์",
 } satisfies Translation<typeof en>;

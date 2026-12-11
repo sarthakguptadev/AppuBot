@@ -1812,3 +1812,15 @@ export const SystemInfoSchema = z.object({
   timeZone: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;
+
+/** How busy the computer is right now: the Usage page's machine meter. */
+export const SystemLoadSchema = z.object({
+  /** the processor's busy share since the last read (0–1) */
+  cpu: z.number().min(0).max(1),
+  cores: z.number().int().positive(),
+  /** memory in use (on macOS: app memory, wired and compressed), in bytes */
+  memory: z.object({ used: z.number().nonnegative(), total: z.number().positive() }),
+  /** the disk AppuBot's data is on, when it could be read */
+  disk: z.object({ used: z.number().nonnegative(), total: z.number().positive() }).optional(),
+});
+export type SystemLoad = z.infer<typeof SystemLoadSchema>;

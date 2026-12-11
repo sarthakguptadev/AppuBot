@@ -879,4 +879,11 @@ export default {
   "prefs.usage.savings.hide": "Tasarrufu gizle",
   "prefs.usage.savings.title_one": "Planlarınla tasarruf · {count} gün",
   "prefs.usage.savings.title_other": "Planlarınla tasarruf · {count} gün",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "Bellek",
+  "prefs.usage.machine.disk": "Disk",
+  "prefs.usage.machine.usedOf": "{used} / {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, bellek {memory}",
+  "prefs.usage.machine.cores_one": "{count} çekirdek",
+  "prefs.usage.machine.cores_other": "{count} çekirdek",
 } satisfies Translation<typeof en>;

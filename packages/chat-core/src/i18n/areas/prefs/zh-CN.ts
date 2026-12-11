@@ -856,4 +856,10 @@ export default {
   "prefs.usage.savings.show": "显示节省",
   "prefs.usage.savings.hide": "隐藏节省",
   "prefs.usage.savings.title_other": "套餐节省 · {count} 天",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "内存",
+  "prefs.usage.machine.disk": "磁盘",
+  "prefs.usage.machine.usedOf": "{used} / {total}",
+  "prefs.usage.machine.label": "CPU {cpu}，内存 {memory}",
+  "prefs.usage.machine.cores_other": "{count} 核",
 } satisfies Translation<typeof en>;

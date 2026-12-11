@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { intlLocale } from '@appubot/chat-core';
 import type { UsageSummary } from '@appubot/protocol';
-import { ChevronDown, ChevronUp, ChevronsUpDown } from '../../components/ui/icons';
-import { Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, cn } from '../../components/ui';
+import { ChevronDown, ChevronUp } from '../../components/ui/icons';
+import { Button, Icon, cn } from '../../components/ui';
 import { activeComputer } from '../../lib/gateway';
 import { tn, useT } from '../../lib/i18n';
 import { ProviderLogo } from '../providers/providerLogos';
+import { UsagePicker } from './UsagePicker';
 import { formatCost } from './usageView';
 import {
   API_KEY, PLAN_AGENTS, loadFolded, loadPicks, pickedTier, planPrice, saveFolded, savePicks, savingsOf, type PlanPicks, type Savings, type SavingsAgent,
@@ -255,26 +256,6 @@ function AgentName({ id, name }: { id: string; name: string }) {
 function PlanSelect({ agentKey, name, picks, onPick }: { agentKey: string; name: string; picks: PlanPicks; onPick: (key: string, id: string) => void }) {
   const t = useT();
   const agent = PLAN_AGENTS.find((p) => p.key === agentKey)!;
-  const value = pickedTier(agent, picks)?.id ?? API_KEY;
-  const options = [...agent.tiers.map((x) => ({ id: x.id, label: t('prefs.usage.savings.tier', { name: x.name, price: planPrice(x.usd) }) })), { id: API_KEY, label: t('prefs.usage.savings.apiKey') }];
-  return (
-    <Menu
-      align="start"
-      matchWidth
-      label={t('prefs.usage.savings.planOf', { name })}
-      anchorClassName="flex w-full min-w-0"
-      items={options.map((o) => ({ label: o.label, current: o.id === value, checked: o.id === value, radio: true, onSelect: () => { if (o.id !== value) onPick(agentKey, o.id); } }))}
-      trigger={(p) => (
-        <button
-          {...p}
-          type="button"
-          aria-label={t('prefs.usage.savings.planOf', { name })}
-          className={cn('flex h-8 w-full min-w-0 items-center gap-2 rounded-[8px] border border-border-subtle ps-3 pe-2 text-start text-ui text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent/40', ROW_HOVER, ROW_PRESS, p['aria-expanded'] && ROW_ON)}
-        >
-          <span className="min-w-0 flex-1 truncate">{options.find((o) => o.id === value)?.label}</span>
-          <Icon icon={ChevronsUpDown} size={14} className="shrink-0 text-muted" />
-        </button>
-      )}
-    />
-  );
+  const options = [...agent.tiers.map((x) => ({ value: x.id, label: t('prefs.usage.savings.tier', { name: x.name, price: planPrice(x.usd) }) })), { value: API_KEY, label: t('prefs.usage.savings.apiKey') }];
+  return <UsagePicker label={t('prefs.usage.savings.planOf', { name })} value={pickedTier(agent, picks)?.id ?? API_KEY} options={options} onChange={(id) => onPick(agentKey, id)} />;
 }

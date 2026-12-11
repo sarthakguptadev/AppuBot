@@ -14,7 +14,7 @@ import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, Thum
 import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
 import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
 import {
-  AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
+  AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, ChipIcon, MemoryStickIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
   BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
   CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
@@ -269,6 +269,9 @@ export const MessageCircle = createIcon(Message01Icon, 'MessageCircle');
 export const Mail = createIcon(Mail01Icon, 'Mail');
 export const GraduationCap = createIcon(Mortarboard02Icon, 'GraduationCap');
 export const HardDrive = createIcon(HardDriveIcon, 'HardDrive');
+// the computer's processor and memory (the Usage page's machine meter)
+export const Cpu = createIcon(ChipIcon, 'Cpu');
+export const MemoryStick = createIcon(MemoryStickIcon, 'MemoryStick');
 // clearing out what is no longer needed (Settings › Storage's Clean up now)
 export const Eraser = createIcon(CleanIcon, 'Eraser');
 export const Bot = createIcon(RoboticIcon, 'Bot');

@@ -879,4 +879,11 @@ export default {
   "prefs.usage.savings.hide": "সাশ্রয় লুকান",
   "prefs.usage.savings.title_one": "আপনার প্ল্যানে সাশ্রয় · {count} দিন",
   "prefs.usage.savings.title_other": "আপনার প্ল্যানে সাশ্রয় · {count} দিন",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "মেমরি",
+  "prefs.usage.machine.disk": "ডিস্ক",
+  "prefs.usage.machine.usedOf": "{total}-এর মধ্যে {used}",
+  "prefs.usage.machine.label": "CPU {cpu}, মেমরি {memory}",
+  "prefs.usage.machine.cores_one": "{count}টি কোর",
+  "prefs.usage.machine.cores_other": "{count}টি কোর",
 } satisfies Translation<typeof en>;

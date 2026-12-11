@@ -879,4 +879,11 @@ export default {
   "prefs.usage.savings.hide": "बचत छिपाएँ",
   "prefs.usage.savings.title_one": "आपके प्लान से बचत · {count} दिन",
   "prefs.usage.savings.title_other": "आपके प्लान से बचत · {count} दिन",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "मेमोरी",
+  "prefs.usage.machine.disk": "डिस्क",
+  "prefs.usage.machine.usedOf": "{total} में से {used}",
+  "prefs.usage.machine.label": "CPU {cpu}, मेमोरी {memory}",
+  "prefs.usage.machine.cores_one": "{count} कोर",
+  "prefs.usage.machine.cores_other": "{count} कोर",
 } satisfies Translation<typeof en>;

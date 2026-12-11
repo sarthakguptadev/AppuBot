@@ -879,4 +879,11 @@ export default {
   "prefs.usage.savings.hide": "Ersparnis ausblenden",
   "prefs.usage.savings.title_one": "Gespart mit deinen Abos · {count} Tag",
   "prefs.usage.savings.title_other": "Gespart mit deinen Abos · {count} Tage",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "Arbeitsspeicher",
+  "prefs.usage.machine.disk": "Festplatte",
+  "prefs.usage.machine.usedOf": "{used} von {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, Arbeitsspeicher {memory}",
+  "prefs.usage.machine.cores_one": "{count} Kern",
+  "prefs.usage.machine.cores_other": "{count} Kerne",
 } satisfies Translation<typeof en>;

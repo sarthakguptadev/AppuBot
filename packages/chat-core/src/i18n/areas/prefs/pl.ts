@@ -925,4 +925,13 @@ export default {
   "prefs.usage.savings.title_few": "Zaoszczędzone dzięki planom · {count} dni",
   "prefs.usage.savings.title_many": "Zaoszczędzone dzięki planom · {count} dni",
   "prefs.usage.savings.title_other": "Zaoszczędzone dzięki planom · {count} dnia",
+  "prefs.usage.machine.cpu": "Procesor",
+  "prefs.usage.machine.memory": "Pamięć",
+  "prefs.usage.machine.disk": "Dysk",
+  "prefs.usage.machine.usedOf": "{used} z {total}",
+  "prefs.usage.machine.label": "Procesor {cpu}, pamięć {memory}",
+  "prefs.usage.machine.cores_one": "{count} rdzeń",
+  "prefs.usage.machine.cores_few": "{count} rdzenie",
+  "prefs.usage.machine.cores_many": "{count} rdzeni",
+  "prefs.usage.machine.cores_other": "{count} rdzenia",
 } satisfies Translation<typeof en>;

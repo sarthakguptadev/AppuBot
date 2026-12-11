@@ -959,4 +959,11 @@ export const en = {
   'prefs.usage.savings.hide': 'Hide savings',
   'prefs.usage.savings.title_one': 'Saved with your plans · {count} day',
   'prefs.usage.savings.title_other': 'Saved with your plans · {count} days',
+  'prefs.usage.machine.cpu': 'CPU',
+  'prefs.usage.machine.memory': 'Memory',
+  'prefs.usage.machine.disk': 'Disk',
+  'prefs.usage.machine.usedOf': '{used} of {total}',
+  'prefs.usage.machine.label': 'CPU {cpu}, memory {memory}',
+  'prefs.usage.machine.cores_one': '{count} core',
+  'prefs.usage.machine.cores_other': '{count} cores',
 } as const;

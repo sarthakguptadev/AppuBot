@@ -669,6 +669,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'settings.get': () => s.settings.get(),
     'settings.update': (p) => s.settings.update(p),
     'system.info': () => s.system.info(),
+    'system.load': () => s.machineLoad.read(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),
     'system.testNotification': () => s.notifications.test(),

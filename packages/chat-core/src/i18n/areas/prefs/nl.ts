@@ -879,4 +879,11 @@ export default {
   "prefs.usage.savings.hide": "Besparing verbergen",
   "prefs.usage.savings.title_one": "Bespaard met je abonnementen · {count} dag",
   "prefs.usage.savings.title_other": "Bespaard met je abonnementen · {count} dagen",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "Geheugen",
+  "prefs.usage.machine.disk": "Schijf",
+  "prefs.usage.machine.usedOf": "{used} van {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, geheugen {memory}",
+  "prefs.usage.machine.cores_one": "{count} kern",
+  "prefs.usage.machine.cores_other": "{count} kernen",
 } satisfies Translation<typeof en>;

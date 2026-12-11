@@ -856,4 +856,10 @@ export default {
   "prefs.usage.savings.show": "절약액 보기",
   "prefs.usage.savings.hide": "절약액 숨기기",
   "prefs.usage.savings.title_other": "요금제로 절약 · {count}일",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "메모리",
+  "prefs.usage.machine.disk": "디스크",
+  "prefs.usage.machine.usedOf": "{used} / {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, 메모리 {memory}",
+  "prefs.usage.machine.cores_other": "코어 {count}개",
 } satisfies Translation<typeof en>;

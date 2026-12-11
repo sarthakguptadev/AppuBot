@@ -856,4 +856,10 @@ export default {
   "prefs.usage.savings.show": "節約額を表示",
   "prefs.usage.savings.hide": "節約額を隠す",
   "prefs.usage.savings.title_other": "プランで節約 · {count} 日間",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "メモリ",
+  "prefs.usage.machine.disk": "ディスク",
+  "prefs.usage.machine.usedOf": "{used} / {total}",
+  "prefs.usage.machine.label": "CPU {cpu}、メモリ {memory}",
+  "prefs.usage.machine.cores_other": "{count} コア",
 } satisfies Translation<typeof en>;

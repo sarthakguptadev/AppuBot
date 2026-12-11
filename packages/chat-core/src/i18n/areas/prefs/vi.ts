@@ -856,4 +856,10 @@ export default {
   "prefs.usage.savings.show": "Hiện khoản tiết kiệm",
   "prefs.usage.savings.hide": "Ẩn khoản tiết kiệm",
   "prefs.usage.savings.title_other": "Tiết kiệm nhờ gói của bạn · {count} ngày",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "Bộ nhớ",
+  "prefs.usage.machine.disk": "Ổ đĩa",
+  "prefs.usage.machine.usedOf": "{used} / {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, bộ nhớ {memory}",
+  "prefs.usage.machine.cores_other": "{count} lõi",
 } satisfies Translation<typeof en>;

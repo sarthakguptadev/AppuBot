@@ -1174,6 +1174,16 @@ export function createHandlers(g: MockGateway): Handlers {
       return next;
     },
     'system.info': () => ({ ...g.db.system, uptimeSec: g.db.system.uptimeSec + Math.round(performance.now() / 1000) }),
+    // `?machine=high`: the processor at its warning level and memory full; `?machine=none`: a computer from before the meter
+    'system.load': () => {
+      const q = new URLSearchParams(location.search).get('machine');
+      if (q === 'none') throw new Error('mock: no system.load');
+      const wave = (Math.sin(performance.now() / 9000) + 1) / 2;
+      const GB = 1024 ** 3;
+      return q === 'high'
+        ? { cpu: 0.96, cores: 10, memory: { used: 15.9 * GB, total: 16 * GB }, disk: { used: 470 * GB, total: 494 * GB } }
+        : { cpu: 0.18 + 0.1 * wave, cores: 10, memory: { used: 11.2 * GB, total: 16 * GB }, disk: { used: 312 * GB, total: 494 * GB } };
+    },
     'system.openPath': () => OK,
     'system.ping': () => ({ pong: true, ts: Date.now() }),
     'system.testNotification': () => ({ shown: true }),

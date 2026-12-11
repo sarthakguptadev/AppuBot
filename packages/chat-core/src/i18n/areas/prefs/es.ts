@@ -879,4 +879,11 @@ export default {
   "prefs.usage.savings.hide": "Ocultar ahorro",
   "prefs.usage.savings.title_one": "Ahorrado con tus planes · {count} día",
   "prefs.usage.savings.title_other": "Ahorrado con tus planes · {count} días",
+  "prefs.usage.machine.cpu": "CPU",
+  "prefs.usage.machine.memory": "Memoria",
+  "prefs.usage.machine.disk": "Disco",
+  "prefs.usage.machine.usedOf": "{used} de {total}",
+  "prefs.usage.machine.label": "CPU {cpu}, memoria {memory}",
+  "prefs.usage.machine.cores_one": "{count} núcleo",
+  "prefs.usage.machine.cores_other": "{count} núcleos",
 } satisfies Translation<typeof en>;

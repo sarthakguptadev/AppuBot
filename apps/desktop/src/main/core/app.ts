@@ -62,6 +62,7 @@ import { VaultService } from './services/vault';
 import { PasswordManagersService } from './services/passwordManagers';
 import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
+import { MachineLoad } from './services/machineLoad';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { BackupService, applyPendingRestore } from './services/backup';
@@ -124,6 +125,7 @@ export function createCore(deps: CoreDeps): Core {
   s.usage = new UsageService(ctx);
   s.limits = new LimitsService(ctx);
   s.storage = new StorageService(ctx);
+  s.machineLoad = new MachineLoad(ctx.paths.dataDir);
   s.characters = new CharactersService(ctx);
   s.skills = new SkillsService(ctx);
   s.providers = new ProvidersService(ctx);
