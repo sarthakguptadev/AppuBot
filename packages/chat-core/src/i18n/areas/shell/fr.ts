@@ -1315,6 +1315,8 @@ export default {
   'planning.more': '+{count} de plus',
   'planning.showDay': 'Afficher {day}',
   'planning.openChat': 'Ouvrir {name}',
+  'planning.openRoutine': 'Ouvrir {name}',
+  'planning.showAll': 'Afficher toutes les exécutions du {day} ({count})',
   'planning.clockChange': 'Changement d’heure le {day}. Les exécutions gardent leur heure.',
   'planning.hero.line1': 'Planifiez une fois.',
   'planning.hero.line2': 'Revenez, c’est {word}.',

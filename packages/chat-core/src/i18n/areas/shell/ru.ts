@@ -1387,6 +1387,8 @@ export default {
   'planning.more': 'Ещё {count}',
   'planning.showDay': 'Показать {day}',
   'planning.openChat': 'Открыть {name}',
+  'planning.openRoutine': 'Открыть {name}',
+  'planning.showAll': 'Показать все запуски: {day} ({count})',
   'planning.clockChange': '{day} переводятся часы. Запуски остаются в своё время.',
   'planning.hero.line1': 'Настройте один раз.',
   'planning.hero.line2': 'Вернитесь — всё {word}.',

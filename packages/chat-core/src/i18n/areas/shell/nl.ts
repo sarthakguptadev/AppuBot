@@ -1315,6 +1315,8 @@ export default {
   'planning.more': '+{count} meer',
   'planning.showDay': '{day} tonen',
   'planning.openChat': '{name} openen',
+  'planning.openRoutine': '{name} openen',
+  'planning.showAll': 'Alle runs op {day} tonen ({count})',
   'planning.clockChange': 'Op {day} gaat de klok om. Runs houden hun tijden.',
   'planning.hero.line1': 'Plan het één keer.',
   'planning.hero.line2': 'Kom terug, het is {word}.',

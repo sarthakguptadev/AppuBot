@@ -1315,6 +1315,8 @@ export default {
   'planning.more': 'আরও +{count}',
   'planning.showDay': '{day} দেখুন',
   'planning.openChat': '{name} খুলুন',
+  'planning.openRoutine': '{name} খুলুন',
+  'planning.showAll': '{day}-এর সব রান দেখুন ({count})',
   'planning.clockChange': '{day} তারিখে ঘড়ির সময় বদলাবে। রানগুলো নির্ধারিত সময়েই চলবে।',
   'planning.hero.line1': 'একবার সময় ঠিক করুন।',
   'planning.hero.line2': 'ফিরে এসে দেখুন {word}।',

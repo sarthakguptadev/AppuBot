@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
 import { Check, ChevronDown, ChevronsUpDown, X } from '../../components/ui/icons';
 import { BotAvatar, Button, FIELD_CLASS, Icon, MENU_ITEM, MENU_ITEM_IDLE, Menu, Popover, Spinner, Switch, Textarea, Tooltip, cn } from '../../components/ui';
-import { call } from '../../lib/actions';
+import { rpc } from '../../lib/gateway';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { SchedulePicker } from '../routines/SchedulePicker';
@@ -128,7 +128,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const [newThread, setNewThread] = useState(false);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -162,7 +162,10 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     window.addEventListener('keydown', onKey, true);
     return () => {
       window.removeEventListener('keydown', onKey, true);
-      if (opener?.isConnected) opener.focus({ preventScroll: true });
+      // back to the opener, unless the person has since put focus somewhere else
+      const now = document.activeElement;
+      const lost = !now || now === document.body || !!panel.current?.contains(now);
+      if (lost && opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
 
@@ -176,19 +179,29 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     setTried(true);
     if (noName || noPrompt || !fields) return;
     setSaving(true);
-    setFailed(false);
+    setFailed(null);
     const zone = localZone();
     const sent = { ...fields, onMissed, newThread, ...(fields.once == null ? { onLimit } : {}) };
-    const res: Routine | undefined = await call(
-      'routines.create',
-      { botId: bot.id, name: name.trim(), prompt: prompt.trim(), ...sent, ...(zone ? { timeZone: zone } : {}), deliverTo: 'notify', enabled: true },
-      { errorTitle: t('routines.error.create'), success: t('routines.created') },
-    );
+    let res: Routine;
+    try {
+      res = await rpc('routines.create', { botId: bot.id, name: name.trim(), prompt: prompt.trim(), ...sent, ...(zone ? { timeZone: zone } : {}), deliverTo: 'notify', enabled: true });
+    } catch (e) {
+      setSaving(false);
+      setFailed(e instanceof Error && e.message ? e.message : t('routines.error.create'));
+      return;
+    }
     setSaving(false);
-    if (!res) { setFailed(true); return; }
+    pushToast({ title: t('routines.created'), level: 'success' });
     if (droppedSettings(sent, res)) pushToast({ title: t('planning.create.older'), level: 'warning' });
     setState((s) => ({ routines: upsertBy(s.routines, res, byId) }));
     close.current();
+  };
+
+  // a right-click outside: the card closes, and opens again on the day or hour under the pointer when that takes one
+  const moveTo = (shield: HTMLElement, x: number, y: number) => {
+    const under = document.elementsFromPoint(x, y).find((el) => el !== shield && !panel.current?.contains(el));
+    close.current();
+    under?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
   };
 
   const caption = (on: boolean, text: string) => (on ? <span className="px-1 text-note text-danger">{text}</span> : null);
@@ -197,7 +210,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   return createPortal(
     <>
       {/* a click anywhere outside only closes the card */}
-      <div aria-hidden className="fixed inset-0 z-[58]" onMouseDown={(e) => { e.preventDefault(); close.current(); }} onContextMenu={(e) => { e.preventDefault(); close.current(); }} />
+      <div aria-hidden className="fixed inset-0 z-[58]" onMouseDown={(e) => { if (e.button === 0) { e.preventDefault(); close.current(); } }} onContextMenu={(e) => { e.preventDefault(); moveTo(e.currentTarget, e.clientX, e.clientY); }} />
       <form
         ref={panel}
         role="dialog"
@@ -261,7 +274,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           <span className="text-copy font-medium text-fg">{t('planning.create.newThread')}</span>
           <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
         </div>
-        {failed ? <p role="alert" className="px-1 text-note text-danger">{t('routines.error.create')}</p> : null}
+        {failed ? <p role="alert" className="px-1 text-note text-danger">{failed}</p> : null}
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={() => close.current()} className="squircle ab-press inline-flex h-8 items-center rounded-[8px] px-3 text-ui font-semibold text-fg-2 outline-none hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
             {t('common.cancel')}

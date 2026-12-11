@@ -1387,6 +1387,8 @@ export default {
   'planning.more': '+{count} więcej',
   'planning.showDay': 'Pokaż {day}',
   'planning.openChat': 'Otwórz {name}',
+  'planning.openRoutine': 'Otwórz {name}',
+  'planning.showAll': 'Pokaż wszystkie uruchomienia: {day} ({count})',
   'planning.clockChange': '{day} zmienia się czas. Uruchomienia zachowują swoje godziny.',
   'planning.hero.line1': 'Zaplanuj raz.',
   'planning.hero.line2': 'Wróć, a będzie {word}.',

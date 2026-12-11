@@ -1315,6 +1315,8 @@ export default {
   'planning.more': '+{count} और',
   'planning.showDay': '{day} देखें',
   'planning.openChat': '{name} खोलें',
+  'planning.openRoutine': '{name} खोलें',
+  'planning.showAll': '{day} के सभी रन देखें ({count})',
   'planning.clockChange': '{day} को घड़ी का समय बदलेगा। रन अपने तय समय पर ही चलेंगे।',
   'planning.hero.line1': 'एक बार तय करें।',
   'planning.hero.line2': 'लौटें तो काम {word}।',

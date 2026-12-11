@@ -1315,6 +1315,8 @@ export default {
   'planning.more': '+{count} weitere',
   'planning.showDay': '{day} zeigen',
   'planning.openChat': '{name} öffnen',
+  'planning.openRoutine': '{name} öffnen',
+  'planning.showAll': 'Alle Läufe am {day} zeigen ({count})',
   'planning.clockChange': 'Am {day} wird die Uhr umgestellt. Läufe behalten ihre Zeiten.',
   'planning.hero.line1': 'Einmal planen.',
   'planning.hero.line2': 'Später {word} vorfinden.',

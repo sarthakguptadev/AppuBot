@@ -1370,6 +1370,8 @@ export const en = {
   'planning.more': '+{count} more',
   'planning.showDay': 'Show {day}',
   'planning.openChat': 'Open {name}',
+  'planning.openRoutine': 'Open {name}',
+  'planning.showAll': 'Show all runs on {day} ({count})',
   'planning.clockChange': 'Clocks change on {day}. Runs stay at the set times.',
   'planning.hero.line1': 'Schedule it once.',
   'planning.hero.line2': 'Come back to it {word}.',

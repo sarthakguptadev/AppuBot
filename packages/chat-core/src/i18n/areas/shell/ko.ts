@@ -1279,6 +1279,8 @@ export default {
   'planning.more': '+{count}개 더',
   'planning.showDay': '{day} 보기',
   'planning.openChat': '{name} 열기',
+  'planning.openRoutine': '{name} 열기',
+  'planning.showAll': '{day}의 실행 모두 보기 ({count})',
   'planning.clockChange': '{day}에 시계가 바뀝니다. 실행은 정한 시각을 유지합니다.',
   'planning.hero.line1': '한 번만 정하세요.',
   'planning.hero.line2': '돌아오면 {word}.',

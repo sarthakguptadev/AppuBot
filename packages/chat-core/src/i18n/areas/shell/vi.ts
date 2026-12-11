@@ -1279,6 +1279,8 @@ export default {
   'planning.more': '+{count} nữa',
   'planning.showDay': 'Xem {day}',
   'planning.openChat': 'Mở {name}',
+  'planning.openRoutine': 'Mở {name}',
+  'planning.showAll': 'Xem mọi lần chạy vào {day} ({count})',
   'planning.clockChange': 'Giờ thay đổi vào {day}. Các lần chạy giữ nguyên giờ đã đặt.',
   'planning.hero.line1': 'Lên lịch một lần.',
   'planning.hero.line2': 'Quay lại là {word}.',

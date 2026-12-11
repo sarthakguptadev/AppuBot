@@ -1279,6 +1279,8 @@ export default {
   'planning.more': 'อีก {count}',
   'planning.showDay': 'ดู {day}',
   'planning.openChat': 'เปิด {name}',
+  'planning.openRoutine': 'เปิด {name}',
+  'planning.showAll': 'ดูการรันทั้งหมดใน {day} ({count})',
   'planning.clockChange': 'เวลาจะเปลี่ยนในวันที่ {day} การรันยังคงเวลาเดิม',
   'planning.hero.line1': 'ตั้งเวลาครั้งเดียว',
   'planning.hero.line2': 'กลับมาก็{word}',

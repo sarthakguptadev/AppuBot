@@ -1279,6 +1279,8 @@ export default {
   'planning.more': '还有 {count} 个',
   'planning.showDay': '查看{day}',
   'planning.openChat': '打开{name}',
+  'planning.openRoutine': '打开{name}',
+  'planning.showAll': '查看{day}的全部运行({count})',
   'planning.clockChange': '{day}时钟将调整。运行仍按设定时间进行。',
   'planning.hero.line1': '设定一次。',
   'planning.hero.line2': '回来即{word}。',

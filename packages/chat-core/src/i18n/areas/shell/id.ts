@@ -1279,6 +1279,8 @@ export default {
   'planning.more': '+{count} lagi',
   'planning.showDay': 'Lihat {day}',
   'planning.openChat': 'Buka {name}',
+  'planning.openRoutine': 'Buka {name}',
+  'planning.showAll': 'Lihat semua jalannya pada {day} ({count})',
   'planning.clockChange': 'Jam berubah pada {day}. Jalannya tetap di jam yang diatur.',
   'planning.hero.line1': 'Jadwalkan sekali.',
   'planning.hero.line2': 'Kembali, sudah {word}.',

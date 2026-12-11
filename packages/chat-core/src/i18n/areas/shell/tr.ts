@@ -1315,6 +1315,8 @@ export default {
   'planning.more': '+{count} daha',
   'planning.showDay': '{day} göster',
   'planning.openChat': '{name} aç',
+  'planning.openRoutine': '{name} aç',
+  'planning.showAll': '{day} tarihindeki tüm çalışmaları göster ({count})',
   'planning.clockChange': '{day} tarihinde saatler değişiyor. Çalışmalar saatlerini korur.',
   'planning.hero.line1': 'Bir kez planla.',
   'planning.hero.line2': 'Döndüğünde {word}.',

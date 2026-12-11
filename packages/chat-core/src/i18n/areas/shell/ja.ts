@@ -1279,6 +1279,8 @@ export default {
   'planning.more': '他 {count} 件',
   'planning.showDay': '{day} を表示',
   'planning.openChat': '{name} を開く',
+  'planning.openRoutine': '{name} を開く',
+  'planning.showAll': '{day} の実行をすべて表示 ({count})',
   'planning.clockChange': '{day}に時刻が切り替わります。実行は設定した時刻のままです。',
   'planning.hero.line1': '一度決めるだけ。',
   'planning.hero.line2': '戻れば{word}。',

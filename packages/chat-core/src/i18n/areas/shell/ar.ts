@@ -1459,6 +1459,8 @@ export default {
   'planning.more': '+{count} أخرى',
   'planning.showDay': 'عرض {day}',
   'planning.openChat': 'فتح {name}',
+  'planning.openRoutine': 'فتح {name}',
+  'planning.showAll': 'عرض كل التشغيلات في {day} ({count})',
   'planning.clockChange': 'تتغيّر الساعة في {day}. تبقى المهام في أوقاتها.',
   'planning.hero.line1': 'جدولها مرة واحدة.',
   'planning.hero.line2': 'وعُد إليها {word}.',
