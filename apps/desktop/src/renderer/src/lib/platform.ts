@@ -24,5 +24,7 @@ export const COMPUTER_PERMISSIONS = COMPUTER_USE && IS_MAC;
 export const SHOW_IN_FOLDER = PLATFORM === 'linux' ? 'Show in folder' : `Show in ${fileManagerName(PLATFORM)}`;
 /** a shortcut's label: `shortcut('N')` is ⌘N on macOS, Ctrl+N elsewhere */
 export const shortcut = (key: string): string => (IS_MAC ? `⌘${key}` : `Ctrl+${key}`);
+/** New bot's keys (components/layout/MainLayout.tsx), as its menu items show them */
+export const newBotKeys = (): string => (IS_MAC ? '⇧⌘E' : 'Ctrl+Shift+E');
 /** where agent logins and installs run: macOS's Terminal app, a terminal window elsewhere, in the interface's language */
 export const terminalLabel = (): string => (IS_MAC ? 'Terminal' : t('app.theTerminal'));
