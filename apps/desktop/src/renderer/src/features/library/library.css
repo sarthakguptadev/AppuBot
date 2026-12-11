@@ -1,0 +1,9 @@
+/* While something is dragged in the Library: a closed hand everywhere, and no text gets selected. */
+html[data-lib-dragging], html[data-lib-dragging] * { cursor: grabbing !important; user-select: none !important; }
+
+/* The Library's drag landings: the row, or the tile's front panel, that just took a drop tints and fades back. */
+@keyframes library-landed { from { background-color: var(--color-accent-soft); } }
+@keyframes library-landed-panel { from { background-color: color-mix(in srgb, var(--color-accent) 18%, var(--ab-surface)); } }
+[data-flash]:not(:has(.lib-panel)) { animation: library-landed 900ms cubic-bezier(0.23, 1, 0.32, 1); }
+[data-flash] .lib-panel { animation: library-landed-panel 900ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { [data-flash], [data-flash] .lib-panel { animation: none; } }
