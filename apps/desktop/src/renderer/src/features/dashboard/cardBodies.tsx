@@ -7,7 +7,7 @@ import { Icon, cn } from '../../components/ui';
 import { ChatMarkdown } from '../chat/Markdown';
 import { fileUrl } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
-import { Chart } from './charts';
+import { Chart, ChartGuard } from './charts';
 import { formatNumber } from './dashboardLayout';
 import { FramedBody, isLinkCard } from './cardFrame';
 import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, MermaidBody, TONE, TimelineBody } from './richBodies';
@@ -15,7 +15,7 @@ import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, Merm
 export function CardBody({ card }: { card: DashboardCard }) {
   switch (card.kind) {
     case 'number': return <NumberBody data={card.data} />;
-    case 'chart': return <Chart data={card.data} title={card.title} tall={card.h > 1} />;
+    case 'chart': return <ChartGuard><Chart data={card.data} title={card.title} tall={card.h > 1} /></ChartGuard>;
     case 'note': return <NoteBody text={card.data.text} />;
     case 'table': return <TableBody data={card.data} />;
     case 'list': return <ListBody data={card.data} />;

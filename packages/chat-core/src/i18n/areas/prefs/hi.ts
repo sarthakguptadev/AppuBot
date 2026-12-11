@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "थीम रूप डार्क लाइट मोड सिस्टम theme appearance dark light mode system",
   "prefs.kw.background": "बैकग्राउंड रंग टिंट थीम रूप न्यूट्रल स्लेट समुद्र मॉस कोको गुलाबी प्लम इंडिगो background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "चैट बैकग्राउंड वॉलपेपर चित्र फ़ोटो बिंदु सांझ चमक तारे लहरें धुंधला chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "ऐप आइकन लोगो डॉक टास्कबार डार्क क्रिसमस नया साल",
   "prefs.kw.translucency": "ग्लास अपारदर्शिता पारदर्शिता glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "ग्लास ठोस बैकग्राउंड glass solid background",
   "prefs.kw.glassOpacity": "ठोस मेनू पॉपओवर कंपोज़र पारदर्शिता ग्लास solid menus popovers composer transparency glass",

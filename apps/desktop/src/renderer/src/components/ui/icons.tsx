@@ -6,6 +6,7 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
+import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Pdf02Icon } from '@hugeicons/core-free-icons';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
@@ -251,6 +252,17 @@ export const Clock = createIcon(Clock01Icon, 'Clock');
 // lucide's File is the blank folded page (the work rows' file reads); FileText keeps the lines
 export const File = createIcon(FileEmpty02Icon, 'File');
 export const FileText = createIcon(File01Icon, 'FileText');
+// a file's type, as the Library shows it on a file without a picture
+export const FilePdf = createIcon(Pdf02Icon, 'FilePdf');
+export const FileMusic = createIcon(FileMusicIcon, 'FileMusic');
+export const FileVideo = createIcon(FileVideoIcon, 'FileVideo');
+export const FileImage = createIcon(FileImageIcon, 'FileImage');
+export const FileSpreadsheet = createIcon(FileSpreadsheetIcon, 'FileSpreadsheet');
+export const FileSlides = createIcon(FileChartColumnIcon, 'FileSlides');
+export const FileCode = createIcon(FileCodeIcon, 'FileCode');
+export const FileArchive = createIcon(FileZipIcon, 'FileArchive');
+export const FileMarkdown = createIcon(FileTypeIcon, 'FileMarkdown');
+export const FileLines = createIcon(File02Icon, 'FileLines');
 export const Music = createIcon(MusicNote01Icon, 'Music');
 export const Video = createIcon(Video01Icon, 'Video');
 export const FileEdit = createIcon(FileEditIcon, 'FileEdit');

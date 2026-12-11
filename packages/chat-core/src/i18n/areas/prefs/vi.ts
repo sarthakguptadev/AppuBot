@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "chủ đề giao diện tối sáng chế độ hệ thống theme appearance dark light mode system",
   "prefs.kw.background": "nền màu sắc sắc độ chủ đề giao diện trung tính đá phiến đại dương rêu ca cao hồng mận chàm background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "nền trò chuyện hình nền ảnh chấm hoàng hôn ánh sáng sao sóng làm mờ chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "biểu tượng ứng dụng dock thanh tác vụ logo tối giáng sinh năm mới",
   "prefs.kw.translucency": "kính độ mờ trong suốt glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "kính đặc nền glass solid background",
   "prefs.kw.glassOpacity": "đặc menu cửa sổ bật lên ô soạn thảo trong suốt kính solid menus popovers composer transparency glass",

@@ -14,8 +14,8 @@ import {
 } from './usageView';
 
 /*
- * The Usage page's report: the total and each agent's part, the chart over the range, the totals, a breakdown table
- * (by model, bot, day or chat) and when the numbers were read.
+ * The Usage page's report: the total and each agent's part beside the chart over the range, the totals, a breakdown
+ * table (by model, bot, day or chat) and when the numbers were read.
  */
 
 const SECTION_TITLE = 'text-title font-[550] text-fg';
@@ -51,8 +51,10 @@ export function UsageReport({ data, metric, updatedAt }: { data: UsageSummary; m
   }
   return (
     <div className="flex flex-col gap-8 @min-[850px]:gap-12">
-      <Overview data={data} metric={metric} agents={agents} colors={colors} />
-      <Trend data={data} metric={metric} colors={colors} onViewDaily={viewDaily} />
+      <div className="grid grid-cols-1 items-start gap-8 @min-[850px]:grid-cols-[minmax(260px,0.8fr)_1.5fr] @min-[850px]:gap-12">
+        <Overview data={data} metric={metric} agents={agents} colors={colors} />
+        <Trend data={data} metric={metric} colors={colors} onViewDaily={viewDaily} />
+      </div>
       <Totals data={data} />
       <Breakdown ref={breakdown} data={data} metric={metric} tab={tab} onTab={setTab} />
       <Footer data={data} updatedAt={updatedAt} />
@@ -72,7 +74,7 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
   const unpriced = data.models.filter((m) => !m.priced).map((m) => m.name);
   const rows = byMetric(agents, metric);
   return (
-    <section className="grid grid-cols-1 gap-8 @min-[850px]:grid-cols-[minmax(260px,0.8fr)_1.5fr] @min-[850px]:gap-12">
+    <section className="flex min-w-0 flex-col gap-8">
       <span id={settingAnchorId(USAGE_TITLE)} aria-hidden className="absolute scroll-mt-6" />
       <div className="min-w-0">
         <div className="text-[clamp(32px,calc(22px+2.2cqw),44px)] leading-[1.1] font-semibold tracking-[-0.04em] tabular-nums text-fg @max-[480px]:text-[32px]">
@@ -181,10 +183,10 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
     : [];
   const yWidth = Math.max(...ticks.map((v) => yLabel(v).length)) * 7 + 4;
   return (
-    <section className="flex flex-col">
+    <section className="flex min-w-0 flex-col">
       <div className="flex items-center justify-between gap-4">
         <h2 className={SECTION_TITLE}>{title}</h2>
-        {data.days ? <Button size="sm" variant="ghost" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</Button> : null}
+        {data.days ? <Button size="sm" variant="ghost" className="font-normal text-muted hover:text-fg" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</Button> : null}
       </div>
       {max <= 0 ? (
         <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>{valueText(0)}</div>

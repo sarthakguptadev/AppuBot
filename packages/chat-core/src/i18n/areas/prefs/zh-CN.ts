@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "主题 外观 深色 浅色 模式 系统 theme appearance dark light mode system",
   "prefs.kw.background": "背景 颜色 色调 主题 外观 中性 石板 海洋 苔藓 可可 玫瑰 梅子 靛蓝 background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "聊天 背景 壁纸 图片 照片 点阵 黄昏 微光 星空 波浪 调暗 chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "应用 图标 程序坞 任务栏 标志 深色 圣诞 新年",
   "prefs.kw.translucency": "玻璃 不透明度 透明度 glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "玻璃 不透明 背景 glass solid background",
   "prefs.kw.glassOpacity": "不透明 菜单 弹出框 输入框 透明度 玻璃 solid menus popovers composer transparency glass",

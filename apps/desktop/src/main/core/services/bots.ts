@@ -538,6 +538,7 @@ export class BotsService {
     const bot = this.require(id);
     for (const t of this.ctx.s.threads.list({ limit: 100_000 }).filter((t) => t.botId === id)) await this.ctx.s.threads.delete(t.id, { withBot: true }).catch(() => undefined);
     for (const r of this.ctx.s.routines.list().filter((r) => r.botId === id)) this.ctx.s.routines.delete(r.id);
+    this.ctx.s.dashboard.forgetBot(id);
     this.ctx.store.bots.update((l) => l.filter((b) => b.id !== id));
     this.ctx.s.memory?.forget(id);
     if (deleteWorkspace && bot.workspace.startsWith(this.ctx.paths.botsRoot)) rmSync(bot.workspace, { recursive: true, force: true });

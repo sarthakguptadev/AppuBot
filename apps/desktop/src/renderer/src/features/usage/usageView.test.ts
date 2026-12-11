@@ -19,7 +19,7 @@ describe('amounts', () => {
     expect(compact(28_224, 'en-US')).toBe('28.22K');
     expect(compact(950, 'en-US')).toBe('950');
     expect(axisCost(1200, 'en-US')).toBe('$1.2K');
-    expect(axisCost(25, 'en-US')).toBe('$25');
+    expect(axisCost(25, 'en-US')).toBe('$25.00');
     expect(percent1(0.4234, 'en-US')).toBe('42.3%');
   });
 

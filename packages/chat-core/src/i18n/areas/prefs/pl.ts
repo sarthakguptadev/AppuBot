@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "motyw wygląd ciemny jasny tryb systemowy theme appearance dark light mode system",
   "prefs.kw.background": "tło kolor odcień motyw wygląd neutralny łupek ocean mech kakao róż śliwka indygo background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "tło czatu tapeta obraz zdjęcie kropki zmierzch poświata gwiazdy fale przyciemnienie chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "ikona aplikacji dock pasek zadań logo ciemna święta boże narodzenie nowy rok",
   "prefs.kw.translucency": "szkło krycie przezroczystość glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "szkło pełne tło glass solid background",
   "prefs.kw.glassOpacity": "pełne menu okienka pole wiadomości przezroczystość szkło solid menus popovers composer transparency glass",

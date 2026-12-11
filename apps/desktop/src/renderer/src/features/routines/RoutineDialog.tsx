@@ -3,7 +3,8 @@ import type { Routine } from '@appubot/protocol';
 import { Button, CardRow, Dialog, FIELD_LABEL, Field, Input, Select, SettingsCard, Switch, Textarea } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
-import { DEFAULT_SCHED, SchedulePicker, cronOf, schedFrom, type SchedState } from './SchedulePicker';
+import { SchedulePicker } from './SchedulePicker';
+import { DEFAULT_SENTENCE, cronOfSentence, sentenceFrom, type Sentence } from './scheduleSentence';
 import { useT } from '../../lib/i18n';
 
 /** Create or edit a routine: a new one is for `botId`, else the selected bot. */
@@ -18,8 +19,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
 
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
-  const [sched, setSched] = useState<SchedState>(DEFAULT_SCHED);
-  const patchSched = (p: Partial<SchedState>) => setSched((s) => ({ ...s, ...p }));
+  const [sched, setSched] = useState<Sentence>(DEFAULT_SENTENCE);
   const [deliverTo, setDeliverTo] = useState<Routine['deliverTo']>('notify');
   const [enabled, setEnabled] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,13 +29,13 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
     const r = routineId ? getState().routines.find((x) => x.id === routineId) : undefined;
     setName(r?.name ?? '');
     setPrompt(r?.prompt ?? '');
-    setSched(r ? schedFrom(r.schedule) : DEFAULT_SCHED);
+    setSched(r ? sentenceFrom(r.schedule) : DEFAULT_SENTENCE);
     setDeliverTo(r?.deliverTo ?? 'notify');
     setEnabled(r?.enabled ?? true);
     setSaving(false);
   }, [open, routineId]);
 
-  const schedule = cronOf(sched) ?? '';
+  const schedule = cronOfSentence(sched) ?? '';
   const cronOk = !!schedule;
   const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!(forBot ?? getState().selectedBotId));
 
@@ -91,7 +91,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
 
         <div className="flex flex-col gap-2.5">
           <span className={FIELD_LABEL}>{t('routines.dialog.schedule')}</span>
-          <SchedulePicker value={sched} onChange={patchSched} />
+          <SchedulePicker value={sched} onChange={setSched} />
         </div>
 
         <SettingsCard>
