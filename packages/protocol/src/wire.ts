@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import {
   BotSchema, BotShape, FOLDER_NAME_MAX, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, ChannelPersonSchema, MessengerSchema, MESSENGER_KINDS, WHATSAPP_MODES, SettingsSchema, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema, PromoStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
+  SIDE_THREAD_MAX, TaskReportSchema, VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, LIVE_CALL_SDP_MAX, LiveCallEventSchema, LiveCallStatusSchema, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema, ThemeTonesSchema,
 } from './entities';
 import { CloudReader, CloudVoiceProvider, CloudVoiceSchema, SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
 import { UsageRange, UsageScope, UsageSummarySchema } from './usage';
@@ -810,6 +810,8 @@ export const Methods = {
 
   /* routines */
   'routines.list': { params: Empty, result: z.array(RoutineSchema) },
+  /** the runs that started in [from, to), oldest first */
+  'routines.runs': { params: z.object({ from: Timestamp, to: Timestamp }), result: z.array(RoutineRunSchema) },
   'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
   'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true })) }), result: RoutineSchema },
   'routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
@@ -1309,6 +1311,8 @@ export const Methods = {
   'settings.get': { params: Empty, result: SettingsSchema },
   'settings.update': { params: patchOf(SettingsSchema), result: SettingsSchema },
   'system.info': { params: Empty, result: SystemInfoSchema },
+  /** how busy the computer is (processor, memory, disk); absent from a computer that predates it */
+  'system.load': { params: Empty, result: SystemLoadSchema },
   'system.openPath': { params: z.object({ path: z.string() }), result: z.object({ ok: z.literal(true) }) },
   'system.ping': { params: Empty, result: z.object({ pong: z.literal(true), ts: Timestamp }) },
   /** a test notification: `shown` once the OS took it, else `error` (macOS: AppuBot not allowed to notify) */

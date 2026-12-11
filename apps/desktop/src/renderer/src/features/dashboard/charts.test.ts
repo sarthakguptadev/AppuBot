@@ -2,36 +2,87 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DashboardChartSchema } from '@appubot/protocol';
-import { Funnel, Radar, Scatter } from './charts';
+import { Chart, Funnel, Radar, Scatter, dateLabels, monotonePath, niceTicks, radarTop, unitFormat } from './charts';
 
-const draw = (C: typeof Radar, data: unknown) => renderToStaticMarkup(createElement(C, { data: DashboardChartSchema.parse(data), width: 320, height: 220 }));
+const draw = (C: typeof Radar, data: unknown) => renderToStaticMarkup(createElement(C, { data: DashboardChartSchema.parse(data), width: 320, height: 220, hidden: new Set<number>(), hot: null, title: 'T' }));
 
-describe('the scatter, radar and funnel charts', () => {
-  it('draws a funnel\'s stages narrowing, each with its value and its share of the first', () => {
+describe('the chart bodies', () => {
+  it('draws a funnel as three layers a stage, each stage\'s value over it', () => {
     const html = draw(Funnel, { type: 'funnel', labels: ['Visits', 'Sign-ups', 'Paid'], series: [{ name: 'People', values: [4000, 600, 100] }] });
-    expect(html).toContain('Visits');
-    expect(html).toContain('width:100%');
-    expect(html).toContain('width:15%');
-    expect(html).toContain('15%</span>');
-    expect(html).toContain('3%</span>');
+    expect(html.match(/<path/g)).toHaveLength(9);
+    expect(html).toContain('4,000');
+    expect(html).toContain('>100<');
   });
 
-  it('draws a radar\'s series over its axes, and nothing for fewer than 3', () => {
+  it('draws a radar on 5 rings with a shape a series, and nothing for fewer than 3 axes', () => {
     const html = draw(Radar, { type: 'radar', labels: ['Speed', 'Cost', 'Quality'], series: [{ name: 'A', values: [10, 5, 0] }, { name: 'B', values: [2, 2, 2] }] });
-    expect(html.match(/<polygon/g)!.length).toBeGreaterThanOrEqual(2 + 2);
+    expect(html.match(/<polygon/g)).toHaveLength(5 + 2);
     expect(html).toContain('Quality');
-    expect(html).toContain('A: 10');
+    expect(draw(Radar, { type: 'radar', labels: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, 2, 3] }] }).replace(/<polygon[^>]*>/g, '')).not.toContain('<polygon');
   });
 
-  it('draws a scatter\'s points from each series', () => {
-    const html = draw(Scatter, { type: 'scatter', labels: [], series: [{ name: 'Bugs', points: [[1, 2], [3, 4]] }, { name: 'Features', points: [[5, 9]] }] });
+  it('draws a scatter\'s points from each series, and names its axes', () => {
+    const html = draw(Scatter, { type: 'scatter', labels: [], axes: { x: 'Hours', y: 'Bugs' }, series: [{ name: 'Bugs', points: [[1, 2], [3, 4]] }, { name: 'Features', points: [[5, 9]] }] });
     expect(html.match(/<circle/g)).toHaveLength(3);
-    expect(html).toContain('Features: 5, 9');
+    expect(html).toContain('Hours');
   });
 
-  it('takes points only on a scatter, which needs them, and 3 axes on a radar', () => {
+  it('reads the chart to screen readers as a table captioned with the card title', () => {
+    const data = DashboardChartSchema.parse({ type: 'bar', unit: '%', labels: ['Mon', 'Tue'], series: [{ name: 'Load', values: [12, null] }] });
+    const html = renderToStaticMarkup(createElement(Chart, { data, title: 'CPU' }));
+    expect(html).toContain('<caption>CPU</caption>');
+    expect(html).toContain('<th scope="col">Load</th>');
+    expect(html).toContain('<td>12%</td><');
+  });
+
+  it('takes points only on a scatter, which needs them, 3 axes on a radar, and 8 series at most', () => {
     expect(DashboardChartSchema.safeParse({ type: 'scatter', labels: [], series: [{ name: 'x', values: [1, 2] }] }).success).toBe(false);
     expect(DashboardChartSchema.safeParse({ type: 'radar', labels: ['a', 'b'], series: [{ name: 'x', values: [1, 2] }] }).success).toBe(false);
-    expect(DashboardChartSchema.safeParse({ type: 'bar', labels: ['a'], series: [{ name: 'x', values: [1] }] }).success).toBe(true);
+    expect(DashboardChartSchema.safeParse({ type: 'bar', labels: ['a'], series: [{ name: 'x', values: [1, null] }] }).success).toBe(true);
+    const series = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `s${i}`, values: [1] }));
+    expect(DashboardChartSchema.safeParse({ type: 'line', labels: ['a'], series: series(8) }).success).toBe(true);
+    expect(DashboardChartSchema.safeParse({ type: 'line', labels: ['a'], series: series(9) }).success).toBe(false);
+  });
+});
+
+describe('numbers, dates and steps in a chart', () => {
+  it('writes numbers in the chart\'s unit', () => {
+    expect(unitFormat('USD')(1200)).toMatch(/^\$1,200$/);
+    expect(unitFormat('USD')(84.2)).toMatch(/84\.20$/);
+    expect(unitFormat('%')(12)).toBe('12%');
+    expect(unitFormat('€')(5)).toBe('€5');
+    expect(unitFormat('€')(-5)).toBe('-€5');
+    expect(unitFormat('km')(5)).toBe('5 km');
+    expect(unitFormat()(12_000, true)).toBe('12K');
+    expect(unitFormat()(9_999, true)).toBe('9,999');
+  });
+
+  it('writes date labels for the span they cover', () => {
+    expect(dateLabels(['2026-11-03', 'x'])).toBeNull();
+    expect(dateLabels(['2026-09-13', '2026-11-22'])!.short[0]).toMatch(/13/);
+    expect(dateLabels(['2026-09-13', '2026-11-22'])!.short[0]).toMatch(/Sep/);
+    const months = dateLabels(['2025-12-01', '2026-01-01', '2026-06-01'])!.short;
+    expect(months[1]).toMatch(/2026/);
+    expect(months[2]).not.toMatch(/2026/);
+    expect(dateLabels(['2020-01-01', '2026-01-01'])!.short).toEqual(['2020', '2026']);
+    expect(dateLabels(['2026-11-03T09:00', '2026-11-03T15:30'])!.short[1]).toMatch(/3:30|15:30/);
+  });
+
+  it('steps an axis in round numbers past both ends, and a radar\'s rings to a neat top', () => {
+    expect(niceTicks(0, 87)).toEqual([0, 25, 50, 75, 100]);
+    expect(niceTicks(13, 87)).toEqual([0, 20, 40, 60, 80, 100]);
+    expect(niceTicks(5, 5).length).toBeGreaterThan(1);
+    expect(radarTop(87)).toBe(100);
+    expect(radarTop(3)).toBe(5);
+    expect(radarTop(0)).toBe(5);
+  });
+
+  it('runs a curve through every point without overshooting a flat stretch', () => {
+    const d = monotonePath([[0, 10], [10, 10], [20, 0], [30, 0]]);
+    expect(d.startsWith('M0.00,10.00')).toBe(true);
+    expect(d.match(/C/g)).toHaveLength(3);
+    const ys = [...d.matchAll(/,(-?[\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...ys)).toBeLessThanOrEqual(10);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
   });
 });

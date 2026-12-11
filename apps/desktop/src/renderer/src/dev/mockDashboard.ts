@@ -2,7 +2,7 @@
  * Dev-only: the Dashboard in the browser preview (`?main=dashboard`): a board of sample cards of every kind but a
  * picture, one of them with a refresh waiting for its Allow. `&dashboard=empty` starts with no cards, `&dashboard=rich`
  * with the richer kinds (code, a diagram, numbers in a row, a gauge, a heatmap, a timeline, a kanban board, a sound),
- * `&dashboard=apps` with interactive cards (a slider-driven chart, a small game, one whose internet access waits for its
+ * `&dashboard=charts` with a board of charts, `&dashboard=apps` with interactive cards (a slider-driven chart, a small game, one whose internet access waits for its
  * Allow) and a linked picture waiting for its Allow. An interactive card's page is drawn here as the gateway draws it
  * (`dashboardPageHtml`, framed by mockDocuments.ts).
  */
@@ -145,6 +145,24 @@ function words(): DashboardCard[] {
   ];
 }
 
+/** charts the way a person's board fills up: figures, a line of three series by week, a budget gauge, bars lying sideways, a donut, a funnel and an area */
+function charts(): DashboardCard[] {
+  const ledger = { ...at, botId: IDS.ledger };
+  const weeks = Array.from({ length: 11 }, (_, i) => new Date(Date.UTC(2026, 8, 20 + i * 7)).toISOString().slice(0, 10));
+  const wave = (base: number, rise: number, wob: number) => weeks.map((_, i) => Math.round(base + rise * (i / 10) ** 2 + wob * Math.sin(i * 0.9)));
+  return [
+    { ...at, id: 'runs', title: 'Runs this week', kind: 'number', w: 1, h: 1, data: { value: 318, caption: 'Up 12% on last week' } },
+    { ...at, id: 'spend', title: 'Spend this month', kind: 'number', w: 1, h: 1, request: 'what did we spend on agents this month', data: { value: '$61.40', caption: 'Of a $100 budget' } },
+    { ...ledger, id: 'replies', title: 'Replies today', kind: 'note', w: 2, h: 1, request: 'Keep an eye on new replies', data: { text: 'Four leads answered today. Two want a demo next week, and one asked about pricing.' } },
+    { ...at, id: 'weekly', title: 'Runs by bot', kind: 'chart', w: 3, h: 2, request: 'Chart how much each bot runs', data: { type: 'line', labels: weeks, series: [{ name: 'Appu', values: wave(64, 30, 3) }, { name: 'Ledger', values: wave(42, 56, 2) }, { name: 'Scout', values: wave(28, 2, 2) }] } },
+    { ...ledger, id: 'budget', title: 'Budget this month', kind: 'gauge', w: 1, h: 2, data: { value: 61.4, max: 100, unit: 'USD', label: 'Spent' } },
+    { ...ledger, id: 'tokens', title: 'Tokens by agent', kind: 'chart', w: 2, h: 2, request: 'Compare token use by agent', data: { type: 'bar', horizontal: true, labels: ['Claude Code', 'Codex', 'OpenCode', 'Grok'], series: [{ name: 'Tokens', values: [3_920_000, 2_610_000, 880_000, 350_000] }] } },
+    { ...at, id: 'share', title: 'Token share', kind: 'chart', w: 2, h: 2, data: { type: 'pie', labels: ['Claude Code', 'Codex', 'OpenCode', 'Grok'], series: [{ name: 'Tokens', values: [3_920_000, 2_610_000, 880_000, 350_000] }] } },
+    { ...ledger, id: 'leads', title: 'Lead funnel', kind: 'chart', w: 2, h: 2, request: 'Track the lead funnel', data: { type: 'funnel', labels: ['Sent', 'Opened', 'Replied', 'Booked', 'Won'], series: [{ name: 'Leads', values: [980, 640, 288, 74, 22] }] } },
+    { ...at, id: 'weekspend', title: 'Spend per week', kind: 'chart', w: 2, h: 2, data: { type: 'area', unit: 'USD', labels: weeks, series: [{ name: 'Spend', values: wave(14, 12, 1.2) }] } },
+  ];
+}
+
 function apps(): DashboardCard[] {
   return onGrid([
     { ...at, id: 'interest', title: 'Savings', kind: 'app', x: 0, y: 0, w: 5, h: 5, data: { html: INTEREST } },
@@ -168,7 +186,7 @@ const withPage = (c: DashboardCard): DashboardCard => (c.kind === 'app' ? { ...c
 
 export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   const mode = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('dashboard') : null;
-  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : mode === 'words' ? words() : sample();
+  let cards: DashboardCard[] = mode === 'empty' ? [] : mode === 'rich' ? rich() : mode === 'apps' ? apps() : mode === 'words' ? words() : mode === 'charts' ? charts() : sample();
   current = cards;
   const board = (): Dashboard => ({ cards: cards.map(withPage) });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };

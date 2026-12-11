@@ -1,23 +1,18 @@
 // The Library: every picture, clip and file shared in the chats on the computer, by you or by a bot (`files.library`),
-// newest first and by day: pictures and clips as tiles, songs, documents and files linked on the web as rows. A search and four filters (who,
-// which bot, when, what kind) narrow it, and more come as the page scrolls. A picture opens the gallery of the pictures
-// shown, a clip or a document the viewer; each has Go to chat, which opens its chat at the message.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { LibraryItem, LibraryKind, MethodParams } from '@appubot/protocol';
-import { ChevronDown, ExternalLink, FileText, Image, Library, MessageCircle, Music, Play, Search, Video } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, Icon, Menu, RevealImg, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
-import { PAGE_LABEL, PageFrame } from '../../components/layout/PageHeader';
+// newest first, in three views (LibraryItems.tsx): a mosaic, a grid and a list by day. A search and three filters (who,
+// which bot, when) narrow it, type chips with a count on each pick what kind of file, and more come as the page scrolls.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
+import { AlertTriangle, ChevronDown, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search } from '../../components/ui/icons';
+import { BotAvatar, Button, EmptyState, Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { errorMessage, rpc } from '../../lib/gateway';
-import { native } from '../../lib/native';
-import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
 import { useT } from '../../lib/i18n';
-import { galleryProps, openGalleryAt } from '../chat/imageGallery';
-import { useFileSrc } from '../cloud/remoteFiles';
-import { AudioRow, FileRow } from '../files/FilesPanel';
-import { openInApp } from '../files/FileViewer';
-import { byDay, chatAttr, chatOf, dayHeading, goToChat, pictureSrc, sinceOf, type ChatRef, type LibraryWhen } from './library';
+import { sinceOf, type LibraryWhen } from './library';
+import { Grid, List, Mosaic, type LibraryView as View } from './LibraryItems';
 
 /** items asked for at once */
 const PAGE = 60;
@@ -35,22 +30,25 @@ const FIELD = 'ab-pill squircle no-drag flex h-10 min-w-[200px] flex-1 items-cen
 const PILL = 'ab-press ab-pill squircle no-drag inline-flex h-10 shrink-0 items-center gap-1.5 rounded-control-lg ps-3.5 pe-2.5 text-ui font-medium outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const PILL_IDLE = 'text-fg-2 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_10%,transparent)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] hover:text-fg aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] aria-expanded:text-fg';
 const PILL_SET = 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)] text-fg hover:bg-[color-mix(in_srgb,var(--ab-fg)_11%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]';
-/** a picture or a clip: a square with the Files tab's corner and fill */
-const TILE = 'chat-page group/tile relative block aspect-square w-full overflow-hidden rounded-[14px] bg-agent-bubble text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2';
-/** what sits over a picture: the clip's play mark, Go to chat */
-const OVER = 'grid place-items-center rounded-full bg-[color-mix(in_srgb,var(--ab-content)_70%,transparent)] text-fg backdrop-blur-sm';
 
 type Who = 'all' | 'you' | 'bot';
-type Kind = 'all' | LibraryKind;
-interface Filters { query: string; from: Who; botId: string | null; when: LibraryWhen; kind: Kind }
+type Type = 'all' | LibraryType;
+interface Filters { query: string; from: Who; botId: string | null; when: LibraryWhen; type: Type }
+const NONE: Filters = { query: '', from: 'all', botId: null, when: 'all', type: 'all' };
 /** the filters, kept while the app runs (leaving the page and coming back finds them as they were) */
-let kept: Filters = { query: '', from: 'all', botId: null, when: 'all', kind: 'all' };
+let kept: Filters = NONE;
 
 const WHO: readonly Who[] = ['all', 'you', 'bot'];
 const WHEN: readonly LibraryWhen[] = ['all', 'today', 'week', 'month', 'year'];
-const KINDS: readonly Kind[] = ['all', 'image', 'video', 'audio', 'file'];
-const visual = (i: LibraryItem) => !i.link && (i.kind === 'image' || (i.kind === 'video' && !!i.file));
+/** the type chips, in this order */
+const TYPES: readonly LibraryType[] = ['image', 'document', 'code', 'sheet', 'media', 'other'];
+const VIEWS: readonly { view: View; icon: typeof LayoutGrid }[] = [
+  { view: 'mosaic', icon: LayoutMasonry },
+  { view: 'grid', icon: LayoutGrid },
+  { view: 'list', icon: LayoutList },
+];
+
+type Counts = Partial<Record<LibraryType, number>>;
 
 function paramsOf(f: Filters): MethodParams<'files.library'> {
   const since = sinceOf(f.when);
@@ -59,7 +57,7 @@ function paramsOf(f: Filters): MethodParams<'files.library'> {
     limit: PAGE,
     ...(f.from !== 'all' ? { from: f.from } : {}),
     ...(f.botId ? { botId: f.botId } : {}),
-    ...(f.kind !== 'all' ? { kinds: [f.kind] } : {}),
+    ...(f.type !== 'all' ? { types: [f.type] } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(query ? { query } : {}),
   };
@@ -69,13 +67,19 @@ export function LibraryView() {
   const t = useT();
   const [f, setF] = useState(kept);
   const set = (p: Partial<Filters>) => setF((x) => (kept = { ...x, ...p }));
+  const [view, setView] = useState<View>('mosaic');
   const bots = useStore((s) => s.bots);
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
   const [items, setItems] = useState<LibraryItem[] | null>(null);
+  /** each type's count for the other filters (a computer from before them sends none: no chips) */
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [cursor, setCursor] = useState<string | undefined>();
   const [more, setMore] = useState(false);
-  /** which filters the answers on their way were asked for: an older one's answer is dropped */
+  /** a press on Try again asks once more */
+  const [attempt, setAttempt] = useState(0);
+  /** which filters the answers in flight were asked for: an older one's answer is dropped */
   const gen = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -86,14 +90,15 @@ export function LibraryView() {
     (r) => {
       if (g !== gen.current) return;
       setItems((prev) => (after ? [...(prev ?? []), ...r.items] : r.items));
+      if (!after) { setCounts(r.counts ?? null); setFailed(null); }
       setCursor(r.cursor);
       // the computer is still reading its chats: ask again once it may have more
       if (r.indexing && !after) setTimeout(() => { if (g === gen.current) void ask(g, filters); }, INDEXING_MS);
     },
     (e: unknown) => {
       if (g !== gen.current) return;
-      if (!after) setItems([]);
       setCursor(undefined);
+      if (!after) { setItems([]); setFailed(errorMessage(e)); return; }
       pushToast({ title: t('app.error.generic'), body: errorMessage(e), level: 'error' });
     },
   ).finally(() => { if (g === gen.current) setMore(false); });
@@ -108,7 +113,7 @@ export function LibraryView() {
       scroller.current?.scrollTo({ top: 0 });
     }, query ? DEBOUNCE_MS : 0);
     return () => clearTimeout(timer);
-  }, [connected, f.from, f.botId, f.when, f.kind, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [connected, f.from, f.botId, f.when, f.type, query, attempt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the next page, as the end of this one comes near
   const next = useRef<() => void>(() => undefined);
@@ -125,17 +130,42 @@ export function LibraryView() {
     return () => io.disconnect();
   }, [items !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const days = useMemo(() => byDay(items ?? []), [items]);
-  const narrowed = !!query || f.from !== 'all' || !!f.botId || f.when !== 'all' || f.kind !== 'all';
+  const narrowed = !!query || f.from !== 'all' || !!f.botId || f.when !== 'all' || f.type !== 'all';
+  const total = counts ? Object.values(counts).reduce((a, b) => a + (b ?? 0), 0) : 0;
   const bot = bots.find((b) => b.id === f.botId);
+  const retry = () => { setItems(null); setFailed(null); setAttempt((n) => n + 1); };
   const pick = <T,>(values: readonly T[], label: (v: T) => string, on: T, choose: (v: T) => void): MenuItem[] =>
     values.map((v) => ({ label: label(v), checked: v === on, current: v === on, onSelect: () => choose(v) }));
   const whoLabel = (v: Who) => t(v === 'all' ? 'library.who.all' : v === 'you' ? 'library.who.you' : 'library.who.bots');
   const whenLabel = (v: LibraryWhen) => t(`library.when.${v}`);
-  const kindLabel = (v: Kind) => t(`library.kind.${v}`);
+
+  let body: ReactNode;
+  if (items === null) body = <Loading view={view} />;
+  else if (failed !== null) {
+    body = (
+      <div role="alert">
+        <EmptyState
+          icon={AlertTriangle}
+          title={t('library.failed')}
+          body={failed ? <span className="line-clamp-2">{failed}</span> : undefined}
+          className="py-28"
+          action={<Button size="sm" variant="secondary" icon={RefreshCw} onClick={retry}>{t('library.retry')}</Button>}
+        />
+      </div>
+    );
+  } else if (!items.length) {
+    body = narrowed ? (
+      <EmptyState
+        icon={Search}
+        title={t('library.none')}
+        className="py-28"
+        action={<Button size="sm" variant="secondary" onClick={() => setF((kept = NONE))}>{t('library.clear')}</Button>}
+      />
+    ) : <EmptyState icon={Library} title={t('library.empty')} className="py-28" />;
+  } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
-    <PageFrame title={t('library.title')} panelClassName="pt-3">
+    <PageFrame title={t('library.title')} actions={<ViewSwitch view={view} onChange={setView} />} panelClassName="pt-3">
       <div className={cn(COLUMN, 'flex flex-wrap items-center gap-2 pb-3')}>
         <label className={FIELD}>
           <Icon icon={Search} size={16} className="shrink-0" />
@@ -165,13 +195,11 @@ export function LibraryView() {
           />
         ) : null}
         <FilterPill label={whenLabel(f.when)} on={f.when !== 'all'} items={pick(WHEN, whenLabel, f.when, (when) => set({ when }))} />
-        <FilterPill label={kindLabel(f.kind)} on={f.kind !== 'all'} items={pick(KINDS, kindLabel, f.kind, (kind) => set({ kind }))} />
       </div>
+      {counts && total > 0 && failed === null ? <TypeChips counts={counts} total={total} type={f.type} onPick={(type) => set({ type })} /> : null}
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto pb-24" aria-busy={items === null || more || undefined}>
-        <div data-image-gallery className={COLUMN}>
-          {items === null ? <TilesSkeleton /> : !items.length ? (
-            <EmptyState icon={narrowed ? Search : Library} title={t(narrowed ? 'library.none' : 'library.empty')} className="py-28" />
-          ) : days.map((d) => <Day key={d.day} heading={dayHeading(d.day, now)} items={d.items} />)}
+        <div data-image-gallery className={cn(COLUMN, 'pt-1')}>
+          {body}
           <div ref={end} aria-hidden className="h-px" />
           {more ? <div className="flex justify-center py-6 text-muted"><Spinner size={16} /></div> : null}
         </div>
@@ -197,153 +225,77 @@ function FilterPill({ label, on, items, leading }: { label: string; on: boolean;
   );
 }
 
-/** One day: its pictures and clips as tiles, then its songs and documents as rows. */
-function Day({ heading, items }: { heading: string; items: LibraryItem[] }) {
-  const tiles = items.filter(visual);
-  const rows = items.filter((i) => !visual(i) && (i.file || i.link));
-  return (
-    <section aria-label={heading} className="pb-2">
-      <h2 className={cn(PAGE_LABEL, 'px-1')}>{heading}</h2>
-      {tiles.length ? (
-        <ul className={cn(GRID, 'pt-1 pb-2')}>
-          {tiles.map((i) => <li key={i.key} className="min-w-0">{i.kind === 'video' ? <ClipTile item={i} /> : <PictureTile item={i} />}</li>)}
-        </ul>
-      ) : null}
-      {rows.length ? (
-        <ul className="-mx-1 flex flex-col gap-px">
-          {rows.map((i) => {
-            const chat = chatOf(i);
-            if (i.link) return <li key={i.key}><LinkRow item={i} link={i.link} actions={<GoToChatButton chat={chat} />} /></li>;
-            return <li key={i.key}>{i.kind === 'audio' ? <AudioRow f={i.file!} actions={<GoToChatButton chat={chat} />} /> : <FileRow f={i.file!} chat={chat} actions={<GoToChatButton chat={chat} />} />}</li>;
-          })}
-        </ul>
-      ) : null}
-    </section>
-  );
-}
-
-const LINK_ICON = { image: Image, video: Video, audio: Music, file: FileText } as const;
-
-/** A file on the web a message links to: the Files tab's row, with where it is kept, opening in the browser. */
-function LinkRow({ item, link, actions }: { item: LibraryItem; link: { url: string; name: string }; actions: ReactNode }) {
+/** Mosaic, grid or list: three round icon buttons in the page's header strip, the chosen one filled. */
+function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   const t = useT();
-  const open = () => void native().openExternal(link.url);
-  let host = link.url;
-  try { host = new URL(link.url).hostname.replace(/^www\./, ''); } catch { /* as it is */ }
   return (
-    <div className={cn('group flex items-center gap-2 rounded-row px-2 py-1.5', ROW_HOVER)}>
-      <button type="button" onClick={open} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[8px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]" title={link.url}>
-        <span className="ab-pill flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-surface-2 text-fg-2">
-          <Icon icon={LINK_ICON[item.kind]} size={16} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-copy font-medium text-fg">{link.name}</span>
-          <span className="block truncate text-note text-muted">{host}</span>
-        </span>
-      </button>
-      <div className="hidden shrink-0 items-center gap-0.5 group-focus-within:flex group-hover:flex">
-        {actions}
-        <Tooltip label={t('chat.media.open')}>
-          <Button variant="ghost" size="icon-sm" icon={ExternalLink} aria-label={t('files.open', { name: link.name })} onClick={open} />
-        </Tooltip>
-      </div>
+    <div role="radiogroup" aria-label={t('library.viewLabel')} className="no-drag flex items-center gap-1">
+      {VIEWS.map((v) => {
+        const on = v.view === view;
+        const label = t(`library.view.${v.view}`);
+        return (
+          <Tooltip key={v.view} label={label}>
+            <Button
+              role="radio"
+              aria-checked={on}
+              aria-label={label}
+              size="icon-sm"
+              variant="ghost"
+              icon={v.icon}
+              onClick={() => onChange(v.view)}
+              className={cn(on ? 'bg-surface-3 text-fg hover:bg-surface-3' : 'text-muted')}
+            />
+          </Tooltip>
+        );
+      })}
     </div>
   );
 }
 
-/** Go to chat in a row's actions (under the pointer) */
-function GoToChatButton({ chat }: { chat: ChatRef }) {
+/** The type chips: all, then each type with files, with how many; the chosen one filled. */
+function TypeChips({ counts, total, type, onPick }: { counts: Counts; total: number; type: Type; onPick: (t: Type) => void }) {
   const t = useT();
+  const shown = TYPES.filter((k) => (counts[k] ?? 0) > 0 || k === type);
+  const chip = (k: Type, n: number) => {
+    const on = k === type;
+    return (
+      <button
+        key={k}
+        type="button"
+        role="tab"
+        aria-selected={on}
+        onClick={() => onPick(k)}
+        className={cn(SEGMENT, 'h-7 shrink-0 px-3 text-ui', on ? 'text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg')}
+      >
+        {on ? <SegmentChip raised={false} /> : null}
+        <span className="relative">{t(`library.type.${k}`)}</span>
+        <span className={cn('relative font-medium tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{n}</span>
+      </button>
+    );
+  };
   return (
-    <Tooltip label={t('library.goToChat')}>
-      <Button variant="ghost" size="icon-sm" icon={MessageCircle} aria-label={t('library.goToChat')} onClick={() => void goToChat(chat)} />
-    </Tooltip>
+    <div role="tablist" aria-label={t('library.types')} className={cn(COLUMN, 'flex min-h-8 flex-wrap items-center gap-1 pb-2')}>
+      {chip('all', total)}
+      {shown.map((k) => chip(k, counts[k] ?? 0))}
+    </div>
   );
 }
 
-/** Go to chat in a tile's corner, under the pointer (a part of the tile's button, as the Files tab's corner is) */
-function TileCorner({ chat }: { chat: ChatRef }) {
+/** grey tiles or rows while the first page is on its way (only once it takes a moment: `.ab-skeleton`) */
+function Loading({ view }: { view: View }) {
   const t = useT();
-  const go = (e: { stopPropagation(): void; preventDefault(): void }) => { e.stopPropagation(); e.preventDefault(); void goToChat(chat); };
-  return (
-    <span className="absolute top-1.5 end-1.5 opacity-0 transition-opacity group-focus-within/tile:opacity-100 group-hover/tile:opacity-100">
-      <Tooltip label={t('library.goToChat')}>
-        <span
-          role="button"
-          tabIndex={0}
-          aria-label={t('library.goToChat')}
-          onClick={go}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') go(e); }}
-          className={cn(OVER, 'size-7 outline-none hover:text-fg focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]')}
-        >
-          <Icon icon={MessageCircle} size={14} />
-        </span>
-      </Tooltip>
-    </span>
-  );
-}
-
-/** A picture kept in its message: read from the computer once it's drawn */
-function usePicture(item: LibraryItem): string {
-  const [src, setSrc] = useState('');
-  useEffect(() => {
-    if (item.file) return;
-    let alive = true;
-    void pictureSrc(item).then((s) => { if (alive) setSrc(s); });
-    return () => { alive = false; };
-  }, [item.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  return src;
-}
-
-/** A picture: itself, opening the gallery of every picture on the page. */
-function PictureTile({ item }: { item: LibraryItem }) {
-  const t = useT();
-  const fileSrc = useFileSrc(item.file ?? { url: '', mimeType: item.picture?.mimeType ?? 'image/png' });
-  const kept = usePicture(item);
-  const src = item.file ? fileSrc : kept;
-  const title = item.file ? item.file.caption?.trim() || item.file.name : t('shared.file.picture');
-  const chat = chatOf(item);
-  return (
-    <button
-      type="button"
-      {...(src ? galleryProps(src, title) : {})}
-      data-gallery-chat={chatAttr(chat)}
-      onClick={src ? openGalleryAt : undefined}
-      className={cn(TILE, src && 'cursor-zoom-in')}
-      aria-label={t('files.preview', { name: title })}
-    >
-      <RevealImg src={src} cells={24} className="absolute inset-0 size-full" imgClassName="size-full object-cover" />
-      <TileCorner chat={chat} />
-    </button>
-  );
-}
-
-/** A clip: its first frame with a play mark, playing in the viewer. */
-function ClipTile({ item }: { item: LibraryItem }) {
-  const t = useT();
-  const f = item.file!;
-  const src = useFileSrc(f);
-  const chat = chatOf(item);
-  return (
-    <button type="button" onClick={() => openInApp(f, chat)} className={TILE} aria-label={t('chat.media.play', { name: f.caption?.trim() || f.name })}>
-      {src ? <video muted playsInline preload="metadata" src={src} className="absolute inset-0 size-full object-cover" /> : null}
-      <span className="absolute inset-0 grid place-items-center">
-        <span className={cn(OVER, 'size-9')}><Icon icon={Play} size={15} /></span>
-      </span>
-      <TileCorner chat={chat} />
-    </button>
-  );
-}
-
-/** grey tiles while the first page is on its way (only once it takes a moment: `.ab-skeleton`) */
-function TilesSkeleton() {
-  const t = useT();
+  const grey = 'bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
   return (
     <div role="status" aria-busy="true" aria-label={t('ui.loading')} className="ab-skeleton">
-      <div className="mx-1 mt-2 mb-3 h-3 w-24 rounded-full bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)]" />
-      <div className={GRID}>
-        {Array.from({ length: 12 }, (_, i) => <div key={i} className="aspect-square rounded-[14px] bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]" />)}
-      </div>
+      {view === 'list' ? (
+        <div className="flex flex-col gap-0.5 pt-1">
+          {Array.from({ length: 5 }, (_, i) => <div key={i} className={cn('h-12 rounded-row', grey)} />)}
+        </div>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-2">
+          {Array.from({ length: 12 }, (_, i) => <div key={i} className={cn('aspect-[4/3] rounded-[14px]', grey)} />)}
+        </div>
+      )}
     </div>
   );
 }

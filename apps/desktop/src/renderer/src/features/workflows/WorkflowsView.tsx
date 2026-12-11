@@ -15,7 +15,7 @@ import { useT } from '../../lib/i18n';
 import { useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
-import type { Camera } from './geometry';
+import { tidy, type Camera } from './geometry';
 import { WORKFLOWS_KEY, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import './workflows.css';
 
@@ -72,7 +72,7 @@ export function WorkflowsView() {
 /** the workflow a page with none shows: a trigger on an empty board, kept on screen only until it's edited, run or renamed */
 function blankWorkflow(name: string): Workflow {
   const now = Date.now();
-  return { id: newId('wfl'), name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], createdAt: now, updatedAt: now } as Workflow;
+  return { id: newId('wfl'), name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], createdAt: now, updatedAt: now } as Workflow;
 }
 
 function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workflow: Workflow; blank: boolean; list: Workflow[]; onPick: (id: string) => void; onNew: () => void; onGo: (step: -1 | 1) => void; canGo: { back: boolean; forward: boolean } }) {
@@ -80,9 +80,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
   const bots = useStore((s) => s.bots);
   // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
   const created = useRef<Promise<string | undefined> | null>(null);
-  const latest = useRef<BoardDoc>({ nodes: w.nodes, edges: w.edges });
+  const latest = useRef<BoardDoc>({ nodes: w.nodes, edges: w.edges, groups: w.groups });
   const create = (patch: { name?: string; enabled?: boolean } = {}, doc = latest.current): Promise<string | undefined> => {
-    created.current ??= createWorkflow({ ...patch, nodes: doc.nodes, edges: doc.edges }).then((x) => {
+    created.current ??= createWorkflow({ ...patch, nodes: doc.nodes, edges: doc.edges, groups: doc.groups }).then((x) => {
       if (!x) { created.current = null; return undefined; }
       if (latest.current !== doc) void saveWorkflow(x.id, latest.current);
       onPick(x.id);
@@ -121,6 +121,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
   const past = viewing ? runs.find((r) => r.id === viewing) : undefined;
   const run = past ?? runs[0];
   const viewingPast = !!past && past.id !== runs[0]?.id;
+  const canTidy = useMemo(() => tidy(board.doc.nodes, board.doc.edges) !== null, [board.doc]);
   const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
   const paused = !w.enabled && hasSchedule;
 
@@ -169,9 +170,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
         if (!root.current?.contains(e.target as Node) || (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"]')) return;
         const mod = e.metaKey || e.ctrlKey;
         if (mod && e.key === '/') { e.preventDefault(); setHud(!hud); return; }
-        if (mod || e.altKey) return;
-        if (e.key === 'v' || e.key === 'V') setTool('select');
-        if (e.key === 'h' || e.key === 'H') setTool('pan');
+        if (mod || e.altKey || e.shiftKey || (e.target as HTMLElement).closest('[data-hud]')) return;
+        if (e.key === 'v') setTool('select');
+        if (e.key === 'h') setTool('pan');
       }}
     >
       <div ref={box} className="wf-box">
@@ -192,14 +193,14 @@ function Page({ workflow: w, blank, list, onPick, onNew, onGo, canGo }: { workfl
         {hud ? (
           <>
             <Switcher workflow={w} blank={blank} onSave={save} onRename={() => setRenaming(true)} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} />
-            <ToolBar tool={tool} onTool={setTool} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
+            <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact} readOnly={viewingPast} />
             <ZoomBar
               cam={cam}
               onZoomBy={(f) => handle.current?.zoomBy(f)}
               onZoomTo={(z) => handle.current?.zoomTo(z)}
               onFit={() => handle.current?.fit()}
               onTidy={() => handle.current?.tidy()}
-              canTidy={!viewingPast && board.doc.nodes.length > 1}
+              canTidy={!viewingPast && canTidy}
               minimap={minimap}
               onMinimap={() => setMinimap(!minimap)}
             />

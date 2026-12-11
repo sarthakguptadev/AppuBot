@@ -12,6 +12,10 @@ import { FileAttachmentSchema, Id, Timestamp } from './entities';
 export const LibraryKind = z.enum(['image', 'video', 'audio', 'file']);
 export type LibraryKind = z.infer<typeof LibraryKind>;
 
+/** what a file is by its type, for the Library's type chips: a picture, a sound or clip, a document, code, a spreadsheet, else other (chat-core's `libraryType`) */
+export const LibraryType = z.enum(['image', 'media', 'document', 'code', 'sheet', 'other']);
+export type LibraryType = z.infer<typeof LibraryType>;
+
 /** items in one page, at most */
 export const LIBRARY_PAGE_MAX = 200;
 
@@ -44,6 +48,7 @@ export const LibraryQuerySchema = z.object({
   from: z.enum(['you', 'bot']).optional(),
   botId: Id.optional(),
   kinds: z.array(LibraryKind).max(4).optional(),
+  types: z.array(LibraryType).max(6).optional(),
   /** shared at or after this time */
   since: Timestamp.optional(),
   /** shared before this time */
@@ -58,11 +63,16 @@ export type LibraryFilter = z.output<typeof LibraryQuerySchema>;
 export const LibraryMethods = {
   /**
    * A page of the Library, newest first; `cursor` asks for the next one, absent at the end. `indexing`: older chats are
-   * still being added, so more may turn up.
+   * still being added, so more may turn up. `counts` (the first page only): how many match the other filters, by type.
    */
   'files.library': {
     params: LibraryQuerySchema,
-    result: z.object({ items: z.array(LibraryItemSchema), cursor: z.string().optional(), indexing: z.boolean() }),
+    result: z.object({
+      items: z.array(LibraryItemSchema),
+      cursor: z.string().optional(),
+      indexing: z.boolean(),
+      counts: z.partialRecord(LibraryType, z.number().int().nonnegative()).optional(),
+    }),
   },
   /** a picture kept in a message (`LibraryItem.picture`): its bytes, base64 */
   'files.picture': {

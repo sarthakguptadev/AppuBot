@@ -169,3 +169,26 @@ input.wf-chip { width: 10ch; outline: none; }
   .wf-edge[data-tone='running'] { animation: none; stroke-dasharray: none; }
   .wf-node, .wf-port, .wf-edge-x { transition: none; animation: none; }
 }
+
+/* alignment guides while dragging */
+.wf-guide { stroke: var(--wf-accent); stroke-width: calc(1px / var(--wf-zoom, 1)); }
+
+/* resize grips: corner arcs on a picked step, the same size at any zoom */
+.wf-grip { position: absolute; transform: translate(-50%, -50%); border-radius: 9999px; cursor: nwse-resize; z-index: 2; }
+.wf-grip[data-corner='ne'], .wf-grip[data-corner='sw'] { cursor: nesw-resize; }
+.wf-grip::after { content: ''; position: absolute; inset: 25%; border-radius: 9999px; background: var(--wf-canvas); box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) var(--wf-accent); }
+.wf-grip:hover::after { background: var(--wf-fg); }
+
+/* groups: a frame behind the grouped steps with the name on top; folded, one card */
+.wf-group { position: absolute; border-radius: 20px; background: color-mix(in srgb, var(--wf-fg) 3%, transparent); box-shadow: 0 0 0 1px var(--wf-ring-strong); pointer-events: none; }
+.wf-group[data-selected='true'] { box-shadow: 0 0 0 calc(1.5px / var(--wf-zoom, 1)) var(--wf-accent); }
+.wf-group-head { position: absolute; left: 8px; right: 8px; top: 4px; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 8px; pointer-events: auto; cursor: default; }
+.wf-group-fold { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9999px; color: var(--wf-muted); }
+.wf-group-fold:hover { background: var(--wf-hover); color: var(--wf-fg); }
+.wf-folded[data-status='failed'] { box-shadow: 0 0 0 1px var(--wf-danger); }
+.wf-folded[data-status='waiting'] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-accent) 56%, transparent); }
+.wf-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--wf-muted); }
+.wf-dot[data-status='failed'] { background: var(--wf-danger); }
+.wf-dot[data-status='running'], .wf-dot[data-status='waiting'] { background: var(--wf-accent); }
+
+.wf-node:focus-visible { outline: none; }

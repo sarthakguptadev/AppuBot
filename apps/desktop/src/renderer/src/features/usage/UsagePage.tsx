@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { threadTitle, updatedAgoText } from '@appubot/chat-core';
 import type { UsageSummary } from '@appubot/protocol';
 import { ArrowLeft, Download, RefreshCw } from '../../components/ui/icons';
-import { Button, Select, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { Button, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { rpc } from '../../lib/gateway';
 import { onTurnDone } from '../../lib/events';
@@ -18,6 +18,8 @@ import { addUpUsage } from './usageAll';
 import { usageCsv, usageCsvName } from './usageCsv';
 import { useUsageFocus } from './usageFocus';
 import { useElsewhere } from './useElsewhere';
+import { MachineMeter } from './MachineMeter';
+import { UsagePicker } from './UsagePicker';
 import { UsageReport } from './UsageReport';
 import { USAGE_PERIODS, folderName, tooOld, type UsageMetric, type UsagePeriod } from './usageView';
 import './usage.css';
@@ -164,17 +166,10 @@ export function UsagePage() {
       lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag rounded-full" onClick={() => ui.closePage()} /> : null}
       actions={(
         <>
-          <Select small fit aria-label={t('prefs.usage.col.bot')} value={botId} onChange={(e) => setBotId(e.target.value)}>
-            <option value="">{t('prefs.usage.allBots')}</option>
-            {bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </Select>
-          <Select small fit aria-label={t('prefs.usage.metric')} value={metric} onChange={(e) => setMetric(e.target.value as UsageMetric)}>
-            <option value="cost">{t('prefs.usage.col.cost')}</option>
-            <option value="tokens">{t('prefs.usage.col.tokens')}</option>
-          </Select>
-          <Select small fit aria-label={t('prefs.usage.range')} value={period} onChange={(e) => setPeriod(e.target.value as UsagePeriod)}>
-            {USAGE_PERIODS.map((p) => <option key={p} value={p}>{periods[p]}</option>)}
-          </Select>
+          <MachineMeter />
+          <UsagePicker variant="header" label={t('prefs.usage.col.bot')} value={botId} onChange={setBotId} options={[{ value: '', label: t('prefs.usage.allBots') }, ...bots.map((b) => ({ value: b.id, label: b.name }))]} />
+          <UsagePicker variant="header" label={t('prefs.usage.metric')} value={metric} onChange={setMetric} options={[{ value: 'cost', label: t('prefs.usage.col.cost') }, { value: 'tokens', label: t('prefs.usage.col.tokens') }]} />
+          <UsagePicker variant="header" label={t('prefs.usage.range')} value={period} onChange={setPeriod} options={USAGE_PERIODS.map((p) => ({ value: p, label: periods[p] }))} />
           <div className="flex items-center gap-1">
             {data && !tooOld(data) ? (
               <Tooltip label={t('prefs.usage.exportCsv')}>
@@ -182,7 +177,7 @@ export function UsagePage() {
               </Tooltip>
             ) : null}
             <Tooltip label={t('prefs.usage.readAgain')}>
-              <Button size="icon-xs" variant="secondary" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} className="rounded-full" disabled={loading} onClick={() => void reload()} />
+              <Button size="icon-xs" variant="ghost" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} className="rounded-full" disabled={loading} onClick={() => void reload()} />
             </Tooltip>
           </div>
         </>

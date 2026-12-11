@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorkflowSchema, type WorkflowEdge, type WorkflowNode } from '@appubot/protocol';
-import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, nodeSize, runScope, upstreamOf, workflowAgentPrompt, workflowNodeProblem } from './workflows';
+import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, groupsOn, nodeSize, runScope, upstreamOf, workflowAgentPrompt, workflowNodeProblem } from './workflows';
 
 const now = new Date(2026, 11, 10, 9, 5).getTime();
 const base = { retries: 0, onFail: 'stop' as const, x: 0, y: 0 };
@@ -46,6 +46,14 @@ describe('the board', () => {
     expect(connectionProblem(nodes, edges, 'ok', 't')).toMatch(/input/i);
     expect(connectionProblem(nodes, [...edges, edge('ok', 'p')].slice(0, 4), 'ok', 'a')).toMatch(/loop/);
     expect(connectionProblem(nodes, edges, 'p', 'ok')).toBeNull();
+  });
+  it('keeps groups to the steps still there, one group per step, and drops empty ones', () => {
+    const g = groupsOn([trigger, agent], [
+      { id: 'g1', name: '', ids: ['t', 'gone'] },
+      { id: 'g2', name: 'Twice', ids: ['t', 'a'] },
+      { id: 'g3', name: '', ids: ['gone'] },
+    ]);
+    expect(g).toEqual([{ id: 'g1', name: '', ids: ['t'] }, { id: 'g2', name: 'Twice', ids: ['a'] }]);
   });
   it('sizes a step by its kind unless it was resized', () => {
     expect(nodeSize(prompt)).toEqual({ w: 320, h: 151 });

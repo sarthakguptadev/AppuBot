@@ -66,6 +66,7 @@ import type { OutsideApiService } from './services/outsideApi';
 import type { MacFilesService } from './services/macFiles';
 import type { ControlBarHost, DesktopControlService } from './services/desktopControl';
 import type { StorageService } from './services/storage';
+import type { MachineLoad } from './services/machineLoad';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BackupService } from './services/backup';
@@ -482,6 +483,8 @@ export interface Services {
   /** MCP servers the person added (Settings › Apps › Custom connectors), offered to the bots through the bridge */
   connectors: ConnectorsService;
   storage: StorageService;
+  /** how busy this computer is (the Usage page's machine meter) */
+  machineLoad: MachineLoad;
   characters: CharactersService;
   /** "Download my bots" on an AppuBot Cloud computer (a zip over the channel) */
   cloudExport: CloudExportService;

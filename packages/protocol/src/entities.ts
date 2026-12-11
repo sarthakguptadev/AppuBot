@@ -1214,6 +1214,15 @@ export const RoutineSchema = z.object({
   createdAt: Timestamp, updatedAt: Timestamp,
 });
 export type Routine = z.infer<typeof RoutineSchema>;
+/**
+ * One run of a routine, as the computer keeps it (its newest runs): when it started, the chat it ran in, and how it
+ * went (its reply still going, done, failed, stopped, or skipped while the computer was paused).
+ */
+export const RoutineRunSchema = z.object({
+  routineId: Id, botId: Id, at: Timestamp, threadId: Id.optional(),
+  status: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'skipped']),
+});
+export type RoutineRun = z.infer<typeof RoutineRunSchema>;
 
 /* ---------- channels (Telegram etc.) ---------- */
 /**
@@ -1372,6 +1381,11 @@ export type ThemeTones = z.infer<typeof ThemeTonesSchema>;
 export const CustomThemeSchema = z.object({ id: z.string().min(1).max(48), name: z.string().min(1).max(32), light: ThemeTonesSchema, dark: ThemeTonesSchema });
 export type CustomTheme = z.infer<typeof CustomThemeSchema>;
 
+/** The app icons to pick from (Settings › Appearance › App icon): the default and the ones drawn for it. */
+export const APP_ICONS = ['default', 'dark', 'christmas', 'newYear'] as const;
+export const AppIconSchema = z.enum(APP_ICONS);
+export type AppIcon = z.infer<typeof AppIconSchema>;
+
 /** `settings.globalInstructions` at most: Telegram-sized, not a novel, so every bot's file stays readable for the agent. */
 export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 
@@ -1392,6 +1406,8 @@ export const SettingsSchema = z.object({
    */
   palette: z.string().max(48).optional(),
   customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
+  /** This computer's app icon (the Dock's, the window's and the taskbar's); absent or one this version doesn't know: the default. */
+  appIcon: AppIconSchema.optional().catch(undefined),
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),
@@ -1812,3 +1828,15 @@ export const SystemInfoSchema = z.object({
   timeZone: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;
+
+/** How busy the computer is right now: the Usage page's machine meter. */
+export const SystemLoadSchema = z.object({
+  /** the processor's busy share since the last read (0–1) */
+  cpu: z.number().min(0).max(1),
+  cores: z.number().int().positive(),
+  /** memory in use (on macOS: app memory, wired and compressed), in bytes */
+  memory: z.object({ used: z.number().nonnegative(), total: z.number().positive() }),
+  /** the disk AppuBot's data is on, when it could be read */
+  disk: z.object({ used: z.number().nonnegative(), total: z.number().positive() }).optional(),
+});
+export type SystemLoad = z.infer<typeof SystemLoadSchema>;

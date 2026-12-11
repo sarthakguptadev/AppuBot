@@ -1,21 +1,28 @@
-// The board itself: the dot grid under a camera that pans and zooms, the steps' cards, the connections drawn between
-// the steps' ports, and everything the pointer and keys do on it: pick (click, Shift-click, a box), drag (snapped to the
-// grid), connect (from an output to an input, refused with the reason), pan (empty space, the hand, the wheel), zoom
-// (pinch or Ctrl/⌘ and the wheel, around the pointer), delete, undo, and the right-click menus.
+// The board itself: the dot grid under a camera that pans and zooms, the groups, the steps' cards, the connections
+// drawn between the steps' ports, and everything the pointer and keys do on it: pick (click, Shift-click, a box), drag
+// (snapped to the grid, or to another step's edge or centre with a guide), resize from a corner, connect (from an
+// output to an input, refused with the reason), pan, zoom, copy and paste, group, lock, tidy up, search, the toolbar
+// over what's picked and the right-click menus. What it does is said aloud to screen readers.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { WORKFLOW_PORTS, WorkflowNodeSchema, newId, type Bot, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
-import { connectionProblem, feedsOf } from '@appubot/chat-core';
-import { Copy, Play, Plus, Redo2, Scan, Trash2, Undo2, X } from '../../components/ui/icons';
+import { WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, WorkflowNodeSchema, newId, type Bot, type WorkflowGroup, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
+import { connectionProblem, feedsOf, nodeSize } from '@appubot/chat-core';
+import { BringToFront, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Group as GroupIcon, Tidy, Lock, Play, Plus, Redo2, Scan, Search, SendToBack, Trash2, Undo2, Ungroup, Unlock, X } from '../../components/ui/icons';
 import { Icon, openContextMenu, type MenuItems } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { AddMenu } from './AddMenu';
+import { SearchPanel } from './SearchPanel';
+import { SelectionBar } from './SelectionBar';
 import {
-  DRAG_SLOP, NUDGE, NUDGE_BIG, ZOOM_STEP, boundsOf, tidy as tidied, boxFrom, boxOf, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, toBoard, wheelZoom, zoomAt,
-  type Camera, type Point,
+  DRAG_SLOP, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
+  type Box, type Camera, type Point,
 } from './geometry';
+import {
+  around, copyText, duplicate, group, groupOf, guidesFor, insertOnEdge, isResized, paste, readClip, readingOrder, removeNodes, reorder, resetSize, resizeTo, toggleLock, ungroup, unlockAll,
+  type BoardDoc, type Clip, type Guide,
+} from './boardOps';
 
 export type Tool = 'select' | 'pan';
 export interface BoardHandle {
@@ -26,10 +33,12 @@ export interface BoardHandle {
   fit: () => void;
   /** lays the steps out in columns by how they're joined; false when nothing would move */
   tidy: () => boolean;
+  canTidy: boolean;
   view: { w: number; h: number };
   addAt: (kind: WorkflowNode['kind'], at?: Point) => void;
   /** the add menu, opened from the tool bar */
   openAdd: () => void;
+  openSearch: () => void;
 }
 
 /** a new step of `kind` at `at`, with its kind's defaults (an agent step asks the first bot) */
@@ -38,17 +47,34 @@ export function newNode(kind: WorkflowNode['kind'], at: Point, bots: Bot[]): Wor
   return WorkflowNodeSchema.parse(kind === 'agent' && bots[0] ? { ...base, botId: bots[0].id } : base);
 }
 
+/** a folded group's card: this wide, with its ports where a step's are */
+const FOLDED_W = 240;
+const FOLDED_H = 88;
+/** room a group's frame leaves around its steps, and above them for its name */
+const GROUP_PAD = 24;
+const GROUP_HEAD = 72;
+/** camera moves and tidy-up ease over these */
+const FLY_MS = 240;
+const TIDY_MS = 320;
+type Corner = 'nw' | 'ne' | 'sw' | 'se';
+
 type Drag =
   | { kind: 'pan'; start: Point; cam: Camera }
-  | { kind: 'marquee'; start: Point; now: Point; add: boolean; base: ReadonlySet<string> }
-  | { kind: 'move'; start: Point; ids: string[]; from: Board['doc']; moved: boolean; origin: Map<string, Point> }
+  | { kind: 'marquee'; start: Point; now: Point; base: ReadonlySet<string> }
+  | { kind: 'move'; start: Point; ids: string[]; from: BoardDoc; moved: boolean; origin: Map<string, Point>; box: Box | null }
+  | { kind: 'resize'; id: string; corner: Corner; start: Point; orig: Box; from: BoardDoc }
   | { kind: 'connect'; from: string; side: 'in' | 'out'; now: Point };
+
+const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease = (t: number) => 1 - (1 - t) ** 3;
+/** in-app copy of the last copied steps, for menus that can't read the system clipboard */
+let lastClip: Clip | null = null;
 
 export const BoardCanvas = forwardRef<BoardHandle, {
   board: Board;
   bots: Bot[];
   tool: Tool;
-  /** the run on screen (the newest, or one picked from history) and whether it is the live one */
+  /** the run on screen (the newest, or one picked from history) and whether it is a past one */
   run: WorkflowRun | undefined;
   viewingPast: boolean;
   onCamera: (c: Camera) => void;
@@ -64,84 +90,201 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const [view, setView] = useState({ w: 0, h: 0 });
   const [cam, setCamState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
   const camRef = useRef(cam);
-  const setCam = useCallback((c: Camera) => { camRef.current = c; setCamState(c); onCamera(c); }, [onCamera]);
+  const fly = useRef(0);
+  const setCam = useCallback((c: Camera) => { cancelAnimationFrame(fly.current); camRef.current = c; setCamState(c); onCamera(c); }, [onCamera]);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const setDragBoth = (d: Drag | null) => { dragRef.current = d; setDrag(d); };
   const [space, setSpace] = useState(false);
   const [hint, setHint] = useState<{ text: string; at: Point } | null>(null);
   const [edgeHover, setEdgeHover] = useState<string | null>(null);
-  const [addMenu, setAddMenu] = useState<{ at?: Point; screen: Point; from?: { id: string; side: 'in' | 'out' }; bar?: boolean } | null>(null);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [addMenu, setAddMenu] = useState<{ at?: Point; screen: Point; from?: { id: string; side: 'in' | 'out' }; insert?: string; bar?: boolean } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [said, setSaid] = useState('');
+  const say = (text: string) => setSaid((s) => (s === text ? `${text} ` : text));
+  const pointer = useRef<Point | null>(null);
   const fitted = useRef(false);
-  /** each card's height as drawn (its ports sit halfway down it); the ref is read where a render hasn't caught up */
-  const heightsRef = useRef<Record<string, number>>({});
-  const [heights, setHeights] = useState<Record<string, number>>({});
-  const heightOf = (n: WorkflowNode) => heightsRef.current[n.id];
-  const onHeights = useRef(new Map<string, (h: number) => void>());
-  const onHeightOf = (id: string) => {
-    let f = onHeights.current.get(id);
-    if (!f) {
-      f = (h: number) => { heightsRef.current = { ...heightsRef.current, [id]: h }; setHeights(heightsRef.current); };
-      onHeights.current.set(id, f);
-    }
-    return f;
-  };
-  const port = (n: WorkflowNode, side: 'in' | 'out') => portAt(n, side, heights[n.id] ?? heightsRef.current[n.id]);
   const readOnly = viewingPast;
   const live = !!run && !viewingPast && ['queued', 'running', 'waiting'].includes(run.status);
 
+  /* ------------------------------------------------- sizes as drawn */
+  const sizes = useRef(new Map<string, { w: number; h: number }>());
+  const [sizesSeen, bumpSizes] = useState(0);
+  const ro = useRef<ResizeObserver | null>(null);
+  useEffect(() => {
+    ro.current = new ResizeObserver((entries) => {
+      let moved = false;
+      for (const e of entries) {
+        const el = e.target as HTMLElement;
+        const id = el.dataset.node;
+        if (!id) continue;
+        const s = { w: el.offsetWidth, h: el.offsetHeight };
+        const was = sizes.current.get(id);
+        if (!was || was.w !== s.w || was.h !== s.h) { sizes.current.set(id, s); moved = true; }
+      }
+      if (moved) bumpSizes((n) => n + 1);
+    });
+    return () => ro.current?.disconnect();
+  }, []);
+  useLayoutEffect(() => { stage.current?.querySelectorAll<HTMLElement>('.wf-node[data-node]').forEach((el) => ro.current?.observe(el)); });
+  const sizeOf = useCallback((n: WorkflowNode) => sizes.current.get(n.id) ?? nodeSize(n), []);
+  const boxOfN = useCallback((n: WorkflowNode): Box => ({ x: n.x, y: n.y, ...sizeOf(n) }), [sizeOf]);
+
+  /* ------------------------------------------------------ groups */
+  const byId = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n])), [doc.nodes]);
+  const frames = doc.groups.map((g) => {
+    const members = g.ids.map((id) => byId.get(id)).filter((n): n is WorkflowNode => !!n);
+    const inner = around(members.map(boxOfN));
+    const box = inner ? { x: inner.x - GROUP_PAD, y: inner.y - GROUP_HEAD, w: inner.w + GROUP_PAD * 2, h: inner.h + GROUP_HEAD + GROUP_PAD } : null;
+    return { g, members, box };
+  }).filter((f): f is { g: WorkflowGroup; members: WorkflowNode[]; box: Box } => !!f.box);
+  const folded = new Map<string, { g: WorkflowGroup; box: Box }>();
+  for (const f of frames) if (f.g.collapsed) for (const id of f.g.ids) folded.set(id, { g: f.g, box: { x: f.box.x, y: f.box.y, w: FOLDED_W, h: FOLDED_H } });
+  const shown = doc.nodes.filter((n) => !folded.has(n.id));
+  /** where a step's port is drawn: its own, or its folded group's */
+  const portOf = (id: string, side: 'in' | 'out'): Point | null => {
+    const n = byId.get(id);
+    if (!n || (side === 'in' ? !WORKFLOW_PORTS[n.kind].input : !WORKFLOW_PORTS[n.kind].output)) return null;
+    const f = folded.get(id);
+    if (f) return { x: side === 'in' ? f.box.x : f.box.x + FOLDED_W, y: f.box.y + FOLDED_H / 2 };
+    return portAt(n, side, sizeOf(n).h);
+  };
+
+  /* ------------------------------------------------------ camera */
   useLayoutEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setView({ w: el.clientWidth, h: el.clientHeight }));
-    ro.observe(el);
+    const obs = new ResizeObserver(() => setView({ w: el.clientWidth, h: el.clientHeight }));
+    obs.observe(el);
     setView({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
+    return () => obs.disconnect();
   }, []);
+  const contentBox = () => around([...shown.map(boxOfN), ...frames.map((f) => (f.g.collapsed ? { ...f.box, w: FOLDED_W, h: FOLDED_H } : f.box))]);
   useEffect(() => {
     if (fitted.current || !view.w) return;
     fitted.current = true;
-    setCam(fitBox(boundsOf(doc.nodes, heightOf), view));
-  }, [view, doc.nodes, setCam]); // eslint-disable-line react-hooks/exhaustive-deps
+    setCam(fitBox(contentBox(), view));
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** the camera eased to `to` (at once under reduced motion) */
+  const flyTo = useCallback((to: Camera) => {
+    cancelAnimationFrame(fly.current);
+    if (reduced()) { setCam(to); return; }
+    const from = camRef.current;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = ease(Math.min(1, (now - t0) / FLY_MS));
+      const c = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k, zoom: from.zoom + (to.zoom - from.zoom) * k };
+      camRef.current = c; setCamState(c); onCamera(c);
+      if (k < 1) fly.current = requestAnimationFrame(step);
+    };
+    fly.current = requestAnimationFrame(step);
+  }, [setCam, onCamera]);
+  const fit = () => flyTo(fitBox(contentBox(), view));
+  const centerOn = (n: WorkflowNode) => {
+    const b = boxOfN(n);
+    const z = Math.max(camRef.current.zoom, 0.75);
+    flyTo({ zoom: z, x: view.w / 2 - (b.x + b.w / 2) * z, y: view.h / 2 - (b.y + b.h / 2) * z });
+  };
 
   const local = (e: { clientX: number; clientY: number }): Point => {
     const r = stage.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   const center = (): Point => toBoard(camRef.current, { x: view.w / 2, y: view.h / 2 });
+  const nameOf = (n?: WorkflowNode) => n?.name?.trim() || (n ? t(`workflows.kind.${n.kind}`) : '');
 
-  const addAt = useCallback((kind: WorkflowNode['kind'], at?: Point, from?: { id: string; side: 'in' | 'out' }) => {
+  /* ------------------------------------------------------ editing */
+  const addAt = useCallback((kind: WorkflowNode['kind'], at?: Point, from?: { id: string; side: 'in' | 'out' }, insert?: string) => {
     if (readOnly) return;
     const c = at ?? center();
     const spot = freeSpot(doc.nodes, at ? c : { x: c.x - 150, y: c.y - 80 }, camRef.current.zoom);
     const n = newNode(kind, spot, bots);
+    if (insert) {
+      const next = insertOnEdge(doc, insert, n, sizeOf);
+      if (next) { change(next); setSelected(new Set([n.id])); say(t('workflows.say.inserted', { step: nameOf(n) })); }
+      return;
+    }
     change((d) => {
       const edges = [...d.edges];
       if (from) {
         const [a, b] = from.side === 'out' ? [from.id, n.id] : [n.id, from.id];
         if (!connectionProblem([...d.nodes, n], d.edges, a, b)) edges.push({ id: newId('wfe'), from: a, to: b });
       }
-      return { nodes: [...d.nodes, n], edges };
+      return { ...d, nodes: [...d.nodes, n], edges };
     });
     setSelected(new Set([n.id]));
-  }, [doc.nodes, bots, change, setSelected, readOnly, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, bots, change, setSelected, readOnly, view, sizeOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fit = () => setCam(fitBox(boundsOf(doc.nodes, heightOf), view));
-  const tidy = () => {
-    if (readOnly) return false;
-    const to = tidied(doc.nodes, doc.edges, (n) => heightOf(n) ?? boxOf(n).h);
-    if (!to) return false;
-    change((d) => ({ ...d, nodes: d.nodes.map((n) => { const p = to.get(n.id); return p ? { ...n, ...p } : n; }) }));
+  const pickIds = () => [...selected].filter((id) => byId.has(id));
+  const removeIds = (ids: string[]) => {
+    const gone = new Set(ids.filter((id) => !byId.get(id)?.locked));
+    if (!gone.size || readOnly) return;
+    change((d) => removeNodes(d, gone));
+    setSelected(new Set());
+    say(gone.size === 1 ? t('workflows.say.deleted', { step: nameOf(byId.get([...gone][0]!)) }) : t('workflows.say.deletedMany', { n: gone.size }));
+  };
+  const dup = (ids: string[]) => {
+    if (readOnly || !ids.length) return;
+    const r = duplicate(doc, ids, (name) => t('workflows.copyOf', { name }));
+    change(r.doc);
+    setSelected(new Set(r.ids));
+  };
+  const copy = (ids: string[]) => {
+    if (!ids.length) return;
+    const text = copyText(doc, ids);
+    lastClip = readClip(text);
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+  };
+  const pasteAt = async (at?: Point) => {
+    if (readOnly) return;
+    const text = await navigator.clipboard?.readText().catch(() => '') ?? '';
+    const clip = readClip(text) ?? lastClip;
+    if (!clip) return;
+    const r = paste(doc, clip, at);
+    change(r.doc);
+    setSelected(new Set(r.ids));
+  };
+  const groupIds = (ids: string[]) => {
+    if (readOnly) return;
+    const r = group(doc, ids);
+    if (r) change(r.doc);
+  };
+  const ungroupIds = (ids: string[]) => {
+    if (readOnly) return;
+    const next = ungroup(doc, ids);
+    if (next) change(next);
+  };
+  const lockIds = (ids: string[]) => { if (!readOnly && ids.length) change((d) => toggleLock(d, ids)); };
+  const setGroup = (id: string, p: Partial<WorkflowGroup>) => change((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) }));
+
+  /** tidy up, the steps easing into place; one undo takes it back */
+  const tidyPlaces = useMemo(() => tidy(doc.nodes, doc.edges, (n) => sizeOf(n).h), [doc, sizeOf, sizesSeen]);
+  const anim = useRef(0);
+  const runTidy = () => {
+    if (readOnly || !tidyPlaces) return false;
+    const start = doc;
+    const target = tidyPlaces;
+    const at = (k: number) => ({ ...start, nodes: start.nodes.map((n) => { const p = target.get(n.id)!; return { ...n, x: Math.round(n.x + (p.x - n.x) * k), y: Math.round(n.y + (p.y - n.y) * k) }; }) });
+    cancelAnimationFrame(anim.current);
+    if (reduced()) { change(at(1)); return true; }
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = ease(Math.min(1, (now - t0) / TIDY_MS));
+      if (k < 1) { change(at(k), { live: true }); anim.current = requestAnimationFrame(step); } else change(at(1), { from: start });
+    };
+    anim.current = requestAnimationFrame(step);
     return true;
   };
+
   useImperativeHandle(ref, () => ({
-    camera: cam, setCamera: setCam, view, fit, tidy, addAt: (k, at) => addAt(k, at),
+    camera: cam, view, setCamera: setCam, fit, addAt: (k, at) => addAt(k, at), tidy: runTidy, canTidy: !!tidyPlaces && !readOnly, openSearch: () => setSearching(true),
     openAdd: () => { if (!readOnly) setAddMenu((m) => (m?.bar ? null : { screen: { x: view.w / 2, y: view.h }, bar: true })); },
-    zoomBy: (f) => setCam(zoomAt(camRef.current, camRef.current.zoom * f, { x: view.w / 2, y: view.h / 2 })),
-    zoomTo: (z) => setCam(zoomAt(camRef.current, z, { x: view.w / 2, y: view.h / 2 })),
+    zoomBy: (f) => flyTo(zoomAt(camRef.current, camRef.current.zoom * f, { x: view.w / 2, y: view.h / 2 })),
+    zoomTo: (z) => flyTo(zoomAt(camRef.current, z, { x: view.w / 2, y: view.h / 2 })),
   }));
 
-  /* -------------------------------------------------------- the run on screen */
+  /* -------------------------------------------- the run on screen */
   const runOf = (id: string): NodeRun => {
     if (!run) return { live: false };
     const i = run.nodes.findIndex((n) => n.id === id);
@@ -151,17 +294,26 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const toneOf = (from: string, to: string): string | undefined => {
     const a = runOf(from).step?.status;
     const b = runOf(to).step?.status;
-    if (b === 'failed' || (a === 'failed' && b === 'skipped')) return a === 'failed' || b === 'failed' ? 'failed' : undefined;
+    if (b === 'failed' || (a === 'failed' && b === 'skipped')) return 'failed';
     if (live && a === 'done' && (b === 'running' || b === 'waiting')) return 'running';
     if (a === 'done' && b && b !== 'pending' && b !== 'skipped') return 'done';
     return undefined;
   };
+  /** a folded group's worst state: failed, then waiting, then running */
+  const worstOf = (ids: string[]): 'failed' | 'waiting' | 'running' | undefined => {
+    const st = ids.map((id) => runOf(id).step?.status);
+    if (st.includes('failed')) return 'failed';
+    if (live && st.includes('waiting')) return 'waiting';
+    if (live && st.includes('running')) return 'running';
+    return undefined;
+  };
 
-  /* -------------------------------------------------------------- the camera */
+  /* ------------------------------------------------------- wheel */
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if ((e.target as HTMLElement).closest('[data-hud]')) return;
       e.preventDefault();
       const c = camRef.current;
       if (e.ctrlKey || e.metaKey) setCam(zoomAt(c, wheelZoom(c.zoom, e.deltaY), local(e)));
@@ -171,7 +323,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     return () => el.removeEventListener('wheel', onWheel);
   }, [setCam]);
 
-  /* ------------------------------------------------------------- the pointer */
+  /* ----------------------------------------------------- pointer */
   /**
    * An event from a menu or popover opened inside the board: React passes it up through the board's handlers although
    * the menu sits in a portal outside it, so the board leaves it alone (else its pointer capture would take the click).
@@ -179,42 +331,56 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const fromOutside = (e: { target: EventTarget | null }) => !stage.current?.contains(e.target as Node);
   const onStageDown = (e: ReactPointerEvent) => {
     if (e.button === 2 || fromOutside(e)) return;
-    if ((e.target as HTMLElement).closest('[data-node],[data-hud],[data-edge-x]')) return;
+    if ((e.target as HTMLElement).closest('[data-node],[data-hud],[data-edge-x],[data-group-head],[data-grip]')) return;
     stage.current?.focus();
     setAddMenu(null);
     const p = local(e);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (tool === 'pan' || space || e.button === 1) { setDragBoth({ kind: 'pan', start: p, cam: camRef.current }); return; }
     if (!e.shiftKey) setSelected(new Set());
-    setDragBoth({ kind: 'marquee', start: p, now: p, add: e.shiftKey, base: e.shiftKey ? selected : new Set() });
+    setDragBoth({ kind: 'marquee', start: p, now: p, base: e.shiftKey ? selected : new Set() });
   };
 
-  const onHeaderDown = (id: string, e: ReactPointerEvent) => {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('button,textarea,select,a,[data-port],[role="button"],input:not([data-drag])')) return;
+  /** a press on a step's header (or a group's): picks it and starts a move of what's picked */
+  const startMove = (ids: string[], e: ReactPointerEvent, toggle: boolean) => {
+    if (e.button !== 0) return;
     e.stopPropagation();
     stage.current?.focus();
     if (tool === 'pan' || space) { setDragBoth({ kind: 'pan', start: local(e), cam: camRef.current }); stage.current?.setPointerCapture(e.pointerId); return; }
-    let ids: string[];
-    if (e.shiftKey) {
+    let pick: string[];
+    if (toggle) {
       const next = new Set(selected);
-      if (next.has(id)) next.delete(id); else next.add(id);
+      const on = ids.every((id) => next.has(id));
+      for (const id of ids) if (on) next.delete(id); else next.add(id);
       setSelected(next);
-      ids = [...next];
+      pick = [...next];
     } else {
-      ids = selected.has(id) ? [...selected] : [id];
-      if (!selected.has(id)) setSelected(new Set([id]));
+      pick = ids.every((id) => selected.has(id)) ? [...selected] : ids;
+      if (!ids.every((id) => selected.has(id))) setSelected(new Set(ids));
     }
     if (readOnly) return;
-    const movable = ids.filter((x) => !doc.nodes.find((n) => n.id === x)?.locked);
+    const withGroups = new Set(pick);
+    for (const id of pick) for (const m of groupOf(doc, id)?.ids ?? []) withGroups.add(m);
+    const movable = [...withGroups].filter((x) => !byId.get(x)?.locked);
     const origin = new Map(doc.nodes.filter((n) => movable.includes(n.id)).map((n) => [n.id, { x: n.x, y: n.y }]));
     stage.current?.setPointerCapture(e.pointerId);
-    setDragBoth({ kind: 'move', start: local(e), ids: movable, from: doc, moved: false, origin });
+    setDragBoth({ kind: 'move', start: local(e), ids: movable, from: doc, moved: false, origin, box: around(doc.nodes.filter((n) => origin.has(n.id)).map(boxOfN)) });
+  };
+  const onHeaderDown = (id: string, e: ReactPointerEvent) => {
+    if ((e.target as HTMLElement).closest('button,textarea,select,a,[data-port],[role="button"],input:not([data-drag]),input:focus')) return;
+    startMove([id], e, e.shiftKey);
   };
 
   const onPortDown = (id: string, side: 'in' | 'out', e: ReactPointerEvent) => {
     if (readOnly || e.button !== 0) return;
     stage.current?.setPointerCapture(e.pointerId);
     setDragBoth({ kind: 'connect', from: id, side, now: toBoard(camRef.current, local(e)) });
+  };
+  const onGripDown = (n: WorkflowNode, corner: Corner, e: ReactPointerEvent) => {
+    if (readOnly || n.locked || e.button !== 0) return;
+    e.stopPropagation();
+    stage.current?.setPointerCapture(e.pointerId);
+    setDragBoth({ kind: 'resize', id: n.id, corner, start: local(e), orig: boxOfN(n), from: doc });
   };
 
   const portUnder = (e: { clientX: number; clientY: number }): { id: string; side: 'in' | 'out' } | null => {
@@ -224,24 +390,48 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   };
 
   const onMove = (e: ReactPointerEvent) => {
-    const d = dragRef.current;
-    if (!d && fromOutside(e)) return;
-    if (!d) return;
+    if (!dragRef.current && fromOutside(e)) return;
     const p = local(e);
+    pointer.current = p;
+    const d = dragRef.current;
+    if (!d) return;
     const c = camRef.current;
     if (d.kind === 'pan') setCam({ ...d.cam, x: d.cam.x + p.x - d.start.x, y: d.cam.y + p.y - d.start.y });
     else if (d.kind === 'marquee') {
-      const next = { ...d, now: p };
-      setDragBoth(next);
+      setDragBoth({ ...d, now: p });
       const box = boxFrom(toBoard(c, d.start), toBoard(c, p));
-      const hit = doc.nodes.filter((n) => intersects(box, boxOf(n, heightOf(n)))).map((n) => n.id);
+      const hit = shown.filter((n) => intersects(box, boxOfN(n))).map((n) => n.id);
+      for (const f of frames) if (f.g.collapsed && intersects(box, { ...f.box, w: FOLDED_W, h: FOLDED_H })) hit.push(...f.g.ids);
       setSelected(new Set([...d.base, ...hit]));
     } else if (d.kind === 'move') {
-      const dx = (p.x - d.start.x) / c.zoom;
-      const dy = (p.y - d.start.y) / c.zoom;
       if (!d.moved && Math.hypot(p.x - d.start.x, p.y - d.start.y) < DRAG_SLOP) return;
       if (!d.moved) setDragBoth({ ...d, moved: true });
-      change((doc0) => ({ ...doc0, nodes: doc0.nodes.map((n) => { const o = d.origin.get(n.id); return o ? { ...n, x: snap(o.x + dx), y: snap(o.y + dy) } : n; }) }), { live: true });
+      let dx = (p.x - d.start.x) / c.zoom;
+      let dy = (p.y - d.start.y) / c.zoom;
+      let gx = false;
+      let gy = false;
+      if (d.box) {
+        const others = shown.filter((n) => !d.origin.has(n.id)).map(boxOfN);
+        const g = guidesFor({ ...d.box, x: d.box.x + dx, y: d.box.y + dy }, others, 6 / c.zoom);
+        gx = g.dx !== 0 || g.lines.some((l) => l.axis === 'x');
+        gy = g.dy !== 0 || g.lines.some((l) => l.axis === 'y');
+        dx += g.dx;
+        dy += g.dy;
+        setGuides(g.lines);
+      }
+      change((doc0) => ({ ...doc0, nodes: doc0.nodes.map((n) => { const o = d.origin.get(n.id); return o ? { ...n, x: gx ? Math.round(o.x + dx) : snap(o.x + dx), y: gy ? Math.round(o.y + dy) : snap(o.y + dy) } : n; }) }), { live: true });
+    } else if (d.kind === 'resize') {
+      const dx = (p.x - d.start.x) / c.zoom;
+      const dy = (p.y - d.start.y) / c.zoom;
+      const left = d.corner === 'nw' || d.corner === 'sw';
+      const top = d.corner === 'nw' || d.corner === 'ne';
+      const n = byId.get(d.id);
+      if (!n) return;
+      const size = resizeTo(n, d.orig.w + (left ? -dx : dx), d.orig.h + (top ? -dy : dy));
+      const w = size.w ?? d.orig.w;
+      const h = size.h ?? d.orig.h;
+      const tall = !!WORKFLOW_NODE_BOUNDS[n.kind].h;
+      change((doc0) => ({ ...doc0, nodes: doc0.nodes.map((x) => (x.id === d.id ? { ...x, ...size, x: left ? d.orig.x + d.orig.w - w : d.orig.x, y: top && tall ? d.orig.y + d.orig.h - h : d.orig.y } as WorkflowNode : x)) }), { live: true });
     } else if (d.kind === 'connect') {
       setDragBoth({ ...d, now: toBoard(c, p) });
       const under = portUnder(e);
@@ -257,15 +447,17 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     const d = dragRef.current;
     setDragBoth(null);
     setHint(null);
+    setGuides([]);
     if (!d) return;
-    if (d.kind === 'move' && d.moved) change((x) => ({ ...x }), { from: d.from });
+    if ((d.kind === 'move' && d.moved) || d.kind === 'resize') change((x) => ({ ...x }), { from: d.from });
     if (d.kind === 'connect') {
       const under = portUnder(e);
       if (under && under.id !== d.from && under.side !== d.side) {
         const [a, b] = d.side === 'out' ? [d.from, under.id] : [under.id, d.from];
         const problem = connectionProblem(doc.nodes, doc.edges, a, b);
-        if (problem) { setHint({ text: problem, at: local(e) }); setTimeout(() => setHint(null), 1600); return; }
+        if (problem) { setHint({ text: problem, at: local(e) }); say(problem); setTimeout(() => setHint(null), 1600); return; }
         change((x) => ({ ...x, edges: [...x.edges, { id: newId('wfe'), from: a, to: b }] }));
+        say(t('workflows.say.connected', { from: nameOf(byId.get(a)), to: nameOf(byId.get(b)) }));
       } else if (!under) {
         const p = local(e);
         setAddMenu({ at: toBoard(camRef.current, p), screen: p, from: { id: d.from, side: d.side } });
@@ -273,59 +465,103 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     }
   };
 
-  /* --------------------------------------------------------------- the keys */
-  const removeSelected = () => {
-    const ids = new Set([...selected].filter((id) => !doc.nodes.find((n) => n.id === id)?.locked));
-    if (!ids.size || readOnly) return;
-    change((d) => ({ nodes: d.nodes.filter((n) => !ids.has(n.id)), edges: d.edges.filter((x) => !ids.has(x.from) && !ids.has(x.to)) }));
-    setSelected(new Set());
-  };
-  const duplicate = (ids: string[]) => {
-    if (readOnly || !ids.length) return;
-    const map = new Map(ids.map((id) => [id, newId('wfn')]));
-    const copies = doc.nodes.filter((n) => map.has(n.id)).map((n) => ({ ...n, id: map.get(n.id)!, x: n.x + 32, y: n.y + 32, locked: undefined, ...(n.name ? { name: t('workflows.copyOf', { name: n.name }) } : {}) }));
-    const edges = doc.edges.filter((x) => map.has(x.from) && map.has(x.to)).map((x) => ({ id: newId('wfe'), from: map.get(x.from)!, to: map.get(x.to)! }));
-    change((d) => ({ nodes: [...d.nodes, ...copies], edges: [...d.edges, ...edges] }));
-    setSelected(new Set(copies.map((c) => c.id)));
-  };
-
+  /* -------------------------------------------------------- keys */
+  const focusNode = (id: string) => (stage.current?.querySelector(`.wf-node[data-node="${id}"]`) as HTMLElement | null)?.focus();
+  const mainField = (id: string) => stage.current?.querySelector(`.wf-node[data-node="${id}"] textarea`) as HTMLTextAreaElement | null;
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (fromOutside(e)) return;
-    const own = (e.target as HTMLElement).closest('input,textarea,select,[contenteditable="true"],[data-node] button,[data-node] [role]');
-    if (own) return;
+    if (fromOutside(e) || document.querySelector('[role="menu"]')) return;
+    const target = e.target as HTMLElement;
+    const typing = target.closest('input,textarea,select,[contenteditable="true"]');
+    if (typing) {
+      if (e.key === 'Escape' && !target.closest('[data-hud]')) {
+        const node = target.closest('[data-node]') as HTMLElement | null;
+        e.preventDefault();
+        (typing as HTMLElement).blur();
+        if (node) node.focus(); else stage.current?.focus();
+      }
+      return;
+    }
+    if (target.closest('[data-hud],[data-node] button,[data-node] [role]')) return;
     const mod = e.metaKey || e.ctrlKey;
     const k = e.key.toLowerCase();
+    const ids = pickIds();
     if (e.key === ' ') { setSpace(true); e.preventDefault(); return; }
     if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) board.redo(); else board.undo(); return; }
     if (mod && k === 'y') { e.preventDefault(); board.redo(); return; }
     if (mod && k === 'a') { e.preventDefault(); setSelected(new Set(doc.nodes.map((n) => n.id))); return; }
-    if (mod && k === 'd') { e.preventDefault(); duplicate([...selected]); return; }
+    if (mod && k === 'c') { e.preventDefault(); copy(ids); return; }
+    if (mod && k === 'v') { e.preventDefault(); void pasteAt(pointer.current ? toBoard(camRef.current, pointer.current) : undefined); return; }
+    if (mod && k === 'd') { e.preventDefault(); dup(ids); return; }
+    if (mod && k === 'f') { e.preventDefault(); setSearching(true); return; }
+    if (mod && e.shiftKey && k === 'g') { e.preventDefault(); ungroupIds(ids); return; }
+    if (mod && k === 'g') { e.preventDefault(); if (ids.length > 1) groupIds(ids); return; }
+    if (mod && e.shiftKey && k === 'l') { e.preventDefault(); lockIds(ids); return; }
     if (mod && e.key === 'Enter') { e.preventDefault(); onRunAll(); return; }
-    if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); setCam(zoomAt(camRef.current, camRef.current.zoom * ZOOM_STEP, { x: view.w / 2, y: view.h / 2 })); return; }
-    if (mod && e.key === '-') { e.preventDefault(); setCam(zoomAt(camRef.current, camRef.current.zoom / ZOOM_STEP, { x: view.w / 2, y: view.h / 2 })); return; }
-    if (mod && e.key === '0') { e.preventDefault(); setCam(zoomAt(camRef.current, 1, { x: view.w / 2, y: view.h / 2 })); return; }
-    if (e.shiftKey && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); fit(); return; }
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected(); return; }
-    if (e.key === 'Escape') { setAddMenu(null); setSelected(new Set()); return; }
-    if (e.key.startsWith('Arrow') && selected.size && !readOnly) {
+    if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); flyTo(zoomAt(camRef.current, camRef.current.zoom * ZOOM_STEP, { x: view.w / 2, y: view.h / 2 })); return; }
+    if (mod && e.key === '-') { e.preventDefault(); flyTo(zoomAt(camRef.current, camRef.current.zoom / ZOOM_STEP, { x: view.w / 2, y: view.h / 2 })); return; }
+    if (mod && e.key === '0') { e.preventDefault(); flyTo(zoomAt(camRef.current, 1, { x: view.w / 2, y: view.h / 2 })); return; }
+    if (e.shiftKey && !mod && (e.key === '!' || e.code === 'Digit1')) { e.preventDefault(); fit(); return; }
+    if (e.shiftKey && !mod && k === 't') { e.preventDefault(); runTidy(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeIds(ids); return; }
+    if (e.key === 'Escape') {
+      if (searching) setSearching(false);
+      else if (addMenu) setAddMenu(null);
+      else { setSelected(new Set()); stage.current?.focus(); }
+      return;
+    }
+    if (e.key === 'Tab') {
+      const order = readingOrder(shown);
+      if (!order.length) return;
+      e.preventDefault();
+      const cur = order.findIndex((n) => n.id === ((target.closest('[data-node]') as HTMLElement | null)?.dataset.node ?? (ids.length === 1 ? ids[0] : undefined)));
+      const next = order[cur < 0 ? (e.shiftKey ? order.length - 1 : 0) : (cur + (e.shiftKey ? -1 : 1) + order.length) % order.length]!;
+      setSelected(new Set([next.id]));
+      focusNode(next.id);
+      return;
+    }
+    if (e.key === 'Enter' && ids.length === 1) {
+      e.preventDefault();
+      const el = stage.current?.querySelector(`.wf-node[data-node="${ids[0]}"]`);
+      (el?.querySelector('textarea') ?? el?.querySelector('input'))?.focus();
+      return;
+    }
+    if (e.key.startsWith('Arrow') && ids.length && !readOnly) {
       e.preventDefault();
       const step = e.shiftKey ? NUDGE_BIG : NUDGE;
       const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
       const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
-      change((d) => ({ ...d, nodes: d.nodes.map((n) => (selected.has(n.id) && !n.locked ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }));
+      const set = new Set(ids);
+      change((d) => ({ ...d, nodes: d.nodes.map((n) => (set.has(n.id) && !n.locked ? { ...n, x: n.x + dx, y: n.y + dy } : n)) }));
+      return;
+    }
+    if (!mod && !e.altKey && !e.shiftKey && (k === 'v' || k === 'h')) return;
+    if (!mod && !e.altKey && e.key.length === 1 && ids.length === 1 && !readOnly && !byId.get(ids[0]!)?.locked) {
+      const field = mainField(ids[0]!);
+      if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
     }
   };
 
-  /* ------------------------------------------------------- right-click menus */
+  /* ------------------------------------------------- right-click */
   const nodeMenu = (n: WorkflowNode, at: Point) => {
+    const ids = selected.has(n.id) ? pickIds() : [n.id];
     if (!selected.has(n.id)) setSelected(new Set([n.id]));
+    const all = ids.map((id) => byId.get(id)!).filter(Boolean);
+    const allLocked = all.every((x) => x.locked);
     const items: MenuItems = [
       { label: n.kind === 'trigger' ? t('workflows.runFromTrigger') : t('workflows.runStep'), icon: Play, disabled: readOnly || !!n.locked, onSelect: () => onRunStep(n.id, n.kind !== 'trigger') },
       ...(n.kind !== 'trigger' ? [{ label: t('workflows.runFromHere'), icon: Play, disabled: readOnly || !!n.locked, onSelect: () => onRunStep(n.id, false) }] : []),
       'separator',
-      { label: t('workflows.duplicate'), icon: Copy, shortcut: shortcut('D'), disabled: readOnly, onSelect: () => duplicate(selected.has(n.id) ? [...selected] : [n.id]) },
+      { label: t('workflows.copy'), icon: Copy, shortcut: shortcut('C'), onSelect: () => copy(ids) },
+      ...(lastClip && !readOnly ? [{ label: t('workflows.paste'), icon: ClipboardPaste, shortcut: shortcut('V'), onSelect: () => void pasteAt() }] : []),
+      { label: t('workflows.duplicate'), icon: Copy, shortcut: shortcut('D'), disabled: readOnly, onSelect: () => dup(ids) },
       'separator',
-      ...(!n.locked && !readOnly ? [{ label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => { setSelected(new Set([n.id])); change((d) => ({ nodes: d.nodes.filter((x) => x.id !== n.id), edges: d.edges.filter((x) => x.from !== n.id && x.to !== n.id) })); } }] : []),
+      { label: t('workflows.toFront'), icon: BringToFront, disabled: readOnly, onSelect: () => change((d) => reorder(d, ids, 'front')) },
+      { label: t('workflows.toBack'), icon: SendToBack, disabled: readOnly, onSelect: () => change((d) => reorder(d, ids, 'back')) },
+      ...(all.some(isResized) && !readOnly ? [{ label: t('workflows.resetSize'), onSelect: () => change((d) => resetSize(d, ids)) }] : []),
+      ...(ids.length > 1 && !readOnly ? [{ label: t('workflows.group'), icon: GroupIcon, shortcut: shortcut('G'), onSelect: () => groupIds(ids) }] : []),
+      ...(ids.some((id) => groupOf(doc, id)) && !readOnly ? [{ label: t('workflows.ungroup'), icon: Ungroup, shortcut: `⇧${shortcut('G')}`, onSelect: () => ungroupIds(ids) }] : []),
+      ...(!readOnly ? [{ label: allLocked ? t('workflows.unlock') : t('workflows.lock'), icon: allLocked ? Unlock : Lock, shortcut: `⇧${shortcut('L')}`, onSelect: () => lockIds(ids) }] : []),
+      ...(!allLocked && !readOnly ? ['separator' as const, { label: t('common.delete'), icon: Trash2, danger: true, shortcut: '⌫', onSelect: () => removeIds(ids) }] : []),
     ];
     openContextMenu(items, at);
   };
@@ -333,33 +569,44 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     if (fromOutside(e) || (e.target as HTMLElement).closest('[data-node],[data-hud]')) return;
     e.preventDefault();
     const p = local(e);
+    const anyLocked = doc.nodes.some((n) => n.locked);
     openContextMenu([
       { label: t('workflows.addStep'), icon: Plus, disabled: readOnly, onSelect: () => setAddMenu({ at: toBoard(camRef.current, p), screen: p }) },
+      ...(lastClip && !readOnly ? [{ label: t('workflows.pasteHere'), icon: ClipboardPaste, shortcut: shortcut('V'), onSelect: () => void pasteAt(toBoard(camRef.current, p)) }] : []),
       ...(doc.nodes.length ? [{ label: t('workflows.selectAll'), shortcut: shortcut('A'), onSelect: () => setSelected(new Set(doc.nodes.map((n) => n.id))) }] : []),
       'separator',
       ...(board.canUndo ? [{ label: t('workflows.undo'), icon: Undo2, shortcut: shortcut('Z'), onSelect: board.undo }] : []),
       ...(board.canRedo ? [{ label: t('workflows.redo'), icon: Redo2, shortcut: `⇧${shortcut('Z')}`, onSelect: board.redo }] : []),
+      { label: t('workflows.search'), icon: Search, shortcut: shortcut('F'), onSelect: () => setSearching(true) },
       { label: t('workflows.zoomFit'), icon: Scan, shortcut: '⇧1', onSelect: fit },
+      ...(tidyPlaces && !readOnly ? [{ label: t('workflows.tidy'), icon: Tidy, shortcut: '⇧T', onSelect: runTidy }] : []),
+      ...(anyLocked && !readOnly ? [{ label: t('workflows.unlockAll'), icon: Unlock, onSelect: () => change(unlockAll) }] : []),
     ], { x: e.clientX, y: e.clientY });
   };
   const edgeMenu = (id: string, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (readOnly) return;
-    openContextMenu([{ label: t('workflows.deleteConnection'), icon: Trash2, danger: true, onSelect: () => change((d) => ({ ...d, edges: d.edges.filter((x) => x.id !== id) })) }], { x: e.clientX, y: e.clientY });
+    const p = local(e);
+    openContextMenu([
+      { label: t('workflows.addHere'), icon: Plus, onSelect: () => setAddMenu({ at: toBoard(camRef.current, p), screen: p, insert: id }) },
+      { label: t('workflows.deleteConnection'), icon: Trash2, danger: true, onSelect: () => { change((d) => ({ ...d, edges: d.edges.filter((x) => x.id !== id) })); say(t('workflows.say.disconnected')); } },
+    ], { x: e.clientX, y: e.clientY });
   };
 
-  /* ------------------------------------------------------------------ draw */
-  const byId = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n])), [doc.nodes]);
+  /* -------------------------------------------------------- draw */
   const pitch = dotPitch(cam.zoom);
   const marquee = drag?.kind === 'marquee' ? boxFrom(drag.start, drag.now) : null;
   const draft = drag?.kind === 'connect' ? (() => {
-    const n = byId.get(drag.from);
-    const p = n && port(n, drag.side);
+    const p = portOf(drag.from, drag.side);
     if (!p) return null;
     return drag.side === 'out' ? edgePath(p, drag.now) : edgePath(drag.now, p);
   })() : null;
   const cursor = drag?.kind === 'pan' ? 'grabbing' : tool === 'pan' || space ? 'grab' : 'default';
+  const picked = doc.nodes.filter((n) => selected.has(n.id));
+  const pickedBox = around(picked.map((n) => folded.get(n.id)?.box ?? boxOfN(n)));
+  const showBar = !!pickedBox && !readOnly && !drag && !searching;
+  const grip = 14 / cam.zoom;
 
   return (
     <div
@@ -371,19 +618,29 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       onPointerDown={onStageDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={() => setDragBoth(null)}
+      onPointerLeave={() => { pointer.current = null; }}
+      onPointerCancel={() => { setDragBoth(null); setGuides([]); }}
       onKeyDown={onKeyDown}
       onKeyUp={(e) => { if (e.key === ' ') setSpace(false); }}
       onContextMenu={canvasMenu}
     >
       <div className="wf-dots" style={{ backgroundSize: `${pitch}px ${pitch}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }} />
       <div className="wf-board" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, ['--wf-zoom' as string]: cam.zoom }}>
+        {frames.filter((f) => !f.g.collapsed).map(({ g, box }) => (
+          <div key={g.id} className="wf-group" data-selected={g.ids.every((id) => selected.has(id))} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+            <div data-group-head className="wf-group-head" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button,input:focus')) startMove(g.ids, e, e.shiftKey); }}>
+              <GroupName group={g} readOnly={readOnly} onName={(name) => setGroup(g.id, { name })} />
+              <button type="button" aria-label={t('workflows.fold')} className="wf-group-fold" onClick={() => setGroup(g.id, { collapsed: true })}><Icon icon={ChevronsDownUp} size={13} /></button>
+            </div>
+          </div>
+        ))}
         <svg className="wf-edges" width="1" height="1">
           {doc.edges.map((x) => {
-            const a = byId.get(x.from);
-            const b = byId.get(x.to);
-            const pa = a && port(a, 'out');
-            const pb = b && port(b, 'in');
+            const fa = folded.get(x.from);
+            const fb = folded.get(x.to);
+            if (fa && fb && fa.g.id === fb.g.id) return null;
+            const pa = portOf(x.from, 'out');
+            const pb = portOf(x.to, 'in');
             if (!pa || !pb) return null;
             const d = edgePath(pa, pb);
             return (
@@ -394,23 +651,39 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             );
           })}
           {draft ? <path className="wf-draft" d={draft} /> : null}
+          {guides.map((g, i) => (g.axis === 'x'
+            ? <line key={i} className="wf-guide" x1={g.at} x2={g.at} y1={g.from - 8} y2={g.to + 8} />
+            : <line key={i} className="wf-guide" y1={g.at} y2={g.at} x1={g.from - 8} x2={g.to + 8} />))}
         </svg>
         {doc.edges.map((x) => {
           if (x.id !== edgeHover || readOnly) return null;
-          const a = byId.get(x.from);
-          const b = byId.get(x.to);
-          const pa = a && port(a, 'out');
-          const pb = b && port(b, 'in');
+          const pa = portOf(x.from, 'out');
+          const pb = portOf(x.to, 'in');
           if (!pa || !pb) return null;
           const m = edgeMid(pa, pb);
           return (
             <button key={x.id} type="button" data-edge-x aria-label={t('workflows.deleteConnection')} className="wf-edge-x" style={{ left: m.x, top: m.y }}
-              onPointerEnter={() => setEdgeHover(x.id)} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setEdgeHover(null); change((d) => ({ ...d, edges: d.edges.filter((y) => y.id !== x.id) })); }}>
+              onPointerEnter={() => setEdgeHover(x.id)} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setEdgeHover(null); change((d) => ({ ...d, edges: d.edges.filter((y) => y.id !== x.id) })); say(t('workflows.say.disconnected')); }}>
               <Icon icon={X} size={12} />
             </button>
           );
         })}
-        {doc.nodes.map((n) => (
+        {frames.filter((f) => f.g.collapsed).map(({ g, box }) => (
+          <div key={g.id} role="group" aria-label={g.name.trim() || t('workflows.groupName')} className="wf-node wf-folded" data-selected={g.ids.every((id) => selected.has(id))} data-status={worstOf(g.ids)}
+            style={{ left: box.x, top: box.y, width: FOLDED_W, minHeight: FOLDED_H }}
+            onContextMenu={(e) => { if (fromOutside(e)) return; e.preventDefault(); e.stopPropagation(); setSelected(new Set(g.ids)); }}>
+            <div data-group-head className="flex h-8 items-center gap-2 ps-0.5" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button,input:focus')) startMove(g.ids, e, e.shiftKey); }}>
+              <span className="squircle grid size-7 shrink-0 place-items-center rounded-[8px] bg-[var(--wf-chip)] text-[var(--wf-fg-2)] shadow-[0_0_0_1px_var(--wf-ring)]"><Icon icon={GroupIcon} size={14} /></span>
+              <GroupName group={g} readOnly={readOnly} onName={(name) => setGroup(g.id, { name })} />
+              <button type="button" aria-label={t('workflows.unfold')} className="wf-group-fold" onClick={() => setGroup(g.id, { collapsed: false })}><Icon icon={ChevronsUpDown} size={13} /></button>
+            </div>
+            <div className="flex items-center gap-1.5 px-1.5 text-[12px] text-[var(--wf-muted)]">
+              {worstOf(g.ids) ? <span className="wf-dot" data-status={worstOf(g.ids)} /> : null}
+              {t('workflows.groupCount', { n: g.ids.length })}
+            </div>
+          </div>
+        ))}
+        {shown.map((n) => (
           <div key={n.id} onContextMenu={(e) => { if (fromOutside(e)) return; e.preventDefault(); e.stopPropagation(); nodeMenu(n, { x: e.clientX, y: e.clientY }); }}>
             <NodeCard
               node={n}
@@ -429,24 +702,71 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               onRetry={onRetry}
               onAnswer={(approve, note) => onAnswer(n.id, approve, note)}
               onFocusNode={() => { if (!selected.has(n.id)) setSelected(new Set([n.id])); }}
-              onHeight={onHeightOf(n.id)}
             />
+            {selected.has(n.id) && !readOnly && !n.locked && !(drag?.kind === 'move') ? (['nw', 'ne', 'sw', 'se'] as const).map((c) => {
+              const b = boxOfN(n);
+              return (
+                <span key={c} data-grip data-corner={c} className="wf-grip" aria-hidden
+                  style={{ left: c.endsWith('w') ? b.x : b.x + b.w, top: c.startsWith('n') ? b.y : b.y + b.h, width: grip, height: grip }}
+                  onPointerDown={(e) => onGripDown(n, c, e)} />
+              );
+            }) : null}
           </div>
         ))}
       </div>
       {marquee ? <div className="wf-marquee" style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }} /> : null}
       {hint ? <div className="wf-hint wf-glass" style={{ left: hint.at.x + 14, top: hint.at.y + 14 }}>{hint.text}</div> : null}
+      {showBar && pickedBox ? (
+        <SelectionBar
+          at={(() => { const s = toScreen(cam, { x: pickedBox.x + pickedBox.w / 2, y: pickedBox.y - 28 }); return { x: s.x, y: s.y - 10 }; })()}
+          count={picked.length}
+          locked={picked.every((n) => n.locked)}
+          grouped={picked.some((n) => groupOf(doc, n.id))}
+          onDuplicate={() => dup(pickIds())}
+          onLock={() => lockIds(pickIds())}
+          onGroup={() => groupIds(pickIds())}
+          onUngroup={() => ungroupIds(pickIds())}
+          onDelete={() => removeIds(pickIds())}
+        />
+      ) : null}
+      {searching ? (
+        <SearchPanel
+          nodes={doc.nodes}
+          result={(id) => runOf(id).step?.output}
+          onPick={(n) => { setSelected(new Set([n.id])); centerOn(n); }}
+          onClose={() => { setSearching(false); stage.current?.focus(); }}
+        />
+      ) : null}
       {addMenu ? (
         <AddMenu
           at={addMenu.screen}
           view={view}
-          compact={!!addMenu.from}
+          compact={!!addMenu.from || !!addMenu.insert}
           anchor={addMenu.bar ? 'bar' : undefined}
-          only={addMenu.from ? (k) => (addMenu.from!.side === 'out' ? WORKFLOW_PORTS[k].input : WORKFLOW_PORTS[k].output) : undefined}
-          onPick={(k) => { addAt(k, addMenu.at, addMenu.from); setAddMenu(null); }}
+          only={addMenu.insert ? (k) => WORKFLOW_PORTS[k].input && WORKFLOW_PORTS[k].output : addMenu.from ? (k) => (addMenu.from!.side === 'out' ? WORKFLOW_PORTS[k].input : WORKFLOW_PORTS[k].output) : undefined}
+          onPick={(k) => { addAt(k, addMenu.at, addMenu.from, addMenu.insert); setAddMenu(null); }}
           onClose={() => setAddMenu(null)}
         />
       ) : null}
+      <div className="sr-only" aria-live="polite" role="status">{said}</div>
     </div>
   );
 });
+
+/** a group's name, edited in place (a double-click, or a click once it has focus) */
+function GroupName({ group: g, readOnly, onName }: { group: WorkflowGroup; readOnly: boolean; onName: (name: string) => void }) {
+  const t = useT();
+  return (
+    <input
+      aria-label={t('workflows.groupName')}
+      value={g.name}
+      placeholder={t('workflows.groupName')}
+      readOnly={readOnly}
+      maxLength={160}
+      onChange={(e) => onName(e.target.value)}
+      onPointerDown={(e) => { if (document.activeElement !== e.currentTarget) e.preventDefault(); }}
+      onDoubleClick={(e) => { if (!readOnly) (e.currentTarget as HTMLInputElement).focus(); }}
+      className="min-w-0 flex-1 cursor-default truncate bg-transparent text-[13px] font-medium text-[var(--wf-fg)] outline-none placeholder:text-[var(--wf-fg-2)] focus:cursor-text"
+    />
+  );
+}

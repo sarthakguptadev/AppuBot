@@ -2,6 +2,7 @@
  * Dev-only: implementations of every gateway method for the mock gateway.
  * Each handler mutates the in-memory db (replacing arrays) and emits the matching events.
  */
+import { Cron } from 'croner';
 import { createBackupHandlers } from './mockBackup';
 import { createDashboardHandlers } from './mockDashboard';
 import { createWorkflowHandlers } from './mockWorkflows';
@@ -10,7 +11,7 @@ import { messageRawText, treeOf, appendMemory, cleanFormValues, forgetInMemory, 
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, currentChat, messagePreview, newId, slugify, stripMarkdown,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
-  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
+  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type RoutineRun, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, ThreadSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
@@ -708,6 +709,22 @@ export function createHandlers(g: MockGateway): Handlers {
 
     /* ---------- routines ---------- */
     'routines.list': () => (planningState() === 'loading' ? new Promise<never>(() => undefined) : planningState() === 'error' ? Promise.reject(new GatewayError('unavailable', 'Not in the mock')) : g.db.routines),
+    // each on routine's past runs in the span from its schedule: every seventh one failed, the latest still going
+    'routines.runs': (p) => {
+      const now = Date.now();
+      const out: RoutineRun[] = [];
+      for (const r of g.db.routines) {
+        if (!r.enabled) continue;
+        let cron: Cron;
+        try { cron = new Cron(r.schedule.trim(), { paused: true }); } catch { continue; }
+        let at = cron.nextRun(new Date(p.from - 1));
+        for (let n = 0; at && at.getTime() < Math.min(p.to, now) && n < 400; n++, at = cron.nextRun(at)) {
+          const t = at.getTime();
+          out.push({ routineId: r.id, botId: r.botId, at: t, status: now - t < 60_000 ? 'running' : Math.floor(t / 60_000) % 7 === 3 ? 'failed' : 'succeeded' });
+        }
+      }
+      return out.sort((a, b) => a.at - b.at);
+    },
 
     // groups of bots (?groups=1 seeds one): a sent message gets a canned reply from the lead a moment later
     'groups.list': () => g.db.groups ?? [],
@@ -932,7 +949,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createBackupHandlers(g),
     ...createDashboardHandlers(g),
     ...createWorkflowHandlers(g),
-    ...createLibraryHandlers(typeof location !== 'undefined' && new URLSearchParams(location.search).get('library') === 'empty'),
+    ...createLibraryHandlers(typeof location !== 'undefined' ? new URLSearchParams(location.search).get('library') : null),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
     'providers.limitsHistory': (p = {}) => ({ samples: mockLimitHistory(g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers), p.since).filter((x) => !p.ids || p.ids.includes(x.providerId)) }),
@@ -1188,6 +1205,16 @@ export function createHandlers(g: MockGateway): Handlers {
       return next;
     },
     'system.info': () => ({ ...g.db.system, uptimeSec: g.db.system.uptimeSec + Math.round(performance.now() / 1000) }),
+    // `?machine=high`: the processor at its warning level and memory full; `?machine=none`: a computer from before the meter
+    'system.load': () => {
+      const q = new URLSearchParams(location.search).get('machine');
+      if (q === 'none') throw new Error('mock: no system.load');
+      const wave = (Math.sin(performance.now() / 9000) + 1) / 2;
+      const GB = 1024 ** 3;
+      return q === 'high'
+        ? { cpu: 0.96, cores: 10, memory: { used: 15.9 * GB, total: 16 * GB }, disk: { used: 470 * GB, total: 494 * GB } }
+        : { cpu: 0.18 + 0.1 * wave, cores: 10, memory: { used: 11.2 * GB, total: 16 * GB }, disk: { used: 312 * GB, total: 494 * GB } };
+    },
     'system.openPath': () => OK,
     'system.ping': () => ({ pong: true, ts: Date.now() }),
     'system.testNotification': () => ({ shown: true }),

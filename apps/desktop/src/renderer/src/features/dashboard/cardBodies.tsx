@@ -15,7 +15,7 @@ import { CodeBody, GaugeBody, HeatmapBody, KanbanBody, KpisBody, MediaBody, Merm
 export function CardBody({ card }: { card: DashboardCard }) {
   switch (card.kind) {
     case 'number': return <NumberBody data={card.data} />;
-    case 'chart': return <Chart data={card.data} />;
+    case 'chart': return <Chart data={card.data} title={card.title} tall={card.h > 1} />;
     case 'note': return <NoteBody text={card.data.text} />;
     case 'table': return <TableBody data={card.data} />;
     case 'list': return <ListBody data={card.data} />;
@@ -24,8 +24,8 @@ export function CardBody({ card }: { card: DashboardCard }) {
     case 'code': return <CodeBody data={card.data} />;
     case 'mermaid': return <MermaidBody data={card.data} />;
     case 'kpis': return <KpisBody data={card.data} />;
-    case 'gauge': return <GaugeBody data={card.data} />;
-    case 'heatmap': return <HeatmapBody data={card.data} />;
+    case 'gauge': return <GaugeBody data={card.data} title={card.title} />;
+    case 'heatmap': return <HeatmapBody data={card.data} title={card.title} />;
     case 'timeline': return <TimelineBody data={card.data} />;
     case 'kanban': return <KanbanBody data={card.data} />;
     case 'media': return isLinkCard(card) ? <FramedBody card={card} /> : <MediaBody data={card.data} />;

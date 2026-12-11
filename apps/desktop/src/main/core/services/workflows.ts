@@ -24,7 +24,7 @@ import {
   WorkflowRunSchema, WorkflowSchema, isLiveRun, newId,
   type MethodParams, type Workflow, type WorkflowNode, type WorkflowRun, type WorkflowStepRun, type WorkflowTokens,
 } from '@appubot/protocol';
-import { connectionProblem, dryRunBoard, feedsOf, replyTextOf, runScope, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
+import { connectionProblem, dryRunBoard, feedsOf, groupsOn, replyTextOf, runScope, workflowNodeProblem, workflowNodeText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
@@ -102,7 +102,7 @@ export class WorkflowsService {
   create(p: MethodParams<'workflows.create'>): Workflow {
     if (this.list().length >= WORKFLOWS_MAX) throw new RpcError('invalid_params', t('main.workflows.tooMany', { max: WORKFLOWS_MAX }));
     const now = Date.now();
-    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], id: newId('wfl'), createdAt: now, updatedAt: now });
+    const w = WorkflowSchema.parse({ name: p.name?.trim() || t('main.workflows.untitled'), ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now });
     this.check(w);
     this.save(w, false);
     return this.schedule(w, true);
@@ -110,7 +110,8 @@ export class WorkflowsService {
 
   update(id: string, patch: MethodParams<'workflows.update'>['patch']): Workflow {
     const prev = this.require(id);
-    const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
+    const nodes = patch.nodes ?? prev.nodes;
+    const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Date.now() });
     this.check(w);
     this.save(w, false);
     return this.schedule(w, true);

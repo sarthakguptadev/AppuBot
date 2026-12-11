@@ -60,17 +60,22 @@ export const DashboardNumberSchema = z.object({
 });
 /**
  * A chart: a value per label for each series (line, bar, area; pie's shares, a radar's axes, a funnel's stages, first
- * series only for pie and funnel), or for a scatter each series' own [x, y] points.
+ * series only for pie and funnel), or for a scatter each series' own [x, y] points. A null value leaves a gap; labels
+ * that are all dates (2026-11-03, or with a time) are written for the span they cover. `unit`: a currency code (USD), %, a
+ * currency sign, or a word after each number. `horizontal` lays bars lying sideways; `axes` names a scatter's x and y.
  */
 export const DashboardChartSchema = z.object({
   type: z.enum(['line', 'bar', 'area', 'pie', 'scatter', 'radar', 'funnel']),
   labels: z.array(z.string().max(40)).max(100),
   series: z.array(z.object({
     name: z.string().max(40),
-    values: z.array(z.number()).max(100).default([]),
+    values: z.array(z.number().nullable()).max(100).default([]),
     points: z.array(z.tuple([z.number(), z.number()])).max(500).optional(),
-  })).min(1).max(6),
+  })).min(1).max(8),
   stacked: z.boolean().optional(),
+  horizontal: z.boolean().optional(),
+  unit: z.string().max(16).optional(),
+  axes: z.object({ x: z.string().max(40).optional(), y: z.string().max(40).optional() }).optional(),
 }).superRefine((c, ctx) => {
   if (c.type === 'scatter' && c.series.some((s) => !s.points?.length)) ctx.addIssue({ code: 'custom', path: ['series'], message: 'A scatter chart needs points: [[x, y], …] in each series' });
   if (c.type === 'radar' && c.labels.length < 3) ctx.addIssue({ code: 'custom', path: ['labels'], message: 'A radar chart needs 3 labels at least' });

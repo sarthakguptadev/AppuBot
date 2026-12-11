@@ -6,11 +6,26 @@
  * computer is paused (`SystemService.cloudState`: payment on hold) runs are skipped and listed in one notice when it is back.
  */
 import { Cron } from 'croner';
-import { RoutineSchema, newId, type MethodParams, type Routine, type Thread } from '@appubot/protocol';
+import { RoutineSchema, newId, type Message, type MethodParams, type Routine, type RoutineRun, type Thread } from '@appubot/protocol';
 import { skippedRoutinesText } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
+import type { StoredRoutineRun } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
+
+/** how many runs are kept, newest first out */
+export const ROUTINE_RUNS_KEPT = 2000;
+/** a run whose reply can't be found is still starting this long, then counts as failed */
+const RUN_START_MS = 10 * 60_000;
+
+/** How a run went, from its reply (undefined: no reply found). */
+export function runStatus(reply: Pick<Message, 'status' | 'error'> | undefined, at: number, now = Date.now()): RoutineRun['status'] {
+  if (!reply) return now - at < RUN_START_MS ? 'running' : 'failed';
+  if (reply.status === 'streaming') return 'running';
+  if (reply.status === 'cancelled') return 'cancelled';
+  if (reply.status === 'error' || reply.error) return 'failed';
+  return 'succeeded';
+}
 
 /** A run whose time passed this recently before the service started is run at once (a cold wake can miss its minute). */
 export const CATCH_UP_MS = 10 * 60_000;
@@ -153,6 +168,7 @@ export class RoutinesService {
       if (!list.some((s) => s.id === r.id)) list.push({ id: r.id, name: r.name, at: Date.now() });
       this.skipped.set(r.botId, list);
       this.ctx.log.info(`routine ${r.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
+      this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true });
       this.save({ ...r, nextRunAt: this.jobs.get(r.id)?.nextRun()?.getTime(), updatedAt: Date.now() });
       this.announceNextRun();
       return this.ctx.s.threads.chatFor(r.botId);
@@ -161,11 +177,36 @@ export class RoutinesService {
     const thread = this.ctx.s.threads.chatFor(r.botId);
     // "Just keep it in the chat": no notification when it's done (errors still notify)
     // (named on the message, so the chat shows it as one line under its name and folds its runs with nothing to say)
-    this.ctx.s.chat.send({ threadId: thread.id, text: r.prompt, attachments: [], images: [] }, 'routine', { quiet: r.deliverTo === 'thread', routine: { id: r.id, name: r.name } });
+    const sent = this.ctx.s.chat.send({ threadId: thread.id, text: r.prompt, attachments: [], images: [] }, 'routine', { quiet: r.deliverTo === 'thread', routine: { id: r.id, name: r.name } });
+    this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), threadId: thread.id, messageId: sent.agentMessageId });
     const next = { ...r, lastRunAt: Date.now(), lastThreadId: thread.id, nextRunAt: this.jobs.get(r.id)?.nextRun()?.getTime(), updatedAt: Date.now() };
     this.save(next);
     this.announceNextRun();
     return this.ctx.s.threads.require(thread.id);
+  }
+
+  private keepRun(run: StoredRoutineRun): void {
+    this.ctx.store.routineRuns.update((l) => [...l, run].slice(-ROUTINE_RUNS_KEPT));
+  }
+
+  /** The runs that started in [from, to), oldest first, each with how it went (read from its reply). */
+  runs(from: number, to: number): RoutineRun[] {
+    const kept = this.ctx.store.routineRuns.get().filter((x) => x.at >= from && x.at < to);
+    const replies = new Map<string, Map<string, Message>>();
+    const replyOf = (threadId: string, id: string): Message | undefined => {
+      let byId = replies.get(threadId);
+      if (!byId) {
+        byId = new Map();
+        try { for (const m of this.ctx.store.threads.getMessages(threadId)) if (m.role === 'agent') byId.set(m.id, m); } catch { /* a chat since removed */ }
+        replies.set(threadId, byId);
+      }
+      return byId.get(id);
+    };
+    const now = Date.now();
+    return kept.map((x) => ({
+      routineId: x.routineId, botId: x.botId, at: x.at, ...(x.threadId ? { threadId: x.threadId } : {}),
+      status: x.skipped ? 'skipped' : runStatus(x.threadId && x.messageId ? replyOf(x.threadId, x.messageId) : undefined, x.at, now),
+    }));
   }
 
   /* ------------------------------------------------------- AppuBot Cloud */
