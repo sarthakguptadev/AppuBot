@@ -192,6 +192,8 @@ export const en = {
   'chat.transcript.new': 'New',
   'chat.transcript.loadFailed': 'Could not load earlier messages',
   'chat.transcript.scrollDown': 'Scroll to bottom',
+  'chat.transcript.newReplies_one': '{count} new reply',
+  'chat.transcript.newReplies_other': '{count} new replies',
   'chat.trail.hideWork': 'Hide the work',
   'chat.trail.showWork': 'Show the work',
   'chat.trail.hideSteps': 'Hide the steps for {title}',

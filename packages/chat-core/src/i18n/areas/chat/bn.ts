@@ -190,6 +190,8 @@ export default {
   'chat.transcript.new': 'নতুন',
   'chat.transcript.loadFailed': 'আগের মেসেজ লোড করা যায়নি',
   'chat.transcript.scrollDown': 'নিচে স্ক্রল করুন',
+  'chat.transcript.newReplies_one': '{count}টি নতুন উত্তর',
+  'chat.transcript.newReplies_other': '{count}টি নতুন উত্তর',
   'chat.trail.hideWork': 'কাজ লুকান',
   'chat.trail.showWork': 'কাজ দেখান',
   'chat.trail.hideSteps': '{title}-এর ধাপ লুকান',

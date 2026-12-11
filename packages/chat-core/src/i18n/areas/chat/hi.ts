@@ -190,6 +190,8 @@ export default {
   'chat.transcript.new': 'नए',
   'chat.transcript.loadFailed': 'पहले के मैसेज लोड नहीं हो सके',
   'chat.transcript.scrollDown': 'नीचे स्क्रॉल करें',
+  'chat.transcript.newReplies_one': '{count} नया जवाब',
+  'chat.transcript.newReplies_other': '{count} नए जवाब',
   'chat.trail.hideWork': 'काम छिपाएँ',
   'chat.trail.showWork': 'काम दिखाएँ',
   'chat.trail.hideSteps': '{title} के चरण छिपाएँ',

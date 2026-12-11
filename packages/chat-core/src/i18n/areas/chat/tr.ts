@@ -190,6 +190,8 @@ export default {
   'chat.transcript.new': 'Yeni',
   'chat.transcript.loadFailed': 'Önceki mesajlar yüklenemedi',
   'chat.transcript.scrollDown': 'Aşağı kaydır',
+  'chat.transcript.newReplies_one': '{count} yeni yanıt',
+  'chat.transcript.newReplies_other': '{count} yeni yanıt',
   'chat.trail.hideWork': 'Çalışmayı gizle',
   'chat.trail.showWork': 'Çalışmayı göster',
   'chat.trail.hideSteps': '{title} adımlarını gizle',

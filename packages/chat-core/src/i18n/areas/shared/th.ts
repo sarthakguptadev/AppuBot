@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': 'รายชื่อติดต่อ',
   'shared.file.file': 'ไฟล์',
   'shared.conversation.today': 'วันนี้ {time}',
+  'shared.conversation.yesterday': 'เมื่อวาน {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} ของคุณ',
   'shared.messageInfo.computer.from': 'จาก {machine} ของคุณ',

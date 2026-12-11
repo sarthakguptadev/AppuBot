@@ -185,6 +185,7 @@ export default {
   'chat.transcript.new': 'Baru',
   'chat.transcript.loadFailed': 'Tidak dapat memuat pesan sebelumnya',
   'chat.transcript.scrollDown': 'Gulir ke bawah',
+  'chat.transcript.newReplies_other': '{count} balasan baru',
   'chat.trail.hideWork': 'Sembunyikan pekerjaan',
   'chat.trail.showWork': 'Tampilkan pekerjaan',
   'chat.trail.hideSteps': 'Sembunyikan langkah untuk {title}',

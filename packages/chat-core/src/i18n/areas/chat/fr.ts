@@ -190,6 +190,8 @@ export default {
   'chat.transcript.new': 'Nouveau',
   'chat.transcript.loadFailed': 'Impossible de charger les messages précédents',
   'chat.transcript.scrollDown': 'Aller en bas',
+  'chat.transcript.newReplies_one': '{count} nouvelle réponse',
+  'chat.transcript.newReplies_other': '{count} nouvelles réponses',
   'chat.trail.hideWork': 'Masquer le travail',
   'chat.trail.showWork': 'Voir le travail',
   'chat.trail.hideSteps': 'Masquer les étapes de {title}',

@@ -387,6 +387,7 @@ export default {
   'shared.file.contact': 'Contatto',
   'shared.file.file': 'File',
   'shared.conversation.today': 'Oggi {time}',
+  'shared.conversation.yesterday': 'Ieri {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': 'Il tuo {machine}',
   'shared.messageInfo.computer.from': 'Dal tuo {machine}',

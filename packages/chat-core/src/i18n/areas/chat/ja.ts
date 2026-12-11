@@ -185,6 +185,7 @@ export default {
   'chat.transcript.new': '新着',
   'chat.transcript.loadFailed': '以前のメッセージを読み込めませんでした',
   'chat.transcript.scrollDown': '下にスクロール',
+  'chat.transcript.newReplies_other': '新しい返信 {count} 件',
   'chat.trail.hideWork': '作業を隠す',
   'chat.trail.showWork': '作業を表示',
   'chat.trail.hideSteps': '{title} の手順を隠す',

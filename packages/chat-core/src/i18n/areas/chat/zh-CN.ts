@@ -185,6 +185,7 @@ export default {
   'chat.transcript.new': '新消息',
   'chat.transcript.loadFailed': '无法加载更早的消息',
   'chat.transcript.scrollDown': '滚动到底部',
+  'chat.transcript.newReplies_other': '{count} 条新回复',
   'chat.trail.hideWork': '隐藏工作过程',
   'chat.trail.showWork': '显示工作过程',
   'chat.trail.hideSteps': '隐藏“{title}”的步骤',

@@ -76,8 +76,18 @@
 [dir="rtl"] .chat-sent { transform-origin: bottom left; }
 .chat-reply { animation: ab-reply-in 300ms var(--ease-out-quint) both; }
 .ab-round-in { animation: ab-round-in 180ms var(--ease-out-quint) both; }
+/* the NEW line arriving: the word settles in from a touch smaller and soft, then its hairlines draw outward from it */
+@keyframes chat-new-word { from { opacity: 0; transform: scale(.9); filter: blur(2px); } }
+@keyframes chat-new-line { from { transform: scaleX(0); } }
+.chat-new-word { animation: chat-new-word 200ms var(--ease-out-quint) both; }
+.chat-new-line { animation: chat-new-line 340ms var(--ease-out-quint) 60ms both; }
+.chat-new-line:first-child { transform-origin: right center; }
+.chat-new-line:last-child { transform-origin: left center; }
+[dir="rtl"] .chat-new-line:first-child { transform-origin: left center; }
+[dir="rtl"] .chat-new-line:last-child { transform-origin: right center; }
 @media (prefers-reduced-motion: reduce) {
   :is(.ab-pop, .ab-tip, .ab-scrim, .ab-sheet, .ab-chip, .ab-dot, .ab-round-in, .chat-sent, .chat-reply) { animation: none; }
+  :is(.chat-new-word, .chat-new-line) { animation: none; }
 }
 /* grey rows in place of something still being read (components/ui/Skeleton.tsx): they fade in only once the read
    takes a moment, so a quick answer goes straight from nothing to what was read */

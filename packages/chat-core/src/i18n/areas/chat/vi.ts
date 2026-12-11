@@ -185,6 +185,7 @@ export default {
   'chat.transcript.new': 'Mới',
   'chat.transcript.loadFailed': 'Không tải được tin nhắn cũ hơn',
   'chat.transcript.scrollDown': 'Cuộn xuống',
+  'chat.transcript.newReplies_other': '{count} câu trả lời mới',
   'chat.trail.hideWork': 'Ẩn quá trình',
   'chat.trail.showWork': 'Hiện quá trình',
   'chat.trail.hideSteps': 'Ẩn các bước của {title}',

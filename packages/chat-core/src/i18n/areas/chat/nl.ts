@@ -190,6 +190,8 @@ export default {
   'chat.transcript.new': 'Nieuw',
   'chat.transcript.loadFailed': 'Kon eerdere berichten niet laden',
   'chat.transcript.scrollDown': 'Naar beneden scrollen',
+  'chat.transcript.newReplies_one': '{count} nieuw antwoord',
+  'chat.transcript.newReplies_other': '{count} nieuwe antwoorden',
   'chat.trail.hideWork': 'Werk verbergen',
   'chat.trail.showWork': 'Werk tonen',
   'chat.trail.hideSteps': 'Stappen voor {title} verbergen',

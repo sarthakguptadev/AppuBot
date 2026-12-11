@@ -185,6 +185,7 @@ export default {
   'chat.transcript.new': '새 메시지',
   'chat.transcript.loadFailed': '이전 메시지를 불러올 수 없습니다',
   'chat.transcript.scrollDown': '아래로 스크롤',
+  'chat.transcript.newReplies_other': '새 답장 {count}개',
   'chat.trail.hideWork': '작업 숨기기',
   'chat.trail.showWork': '작업 보기',
   'chat.trail.hideSteps': '{title} 단계 숨기기',

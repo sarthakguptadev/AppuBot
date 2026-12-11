@@ -185,6 +185,7 @@ export default {
   'chat.transcript.new': 'ใหม่',
   'chat.transcript.loadFailed': 'โหลดข้อความก่อนหน้าไม่ได้',
   'chat.transcript.scrollDown': 'เลื่อนลง',
+  'chat.transcript.newReplies_other': 'การตอบกลับใหม่ {count} รายการ',
   'chat.trail.hideWork': 'ซ่อนการทำงาน',
   'chat.trail.showWork': 'แสดงการทำงาน',
   'chat.trail.hideSteps': 'ซ่อนขั้นตอนของ {title}',

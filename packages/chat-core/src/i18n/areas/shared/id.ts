@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': 'Kontak',
   'shared.file.file': 'File',
   'shared.conversation.today': 'Hari ini {time}',
+  'shared.conversation.yesterday': 'Kemarin {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} Anda',
   'shared.messageInfo.computer.from': 'Dari {machine} Anda',
