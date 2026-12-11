@@ -19,6 +19,9 @@ const VoiceBarApp = lazy(() => import('./features/voice/bar/VoiceBarApp').then((
 // the bar shown while a bot on another computer uses this one (electron/controlBar.ts): `?view=controlbar`
 const ControlBarApp = lazy(() => import('./features/desktopControl/ControlBarApp').then((m) => ({ default: m.ControlBarApp })));
 
+// the Dashboard in a window of its own (electron/dashboardWindow.ts): `?view=dashboard`
+const DashboardWindowApp = lazy(() => import('./features/dashboard/DashboardWindowApp').then((m) => ({ default: m.DashboardWindowApp })));
+
 // the windows over other apps (features/floating): push to talk, the bots at the top of the screen, the dock
 const TalkApp = lazy(() => import('./features/floating/TalkApp').then((m) => ({ default: m.TalkApp })));
 const GlanceApp = lazy(() => import('./features/floating/GlanceApp').then((m) => ({ default: m.GlanceApp })));
@@ -35,6 +38,7 @@ const render = () => createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {bar ? <Suspense fallback={null}><VoiceBarApp botId={bar} /></Suspense>
       : view.get('view') === 'controlbar' ? <Suspense fallback={null}><ControlBarApp /></Suspense>
+      : view.get('view') === 'dashboard' ? <Suspense fallback={null}><DashboardWindowApp /></Suspense>
       : view.get('view') === 'avatars' && AvatarGallery ? <Suspense fallback={null}><AvatarGallery /></Suspense>
       : Side ? <Suspense fallback={null}><Side /></Suspense> : <App />}
   </React.StrictMode>,

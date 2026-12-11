@@ -49,7 +49,7 @@ export const WORKFLOW_NODE_BOUNDS: Record<WorkflowNodeKind, { w: [number, number
   trigger: { w: [240, 480], h: null, default: { w: 320, h: 152 } },
   prompt: { w: [240, 640], h: [151, 640], default: { w: 320, h: 151 } },
   agent: { w: [304, 720], h: [160, 960], default: { w: 360, h: 240 } },
-  approval: { w: [240, 480], h: null, default: { w: 320, h: 180 } },
+  approval: { w: [260, 560], h: null, default: { w: 320, h: 180 } },
   output: { w: [240, 480], h: null, default: { w: 320, h: 200 } },
   wait: { w: [240, 480], h: null, default: { w: 320, h: 120 } },
 };

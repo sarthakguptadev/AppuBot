@@ -1261,6 +1261,11 @@ export const en = {
   'shared.schedule.daysAt': '{days} at {time}',
   // {day}: the day of the month, a number
   'shared.schedule.monthlyAt': 'Monthly on day {day} at {time}',
+  'shared.schedule.onceAt': 'Once on {date} at {time}',
+  'shared.schedule.yearlyAt': 'Every year on {date} at {time}',
+  'shared.schedule.between': '{what}, {from}–{to}',
+  'shared.schedule.onDays': '{what}, {days}',
+  'shared.schedule.weekdays': 'weekdays',
 
   // Odds and ends: version checks, thread titles.
   'shared.thread.new': 'New thread',
@@ -1425,4 +1430,7 @@ export const en = {
   'shared.workflow.conn.noInput': 'This step takes no input',
   'shared.workflow.conn.noOutput': 'This step gives no output',
   'shared.workflow.conn.loop': 'That would make a loop',
+  'shared.limit.windowResets': '{window} limit · resets {when}',
+  'shared.limit.limitResets': 'Limit · resets {when}',
+  'shared.limit.reached': 'Limit reached',
 } as const;

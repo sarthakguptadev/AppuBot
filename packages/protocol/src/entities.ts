@@ -319,6 +319,12 @@ export const BotSchema = z.object({
    * leave it out.
    */
   backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /**
+   * Whether a message waits for the person's pick when the bot's model hits its usage limit (`Thread.held`) instead
+   * of going to a backup by itself. Absent: it asks when the bot has no backups and switches when it has some. Older
+   * computers leave it out (`heldMessages`).
+   */
+  backupAsk: z.boolean().optional(),
   /** password manager vaults whose logins this bot may use (`passwordVaultRef`); absent or empty: none */
   passwordVaults: z.array(z.string()).optional(),
   /**
@@ -459,6 +465,25 @@ export const ThreadFallbackSchema = z.object({
 });
 export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
 
+/**
+ * A person's message that hasn't started because the model it would go to hit its usage limit: it waits for the
+ * person to send it to another model (`chat.hold`), or for the limit to reset, checked again at `until` plus
+ * `HOLD_GRACE_MS` (every `HOLD_RECHECK_MS` while no reset time is known). `waiting`: the person chose to wait.
+ */
+export const ThreadHoldSchema = z.object({
+  messageId: Id,
+  providerId: Id,
+  modelId: z.string().optional(),
+  until: Timestamp.optional(),
+  since: Timestamp,
+  waiting: z.boolean().optional(),
+});
+export type ThreadHold = z.infer<typeof ThreadHoldSchema>;
+/** how long after a limit's reset a held message is checked again */
+export const HOLD_GRACE_MS = 30_000;
+/** how often a held message is checked again while no reset time is known */
+export const HOLD_RECHECK_MS = 15 * 60_000;
+
 export const ThreadSchema = z.object({
   id: Id,
   botId: Id,
@@ -496,6 +521,8 @@ export const ThreadSchema = z.object({
   goal: GoalSchema.optional(),
   /** on a backup model, and what it goes back to (absent: on its own model) */
   fallback: ThreadFallbackSchema.optional(),
+  /** a message waiting on a usage limit (absent: none; older computers never hold one) */
+  held: ThreadHoldSchema.optional().catch(undefined),
   /**
    * Its agent couldn't start for it ahead of a first message (`threads.warm`): the agent's words, the agent it was and
    * when. Gone once a session starts. Absent on older computers.
@@ -1210,6 +1237,19 @@ export const RoutineSchema = z.object({
   schedule: z.string(),          // cron expression (5 or 6 fields)
   enabled: z.boolean().default(true),
   deliverTo: z.enum(['thread', 'notify']).default('notify'),
+  /**
+   * A one-off: it runs once at this time, then switches off. `schedule` holds the same minute as a cron (month and
+   * day), so an app that doesn't know `once` still reads a schedule. Null in a patch makes it repeat again.
+   */
+  once: Timestamp.nullable().optional(),
+  /** the time zone its schedule is read in (an IANA name); none: the computer's own */
+  timeZone: z.string().optional(),
+  /** a run due while its model is at its usage limit (and no backup can answer): wait and run after the reset (none: wait), or skip it */
+  onLimit: z.enum(['wait', 'skip']).optional(),
+  /** a run due while the computer was off or asleep: skip it (none: skip; a one-off: run), or run it once when back */
+  onMissed: z.enum(['skip', 'once']).optional(),
+  /** each run in a chat of its own instead of the bot's current chat */
+  newThread: z.boolean().optional(),
   lastRunAt: Timestamp.optional(), nextRunAt: Timestamp.optional(), lastThreadId: Id.optional(),
   createdAt: Timestamp, updatedAt: Timestamp,
 });
@@ -1392,6 +1432,15 @@ export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 /** A voice of a live call (`settings.voice.liveVoice`): a plain name on the wire (Codex lists its own); '' is Codex's own. */
 export const LiveVoice = z.string().regex(/^[a-z0-9_-]{0,40}$/);
 
+/** the Usage machine meter's and the machine notifications' levels, in percent (0: off) */
+export const MACHINE_ALERTS = { cpu: 95, memory: 90, disk: 90 } as const;
+export const MachineAlertsSchema = z.object({
+  cpu: z.number().int().min(0).max(100).default(MACHINE_ALERTS.cpu),
+  memory: z.number().int().min(0).max(100).default(MACHINE_ALERTS.memory),
+  disk: z.number().int().min(0).max(100).default(MACHINE_ALERTS.disk),
+});
+export type MachineAlerts = z.infer<typeof MachineAlertsSchema>;
+
 export const SettingsSchema = z.object({
   /**
    * The sidebar's folders, in their order (dragged there in the app). A folder stays while empty; only removing it
@@ -1505,7 +1554,13 @@ export const SettingsSchema = z.object({
      * in MB: the least recently shown go first (`CLOUD_COPY_MB` choices in Settings › Storage).
      */
     cloudCopyMb: z.number().int().min(50).max(20_000).default(500),
-  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500 }),
+    /**
+     * Alert levels for this computer, in percent (0: off): a notification when the processor stays busy, or memory
+     * or the data disk fills, past its level (services/machineAlerts.ts). The Usage page's machine meter turns
+     * warning colour at the same levels.
+     */
+    alerts: MachineAlertsSchema.default(MACHINE_ALERTS),
+  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500, alerts: MACHINE_ALERTS }),
   /**
    * What the desktop app puts on the screen outside its window (Settings › General › On your screen). `talk`: a
    * shortcut that works in every app (`talkShortcut`, an Electron accelerator; empty: the platform's default) and
@@ -1820,6 +1875,8 @@ export const SystemInfoSchema = z.object({
   botShapes: z.array(z.string()).optional(),
   /** it keeps a bot's backup models (`Bot.backups`): absent from computers that predate them, where the apps don't offer them */
   backupModels: z.boolean().optional(),
+  /** it holds a message whose model hit its usage limit (`Thread.held`, `chat.hold`, `Bot.backupAsk`): absent from computers that predate it */
+  heldMessages: z.boolean().optional(),
   /** its bots take their model and permissions from Settings › Global (`Bot.follows`): absent from computers that predate it */
   globalDefaults: z.boolean().optional(),
   /** it searches every chat's messages (`search.messages`): absent from computers that predate it */

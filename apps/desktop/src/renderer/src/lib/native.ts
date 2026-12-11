@@ -49,6 +49,7 @@ const fallback: AppuBotDesktopApi = {
   floatIgnore: () => undefined,
   floatShow: () => undefined,
   openInApp: () => undefined,
+  openDashboardWindow: () => undefined,
   talkHide: () => undefined,
   onTalkKey: () => () => undefined,
   // the browser preview: this platform's default, given

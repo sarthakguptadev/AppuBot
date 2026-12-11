@@ -157,7 +157,7 @@ function MoreButton({ hidden }: { hidden: RingEntry[] }) {
 
 type T = ReturnType<typeof useT>;
 /** a window's name from its length */
-function windowLabel(t: T, w: LimitWindow): string {
+export function windowLabel(t: T, w: LimitWindow): string {
   const n = windowName(w.minutes);
   if (n.kind === 'hours' || n.kind === 'minutes') return t(`prefs.usage.rail.w.${n.kind}`, { count: n.count });
   return t(`prefs.usage.rail.w.${n.kind}`);
@@ -170,7 +170,7 @@ function countdown(t: T, ms: number): string {
 }
 
 /** a window's group: none for the windows that count every model, else the models it names */
-const groupOf = (w: LimitWindow): string => (w.scope.kind === 'all' || w.scope.kind === 'rest' ? '' : (w.label.split(' · ')[1] ?? w.models ?? w.label));
+export const groupOf = (w: LimitWindow): string => (w.scope.kind === 'all' || w.scope.kind === 'rest' ? '' : (w.label.split(' · ')[1] ?? w.models ?? w.label));
 
 function WindowLine({ w, l, pace, now, label }: { w: LimitWindow; l: ProviderLimits; pace: boolean; now: number; label: string }) {
   const t = useT();
@@ -196,7 +196,8 @@ function WindowLine({ w, l, pace, now, label }: { w: LimitWindow; l: ProviderLim
   );
 }
 
-function AccountBlock({ provider, limits }: { provider: Provider; limits: ProviderLimits }) {
+/** one account's windows as the rail's card lists them (its name, each window's meter, left and countdown, the pace switch) */
+export function AccountBlock({ provider, limits }: { provider: Provider; limits: ProviderLimits }) {
   const t = useT();
   const providers = useStore((s) => s.providers);
   const now = useNow(30_000);

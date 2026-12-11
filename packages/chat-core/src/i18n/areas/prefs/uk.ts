@@ -913,4 +913,5 @@ export default {
   "prefs.usage.machine.cores_few": "{count} ядра",
   "prefs.usage.machine.cores_many": "{count} ядер",
   "prefs.usage.machine.cores_other": "{count} ядра",
+  "prefs.storage.alerts": "Сповіщення",
 } satisfies Translation<typeof en>;

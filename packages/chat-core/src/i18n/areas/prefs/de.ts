@@ -867,4 +867,5 @@ export default {
   "prefs.usage.machine.label": "CPU {cpu}, Arbeitsspeicher {memory}",
   "prefs.usage.machine.cores_one": "{count} Kern",
   "prefs.usage.machine.cores_other": "{count} Kerne",
+  "prefs.storage.alerts": "Warnungen",
 } satisfies Translation<typeof en>;

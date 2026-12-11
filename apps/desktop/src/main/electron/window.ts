@@ -133,6 +133,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
+      // the window's own PDF reader, for PDFs opened in the Library's file viewer (a blob: address the page made)
+      plugins: true,
     },
   });
   // Dev harness (APPUBOT_DEV_CAPTURE): keep test instances invisible and click-through so nobody types into them
@@ -190,6 +192,13 @@ export interface ChatPlace { computer: string; threadId?: string; groupId?: stri
 export function showChat(to: ChatPlace): void {
   const w = showMainWindow();
   const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'chat', computer: to.computer, ...(to.threadId ? { id: to.threadId } : {}), ...(to.groupId ? { groupId: to.groupId } : {}) }); };
+  if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
+}
+
+/** Brings the main window forward on a Settings section (a clicked notification's), once its page has loaded. */
+export function showSettings(section: string): void {
+  const w = showMainWindow();
+  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'settings', id: section }); };
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 

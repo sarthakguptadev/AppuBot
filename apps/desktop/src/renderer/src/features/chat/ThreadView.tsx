@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
@@ -9,6 +9,8 @@ import { openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
+import { HeldBar } from './HeldBar';
+import { LimitNotice, useLimitNotice } from './LimitNotice';
 import { GoalBar } from './GoalBar';
 import { ChatHeader } from './ChatHeader';
 import { NOTICE_LINE } from './NoticeCard';
@@ -119,6 +121,9 @@ export function ThreadView() {
   const creditOut = useCreditExhausted(thread?.providerId);
   // Claude Code still setting itself up on the cloud computer (its first start)
   const claudeSetup = !!useClaudeSetup(thread?.providerId ?? bot?.providerId);
+  // the chat's model at its usage limit, or going on credits (LimitNotice.tsx); a dismissed one draws again without it
+  const limitNotice = useLimitNotice(thread);
+  const [, limitDismissed] = useReducer((n: number) => n + 1, 0);
   const [dismissed, setDismissed] = useState(() => new Set(dismissedNotices));
   const dismiss = (k: 'computer' | 'notifications') => { dismissedNotices.add(k); setDismissed(new Set(dismissedNotices)); };
   // the cloud computer has no system permissions to give, and its notices are this Mac's own business
@@ -274,14 +279,16 @@ export function ThreadView() {
                   {!docked.length && !elsewhere.length ? (
                     cloudNotice ? <CloudStateNotice key={`cloud-${cloudNotice}`} />
                       : creditOut ? <CreditNotice key="credit" providerId={thread?.providerId} />
+                      : limitNotice ? <LimitNotice key={`limit-${limitNotice.key}`} state={limitNotice} onDismiss={limitDismissed} />
                       : claudeSetup ? <ClaudeSetupNotice key="claude-setup" providerId={thread?.providerId ?? bot?.providerId} />
                       : voiceDownload !== null ? <VoiceDownloadNotice key="voice-download" progress={voiceDownload} />
                         : null
                   ) : null}
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
+                  {thread?.held && !docked.length ? <HeldBar key={`held-${thread.held.messageId}`} thread={thread} held={thread.held} bot={bot} /> : null}
                 </AnimatePresence>
-                <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0} />
+                <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0 || !!thread?.held} />
               </div>
             </div>
           </motion.div>

@@ -86,6 +86,19 @@ export const LibraryMethods = {
       bots: z.array(z.object({ botId: Id, count: z.number().int().nonnegative(), latest: Timestamp })),
     }),
   },
+  /**
+   * Deletes files the computer keeps (`LibraryItem.file`): each one's copy goes to the bin and the Library forgets it;
+   * the messages it was shared in stay, without it. Each id is deleted or failed (unknown, or the disk refused).
+   */
+  'files.delete': {
+    params: z.object({ ids: z.array(Id).min(1).max(LIBRARY_PAGE_MAX) }),
+    result: z.object({ deleted: z.array(Id), failed: z.array(Id) }),
+  },
+  /** a copy of a file the computer keeps, in its Downloads folder under a free name: where it went */
+  'files.saveToDownloads': {
+    params: z.object({ id: Id }),
+    result: z.object({ path: z.string() }),
+  },
   /** a picture kept in a message (`LibraryItem.picture`): its bytes, base64 */
   'files.picture': {
     params: z.object({ messageId: Id, part: z.number().int().nonnegative() }),

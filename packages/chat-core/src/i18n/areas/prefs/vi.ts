@@ -844,4 +844,5 @@ export default {
   "prefs.usage.machine.usedOf": "{used} / {total}",
   "prefs.usage.machine.label": "CPU {cpu}, bộ nhớ {memory}",
   "prefs.usage.machine.cores_other": "{count} lõi",
+  "prefs.storage.alerts": "Cảnh báo",
 } satisfies Translation<typeof en>;

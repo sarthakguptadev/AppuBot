@@ -294,4 +294,7 @@ export default {
   'ctx.removeReaction': 'Usuń reakcję',
   'ctx.remove': 'Usuń',
   'ctx.showDetails': 'Pokaż szczegóły',
+  "sidebar.hold.limit": "Limit",
+  "sidebar.hold.line": "Czeka na limit · {time}",
+  "sidebar.hold.lineLater": "Czeka na limit",
 } satisfies Translation<typeof en>;

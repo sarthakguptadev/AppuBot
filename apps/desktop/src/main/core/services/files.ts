@@ -1,6 +1,6 @@
 /** File attachments: registry (files.json), uploads into bot inboxes, and delivery of agent files to the user. */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -70,6 +70,42 @@ export class FilesService {
 
   toAttachment(r: FileRecord): FileAttachment {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption, ...(r.preview ? { preview: r.preview } : {}) };
+  }
+
+  /**
+   * The Library's delete (`files.delete`): each file's stored copy to the bin (removed where there is none) and its
+   * record forgotten, so the Library leaves it out and its messages keep no file. A bot's own copy in its folder stays.
+   */
+  async remove(ids: string[]): Promise<{ deleted: string[]; failed: string[] }> {
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    for (const id of ids) {
+      const rec = this.getRecord(id);
+      if (!rec) { failed.push(id); continue; }
+      try {
+        if (existsSync(rec.storedPath) && isUnder(real(rec.storedPath), this.filesDir)) {
+          const trash = this.ctx.deps.trashItem;
+          if (trash) await trash(rec.storedPath);
+          else rmSync(rec.storedPath, { force: true });
+        }
+        this.ctx.store.files.update((l) => l.filter((f) => f.id !== id));
+        deleted.push(id);
+      } catch {
+        failed.push(id);
+      }
+    }
+    return { deleted, failed };
+  }
+
+  /** A copy of a stored file in the Downloads folder under a free name (`files.saveToDownloads`): where it went. */
+  saveToDownloads(id: string): { path: string } {
+    const rec = this.getRecord(id);
+    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', t('main.files.gone', machineParams()));
+    const dir = this.ctx.deps.downloadsDir?.() ?? join(homedir(), 'Downloads');
+    mkdirSync(dir, { recursive: true });
+    const path = uniquePath(dir, safeName(rec.name) || basename(rec.storedPath));
+    copyFileSync(rec.storedPath, path);
+    return { path };
   }
 
   list(o: { threadId?: string; limit?: number } = {}): FileAttachment[] {

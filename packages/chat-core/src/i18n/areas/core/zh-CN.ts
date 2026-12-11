@@ -291,4 +291,7 @@ export default {
   'ctx.removeReaction': '取消回应',
   'ctx.remove': '移除',
   'ctx.showDetails': '显示详情',
+  "sidebar.hold.limit": "上限",
+  "sidebar.hold.line": "等待上限 · {time}",
+  "sidebar.hold.lineLater": "等待上限",
 } satisfies Translation<typeof en>;

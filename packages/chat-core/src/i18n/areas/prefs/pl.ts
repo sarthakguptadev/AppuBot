@@ -913,4 +913,5 @@ export default {
   "prefs.usage.machine.cores_few": "{count} rdzenie",
   "prefs.usage.machine.cores_many": "{count} rdzeni",
   "prefs.usage.machine.cores_other": "{count} rdzenia",
+  "prefs.storage.alerts": "Alerty",
 } satisfies Translation<typeof en>;

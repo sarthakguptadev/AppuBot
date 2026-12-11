@@ -7,7 +7,7 @@ import {
   SettingsSchema, TASK_STATES,
   messagePreview,
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
-  type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread,
+  type Provider, type Routine, type Settings, type Skill, type Snapshot, type SystemInfo, type Thread, type ThreadHold,
   type Group, type GroupMessage, type TaskState,
   BotShape,
 } from '@appubot/protocol';
@@ -122,6 +122,11 @@ export interface MockOptions {
    */
   limits?: MockLimitsState;
   /**
+   * `?held=1|wait`: Appu's chat has its last message on hold at Claude Code's usage limit (`Thread.held`), until the
+   * five-hour window's reset with `?limits=out` (no time known otherwise); `wait`: the person chose to wait
+   */
+  held?: 'on' | 'wait';
+  /**
    * `?agents=signin`: a fresh Windows PC's Agents page: Claude Code installed but signed out (its logins as the runtime
    * lists them, the subscription first), Codex not installed (AppuBot downloads it itself); `?agents=installing`: Codex
    * being installed
@@ -198,6 +203,7 @@ export function readOptions(): MockOptions {
     pills: [2, 3, 4, 5].find((n) => String(n) === q.get('pills')),
     profile: q.get('profile')?.trim() || undefined,
     limits: MOCK_LIMITS_STATES.find((x) => x === q.get('limits')),
+    held: q.get('held') === 'wait' ? 'wait' : q.get('held') === '1' ? 'on' : undefined,
     agents: (['signin', 'installing'] as const).find((x) => x === q.get('agents')),
     grok: q.get('grok') === 'on',
     palette: q.get('palette') ?? undefined,
@@ -272,6 +278,16 @@ const bots: Bot[] = [
     createdAt: ago(21 * DAY), updatedAt: ago(5 * DAY),
   },
 ];
+
+/** a chat's last message on hold at Claude Code's usage limit (`?held`) */
+function mockHeld(list: readonly Message[], held: 'on' | 'wait', limits: MockLimitsState | undefined): ThreadHold {
+  const mine = [...list].reverse().find((m) => m.role === 'user');
+  return {
+    messageId: mine?.id ?? 'msg_held', providerId: 'claude-code', modelId: 'sonnet', since: Date.now() - 2 * MIN,
+    ...(limits === 'out' ? { until: Date.now() + 3 * HOUR + 10 * MIN } : {}),
+    ...(held === 'wait' ? { waiting: true } : {}),
+  };
+}
 
 function thread(p: Pick<Thread, 'id' | 'botId' | 'title'> & Partial<Thread>): Thread {
   const bot = bots.find((b) => b.id === p.botId) ?? bots[0]!;
@@ -376,6 +392,9 @@ export const planningState = (): 'empty' | 'loading' | 'error' | undefined => {
   return v === 'empty' || v === 'loading' || v === 'error' ? v : undefined;
 };
 
+/** a one-off `days` from today at `hour`, with its minute as a cron */
+const onceIn = (days: number, hour: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return { once: d.getTime(), schedule: `0 ${hour} ${d.getDate()} ${d.getMonth() + 1} *` }; };
+
 const routines: Routine[] = [
   {
     id: IDS.routineInbox, botId: IDS.appu, name: 'Morning inbox digest',
@@ -395,7 +414,8 @@ const routines: Routine[] = [
     { id: 'rt_backup', botId: IDS.appu, name: 'Back up the photo library', prompt: 'Copy new photos to the backup drive.', schedule: '30 7 * * 0,3', enabled: true, deliverTo: 'notify', createdAt: ago(40 * DAY), updatedAt: ago(40 * DAY) },
     { id: 'rt_build', botId: IDS.appu, name: 'Watch the build', prompt: 'Check the CI run and tell me if it failed.', schedule: '*/15 9-18 * * 1-5', enabled: true, deliverTo: 'notify', createdAt: ago(10 * DAY), updatedAt: ago(10 * DAY) },
     { id: 'rt_invoices', botId: IDS.ledger, name: 'Chase unpaid invoices', prompt: 'List invoices past due and draft reminders.', schedule: '0 10 * * 2', enabled: false, deliverTo: 'notify', createdAt: ago(30 * DAY), updatedAt: ago(30 * DAY) },
-    { id: 'rt_spend', botId: IDS.ledger, name: 'Weekly spending', prompt: 'Summarise the week’s spending in five lines.', schedule: '0 17 * * 4', enabled: true, deliverTo: 'notify', createdAt: ago(25 * DAY), updatedAt: ago(25 * DAY) },
+    { id: 'rt_spend', botId: IDS.ledger, name: 'Weekly spending', prompt: 'Summarise the week’s spending in five lines.', schedule: '0 17 * * 4', timeZone: 'Asia/Kolkata', enabled: true, deliverTo: 'notify', createdAt: ago(25 * DAY), updatedAt: ago(25 * DAY) },
+    { id: 'rt_tax', botId: IDS.ledger, name: 'Advance tax reminder', prompt: 'Work out this quarter’s advance tax and remind me to pay it.', ...onceIn(2, 15), onMissed: 'once', enabled: true, deliverTo: 'notify', createdAt: ago(2 * DAY), updatedAt: ago(2 * DAY) },
   ] satisfies Routine[] : []),
 ];
 
@@ -467,6 +487,7 @@ export const computerStatus: ComputerStatus = {
 const system: SystemInfo = {
   botShapes: [...BotShape.options],
   backupModels: true,
+  heldMessages: true,
   globalDefaults: true,
   groupPins: true,
   botTitles: true,
@@ -577,7 +598,7 @@ export function buildSeed(opts: MockOptions): Seed {
   const messages = buildMessages(opts);
   // Appu has four threads (the current one last sent to), Ledger one, plus a Telegram chat of Ledger's (on its own)
   const threads: Thread[] = [
-    thread({ id: IDS.main, botId: IDS.appu, title: opts.mainThread === 'on' ? 'Appu' : opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}) }),
+    thread({ id: IDS.main, botId: IDS.appu, title: opts.mainThread === 'on' ? 'Appu' : opts.tasks ? 'October GST filing' : 'Acme invoice and GST templates', status: opts.approval ? 'waiting' : opts.working ? 'running' : 'idle', createdAt: ago(3 * HOUR + MIN), lastActiveAt: ago(opts.tasks ? 20_000 : 3 * MIN), ...(opts.tasks ? { updatedAt: ago(20_000) } : {}), ...(opts.held ? { held: mockHeld(messages[IDS.main] ?? [], opts.held, opts.limits) } : {}) }),
     thread({ id: IDS.appuScreens, botId: IDS.appu, title: 'Tidy the Desktop screenshots', createdAt: ago(DAY + 2 * HOUR + MIN), lastActiveAt: ago(DAY + 2 * HOUR) }),
     thread({ id: IDS.appuGoa, botId: IDS.appu, title: 'Goa trip in December', createdAt: ago(3 * DAY + HOUR + MIN), lastActiveAt: ago(3 * DAY + HOUR) }),
     thread({ id: IDS.appuDaily, botId: IDS.appu, title: 'Everyday errands', createdAt: ago(40 * DAY), lastActiveAt: ago(4 * DAY) }),

@@ -158,3 +158,13 @@
 @keyframes dash-tip-in { from { opacity: 0; } }
 /* a gantt's task names stay at the start as its timeline scrolls under them */
 .dash-gantt-names { position: sticky; inset-inline-start: 0; background: var(--dash-card); z-index: 1; }
+/* the board's own window: no rail, so its header starts at the window's edge (after macOS's traffic lights, or before
+   the other systems' window buttons) and its panel keeps the same gap on both sides */
+.dash-window .page-frame > .app-header { padding-inline: 16px calc(var(--wco-right) + 12px); }
+html[data-platform="darwin"] .dash-window .page-frame > .app-header { padding-inline-start: 76px; }
+.dash-window .page-frame > .page-panel { margin: 0 4px 4px; }
+/* the header's icon button (opens the board's own window): 28px, 8px corners, the icon in the secondary colour; under
+   the pointer the control's hover fill and the icon in the primary */
+.dash-head-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--ab-fg-2); outline: none; }
+.dash-head-icon:hover, .dash-head-icon:focus-visible { background: #f0f0f2; color: var(--ab-fg); }
+.dark .dash-head-icon:hover, .dark .dash-head-icon:focus-visible { background: #242424; }

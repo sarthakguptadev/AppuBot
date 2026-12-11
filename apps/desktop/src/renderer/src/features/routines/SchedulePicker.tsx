@@ -3,10 +3,11 @@
 // The older fields below (SchedState) are the workflow trigger's.
 import { Cron } from 'croner';
 import { clockHours, clockTime, cronToSpec, intlLocale, parseTimeValue, shortDayName, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
-import { FIELD_HINT, Icon, Menu, cn, type MenuItems } from '../../components/ui';
-import { Clock } from '../../components/ui/icons';
+import { useRef, useState } from 'react';
+import { Button, FIELD_HINT, Icon, Menu, Popover, cn, type MenuItems } from '../../components/ui';
+import { ChevronLeft, ChevronRight, Clock } from '../../components/ui/icons';
 import { useT } from '../../lib/i18n';
-import { CRON_MAX, HOUR_STEPS, SCHED_KINDS, WEEK, WEEKDAYS, cronOfSentence, daysIn, hintOf, problemOf, switchKind, type Sentence } from './scheduleSentence';
+import { CRON_MAX, HOUR_STEPS, SCHED_KINDS, WEEK, WEEKDAYS, cronOfSentence, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
 
 type Freq = ScheduleSpec['kind'];
 
@@ -68,6 +69,58 @@ const timeName = (v: string) => { const t = parseTimeValue(v) ?? { hour: 9, minu
 const monthName = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString(intlLocale(), { month: 'short' });
 const hoursName = (n: number) => new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(n);
 const minuteName = (m: number) => ':' + String(m).padStart(2, '0');
+/** a one-off's day: the date, opening a month to pick from (from today on) */
+function DateChip({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const picked = new Date(`${value}T00:00`);
+  const valid = !Number.isNaN(picked.getTime());
+  const [month, setMonth] = useState(() => { const d = valid ? picked : new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); });
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const first = new Date(month);
+  // Monday first: the blanks before the 1st, then each day of the month
+  const lead = (first.getDay() + 6) % 7;
+  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const step = (by: number) => setMonth(new Date(first.getFullYear(), first.getMonth() + by, 1).getTime());
+  const text = valid ? picked.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', ...(picked.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) }) : '—';
+  return (
+    <>
+      <button ref={anchor} type="button" aria-label={label + ': ' + text} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} className={CHIP}>{text}</button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} className="w-[252px] p-2">
+        <div className="flex items-center gap-1 pb-1">
+          <Button variant="ghost" size="icon-xs" icon={ChevronLeft} aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" disabled={first.getTime() <= new Date(today.getFullYear(), today.getMonth(), 1).getTime()} onClick={() => step(-1)} />
+          <span className="flex-1 text-center text-copy font-medium text-fg">{first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })}</span>
+          <Button variant="ghost" size="icon-xs" icon={ChevronRight} aria-label={new Date(first.getFullYear(), first.getMonth() + 1, 1).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" onClick={() => step(1)} />
+        </div>
+        <div role="grid" aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="grid grid-cols-7 gap-0.5 text-center">
+          {WEEK.map((d) => <span key={d} aria-hidden className="py-1 text-note text-muted">{shortDayName(d).slice(0, 2)}</span>)}
+          {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
+          {Array.from({ length: count }, (_, i) => {
+            const day = new Date(first.getFullYear(), first.getMonth(), i + 1);
+            const v = dateValue(day.getTime());
+            const on = v === value;
+            const past = day.getTime() < today.getTime();
+            return (
+              <button
+                key={v}
+                type="button"
+                disabled={past}
+                aria-pressed={on}
+                aria-label={day.toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}
+                onClick={() => { onChange(v); setOpen(false); }}
+                className={cn('squircle grid h-8 place-items-center rounded-[8px] text-copy tabular-nums outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:text-muted disabled:opacity-50',
+                  on ? 'bg-fg text-bg' : 'text-fg hover:bg-surface-2 active:bg-surface-3', day.getTime() === today.getTime() && !on && 'font-semibold text-accent')}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </div>
+      </Popover>
+    </>
+  );
+}
+
 const TIMES = Array.from({ length: 96 }, (_, i) => timeValue(Math.floor(i / 4), (i % 4) * 15));
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -100,7 +153,7 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
   let next = '';
   if (cron) {
     try {
-      const at = new Cron(cron, { paused: true }).nextRun();
+      const at = s.kind === 'once' ? new Date(onceAt(s)!) : new Cron(cron, { paused: true }).nextRun();
       if (at) next = t('planning.sched.nextRun', { date: at.toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric' }), time: clockTime(at.getTime()) });
     } catch { /* a cron the clock can't read: no next run to show */ }
   }
@@ -114,7 +167,14 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
         <Icon icon={Clock} size={16} className="shrink-0 text-muted" />
         <Chip label={t('routines.dialog.howOften')} text={t('planning.sched.' + s.kind)} items={SCHED_KINDS.map((k) => ({ label: t('planning.sched.' + k), checked: k === s.kind, onSelect: () => onChange(switchKind(s, k)) }))} />
-        {s.kind === 'hourly' ? (
+        {s.kind === 'once' ? (
+          <>
+            {word('on')}
+            <DateChip label={t('planning.sched.date')} value={s.date} onChange={(date) => set({ date })} />
+            {word('at')}
+            {timeChip}
+          </>
+        ) : s.kind === 'hourly' ? (
           <>
             {word('every')}
             <Chip label={t('planning.sched.every')} text={hoursName(s.every)} items={HOUR_STEPS.map((n) => ({ label: hoursName(n), checked: n === s.every, onSelect: () => set({ every: n }) }))} />

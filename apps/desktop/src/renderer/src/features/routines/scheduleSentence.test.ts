@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SENTENCE, cronOfSentence, hintOf, problemOf, sentenceFrom, switchKind, type Sentence } from './scheduleSentence';
+import { DEFAULT_SENTENCE, cronOfSentence, hintOf, problemOf, scheduleFields, sentenceFrom, sentenceOf, switchKind, type Sentence } from './scheduleSentence';
 
 const s = (p: Partial<Sentence>): Sentence => ({ ...DEFAULT_SENTENCE, ...p });
 const round = (cron: string) => cronOfSentence(sentenceFrom(cron));
@@ -43,5 +43,22 @@ describe('schedule as a sentence', () => {
     expect(cronOfSentence(switchKind(weekly, 'daily'))).toBe('0 16 * * 6');
     expect(switchKind(s({ kind: 'daily', days: [3, 5] }), 'weekly').weekday).toBe(3);
     expect(switchKind(weekly, 'custom')).toMatchObject({ kind: 'custom', cron: '0 16 * * 6' });
+  });
+
+  it('writes a one-off as its minute on its day, refuses a time gone, and clears it when the routine repeats again', () => {
+    const now = new Date(2026, 11, 7, 10, 0).getTime();
+    const at = new Date(2026, 11, 9, 16, 30).getTime();
+    const once = s({ kind: 'once', date: '2026-12-09', time: '16:30' });
+    expect(problemOf(once, now)).toBeNull();
+    expect(cronOfSentence(once, now)).toBe('30 16 9 12 *');
+    expect(scheduleFields(once, undefined, now)).toEqual({ schedule: '30 16 9 12 *', once: at });
+    expect(problemOf(s({ kind: 'once', date: '2026-12-07', time: '09:00' }), now)).toBe('past');
+    expect(problemOf(s({ kind: 'once', date: '2027-02-30', time: '09:00' }), now)).toBe('noDate');
+    expect(scheduleFields(once, undefined, at + 60_000)).toBeNull();
+    const weekly = s({ kind: 'weekly', weekday: 3, time: '09:00' });
+    expect(scheduleFields(weekly, { once: at }, now)).toEqual({ schedule: '0 9 * * 3', once: null });
+    expect(scheduleFields(weekly, {}, now)).toEqual({ schedule: '0 9 * * 3' });
+    expect(sentenceOf({ schedule: '30 16 9 12 *', once: at })).toMatchObject({ kind: 'once', date: '2026-12-09', time: '16:30' });
+    expect(sentenceOf({ schedule: '30 16 9 12 *' })).toMatchObject({ kind: 'yearly', day: 9, month: 12 });
   });
 });

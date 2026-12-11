@@ -848,6 +848,12 @@ export function resetText(resetsAt: number | undefined, now = Date.now()): strin
   return tr('shared.limit.resetsAt', { when: shortReset(resetsAt, now) });
 }
 
+/** when a held message goes: "16:40" today, "Thu 09:00" on another day */
+export function holdTime(at: number, now = Date.now()): string {
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return clockTime(at);
+  return new Date(at).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
+}
+
 /** "updated just now" / "updated 2 min ago" / "updated 3 h ago" / "updated 2 d ago" */
 export function updatedAgoText(updatedAt: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - updatedAt) / 1000));
@@ -864,6 +870,23 @@ export function modelLimitText(m: ModelLimits, now = Date.now()): string {
   if (m.tone === 'extra') return tr('shared.limit.extraUsage');
   if (m.tone === 'out') return backInText(m.backAt, now);
   return `${m.left}%`;
+}
+
+/**
+ * The picker's badge for an agent whose every model is past a limit (a window over all its models used up, or its
+ * spending cap) and that doesn't carry on with credits: "Week limit · resets Thu 09:00", "Limit · resets 16:40" when
+ * the window's length isn't known, else "Limit reached". Undefined while any of its models can still answer.
+ */
+export function agentOutText(limits: ProviderLimits | undefined, now = Date.now()): string | undefined {
+  if (!limits || limits.status === 'unavailable' || limits.status === 'signed_out' || carriesOn(limits)) return undefined;
+  // `rest` covers every model only when no window is a model's own
+  const whole = limits.windows.some((w) => w.scope.kind !== 'all' && w.scope.kind !== 'rest') ? ['all'] : ['all', 'rest'];
+  const outs = limits.windows.filter((w) => whole.includes(w.scope.kind) && windowOut(w, now));
+  if (!outs.length) return limits.spendLimitReached ? tr('shared.limit.reached') : undefined;
+  const last = outs.reduce((a, b) => ((b.resetsAt ?? 0) > (a.resetsAt ?? 0) ? b : a));
+  if (!last.resetsAt || last.resetsAt <= now) return tr('shared.limit.reached');
+  const when = holdTime(last.resetsAt, now);
+  return last.minutes ? tr('shared.limit.windowResets', { window: windowLabel(last.minutes), when }) : tr('shared.limit.limitResets', { when });
 }
 
 /** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Claude included" stays */

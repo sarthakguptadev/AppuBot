@@ -176,6 +176,13 @@
   },
   {
     "kind": "asset",
+    "name": "Caveat",
+    "by": "Impallari Type",
+    "url": "https://github.com/googlefonts/caveat",
+    "used": "The handwritten notes on Planning's first-run board (@fontsource-variable/caveat 5.3.1, latin). SIL Open Font License 1.1, Copyright 2014 The Caveat Project Authors."
+  },
+  {
+    "kind": "asset",
     "name": "Simple Icons",
     "by": "Simple Icons contributors",
     "url": "https://github.com/simple-icons/simple-icons",

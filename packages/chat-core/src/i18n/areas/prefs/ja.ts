@@ -844,4 +844,5 @@ export default {
   "prefs.usage.machine.usedOf": "{used} / {total}",
   "prefs.usage.machine.label": "CPU {cpu}、メモリ {memory}",
   "prefs.usage.machine.cores_other": "{count} コア",
+  "prefs.storage.alerts": "アラート",
 } satisfies Translation<typeof en>;

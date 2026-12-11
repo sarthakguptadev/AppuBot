@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { LimitSample, LimitWindow, ProviderLimits } from '@appubot/protocol';
-import { LIMIT_HISTORY_KEEP_MS, LIMIT_HISTORY_MAX, LIMIT_SAMPLE_GAP_MS, addLimitSamples, modelRowLimits } from './limits';
+import { clockTime } from './format';
+import { LIMIT_HISTORY_KEEP_MS, LIMIT_HISTORY_MAX, LIMIT_SAMPLE_GAP_MS, addLimitSamples, agentOutText, modelRowLimits } from './limits';
 import {
   shortPlanName, agentLimits, applyClaudeRateLimit, applyCodexRateLimits, backInText, classifyWindowMinutes, codexModelLabel, extraUsageText, formatResetDuration, limitsForModel,
   limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromOpenCodeGo, limitsSourcesText, modelFamily, modelLimitText, parseResetTimestamp, planLine,
-  agentWindows, limitAlerts, resetText, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
+  agentWindows, limitAlerts, resetText, holdTime, runsOutAt, runsOutText, shortReset, updatedAgoText, windowPace, windowLabel, windowModelsText, limitsFromGrok, limitsFromCursor, limitsFromKimi, parseAntigravityUsage, limitsFromAntigravity,
 } from './limits';
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0); // 6 Nov 2026 12:00 UTC
@@ -255,6 +256,11 @@ describe('words', () => {
     expect(updatedAgoText(NOW - 2 * 60_000, NOW)).toBe('updated 2 min ago');
     expect(updatedAgoText(NOW - 10_000, NOW)).toBe('updated just now');
     expect(updatedAgoText(NOW - 5 * H, NOW)).toBe('updated 5 h ago');
+  });
+  it('a held message’s time: the clock today, the weekday too on another day', () => {
+    const noon = new Date(2026, 10, 6, 12, 0).getTime();
+    expect(holdTime(noon + 2 * H, noon)).toBe(clockTime(noon + 2 * H));
+    expect(holdTime(noon + 2 * 24 * H, noon)).toMatch(/^\w{3} /);
   });
   it('names a window’s models and the sources', () => {
     const l = limitsFromClaudeUsage('claude-code', { subscription_type: 'pro', rate_limits_available: true, rate_limits: { five_hour: { utilization: 1, resets_at: null }, seven_day_opus: { utilization: 2, resets_at: null } } }, NOW);
@@ -519,5 +525,24 @@ describe('limit alerts', () => {
     // the same numbers again, their reset passed but not read anew: not back yet
     const passed = lim([win('5h', 100, { resetsAt: NOW - 1, status: 'rejected' })]);
     expect(limitAlerts(passed, passed, new Set(), NOW).filter((a) => a.kind === 'back')).toEqual([]);
+  });
+});
+
+describe('agentOutText', () => {
+  const win = (over: Partial<LimitWindow>): LimitWindow => ({ id: 'w', label: 'Week', minutes: 10_080, usedPercent: 40, resetsAt: NOW + 3 * H, scope: { kind: 'all' }, ...over });
+  const lim = (windows: LimitWindow[], over: Partial<ProviderLimits> = {}): ProviderLimits => ({ providerId: 'p', status: 'ok', windows, updatedAt: NOW, source: 'claude', ...over });
+  it('names the window and its reset once every model is past it', () => {
+    const at = NOW + 3 * H;
+    expect(agentOutText(lim([win({ usedPercent: 100, resetsAt: at })]), NOW)).toBe(`Week limit · resets ${holdTime(at, NOW)}`);
+    expect(agentOutText(lim([win({ usedPercent: 100, minutes: undefined, resetsAt: at })]), NOW)).toBe(`Limit · resets ${holdTime(at, NOW)}`);
+    expect(agentOutText(lim([win({ usedPercent: 100, resetsAt: undefined })]), NOW)).toBe('Limit reached');
+    expect(agentOutText(lim([win({})], { spendLimitReached: true }), NOW)).toBe('Limit reached');
+  });
+  it('says nothing while a model can still answer, or the agent carries on with credits', () => {
+    expect(agentOutText(lim([win({})]), NOW)).toBeUndefined();
+    expect(agentOutText(lim([win({ usedPercent: 100 })], { credits: true }), NOW)).toBeUndefined();
+    const rest = win({ usedPercent: 100, scope: { kind: 'rest' } });
+    expect(agentOutText(lim([rest, win({ id: 'm', scope: { kind: 'models', slugs: ['spark'] } })]), NOW)).toBeUndefined();
+    expect(agentOutText(lim([rest]), NOW)).toMatch(/^Week limit/);
   });
 });

@@ -165,6 +165,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     floatIgnore: noop,
     floatShow: noop,
     openInApp: noop,
+    openDashboardWindow: noop,
     talkHide: noop,
     onTalkKey: off,
     talkStatus: async () => ({ shortcut: '', registered: false, choices: [] }),

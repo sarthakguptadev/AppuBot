@@ -294,4 +294,7 @@ export default {
   'ctx.removeReaction': 'Убрать реакцию',
   'ctx.remove': 'Убрать',
   'ctx.showDetails': 'Показать подробности',
+  "sidebar.hold.limit": "Лимит",
+  "sidebar.hold.line": "Ждёт лимита · {time}",
+  "sidebar.hold.lineLater": "Ждёт лимита",
 } satisfies Translation<typeof en>;

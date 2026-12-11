@@ -947,4 +947,5 @@ export const en = {
   'prefs.usage.machine.label': 'CPU {cpu}, memory {memory}',
   'prefs.usage.machine.cores_one': '{count} core',
   'prefs.usage.machine.cores_other': '{count} cores',
+  'prefs.storage.alerts': 'Alerts',
 } as const;

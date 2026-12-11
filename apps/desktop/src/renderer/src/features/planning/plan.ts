@@ -58,12 +58,34 @@ export function zoneOffset(timeZone: string, at: number): number | null {
 export const localZone = (): string | undefined => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } };
 
 /**
- * A routine's schedule read in the computer's zone: `timeZone` absent or this window's own reads it here; another is
+ * Whether two zones keep the same clock: one zone under two names (Asia/Calcutta, Asia/Kolkata), or two whose
+ * offsets agree all through the coming year.
+ */
+export function sameZone(a: string, b: string, now = Date.now()): boolean {
+  if (a === b) return true;
+  for (let m = 0; m < 12; m += 3) {
+    const at = now + m * 30 * 86_400_000;
+    const x = zoneOffset(a, at), y = zoneOffset(b, at);
+    if (x === null || y === null || x !== y) return false;
+  }
+  return true;
+}
+
+/** a routine came back without settings it was sent: the computer's AppuBot is older and dropped them */
+export function droppedSettings(sent: Pick<Routine, 'once' | 'onLimit' | 'onMissed' | 'newThread'>, got: Routine): boolean {
+  return (sent.once != null && got.once == null) || (!!sent.newThread && !got.newThread)
+    || (sent.onLimit === 'skip' && got.onLimit !== 'skip') || (sent.onMissed === 'once' && got.onMissed !== 'once');
+}
+
+/**
+ * A routine's schedule read in its own zone, else the computer's: `timeZone` absent or this window's own reads it here; another is
  * read at its offset of the time asked about (croner's `utcOffset`, far quicker than its own time zone lookup), so a
  * day a clock change falls on can be an hour out around that change. Null for a schedule it can't read.
  */
-function cronsOf(r: Routine, timeZone: string | undefined): (at: number) => Cron | null {
-  const own = !timeZone || timeZone === localZone();
+function cronsOf(r: Routine, computerZone: string | undefined): (at: number) => Cron | null {
+  const timeZone = r.timeZone ?? computerZone;
+  const here = localZone();
+  const own = !timeZone || !here || sameZone(timeZone, here);
   const crons = new Map<number | 'local', Cron | null>();
   return (at) => {
     const offset = own ? 'local' : zoneOffset(timeZone!, at) ?? 'local';
@@ -94,6 +116,13 @@ export function planDays(routines: readonly Routine[], days: readonly number[], 
     }
   }
   for (const r of routines) {
+    // a one-off: its one time, still to come (once it ran it is in the history)
+    if (r.once != null) {
+      if (r.once < o.now || r.once < days[0]! || r.once >= days[days.length - 1]!) continue;
+      const day = dayStart(r.once);
+      out.set(day, [...(out.get(day) ?? []), { routine: r, at: r.once, status: r.enabled ? 'scheduled' : 'paused' }]);
+      continue;
+    }
     const cronFor = cronsOf(r, o.timeZone);
     for (let i = 0; i + 1 < days.length; i++) {
       const start = Math.max(days[i]!, o.now);
@@ -125,6 +154,10 @@ export function upcoming(routines: readonly Routine[], o: { now: number; timeZon
   const out: PlanRun[] = [];
   for (const r of routines) {
     if (!r.enabled) continue;
+    if (r.once != null) {
+      if (r.once >= o.now && r.once <= until) out.push({ routine: r, at: r.once, status: 'scheduled' });
+      continue;
+    }
     const cronFor = cronsOf(r, o.timeZone);
     let from = o.now;
     for (let n = 0; n < count; n++) {

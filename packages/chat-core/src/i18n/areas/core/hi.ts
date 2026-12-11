@@ -292,4 +292,7 @@ export default {
   'ctx.removeReaction': 'प्रतिक्रिया हटाएँ',
   'ctx.remove': 'हटाएँ',
   'ctx.showDetails': 'विवरण देखें',
+  "sidebar.hold.limit": "सीमा",
+  "sidebar.hold.line": "सीमा की प्रतीक्षा · {time}",
+  "sidebar.hold.lineLater": "सीमा की प्रतीक्षा",
 } satisfies Translation<typeof en>;

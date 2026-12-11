@@ -411,6 +411,12 @@ export function createHandlers(g: MockGateway): Handlers {
       if (!g.runs.cancel(p.threadId)) g.patchThread(p.threadId, { status: 'idle' });
       return OK;
     },
+    'chat.hold': (p) => {
+      const th = g.thread(p.threadId);
+      if (!th.held) throw new Error('mock: nothing held');
+      g.patchThread(p.threadId, p.action === 'wait' ? { held: { ...th.held, waiting: true } } : { held: undefined });
+      return OK;
+    },
     'chat.answer': (p) => {
       for (const [threadId, list] of Object.entries(g.messages)) {
         for (const m of list) {
@@ -818,7 +824,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'routines.create': (p) => {
       bot(p.botId);
       const now = Date.now();
-      return putRoutine(RoutineSchema.parse({ ...p, id: newId('rt'), nextRunAt: now + 86_400_000, createdAt: now, updatedAt: now }));
+      return putRoutine(RoutineSchema.parse({ ...p, id: newId('rt'), nextRunAt: p.once ?? now + 86_400_000, createdAt: now, updatedAt: now }));
     },
     'routines.update': (p) => {
       const prev = g.db.routines.find((r) => r.id === p.id);

@@ -296,4 +296,7 @@ export default {
   'ctx.removeReaction': 'إزالة التفاعل',
   'ctx.remove': 'إزالة',
   'ctx.showDetails': 'عرض التفاصيل',
+  "sidebar.hold.limit": "الحد",
+  "sidebar.hold.line": "بانتظار الحد · {time}",
+  "sidebar.hold.lineLater": "بانتظار الحد",
 } satisfies Translation<typeof en>;
