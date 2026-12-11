@@ -20,12 +20,13 @@ const flow = { id: 'wfl_1', name: 'Morning', enabled: true, createdAt: 1, update
 let seen: ReturnType<typeof useBoard> | null = null;
 let tool: Tool = 'select';
 let pick: (t: Tool) => void = () => undefined;
+let locked = false;
 function Harness() {
   const board = useBoard(flow);
   const [t, setT] = useState<Tool>('select');
   useEffect(() => { seen = board; tool = t; pick = setT; });
   return createElement(BoardCanvas, {
-    board, bots: [], tool: t, onTool: setT, run: undefined, viewingPast: false,
+    board, bots: [], tool: t, onTool: setT, run: undefined, viewingPast: false, readOnly: locked,
     onCamera: () => undefined, onRunStep: () => undefined, onRunAll: () => undefined, onStop: () => undefined, onRetry: () => undefined, onAnswer: () => undefined,
   });
 }
@@ -58,6 +59,7 @@ afterEach(async () => {
   await act(async () => { root.unmount(); });
   host.remove();
   seen = null;
+  locked = false;
 });
 
 describe('the drawing tools', () => {
@@ -122,5 +124,20 @@ describe('the drawing tools', () => {
     await act(async () => { key(stage(), 'Backspace'); });
     expect(seen!.doc.annotations.find((a) => a.id === id)).toBeUndefined();
     expect(seen!.selected.has(id)).toBe(false);
+  });
+
+  it('adds and changes nothing on a locked board', async () => {
+    await use('note');
+    await drag([[300, 300]]);
+    const id = seen!.doc.annotations[0]!.id;
+    (document.activeElement as HTMLElement | null)?.blur();
+    locked = true;
+    await act(async () => { root.render(createElement(Harness)); });
+    expect(seen!.selected.has(id)).toBe(true);
+    expect((document.querySelector(`[data-mark="${id}"] textarea`) as HTMLTextAreaElement).readOnly).toBe(true);
+    await act(async () => { key(stage(), 'Backspace'); });
+    expect(seen!.doc.annotations).toHaveLength(1);
+    await use('note');
+    expect(capture()).toBeNull();
   });
 });

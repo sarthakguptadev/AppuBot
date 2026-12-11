@@ -27,7 +27,10 @@ import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggle
 import { HEADER_BUTTON, HEADER_ON } from './headerButton';
 import { FilePage } from './FilePage';
 import { closeFileViewer, useFileViewer } from '../files/FileViewer';
-import { BotPicker, LibrarySide, placeKey, type Place, type Places } from './LibrarySide';
+import { BotPicker, LibrarySide, placeKey, useSideState, type Place, type Places } from './LibrarySide';
+import { DragContext, useDrag } from './useDrag';
+import { botOfFiles } from './drag';
+import './library.css';
 import { sideBots } from './places';
 
 /** items asked for at once */
@@ -289,6 +292,46 @@ export function LibraryView() {
   const pickable = sideBots(bots, places.data?.bots ?? [], new Set()).ordered;
   const canAdd = !!folders.list && canNest(folders.list, folders.byId, newHere?.parentId ?? null);
 
+  const [side, setSide] = useSideState();
+  /** rows to open in the side panel (a folder just moved into, or one a drag rests on) */
+  const reveal = (keys: string[]) => { if (keys.some((k) => side.closed.includes(k))) setSide({ closed: side.closed.filter((k) => !keys.includes(k)) }); };
+  /** a drag has opened a place by resting on it: the page itself then takes the drop */
+  const [sprung, setSprung] = useState(false);
+  const drag = useDrag({
+    folders: folders.list,
+    on: !busy && !folders.naming,
+    filesOf: (i) => {
+      if (!canAct(i) || !bots.some((b) => b.id === i.botId)) return null;
+      return sel.keys.has(i.key) ? (items ?? []).filter((x) => sel.keys.has(x.key) && canAct(x)) : [i];
+    },
+    onDragging: (d) => { if (!d) setSprung(false); },
+    onSpring: (to) => {
+      const [kind, a, b] = to.split(':');
+      if (kind === 'open') reveal([to.slice(5)]);
+      else if (kind === 'bot' && a) { go({ kind: 'bot', botId: a }); setSprung(true); }
+      else if (kind === 'folder' && a && b) { go({ kind: 'folder', botId: a, folderId: b }); setSprung(true); }
+    },
+    onDrop: (d, spot, l) => {
+      if (d.kind === 'folder') {
+        folders.relocate(d.folder.id, l.into, l.before);
+        if (l.into) reveal([`bot:${d.folder.botId}`, `folder:${l.into}`]);
+        return;
+      }
+      if (spot.kind === 'ghost') folders.create(spot.botId, spot.parentId, 'tile', d.files);
+      else if (spot.kind === 'unsorted') folders.move(d.files.filter((x) => x.folderId), null);
+      else folders.move(d.files, l.into);
+      if (d.files.some((x) => sel.keys.has(x.key))) endSelect();
+    },
+  });
+  const dragging = drag.ops.dragging;
+  const dragBot = dragging?.kind === 'files' ? botOfFiles(dragging.files) : null;
+  /** while files of one bot are dragged: the tile that makes a folder with them, where this place can hold one */
+  const ghost = dragBot && folders.list && f.place.kind !== 'recent' && f.place.kind !== 'unsorted' && (f.place.kind === 'all' || f.place.botId === dragBot)
+    ? { botId: dragBot, parentId: f.place.kind === 'folder' ? f.place.folderId : null }
+    : null;
+  /** the page as a place to drop on, once a drag has opened it */
+  const pageDrop = sprung && dragging ? (f.place.kind === 'folder' ? { kind: 'folder', folderId: f.place.folderId } : f.place.kind === 'bot' ? { kind: 'bot', botId: f.place.botId } : null) : null;
+
   let body: ReactNode;
   if (items === null) body = <Loading view={view} />;
   else if (failed !== null) {
@@ -319,6 +362,7 @@ export function LibraryView() {
 
   return (
     <FoldersContext.Provider value={folders}>
+    <DragContext.Provider value={drag.ops}>
       {viewing ? <FilePage /> : null}
       <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
         <PageFrame
@@ -354,13 +398,14 @@ export function LibraryView() {
           <div className="relative flex min-w-0 flex-1 flex-col">
             <div
               ref={scroller}
+              data-drag-scroll
               onScroll={(e) => { if (!viewing) top.current = e.currentTarget.scrollTop; }}
               onPointerDown={marquee.onPointerDown}
               className={cn('min-h-0 flex-1 overflow-y-auto', sel.keys.size || busy ? 'pb-24' : 'pb-6', marquee.box && 'select-none')}
               aria-busy={items === null || more || undefined}
             >
-              <div ref={content} data-image-gallery className={cn('relative pt-[11px]', AREA)}>
-                {tiles.length && items !== null ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
+              <div ref={content} data-image-gallery data-drop={pageDrop ? JSON.stringify(pageDrop) : undefined} data-drop-name={pageDrop ? placeName : undefined} className={cn('relative min-h-full pt-[11px]', AREA)}>
+                {(tiles.length || ghost) && items !== null ? <FolderTiles folders={tiles} owners={f.place.kind === 'all'} ghost={ghost} onOpen={(x, then) => { go({ kind: 'folder', botId: x.botId, folderId: x.id }); then?.(); }} /> : null}
                 {counts && total > 0 && failed === null ? <div className="contents" inert={busy}><TypeChips counts={counts} total={total} type={f.type} onPick={(type) => { setSel(NO_SELECTION); set({ type }); }} /></div> : null}
                 <PickerContext.Provider value={picker}>{body}</PickerContext.Provider>
                 {marquee.box ? <div aria-hidden className="pointer-events-none absolute z-10 rounded-[6px] border border-accent bg-accent-soft" style={{ left: marquee.box.left, top: marquee.box.top, width: marquee.box.right - marquee.box.left, height: marquee.box.bottom - marquee.box.top }} /> : null}
@@ -385,6 +430,8 @@ export function LibraryView() {
         </PageFrame>
       </div>
       <DeleteOne item={one} onClose={() => setOne(null)} onDeleted={(i) => { forget(new Set([i.key])); setSel((s) => ({ ...s, keys: new Set([...s.keys].filter((k) => k !== i.key)) })); }} />
+      {drag.chip}
+    </DragContext.Provider>
     </FoldersContext.Provider>
   );
 }
@@ -510,11 +557,11 @@ function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; on
     const path = pathOf(folders?.byId ?? new Map(), place.folderId);
     return (
       <nav aria-label={name} className="flex min-w-0 max-w-full items-center gap-0.5">
-        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{bot.name}</span></button>
+        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} data-drop={JSON.stringify({ kind: 'bot', botId: bot.id })} data-drop-name={bot.name} data-spring={`bot:${bot.id}`} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{bot.name}</span></button>
         {path.slice(0, -1).map((x) => (
           <span key={x.id} className="flex min-w-0 items-center gap-0.5">
             <Icon icon={ChevronRight} size={14} className="shrink-0 text-muted" />
-            <button type="button" onClick={() => onPlace({ kind: 'folder', botId: x.botId, folderId: x.id })} className={CRUMB}><span className="truncate">{x.name}</span></button>
+            <button type="button" onClick={() => onPlace({ kind: 'folder', botId: x.botId, folderId: x.id })} data-drop={JSON.stringify({ kind: 'folder', folderId: x.id })} data-drop-name={x.name} data-spring={`folder:${x.botId}:${x.id}`} className={CRUMB}><span className="truncate">{x.name}</span></button>
           </span>
         ))}
         <Icon icon={ChevronRight} size={14} className="shrink-0 text-muted" />
@@ -527,7 +574,7 @@ function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; on
 }
 
 /** a step of the path in the header: a small text button */
-const CRUMB = 'no-drag flex h-7 min-w-0 items-center gap-1.5 rounded-[8px] px-1.5 text-copy font-normal text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]';
+const CRUMB = 'no-drag flex h-7 min-w-0 items-center gap-1.5 rounded-[8px] px-1.5 text-copy font-normal text-fg-2 outline-none data-[drop-on]:bg-accent-soft data-[drop-on]:shadow-[inset_0_0_0_1px_var(--color-accent-strong)] hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]';
 
 /** New folder in the header: in the open bot or folder, else for a bot picked from a menu */
 function NewFolder({ here, bots, onCreate }: { here: { botId: string; parentId: string | null } | null; bots: Bot[]; onCreate: (botId: string, parentId: string | null) => void }) {

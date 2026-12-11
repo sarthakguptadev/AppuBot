@@ -261,6 +261,8 @@ export const WorkflowSchema = z.preprocess(boardOf(true), z.object({
   strokes: z.array(WorkflowStrokeSchema).max(WORKFLOW_STROKES_MAX).default([]),
   /** when a schedule trigger runs it next (on and scheduled only) */
   nextRunAt: Timestamp.optional(),
+  /** the bot that made it from its chat (`agent.workflows.create`); absent when the person made it */
+  madeBy: Id.optional(),
   /** its newest run, for the switcher */
   lastRun: z.object({ id: Id, number: z.number().int(), status: WorkflowRunStatus, at: Timestamp, dryRun: z.boolean().optional() }).optional(),
   createdAt: Timestamp,

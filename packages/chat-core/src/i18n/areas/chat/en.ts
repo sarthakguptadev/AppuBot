@@ -131,6 +131,7 @@ export const en = {
   'chat.media.reveal': 'Reveal',
   'chat.media.play': 'Play {name}',
   'chat.plan.progress': 'Plan · {done} of {total} done',
+  'chat.plan.title': 'Plan',
   'chat.page.cantShow': 'This page can’t be shown here.',
   'chat.question.ownAnswer': 'Type your own answer',
   'chat.question.asked': '{name} asked',

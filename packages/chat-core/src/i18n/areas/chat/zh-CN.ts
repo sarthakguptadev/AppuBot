@@ -126,6 +126,7 @@ export default {
   'chat.media.reveal': '显示',
   'chat.media.play': '播放 {name}',
   'chat.plan.progress': '计划 · 已完成 {done}/{total}',
+  'chat.plan.title': '计划',
   'chat.page.cantShow': '此页面无法在这里显示。',
   'chat.question.ownAnswer': '输入你自己的回答',
   'chat.question.asked': '{name} 问过',

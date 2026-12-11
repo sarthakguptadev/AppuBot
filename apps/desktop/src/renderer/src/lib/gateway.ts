@@ -21,10 +21,17 @@ export interface GatewayLike {
   upload?(file: Blob, name: string): Promise<FileAttachment>;
   /** what the computer reads beyond its protocol (its hello's `features`; none from one that predates them) */
   serverFeatures?: readonly string[];
+  /** what this connection may do on the computer (its hello's `role`; null before it) */
+  role?: 'owner' | 'full' | 'limited' | null;
 }
 
 /** what this window reads beyond the protocol, named to every computer it connects to: side threads (`Thread.task`) */
 export const CLIENT_FEATURES: readonly string[] = [THREADS_FEATURE];
+
+/** What this window may do on the computer on screen: `owner` (the computer itself, or its owner), `full`, or `limited` (look only). */
+export function connectionRole(): 'owner' | 'full' | 'limited' | null {
+  try { return gateway().role ?? null; } catch { return null; }
+}
 
 /** The computer on screen named `feature` in its hello. */
 export function serverHas(feature: string): boolean {
