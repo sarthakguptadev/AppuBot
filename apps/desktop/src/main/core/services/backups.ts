@@ -7,7 +7,7 @@
  * or outage error (`STRIKE_MS`; a limit until its reset when the meters know it). The next turns then go straight to
  * a backup instead of failing again, and the chat's own model is tried again once none of that holds.
  */
-import { agentDisplayName, failureKind, limitsForModel, poolOf } from '@appubot/chat-core';
+import { agentDisplayName, failureKind, limitResetFromText, limitsForModel, poolOf } from '@appubot/chat-core';
 import type { BackupModel, BackupReason, Bot, Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { LoginScope } from './logins';
@@ -62,7 +62,7 @@ export class Backups {
   }
 
   private limitOut(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>, now: number): Blocked | undefined {
-    const limits = this.ctx.s.limits.list(scope).find((l) => l.providerId === m.providerId);
+    const limits = this.ctx.s.limits.list(scope, false).find((l) => l.providerId === m.providerId);
     const left = limitsForModel(limits, { id: m.modelId ?? '', name: this.ctx.s.providers.catalog.model(m.providerId, m.modelId)?.name }, now);
     if (left?.tone !== 'out') return undefined;
     return { reason: 'limit', ...(left.backAt ? { until: left.backAt } : {}) };
@@ -73,15 +73,26 @@ export class Backups {
     return this.limitOut(scope, m, now)?.until;
   }
 
-  /** a turn on this model just failed this way: pass it over for a while */
-  strike(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>, reason: BackupReason, now = Date.now()): void {
-    const backAt = reason === 'limit' ? this.limitOut(scope, m, now)?.until : undefined;
-    this.strikes.set(keyOf(scope, m), { reason, until: backAt && backAt > now ? backAt : now + STRIKE_MS[reason] });
+  /**
+   * A turn on this model just failed this way: pass it over for a while. A usage limit the meters don't show is also
+   * shown as the model's own used-up window (`LimitsService.holdModel`) until the reset the error names; it's still
+   * tried again after `STRIKE_MS`, and an answer clears it.
+   */
+  strike(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>, reason: BackupReason, error = '', now = Date.now()): void {
+    const known = reason === 'limit' ? this.limitOut(scope, m, now) : undefined;
+    const until = known?.until && known.until > now ? known.until : now + STRIKE_MS[reason];
+    this.strikes.set(keyOf(scope, m), { reason, until });
+    if (reason !== 'limit' || known) return;
+    const resetsAt = limitResetFromText(error, now);
+    const named = resetsAt && resetsAt > now ? resetsAt : undefined;
+    const name = m.modelId ? this.ctx.s.providers.catalog.model(m.providerId, m.modelId)?.name : undefined;
+    this.ctx.s.limits.holdModel(scope, m.providerId, { id: m.modelId ?? '', ...(name ? { name } : {}) }, named ?? until, named);
   }
 
   /** it answered: nothing holds it back any more */
   clear(scope: LoginScope, m: Pick<BackupModel, 'providerId' | 'modelId'>): void {
     this.strikes.delete(keyOf(scope, m));
+    this.ctx.s.limits.releaseModel(scope, m.providerId, m.modelId ?? '');
   }
 
   /**

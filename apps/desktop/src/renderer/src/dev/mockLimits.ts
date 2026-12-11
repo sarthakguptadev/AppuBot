@@ -1,13 +1,15 @@
 /**
- * Dev-only: the agents' plan limits in the browser preview (`?limits=low|out|apikey|none`, default a healthy set).
+ * Dev-only: the agents' plan limits in the browser preview (`?limits=low|out|held|apikey|none`, default a healthy set;
+ * `held`: Opus 5.5 refused a turn for a limit Claude Code's meters don't show).
  * Claude Code on Max with a tight Opus week and a low Fable week; Codex on Plus running low with Codex-Spark used
  * up; OpenCode without a Go plan; a `?profile=` Claude profile on Pro with its 5-hour window used up; Grok on
  * SuperGrok, Cursor on Premium (one weekly window each) and Antigravity's two quota groups, where those agents are on.
  */
+import { heldWindow } from '@appubot/chat-core';
 import type { LimitSample, Provider, ProviderLimits } from '@appubot/protocol';
 import { HOUR, MIN, ago } from './mockIds';
 
-export const MOCK_LIMITS_STATES = ['low', 'out', 'apikey', 'none'] as const;
+export const MOCK_LIMITS_STATES = ['low', 'out', 'held', 'apikey', 'none'] as const;
 export type MockLimitsState = (typeof MOCK_LIMITS_STATES)[number];
 
 const DAY = 24 * HOUR;
@@ -33,6 +35,7 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
         { id: 'seven_day', label: 'Week', minutes: 10080, usedPercent: 19, resetsAt: week, scope: { kind: 'all' } },
         { id: 'model:opus', label: 'Week · Opus', minutes: 10080, usedPercent: 66, resetsAt: week, scope: { kind: 'family', families: ['opus'] } },
         { id: 'model:fable', label: 'Week · Fable', minutes: 10080, usedPercent: 88, resetsAt: week, scope: { kind: 'family', families: ['fable'] } },
+        ...(state === 'held' ? [heldWindow({ id: 'opus', name: 'Opus 5.5' }, now + 2 * HOUR + 35 * MIN)] : []),
       ],
       extra: { enabled: state !== 'out', usedUsd: 12.4, limitUsd: 50, currency: 'USD' },
     };
