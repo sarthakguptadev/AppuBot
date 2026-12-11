@@ -244,6 +244,8 @@ export default {
   'main.bots.noSuchMember': '이 사람은 이 컴퓨터에 기기가 없습니다',
   'main.bots.characterGone': '그 캐릭터는 더 이상 라이브러리에 없습니다',
   'main.routines.promptRequired': '지시 내용이 필요합니다',
+  'main.routines.oncePassed': '이미 지난 시간입니다.',
+  'main.routines.badZone': '알 수 없는 시간대: {zone}',
   'notify.routines.skippedTitle': 'AppuBot Cloud가 일시 중지된 동안 루틴도 일시 중지되었습니다',
   'main.goals.notInGroup': '목표는 그룹이 아니라 내 채팅에서 실행됩니다',
   'main.goals.noGoal': '이 채팅에 진행 중인 목표가 없습니다',

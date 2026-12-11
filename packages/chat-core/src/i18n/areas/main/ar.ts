@@ -254,6 +254,8 @@ export default {
   'main.bots.noSuchMember': 'ليس لهذا الشخص أي جهاز على هذا الحاسوب',
   'main.bots.characterGone': 'لم تعد هذه الشخصية في المكتبة',
   'main.routines.promptRequired': 'التعليمات مطلوبة',
+  'main.routines.oncePassed': 'هذا الوقت مضى بالفعل.',
+  'main.routines.badZone': 'منطقة زمنية غير معروفة: {zone}',
   'notify.routines.skippedTitle': 'توقفت الروتينات مؤقتًا أثناء إيقاف AppuBot Cloud',
   'main.goals.notInGroup': 'الأهداف تعمل في دردشتك الخاصة، لا في مجموعة',
   'main.goals.noGoal': 'لا يوجد هدف نشط في هذه الدردشة',

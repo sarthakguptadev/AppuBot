@@ -244,6 +244,8 @@ export default {
   'main.bots.noSuchMember': 'บุคคลนี้ไม่มีอุปกรณ์บนคอมพิวเตอร์เครื่องนี้',
   'main.bots.characterGone': 'ตัวละครนั้นไม่อยู่ในคลังแล้ว',
   'main.routines.promptRequired': 'ต้องระบุคำสั่ง',
+  'main.routines.oncePassed': 'เวลานั้นผ่านไปแล้ว',
+  'main.routines.badZone': 'ไม่รู้จักเขตเวลา: {zone}',
   'notify.routines.skippedTitle': 'รูทีนหยุดชั่วคราวระหว่างที่ AppuBot Cloud หยุดชั่วคราว',
   'main.goals.notInGroup': 'เป้าหมายทำงานในแชตของคุณเอง ไม่ใช่ในกลุ่ม',
   'main.goals.noGoal': 'ไม่มีเป้าหมายที่ใช้งานอยู่ในแชตนี้',

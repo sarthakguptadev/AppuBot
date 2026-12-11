@@ -1261,6 +1261,11 @@ export const en = {
   'shared.schedule.daysAt': '{days} at {time}',
   // {day}: the day of the month, a number
   'shared.schedule.monthlyAt': 'Monthly on day {day} at {time}',
+  'shared.schedule.onceAt': 'Once on {date} at {time}',
+  'shared.schedule.yearlyAt': 'Every year on {date} at {time}',
+  'shared.schedule.between': '{what}, {from}–{to}',
+  'shared.schedule.onDays': '{what}, {days}',
+  'shared.schedule.weekdays': 'weekdays',
 
   // Odds and ends: version checks, thread titles.
   'shared.thread.new': 'New thread',

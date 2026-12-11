@@ -1210,6 +1210,19 @@ export const RoutineSchema = z.object({
   schedule: z.string(),          // cron expression (5 or 6 fields)
   enabled: z.boolean().default(true),
   deliverTo: z.enum(['thread', 'notify']).default('notify'),
+  /**
+   * A one-off: it runs once at this time, then switches off. `schedule` holds the same minute as a cron (month and
+   * day), so an app that doesn't know `once` still reads a schedule. Null in a patch makes it repeat again.
+   */
+  once: Timestamp.nullable().optional(),
+  /** the time zone its schedule is read in (an IANA name); none: the computer's own */
+  timeZone: z.string().optional(),
+  /** a run due while its model is at its usage limit (and no backup can answer): wait and run after the reset (none: wait), or skip it */
+  onLimit: z.enum(['wait', 'skip']).optional(),
+  /** a run due while the computer was off or asleep: skip it (none: skip; a one-off: run), or run it once when back */
+  onMissed: z.enum(['skip', 'once']).optional(),
+  /** each run in a chat of its own instead of the bot's current chat */
+  newThread: z.boolean().optional(),
   lastRunAt: Timestamp.optional(), nextRunAt: Timestamp.optional(), lastThreadId: Id.optional(),
   createdAt: Timestamp, updatedAt: Timestamp,
 });

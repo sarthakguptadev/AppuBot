@@ -1,15 +1,15 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
-// runs from its schedule, in the computer's own time zone; what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
+// runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import type { Bot, RoutineRun } from '@appubot/protocol';
-import { clockTime, cronToHuman, intlLocale } from '@appubot/chat-core';
+import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
+import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
-import { setState, ui, useStore } from '../../lib/store';
+import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
 import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
@@ -65,6 +65,51 @@ export function whenText(at: number, now: number): string {
   return `${new Date(at).toLocaleDateString(intlLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} ${time}`;
 }
 
+/**
+ * This device's time zone isn't the one some routines were made in (it moved, or the clock was changed): a notice
+ * offers to move them to it, once per computer and zone. A one-off keeps its moment and isn't asked about.
+ */
+function useZoneMove(routines: readonly Routine[], loaded: boolean): void {
+  const t = useT();
+  const zone = localZone();
+  const key = `zoneMove:${zone}`;
+  const answered = useStore((s) => s.remembered[key] !== undefined);
+  useEffect(() => {
+    if (!loaded || !zone || answered) return;
+    const stale = routines.filter((r) => r.once == null && r.timeZone && r.timeZone !== zone);
+    if (!stale.length) return;
+    const from = activeComputer();
+    const id = `zone-move:${from}`;
+    const name = (z: string) => z.replaceAll('_', ' ');
+    const move = async () => {
+      remember(key, 'move', from);
+      dismissToast(id);
+      const done = await Promise.all(stale.map((r) => rpc('routines.update', { id: r.id, patch: { timeZone: zone } }).then(
+        (saved) => { if (activeComputer() === from) setState((s) => ({ routines: upsertBy(s.routines, saved, byId) })); return true; },
+        () => false,
+      )));
+      const moved = done.filter(Boolean).length;
+      const failed = done.length - moved;
+      pushToast(failed === 0 ? { title: t('planning.tz.moved', { count: moved }), level: 'success' }
+        : moved ? { title: t('planning.tz.partly', { moved, failed }), level: 'warning' }
+          : { title: t('planning.tz.failed'), level: 'error' });
+    };
+    if (getState().toasts.some((x) => x.id === id)) return;
+    pushToast({
+      id,
+      title: t('planning.tz.title', { zone: name(zone) }),
+      body: t('planning.tz.body', { from: name(stale[0]!.timeZone!) }),
+      level: 'info',
+      sticky: true,
+      onClose: () => remember(key, 'keep', from),
+      actions: [
+        { label: t('planning.tz.keep'), onClick: () => { remember(key, 'keep', from); dismissToast(id); } },
+        { label: t('planning.tz.move'), primary: true, onClick: () => void move() },
+      ],
+    });
+  }, [loaded, zone, answered, routines, key, t]);
+}
+
 export function PlanningView() {
   const t = useT();
   const now = useNow(60_000);
@@ -103,6 +148,7 @@ export function PlanningView() {
     );
     return () => { alive = false; };
   }, [connected, tries]);
+  useZoneMove(routines, answer === 'ok');
   const loading = !readBefore && answer !== 'ok' && answer !== 'failed';
   const failed = !readBefore && answer === 'failed';
   const empty = !loading && !failed && routines.length === 0;
@@ -462,7 +508,7 @@ function Upcoming({ runs, botOf, now }: { runs: PlanRun[]; botOf: Map<string, Bo
 function Entry({ run, bot, when }: { run: PlanRun; bot: Bot | undefined; when: string }) {
   const t = useT();
   const r = run.routine;
-  const meta = [when, cronToHuman(r.schedule), statusText(run)].join(' · ');
+  const meta = [when, routineScheduleText(r), statusText(run)].join(' · ');
   return (
     <li className={cn('flex min-w-0 items-center gap-1', run.status === 'paused' && 'opacity-60')}>
       <button

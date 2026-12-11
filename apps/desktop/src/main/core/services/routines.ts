@@ -1,5 +1,8 @@
 /**
- * Routines: cron-scheduled prompts (croner), each run sent to the bot's current chat (`via: 'routine'`).
+ * Routines: cron-scheduled prompts (croner), each run sent to the bot's current chat (`via: 'routine'`), or a chat of
+ * its own (`newThread`). A one-off (`once`) runs at its time and switches off. A schedule is read in the routine's
+ * zone (`timeZone`), else the computer's. A run due while its model is at its usage limit waits for the reset or is
+ * skipped (`onLimit`); one missed while the computer was off runs when it is back if asked to (`onMissed`).
  * On an AppuBot Cloud computer the schedule also drives the computer's sleep: `nextRunAt()` goes out in every heartbeat
  * so the backend starts it a few minutes before a run (`CloudPresence`), a run whose minute passed while the computer
  * was asleep or starting is caught up on start (croner only schedules forward), and while the backend says the
@@ -27,12 +30,27 @@ export function runStatus(reply: Pick<Message, 'status' | 'error'> | undefined, 
   return 'succeeded';
 }
 
+/** a run waiting for a usage limit whose reset isn't known tries again after this long */
+const LIMIT_RETRY_MS = 15 * 60_000;
+
 /** A run whose time passed this recently before the service started is run at once (a cold wake can miss its minute). */
 export const CATCH_UP_MS = 10 * 60_000;
 
-export function validateCron(expr: string): Date | null {
+/** A zone the clock knows, or a refusal. */
+export function validateZone(zone: string): void {
+  try { new Intl.DateTimeFormat('en-US', { timeZone: zone }); } catch { throw new RpcError('invalid_params', t('main.routines.badZone', { zone })); }
+}
+
+/** The cron for one minute on one day (month and day), as a one-off's time reads in `zone`: older apps read it as yearly. */
+export function cronAt(at: number, zone?: string): string {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
+    .formatToParts(new Date(at)).map((x) => [x.type, x.value]));
+  return `${Number(parts.minute)} ${Number(parts.hour) % 24} ${Number(parts.day)} ${Number(parts.month)} *`;
+}
+
+export function validateCron(expr: string, zone?: string): Date | null {
   try {
-    const c = new Cron(expr.trim(), { paused: true });
+    const c = new Cron(expr.trim(), { paused: true, ...(zone ? { timezone: zone } : {}) });
     const next = c.nextRun();
     c.stop();
     return next;
@@ -41,10 +59,16 @@ export function validateCron(expr: string): Date | null {
   }
 }
 
+/** When a routine's run was last due before `now`: a one-off's time once it passed, else its schedule's last minute. */
+export function lastDueOf(r: Pick<Routine, 'schedule' | 'once' | 'timeZone'>, now: number): number | null {
+  if (r.once != null) return r.once <= now ? r.once : null;
+  return previousRunOf(r.schedule, new Date(now), r.timeZone)?.getTime() ?? null;
+}
+
 /** When `expr` last fired before `now` (null when it never did, or the pattern is bad). Pure, for the catch-up. */
-export function previousRunOf(expr: string, now = new Date()): Date | null {
+export function previousRunOf(expr: string, now = new Date(), zone?: string): Date | null {
   try {
-    const c = new Cron(expr.trim(), { paused: true });
+    const c = new Cron(expr.trim(), { paused: true, ...(zone ? { timezone: zone } : {}) });
     const prev = c.previousRuns(1, now)[0] ?? null;
     c.stop();
     return prev;
@@ -59,6 +83,8 @@ export class RoutinesService {
   /** routines that didn't run while the computer was paused (cloud: payment on hold), by bot */
   private skipped = new Map<string, { id: string; name: string; at: number }[]>();
   private nextRunListeners = new Set<(at: number | undefined) => void>();
+  /** runs waiting for a model's usage limit to reset, by routine */
+  private waits = new Map<string, ReturnType<typeof setTimeout>>();
   private offCloud: (() => void) | null = null;
 
   constructor(private ctx: CoreCtx) {}
@@ -71,9 +97,11 @@ export class RoutinesService {
   }
 
   /**
-   * Schedules every routine. `catchUp` (the default on an AppuBot Cloud computer, which starts and stops with its work):
-   * one whose time passed within CATCH_UP_MS and hasn't run since runs now, since a computer asleep or starting at its
-   * minute missed croner's tick. Never on a Mac: a laptop opened in the morning doesn't replay last night's runs.
+   * Schedules every routine. A run missed while the computer was off runs now when its routine asks for that
+   * (`onMissed: 'once'`, a one-off's default), once however many were missed. `catchUp` (the default on an AppuBot
+   * Cloud computer, which starts and stops with its work): one whose time passed within CATCH_UP_MS and hasn't run since
+   * runs now too, since a computer asleep or starting at its minute missed croner's tick. Otherwise a laptop opened in
+   * the morning doesn't replay last night's runs.
    */
   start(o: { catchUp?: boolean; now?: number } = {}): void {
     this.started = true;
@@ -81,11 +109,14 @@ export class RoutinesService {
     const now = o.now ?? Date.now();
     for (const r of this.list()) {
       this.schedule(r);
-      if (!catchUp || !r.enabled) continue;
-      const prev = previousRunOf(r.schedule, new Date(now));
-      if (!prev || now - prev.getTime() > CATCH_UP_MS || (r.lastRunAt ?? 0) >= prev.getTime()) continue;
-      this.ctx.log.info(`routine ${r.name}: its ${prev.toISOString()} run was missed while this computer was down; running it now`);
-      void this.run(r.id).catch((e) => this.ctx.log.error(`routine ${r.id} catch-up failed`, errMsg(e)));
+      if (!r.enabled) continue;
+      const prev = lastDueOf(r, now);
+      if (prev === null || (r.lastRunAt ?? 0) >= prev) continue;
+      // asked for: once, however long ago (a routine made after that time has nothing to catch up)
+      const ask = (r.onMissed ?? (r.once != null ? 'once' : 'skip')) === 'once' && r.createdAt <= prev;
+      if (!ask && (!catchUp || now - prev > CATCH_UP_MS)) continue;
+      this.ctx.log.info(`routine ${r.name}: its ${new Date(prev).toISOString()} run was missed while this computer was down; running it now`);
+      void this.run(r.id, { due: true }).catch((e) => this.ctx.log.error(`routine ${r.id} catch-up failed`, errMsg(e)));
     }
     this.announceNextRun();
     // the computer is back (the cloud): the skipped runs are listed, and the schedule goes on
@@ -104,9 +135,10 @@ export class RoutinesService {
     this.jobs.get(r.id)?.stop();
     this.jobs.delete(r.id);
     let nextRunAt: number | undefined;
-    if (r.enabled && this.started) {
+    if (r.enabled && this.started && (r.once == null || r.once > Date.now())) {
       try {
-        const job = new Cron(r.schedule, { protect: true, catch: (e) => this.ctx.log.error(`routine ${r.name} failed`, errMsg(e)) }, () => this.due(r.id));
+        const opts = { protect: true, catch: (e: unknown) => this.ctx.log.error(`routine ${r.name} failed`, errMsg(e)), ...(r.timeZone && r.once == null ? { timezone: r.timeZone } : {}) };
+        const job = new Cron(r.once != null ? new Date(r.once) : r.schedule, opts, () => this.due(r.id));
         this.jobs.set(r.id, job);
         nextRunAt = job.nextRun()?.getTime();
       } catch (e) {
@@ -120,17 +152,25 @@ export class RoutinesService {
     return r;
   }
 
-  /** A routine's time came (croner): it runs. */
+  /** A routine's time came (croner): it runs, unless its model is at its usage limit (then it waits or is skipped). */
   due(id: string): void {
-    void this.run(id).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e)));
+    void this.run(id, { due: true }).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e)));
+  }
+
+  /** A routine's fields made whole: a one-off's schedule is its minute as a cron, and a null `once` is gone. */
+  private shape(r: Routine): Routine {
+    if (r.timeZone) validateZone(r.timeZone);
+    if (r.once == null) { const { once: _, ...rest } = r; return rest; }
+    return { ...r, schedule: cronAt(r.once, r.timeZone) };
   }
 
   create(p: MethodParams<'routines.create'>): Routine {
     this.ctx.s.bots.require(p.botId);
     if (!p.prompt.trim()) throw new RpcError('invalid_params', t('main.routines.promptRequired'));
-    validateCron(p.schedule);
     const now = Date.now();
-    let r = RoutineSchema.parse({ ...p, schedule: p.schedule.trim(), id: newId('rtn'), createdAt: now, updatedAt: now });
+    if (p.once != null && p.once <= now) throw new RpcError('invalid_params', t('main.routines.oncePassed'));
+    let r = this.shape(RoutineSchema.parse({ ...p, schedule: p.schedule.trim(), id: newId('rtn'), createdAt: now, updatedAt: now }));
+    if (r.once == null) validateCron(r.schedule, r.timeZone);
     this.save(r, false);
     r = this.schedule(r);
     this.ctx.bus.emit('routine.updated', r);
@@ -140,9 +180,13 @@ export class RoutinesService {
 
   update(id: string, patch: MethodParams<'routines.update'>['patch']): Routine {
     const prev = this.require(id);
-    if (patch.schedule !== undefined) validateCron(patch.schedule);
     if (patch.botId) this.ctx.s.bots.require(patch.botId);
-    let r = RoutineSchema.parse({ ...prev, ...patch, id, createdAt: prev.createdAt, updatedAt: Date.now() });
+    if (patch.once != null && patch.once <= Date.now()) throw new RpcError('invalid_params', t('main.routines.oncePassed'));
+    // an app that doesn't know one-offs picked a repeating schedule: the one-off is gone
+    const repeat = prev.once != null && patch.once === undefined && patch.schedule !== undefined && patch.schedule.trim() !== prev.schedule;
+    let r = this.shape(RoutineSchema.parse({ ...prev, ...patch, ...(repeat ? { once: null } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() }));
+    if (r.once == null) validateCron(r.schedule, r.timeZone);
+    this.clearWait(id);
     this.save(r, false);
     r = this.schedule(r);
     this.ctx.bus.emit('routine.updated', r);
@@ -154,13 +198,21 @@ export class RoutinesService {
     this.require(id);
     this.jobs.get(id)?.stop();
     this.jobs.delete(id);
+    this.clearWait(id);
     this.ctx.store.routines.update((l) => l.filter((x) => x.id !== id));
     this.ctx.bus.emit('routine.deleted', { id });
     this.announceNextRun();
     return { ok: true };
   }
 
-  async run(id: string): Promise<Thread> {
+  private clearWait(id: string): void {
+    const w = this.waits.get(id);
+    if (w) clearTimeout(w);
+    this.waits.delete(id);
+  }
+
+  /** `due`: its time came (Run now never waits for a limit, nor is skipped for one). */
+  async run(id: string, o: { due?: boolean } = {}): Promise<Thread> {
     const r = this.require(id);
     // the cloud computer is paused (payment on hold): the run is skipped and listed once it is back
     if (!this.ctx.s.system.cloudWorking()) {
@@ -169,20 +221,49 @@ export class RoutinesService {
       this.skipped.set(r.botId, list);
       this.ctx.log.info(`routine ${r.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
       this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true });
-      this.save({ ...r, nextRunAt: this.jobs.get(r.id)?.nextRun()?.getTime(), updatedAt: Date.now() });
-      this.announceNextRun();
+      this.finish(r, {}, o.due);
       return this.ctx.s.threads.chatFor(r.botId);
     }
-    // routines report in the bot's chat (queued behind any turn already running there)
-    const thread = this.ctx.s.threads.chatFor(r.botId);
+    // its model is at its usage limit and no backup can answer: it waits for the reset (a quarter of an hour when
+    // the reset isn't known), or that run is skipped
+    if (o.due) {
+      const limited = this.ctx.s.chat.limitedUntil(this.ctx.s.threads.chatFor(r.botId).id);
+      if (limited) {
+        if (r.onLimit === 'skip') {
+          this.ctx.log.info(`routine ${r.name} skipped: its model is at its usage limit`);
+          this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), skipped: true });
+          this.finish(r, {}, o.due);
+          return this.ctx.s.threads.chatFor(r.botId);
+        }
+        const now = Date.now();
+        const at = Math.max(now + 60_000, (limited.until ?? now + LIMIT_RETRY_MS) + 60_000);
+        this.clearWait(r.id);
+        this.waits.set(r.id, setTimeout(() => { this.waits.delete(r.id); this.due(r.id); }, at - now));
+        this.ctx.log.info(`routine ${r.name} waits for its model's usage limit to reset (${new Date(at).toISOString()})`);
+        return this.ctx.s.threads.chatFor(r.botId);
+      }
+    }
+    // routines report in the bot's chat (queued behind any turn already running there), or each run in a new one
+    const thread = r.newThread
+      ? this.ctx.s.threads.create({ botId: r.botId, title: r.name, source: 'routine', routineId: r.id })
+      : this.ctx.s.threads.chatFor(r.botId);
     // "Just keep it in the chat": no notification when it's done (errors still notify)
     // (named on the message, so the chat shows it as one line under its name and folds its runs with nothing to say)
     const sent = this.ctx.s.chat.send({ threadId: thread.id, text: r.prompt, attachments: [], images: [] }, 'routine', { quiet: r.deliverTo === 'thread', routine: { id: r.id, name: r.name } });
     this.keepRun({ routineId: r.id, botId: r.botId, at: Date.now(), threadId: thread.id, messageId: sent.agentMessageId });
-    const next = { ...r, lastRunAt: Date.now(), lastThreadId: thread.id, nextRunAt: this.jobs.get(r.id)?.nextRun()?.getTime(), updatedAt: Date.now() };
-    this.save(next);
-    this.announceNextRun();
+    this.finish(r, { lastRunAt: Date.now(), lastThreadId: thread.id }, o.due);
     return this.ctx.s.threads.require(thread.id);
+  }
+
+  /** after a run (or a skipped one): its next time, and a one-off switches off once its own run is done (not after Run now) */
+  private finish(r: Routine, ran: Partial<Routine>, due?: boolean): void {
+    const done = r.once != null && (!!due || r.once <= Date.now());
+    let next: Routine = { ...this.require(r.id), ...ran, updatedAt: Date.now() };
+    if (done && next.enabled) {
+      next = this.schedule({ ...next, enabled: false });
+    }
+    this.save({ ...next, nextRunAt: done ? undefined : this.jobs.get(r.id)?.nextRun()?.getTime() });
+    this.announceNextRun();
   }
 
   private keepRun(run: StoredRoutineRun): void {
@@ -262,6 +343,8 @@ export class RoutinesService {
   stop(): void {
     for (const j of this.jobs.values()) j.stop();
     this.jobs.clear();
+    for (const w of this.waits.values()) clearTimeout(w);
+    this.waits.clear();
     this.started = false;
     this.offCloud?.();
     this.offCloud = null;

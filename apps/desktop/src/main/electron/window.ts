@@ -133,6 +133,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
+      // the window's own PDF reader, for PDFs opened in the Library's file viewer (a blob: address the page made)
+      plugins: true,
     },
   });
   // Dev harness (APPUBOT_DEV_CAPTURE): keep test instances invisible and click-through so nobody types into them
