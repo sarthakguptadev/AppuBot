@@ -1,0 +1,4 @@
+/* the rail's limit card comes in: fading, rising 4px from 98% */
+@keyframes usage-card-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}

@@ -1,152 +1,324 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { LimitWindow, Provider, ProviderLimits } from '@appubot/protocol';
-import { LIMIT_LOW_LEFT } from '@appubot/protocol';
-import { agentDisplayName, carriesOn, providerInitials, providerMark, shortReset, windowLeft, windowOut } from '@appubot/chat-core';
+import { agentDisplayName, extraUsageText, intlLocale, limitsStatusText, providerInitials, providerMark } from '@appubot/chat-core';
+import { providerBase } from '@appubot/protocol';
+import { create } from 'zustand';
+import { Eye, EyeOff, Gauge } from '../ui/icons';
 import { Icon, Tooltip, cn } from '../ui';
-import { RefreshCw } from '../ui/icons';
-import { useT } from '../../lib/i18n';
+import { tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
-import { RegistryIcon } from '../../features/providers/providerLogos';
+import { ProviderLogo, RegistryIcon } from '../../features/providers/providerLogos';
 import { useNow } from '../../features/providers/useLimits';
 import { openUsage } from '../../features/usage/usageFocus';
+import { togglePace, useUsagePace } from './usagePace';
+import './usageRings.css';
+import { countdownParts, fitRings, leftOf, ringSlots, timeLeftOf, toneOf, usageRing, usageRings, windowName, type RingEntry, type RingTone, type UsageRing } from './usageRingModel';
 
-/** green while there's room, amber from 80% used (the picker's "low", 20% left), red from 95% used or once limited */
-export type RingTone = 'ok' | 'near' | 'out';
-export const RING_NEAR_USED = 100 - LIMIT_LOW_LEFT;
-export const RING_OUT_USED = 95;
-
-export interface UsageRing {
-  /** 0..100: how much of the window is used */
-  used: number;
-  tone: RingTone;
-  /** the window the ring shows */
-  window: LimitWindow;
-}
-
-const passed = (w: LimitWindow, now: number): boolean => !!w.resetsAt && w.resetsAt <= now;
-
-/**
- * An agent's ring: the tightest of its windows that count all its models (a single model's own cap shows in the
- * tooltip, not on the ring), or of all its windows when none does. Nothing when it isn't signed in or has no numbers.
+/*
+ * The rail's plan-limit rings, above its foot: one per signed-in account with numbers, two arcs of what is left (the
+ * longer window outside, the shorter inside), the agent's mark in the middle. Hovering one (or focusing it) opens a
+ * card of its windows beside it; a click opens Usage. With too little room an agent's accounts fold into one ring,
+ * then the rings with the most left go behind "+N".
  */
-export function usageRing(l: ProviderLimits | undefined, now = Date.now()): UsageRing | undefined {
-  if (!l || l.status === 'signed_out' || l.status === 'unavailable' || !l.windows.length) return undefined;
-  const general = l.windows.filter((w) => w.scope.kind === 'all' || w.scope.kind === 'rest');
-  const pool = general.length ? general : l.windows;
-  const window = [...pool].sort((a, b) => (windowLeft(a, now) - windowLeft(b, now)) || ((a.resetsAt ?? Infinity) - (b.resetsAt ?? Infinity)))[0]!;
-  const out = windowOut(window, now) || !!l.spendLimitReached;
-  const used = out ? 100 : 100 - windowLeft(window, now);
-  const warned = window.status === 'warning' && !passed(window, now);
-  const tone: RingTone = out
-    ? (carriesOn(l) && !l.spendLimitReached ? 'near' : 'out')
-    : used >= RING_OUT_USED ? 'out' : used >= RING_NEAR_USED || warned ? 'near' : 'ok';
-  return { used, tone, window };
+
+const SIZE = 34;
+const STROKE = 2.25;
+const INSET = 4.5;
+const TICK = 3.75;
+const OPEN_MS = 250;
+const CLOSE_MS = 75;
+
+const ARC: Record<RingTone, string> = { ok: 'text-success', low: 'text-attention', out: 'text-danger' };
+const BAR: Record<RingTone, string> = { ok: 'bg-fg-2', low: 'bg-attention', out: 'bg-danger' };
+const PCT: Record<RingTone, string> = { ok: 'text-fg', low: 'text-attention', out: 'text-danger' };
+
+/* ---------- which card is open ---------- */
+
+const useRailCard = create<{ key: string | null; rect: DOMRect | null }>()(() => ({ key: null, rect: null }));
+let openTimer: ReturnType<typeof setTimeout> | null = null;
+let closeTimer: ReturnType<typeof setTimeout> | null = null;
+const clear = () => { if (openTimer) clearTimeout(openTimer); if (closeTimer) clearTimeout(closeTimer); openTimer = closeTimer = null; };
+function cardIn(key: string, el: HTMLElement) {
+  clear();
+  const show = () => useRailCard.setState({ key, rect: el.getBoundingClientRect() });
+  // once a card is open, the next ring's opens at once
+  if (useRailCard.getState().key) show(); else openTimer = setTimeout(show, OPEN_MS);
+}
+function cardOut() {
+  clear();
+  closeTimer = setTimeout(() => useRailCard.setState({ key: null, rect: null }), CLOSE_MS);
+}
+const cardStay = () => clear();
+
+/* ---------- the ring ---------- */
+
+/** the agent's mark in its brand colour (else the text's), a registry agent's own icon, else its initials */
+function Mark({ p, size = 12 }: { p: Provider; size?: number }) {
+  const id = providerBase(p.id);
+  if (providerMark(id)) return <ProviderLogo id={id} size={size} className="text-fg" />;
+  if (p.iconSvg) return <RegistryIcon svg={p.iconSvg} size={size} className="text-fg" />;
+  return <span className="text-[9px] font-semibold">{providerInitials(p.name)}</span>;
 }
 
-/** The rings to show, in the agents' own order: signed-in agents that are on and have numbers. */
-export function usageRings(limits: readonly ProviderLimits[], providers: readonly Provider[], now = Date.now()): { provider: Provider; limits: ProviderLimits; ring: UsageRing }[] {
-  return providers.flatMap((p) => {
-    if (p.enabled === false || p.auth?.state === 'logged_out') return [];
-    const l = limits.find((x) => x.providerId === p.id);
-    const ring = usageRing(l, now);
-    return l && ring ? [{ provider: p, limits: l, ring }] : [];
-  });
+function Gauge2({ ring, pace }: { ring: UsageRing; pace: boolean }) {
+  const c = SIZE / 2;
+  return (
+    <svg aria-hidden width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="pointer-events-none absolute inset-px">
+      {ring.failed ? (
+        <circle cx={c} cy={c} r={c - STROKE / 2} fill="none" strokeWidth={STROKE} stroke="currentColor" strokeDasharray="2 4" className="opacity-35" />
+      ) : ring.arcs.map((a, i) => {
+        const r = c - STROKE / 2 - i * INSET;
+        const len = 2 * Math.PI * r;
+        const tickAt = a.timeLeft !== undefined ? a.timeLeft * 2 * Math.PI - Math.PI / 2 : null;
+        return (
+          <g key={a.window.id}>
+            <circle cx={c} cy={c} r={r} fill="none" strokeWidth={STROKE} stroke="currentColor" className="opacity-15" />
+            {a.left > 0 ? (
+              <circle
+                cx={c} cy={c} r={r} fill="none" strokeWidth={STROKE} stroke="currentColor" strokeLinecap="round"
+                strokeDasharray={`${(a.left / 100) * len} ${len}`} transform={`rotate(-90 ${c} ${c})`}
+                className={cn('transition-[stroke-dasharray] duration-500 ease-out motion-reduce:transition-none', ARC[a.tone])}
+              />
+            ) : null}
+            {pace && tickAt !== null ? (
+              <line
+                x1={c + (r - TICK / 2) * Math.cos(tickAt)} y1={c + (r - TICK / 2) * Math.sin(tickAt)}
+                x2={c + (r + TICK / 2) * Math.cos(tickAt)} y2={c + (r + TICK / 2) * Math.sin(tickAt)}
+                stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" className="text-fg"
+              />
+            ) : null}
+          </g>
+        );
+      })}
+    </svg>
+  );
 }
 
-const TONE_STROKE: Record<RingTone, string> = { ok: 'text-success', near: 'text-attention', out: 'text-danger' };
-const TONE_TEXT: Record<RingTone, string> = { ok: 'text-fg', near: 'text-attention', out: 'text-danger' };
-
-const SIZE = 36;
-const STROKE = 2.5;
-const R = (SIZE - STROKE) / 2 - 1.5;
-const C = 2 * Math.PI * R;
-
-/** The agent's mark in the text colour (so it follows the theme), a registry agent's own icon, else its initials. */
-function Mark({ p }: { p: Provider }) {
-  const mark = providerMark(p.id);
-  if (mark) {
-    return (
-      <svg viewBox={mark.viewBox} width={16} height={16} aria-hidden preserveAspectRatio="xMidYMid meet" className="shrink-0">
-        {mark.paths.map((x, i) => <path key={i} d={x.d} fill="currentColor" fillOpacity={x.opacity} fillRule={x.evenOdd ? 'evenodd' : undefined} />)}
-      </svg>
-    );
-  }
-  if (p.iconSvg) return <RegistryIcon svg={p.iconSvg} size={16} />;
-  return <span className="text-[10px] font-semibold">{providerInitials(p.name)}</span>;
-}
-
-/** A window's line in the tooltip: its name, how much is used, when it resets. */
-function WindowLine({ w, l, now }: { w: LimitWindow; l: ProviderLimits; now: number }) {
+/** what a screen reader hears: each account and its windows' percent left, then that a click opens Usage */
+function useRingLabel(entry: RingEntry): string {
   const t = useT();
-  const r = usageRing({ ...l, windows: [w], spendLimitReached: false }, now)!;
-  const out = windowOut(w, now);
-  const reset = shortReset(w.resetsAt, now);
+  const providers = useStore((s) => s.providers);
+  const now = useNow(30_000);
+  const parts = entry.accounts.map(({ provider, limits }) => {
+    const name = agentDisplayName(provider, providers);
+    const windows = limits.windows.map((w) => `${windowLabel(t, w)} ${t('prefs.usage.rail.left', { percent: leftOf(w, limits, now) })}`).join(', ');
+    return windows ? `${name}: ${windows}` : name;
+  });
+  return `${parts.join('; ')}. ${t('prefs.usage.rail.opens')}`;
+}
+
+function RingButton({ entry }: { entry: RingEntry }) {
+  const pace = useUsagePace((s) => !!s.on[entry.key]);
+  const open = useRailCard((s) => s.key === entry.key);
+  const label = useRingLabel(entry);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={open}
+      onClick={() => openUsage()}
+      onPointerEnter={(e) => cardIn(entry.key, e.currentTarget)}
+      onPointerLeave={cardOut}
+      onFocus={(e) => cardIn(entry.key, e.currentTarget)}
+      onBlur={cardOut}
+      className="ab-press no-drag relative grid size-9 shrink-0 place-items-center rounded-full text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      data-provider={entry.key}
+    >
+      <Gauge2 ring={entry.ring} pace={pace} />
+      <Mark p={entry.accounts[0]!.provider} />
+    </button>
+  );
+}
+
+function MoreButton({ hidden }: { hidden: RingEntry[] }) {
+  const t = useT();
+  const count = hidden.reduce((n, e) => n + e.accounts.length, 0);
+  return (
+    <button
+      type="button"
+      aria-label={tn('prefs.usage.rail.more', count)}
+      onClick={() => openUsage()}
+      onPointerEnter={(e) => cardIn('+more', e.currentTarget)}
+      onPointerLeave={cardOut}
+      onFocus={(e) => cardIn('+more', e.currentTarget)}
+      onBlur={cardOut}
+      className="ab-press no-drag relative grid size-9 shrink-0 place-items-center rounded-full outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+    >
+      <svg aria-hidden width={SIZE} height={SIZE} className="pointer-events-none absolute inset-px">
+        <circle cx={SIZE / 2} cy={SIZE / 2} r={SIZE / 2 - STROKE / 2} fill="none" strokeWidth={STROKE} stroke="currentColor" className="text-fg opacity-15" />
+      </svg>
+      <span className="text-ui font-semibold tabular-nums text-fg-2">{t('prefs.usage.rail.plus', { count })}</span>
+    </button>
+  );
+}
+
+/* ---------- the card ---------- */
+
+type T = ReturnType<typeof useT>;
+/** a window's name from its length */
+function windowLabel(t: T, w: LimitWindow): string {
+  const n = windowName(w.minutes);
+  if (n.kind === 'hours' || n.kind === 'minutes') return t(`prefs.usage.rail.w.${n.kind}`, { count: n.count });
+  return t(`prefs.usage.rail.w.${n.kind}`);
+}
+
+function countdown(t: T, ms: number): string {
+  const p = countdownParts(ms);
+  if (!p) return '';
+  return p.d ? t('prefs.usage.rail.cd.dh', { d: p.d, h: p.h }) : p.h ? t('prefs.usage.rail.cd.hm', { h: p.h, m: p.m }) : t('prefs.usage.rail.cd.m', { m: p.m });
+}
+
+/** a window's group: none for the windows that count every model, else the models it names */
+const groupOf = (w: LimitWindow): string => (w.scope.kind === 'all' || w.scope.kind === 'rest' ? '' : (w.label.split(' · ')[1] ?? w.models ?? w.label));
+
+function WindowLine({ w, l, pace, now, label }: { w: LimitWindow; l: ProviderLimits; pace: boolean; now: number; label: string }) {
+  const t = useT();
+  const left = leftOf(w, l, now);
+  const tone = toneOf(left);
+  const timeLeft = timeLeftOf(w, now);
+  const reset = w.resetsAt ? countdown(t, w.resetsAt - now) : '';
   return (
     <>
-      <span className="min-w-0 truncate font-normal text-fg-2">{w.label}</span>
-      <span className={cn('text-end font-normal whitespace-nowrap tabular-nums', TONE_TEXT[r.tone])}>{out ? (carriesOn(l) ? t('shared.limit.extraUsage') : t('shared.limit.usedUp')) : t('shared.limit.used', { percent: r.used })}</span>
-      <span className="inline-flex items-center justify-end gap-1 font-normal whitespace-nowrap text-muted tabular-nums">{reset ? <><Icon icon={RefreshCw} size={10} />{reset}</> : null}</span>
+      <span aria-hidden />
+      <span className="min-w-0 truncate text-ui text-muted">{label}</span>
+      <span className="relative h-1 min-w-8 rounded-full bg-[var(--ab-hairline)]">
+        <span className={cn('absolute inset-y-0 start-0 rounded-full', BAR[tone])} style={{ width: `${left}%` }} />
+        {pace && timeLeft !== undefined ? <span className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-fg" style={{ insetInlineStart: `${timeLeft * 100}%` }} /> : null}
+      </span>
+      <span className={cn('text-end text-ui font-semibold whitespace-nowrap tabular-nums', PCT[tone])}>{t('prefs.usage.rail.left', { percent: left })}</span>
+      {reset ? (
+        <Tooltip label={new Date(w.resetsAt!).toLocaleString(intlLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} side="top" always>
+          <span className="text-end text-ui whitespace-nowrap tabular-nums text-muted">{reset}</span>
+        </Tooltip>
+      ) : <span />}
     </>
   );
 }
 
-function RingButton({ provider, limits, ring, name, now }: { provider: Provider; limits: ProviderLimits; ring: UsageRing; name: string; now: number }) {
+function AccountBlock({ provider, limits }: { provider: Provider; limits: ProviderLimits }) {
   const t = useT();
-  const label = `${name}: ${ring.tone === 'out' && ring.used >= 100 ? t('shared.limit.usedUp') : t('shared.limit.used', { percent: ring.used })}`;
-  const tip = (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-1.5">
-        <span className="truncate">{name}</span>
-        {limits.plan ? <span className="shrink-0 font-normal text-muted">{limits.plan}</span> : null}
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1">
-        {limits.windows.map((w) => <WindowLine key={w.id} w={w} l={limits} now={now} />)}
-      </div>
-    </div>
-  );
+  const providers = useStore((s) => s.providers);
+  const now = useNow(30_000);
+  const pace = useUsagePace((s) => !!s.on[provider.id]);
+  const name = agentDisplayName(provider, providers);
+  const canPace = limits.windows.some((w) => w.minutes && w.resetsAt);
+  const windows = [...limits.windows].sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity));
+  const groups = new Map<string, LimitWindow[]>();
+  for (const w of windows) groups.set(groupOf(w), [...(groups.get(groupOf(w)) ?? []), w]);
+  const rows: ReactNode[] = [];
+  for (const [g, ws] of [...groups.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : 0))) {
+    if (g && ws.length > 1) rows.push(<span key={`g:${g}`} className="col-start-2 col-end-6 truncate text-ui text-fg-2">{g}</span>);
+    for (const w of ws) rows.push(<WindowLine key={w.id} w={w} l={limits} pace={pace} now={now} label={g && ws.length === 1 ? g : windowLabel(t, w)} />);
+  }
+  const status = !limits.windows.length
+    ? limits.status === 'error'
+      ? [limits.message ?? t('prefs.usage.rail.st.failed'), t('prefs.usage.unavailable')]
+      : [limitsStatusText(limits, now) || t('prefs.usage.rail.st.none'), t('prefs.usage.unavailable')]
+    : null;
   return (
-    <Tooltip label={tip} side="right" always>
-      <button
-        type="button"
-        aria-label={label}
-        onClick={() => openUsage()}
-        className="ab-press no-drag relative grid size-[36px] shrink-0 place-items-center rounded-full text-fg-2 outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] hover:text-fg active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-        data-provider={provider.id}
-      >
-        <svg aria-hidden width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="pointer-events-none absolute inset-0 -rotate-90">
-          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" strokeWidth={STROKE} className="stroke-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)]" />
-          <circle
-            cx={SIZE / 2}
-            cy={SIZE / 2}
-            r={R}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-            strokeDasharray={C}
-            strokeDashoffset={C * (1 - Math.max(0, Math.min(100, ring.used)) / 100)}
-            className={cn('transition-[stroke-dashoffset,color] duration-500 ease-out motion-reduce:transition-none', TONE_STROKE[ring.tone], ring.used <= 0 && 'opacity-0')}
-          />
-        </svg>
-        <Mark p={provider} />
-      </button>
-    </Tooltip>
+    <div className="group/acct grid grid-cols-[16px_auto_minmax(32px,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-control-sm p-1">
+      <span className="grid size-4 place-items-center"><Mark p={provider} size={16} /></span>
+      <span className="col-span-3 min-w-0 truncate text-ui font-semibold text-fg">{name}</span>
+      <span className="flex justify-end">
+        {canPace ? (
+          <Tooltip label={t(pace ? 'prefs.usage.rail.paceHide' : 'prefs.usage.rail.paceShow')} side="top" always>
+            <button
+              type="button"
+              aria-label={t(pace ? 'prefs.usage.rail.paceHide' : 'prefs.usage.rail.paceShow')}
+              aria-pressed={pace}
+              onClick={() => togglePace(provider.id)}
+              className="grid size-4 place-items-center rounded-full text-muted opacity-0 outline-none transition-opacity duration-[120ms] group-hover/acct:opacity-100 hover:text-fg focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+            >
+              <Icon icon={pace ? EyeOff : Eye} size={12} />
+            </button>
+          </Tooltip>
+        ) : null}
+      </span>
+      {status ? (
+        <>
+          <span aria-hidden />
+          <span className="col-span-3 min-w-0 truncate text-ui text-muted">{status[0]}</span>
+          <span className="text-end text-ui font-semibold text-fg">{status[1]}</span>
+        </>
+      ) : rows}
+      {limits.extra?.inUse || limits.extra?.usedUsd !== undefined ? (
+        <>
+          <span aria-hidden />
+          <span className="col-span-4 min-w-0 truncate text-ui text-muted">{t('shared.limit.extraUsage')} · {extraUsageText(limits.extra)}</span>
+        </>
+      ) : null}
+    </div>
   );
 }
 
-/**
- * Above the rail's foot: a ring per signed-in agent with plan limits (Settings › Usage's numbers, as the computer last
- * read them), its mark inside, filled with how much of its tightest window is used. Hover lists every window; a click
- * opens the Usage page on its card. Nothing at all when no agent has numbers.
- */
+function RailCard({ entries }: { entries: RingEntry[] }) {
+  const t = useT();
+  const { key, rect } = useRailCard();
+  const panel = useRef<HTMLDivElement>(null);
+  const [fade, setFade] = useState({ top: false, bottom: false });
+  const list = key === '+more' ? entries : entries.filter((e) => e.key === key);
+  const measure = () => {
+    const el = panel.current;
+    if (!el) return;
+    setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 });
+  };
+  useLayoutEffect(measure, [key, rect]);
+  if (!key || !rect || !list.length) return null;
+  const width = Math.min(340, window.innerWidth - 16);
+  const mask = fade.top && fade.bottom ? 'linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent)' : fade.top ? 'linear-gradient(transparent, #000 24px)' : fade.bottom ? 'linear-gradient(#000 calc(100% - 24px), transparent)' : undefined;
+  return createPortal(
+    <div
+      role="dialog"
+      aria-label={t('settings.page.usage')}
+      onPointerEnter={cardStay}
+      onPointerLeave={cardOut}
+      className="glass-popover ab-pop squircle fixed z-[90] flex flex-col gap-2 rounded-pop p-2 text-fg [animation:usage-card-in_120ms_ease-out] motion-reduce:[animation:none]"
+      style={{ left: rect.right + 8, bottom: window.innerHeight - rect.bottom, width, maxHeight: Math.min(window.innerHeight * 0.6, 420) }}
+    >
+      <div className="flex items-center gap-2 ps-1">
+        <Icon icon={Gauge} size={16} className="text-fg" />
+        <span className="text-copy font-semibold">{t('settings.page.usage')}</span>
+      </div>
+      <div ref={panel} onScroll={measure} className="flex min-h-0 flex-col gap-2 overflow-y-auto [scrollbar-width:none]" style={mask ? { maskImage: mask } : undefined}>
+        {list.flatMap((e) => e.accounts).map((a) => <AccountBlock key={a.provider.id} provider={a.provider} limits={a.limits} />)}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/* ---------- the column ---------- */
+
 export function UsageRings() {
   const limits = useStore((s) => s.limits);
   const providers = useStore((s) => s.providers);
-  const now = useNow(60_000);
+  const now = useNow(30_000);
+  const box = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | undefined>(undefined);
+  // the room: the rail's free space above (its spacer) and the rings' own
+  useEffect(() => {
+    const el = box.current;
+    const spacer = el?.previousElementSibling as HTMLElement | null;
+    if (!el || !spacer) return;
+    const measure = () => setHeight(spacer.clientHeight + el.clientHeight - 8);
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(spacer);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => () => clear(), []);
   const rings = usageRings(limits, providers, now);
-  if (!rings.length) return null;
+  const { shown, hidden } = fitRings(rings, ringSlots(height));
+  const key = useRailCard((s) => s.key);
+  const cardEntries = key === '+more' ? hidden : shown;
   return (
-    <div className="mb-1.5 flex flex-col items-center gap-1.5">
-      {rings.map((r) => <RingButton key={r.provider.id} {...r} name={agentDisplayName(r.provider, providers)} now={now} />)}
+    <div ref={box} className="mb-1.5 flex shrink-0 flex-col items-center gap-1.5 empty:mb-0">
+      {shown.map((r) => <RingButton key={r.key} entry={r} />)}
+      {hidden.length ? <MoreButton hidden={hidden} /> : null}
+      <RailCard entries={cardEntries} />
     </div>
   );
 }
+
+export { usageRing, usageRings };
