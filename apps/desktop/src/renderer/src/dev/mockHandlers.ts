@@ -14,7 +14,7 @@ import {
   type Bot, type Channel, type Messenger, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type RoutineRun, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, ThreadSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGroupChat, groupChats, cardBrand, type GitSetup, type MacControlStatus, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type PasswordManagerId, type PasswordManagerState, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
@@ -350,21 +350,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'threads.tree': (p) => treeOf(g.db.threads, g.thread(p.id).id),
     'threads.task': (p) => g.setTask(p.id, p.action === 'stop' ? 'stopped' : 'working'),
     'threads.archive': (p) => g.patchThread(p.id, { archivedAt: p.archived ? Date.now() : undefined }),
-    // the person starts a side thread: queued, then at work, then done with a short report
-    'threads.startSide': (p) => {
-      const parent = g.thread(p.parentId);
-      const now = Date.now();
-      const id = `th_side_${now.toString(36)}`;
-      const t = ThreadSchema.parse({
-        id, botId: parent.botId, title: p.title, providerId: parent.providerId, cwd: parent.cwd, status: 'idle', createdAt: now, updatedAt: now, lastActiveAt: 0,
-        task: { parentId: parent.id, rootId: parent.task?.rootId ?? parent.id, depth: (parent.task?.depth ?? 0) + 1, state: 'queued', brief: p.brief, ...(p.attachments?.length ? { files: p.attachments.map((a) => a.id) } : {}), by: 'person', startedAt: now },
-      });
-      g.db.threads = [t, ...g.db.threads];
-      g.emit('thread.updated', t);
-      setTimeout(() => g.setTask(id, 'working'), 1500);
-      setTimeout(() => g.setTask(id, 'done'), 9000);
-      return t;
-    },
+    'threads.startSide': () => { throw new GatewayError('unavailable', 'Side threads are not available in the mock yet'); },
     'threads.warm': async (p) => {
       const t = p.threadId ? g.thread(p.threadId) : chatFor(p.botId);
       if (p.retry) {

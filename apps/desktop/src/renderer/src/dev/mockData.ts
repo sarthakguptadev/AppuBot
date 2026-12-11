@@ -24,7 +24,7 @@ import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, 
 export interface MockOptions {
   onboarded: boolean;
   /** `?main=search&q=…` opens Search with that query; `?main=dashboard` the Dashboard (`&dashboard=empty|ask`, dev/mockDashboard.ts); `?main=library` the Library (`&library=empty`, dev/mockLibrary.ts); `?main=planning` Planning; `?main=workflows` Workflows (`&workflows=empty`, dev/mockWorkflows.ts); `?main=usage` Usage */
-  main?: 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'threads' | 'usage';
+  main?: 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'usage';
   search?: string;
   theme?: 'light' | 'dark';
   panel?: RightTab;
@@ -68,8 +68,6 @@ export interface MockOptions {
   threadList: boolean;
   /** `?tasks=1`: Appu's current chat started side threads, in every state (one with two of its own), and the computer names `threads` */
   tasks: boolean;
-  /** `?board=1`: side threads of Appu and Ledger in every group of the Threads page, two archived past the fold; `?board=empty`: none */
-  board?: 'full' | 'empty';
   /** `?main=1`: Appu has a main thread (`Bot.mainThreadId`) that started three threads; `?main=upgrade`: Appu's first look after the upgrade (a fresh main thread, its old chats listed as threads) */
   mainThread?: 'on' | 'upgrade';
   /** `?main=1&done=1`: every thread main started is done */
@@ -163,7 +161,7 @@ export function readOptions(): MockOptions {
   const panel = q.get('panel');
   return {
     onboarded: q.get('onboarding') !== '1',
-    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : q.get('main') === 'planning' ? 'planning' : q.get('main') === 'workflows' ? 'workflows' : q.get('main') === 'threads' ? 'threads' : q.get('main') === 'usage' ? 'usage' : undefined,
+    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : q.get('main') === 'planning' ? 'planning' : q.get('main') === 'workflows' ? 'workflows' :  q.get('main') === 'usage' ? 'usage' : undefined,
     search: q.get('q') ?? undefined,
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
@@ -187,7 +185,6 @@ export function readOptions(): MockOptions {
     unread: q.get('unread') === '1',
     threadList: q.get('threadlist') === '1',
     tasks: q.get('tasks') === '1',
-    board: q.get('board') === '1' ? 'full' : q.get('board') === 'empty' ? 'empty' : undefined,
     mainThread: q.get('main') === '1' ? 'on' : q.get('main') === 'upgrade' ? 'upgrade' : undefined,
     threadsDone: q.get('done') === '1',
     editor: q.get('editor') === '1',
@@ -631,7 +628,6 @@ export function buildSeed(opts: MockOptions): Seed {
       thread({ id: 'th_appu_gym', botId: IDS.appu, title: 'Find a gym near the office', lastMessagePreview: 'Three options within a 10-minute walk.', createdAt: ago(12 * DAY), lastActiveAt: ago(12 * DAY) }),
     ] : []),
     ...(opts.tasks ? taskThreads() : []),
-    ...(opts.board === 'full' ? boardThreads() : []),
     ...(opts.mainThread === 'on' ? mainThreads(opts.threadsDone) : opts.mainThread === 'upgrade' ? [thread({ id: MAIN_NEW, botId: IDS.appu, title: 'Appu', createdAt: ago(MIN), lastActiveAt: ago(MIN) })] : []),
     thread({ id: IDS.ledgerChat, botId: IDS.ledger, title: 'New chat', ...(opts.busy ? { status: 'running' as const } : {}), createdAt: ago(7 * DAY), lastActiveAt: ago(5 * HOUR) }),
     thread({ id: IDS.expenses, botId: IDS.ledger, title: 'Telegram chat', source: 'channel', channel: 'telegram:4242', createdAt: ago(2 * DAY + 3 * HOUR) }),
@@ -739,33 +735,6 @@ export function taskThreads(): Thread[] {
     side('th_task_vendors', 'List this month’s vendors', 'done', ago(40 * MIN), { report: ['done', 'Found 23 vendors billed in October; 3 are new this month (Brightline Studio, Kaveri Logistics, Nimbus Cloud). The list is in gst/oct/vendors.csv.'] }),
     side('th_task_rates', 'Find GST rate changes for 2026', 'done', ago(38 * MIN), { agent: 'claude-code', report: ['done', 'Two changes apply from 1 October: SaaS stays at 18%, and courier services move from 18% to 12%. Kaveri Logistics invoices need the new rate.'] }),
     side('th_task_acme', 'Summarise the Acme contract', 'done', ago(36 * MIN), { agent: 'cursor', report: ['done', 'Acme pays ₹4.2 L a quarter, net 30, with GST on top; the contract renews on 1 April unless either side gives 60 days’ notice.'] }),
-  ];
-}
-
-/** `?board=1`: the Threads page with every group: Appu's and Ledger's side threads, three archived */
-export function boardThreads(): Thread[] {
-  const side = (id: string, botId: string, title: string, state: string, at: number, agent = 'codex', archived?: number): Thread => {
-    const ended = state === 'done' || state === 'failed' || state === 'stopped';
-    return thread({
-      id, botId, title, providerId: agent, modelId: TASK_MODELS[agent]![0]!.id, models: TASK_MODELS[agent]!,
-      status: threadStatusOf(state as TaskState), createdAt: at, updatedAt: at + MIN, lastActiveAt: 0,
-      ...(archived ? { archivedAt: archived } : {}),
-      task: {
-        parentId: botId === IDS.appu ? IDS.main : IDS.ledgerChat, rootId: botId === IDS.appu ? IDS.main : IDS.ledgerChat, depth: 1, state, brief: title, by: 'person',
-        maxTurns: 30, turns: ended ? 5 : 2, live: 0, total: 0, startedAt: at, ...(ended ? { endedAt: at + 4 * MIN, report: { status: state, summary: title, at: at + 4 * MIN } } : {}),
-      },
-    });
-  };
-  return [
-    side('th_b_venues', IDS.appu, 'Shortlist venues for the team offsite in Goa', 'done', ago(9 * MIN), 'claude-code'),
-    side('th_b_notes', IDS.appu, 'Turn Monday’s meeting notes into action items', 'waiting', ago(6 * MIN), 'claude-code'),
-    side('th_b_gst', IDS.ledger, 'Match October invoices against the bank statement', 'working', ago(4 * MIN)),
-    side('th_b_paper', IDS.appu, 'Read the pricing paper and sum it up in five lines', 'working', ago(3 * MIN), 'claude-code'),
-    side('th_b_hiring', IDS.appu, 'Summarise this week’s hiring pipeline', 'queued', ago(2 * MIN)),
-    side('th_b_refund', IDS.ledger, 'Chase the Nimbus Cloud refund', 'failed', ago(20 * MIN), 'grok'),
-    side('th_b_crm', IDS.ledger, 'Clean up duplicate contacts in the CRM', 'done', ago(2 * HOUR), 'codex', ago(80 * MIN)),
-    side('th_b_flights', IDS.appu, 'Compare flights to Bengaluru for Friday', 'done', ago(3 * HOUR), 'claude-code', ago(2 * HOUR)),
-    side('th_b_cab', IDS.appu, 'Book a cab for Saturday morning', 'done', ago(5 * HOUR), 'codex', ago(4 * HOUR)),
   ];
 }
 

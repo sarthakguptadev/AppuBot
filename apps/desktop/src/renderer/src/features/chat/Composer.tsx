@@ -67,13 +67,6 @@ export interface ComposerProps {
   addItems?: (insert: (text: string) => void) => MenuItem[];
   /** who "@" offers in a group's room: its members (and @everyone when there are several); a bot's chat offers the user's other bots */
   mentionable?: readonly Bot[];
-  /**
-   * the Threads page's box: this in the +'s place (its bot picker), pasted pictures and dropped files as in a chat (the
-   * box grows to two rows with them), and the round button is always Send
-   */
-  lead?: ReactNode;
-  /** what the box opens with besides its draft: pictures and files handed back (the Threads page's undo) */
-  seed?: { images: readonly { mimeType: string; data: string }[]; paths: readonly string[]; blobs: readonly File[] };
 }
 
 /** What you sent in this thread, newest first (the text you typed; repeats once): ↑ in an empty box walks back through it. */
@@ -249,7 +242,7 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   );
 });
 
-export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable, lead, seed }: ComposerProps) {
+export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);
@@ -276,17 +269,11 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
 
-  // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts); what the
-  // box is handed back (`seed`) comes instead
+  // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts)
   const extras = useRef<DraftExtras>({ images, paths, files, quotes });
   extras.current = { images, paths, files, quotes };
-  const seeded = useRef(seed);
-  seeded.current = seed;
   useEffect(() => {
-    const s = seeded.current;
-    const kept = s
-      ? { images: s.images.map((im, i) => ({ ...im, id: `seed${i}`, preview: `data:${im.mimeType};base64,${im.data}` })), paths: [...s.paths], files: [...s.blobs], quotes: [] }
-      : draftExtras(draftKey);
+    const kept = draftExtras(draftKey);
     setText(drafts.get(draftKey) ?? ''); setImages(kept?.images ?? []); setPaths(kept?.paths ?? []); setFiles(kept?.files ?? []); setQuotes(kept?.quotes ?? []);
     recall.current = null;
     if (autoFocus) ta.current?.focus();
@@ -371,7 +358,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // with nothing typed, send's slot starts voice mode instead
-  const voiceSlot = voice && !!bot && !lead && !hasDraft && !sending && !dictating;
+  const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
 
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
@@ -521,14 +508,13 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[border-radius,border-color] duration-200 ease-rare',
             dragging && 'border-accent',
             docked && 'rounded-t-md border-t-transparent',
-            !!lead && 'items-center p-[7px]',
           )}
           data-dragging={dragging ? '' : undefined}
           data-tall={tall ? '' : undefined}
         >
           {/* the parts by grid area (index.css .chat-composer): + | the draft | the buttons, the draft on a row of its own once tall */}
           <div className="flex [grid-area:add]">
-            {lead ? lead : plain ? (
+            {plain ? (
               // a group's room: files by path on this Mac (the bots read them there), and the caller's rows
               <AddButton files={!remote} extra={plainItems} onFiles={attachFiles} focus={ta} />
             ) : <AddButton onFiles={attachFiles} onBlobs={remote ? keepFiles : undefined} focus={ta} />}
