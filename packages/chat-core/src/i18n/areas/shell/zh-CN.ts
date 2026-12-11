@@ -1470,4 +1470,6 @@ export default {
   'workflows.latestResults': '最新结果',
   'workflows.olderRuns': '显示更早的运行',
   'workflows.progress': '运行进度',
+  "agents.custom.usageCommand": "用量命令（可选）",
+  "agents.custom.usageCommandHint": "最多每 5 分钟询问一次，回答显示在侧栏中。",
 } satisfies Translation<typeof en>;

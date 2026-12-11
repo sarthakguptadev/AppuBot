@@ -1470,4 +1470,6 @@ export default {
   'workflows.latestResults': 'Kết quả mới nhất',
   'workflows.olderRuns': 'Hiện các lần chạy cũ hơn',
   'workflows.progress': 'Tiến độ lần chạy',
+  "agents.custom.usageCommand": "Lệnh xem mức dùng (không bắt buộc)",
+  "agents.custom.usageCommandHint": "Hỏi tối đa 5 phút một lần; câu trả lời hiện ở thanh bên.",
 } satisfies Translation<typeof en>;

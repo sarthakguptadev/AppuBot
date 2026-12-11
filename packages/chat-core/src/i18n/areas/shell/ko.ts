@@ -1470,4 +1470,6 @@ export default {
   'workflows.latestResults': '최신 결과',
   'workflows.olderRuns': '이전 실행 보기',
   'workflows.progress': '실행 진행률',
+  "agents.custom.usageCommand": "사용량 명령 (선택)",
+  "agents.custom.usageCommandHint": "최대 5분마다 묻고, 답은 사이드바에 표시됩니다.",
 } satisfies Translation<typeof en>;

@@ -130,3 +130,15 @@ export function countdownParts(ms: number): { d: number; h: number; m: number } 
   const mins = Math.ceil(ms / 60_000);
   return { d: Math.floor(mins / 1440), h: Math.floor((mins % 1440) / 60), m: mins % 60 };
 }
+
+/** a custom agent's answer to its usage command (`Provider.usageCommand`), for its own rail button */
+export interface AgentText { provider: Provider; text: string }
+
+/** the signed-in, switched-on custom agents with a usage command that have answered it, in the agents' order */
+export function agentTexts(limits: readonly ProviderLimits[], providers: readonly Provider[]): AgentText[] {
+  return providers.flatMap((p) => {
+    if (!p.usageCommand || p.enabled === false || p.auth?.state === 'logged_out') return [];
+    const text = limits.find((l) => l.providerId === p.id)?.text?.trim();
+    return text ? [{ provider: p, text }] : [];
+  });
+}

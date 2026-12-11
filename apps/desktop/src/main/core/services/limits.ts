@@ -26,7 +26,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PROFILE_HOME_ENV, providerBase, type LimitSample, type Provider, type ProviderLimits } from '@appubot/protocol';
+import { PROFILE_HOME_ENV, USAGE_TEXT_MAX, providerBase, type LimitSample, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
 import { addLimitSamples, agentDisplayName, heldWindow, limitsForModel, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
@@ -57,6 +57,9 @@ const ANTIGRAVITY_USAGE_MIN = '1.4.1';
 const ANTIGRAVITY_TIMEOUT_MS = 60_000;
 /** Grok's process for one billing answer */
 const GROK_TIMEOUT_MS = 20_000;
+/** a custom agent's usage command: at most this often, and this long for its answer */
+export const CUSTOM_USAGE_GAP_MS = 5 * 60_000;
+const CUSTOM_USAGE_TIMEOUT_MS = 60_000;
 
 /** agents with plan limits, by their base or registry id (`kindOf`) */
 const AGENTS = new Set(['claude-code', 'codex', 'opencode', 'grok', 'cursor', 'kimi', 'antigravity-acp']);
@@ -300,7 +303,7 @@ export class LimitsService {
   private candidates(scope: LoginScope): Provider[] {
     let list: Provider[] = [];
     try { list = this.ctx.s.providers.list(scope); } catch (e) { this.ctx.log.warn('limits: providers', errMsg(e)); }
-    return list.filter((p) => (p.installed && p.enabled !== false && (AGENTS.has(kindOf(p)) || isAppubotAi(p.id))));
+    return list.filter((p) => (p.installed && p.enabled !== false && (AGENTS.has(kindOf(p)) || isAppubotAi(p.id) || !!p.usageCommand)));
   }
 
   /** the home the scope's agents read their files from (a member's own on a team's computer) */
@@ -410,6 +413,14 @@ export class LimitsService {
       const now = () => Date.now();
       const unavailable = (message: string, source: ProviderLimits['source']) => this.put(key, { limits: { providerId, status: 'unavailable', message, windows: [], updatedAt: now(), source }, fetchedAt: startedAt });
       const webFetch = this.ctx.deps.fetch ?? fetch;
+      if (spec.usageCommand && !spec.builtin && !spec.registry) {
+        // a custom agent's own usage command: asked at most every 5 minutes, its answer shown as it is
+        if (prev?.fetchedAt && startedAt - prev.fetchedAt < CUSTOM_USAGE_GAP_MS) return;
+        const answer = (await this.sidePrompt(providerId, scope, spec.usageCommand, CUSTOM_USAGE_TIMEOUT_MS)).trim();
+        if (!answer) return fail(t('main.limits.noNumbers', { name: spec.name }));
+        this.put(key, { limits: { providerId, status: 'ok', windows: [], text: answer.slice(0, USAGE_TEXT_MAX), updatedAt: now(), source: 'none' }, fetchedAt: startedAt });
+        return;
+      }
       if (base === 'claude-code') {
         const cli = await adapterCli(spec, env);
         if (!cli) return fail(t('main.limits.notInstalled', { name: 'Claude Code' }));

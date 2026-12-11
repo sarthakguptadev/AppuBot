@@ -66,6 +66,8 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
       out.push({ providerId: p.id, status: 'unavailable', message: 'Your own providers: no plan limits', windows: [], updatedAt, source: 'opencode-go' });
     } else if (p.id === 'grok') {
       out.push({ providerId: p.id, plan: 'SuperGrok', status: 'ok', updatedAt, source: 'grok', windows: [{ id: 'grok:period', label: 'Week', minutes: 10080, usedPercent: 6, resetsAt: now + 5 * DAY + 6 * HOUR, scope: { kind: 'all' } }] });
+    } else if (p.usageCommand) {
+      out.push({ providerId: p.id, status: 'ok', windows: [], text: 'Requests today: 412 of 2,000\nTokens this month: 8.3M\nResets at midnight (UTC+8)', updatedAt, source: 'none' });
     } else if (p.id === 'cursor') {
       out.push({ providerId: p.id, plan: 'Premium', status: 'ok', updatedAt, source: 'cursor', windows: [{ id: 'cursor:total', label: 'Week', minutes: 10080, usedPercent: 7, resetsAt: now + 4 * DAY + 20 * HOUR, scope: { kind: 'all' } }] });
     } else if (p.id === 'antigravity-acp' || p.registry?.id === 'antigravity-acp') {

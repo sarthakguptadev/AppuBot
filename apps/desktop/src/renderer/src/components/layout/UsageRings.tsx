@@ -4,7 +4,7 @@ import type { LimitWindow, Provider, ProviderLimits } from '@appubot/protocol';
 import { agentDisplayName, extraUsageText, intlLocale, limitsStatusText, providerInitials, providerMark } from '@appubot/chat-core';
 import { providerBase } from '@appubot/protocol';
 import { create } from 'zustand';
-import { Eye, EyeOff, Gauge } from '../ui/icons';
+import { Eye, EyeOff, Gauge, SquareTerminal } from '../ui/icons';
 import { Icon, Tooltip, cn } from '../ui';
 import { tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -13,7 +13,7 @@ import { useNow } from '../../features/providers/useLimits';
 import { openUsage } from '../../features/usage/usageFocus';
 import { togglePace, useUsagePace } from './usagePace';
 import './usageRings.css';
-import { countdownParts, fitRings, leftOf, ringSlots, timeLeftOf, toneOf, usageRing, usageRings, windowName, type RingEntry, type RingTone, type UsageRing } from './usageRingModel';
+import { agentTexts, countdownParts, fitRings, leftOf, ringSlots, timeLeftOf, toneOf, usageRing, usageRings, windowName, type AgentText, type RingEntry, type RingTone, type UsageRing } from './usageRingModel';
 
 /*
  * The rail's plan-limit rings, above its foot: one per signed-in account with numbers, two arcs of what is left (the
@@ -153,6 +153,29 @@ function MoreButton({ hidden }: { hidden: RingEntry[] }) {
   );
 }
 
+/** a custom agent with a usage command: a terminal prompt whose card shows its last answer */
+function AgentTextButton({ p }: { p: Provider }) {
+  const t = useT();
+  const providers = useStore((s) => s.providers);
+  const open = useRailCard((s) => s.key === `text:${p.id}`);
+  return (
+    <button
+      type="button"
+      aria-label={`${agentDisplayName(p, providers)}. ${t('prefs.usage.rail.opens')}`}
+      aria-expanded={open}
+      onClick={() => openUsage()}
+      onPointerEnter={(e) => cardIn(`text:${p.id}`, e.currentTarget)}
+      onPointerLeave={cardOut}
+      onFocus={(e) => cardIn(`text:${p.id}`, e.currentTarget)}
+      onBlur={cardOut}
+      className="ab-press no-drag grid size-9 shrink-0 place-items-center rounded-full text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+      data-provider={p.id}
+    >
+      <Icon icon={SquareTerminal} size={16} />
+    </button>
+  );
+}
+
 /* ---------- the card ---------- */
 
 type T = ReturnType<typeof useT>;
@@ -253,9 +276,11 @@ export function AccountBlock({ provider, limits }: { provider: Provider; limits:
   );
 }
 
-function RailCard({ entries }: { entries: RingEntry[] }) {
+function RailCard({ entries, texts }: { entries: RingEntry[]; texts: AgentText[] }) {
   const t = useT();
   const { key, rect } = useRailCard();
+  const providers = useStore((s) => s.providers);
+  const said = key?.startsWith('text:') ? texts.find((x) => `text:${x.provider.id}` === key) : undefined;
   const panel = useRef<HTMLDivElement>(null);
   const [fade, setFade] = useState({ top: false, bottom: false });
   const list = key === '+more' ? entries : entries.filter((e) => e.key === key);
@@ -265,6 +290,22 @@ function RailCard({ entries }: { entries: RingEntry[] }) {
     setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 });
   };
   useLayoutEffect(measure, [key, rect]);
+  if (said && rect) {
+    return createPortal(
+      <div
+        role="dialog"
+        aria-label={agentDisplayName(said.provider, providers)}
+        onPointerEnter={cardStay}
+        onPointerLeave={cardOut}
+        className="glass-popover ab-pop squircle fixed z-[90] flex flex-col gap-1 overflow-y-auto rounded-pop p-3 text-fg [animation:usage-card-in_120ms_ease-out] motion-reduce:[animation:none]"
+        style={{ left: rect.right + 8, bottom: window.innerHeight - rect.bottom, width: Math.min(340, window.innerWidth - 16), maxHeight: Math.min(window.innerHeight * 0.6, 420) }}
+      >
+        <h2 className="text-copy font-semibold">{agentDisplayName(said.provider, providers)}</h2>
+        <p className="selectable text-ui whitespace-pre-wrap text-fg-2 [overflow-wrap:anywhere]">{said.text}</p>
+      </div>,
+      document.body,
+    );
+  }
   if (!key || !rect || !list.length) return null;
   const width = Math.min(340, window.innerWidth - 16);
   const mask = fade.top && fade.bottom ? 'linear-gradient(transparent, #000 24px, #000 calc(100% - 24px), transparent)' : fade.top ? 'linear-gradient(transparent, #000 24px)' : fade.bottom ? 'linear-gradient(#000 calc(100% - 24px), transparent)' : undefined;
@@ -309,15 +350,17 @@ export function UsageRings() {
     return () => ro.disconnect();
   }, []);
   useEffect(() => () => clear(), []);
-  const rings = usageRings(limits, providers, now);
-  const { shown, hidden } = fitRings(rings, ringSlots(height));
+  const texts = agentTexts(limits, providers);
+  const rings = usageRings(limits, providers.filter((p) => !p.usageCommand), now);
+  const { shown, hidden } = fitRings(rings, Math.max(1, ringSlots(height) - texts.length));
   const key = useRailCard((s) => s.key);
   const cardEntries = key === '+more' ? hidden : shown;
   return (
     <div ref={box} className="mb-1.5 flex shrink-0 flex-col items-center gap-1.5 empty:mb-0">
+      {texts.map((x) => <AgentTextButton key={x.provider.id} p={x.provider} />)}
       {shown.map((r) => <RingButton key={r.key} entry={r} />)}
       {hidden.length ? <MoreButton hidden={hidden} /> : null}
-      <RailCard entries={cardEntries} />
+      <RailCard entries={cardEntries} texts={texts} />
     </div>
   );
 }

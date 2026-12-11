@@ -562,7 +562,7 @@ export const Methods = {
    * `signIn`: an agent with no login check of its own (the ACP registry's) is started once to see whether its login works.
    */
   'providers.refresh': { params: z.object({ ids: z.array(Id).optional(), signIn: z.boolean().optional() }).default({}), result: z.array(ProviderSchema) },
-  'providers.upsert': { params: ProviderSchema.pick({ id: true, name: true, description: true, command: true, args: true, env: true, icon: true, enabled: true, installHint: true }).partial({ description: true, args: true, env: true, icon: true, enabled: true, installHint: true }), result: ProviderSchema },
+  'providers.upsert': { params: ProviderSchema.pick({ id: true, name: true, description: true, command: true, args: true, env: true, icon: true, enabled: true, installHint: true, usageCommand: true }).partial({ description: true, args: true, env: true, icon: true, enabled: true, installHint: true, usageCommand: true }), result: ProviderSchema },
   'providers.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** `terminal`: the install line was opened in a terminal window, to finish there; else the install ran here and is over */
   'providers.install': { params: z.object({ id: Id }), result: z.object({ ok: z.boolean(), output: z.string(), terminal: z.boolean().optional() }) },

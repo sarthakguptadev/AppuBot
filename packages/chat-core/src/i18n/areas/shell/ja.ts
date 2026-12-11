@@ -1470,4 +1470,6 @@ export default {
   'workflows.latestResults': '最新の結果',
   'workflows.olderRuns': '以前の実行を表示',
   'workflows.progress': '実行の進行状況',
+  "agents.custom.usageCommand": "使用量コマンド（任意）",
+  "agents.custom.usageCommandHint": "最大5分ごとに送信され、回答はサイドバーに表示されます。",
 } satisfies Translation<typeof en>;

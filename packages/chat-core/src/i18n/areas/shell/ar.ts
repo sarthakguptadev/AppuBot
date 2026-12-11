@@ -1630,4 +1630,6 @@ export default {
   'workflows.latestResults': 'أحدث النتائج',
   'workflows.olderRuns': 'عرض التشغيلات الأقدم',
   'workflows.progress': 'تقدم التشغيل',
+  "agents.custom.usageCommand": "أمر الاستخدام (اختياري)",
+  "agents.custom.usageCommandHint": "يُرسل مرة كل 5 دقائق على الأكثر؛ ويظهر الرد في الشريط الجانبي.",
 } satisfies Translation<typeof en>;

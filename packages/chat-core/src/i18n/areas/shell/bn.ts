@@ -1502,4 +1502,6 @@ export default {
   'workflows.latestResults': 'সর্বশেষ ফলাফল',
   'workflows.olderRuns': 'পুরোনো রান দেখান',
   'workflows.progress': 'রানের অগ্রগতি',
+  "agents.custom.usageCommand": "ব্যবহারের কমান্ড (ঐচ্ছিক)",
+  "agents.custom.usageCommandHint": "সর্বোচ্চ প্রতি ৫ মিনিটে জিজ্ঞাসা করা হয়; উত্তর সাইডবারে দেখা যায়।",
 } satisfies Translation<typeof en>;

@@ -1566,4 +1566,6 @@ export default {
   'workflows.latestResults': 'Останні результати',
   'workflows.olderRuns': 'Показати старіші запуски',
   'workflows.progress': 'Хід запуску',
+  "agents.custom.usageCommand": "Команда використання (необов’язково)",
+  "agents.custom.usageCommandHint": "Запитується не частіше ніж раз на 5 хвилин; відповідь видно на бічній панелі.",
 } satisfies Translation<typeof en>;

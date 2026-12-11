@@ -1470,4 +1470,6 @@ export default {
   'workflows.latestResults': 'ผลลัพธ์ล่าสุด',
   'workflows.olderRuns': 'แสดงการเรียกใช้ที่เก่ากว่า',
   'workflows.progress': 'ความคืบหน้าของการเรียกใช้',
+  "agents.custom.usageCommand": "คำสั่งดูการใช้งาน (ไม่บังคับ)",
+  "agents.custom.usageCommandHint": "ถามได้สูงสุดทุก 5 นาที คำตอบจะแสดงในแถบด้านข้าง",
 } satisfies Translation<typeof en>;

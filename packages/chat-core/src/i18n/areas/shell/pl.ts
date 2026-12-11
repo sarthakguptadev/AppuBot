@@ -1566,4 +1566,6 @@ export default {
   'workflows.latestResults': 'Najnowsze wyniki',
   'workflows.olderRuns': 'Pokaż starsze uruchomienia',
   'workflows.progress': 'Postęp uruchomienia',
+  "agents.custom.usageCommand": "Polecenie użycia (opcjonalnie)",
+  "agents.custom.usageCommandHint": "Wysyłane najwyżej co 5 minut; odpowiedź widać na pasku bocznym.",
 } satisfies Translation<typeof en>;

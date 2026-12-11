@@ -1557,4 +1557,6 @@ export const en = {
   'workflows.latestResults': 'Latest results',
   'workflows.olderRuns': 'Show older runs',
   'workflows.progress': 'Run progress',
+  'agents.custom.usageCommand': 'Usage command (optional)',
+  'agents.custom.usageCommandHint': 'Asked at most every 5 minutes; the answer shows in the rail.',
 } as const;

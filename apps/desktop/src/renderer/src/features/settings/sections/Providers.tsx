@@ -31,6 +31,7 @@ function upsertParams(p: Provider, patch: Partial<Provider> = {}) {
   return {
     id: next.id, name: next.name, description: next.description, command: next.command, args: next.args,
     env: next.env, icon: next.icon, enabled: next.enabled, installHint: next.installHint,
+    ...(next.usageCommand ? { usageCommand: next.usageCommand } : {}),
   };
 }
 

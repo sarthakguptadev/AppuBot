@@ -1502,4 +1502,6 @@ export default {
   'workflows.latestResults': 'नवीनतम नतीजे',
   'workflows.olderRuns': 'पुराने रन दिखाएँ',
   'workflows.progress': 'रन की प्रगति',
+  "agents.custom.usageCommand": "उपयोग कमांड (वैकल्पिक)",
+  "agents.custom.usageCommandHint": "अधिकतम हर 5 मिनट में पूछा जाता है; जवाब साइडबार में दिखता है।",
 } satisfies Translation<typeof en>;

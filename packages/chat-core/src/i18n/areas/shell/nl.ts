@@ -1502,4 +1502,6 @@ export default {
   'workflows.latestResults': 'Nieuwste resultaten',
   'workflows.olderRuns': 'Oudere runs tonen',
   'workflows.progress': 'Voortgang van de run',
+  "agents.custom.usageCommand": "Gebruiksopdracht (optioneel)",
+  "agents.custom.usageCommandHint": "Hooguit elke 5 minuten gevraagd; het antwoord staat in de zijbalk.",
 } satisfies Translation<typeof en>;

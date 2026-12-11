@@ -1502,4 +1502,6 @@ export default {
   'workflows.latestResults': 'Son sonuçlar',
   'workflows.olderRuns': 'Eski çalıştırmaları göster',
   'workflows.progress': 'Çalıştırma ilerlemesi',
+  "agents.custom.usageCommand": "Kullanım komutu (isteğe bağlı)",
+  "agents.custom.usageCommandHint": "En fazla 5 dakikada bir sorulur; yanıt kenar çubuğunda görünür.",
 } satisfies Translation<typeof en>;
