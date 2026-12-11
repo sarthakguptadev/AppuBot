@@ -10,6 +10,7 @@ import { ZOOM_MAX, ZOOM_MIN, ZOOM_PRESETS, boundsOf, boxOf, type Camera } from '
 import type { Tool } from './Board';
 import { RunLog } from './RunLog';
 import { runFocus, runProgress } from './runTone';
+import { DrawToolButtons, ToolOptions } from './DrawTools';
 
 const MOD = IS_MAC ? '⌘' : 'Ctrl';
 
@@ -34,19 +35,25 @@ function ToolButton({ label, keys, icon, on, onClick, disabled, side = 'top' }: 
   );
 }
 
-/** the tools at the bottom: pick, pan, search, and add a step */
+/** the tools at the bottom: pick, pan, the drawing tools, search, and add a step; over them, the drawing tool's options */
 export function ToolBar({ tool, onTool, onSearch, onAdd, compact, readOnly }: { tool: Tool; onTool: (t: Tool) => void; onSearch: () => void; onAdd: () => void; compact: boolean; readOnly: boolean }) {
   const t = useT();
   return (
-    <Bar className="bottom-2.5 left-1/2 -translate-x-1/2">
+    <>
+    {!readOnly ? <ToolOptions tool={tool} onTool={onTool} /> : null}
+    <Bar className="wf-tools bottom-2.5 left-1/2 -translate-x-1/2">
       <ToolButton label={t('workflows.tool.select')} keys={['V']} icon={MousePointer2} on={tool === 'select'} onClick={() => onTool('select')} />
       <ToolButton label={t('workflows.tool.pan')} keys={['H']} icon={Hand} on={tool === 'pan'} onClick={() => onTool('pan')} />
+      <span className="wf-sep" />
+      <DrawToolButtons tool={tool} onTool={onTool} disabled={readOnly} />
+      <span className="wf-sep" />
       <ToolButton label={t('workflows.search')} keys={[MOD, 'F']} icon={Search} onClick={onSearch} />
       <span className="wf-sep" />
       <button type="button" aria-label={t('workflows.addStep')} disabled={readOnly} onClick={onAdd} className={cn('wf-cta h-[34px] text-[15px]', compact ? 'w-[34px]' : 'px-3.5')}>
         <Icon icon={Plus} size={16} />{compact ? null : t('workflows.addStep')}
       </button>
     </Bar>
+    </>
   );
 }
 
