@@ -16,7 +16,7 @@ import { APPUBOT_AI_PROVIDER_ID, VaultContactSchema, withModelOption, currentGro
 import { GatewayError } from '../lib/gateway';
 import { messageMatcher } from '../components/layout/paletteSearch';
 import type { MockGateway } from './MockGateway';
-import { GROUP_ID, mockGroupMessages, newThreadFor } from './mockData';
+import { GROUP_ID, mockGroupMessages, newThreadFor, planningState } from './mockData';
 import { HOST_NAME, IDS, LAN_IP, MODES, PORT, TS_DNS, TS_IP } from './mockIds';
 import { resumeAfterPermission, simulateReply } from './mockChat';
 import { createAppsHandlers } from './mockApps';
@@ -693,7 +693,7 @@ export function createHandlers(g: MockGateway): Handlers {
     },
 
     /* ---------- routines ---------- */
-    'routines.list': () => g.db.routines,
+    'routines.list': () => (planningState() === 'loading' ? new Promise<never>(() => undefined) : planningState() === 'error' ? Promise.reject(new GatewayError('unavailable', 'Not in the mock')) : g.db.routines),
 
     // groups of bots (?groups=1 seeds one): a sent message gets a canned reply from the lead a moment later
     'groups.list': () => g.db.groups ?? [],

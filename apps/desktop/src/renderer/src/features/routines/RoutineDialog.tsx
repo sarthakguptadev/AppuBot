@@ -6,12 +6,12 @@ import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
 import { DEFAULT_SCHED, SchedulePicker, cronOf, schedFrom, type SchedState } from './SchedulePicker';
 import { useT } from '../../lib/i18n';
 
-/** Create or edit a routine for the selected bot. */
-export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onClose: () => void; routineId?: string }) {
+/** Create or edit a routine: a new one is for `botId`, else the selected bot. */
+export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { open: boolean; onClose: () => void; routineId?: string; botId?: string }) {
   const t = useT();
   const routine = useStore((s) => (routineId ? s.routines.find((r) => r.id === routineId) : undefined));
   const botName = useStore((s) => {
-    const id = routine?.botId ?? s.selectedBotId;
+    const id = routine?.botId ?? forBot ?? s.selectedBotId;
     return s.bots.find((b) => b.id === id)?.name;
   });
   const isNew = !routineId;
@@ -37,7 +37,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
 
   const schedule = cronOf(sched) ?? '';
   const cronOk = !!schedule;
-  const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!getState().selectedBotId);
+  const valid = name.trim().length > 0 && prompt.trim().length > 0 && cronOk && (!isNew || !!(forBot ?? getState().selectedBotId));
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -46,7 +46,7 @@ export function RoutineDialog({ open, onClose, routineId }: { open: boolean; onC
     const fields = { name: name.trim(), prompt: prompt.trim(), schedule, deliverTo, enabled };
     let res: Routine | undefined;
     if (isNew) {
-      const botId = getState().selectedBotId;
+      const botId = forBot ?? getState().selectedBotId;
       if (!botId) { setSaving(false); return; }
       res = await call('routines.create', { botId, ...fields }, { errorTitle: t('routines.error.create'), success: t('routines.created') });
     } else {

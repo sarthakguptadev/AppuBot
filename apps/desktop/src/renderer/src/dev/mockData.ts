@@ -367,6 +367,12 @@ function nextAt(hour: number, days: number[]): number {
   return T0 + DAY;
 }
 
+/** Planning's preview state (`?planning=empty|loading|error`) */
+export const planningState = (): 'empty' | 'loading' | 'error' | undefined => {
+  const v = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('planning') : null;
+  return v === 'empty' || v === 'loading' || v === 'error' ? v : undefined;
+};
+
 const routines: Routine[] = [
   {
     id: IDS.routineInbox, botId: IDS.appu, name: 'Morning inbox digest',
@@ -645,7 +651,8 @@ export function buildSeed(opts: MockOptions): Seed {
       settings,
       system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of AppuBot has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), ...(opts.gift ? { promo: { id: 'free-claude-day', model: 'claude-haiku-5-5', endsAt: Date.now() + 21 * 3_600_000, state: opts.gift === 'on' ? 'on' as const : opts.gift === 'over' ? 'over' as const : 'offer' as const, signedIn: opts.gift !== 'signedout', ...(opts.gift === 'over' ? { why: 'ended' as const } : {}) } } : {}) },
       devices: devices.map((d) => ({ ...d })),
-      routines: routines.map((r) => ({ ...r })),
+      // `?planning=empty|loading|error`: Planning with no routines, still reading them, or unable to
+      routines: planningState() ? [] : routines.map((r) => ({ ...r })),
       groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],
       channels: opts.noChannels ? [] : channels.map((c) => ({ ...c })),
       messengers: opts.noChannels ? [] : messengers.map((m) => ({ ...m })),

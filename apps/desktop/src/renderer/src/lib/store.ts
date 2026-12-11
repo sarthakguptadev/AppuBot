@@ -39,7 +39,7 @@ export type Modal =
   | { kind: 'cloud-devices'; team?: string; teamName?: string; message: string }
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
-  | { kind: 'routine'; routineId?: string }
+  | { kind: 'routine'; routineId?: string; botId?: string }
   /** a group of bots: new, or one to edit (features/groups) */
   | { kind: 'group'; groupId?: string; /** a new group made from this bot's menu: it starts as the one member */ withBotId?: string }
   /** a bot's new name, from its right-click (features/bots/RenameBotDialog.tsx) */

@@ -1,0 +1,26 @@
+/* Planning (PlanningView.tsx, PlanningStates.tsx) */
+
+/* the first-run board fades out behind the pitch and towards its edges */
+.plan-board {
+  mask-image: radial-gradient(ellipse 40% 36% at 50% 50%, transparent 0%, #000 100%), radial-gradient(ellipse 70% 70% at 50% 50%, #000 35%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* a sample run on the board: in (fade, blur, rise), a while, then out; seven take turns, three at a time */
+.plan-board .plan-sample { animation: plan-sample 15.4s cubic-bezier(0.23, 1, 0.32, 1) infinite both; }
+@keyframes plan-sample {
+  0% { opacity: 0; filter: blur(4px); transform: translateY(10px) scale(.96); }
+  4% { opacity: 1; filter: blur(0); transform: none; }
+  37% { opacity: 1; filter: blur(0); transform: none; }
+  43%, 100% { opacity: 0; filter: blur(3px); transform: translateY(-4px); }
+}
+
+/* a skeleton bar's pulse */
+.plan-pulse { animation: plan-pulse 1.2s ease-in-out infinite; }
+@keyframes plan-pulse { 50% { opacity: .56; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-pulse { animation: none; }
+  .plan-board .plan-sample { animation: none; }
+  .plan-board .plan-sample:not([data-first]) { display: none; }
+}

@@ -9,9 +9,12 @@ import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../compon
 import { PageFrame } from '../../components/layout/PageHeader';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
 import { radioTarget } from '../../components/ui/menuKeys';
-import { ui, useStore } from '../../lib/store';
+import { setState, ui, useStore } from '../../lib/store';
+import { activeComputer, rpc } from '../../lib/gateway';
+import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n';
+import { ClockBand, PlanError, PlanHero, PlanSkeleton, clockChangeIn } from './PlanningStates';
 import { byHour, dayStart, localZone, monthDays, nextDay, planDays, upcoming, weekDays, type PlanRun } from './plan';
 
 type View = 'day' | 'week' | 'month';
@@ -81,6 +84,26 @@ export function PlanningView() {
   const shown = days.slice(0, -1);
   const zone = localZone()?.replaceAll('_', ' ');
 
+  // the routines are read again on open (and when the connection comes back); the first read ever shows grey cards
+  const readBefore = useStore((s) => !!s.remembered['loaded:routines']);
+  const connected = useStore((s) => s.conn === 'connected');
+  const [answer, setAnswer] = useState<'ok' | 'failed' | null>(null);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!connected) return;
+    let alive = true;
+    const from = activeComputer();
+    rpc('routines.list', {}).then(
+      (list) => { if (!alive || activeComputer() !== from) return; setState({ routines: list }); remember('loaded:routines', true, from); setAnswer('ok'); },
+      () => { if (alive) setAnswer('failed'); },
+    );
+    return () => { alive = false; };
+  }, [connected, tries]);
+  const loading = !readBefore && answer !== 'ok' && answer !== 'failed';
+  const failed = !readBefore && answer === 'failed';
+  const empty = !loading && !failed && routines.length === 0;
+  const clockDay = clockChangeIn(view === 'month' ? shown.filter((d) => new Date(d).getMonth() === month) : shown);
+
   // the title takes focus on open and after a jump; focus goes back to whatever opened the page when it closes
   const title = useRef<HTMLHeadingElement>(null);
   const focusTitle = () => title.current?.focus({ preventScroll: true });
@@ -125,7 +148,8 @@ export function PlanningView() {
       lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
       actions={zone ? <p className="truncate text-note text-muted">{zone}</p> : null}
     >
-      <div className="@container min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+      <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
+        {empty ? <PlanHero bots={bots} now={now} /> : (
         <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1">
@@ -152,6 +176,8 @@ export function PlanningView() {
               options={[{ value: 'day', label: t('planning.day') }, { value: 'week', label: t('planning.week') }, { value: 'month', label: t('planning.month') }]}
             />
           </div>
+          {clockDay !== undefined && !failed ? <div className="-mt-1"><ClockBand day={clockDay} /></div> : null}
+          {failed ? <PlanError onRetry={() => { setAnswer(null); setTries((n) => n + 1); }} /> : loading ? <PlanSkeleton view={view} /> : (
           <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_272px]">
             {view === 'day' ? (
               <DayList runs={plan.get(anchor) ?? []} botOf={botOf} />
@@ -186,7 +212,9 @@ export function PlanningView() {
             )}
             <Upcoming runs={next} botOf={botOf} now={now} />
           </div>
+          )}
         </div>
+        )}
       </div>
     </PageFrame>
   );
