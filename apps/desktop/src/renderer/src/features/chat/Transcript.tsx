@@ -21,7 +21,7 @@ import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
 import type { BubbleSpot } from './Bubble';
 import { sentRuns } from './sentRuns';
 import { ScrollRail } from './ScrollRail';
-import { repliesFrom, unreadPlace } from './unreadAbove';
+import { clearOfToasts, repliesFrom, unreadPlace } from './unreadAbove';
 import { t, tn, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
@@ -688,21 +688,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         </div>
       </div>
       <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
-      {newAbove && newCount ? (
-        // under the header, centred on the column like the arrow at the bottom
-        <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center pe-2.5">
-          <div className="ab-pill squircle ab-pop pointer-events-auto flex h-8 items-center rounded-control bg-accent p-0.5 text-[13px] text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)]">
-            <button type="button" onClick={showNew} className="ab-pill squircle flex h-7 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
-              <Icon icon={ArrowUp} size={14} className="size-3.5" />
-              <span className="tabular-nums">{tn('chat.transcript.newReplies', newCount)}</span>
-            </button>
-            <span aria-hidden className="h-4 w-px bg-current opacity-30" />
-            <button type="button" onClick={readNew} className="ab-pill squircle flex h-7 items-center rounded-control ps-3 pe-3 font-medium outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
-              {t('ctx.markRead')}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {newAbove && newCount ? <UnreadPill count={newCount} onShow={showNew} onRead={readNew} /> : null}
       {wallpaper ? null : (
         <>
           <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-[var(--ab-content)] to-transparent', !edges.top && 'opacity-0')} />
@@ -735,6 +721,51 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         >
           <Icon icon={ArrowDown} size={14} className="size-3.5" />
           {fresh ? <span className="tabular-nums">{tn('chat.transcript.newReplies', fresh)}</span> : null}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Unread replies above the view: under the header, centred on the chat's column like the arrow at the bottom, and
+ * under the toasts when one is up where it would sit (they keep the window's top right).
+ */
+function UnreadPill({ count, onShow, onRead }: { count: number; onShow: () => void; onRead: () => void }) {
+  useT();
+  const pill = useRef<HTMLDivElement>(null);
+  const [drop, setDrop] = useState(0);
+  useLayoutEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const stack = document.querySelector<HTMLElement>('[data-toast-stack]');
+    const place = () => {
+      // where it sits on its own: its row's top (the pill itself may be on its way down)
+      const r = el.getBoundingClientRect();
+      const top = el.parentElement!.getBoundingClientRect().top;
+      setDrop(clearOfToasts({ left: r.left, right: r.right, top, bottom: top + r.height }, stack ? stack.getBoundingClientRect() : null));
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    if (stack) watch.observe(stack);
+    watch.observe(el);
+    window.addEventListener('resize', place);
+    return () => { watch.disconnect(); window.removeEventListener('resize', place); };
+  }, []);
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-2 z-30 flex justify-center px-3 pe-5.5">
+      <div
+        ref={pill}
+        style={drop ? { transform: `translateY(${drop}px)` } : undefined}
+        className="ab-pill squircle ab-pop pointer-events-auto flex h-8 max-w-full min-w-0 items-center rounded-control bg-accent p-0.5 text-[13px] text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] transition-transform duration-200 ease-out motion-reduce:transition-none"
+      >
+        <button type="button" onClick={onShow} className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-control ps-2.5 pe-3 font-semibold outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+          <Icon icon={ArrowUp} size={14} className="size-3.5 shrink-0" />
+          <span className="truncate tabular-nums">{tn('chat.transcript.newReplies', count)}</span>
+        </button>
+        <span aria-hidden className="h-4 w-px shrink-0 bg-current opacity-30" />
+        <button type="button" onClick={onRead} className="ab-pill squircle flex h-7 shrink-0 items-center rounded-control ps-3 pe-3 font-medium whitespace-nowrap outline-none hover:bg-black/10 active:bg-black/15 focus-visible:bg-black/15">
+          {t('ctx.markRead')}
         </button>
       </div>
     </div>

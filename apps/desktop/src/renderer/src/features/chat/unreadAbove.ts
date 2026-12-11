@@ -9,6 +9,19 @@ export function repliesFrom(list: readonly (Pick<Message, 'id' | 'role'> | undef
   return n;
 }
 
+type Box = { left: number; right: number; top: number; bottom: number };
+
+/**
+ * How far the pill goes down to stay clear of the toasts (top right of the window): under their stack when it would
+ * sit beside or behind them, else 0. `pill` is where the pill sits on its own.
+ */
+export function clearOfToasts(pill: Box, stack: Box | null, gap = 8): number {
+  if (!stack || stack.bottom <= stack.top) return 0;
+  if (pill.right <= stack.left - gap || pill.left >= stack.right + gap) return 0;
+  if (pill.top >= stack.bottom + gap || pill.bottom <= stack.top - gap) return 0;
+  return stack.bottom + gap - pill.top;
+}
+
 /**
  * Where the first unread reply is against the view: `above` (scrolled past, or older than what is drawn), `seen` (its
  * top is in view now), or `below`.

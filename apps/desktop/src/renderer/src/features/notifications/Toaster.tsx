@@ -213,6 +213,7 @@ export function Toaster() {
       onMouseLeave={() => setHover(false)}
       // past the cards' own height so moving between them doesn't fold the deck
       style={{ height: height + (hover ? 12 : 0) }}
+      data-toast-stack
       className="fixed top-16 end-4 z-[90] w-[360px]"
     >
       <AnimatePresence initial={false}>
