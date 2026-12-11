@@ -1,8 +1,8 @@
-// Small parts of steps: a schedule's next run (today, tomorrow, a weekday, else a date, with the time), the replay of a
-// message trigger's last message, and a prompt's copy button.
-import { useMemo, useState } from 'react';
+// Small parts of steps: a schedule's next run (today, tomorrow, a weekday, else a date, with the time), and the replay
+// of a message trigger's last message.
+import { useMemo } from 'react';
 import { Cron } from 'croner';
-import { Check, Copy, RotateCcw } from '../../../components/ui/icons';
+import { RotateCcw } from '../../../components/ui/icons';
 import { Icon, Tooltip } from '../../../components/ui';
 import { useT } from '../../../lib/i18n';
 import './steps.css';
@@ -32,20 +32,6 @@ export function ReplayButton({ onReplay }: { onReplay: () => void }) {
   return (
     <Tooltip label={t('workflows.replay')}>
       <button type="button" aria-label={t('workflows.replay')} className="wf-more" onClick={onReplay}><Icon icon={RotateCcw} size={13} /></button>
-    </Tooltip>
-  );
-}
-
-/** copy a step's text */
-export function CopyText({ text }: { text: string }) {
-  const t = useT();
-  const [done, setDone] = useState(false);
-  const label = done ? t('workflows.copied') : t('workflows.copyText');
-  return (
-    <Tooltip label={label}>
-      <button type="button" aria-label={label} disabled={!text.trim()} className="wf-more" onClick={() => { void navigator.clipboard.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1200); }); }}>
-        <Icon icon={done ? Check : Copy} size={13} />
-      </button>
     </Tooltip>
   );
 }

@@ -67,14 +67,15 @@ export class MemoryIndex {
     for (const f of facts) if (!want.has(keyOf(f.line))) want.set(keyOf(f.line), f);
     const have = new Map(this.db.prepare('SELECT key, model FROM facts WHERE bot = ?').all(botId).map((r) => [String(r.key), String(r.model)]));
     const del = this.db.prepare('DELETE FROM facts WHERE bot = ? AND key = ?');
-    let dropped = 0;
-    for (const k of have.keys()) if (!want.has(k)) { del.run(botId, k); dropped++; }
+    const gone = [...have.keys()].filter((k) => !want.has(k));
+    this.inOneWrite(() => { for (const k of gone) del.run(botId, k); });
+    const dropped = gone.length;
     const missing = [...want].filter(([k]) => have.get(k) !== tag);
     const put = this.db.prepare('INSERT OR REPLACE INTO facts (bot, key, model, vec) VALUES (?, ?, ?, ?)');
     for (let i = 0; i < missing.length; i += CHUNK) {
       const part = missing.slice(i, i + CHUNK);
       const vecs = await this.embedder.embed(part.map(([, f]) => f.text), 'passage');
-      part.forEach(([k], j) => put.run(botId, k, tag, toBlob(vecs[j]!)));
+      this.inOneWrite(() => part.forEach(([k], j) => put.run(botId, k, tag, toBlob(vecs[j]!))));
     }
     this.synced.set(botId, hash);
     if (missing.length || dropped) this.log.info(`memory: ${botId} index ${missing.length} embedded, ${dropped} dropped, ${want.size} facts`);
@@ -157,5 +158,12 @@ export class MemoryIndex {
 
   close(): void {
     try { this.db.close(); } catch { /* already closed */ }
+  }
+
+  /** rows written in one transaction: one sync to disk for all of them, not one each */
+  private inOneWrite(write: () => void): void {
+    this.db.exec('BEGIN');
+    try { write(); } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    this.db.exec('COMMIT');
   }
 }

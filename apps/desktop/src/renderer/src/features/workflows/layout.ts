@@ -12,7 +12,7 @@ const snap = (v: number) => Math.round(v / WORKFLOW_GRID) * WORKFLOW_GRID;
 const intersects = (a: Box, b: Box) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 /** clear room between columns (both ports and a short line fit), between rows in a column, and between one joined set and the next */
-export const TIDY_COLUMN_GAP = 112;
+export const TIDY_COLUMN_GAP = 96;
 export const TIDY_GAP = 48;
 export const TIDY_SET_GAP = 96;
 /** steps joined to nothing wrap into rows at least this wide */

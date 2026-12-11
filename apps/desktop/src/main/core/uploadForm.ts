@@ -25,6 +25,8 @@ const HEAD_MAX = 16 * 1024;
 /** a text field's value */
 const FIELD_MAX = 64 * 1024;
 const FIELDS_MAX = 20;
+/** the file goes to disk in writes of about this much, however small the pieces the body comes in */
+const WRITE_SIZE = 64 * 1024;
 
 /** The boundary a multipart Content-Type names, or null. */
 export function boundaryOf(contentType: string | null | undefined): string | null {
@@ -75,15 +77,24 @@ export async function readUploadForm(body: ReadableStream<Uint8Array> | null, co
   const fields: Record<string, string> = {};
   let nFields = 0;
   // what was written (held in an object: the reads below change it from inside `step`)
-  const out: { file?: UploadedFile; fh: FileHandle | null; made: boolean } = { fh: null, made: false };
+  const out: { file?: UploadedFile; fh: FileHandle | null; made: boolean; held: Buffer[]; heldSize: number } = { fh: null, made: false, held: [], heldSize: 0 };
   // the part being read: the file (to disk), a field (kept), or one we read past
   let part: { kind: 'file' } | { kind: 'field'; name: string; chunks: Buffer[]; size: number } | { kind: 'skip' } = { kind: 'skip' };
 
+  const flush = async (): Promise<void> => {
+    if (!out.heldSize) return;
+    const bytes = out.held.length === 1 ? out.held[0]! : Buffer.concat(out.held, out.heldSize);
+    out.held = [];
+    out.heldSize = 0;
+    await out.fh!.write(bytes);
+  };
   const take = async (bytes: Buffer): Promise<void> => {
     if (!bytes.length) return;
     if (part.kind === 'file') {
-      await out.fh!.write(bytes);
+      out.held.push(Buffer.from(bytes));
+      out.heldSize += bytes.length;
       out.file!.size += bytes.length;
+      if (out.heldSize >= WRITE_SIZE) await flush();
     } else if (part.kind === 'field') {
       part.size += bytes.length;
       if (part.size > FIELD_MAX) throw new UploadError(400, 'A form field is too long');
@@ -91,6 +102,7 @@ export async function readUploadForm(body: ReadableStream<Uint8Array> | null, co
     }
   };
   const endPart = async (): Promise<void> => {
+    if (part.kind === 'file') await flush();
     if (part.kind === 'field') fields[part.name] = Buffer.concat(part.chunks).toString('utf8');
     part = { kind: 'skip' };
   };

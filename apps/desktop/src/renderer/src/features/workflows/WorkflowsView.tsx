@@ -448,6 +448,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
           tool={preview ? 'select' : tool}
           onTool={setTool}
           run={preview ? undefined : run}
+          runs={preview ? undefined : runs}
           viewingPast={viewingPast || !!preview}
           readOnly={readOnly || !!preview}
           onCamera={onCamera}

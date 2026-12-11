@@ -24,3 +24,7 @@
 .wf-lib-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .wf-next { padding: 0 12px 10px; font-size: 13px; color: var(--wf-muted); }
 .wf-pick[data-gone='true'] { background: var(--wf-orange-bg); color: var(--wf-orange); }
+.wf-port[data-type='image'] { --wf-tone: var(--wf-chart-purple); }
+.wf-port[data-type='video'] { --wf-tone: var(--wf-chart-orange); }
+.wf-port[data-type='audio'] { --wf-tone: var(--wf-chart-blue); }
+.wf-port[data-type='file'] { --wf-tone: var(--wf-muted); }
