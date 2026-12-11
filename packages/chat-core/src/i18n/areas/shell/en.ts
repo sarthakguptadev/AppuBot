@@ -1201,6 +1201,9 @@ export const en = {
   'dashboard.changeFailed': 'Couldn’t save that change',
   'dashboard.askBot': 'Ask {name} to refresh',
   'dashboard.askDraft': 'Refresh the “{title}” card [{id}] on my Dashboard with the latest data.',
+  'dashboard.openWindow': 'Open in new window',
+  'dashboard.askFailed': 'The request to {name} didn’t go out',
+  'dashboard.tryAgain': 'Try again.',
   'dashboard.removed': 'Card removed',
   'dashboard.undo': 'Undo',
   // search across every chat

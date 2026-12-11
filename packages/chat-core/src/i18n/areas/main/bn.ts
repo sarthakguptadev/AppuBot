@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'ভয়েস এখনও Windows on Arm-এ পাওয়া যায় না।',
   'main.voiceRuntime.runtimeMissing': 'এই বিল্ডে স্পিচ রানটাইম নেই।',
   'main.voiceBar.title': 'AppuBot কল',
+  'main.dashboardWindow.title': 'ড্যাশবোর্ড',
   'main.audioDecode.empty': 'রেকর্ডিং খালি',
   'main.audioDecode.tooLarge': 'রেকর্ডিং খুব বড়',
   'main.audioDecode.tooSlow': 'ডিকোড করতে খুব বেশি সময় লেগেছে',

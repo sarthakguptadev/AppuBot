@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'เสียงยังใช้ไม่ได้บน Windows on Arm',
   'main.voiceRuntime.runtimeMissing': 'บิลด์นี้ไม่มีรันไทม์เสียงพูด',
   'main.voiceBar.title': 'การโทร AppuBot',
+  'main.dashboardWindow.title': 'แดชบอร์ด',
   'main.audioDecode.empty': 'การบันทึกว่างเปล่า',
   'main.audioDecode.tooLarge': 'การบันทึกใหญ่เกินไป',
   'main.audioDecode.tooSlow': 'ถอดรหัสนานเกินไป',

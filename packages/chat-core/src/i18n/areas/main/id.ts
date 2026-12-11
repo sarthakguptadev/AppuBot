@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Suara belum tersedia di Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'Runtime ucapan tidak ada di build ini.',
   'main.voiceBar.title': 'Panggilan AppuBot',
+  'main.dashboardWindow.title': 'Dasbor',
   'main.audioDecode.empty': 'rekaman kosong',
   'main.audioDecode.tooLarge': 'rekaman terlalu besar',
   'main.audioDecode.tooSlow': 'dekode terlalu lama',

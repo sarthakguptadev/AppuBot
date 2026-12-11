@@ -69,6 +69,7 @@ const api: AppuBotDesktopApi = {
   floatIgnore: (ignore) => ipcRenderer.send('appubot:floatIgnore', ignore),
   floatShow: (show) => ipcRenderer.send('appubot:floatShow', show),
   openInApp: (to) => ipcRenderer.send('appubot:openInApp', to),
+  openDashboardWindow: () => ipcRenderer.send('appubot:openDashboardWindow'),
   talkHide: () => ipcRenderer.send('appubot:talkHide'),
   onTalkKey: (cb) => {
     const h = (_e: Electron.IpcRendererEvent, key: { fresh: boolean }) => cb(key);

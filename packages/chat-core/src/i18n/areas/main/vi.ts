@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Giọng nói chưa có trên Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'Bản dựng này thiếu bộ chạy giọng nói.',
   'main.voiceBar.title': 'Cuộc gọi AppuBot',
+  'main.dashboardWindow.title': 'Bảng điều khiển',
   'main.audioDecode.empty': 'bản ghi trống',
   'main.audioDecode.tooLarge': 'bản ghi quá lớn',
   'main.audioDecode.tooSlow': 'giải mã mất quá lâu',

@@ -62,6 +62,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Голос поки недоступний у Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'У цій збірці немає рушія мовлення.',
   'main.voiceBar.title': 'Дзвінок AppuBot',
+  'main.dashboardWindow.title': 'Панель',
   'main.audioDecode.empty': 'запис порожній',
   'main.audioDecode.tooLarge': 'запис завеликий',
   'main.audioDecode.tooSlow': 'декодування тривало задовго',

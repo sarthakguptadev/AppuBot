@@ -59,6 +59,7 @@ export const en = {
   'main.voiceRuntime.windowsArm': 'Voice isn’t available on Windows on Arm yet.',
   'main.voiceRuntime.runtimeMissing': 'The speech runtime is missing from this build.',
   'main.voiceBar.title': 'AppuBot call',
+  'main.dashboardWindow.title': 'Dashboard',
   'main.audioDecode.empty': 'the recording is empty',
   'main.audioDecode.tooLarge': 'the recording is too large',
   'main.audioDecode.tooSlow': 'decoding took too long',

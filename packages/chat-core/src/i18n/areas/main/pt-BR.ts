@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'A voz ainda não está disponível no Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'O mecanismo de fala está faltando nesta versão.',
   'main.voiceBar.title': 'Chamada do AppuBot',
+  'main.dashboardWindow.title': 'Painel',
   'main.audioDecode.empty': 'a gravação está vazia',
   'main.audioDecode.tooLarge': 'a gravação é grande demais',
   'main.audioDecode.tooSlow': 'a decodificação demorou demais',

@@ -62,6 +62,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Głos nie jest jeszcze dostępny w Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'W tej wersji brakuje silnika mowy.',
   'main.voiceBar.title': 'Rozmowa AppuBot',
+  'main.dashboardWindow.title': 'Pulpit',
   'main.audioDecode.empty': 'nagranie jest puste',
   'main.audioDecode.tooLarge': 'nagranie jest za duże',
   'main.audioDecode.tooSlow': 'dekodowanie trwało za długo',

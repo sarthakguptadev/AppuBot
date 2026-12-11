@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': '音声はWindows on Armではまだ使えません。',
   'main.voiceRuntime.runtimeMissing': 'このビルドには音声ランタイムが含まれていません。',
   'main.voiceBar.title': 'AppuBot通話',
+  'main.dashboardWindow.title': 'ダッシュボード',
   'main.audioDecode.empty': '録音が空です',
   'main.audioDecode.tooLarge': '録音が大きすぎます',
   'main.audioDecode.tooSlow': 'デコードに時間がかかりすぎました',

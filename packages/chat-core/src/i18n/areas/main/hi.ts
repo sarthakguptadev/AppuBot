@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'आवाज़ अभी Windows on Arm पर उपलब्ध नहीं है।',
   'main.voiceRuntime.runtimeMissing': 'इस बिल्ड में स्पीच रनटाइम नहीं है।',
   'main.voiceBar.title': 'AppuBot कॉल',
+  'main.dashboardWindow.title': 'डैशबोर्ड',
   'main.audioDecode.empty': 'रिकॉर्डिंग ख़ाली है',
   'main.audioDecode.tooLarge': 'रिकॉर्डिंग बहुत बड़ी है',
   'main.audioDecode.tooSlow': 'डिकोड करने में बहुत देर लगी',

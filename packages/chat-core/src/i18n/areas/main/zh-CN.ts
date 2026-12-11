@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': '语音暂不支持 Windows on Arm。',
   'main.voiceRuntime.runtimeMissing': '此版本缺少语音运行时。',
   'main.voiceBar.title': 'AppuBot 通话',
+  'main.dashboardWindow.title': '仪表板',
   'main.audioDecode.empty': '录音为空',
   'main.audioDecode.tooLarge': '录音太大',
   'main.audioDecode.tooSlow': '解码耗时过长',

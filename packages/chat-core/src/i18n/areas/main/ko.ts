@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': '음성은 아직 Windows on Arm에서 사용할 수 없습니다.',
   'main.voiceRuntime.runtimeMissing': '이 빌드에는 음성 런타임이 없습니다.',
   'main.voiceBar.title': 'AppuBot 통화',
+  'main.dashboardWindow.title': '대시보드',
   'main.audioDecode.empty': '녹음이 비어 있습니다',
   'main.audioDecode.tooLarge': '녹음이 너무 큽니다',
   'main.audioDecode.tooSlow': '디코딩이 너무 오래 걸렸습니다',

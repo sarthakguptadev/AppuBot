@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Ses, Windows on Arm’da henüz kullanılamıyor.',
   'main.voiceRuntime.runtimeMissing': 'Bu sürümde konuşma motoru eksik.',
   'main.voiceBar.title': 'AppuBot araması',
+  'main.dashboardWindow.title': 'Pano',
   'main.audioDecode.empty': 'kayıt boş',
   'main.audioDecode.tooLarge': 'kayıt çok büyük',
   'main.audioDecode.tooSlow': 'kod çözme çok uzun sürdü',

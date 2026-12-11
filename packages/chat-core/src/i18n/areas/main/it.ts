@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'La voce non è ancora disponibile su Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'In questa build manca il motore vocale.',
   'main.voiceBar.title': 'Chiamata AppuBot',
+  'main.dashboardWindow.title': 'Dashboard',
   'main.audioDecode.empty': 'la registrazione è vuota',
   'main.audioDecode.tooLarge': 'la registrazione è troppo grande',
   'main.audioDecode.tooSlow': 'la decodifica ha richiesto troppo tempo',

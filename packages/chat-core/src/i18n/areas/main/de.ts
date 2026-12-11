@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Sprache ist unter Windows on Arm noch nicht verfügbar.',
   'main.voiceRuntime.runtimeMissing': 'Die Sprach-Runtime fehlt in diesem Build.',
   'main.voiceBar.title': 'AppuBot-Anruf',
+  'main.dashboardWindow.title': 'Dashboard',
   'main.audioDecode.empty': 'die Aufnahme ist leer',
   'main.audioDecode.tooLarge': 'die Aufnahme ist zu groß',
   'main.audioDecode.tooSlow': 'das Dekodieren hat zu lange gedauert',

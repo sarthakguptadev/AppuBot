@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Spraak is nog niet beschikbaar op Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'De spraakruntime ontbreekt in deze build.',
   'main.voiceBar.title': 'AppuBot-gesprek',
+  'main.dashboardWindow.title': 'Dashboard',
   'main.audioDecode.empty': 'de opname is leeg',
   'main.audioDecode.tooLarge': 'de opname is te groot',
   'main.audioDecode.tooSlow': 'het decoderen duurde te lang',

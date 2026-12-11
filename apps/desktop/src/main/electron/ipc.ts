@@ -12,6 +12,7 @@ import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
 import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
+import { registerDashboardWindowIpc, themeDashboardWindow } from './dashboardWindow';
 import { registerSupportChatIpc } from './supportChat';
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerChatPictureIpc } from './chatPicture';
@@ -123,6 +124,7 @@ export async function openExternalSafe(url: string): Promise<void> {
 export function registerIpc(core: Core): void {
   keepOutOfBrowser(core.ownerToken);
   registerVoiceBarIpc();
+  registerDashboardWindowIpc();
   registerSupportChatIpc(core.ctx.log);
   ipcMain.handle('appubot:getGateway', () => ({
     url: `http://127.0.0.1:${core.gateway.port}`,
@@ -176,11 +178,13 @@ export function registerIpc(core: Core): void {
   ipcMain.handle('appubot:setTheme', (_e, t: 'system' | 'light' | 'dark') => {
     nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system';
     if (process.platform !== 'darwin') themeWindow(mainWindow());
+    themeDashboardWindow();
   });
   ipcMain.handle('appubot:getNativeTheme', () => nativeTheme.shouldUseDarkColors);
   nativeTheme.on('updated', () => {
     const w = mainWindow();
     if (process.platform !== 'darwin') themeWindow(w);
+    themeDashboardWindow();
     // every window: the main one and the menu bar's call bar
     for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send('appubot:nativeTheme', nativeTheme.shouldUseDarkColors);
   });

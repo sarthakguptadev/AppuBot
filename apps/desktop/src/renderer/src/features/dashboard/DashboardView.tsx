@@ -7,16 +7,18 @@
 // its data with Allow and Don't allow; only this computer's own window can allow it.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
-import { AlertTriangle, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
+import { AlertTriangle, AppWindow, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
 import { Button, Icon, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
-import { activeComputer, rpc } from '../../lib/gateway';
+import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { openBot, toastCallError } from '../../lib/actions';
-import { dismissToast, getState, pushToast, useStore } from '../../lib/store';
+import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
+import { native } from '../../lib/native';
+import { useWindowEntry } from './windowEntry';
 import { drafts } from '../chat/attachments';
 import { remember, useRemembered } from '../../lib/remembered';
 import { IS_WEB } from '../../lib/platform';
-import { useLocale, useT } from '../../lib/i18n';
+import { t as tr, useLocale, useT } from '../../lib/i18n';
 import { CardBody } from './cardBodies';
 import { reloadCard } from './cardFrame';
 import { useSize } from './charts';
@@ -57,8 +59,20 @@ function change(next: Dashboard, send: () => Promise<Dashboard>, failTitle: stri
   return done;
 }
 
-/** the card's bot's chat, the request added to what's already typed there, left for the person to send */
+/**
+ * Asking a card's bot: in the main window its chat opens with the request added to what's already typed there, left
+ * for the person to send; in the Dashboard's own window the request goes at once and the bot's chat comes forward in
+ * the main window (a toast says so when it didn't go, and nothing opens).
+ */
 function askBot(card: DashboardCard, text: string): void {
+  if (isSideView()) {
+    const name = getState().bots.find((b) => b.id === card.botId)?.name ?? '';
+    rpc('chat.send', { botId: card.botId!, text }).then(
+      () => native().openInApp({ botId: card.botId! }),
+      (e: unknown) => pushToast({ title: tr('dashboard.askFailed', { name }), body: errorMessage(e) || tr('dashboard.tryAgain'), level: 'error' }),
+    );
+    return;
+  }
   openBot(card.botId!);
   const thread = getState().selectedThreadId;
   const key = thread ? `thread:${thread}` : `bot:${card.botId}`;
@@ -71,13 +85,25 @@ export function DashboardView() {
   const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
   return (
-    <PageFrame title={t('dashboard.title')} className="dash-board">
+    <PageFrame title={t('dashboard.title')} className="dash-board" actions={<WindowButton />}>
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <Notice text={t('dashboard.empty')} />
           : !data && failed ? <Notice text={t('dashboard.loadFailed')} /> : null}
         {cards.length ? <Board cards={cards} /> : null}
       </div>
     </PageFrame>
+  );
+}
+
+function WindowButton() {
+  const t = useT();
+  const open = useWindowEntry();
+  if (!open) return null;
+  const label = t('dashboard.openWindow');
+  return (
+    <Tooltip label={label} side="bottom">
+      <button type="button" aria-label={label} onClick={open} className="dash-head-icon no-drag"><Icon icon={AppWindow} size={16} /></button>
+    </Tooltip>
   );
 }
 

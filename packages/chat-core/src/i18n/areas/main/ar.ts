@@ -66,6 +66,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'الصوت غير متاح بعد على Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'محرك الكلام مفقود من هذا الإصدار.',
   'main.voiceBar.title': 'مكالمة AppuBot',
+  'main.dashboardWindow.title': 'لوحة المعلومات',
   'main.audioDecode.empty': 'التسجيل فارغ',
   'main.audioDecode.tooLarge': 'التسجيل كبير جدًا',
   'main.audioDecode.tooSlow': 'استغرق فك الترميز وقتًا طويلًا',
