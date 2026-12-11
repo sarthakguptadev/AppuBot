@@ -107,9 +107,27 @@ function WindowButton() {
   );
 }
 
+/**
+ * A drag's moves and its end, heard on the window: the dragged card's node can move in the page as the order changes,
+ * which drops its pointer capture, and its release must still end the drag.
+ */
+function follow(pointer: number, move: (e: PointerEvent) => void, end: () => void): void {
+  const onMove = (e: PointerEvent) => { if (e.pointerId === pointer) move(e); };
+  const onEnd = (e: PointerEvent) => {
+    if (e.pointerId !== pointer) return;
+    window.removeEventListener('pointermove', onMove, true);
+    window.removeEventListener('pointerup', onEnd, true);
+    window.removeEventListener('pointercancel', onEnd, true);
+    end();
+  };
+  window.addEventListener('pointermove', onMove, true);
+  window.addEventListener('pointerup', onEnd, true);
+  window.addEventListener('pointercancel', onEnd, true);
+}
+
 function Notice({ text }: { text: string }) {
   return (
-    <div className="flex items-center gap-2 p-3">
+    <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
       <p className="min-w-0 text-[13px] leading-[18px] text-fg-2">{text}</p>
     </div>
@@ -201,8 +219,7 @@ function Board({ cards }: { cards: DashboardCard[] }) {
   const beginMove = (card: DashboardCard) => (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || resizing) return;
     e.preventDefault();
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     let live = cards.map((c) => c.id);
     let over: string | null = null;
     setMoving(card.id);
@@ -221,24 +238,18 @@ function Board({ cards }: { cards: DashboardCard[] }) {
       setOrder(live);
     };
     const end = () => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', end);
-      el.removeEventListener('pointercancel', end);
       setMoving(null);
       setOrder(null);
       commitOrder(card.id, live);
     };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
+    follow(e.pointerId, move, end);
   };
 
   /** the corner under the pointer: the card follows it, its slot snapping to the nearest cells that fit */
   const beginResize = (card: DashboardCard) => (e: ReactPointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || moving || !grid.current) return;
     e.preventDefault();
-    const el = e.currentTarget;
-    el.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture(e.pointerId);
     const slot = slotOf(grid.current, card.id)!.getBoundingClientRect();
     const box = grid.current.getBoundingClientRect();
     const rtl = getComputedStyle(grid.current).direction === 'rtl';
@@ -257,16 +268,11 @@ function Board({ cards }: { cards: DashboardCard[] }) {
       setResizing(now);
     };
     const end = () => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', end);
-      el.removeEventListener('pointercancel', end);
       settle.current = { id: card.id, width: now.width, height: now.height };
       setResizing(null);
       commitSize(card, now.size);
     };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
+    follow(e.pointerId, move, end);
   };
 
   const keyMove = (card: DashboardCard) => (e: ReactKeyboardEvent<HTMLButtonElement>) => {

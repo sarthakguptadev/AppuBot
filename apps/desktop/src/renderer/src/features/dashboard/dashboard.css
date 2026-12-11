@@ -21,6 +21,9 @@
   --dash-border-strong: color-mix(in srgb, var(--ab-fg) 4.5%, transparent);
 }
 
+/* the board with no cards: one row in a dashed frame */
+.dash-notice { border: 1px dashed var(--dash-border); border-radius: 12px; }
+
 /* 4 equal columns of 136px rows, 8px apart, the cards packed densely in the board's order */
 .dash-grid {
   display: grid;
