@@ -18,6 +18,7 @@ import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons'
 import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
 import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
 import { GroupLayersIcon, LayerBringToFrontIcon, LayerSendToBackIcon, UnfoldLessIcon, UngroupLayersIcon } from '@hugeicons/core-free-icons';
+import { EraserIcon, HighlighterIcon, PencilIcon, TextAlignCenterIcon, TextAlignJustifyLeftIcon, TextAlignLeftIcon, TextAlignRightIcon, TextBoldIcon, UserPenIcon } from '@hugeicons/core-free-icons';
 import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, ChipIcon, MemoryStickIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
@@ -306,6 +307,16 @@ export const Cpu = createIcon(ChipIcon, 'Cpu');
 export const MemoryStick = createIcon(MemoryStickIcon, 'MemoryStick');
 // clearing out what is no longer needed (Settings › Storage's Clean up now)
 export const Eraser = createIcon(CleanIcon, 'Eraser');
+// the Workflows board's drawing: the pen, the marker and the eraser, text formatting, a note's author
+export const PenTool = createIcon(PencilIcon, 'PenTool');
+export const Highlighter = createIcon(HighlighterIcon, 'Highlighter');
+export const InkEraser = createIcon(EraserIcon, 'InkEraser');
+export const Bold = createIcon(TextBoldIcon, 'Bold');
+export const AlignLeft = createIcon(TextAlignLeftIcon, 'AlignLeft');
+export const AlignCenter = createIcon(TextAlignCenterIcon, 'AlignCenter');
+export const AlignRight = createIcon(TextAlignRightIcon, 'AlignRight');
+export const AlignJustify = createIcon(TextAlignJustifyLeftIcon, 'AlignJustify');
+export const UserPen = createIcon(UserPenIcon, 'UserPen');
 export const Bot = createIcon(RoboticIcon, 'Bot');
 export const CreditCard = createIcon(CreditCardIcon, 'CreditCard');
 export const Contact = createIcon(ContactBookIcon, 'Contact');

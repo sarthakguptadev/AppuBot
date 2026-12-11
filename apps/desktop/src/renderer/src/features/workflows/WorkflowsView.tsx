@@ -14,7 +14,7 @@ import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { activeComputer, connectionRole } from '../../lib/gateway';
-import { useBoard, type BoardDoc } from './useBoard';
+import { docOf, useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import type { Camera } from './geometry';
@@ -26,6 +26,7 @@ import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
 import { takeWanted } from './madeToast';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
+import { toolForKey } from './toolStyle';
 import { WorkflowChatDock } from './WorkflowChat';
 import { trackChanges } from './workflowChatClient';
 import type { Placement } from './chatLayout';
@@ -162,7 +163,7 @@ export function WorkflowsView() {
     if (id === shownId) { if (!lock) pageApi.current?.rename(name); return; }
     const b = blankOf(id);
     if (!b) { void saveWorkflow(id, { name }); return; }
-    void createWorkflow({ name, nodes: b.nodes, edges: b.edges, groups: b.groups }).then((x) => { if (x) created(id, x.id); });
+    void createWorkflow({ name, ...docOf(b) }).then((x) => { if (x) created(id, x.id); });
   };
   const [renaming, setRenaming] = useState<string | null>(null);
   /** a tab renamed in place: not the one on screen while it can't be changed */
@@ -230,7 +231,7 @@ function blankWorkflow(name: string): Workflow {
   const now = Date.now();
   const id = newId('wfl');
   blanks.add(id);
-  return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], createdAt: now, updatedAt: now } as Workflow;
+  return { id, name, enabled: true, nodes: [WorkflowNodeSchema.parse({ id: newId('wfn'), kind: 'trigger', x: 0, y: 0, trigger: { type: 'manual' } })], edges: [], groups: [], annotations: [], strokes: [], createdAt: now, updatedAt: now } as Workflow;
 }
 
 function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, onRenaming, api, actionsAt, refreshing, back, lock, owner }: {
@@ -261,9 +262,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   }, [w.id, lock]); // eslint-disable-line react-hooks/exhaustive-deps
   // a blank workflow is saved (created) the first time it's changed, run or renamed, then the page moves onto it
   const created = useRef<Promise<string | undefined> | null>(null);
-  const latest = useRef<BoardDoc>({ nodes: w.nodes, edges: w.edges, groups: w.groups });
+  const latest = useRef<BoardDoc>(docOf(w));
   const create = (patch: { name?: string; enabled?: boolean } = {}, doc = latest.current): Promise<string | undefined> => {
-    created.current ??= createWorkflow({ ...patch, nodes: doc.nodes, edges: doc.edges, groups: doc.groups }).then((x) => {
+    created.current ??= createWorkflow({ ...patch, ...doc }).then((x) => {
       if (!x) { created.current = null; return undefined; }
       if (latest.current !== doc) void saveWorkflow(x.id, latest.current);
       onCreated(w.id, x.id);
@@ -309,6 +310,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
   const newest = runs.find((r) => r.status === 'running' || r.status === 'waiting') ?? runs[0];
   const run = past ?? newest;
   const viewingPast = !!past && past.id !== newest?.id;
+  useEffect(() => { if (readOnly || viewingPast) setTool((x) => (x === 'select' || x === 'pan' ? x : 'select')); }, [readOnly, viewingPast]);
   const showStep = (id: string) => {
     const n = board.doc.nodes.find((x) => x.id === id);
     const h = handle.current;
@@ -371,8 +373,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
         const mod = e.metaKey || e.ctrlKey;
         if (mod && e.key === '/') { e.preventDefault(); setHud(!hud); return; }
         if (mod || e.altKey || e.shiftKey || (e.target as HTMLElement).closest('[data-hud]')) return;
-        if (e.key === 'v') setTool('select');
-        if (e.key === 'h') setTool('pan');
+        const next = toolForKey(e.key.toLowerCase());
+        if (next && (next === 'select' || next === 'pan' || !(readOnly || viewingPast))) setTool(next);
       }}
     >
       <div ref={box} className="wf-box">
@@ -381,6 +383,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
           board={{ ...board, change: tracked }}
           bots={bots}
           tool={tool}
+          onTool={setTool}
           run={run}
           viewingPast={viewingPast}
           readOnly={readOnly}

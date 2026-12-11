@@ -6,7 +6,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { LIBRARY_FOLDERS_MAX, type LibraryItem, type LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
-import { Check, Download, ExternalLink, Folder, FolderInput, FolderOpen, FolderPlus, MessageCircle, MoreHorizontal, Play, Trash2, X } from '../../components/ui/icons';
+import { Check, Download, ExternalLink, Folder, FolderInput, FolderOpen, FolderPlus, MessageCircle, MoreHorizontal, Play, Trash2, Waypoints, X } from '../../components/ui/icons';
 import { Icon, Menu, RevealImg, cn, type MenuItem, type MenuItems } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { native } from '../../lib/native';
@@ -55,6 +55,8 @@ export interface Picker {
   remove(i: LibraryItem): void;
 }
 export const PickerContext = createContext<Picker | null>(null);
+/** the workflow whose outputs the page shows (its name goes without saying there) */
+export const WorkflowPlace = createContext<string | null>(null);
 const isClip = (i: LibraryItem): boolean => !i.link && i.kind === 'video' && !!i.file;
 
 /** the file's name as a person reads it */
@@ -72,21 +74,29 @@ export function itemType(i: LibraryItem): LibraryType {
   return libraryType({ kind: i.kind, name: i.file?.name ?? (i.link ? linkFile(i.link.url) : ''), ...(i.file ? { mimeType: i.file.mimeType } : {}) });
 }
 
-/** where it came from: its chat's title, else its bot's name; the folder it is in (its path from the bot's top) */
-function useWhere(i: LibraryItem): { chat: string; bot: string; folder: string } {
-  const chat = useStore((s) => s.threads.find((x) => x.id === i.threadId)?.title?.trim() ?? '');
+interface Where { chat: string; bot: string; folder: string; workflow: string }
+
+/**
+ * where it came from: its chat's title, else its bot's name; the folder it is in (its path from the bot's top); the
+ * workflow it is an output of (but on that workflow's own page). A workflow's run chat is named for it: no chat then.
+ */
+function useWhere(i: LibraryItem): Where {
+  const title = useStore((s) => s.threads.find((x) => x.id === i.threadId)?.title?.trim() ?? '');
   const bot = useStore((s) => s.bots.find((b) => b.id === i.botId)?.name ?? '');
   const ops = useFolderOps();
+  const here = useContext(WorkflowPlace);
   const folder = i.folderId && ops ? pathOf(ops.byId, i.folderId).map((f) => f.name).join(' › ') : '';
-  return { chat, bot, folder };
+  const workflow = i.workflow && i.workflow.id !== here ? i.workflow.name || t('library.workflow.untitled') : '';
+  return { chat: i.workflow ? '' : title, bot, folder, workflow };
 }
 
-/** the line under a tile's name: the folder it is in, else its chat (or bot) */
-function WhereLine({ where, className }: { where: { chat: string; bot: string; folder: string }; className: string }) {
+/** the line under a tile's name: the folder it is in, else the workflow it came from, else its chat (or bot) */
+function WhereLine({ where, className }: { where: Where; className: string }) {
+  const icon = where.folder ? Folder : where.workflow ? Waypoints : null;
   return (
     <span className={cn('flex min-w-0 items-center gap-1', className)}>
-      {where.folder ? <Icon icon={Folder} size={12} className="shrink-0" /> : null}
-      <span className="truncate">{where.folder || where.chat || where.bot}</span>
+      {icon ? <Icon icon={icon} size={12} className="shrink-0" /> : null}
+      <span className="truncate">{where.folder || where.workflow || where.chat || where.bot}</span>
     </span>
   );
 }
@@ -442,7 +452,7 @@ function ListRow({ item }: { item: LibraryItem }) {
   const name = itemName(item);
   let host = '';
   if (item.link) { try { host = new URL(item.link.url).hostname.replace(/^www./, ''); } catch { host = item.link.url; } }
-  const meta = [item.file ? bytes(item.file.size) : host, where.chat, where.bot !== where.chat ? where.bot : '', where.folder, clockTime(item.createdAt)].filter(Boolean);
+  const meta = [item.file ? bytes(item.file.size) : host, where.workflow, where.chat, where.bot !== where.chat ? where.bot : '', where.folder, clockTime(item.createdAt)].filter(Boolean);
   const visual = isPicture(item) || isClip(item);
   const [open, picked] = useOpen(item, src);
   return (

@@ -192,7 +192,7 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     },
     'workflows.create': (p) => {
       const now = Date.now();
-      return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), id: newId('wfl'), createdAt: now, updatedAt: now }));
+      return putW(WorkflowSchema.parse({ name: p.name?.trim() || 'Untitled workflow', ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), nodes: p.nodes ?? [], edges: p.edges ?? [], groups: groupsOn(p.nodes ?? [], p.groups ?? []), annotations: p.annotations, strokes: p.strokes, id: newId('wfl'), createdAt: now, updatedAt: now }));
     },
     'workflows.update': (p) => { const w = find(p.id); const nodes = p.patch.nodes ?? w.nodes; return putW(WorkflowSchema.parse({ ...w, ...p.patch, groups: groupsOn(nodes, p.patch.groups ?? w.groups), id: w.id, updatedAt: Date.now() })); },
     'workflows.delete': (p) => { find(p.id); workflows = workflows.filter((x) => x.id !== p.id); runs = runs.filter((r) => r.workflowId !== p.id); g.emit('workflow.deleted', { id: p.id }); return { ok: true }; },

@@ -10,6 +10,8 @@ const doc = (): BoardDoc => ({
   nodes: [node('t', 'trigger', 0, 0, { trigger: { type: 'manual' } }), node('a', 'agent', 400, 0, { name: 'Find', task: 'Find unpaid invoices' }), node('o', 'output', 800, 0, { title: 'Sent' })],
   edges: [edge('t', 'a'), edge('a', 'o')],
   groups: [{ id: 'g', name: '', ids: ['a', 'o'] }],
+  annotations: [],
+  strokes: [],
 });
 
 describe('board commands', () => {
