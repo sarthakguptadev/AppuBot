@@ -60,5 +60,5 @@ export function railPinned(page: RailPage, pins: RailPins, rule: RailRule): bool
   return pins[page] ?? (page !== 'dashboard' || rule.dashboardCards > 0 || rule.open === page);
 }
 
-/** the pages in the rail, in their order */
+/** the pages in the rail, in RAIL_PAGES order */
 export const railShown = (pins: RailPins, rule: RailRule): RailPageItem[] => RAIL_PAGES.filter((x) => railPinned(x.page, pins, rule));
