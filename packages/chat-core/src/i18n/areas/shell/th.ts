@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': 'ที่เลือก: {n}',
   'workflows.selected': 'เลือก {n} รายการ',
   'workflows.openRuns': 'การเรียกใช้ที่เปิดอยู่: {n}',
+  'workflows.todayAt': 'วันนี้ {time}',
+  'workflows.dayAt': '{day} {time}',
+  'workflows.latestResults': 'ผลลัพธ์ล่าสุด',
+  'workflows.olderRuns': 'แสดงการเรียกใช้ที่เก่ากว่า',
+  'workflows.progress': 'ความคืบหน้าของการเรียกใช้',
 } satisfies Translation<typeof en>;

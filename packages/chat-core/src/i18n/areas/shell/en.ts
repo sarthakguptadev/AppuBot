@@ -1422,4 +1422,9 @@ export const en = {
   'workflows.selection': 'Selection: {n}',
   'workflows.selected': '{n} selected',
   'workflows.openRuns': 'Open runs: {n}',
+  'workflows.todayAt': 'Today, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Latest results',
+  'workflows.olderRuns': 'Show older runs',
+  'workflows.progress': 'Run progress',
 } as const;

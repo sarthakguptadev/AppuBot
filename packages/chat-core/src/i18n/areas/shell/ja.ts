@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '選択: {n}',
   'workflows.selected': '{n} 件選択中',
   'workflows.openRuns': '開いている実行: {n}',
+  'workflows.todayAt': '今日 {time}',
+  'workflows.dayAt': '{day} {time}',
+  'workflows.latestResults': '最新の結果',
+  'workflows.olderRuns': '以前の実行を表示',
+  'workflows.progress': '実行の進行状況',
 } satisfies Translation<typeof en>;

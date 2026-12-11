@@ -188,7 +188,7 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
       const failed = stepRuns.some((s, i) => s.status === 'failed' && w.nodes[i]!.onFail === 'stop');
       return putR(WorkflowRunSchema.parse({ id: newId('wfr'), workflowId: w.id, number, trigger: 'manual', dryRun: true, status: failed ? 'failed' : 'done', name: w.name, nodes: w.nodes, edges: w.edges, stepRuns, createdAt: now, startedAt: now, endedAt: now }));
     },
-    'workflows.runs': (p) => runs.filter((r) => r.workflowId === p.id).sort((a, b) => b.number - a.number),
+    'workflows.runs': (p) => runs.filter((r) => r.workflowId === p.id && (p.before === undefined || r.number < p.before)).sort((a, b) => b.number - a.number).slice(0, p.limit ?? 50),
     'workflows.stop': (p) => {
       const r = getRun(p.runId);
       return putR({ ...r, status: 'stopped', endedAt: Date.now(), stepRuns: r.stepRuns.map((s) => (s.status === 'running' || s.status === 'waiting' ? { ...s, status: 'stopped' } : s.status === 'pending' ? { ...s, status: 'skipped' } : s)) });

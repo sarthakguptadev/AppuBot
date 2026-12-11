@@ -1476,4 +1476,9 @@ export default {
   'workflows.selection': 'التحديد: {n}',
   'workflows.selected': 'المحدد: {n}',
   'workflows.openRuns': 'التشغيلات المفتوحة: {n}',
+  'workflows.todayAt': 'اليوم، {time}',
+  'workflows.dayAt': '{day}، {time}',
+  'workflows.latestResults': 'أحدث النتائج',
+  'workflows.olderRuns': 'عرض التشغيلات الأقدم',
+  'workflows.progress': 'تقدم التشغيل',
 } satisfies Translation<typeof en>;

@@ -177,9 +177,10 @@ export class WorkflowsService {
   private allRuns(): WorkflowRun[] { return this.runsFile.get(); }
   private runsOf(workflowId: string): WorkflowRun[] { return this.allRuns().filter((r) => r.workflowId === workflowId); }
 
-  runs(id: string, limit = WORKFLOW_RUNS_KEPT): WorkflowRun[] {
+  /** a workflow's runs, newest first, `limit` of them; `before`: those numbered below it (the next page) */
+  runs(id: string, limit = WORKFLOW_RUNS_KEPT, before?: number): WorkflowRun[] {
     this.require(id);
-    return this.runsOf(id).sort((a, b) => b.number - a.number).slice(0, limit);
+    return this.runsOf(id).filter((r) => before === undefined || r.number < before).sort((a, b) => b.number - a.number).slice(0, limit);
   }
 
   private getRun(runId: string): WorkflowRun {

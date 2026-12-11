@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Selectie: {n}',
   'workflows.selected': '{n} geselecteerd',
   'workflows.openRuns': 'Open runs: {n}',
+  'workflows.todayAt': 'Vandaag, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Nieuwste resultaten',
+  'workflows.olderRuns': 'Oudere runs tonen',
+  'workflows.progress': 'Voortgang van de run',
 } satisfies Translation<typeof en>;

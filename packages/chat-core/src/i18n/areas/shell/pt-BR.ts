@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Seleção: {n}',
   'workflows.selected': '{n} selecionados',
   'workflows.openRuns': 'Execuções abertas: {n}',
+  'workflows.todayAt': 'Hoje, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Resultados mais recentes',
+  'workflows.olderRuns': 'Mostrar execuções anteriores',
+  'workflows.progress': 'Progresso da execução',
 } satisfies Translation<typeof en>;

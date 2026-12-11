@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'चयन: {n}',
   'workflows.selected': '{n} चुने गए',
   'workflows.openRuns': 'खुले रन: {n}',
+  'workflows.todayAt': 'आज, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'नवीनतम नतीजे',
+  'workflows.olderRuns': 'पुराने रन दिखाएँ',
+  'workflows.progress': 'रन की प्रगति',
 } satisfies Translation<typeof en>;

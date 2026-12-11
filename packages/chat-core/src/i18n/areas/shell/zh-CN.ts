@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '已选：{n}',
   'workflows.selected': '已选 {n} 个',
   'workflows.openRuns': '进行中的运行：{n}',
+  'workflows.todayAt': '今天 {time}',
+  'workflows.dayAt': '{day} {time}',
+  'workflows.latestResults': '最新结果',
+  'workflows.olderRuns': '显示更早的运行',
+  'workflows.progress': '运行进度',
 } satisfies Translation<typeof en>;

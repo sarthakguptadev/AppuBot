@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'বাছাই: {n}',
   'workflows.selected': '{n}টি বাছাই করা',
   'workflows.openRuns': 'খোলা রান: {n}',
+  'workflows.todayAt': 'আজ, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'সর্বশেষ ফলাফল',
+  'workflows.olderRuns': 'পুরোনো রান দেখান',
+  'workflows.progress': 'রানের অগ্রগতি',
 } satisfies Translation<typeof en>;

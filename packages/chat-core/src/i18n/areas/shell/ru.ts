@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Выбрано: {n}',
   'workflows.selected': 'Выбрано: {n}',
   'workflows.openRuns': 'Открытых запусков: {n}',
+  'workflows.todayAt': 'Сегодня, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Последние результаты',
+  'workflows.olderRuns': 'Показать более ранние запуски',
+  'workflows.progress': 'Ход запуска',
 } satisfies Translation<typeof en>;

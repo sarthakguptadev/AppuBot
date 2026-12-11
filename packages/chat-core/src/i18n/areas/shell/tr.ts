@@ -1368,4 +1368,9 @@ export default {
   'workflows.selection': 'Seçim: {n}',
   'workflows.selected': '{n} seçili',
   'workflows.openRuns': 'Açık çalıştırmalar: {n}',
+  'workflows.todayAt': 'Bugün, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Son sonuçlar',
+  'workflows.olderRuns': 'Eski çalıştırmaları göster',
+  'workflows.progress': 'Çalıştırma ilerlemesi',
 } satisfies Translation<typeof en>;

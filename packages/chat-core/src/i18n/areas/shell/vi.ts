@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': 'Đã chọn: {n}',
   'workflows.selected': 'Đã chọn {n}',
   'workflows.openRuns': 'Lần chạy đang mở: {n}',
+  'workflows.todayAt': 'Hôm nay, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Kết quả mới nhất',
+  'workflows.olderRuns': 'Hiện các lần chạy cũ hơn',
+  'workflows.progress': 'Tiến độ lần chạy',
 } satisfies Translation<typeof en>;

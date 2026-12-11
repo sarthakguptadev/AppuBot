@@ -1341,4 +1341,9 @@ export default {
   'workflows.selection': '선택: {n}',
   'workflows.selected': '{n}개 선택됨',
   'workflows.openRuns': '열린 실행: {n}',
+  'workflows.todayAt': '오늘 {time}',
+  'workflows.dayAt': '{day} {time}',
+  'workflows.latestResults': '최신 결과',
+  'workflows.olderRuns': '이전 실행 보기',
+  'workflows.progress': '실행 진행률',
 } satisfies Translation<typeof en>;

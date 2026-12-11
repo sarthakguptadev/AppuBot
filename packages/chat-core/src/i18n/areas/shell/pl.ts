@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Zaznaczenie: {n}',
   'workflows.selected': 'Zaznaczono: {n}',
   'workflows.openRuns': 'Otwarte uruchomienia: {n}',
+  'workflows.todayAt': 'Dziś, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Najnowsze wyniki',
+  'workflows.olderRuns': 'Pokaż starsze uruchomienia',
+  'workflows.progress': 'Postęp uruchomienia',
 } satisfies Translation<typeof en>;

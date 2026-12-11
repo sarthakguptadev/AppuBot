@@ -1422,4 +1422,9 @@ export default {
   'workflows.selection': 'Вибрано: {n}',
   'workflows.selected': 'Вибрано: {n}',
   'workflows.openRuns': 'Відкритих запусків: {n}',
+  'workflows.todayAt': 'Сьогодні, {time}',
+  'workflows.dayAt': '{day}, {time}',
+  'workflows.latestResults': 'Останні результати',
+  'workflows.olderRuns': 'Показати старіші запуски',
+  'workflows.progress': 'Хід запуску',
 } satisfies Translation<typeof en>;
