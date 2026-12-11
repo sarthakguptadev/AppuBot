@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'すべて停止',
   'chat.markdown.copy': 'コピー',
   'chat.markdown.copied': 'コピーしました',
+  'chat.markdown.copyTableMd': '表を Markdown でコピー',
+  'chat.markdown.copyTableCsv': '表を CSV でコピー',
   'chat.markdown.showDiagram': '図を表示',
   'chat.markdown.showSource': 'ソースを表示',
   'chat.markdown.wrapOff': '折り返しをオフ',

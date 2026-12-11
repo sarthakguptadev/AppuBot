@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'Dừng tất cả',
   'chat.markdown.copy': 'Sao chép',
   'chat.markdown.copied': 'Đã sao chép',
+  'chat.markdown.copyTableMd': 'Sao chép bảng dạng Markdown',
+  'chat.markdown.copyTableCsv': 'Sao chép bảng dạng CSV',
   'chat.markdown.showDiagram': 'Hiện sơ đồ',
   'chat.markdown.showSource': 'Hiện mã nguồn',
   'chat.markdown.wrapOff': 'Tắt ngắt dòng',

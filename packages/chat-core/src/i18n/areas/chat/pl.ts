@@ -105,6 +105,8 @@ export default {
   'chat.task.stopAll': 'Zatrzymaj wszystkie',
   'chat.markdown.copy': 'Kopiuj',
   'chat.markdown.copied': 'Skopiowano',
+  'chat.markdown.copyTableMd': 'Kopiuj tabelę jako Markdown',
+  'chat.markdown.copyTableCsv': 'Kopiuj tabelę jako CSV',
   'chat.markdown.showDiagram': 'Pokaż diagram',
   'chat.markdown.showSource': 'Pokaż źródło',
   'chat.markdown.wrapOff': 'Wyłącz zawijanie',

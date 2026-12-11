@@ -111,6 +111,8 @@ export default {
   'chat.task.stopAll': 'إيقاف الكل',
   'chat.markdown.copy': 'نسخ',
   'chat.markdown.copied': 'تم النسخ',
+  'chat.markdown.copyTableMd': 'نسخ الجدول بصيغة Markdown',
+  'chat.markdown.copyTableCsv': 'نسخ الجدول بصيغة CSV',
   'chat.markdown.showDiagram': 'عرض المخطط',
   'chat.markdown.showSource': 'عرض المصدر',
   'chat.markdown.wrapOff': 'إيقاف التفاف الأسطر',

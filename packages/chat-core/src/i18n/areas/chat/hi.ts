@@ -99,6 +99,8 @@ export default {
   'chat.task.stopAll': 'सब बंद करें',
   'chat.markdown.copy': 'कॉपी करें',
   'chat.markdown.copied': 'कॉपी हो गया',
+  'chat.markdown.copyTableMd': 'तालिका को Markdown के रूप में कॉपी करें',
+  'chat.markdown.copyTableCsv': 'तालिका को CSV के रूप में कॉपी करें',
   'chat.markdown.showDiagram': 'डायग्राम दिखाएँ',
   'chat.markdown.showSource': 'सोर्स दिखाएँ',
   'chat.markdown.wrapOff': 'लाइन रैप बंद करें',

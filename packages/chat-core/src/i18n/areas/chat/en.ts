@@ -101,6 +101,8 @@ export const en = {
   'chat.task.stopAll': 'Stop all',
   'chat.markdown.copy': 'Copy',
   'chat.markdown.copied': 'Copied',
+  'chat.markdown.copyTableMd': 'Copy the table as Markdown',
+  'chat.markdown.copyTableCsv': 'Copy the table as CSV',
   'chat.markdown.showDiagram': 'Show diagram',
   'chat.markdown.showSource': 'Show source',
   'chat.markdown.wrapOff': 'Disable soft wrap',

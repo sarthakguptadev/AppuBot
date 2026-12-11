@@ -99,6 +99,8 @@ export default {
   'chat.task.stopAll': 'সব থামান',
   'chat.markdown.copy': 'কপি করুন',
   'chat.markdown.copied': 'কপি হয়েছে',
+  'chat.markdown.copyTableMd': 'টেবিলটি Markdown হিসেবে কপি করুন',
+  'chat.markdown.copyTableCsv': 'টেবিলটি CSV হিসেবে কপি করুন',
   'chat.markdown.showDiagram': 'ডায়াগ্রাম দেখান',
   'chat.markdown.showSource': 'সোর্স দেখান',
   'chat.markdown.wrapOff': 'লাইন র‍্যাপ বন্ধ করুন',

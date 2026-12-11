@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'Hentikan semua',
   'chat.markdown.copy': 'Salin',
   'chat.markdown.copied': 'Disalin',
+  'chat.markdown.copyTableMd': 'Salin tabel sebagai Markdown',
+  'chat.markdown.copyTableCsv': 'Salin tabel sebagai CSV',
   'chat.markdown.showDiagram': 'Tampilkan diagram',
   'chat.markdown.showSource': 'Tampilkan sumber',
   'chat.markdown.wrapOff': 'Matikan bungkus baris',

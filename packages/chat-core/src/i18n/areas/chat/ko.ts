@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': '모두 중지',
   'chat.markdown.copy': '복사',
   'chat.markdown.copied': '복사됨',
+  'chat.markdown.copyTableMd': '표를 Markdown으로 복사',
+  'chat.markdown.copyTableCsv': '표를 CSV로 복사',
   'chat.markdown.showDiagram': '다이어그램 보기',
   'chat.markdown.showSource': '소스 보기',
   'chat.markdown.wrapOff': '줄 바꿈 끄기',

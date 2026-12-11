@@ -99,6 +99,8 @@ export default {
   'chat.task.stopAll': 'Tümünü durdur',
   'chat.markdown.copy': 'Kopyala',
   'chat.markdown.copied': 'Kopyalandı',
+  'chat.markdown.copyTableMd': 'Tabloyu Markdown olarak kopyala',
+  'chat.markdown.copyTableCsv': 'Tabloyu CSV olarak kopyala',
   'chat.markdown.showDiagram': 'Diyagramı göster',
   'chat.markdown.showSource': 'Kaynağı göster',
   'chat.markdown.wrapOff': 'Satır kaydırmayı kapat',

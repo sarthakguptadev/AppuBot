@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'หยุดทั้งหมด',
   'chat.markdown.copy': 'คัดลอก',
   'chat.markdown.copied': 'คัดลอกแล้ว',
+  'chat.markdown.copyTableMd': 'คัดลอกตารางเป็น Markdown',
+  'chat.markdown.copyTableCsv': 'คัดลอกตารางเป็น CSV',
   'chat.markdown.showDiagram': 'แสดงแผนภาพ',
   'chat.markdown.showSource': 'แสดงซอร์ส',
   'chat.markdown.wrapOff': 'ปิดการตัดบรรทัด',

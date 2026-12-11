@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': '全部停止',
   'chat.markdown.copy': '复制',
   'chat.markdown.copied': '已复制',
+  'chat.markdown.copyTableMd': '将表格复制为 Markdown',
+  'chat.markdown.copyTableCsv': '将表格复制为 CSV',
   'chat.markdown.showDiagram': '显示图表',
   'chat.markdown.showSource': '显示源码',
   'chat.markdown.wrapOff': '关闭自动换行',

@@ -3,7 +3,7 @@
 // OS browser, images that open the message's gallery (imageGallery.ts), and LaTeX maths through KaTeX when
 // Settings › Appearance's "Render math" is on. Styles: `.chat-markdown` in index.css.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
-import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactElement, type ReactNode } from 'react';
+import { Fragment, createContext, memo, useContext, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactElement, type ReactNode } from 'react';
 import { MemoryLru, contentHash } from '../../lib/lruStore';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -25,10 +25,12 @@ import { galleryProps, openGalleryAt, openGalleryOn } from './imageGallery';
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 import { useT } from '../../lib/i18n';
 import { streamBlocks } from './streamBlocks';
+import { readTable, tableCsv, tableMarkdown } from './tableCopy';
 
-export function CopyButton({ text, className, label: own, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
+export function CopyButton({ text, className, label: own, iconOnly, describe }: { text: string; className?: string; label?: string; iconOnly?: boolean; describe?: string }) {
   const t = useT();
   const label = own ?? t('chat.markdown.copy');
+  const name = describe ?? label;
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -43,8 +45,8 @@ export function CopyButton({ text, className, label: own, iconOnly }: { text: st
     <button
       type="button"
       onClick={copy}
-      aria-label={done ? t('chat.markdown.copied') : label}
-      title={done ? t('chat.markdown.copied') : label}
+      aria-label={done ? t('chat.markdown.copied') : name}
+      title={done ? t('chat.markdown.copied') : name}
       className={cn('ab-pill inline-flex items-center gap-1 rounded-md text-muted hover:text-fg', iconOnly ? 'size-6 justify-center' : 'px-1.5 py-1 text-note', className)}
     >
       <Icon icon={done ? Check : Copy} size={iconOnly ? 12 : 14} />
@@ -134,6 +136,27 @@ export function CodeView({ code, fence, label, wrapped = false, className }: { c
   );
 }
 
+/**
+ * A reply's table: a rounded frame that scrolls sideways when its columns (112px at least each) outgrow the bubble,
+ * and under it two quiet buttons that copy it whole, as Markdown or as CSV, once the reply has stopped streaming.
+ */
+function ChatTable({ node, children }: { node?: HastNode; children?: ReactNode }) {
+  const t = useT();
+  const streaming = useContext(StreamingCtx);
+  const table = useMemo(() => (node ? readTable(node) : null), [node]);
+  return (
+    <div className="chat-markdown-table">
+      <div className="chat-markdown-table__scroll" style={{ '--table-cols': table?.head.length || 1 } as CSSProperties}><table>{children}</table></div>
+      {table?.head.length && !streaming ? (
+        <div className="chat-markdown-table__actions">
+          <CopyButton text={tableMarkdown(table)} label="Markdown" describe={t('chat.markdown.copyTableMd')} />
+          <CopyButton text={tableCsv(table)} label="CSV" describe={t('chat.markdown.copyTableCsv')} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const ALERTS: Record<AlertKind, { label: 'chat.markdown.note' | 'chat.markdown.tip' | 'chat.markdown.important' | 'chat.markdown.warning' | 'chat.markdown.caution'; icon: IconComponent }> = {
   note: { label: 'chat.markdown.note', icon: Info },
   tip: { label: 'chat.markdown.tip', icon: Lightbulb },
@@ -170,7 +193,7 @@ const components: Components = {
   )),
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
   blockquote: ({ node, children, ...rest }) => <Blockquote dir={blockDirection(node)} node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
-  table: ({ children }) => <div className="chat-markdown-table"><table>{children}</table></div>,
+  table: ({ node, children }) => <ChatTable node={node as HastNode | undefined}>{children}</ChatTable>,
   p: ({ node, children }) => <p dir={blockDirection(node)}>{children}</p>,
   h1: ({ node, children }) => <h1 dir={blockDirection(node)}>{children}</h1>,
   h2: ({ node, children }) => <h2 dir={blockDirection(node)}>{children}</h2>,
