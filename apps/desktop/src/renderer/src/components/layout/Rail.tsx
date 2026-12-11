@@ -65,7 +65,7 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
   );
 }
 
-/** A page under the tabs (railPages.ts): a square like theirs, filled while the page is open; a right-click unpins it. */
+/** A page under the tabs (railPages.ts): a 36px rounded square, filled while the page is open; a right-click unpins it. */
 export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
   const t = useT();
   const label = t(item.label);
