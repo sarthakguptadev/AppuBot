@@ -1,24 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_SIZES, DashboardCardKind, DashboardCardSchema, DashboardOrigin, boxesOverlap, clampBox, compactBoxes, dashboardNetworkKey, dashboardSourceKey, freeSpot, settleBoxes } from './dashboard';
+import { DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_PRESETS, DashboardCardKind, DashboardCardSchema, DashboardOrigin, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, sizeFits } from './dashboard';
 
 describe('the Dashboard grid', () => {
-  it('finds the first free spot from the top, left to right', () => {
-    expect(freeSpot([], 3, 2)).toEqual({ x: 0, y: 0 });
-    expect(freeSpot([{ x: 0, y: 0, w: 6, h: 2 }], 6, 2)).toEqual({ x: 6, y: 0 });
-    expect(freeSpot([{ x: 0, y: 0, w: 8, h: 2 }], 6, 2)).toEqual({ x: 0, y: 2 });
+  it('lets each kind take the sizes its content needs, 1 to 4 each way', () => {
+    expect(sizeFits('number', {}, 1, 1)).toBe(true);
+    expect(sizeFits('number', {}, 5, 1)).toBe(false);
+    expect(sizeFits('chart', { type: 'line' }, 1, 1)).toBe(false);
+    expect(sizeFits('chart', { type: 'line' }, 1, 2)).toBe(true);
+    expect(sizeFits('chart', { type: 'pie' }, 1, 2)).toBe(false);
+    expect(sizeFits('chart', { type: 'radar' }, 2, 2)).toBe(false);
+    expect(sizeFits('chart', { type: 'radar' }, 2, 3)).toBe(true);
+    expect(sizeFits('heatmap', {}, 2, 2)).toBe(false);
+    expect(sizeFits('heatmap', {}, 1, 2)).toBe(true);
+    expect(sizeFits('media', { type: 'audio' }, 2, 1)).toBe(true);
+    expect(sizeFits('media', { type: 'video' }, 2, 1)).toBe(false);
   });
 
-  it('keeps a box inside the grid and at least 2 × 2', () => {
-    expect(clampBox({ id: 'a', x: 11, y: -3, w: 4, h: 1 })).toEqual({ id: 'a', x: DASHBOARD_COLUMNS - 4, y: 0, w: 4, h: 2 });
-    expect(clampBox({ id: 'a', x: 0, y: 0, w: 40, h: 40 })).toMatchObject({ w: DASHBOARD_COLUMNS, h: 10 });
+  it('snaps to the nearest size that fits, never smaller than asked', () => {
+    expect(nearestSize('chart', { type: 'line' }, 1, 1)).toEqual({ w: 1, h: 2 });
+    expect(nearestSize('chart', { type: 'radar' }, 1, 1)).toEqual({ w: 2, h: 3 });
+    expect(nearestSize('heatmap', {}, 2, 2)).toEqual({ w: 2, h: 3 });
+    expect(nearestSize('number', {}, 9, 9)).toEqual({ w: 4, h: 4 });
+    expect(defaultSize('number', {})).toEqual({ w: 1, h: 1 });
+    expect(defaultSize('note', { text: 'x' })).toEqual({ w: 2, h: 1 });
+    expect(defaultSize('chart', { type: 'radar' })).toEqual({ w: 2, h: 3 });
   });
 
-  it('closes gaps upward, and settles a move with the moved box where it was put', () => {
-    expect(compactBoxes([{ id: 'a', x: 0, y: 5, w: 3, h: 2 }])).toEqual([{ id: 'a', x: 0, y: 0, w: 3, h: 2 }]);
-    const out = settleBoxes([{ id: 'a', x: 0, y: 0, w: 6, h: 2 }, { id: 'b', x: 6, y: 0, w: 6, h: 2 }, { id: 'c', x: 2, y: 1, w: 6, h: 3 }], 'c');
-    expect(out.map((b) => b.id)).toEqual(['a', 'b', 'c']);
-    expect(out.find((b) => b.id === 'c')).toEqual({ id: 'c', x: 2, y: 1, w: 6, h: 3 });
-    for (const p of out) for (const q of out) if (p !== q) expect(boxesOverlap(p, q)).toBe(false);
+  it('offers the menu\'s sizes in a fixed order, and moves a card before another or to the end', () => {
+    expect(DASHBOARD_PRESETS.map((p) => `${p.w}x${p.h}`)).toEqual(['1x1', '2x1', '1x2', '2x2', '2x3', '4x2', '2x4', '4x3', '4x4']);
+    expect(DASHBOARD_PRESETS.filter((p) => sizeFits('chart', { type: 'pie' }, p.w, p.h))).toHaveLength(6);
+    expect(DASHBOARD_PRESETS.filter((p) => sizeFits('chart', { type: 'radar' }, p.w, p.h))).toHaveLength(4);
+    expect(DASHBOARD_PRESETS.filter((p) => sizeFits('chart', { type: 'bar' }, p.w, p.h))).toHaveLength(7);
+    expect(DASHBOARD_PRESETS.filter((p) => sizeFits('heatmap', {}, p.w, p.h))).toHaveLength(5);
+    expect(moveInOrder(['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b']);
+    expect(moveInOrder(['a', 'b', 'c'], 'a', 'c')).toEqual(['b', 'a', 'c']);
+    expect(moveInOrder(['a', 'b', 'c'], 'a', null)).toEqual(['b', 'c', 'a']);
+    expect(moveInOrder(['a', 'b', 'c'], 'a', 'gone')).toEqual(['b', 'c', 'a']);
+    expect(DASHBOARD_COLUMNS).toBe(4);
   });
 
   it('names a source by its kind and target only', () => {
@@ -26,7 +44,7 @@ describe('the Dashboard grid', () => {
   });
 
   it('takes a picture from the computer\'s own files or an https link, nothing else', () => {
-    const base = { id: 'i', title: 'x', x: 0, y: 0, w: 4, h: 4, updatedAt: 1, kind: 'image' as const };
+    const base = { id: 'i', title: 'x', w: 2, h: 2, updatedAt: 1, kind: 'image' as const };
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: '/files/file_abc' } }).success).toBe(true);
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://images.example/cover.jpg' } }).success).toBe(true);
     for (const url of ['http://tracker.example/pixel.gif', 'javascript:alert(1)', 'file:///etc/passwd', 'https://a.example/"onerror="x']) {
@@ -35,7 +53,7 @@ describe('the Dashboard grid', () => {
   });
 
   it('takes a video or a sound from the computer\'s own files or an https link too', () => {
-    const base = { id: 'm', title: 'x', x: 0, y: 0, w: 4, h: 2, updatedAt: 1, kind: 'media' as const };
+    const base = { id: 'm', title: 'x', w: 2, h: 1, updatedAt: 1, kind: 'media' as const };
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: '/files/file_abc', type: 'audio' } }).success).toBe(true);
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'https://cdn.example/a.mp4', type: 'video' } }).success).toBe(true);
     expect(DashboardCardSchema.safeParse({ ...base, data: { url: 'http://cdn.example/a.mp4', type: 'video' } }).success).toBe(false);
@@ -53,7 +71,7 @@ describe('the Dashboard grid', () => {
   it('has a shape and a first size for every kind, the richer ones too', () => {
     for (const kind of DashboardCardKind.options) {
       expect(DASHBOARD_DATA[kind]).toBeDefined();
-      expect(DASHBOARD_SIZES[kind].w).toBeGreaterThanOrEqual(2);
+      expect(nearestSize(kind, {}, 1, 1)).not.toBeNull();
     }
     expect(DASHBOARD_DATA.code.safeParse({ code: 'SELECT 1;', language: 'sql' }).success).toBe(true);
     expect(DASHBOARD_DATA.mermaid.safeParse({ source: '' }).success).toBe(false);

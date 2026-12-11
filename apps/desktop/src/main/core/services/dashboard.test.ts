@@ -8,12 +8,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DASHBOARD_BACKOFF_MAX_S, DASHBOARD_REFRESH_MIN_S } from '@appubot/protocol';
+import { DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_REFRESH_MIN_S } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { checkRole } from '../handlers';
-import { answerData, commandEnv, refreshDelayMs, runCommand } from './dashboard';
+import { answerData, commandEnv, fromPlaces, refreshDelayMs, runCommand } from './dashboard';
 
 let root: string;
 let core: Core;
@@ -48,22 +48,31 @@ const svc = () => core.services.dashboard;
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('what a bot can do with the board', () => {
-  it('puts a card where the bot says, by column and row or before another card, and the others make room', () => {
+  it('puts a card before another one in the board\'s order, or last, and a change keeps its place', () => {
     svc().agentSet(agent, { id: 'a', title: 'A', kind: 'number', data: { value: 1 } });
     svc().agentSet(agent, { id: 'b', title: 'B', kind: 'number', data: { value: 2 } });
-    const set = svc().agentSet(agent, { id: 'top', title: 'Top', kind: 'number', data: { value: 3 }, x: 0, y: 0 });
-    expect(set.text).toContain('3×2 at column 1, row 1');
-    const at = (id: string) => { const c = svc().get().cards.find((x) => x.id === id)!; return [c.x, c.y]; };
-    expect(at('top')).toEqual([0, 0]);
-    expect(at('a')).toEqual([0, 2]);
-    // before another card: it takes that card's place, and that card moves along
+    const set = svc().agentSet(agent, { id: 'top', title: 'Top', kind: 'number', data: { value: 3 }, before: 'a' });
+    expect(set.text).toContain('1×1, number 1 of 3');
+    const order = () => svc().get().cards.map((c) => c.id);
+    expect(order()).toEqual(['top', 'a', 'b']);
     svc().agentSet(agent, { id: 'b', title: 'B', kind: 'number', data: { value: 2 }, before: 'top' });
-    expect(at('b')).toEqual([0, 0]);
-    expect(at('top')[1]).toBeGreaterThan(0);
+    expect(order()).toEqual(['b', 'top', 'a']);
     // a change without a place keeps the card where it is
     svc().agentSet(agent, { id: 'b', title: 'B2', kind: 'number', data: { value: 5 } });
-    expect(at('b')).toEqual([0, 0]);
+    expect(order()).toEqual(['b', 'top', 'a']);
     expect(() => svc().agentSet(agent, { title: 'X', kind: 'number', data: { value: 1 }, before: 'nope' })).toThrow(/No other card/);
+  });
+
+  it('keeps the user\'s words a card answers, and refuses a size that doesn\'t fit with the nearest that does', () => {
+    svc().agentSet(agent, { id: 'stars', title: 'Stars', kind: 'number', data: { value: 1 }, request: '  how many stars does the repo have  ' });
+    expect(svc().get().cards[0]!.request).toBe('how many stars does the repo have');
+    svc().agentSet(agent, { id: 'stars', title: 'Stars', kind: 'number', data: { value: 2 } });
+    expect(svc().get().cards[0]!.request).toBe('how many stars does the repo have');
+    svc().agentSet(agent, { id: 'stars', title: 'Stars', kind: 'number', data: { value: 2 }, request: null });
+    expect(svc().get().cards[0]!.request).toBeUndefined();
+    const pie = { type: 'pie', labels: ['a', 'b'], series: [{ name: 'n', values: [1, 2] }] };
+    expect(() => svc().agentSet(agent, { title: 'Split', kind: 'chart', data: pie, w: 1, h: 1 })).toThrow(/nearest size that fits is 2×2/);
+    expect(svc().agentSet(agent, { id: 'split', title: 'Split', kind: 'chart', data: pie, w: 4, h: 2 }).text).toContain('4×2');
   });
 
   it('lists who made each card, one card in full, and tells a bot when it changed or removed another bot\'s card', () => {
@@ -92,12 +101,12 @@ describe('what a bot can do with the board', () => {
 });
 
 describe('the board', () => {
-  it('places new cards in the first free spot, keeps them in dashboard.json, and reads them back after a restart', () => {
+  it('adds new cards last, keeps them in dashboard.json, and reads them back after a restart', () => {
     svc().agentSet(agent, { id: 'a', title: 'Open issues', kind: 'number', data: { value: 12, spark: [8, 10, 12] } });
     svc().agentSet(agent, { id: 'b', title: 'Sales', kind: 'chart', data: { type: 'bar', labels: ['Mon', 'Tue'], series: [{ name: 'EUR', values: [3, 5] }] } });
     svc().agentSet(agent, { id: 'c', title: 'Notes', kind: 'note', data: { text: '**Ship** it' }, w: 3 });
     const cards = svc().get().cards;
-    expect(cards.map((c) => [c.id, c.x, c.y, c.w, c.h])).toEqual([['a', 0, 0, 3, 2], ['b', 3, 0, 6, 4], ['c', 9, 0, 3, 3]]);
+    expect(cards.map((c) => [c.id, c.w, c.h])).toEqual([['a', 1, 1], ['b', 2, 2], ['c', 3, 1]]);
     expect(cards[0]!.botId).toBe('bot_1');
     svc().stop();
     const file = JSON.parse(readFileSync(join(root, 'data', 'dashboard.json'), 'utf8'));
@@ -111,17 +120,37 @@ describe('the board', () => {
   it('refuses data that does not fit the kind, and a full board', () => {
     expect(() => svc().agentSet(agent, { title: 'x', kind: 'chart', data: { type: 'donut' } })).toThrow(/doesn't fit a chart card/);
     expect(() => svc().agentSet(agent, { id: 'bad id!', title: 'x', kind: 'note', data: { text: '' } })).toThrow(/card id/);
-    for (let i = 0; i < 40; i++) svc().agentSet(agent, { title: `n${i}`, kind: 'number', data: { value: i } });
+    for (let i = 0; i < DASHBOARD_CARDS_MAX; i++) svc().agentSet(agent, { title: `n${i}`, kind: 'number', data: { value: i } });
     expect(() => svc().agentSet(agent, { title: 'one more', kind: 'number', data: { value: 1 } })).toThrow(/full/);
   });
 
-  it('settles the layout after a move: the moved card keeps its place and the rest close up around it', () => {
+  it('moves a card in the order and resizes it only to a size that fits', () => {
     svc().agentSet(agent, { id: 'a', title: 'a', kind: 'number', data: { value: 1 } });
     svc().agentSet(agent, { id: 'b', title: 'b', kind: 'number', data: { value: 2 } });
-    const moved = svc().layout({ moved: 'b', cards: [{ id: 'a', x: 0, y: 0, w: 3, h: 2 }, { id: 'b', x: 0, y: 0, w: 4, h: 3 }] });
-    expect(moved.cards.map((c) => [c.id, c.x, c.y, c.w, c.h])).toEqual([['a', 0, 3, 3, 2], ['b', 0, 0, 4, 3]]);
-    const removed = svc().remove('b');
-    expect(removed.cards.map((c) => [c.id, c.y])).toEqual([['a', 0]]);
+    svc().agentSet(agent, { id: 'c', title: 'c', kind: 'chart', data: { type: 'pie', labels: ['x'], series: [{ name: 'n', values: [1] }] } });
+    expect(svc().move('c', 'a').cards.map((c) => c.id)).toEqual(['c', 'a', 'b']);
+    expect(svc().move('c', null).cards.map((c) => c.id)).toEqual(['a', 'b', 'c']);
+    expect(svc().resize('a', 4, 2).cards.find((c) => c.id === 'a')).toMatchObject({ w: 4, h: 2 });
+    expect(() => svc().resize('c', 1, 1)).toThrow(/can't be 1×1/);
+    expect(() => svc().move('nope', null)).toThrow();
+    expect(svc().remove('b').cards.map((c) => c.id)).toEqual(['a', 'c']);
+  });
+
+  it('turns a board kept with places on 12 columns into an order of sizes on 4', () => {
+    const old = [
+      { id: 'chart', title: 'Sales', kind: 'chart', x: 6, y: 0, w: 6, h: 4, data: { type: 'pie', labels: ['x'], series: [{ name: 'n', values: [1] }] }, updatedAt: 1 },
+      { id: 'n', title: 'Issues', kind: 'number', x: 0, y: 0, w: 3, h: 2, data: { value: 1 }, updatedAt: 1 },
+      { id: 'notes', title: 'Notes', kind: 'note', x: 0, y: 4, w: 12, h: 3, data: { text: 'hi' }, updatedAt: 1 },
+    ];
+    const now = fromPlaces(old) as { id: string; w: number; h: number; x?: number }[];
+    expect(now.map((c) => [c.id, c.w, c.h])).toEqual([['n', 1, 1], ['chart', 2, 2], ['notes', 4, 2]]);
+    expect(now.every((c) => c.x === undefined)).toBe(true);
+    // a list already in order passes as it is
+    expect(fromPlaces(now)).toEqual(now);
+    writeFileSync(join(root, 'data', 'dashboard.json'), JSON.stringify({ cards: old }));
+    const again = make();
+    expect(again.services.dashboard.get().cards.map((c) => c.id)).toEqual(['n', 'chart', 'notes']);
+    again.services.dashboard.stop();
   });
 
   it('stores an image card\'s picture as a file of the computer, never a link', () => {
@@ -140,12 +169,12 @@ describe('the board', () => {
     writeFileSync(wav, Buffer.from('RIFF0000WAVE'));
     svc().agentSet(agent, { id: 'snd', title: 'Standup', kind: 'media', data: { path: wav } });
     const card = svc().get().cards[0]!;
-    expect(card).toMatchObject({ kind: 'media', w: 4, h: 2, data: { type: 'audio', name: 'standup.wav' } });
+    expect(card).toMatchObject({ kind: 'media', w: 2, h: 1, data: { type: 'audio', name: 'standup.wav' } });
     expect((card.data as { url: string }).url).toMatch(/^\/files\/file_/);
     const mp4 = join(root, 'demo.mp4');
     writeFileSync(mp4, Buffer.from('00000018667479706d703432', 'hex'));
     svc().agentSet(agent, { id: 'vid', title: 'Demo', kind: 'media', data: { path: mp4 } });
-    expect(svc().get().cards.find((c) => c.id === 'vid')).toMatchObject({ w: 6, h: 4, data: { type: 'video' } });
+    expect(svc().get().cards.find((c) => c.id === 'vid')).toMatchObject({ w: 2, h: 2, data: { type: 'video' } });
     expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { path: 'https://example.com/a.mp4' } })).toThrow(/absolute path/);
     expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { path: join(root, 'notes.txt') } })).toThrow(/absolute path/);
     expect(() => svc().agentSet(agent, { title: 'x', kind: 'media', data: { path: wav }, refresh: { url: 'https://example.com', everyMinutes: 5 } })).toThrow(/doesn't refresh/);
@@ -161,7 +190,7 @@ describe('the board', () => {
     set('heatmap', { days: [{ date: '2026-12-10', value: 3 }] });
     set('timeline', { items: [{ time: '09:40', title: 'Deployed' }] });
     set('kanban', { columns: [{ name: 'To do', cards: [{ text: 'a' }] }] });
-    expect(svc().get().cards.map((c) => `${c.kind} ${c.w}×${c.h}`)).toEqual(['code 6×4', 'mermaid 6×4', 'kpis 6×2', 'gauge 3×3', 'heatmap 6×3', 'timeline 4×4', 'kanban 8×4']);
+    expect(svc().get().cards.map((c) => `${c.kind} ${c.w}×${c.h}`)).toEqual(['code 2×2', 'mermaid 2×2', 'kpis 4×1', 'gauge 2×2', 'heatmap 2×3', 'timeline 2×2', 'kanban 4×2']);
     expect(() => set('gauge', { value: 'lots' })).toThrow(/gauge/);
     expect(() => set('heatmap', { days: [{ date: 'yesterday', value: 1 }] })).toThrow(/heatmap/);
   });
@@ -219,11 +248,11 @@ describe('the refresh gate', () => {
     expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('full'))).toThrow();
     expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('limited'))).toThrow();
     expect(() => checkRole('dashboard.allow', { id: 'n', target: 'x' }, cx('agent'))).toThrow();
-    expect(() => checkRole('dashboard.layout', { cards: [] }, cx('full'))).not.toThrow();
+    expect(() => checkRole('dashboard.move', { id: 'n', before: null }, cx('full'))).not.toThrow();
     expect(() => checkRole('dashboard.get', {}, cx('limited'))).not.toThrow();
     expect(() => checkRole('dashboard.remove', { id: 'n' }, cx('limited'))).toThrow();
     for (const m of ['agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove'] as const) expect(() => checkRole(m, {}, cx('agent'))).not.toThrow();
-    for (const m of ['dashboard.allow', 'dashboard.refresh', 'dashboard.layout'] as const) expect(() => checkRole(m, {}, cx('agent'))).toThrow();
+    for (const m of ['dashboard.allow', 'dashboard.refresh', 'dashboard.move', 'dashboard.resize'] as const) expect(() => checkRole(m, {}, cx('agent'))).toThrow();
   });
 
   it('keeps the card as it was on a failure, shows why, and waits longer after each one', async () => {
@@ -275,7 +304,8 @@ describe('Undo of a remove', () => {
     svc().remove('a');
     expect(svc().get().cards.map((c) => c.id)).toEqual(['b']);
     const back = svc().restore('a').cards.find((c) => c.id === 'a')!;
-    expect({ x: back.x, y: back.y, w: back.w, h: back.h }).toEqual({ x: before.x, y: before.y, w: before.w, h: before.h });
+    expect(svc().get().cards.map((c) => c.id)).toEqual(['a', 'b']);
+    expect({ w: back.w, h: back.h }).toEqual({ w: before.w, h: before.h });
     expect(back.source!.allowed).toBe(true);
     // once only
     expect(() => svc().restore('a')).toThrow();
@@ -302,7 +332,7 @@ describe('an interactive card and its internet', () => {
     const set = svc().agentSet(agent, { id: 'game', title: 'Clicker', kind: 'app', data: { html: GAME } });
     expect(set.text).not.toMatch(/internet/);
     const card = svc().get().cards[0]!;
-    expect(card).toMatchObject({ kind: 'app', w: 4, h: 5 });
+    expect(card).toMatchObject({ kind: 'app', w: 2, h: 2 });
     expect(card.network).toBeUndefined();
     expect(card.page).toMatch(/^\/dashboard-pages\/game\?v=[\w-]+&at=\d+$/);
     expect(svc().pageOf('game')).toEqual({ html: GAME, origins: [], app: true });

@@ -1,63 +1,60 @@
-// The Dashboard's grid on screen: cells of DASHBOARD_COLUMNS columns and fixed-height rows, a card's rectangle, and the
-// cell a drag or a resize lands on (protocol dashboard.ts settles the rest of the board around it).
-import { DASHBOARD_COLUMNS, boxesOverlap, clampBox, settleBoxes, type GridBox } from '@appubot/protocol';
+// The Dashboard's grid on screen: DASHBOARD_COLUMNS equal columns of 136px rows, the cards packed densely in the
+// board's order (CSS grid does it), and the person's moves and resizes as steps in that order and snapped sizes.
+import { DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, nearestSize, type DashboardCard, type GridSize } from '@appubot/protocol';
 
-export const ROW_PX = 64;
-export const GAP_PX = 12;
-/** under this width the cards stack in one column, in reading order, and don't move */
-export const STACK_BELOW_PX = 560;
+export const ROW_PX = 136;
+export const GAP_PX = 8;
 
 export const columnWidth = (boardWidth: number): number => Math.max(0, (boardWidth - GAP_PX * (DASHBOARD_COLUMNS - 1)) / DASHBOARD_COLUMNS);
 
-export function boxRect(b: Omit<GridBox, 'id'>, colW: number): { left: number; top: number; width: number; height: number } {
-  return { left: b.x * (colW + GAP_PX), top: b.y * (ROW_PX + GAP_PX), width: b.w * colW + (b.w - 1) * GAP_PX, height: b.h * ROW_PX + (b.h - 1) * GAP_PX };
+/** a size's pixels: cells and the gaps between them */
+export const sizePx = (s: GridSize, colW: number): { width: number; height: number } =>
+  ({ width: s.w * colW + (s.w - 1) * GAP_PX, height: s.h * ROW_PX + (s.h - 1) * GAP_PX });
+
+/** the ids with the one at `from` taken out and put back at `to` (the ones between shift by one) */
+export function reorder(ids: readonly string[], from: number, to: number): string[] {
+  if (from === to || from < 0 || to < 0 || from >= ids.length || to >= ids.length) return [...ids];
+  const out = [...ids];
+  const [id] = out.splice(from, 1);
+  out.splice(to, 0, id!);
+  return out;
 }
 
-export const boardHeight = (boxes: readonly Omit<GridBox, 'id'>[]): number =>
-  boxes.reduce((m, b) => Math.max(m, (b.y + b.h) * (ROW_PX + GAP_PX) - GAP_PX), 0);
+/** what `dashboard.move` takes for `id` in this order: the card after it, or null for the end */
+export const beforeOf = (ids: readonly string[], id: string): string | null => ids[ids.indexOf(id) + 1] ?? null;
 
-/** the box moved by a pointer that went `dx`, `dy` pixels (dx along the reading direction) */
-export const movedBox = <B extends GridBox>(b: B, dx: number, dy: number, colW: number): B =>
-  clampBox({ ...b, x: b.x + Math.round(dx / (colW + GAP_PX)), y: b.y + Math.round(dy / (ROW_PX + GAP_PX)) });
+/** the smallest size a card of this kind and data may be */
+export const smallestSize = (card: Pick<DashboardCard, 'kind' | 'data'>): GridSize =>
+  nearestSize(card.kind, card.data, 1, 1) ?? { w: DASHBOARD_COLUMNS, h: DASHBOARD_ROWS_MAX };
 
-/** the box resized from its far corner by `dx`, `dy` pixels */
-export const resizedBox = <B extends GridBox>(b: B, dx: number, dy: number, colW: number): B =>
-  clampBox({ ...b, w: b.w + Math.round(dx / (colW + GAP_PX)), h: b.h + Math.round(dy / (ROW_PX + GAP_PX)) });
+/** the size nearest a resize's pixels, rounded to whole cells and then grown to what fits the card */
+export function snapSize(card: Pick<DashboardCard, 'kind' | 'data'>, width: number, height: number, colW: number): GridSize {
+  const w = Math.min(DASHBOARD_COLUMNS, Math.max(1, Math.round((width + GAP_PX) / (colW + GAP_PX))));
+  const h = Math.min(DASHBOARD_ROWS_MAX, Math.max(1, Math.round((height + GAP_PX) / (ROW_PX + GAP_PX))));
+  return nearestSize(card.kind, card.data, w, h) ?? { w, h };
+}
 
-/**
- * The keyboard's move and resize, as the board's other lists do it: ⌥ with an arrow moves the card one cell, ⌥⇧ with an
- * arrow makes it a cell wider, narrower, taller or shorter (left and right swap in a right-to-left layout). Null for any
- * other key, or when the card can't go further.
- */
-export function keyedBox<B extends GridBox>(b: B, e: Pick<KeyboardEvent, 'key' | 'altKey' | 'metaKey' | 'ctrlKey' | 'shiftKey'>, rtl = false): B | null {
-  if (!e.altKey || e.metaKey || e.ctrlKey) return null;
-  const step = { ArrowLeft: [rtl ? 1 : -1, 0], ArrowRight: [rtl ? -1 : 1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+/** the place an arrow key on a card's grip moves it to in the order: up or back one earlier, down or on one later */
+export function keyedIndex(index: number, count: number, key: string, rtl = false): number | null {
+  const step = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1 }[key];
   if (!step) return null;
-  const [dx, dy] = step as [number, number];
-  const next = clampBox(e.shiftKey ? { ...b, w: b.w + dx, h: b.h + dy } : { ...b, x: b.x + dx, y: b.y + dy });
-  return next.x === b.x && next.y === b.y && next.w === b.w && next.h === b.h ? null : next;
+  const to = index + step;
+  return to < 0 || to >= count ? null : to;
 }
 
 /**
- * The board as it would settle with `box` where the pointer has it. A card moved (from `origin`) onto one card of its
- * own size trades places with it, so the rest stay put; otherwise the others make room (protocol `settleBoxes`).
+ * The size an arrow key on a card's corner makes it: a column wider or narrower, a row taller or shorter, grown to what
+ * fits the card. Null for another key, or when that changes nothing (a step under the smallest the card may be).
  */
-export function previewLayout<B extends GridBox>(boxes: readonly B[], box: GridBox, origin?: GridBox): B[] {
-  const placed = boxes.map((b) => (b.id === box.id ? { ...b, x: box.x, y: box.y, w: box.w, h: box.h } : b));
-  if (origin && (origin.x !== box.x || origin.y !== box.y) && origin.w === box.w && origin.h === box.h) {
-    const hit = placed.filter((b) => b.id !== box.id && boxesOverlap(b, box));
-    const other = hit.length === 1 && hit[0]!.w === box.w && hit[0]!.h === box.h ? hit[0]! : null;
-    const there = other ? { ...other, x: origin.x, y: origin.y } : null;
-    if (there && !placed.some((b) => b.id !== box.id && b.id !== there.id && boxesOverlap(b, there))) {
-      return settleBoxes(placed.map((b) => (b.id === there.id ? there : b)), box.id);
-    }
-  }
-  return settleBoxes(placed, box.id);
+export function keyedSize(card: Pick<DashboardCard, 'kind' | 'data' | 'w' | 'h'>, key: string, rtl = false): GridSize | null {
+  const step = { ArrowLeft: [rtl ? 1 : -1, 0], ArrowRight: [rtl ? -1 : 1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
+  if (!step) return null;
+  const w = card.w + step[0]!;
+  const h = card.h + step[1]!;
+  if (w < 1 || h < 1 || w > DASHBOARD_COLUMNS || h > DASHBOARD_ROWS_MAX) return null;
+  const next = nearestSize(card.kind, card.data, w, h);
+  return !next || (next.w === card.w && next.h === card.h) ? null : next;
 }
-
-/** whether two layouts put every box in the same place */
-export const sameLayout = (a: readonly GridBox[], b: readonly GridBox[]): boolean =>
-  a.length === b.length && a.every((p, i) => { const q = b[i]!; return p.id === q.id && p.x === q.x && p.y === q.y && p.w === q.w && p.h === q.h; });
 
 /** A number as a card shows it: short for big ones (12.3K), two decimals at most. */
 export function formatNumber(v: number, compact = false): string {

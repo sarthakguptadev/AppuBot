@@ -1,5 +1,6 @@
 /**
- * The Dashboard: one board of cards per computer, on a grid of `DASHBOARD_COLUMNS` columns. Bots add, change and
+ * The Dashboard: one board of cards per computer, an ordered list drawn on a grid of `DASHBOARD_COLUMNS` columns and
+ * packed densely in that order (only the order and each card's size are kept, never a place). Bots add, change and
  * remove cards through the bridge (`dashboard_set_card`, `dashboard_remove_card`); the person moves, resizes and removes
  * them. A card may refresh itself on a schedule, with no model asked: from a URL read or a command run. Such a source
  * runs only once the person allowed that exact URL or command on the card, from the computer's own window
@@ -12,10 +13,13 @@
 import { z } from 'zod';
 import { Id, Timestamp } from './entities';
 
-export const DASHBOARD_COLUMNS = 12;
+/** the board's columns: a fixed 4 at every width, the columns only getting narrower */
+export const DASHBOARD_COLUMNS = 4;
 /** a card's height in grid rows, at most */
-export const DASHBOARD_ROWS_MAX = 10;
-export const DASHBOARD_CARDS_MAX = 40;
+export const DASHBOARD_ROWS_MAX = 4;
+export const DASHBOARD_CARDS_MAX = 60;
+/** the person's own words a card answers, shown under its title */
+export const DASHBOARD_REQUEST_MAX = 240;
 /** a source's interval: never more often than a minute, at least once a day */
 export const DASHBOARD_REFRESH_MIN_S = 60;
 export const DASHBOARD_REFRESH_MAX_S = 24 * 60 * 60;
@@ -180,29 +184,74 @@ export const DASHBOARD_DATA = {
   app: DashboardAppSchema,
 } as const satisfies Record<DashboardCardKind, z.ZodType>;
 
-/** a new card's size by kind, in columns and rows */
-export const DASHBOARD_SIZES: Record<DashboardCardKind, { w: number; h: number }> = {
-  number: { w: 3, h: 2 },
-  chart: { w: 6, h: 4 },
-  note: { w: 4, h: 3 },
-  table: { w: 6, h: 4 },
-  list: { w: 4, h: 4 },
-  progress: { w: 4, h: 3 },
-  image: { w: 4, h: 4 },
-  code: { w: 6, h: 4 },
-  mermaid: { w: 6, h: 4 },
-  kpis: { w: 6, h: 2 },
-  gauge: { w: 3, h: 3 },
-  heatmap: { w: 6, h: 3 },
-  timeline: { w: 4, h: 4 },
-  kanban: { w: 8, h: 4 },
-  media: { w: 6, h: 4 },
-  app: { w: 4, h: 5 },
-};
-/** a sound needs no more than its player */
-export const DASHBOARD_AUDIO_SIZE = { w: 4, h: 2 } as const;
-/** the smallest a card may be made */
-export const DASHBOARD_MIN_SIZE = { w: 2, h: 2 } as const;
+/* ---------- sizes ---------- */
+
+export interface GridSize { w: number; h: number }
+
+/** the smallest a card of this kind (and chart type) may be: [columns, rows], or a rule of its own */
+function fitsKind(kind: DashboardCardKind, data: unknown, w: number, h: number): boolean {
+  const d = (data ?? {}) as { type?: string };
+  switch (kind) {
+    case 'number': case 'note': case 'image': return true;
+    case 'kpis': return w >= 2;
+    case 'media': return w >= 2 && (d.type === 'audio' || h >= 2);
+    case 'heatmap': return h >= 3 || (w === 1 && h >= 2);
+    case 'chart':
+      if (d.type === 'pie' || d.type === 'funnel') return w >= 2 && h >= 2;
+      if (d.type === 'radar') return w >= 2 && h >= 3;
+      return h >= 2;
+    case 'gauge': case 'list': case 'progress': case 'timeline': return h >= 2;
+    default: return w >= 2 && h >= 2;
+  }
+}
+
+/** whether a card of this kind and data may be w × h (1 to 4 each way, and what its content needs) */
+export function sizeFits(kind: DashboardCardKind, data: unknown, w: number, h: number): boolean {
+  return Number.isInteger(w) && Number.isInteger(h) && w >= 1 && h >= 1 && w <= DASHBOARD_COLUMNS && h <= DASHBOARD_ROWS_MAX && fitsKind(kind, data, w, h);
+}
+
+/**
+ * The size nearest w × h that fits, never smaller than asked: each width from w up to the grid's, and for each, each
+ * height from h up to the most; the first that fits. Null when none does.
+ */
+export function nearestSize(kind: DashboardCardKind, data: unknown, w: number, h: number): GridSize | null {
+  const w0 = Math.min(DASHBOARD_COLUMNS, Math.max(1, Math.round(w)));
+  const h0 = Math.min(DASHBOARD_ROWS_MAX, Math.max(1, Math.round(h)));
+  for (let cw = w0; cw <= DASHBOARD_COLUMNS; cw++) for (let ch = h0; ch <= DASHBOARD_ROWS_MAX; ch++) if (fitsKind(kind, data, cw, ch)) return { w: cw, h: ch };
+  return null;
+}
+
+/** a new card's size when the bot gives none: a number a single tile, a note a wide one, most others a big square */
+export function defaultSize(kind: DashboardCardKind, data: unknown): GridSize {
+  const d = (data ?? {}) as { type?: string };
+  const base = kind === 'number' || kind === 'image' ? { w: 1, h: 1 }
+    : kind === 'note' || (kind === 'media' && d.type === 'audio') ? { w: 2, h: 1 }
+      : kind === 'kpis' ? { w: 4, h: 1 }
+        : kind === 'kanban' ? { w: 4, h: 2 }
+          : { w: 2, h: 2 };
+  return nearestSize(kind, data, base.w, base.h) ?? { w: DASHBOARD_COLUMNS, h: DASHBOARD_ROWS_MAX };
+}
+
+/** the sizes the card menu offers, in its order (those that fit the card are shown) */
+export const DASHBOARD_PRESETS = [
+  { id: 'tile', w: 1, h: 1 },
+  { id: 'wide', w: 2, h: 1 },
+  { id: 'tall', w: 1, h: 2 },
+  { id: 'square', w: 2, h: 2 },
+  { id: 'squareTall', w: 2, h: 3 },
+  { id: 'row', w: 4, h: 2 },
+  { id: 'squareTaller', w: 2, h: 4 },
+  { id: 'rowTall', w: 4, h: 3 },
+  { id: 'rowTaller', w: 4, h: 4 },
+] as const;
+export type DashboardPresetId = (typeof DASHBOARD_PRESETS)[number]['id'];
+
+/** The order with `id` moved before `before` (or to the end when null or gone). */
+export function moveInOrder(ids: readonly string[], id: string, before: string | null): string[] {
+  const rest = ids.filter((x) => x !== id);
+  const at = before === null ? -1 : rest.indexOf(before);
+  return at < 0 ? [...rest, id] : [...rest.slice(0, at), id, ...rest.slice(at)];
+}
 
 /** what refreshes a card: a URL read (GET) or a command run, every `everyS` seconds */
 export const DashboardSourceSchema = z.object({
@@ -224,12 +273,12 @@ export const dashboardSourceKey = (s: Pick<DashboardSource, 'kind' | 'target'>):
 const CardBase = {
   id: Id,
   title: z.string().max(80),
-  x: z.number().int().min(0),
-  y: z.number().int().min(0),
   w: z.number().int().min(1).max(DASHBOARD_COLUMNS),
   h: z.number().int().min(1).max(DASHBOARD_ROWS_MAX),
   /** the bot that made it */
   botId: Id.optional(),
+  /** the person's own words the card answers, as the bot passed them on */
+  request: z.string().max(DASHBOARD_REQUEST_MAX).optional(),
   source: DashboardSourceSchema.extend({ allowed: z.boolean() }).optional(),
   updatedAt: Timestamp,
   refreshedAt: Timestamp.optional(),
@@ -263,62 +312,7 @@ export type DashboardCard = z.infer<typeof DashboardCardSchema>;
 export const DashboardSchema = z.object({ cards: z.array(DashboardCardSchema) });
 export type Dashboard = z.infer<typeof DashboardSchema>;
 
-/* ---------- the grid ---------- */
-
-export interface GridBox { id: string; x: number; y: number; w: number; h: number }
-
-export const boxesOverlap = (a: Omit<GridBox, 'id'>, b: Omit<GridBox, 'id'>): boolean =>
-  a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-/** A box inside the grid: at least the smallest size, no wider than the grid, not past its right edge. */
-export function clampBox<B extends GridBox>(b: B): B {
-  const w = Math.min(DASHBOARD_COLUMNS, Math.max(DASHBOARD_MIN_SIZE.w, Math.round(b.w)));
-  const h = Math.min(DASHBOARD_ROWS_MAX, Math.max(DASHBOARD_MIN_SIZE.h, Math.round(b.h)));
-  return { ...b, w, h, x: Math.min(DASHBOARD_COLUMNS - w, Math.max(0, Math.round(b.x))), y: Math.max(0, Math.round(b.y)) };
-}
-
-/** The first place from the top, left to right, where a w × h box fits among `boxes`. */
-export function freeSpot(boxes: readonly Omit<GridBox, 'id'>[], w: number, h: number): { x: number; y: number } {
-  const width = Math.min(w, DASHBOARD_COLUMNS);
-  for (let y = 0; ; y++) {
-    for (let x = 0; x + width <= DASHBOARD_COLUMNS; x++) {
-      if (!boxes.some((b) => boxesOverlap(b, { x, y, w: width, h }))) return { x, y };
-    }
-  }
-}
-
-/** Every box as high up as it goes without overlapping the ones above it, in reading order. */
-export function compactBoxes<B extends GridBox>(boxes: readonly B[]): B[] {
-  const out: B[] = [];
-  for (const b of [...boxes].sort((p, q) => p.y - q.y || p.x - q.x)) {
-    const c = { ...b };
-    while (c.y > 0 && !out.some((o) => boxesOverlap(o, { ...c, y: c.y - 1 }))) c.y--;
-    out.push(c);
-  }
-  return out;
-}
-
-/**
- * The board after a box was moved or resized: `first` keeps the place it was given (within the grid), and every other
- * box, in reading order, goes down past what it overlaps and then up as far as it can go. The result keeps the order given.
- */
-export function settleBoxes<B extends GridBox>(boxes: readonly B[], first?: string): B[] {
-  const clamped = boxes.map(clampBox);
-  const fixed = clamped.find((b) => b.id === first);
-  const out: B[] = fixed ? [fixed] : [];
-  for (const b of clamped.filter((x) => x !== fixed).sort((p, q) => p.y - q.y || p.x - q.x)) {
-    const c = { ...b };
-    while (out.some((o) => boxesOverlap(o, c))) c.y++;
-    while (c.y > 0 && !out.some((o) => boxesOverlap(o, { ...c, y: c.y - 1 }))) c.y--;
-    out.push(c);
-  }
-  const at = new Map(out.map((b) => [b.id, b]));
-  return boxes.map((b) => at.get(b.id)!);
-}
-
 /* ---------- the wire ---------- */
-
-const Layout = z.object({ id: Id, x: z.number().int(), y: z.number().int(), w: z.number().int(), h: z.number().int() });
 
 /** what a bot sends to add or change a card (`dashboard_set_card`); main checks `data` against the kind's shape */
 export const DashboardSetParamsSchema = z.object({
@@ -326,13 +320,12 @@ export const DashboardSetParamsSchema = z.object({
   title: z.string().max(80),
   kind: DashboardCardKind,
   data: z.record(z.string(), z.unknown()),
-  w: z.number().int().min(DASHBOARD_MIN_SIZE.w).max(DASHBOARD_COLUMNS).optional(),
-  h: z.number().int().min(DASHBOARD_MIN_SIZE.h).max(DASHBOARD_ROWS_MAX).optional(),
-  /** where the card goes (column and row from 0), the others making room; left out, a new card takes the first free spot and a card keeps its place */
-  x: z.number().int().min(0).max(DASHBOARD_COLUMNS - 1).optional(),
-  y: z.number().int().min(0).max(1000).optional(),
-  /** put the card where this other card is, which moves along to make room */
+  w: z.number().int().min(1).max(DASHBOARD_COLUMNS).optional(),
+  h: z.number().int().min(1).max(DASHBOARD_ROWS_MAX).optional(),
+  /** where the card goes in the board's order: before this other card; left out, a new card goes last and a card keeps its place */
   before: z.string().max(60).optional(),
+  /** the person's own words the card answers; null takes them away, left out keeps the card's */
+  request: z.string().max(DASHBOARD_REQUEST_MAX).nullable().optional(),
   /** null takes the source away; left out keeps the one the card has */
   refresh: z.object({
     url: z.string().max(2000).optional(),
@@ -347,8 +340,10 @@ export type DashboardSetParams = z.infer<typeof DashboardSetParamsSchema>;
 
 export const DashboardMethods = {
   'dashboard.get': { params: z.object({}).default({}), result: DashboardSchema },
-  /** the person moved or resized `moved`: every card's place as the window has it */
-  'dashboard.layout': { params: z.object({ cards: z.array(Layout).max(DASHBOARD_CARDS_MAX), moved: Id.optional() }), result: DashboardSchema },
+  /** the person moved a card in the board's order: before `before`, or last when null */
+  'dashboard.move': { params: z.object({ id: Id, before: Id.nullable() }), result: DashboardSchema },
+  /** the person made a card w × h (refused when it doesn't fit the card) */
+  'dashboard.resize': { params: z.object({ id: Id, w: z.number().int().min(1).max(DASHBOARD_COLUMNS), h: z.number().int().min(1).max(DASHBOARD_ROWS_MAX) }), result: DashboardSchema },
   'dashboard.remove': { params: z.object({ id: Id }), result: DashboardSchema },
   /** Undo of a remove: the card as it was, with its Allows, within a minute */
   'dashboard.restore': { params: z.object({ id: Id }), result: DashboardSchema },

@@ -1,56 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { GAP_PX, ROW_PX, axisTicks, boardHeight, boxRect, columnWidth, keyedBox, movedBox, previewLayout, resizedBox, sameLayout } from './dashboardLayout';
+import { GAP_PX, ROW_PX, axisTicks, beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
 
 describe('the Dashboard grid on screen', () => {
-  const colW = columnWidth(12 * 60 + 11 * GAP_PX);
+  const colW = columnWidth(4 * 200 + 3 * GAP_PX);
+  const pie = { kind: 'chart' as const, data: { type: 'pie' as const, labels: ['a'], series: [{ name: 'n', values: [1] }] } };
+  const number = { kind: 'number' as const, data: { value: 1 } };
 
-  it('draws a box over its cells, gaps included', () => {
-    expect(colW).toBe(60);
-    expect(boxRect({ x: 1, y: 1, w: 3, h: 2 }, colW)).toEqual({ left: 72, top: ROW_PX + GAP_PX, width: 3 * 60 + 2 * GAP_PX, height: 2 * ROW_PX + GAP_PX });
-    expect(boardHeight([{ x: 0, y: 0, w: 3, h: 2 }, { x: 3, y: 1, w: 3, h: 3 }])).toBe(4 * (ROW_PX + GAP_PX) - GAP_PX);
+  it('draws a size over its cells, gaps included', () => {
+    expect(colW).toBe(200);
+    expect(sizePx({ w: 2, h: 3 }, colW)).toEqual({ width: 2 * 200 + GAP_PX, height: 3 * ROW_PX + 2 * GAP_PX });
+    expect(sizePx({ w: 1, h: 1 }, colW)).toEqual({ width: 200, height: 136 });
   });
 
-  it('moves a card a cell with ⌥ and an arrow, and sizes it with ⌥⇧, never off the grid', () => {
-    const k = (key: string, more: Partial<KeyboardEvent> = {}) => ({ key, altKey: true, metaKey: false, ctrlKey: false, shiftKey: false, ...more });
-    const b = { id: 'a', x: 2, y: 1, w: 3, h: 2 };
-    expect(keyedBox(b, k('ArrowRight'))).toMatchObject({ x: 3, y: 1, w: 3, h: 2 });
-    expect(keyedBox(b, k('ArrowRight'), true)).toMatchObject({ x: 1 });
-    expect(keyedBox(b, k('ArrowUp'))).toMatchObject({ y: 0 });
-    expect(keyedBox(b, k('ArrowDown', { shiftKey: true }))).toMatchObject({ x: 2, y: 1, w: 3, h: 3 });
-    expect(keyedBox(b, k('ArrowLeft', { shiftKey: true }))).toMatchObject({ w: 2 });
-    // at an edge, at the smallest size, or without ⌥: nothing
-    expect(keyedBox({ ...b, y: 0 }, k('ArrowUp'))).toBeNull();
-    expect(keyedBox({ ...b, x: 9 }, k('ArrowRight'))).toBeNull();
-    expect(keyedBox({ ...b, w: 2 }, k('ArrowLeft', { shiftKey: true }))).toBeNull();
-    expect(keyedBox(b, k('ArrowUp', { altKey: false }))).toBeNull();
-    expect(keyedBox(b, k('ArrowUp', { metaKey: true }))).toBeNull();
-    expect(keyedBox(b, k('Enter'))).toBeNull();
+  it('moves a card along the order, the ones between shifting by one', () => {
+    expect(reorder(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(reorder(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c']);
+    expect(reorder(['a', 'b'], 0, 5)).toEqual(['a', 'b']);
+    expect(beforeOf(['b', 'a', 'c'], 'a')).toBe('c');
+    expect(beforeOf(['b', 'c', 'a'], 'a')).toBeNull();
   });
 
-  it('snaps a drag and a resize to whole cells inside the grid', () => {
-    const b = { id: 'a', x: 2, y: 2, w: 3, h: 2 };
-    expect(movedBox(b, 70, -80, colW)).toMatchObject({ x: 3, y: 1 });
-    expect(movedBox(b, -1000, -1000, colW)).toMatchObject({ x: 0, y: 0 });
-    expect(movedBox(b, 1000, 0, colW)).toMatchObject({ x: 9 });
-    expect(resizedBox(b, 140, 80, colW)).toMatchObject({ w: 5, h: 3 });
-    expect(resizedBox(b, -500, -500, colW)).toMatchObject({ w: 2, h: 2 });
+  it('steps a card through the order with the arrows on its grip, never past an end', () => {
+    expect(keyedIndex(1, 3, 'ArrowUp')).toBe(0);
+    expect(keyedIndex(1, 3, 'ArrowRight')).toBe(2);
+    expect(keyedIndex(1, 3, 'ArrowRight', true)).toBe(0);
+    expect(keyedIndex(0, 3, 'ArrowLeft')).toBeNull();
+    expect(keyedIndex(2, 3, 'ArrowDown')).toBeNull();
+    expect(keyedIndex(1, 3, 'Enter')).toBeNull();
   });
 
-  it('previews the board settled around the box being dragged', () => {
-    const boxes = [{ id: 'a', x: 0, y: 0, w: 6, h: 2 }, { id: 'b', x: 6, y: 0, w: 6, h: 2 }];
-    const out = previewLayout(boxes, { id: 'b', x: 0, y: 0, w: 6, h: 2 });
-    expect(out).toEqual([{ id: 'a', x: 0, y: 2, w: 6, h: 2 }, { id: 'b', x: 0, y: 0, w: 6, h: 2 }]);
-    expect(sameLayout(out, boxes)).toBe(false);
-    expect(sameLayout(boxes, boxes.map((x) => ({ ...x })))).toBe(true);
+  it('sizes a card a cell at a time with the arrows on its corner, only to sizes that fit it', () => {
+    expect(keyedSize({ ...number, w: 1, h: 1 }, 'ArrowRight')).toEqual({ w: 2, h: 1 });
+    expect(keyedSize({ ...number, w: 2, h: 1 }, 'ArrowRight', true)).toEqual({ w: 1, h: 1 });
+    expect(keyedSize({ ...number, w: 1, h: 1 }, 'ArrowUp')).toBeNull();
+    expect(keyedSize({ ...number, w: 4, h: 4 }, 'ArrowDown')).toBeNull();
+    // a pie can't go under 2 × 2
+    expect(keyedSize({ ...pie, w: 2, h: 2 }, 'ArrowLeft')).toBeNull();
+    expect(keyedSize({ ...pie, w: 2, h: 2 }, 'ArrowDown')).toEqual({ w: 2, h: 3 });
+    expect(smallestSize(pie)).toEqual({ w: 2, h: 2 });
+    expect(smallestSize(number)).toEqual({ w: 1, h: 1 });
   });
 
-  it('trades places when a card is dropped onto one of its own size, so the rest stay put', () => {
-    const boxes = [{ id: 'a', x: 0, y: 0, w: 3, h: 2 }, { id: 'b', x: 3, y: 0, w: 3, h: 2 }, { id: 'c', x: 6, y: 0, w: 3, h: 2 }, { id: 'd', x: 0, y: 2, w: 6, h: 4 }];
-    const out = previewLayout(boxes, { id: 'c', x: 0, y: 0, w: 3, h: 2 }, boxes[2]);
-    expect(out.map((b) => [b.id, b.x, b.y])).toEqual([['a', 6, 0], ['b', 3, 0], ['c', 0, 0], ['d', 0, 2]]);
-    // a card of another size makes room instead
-    const pushed = previewLayout(boxes, { id: 'd', x: 0, y: 0, w: 6, h: 4 }, boxes[3]);
-    expect(pushed.find((b) => b.id === 'a')!.y).toBeGreaterThanOrEqual(4);
+  it('snaps a resize to the nearest cells, then to what fits the card', () => {
+    expect(snapSize(number, 330, 200, colW)).toEqual({ w: 2, h: 1 });
+    expect(snapSize(number, 5000, 5000, colW)).toEqual({ w: 4, h: 4 });
+    expect(snapSize(pie, 120, 100, colW)).toEqual({ w: 2, h: 2 });
   });
 
   it('picks round axis steps that reach the top value', () => {

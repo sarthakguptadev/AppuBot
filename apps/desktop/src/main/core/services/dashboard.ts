@@ -18,9 +18,9 @@ import { z } from 'zod';
 import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { getPathString } from '@appubot/agent-runtime';
 import {
-  DASHBOARD_AUDIO_SIZE, DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DASHBOARD_SIZES, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, clampBox, dashboardNetworkKey, dashboardSourceKey, freeSpot, newId, settleBoxes,
-  type Dashboard, type DashboardCard, type DashboardCardKind, type DashboardSetParams, type DashboardSource, type MethodResult,
+  DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REQUEST_MAX, DASHBOARD_ROWS_MAX, DashboardCardKind, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DashboardCardSchema,
+  DASHBOARD_ORIGINS_MAX, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
+  type Dashboard, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -193,11 +193,30 @@ export function answerData(kind: DashboardCardKind, data: Record<string, unknown
   return r.data as Record<string, unknown>;
 }
 
+/**
+ * Cards kept by the board before it was an ordered list (each with a place on 12 columns of 64px rows): in reading
+ * order, each a size on 4 columns of 136px rows as near as fits. A list already in order passes as it is.
+ */
+export function fromPlaces(raw: readonly unknown[]): unknown[] {
+  const placed = (c: unknown): c is Record<string, unknown> & { x: number; y: number; w: number; h: number } =>
+    isObject(c) && typeof c.x === 'number' && typeof c.y === 'number' && typeof c.w === 'number' && typeof c.h === 'number';
+  if (!raw.some(placed)) return [...raw];
+  return [...raw].filter(isObject).sort((a, b) => (placed(a) && placed(b) ? a.y - b.y || a.x - b.x : 0)).map((c) => {
+    if (!placed(c)) return c;
+    const { x: _x, y: _y, ...rest } = c;
+    const kind = DashboardCardKind.safeParse(c.kind);
+    const w = Math.min(DASHBOARD_COLUMNS, Math.max(1, Math.round(c.w / 3)));
+    const h = Math.min(DASHBOARD_ROWS_MAX, Math.max(1, Math.round((c.h * 76) / 144)));
+    const size = kind.success ? nearestSize(kind.data, c.data, w, h) : null;
+    return { ...rest, ...(size ?? { w, h }) };
+  });
+}
+
 /** The file as read: cards that still fit their shape (one that doesn't is dropped), and the Allows of cards still there. */
 function normalize(raw: unknown): DashboardFile {
   const file = isObject(raw) ? raw : {};
   const cards: StoredCard[] = [];
-  for (const c of Array.isArray(file.cards) ? file.cards : []) {
+  for (const c of fromPlaces(Array.isArray(file.cards) ? file.cards : [])) {
     if (!isObject(c)) continue;
     const r = DashboardCardSchema.safeParse({ ...c, ...(isObject(c.source) ? { source: { ...c.source, allowed: false } } : {}), ...(Array.isArray(c.network) ? { network: { origins: c.network, allowed: false } } : {}) });
     if (!r.success || cards.some((x) => x.id === r.data.id)) continue;
@@ -224,7 +243,7 @@ export class DashboardService {
   private due = new Map<string, { at: number; failures: number }>();
   private running = new Set<string>();
   /** cards removed lately, with their Allows, for the window's Undo (this run only) */
-  private removed = new Map<string, { card: StoredCard; allowed?: string; allowedNetwork?: string; at: number }>();
+  private removed = new Map<string, { card: StoredCard; index: number; allowed?: string; allowedNetwork?: string; at: number }>();
   private timer: ReturnType<typeof setInterval> | null = null;
   /** how a command runs and a URL is read (tests put their own in) */
   run = async (command: string, cwd: string): Promise<string> => runCommand(command, cwd, await commandEnv());
@@ -307,13 +326,21 @@ export class DashboardService {
     return board;
   }
 
-  /** the person moved or resized `moved`: every card's place as the window has it, the overlaps settled */
-  layout(p: { cards: { id: string; x: number; y: number; w: number; h: number }[]; moved?: string }): Dashboard {
-    const given = new Map(p.cards.map((c) => [c.id, c]));
+  /** the person moved a card in the board's order: before `before`, or last */
+  move(id: string, before: string | null): Dashboard {
+    this.card(id);
     return this.save((f) => {
-      const placed = settleBoxes(f.cards.map((c) => { const g = given.get(c.id); return g ? { ...c, x: g.x, y: g.y, w: g.w, h: g.h } : c; }), p.moved);
-      return { ...f, cards: placed };
+      const order = moveInOrder(f.cards.map((c) => c.id), id, before);
+      const byId = new Map(f.cards.map((c) => [c.id, c]));
+      return { ...f, cards: order.map((x) => byId.get(x)!) };
     });
+  }
+
+  /** the person made a card w × h: refused when that doesn't fit what the card holds */
+  resize(id: string, w: number, h: number): Dashboard {
+    const c = this.card(id);
+    if (!sizeFits(c.kind, c.data, w, h)) throw new RpcError('invalid_params', `A ${c.kind} card can't be ${w}×${h}.`);
+    return this.save((f) => ({ ...f, cards: f.cards.map((x) => (x.id === id ? { ...x, w, h } : x)) }));
   }
 
   remove(id: string): Dashboard {
@@ -322,17 +349,17 @@ export class DashboardService {
     const f0 = this.file.get();
     const now = this.now();
     for (const [k, v] of this.removed) if (now - v.at > RESTORE_MS) this.removed.delete(k);
-    this.removed.set(id, { card, allowed: f0.allowed[id], allowedNetwork: f0.allowedNetwork[id], at: now });
+    this.removed.set(id, { card, index: f0.cards.findIndex((c) => c.id === id), allowed: f0.allowed[id], allowedNetwork: f0.allowedNetwork[id], at: now });
     return this.save((f) => {
       const allowed = { ...f.allowed };
       const allowedNetwork = { ...f.allowedNetwork };
       delete allowed[id];
       delete allowedNetwork[id];
-      return { cards: settleBoxes(f.cards.filter((c) => c.id !== id)), allowed, allowedNetwork };
+      return { cards: f.cards.filter((c) => c.id !== id), allowed, allowedNetwork };
     });
   }
 
-  /** the window's Undo: a card removed in the last minute, back where it was with its Allows (the others make room) */
+  /** the window's Undo: a card removed in the last minute, back in its place in the order with its Allows */
   restore(id: string): Dashboard {
     const gone = this.removed.get(id);
     if (!gone || this.now() - gone.at > RESTORE_MS) throw new RpcError('not_found', 'That card can\'t come back any more.');
@@ -340,7 +367,7 @@ export class DashboardService {
     if (this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
     this.removed.delete(id);
     return this.save((f) => ({
-      cards: settleBoxes([...f.cards, gone.card], id),
+      cards: [...f.cards.slice(0, gone.index), gone.card, ...f.cards.slice(gone.index)],
       allowed: { ...f.allowed, ...(gone.allowed ? { [id]: gone.allowed } : {}) },
       allowedNetwork: { ...f.allowedNetwork, ...(gone.allowedNetwork ? { [id]: gone.allowedNetwork } : {}) },
     }));
@@ -458,7 +485,7 @@ export class DashboardService {
   agentList(a: AgentContext, id?: string): MethodResult<'agent.dashboard.list'> {
     const cards = this.cards();
     const line = (c: StoredCard, dataMax: number) => {
-      const where = `${c.w}×${c.h} at column ${c.x + 1}, row ${c.y + 1}`;
+      const where = `${c.w}×${c.h}, number ${cards.indexOf(c) + 1}`;
       const refresh = c.source ? `; refresh: ${c.source.kind} ${c.source.target} every ${minutes(c.source.everyS)}, ${this.isAllowed(c) ? (c.error ? `failing: ${c.error}` : 'allowed') : 'waiting for the user\'s Allow'}` : '';
       const net = c.network?.length ? `; internet: ${c.network.join(', ')}, ${this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
       const json = JSON.stringify(c.data);
@@ -500,31 +527,30 @@ export class DashboardService {
     const network = this.networkOf(p, old, data);
     const changedNetwork = !!network && (!old?.network || dashboardNetworkKey(old.network) !== dashboardNetworkKey(network));
     const clamped = !!p.refresh && !!source && Math.round(p.refresh.everyMinutes * 60) !== source.everyS;
-    const fresh = p.kind === 'media' && data.type === 'audio' ? DASHBOARD_AUDIO_SIZE : DASHBOARD_SIZES[p.kind];
-    const size = { w: p.w ?? (old && old.kind === p.kind ? old.w : fresh.w), h: p.h ?? (old && old.kind === p.kind ? old.h : fresh.h) };
+    const size = this.sizeOf(p, old, data);
     const changedSource = !!source && (!old?.source || dashboardSourceKey(old.source) !== dashboardSourceKey(source));
     const now = this.now();
     const anchor = p.before !== undefined ? this.cards().find((c) => c.id === p.before && c.id !== id) : undefined;
     if (p.before !== undefined && !anchor) throw new RpcError('not_found', `No other card "${p.before}" to put it before`);
-    const placed = anchor ? { x: anchor.x, y: anchor.y } : p.x !== undefined || p.y !== undefined ? { x: p.x ?? old?.x ?? 0, y: p.y ?? old?.y ?? 0 } : null;
+    const request = p.request === null ? undefined : p.request !== undefined ? p.request.trim().slice(0, DASHBOARD_REQUEST_MAX) || undefined : old?.request;
     const board = this.save((f) => {
-      const others = f.cards.filter((c) => c.id !== id);
-      const box = clampBox({ id, x: placed?.x ?? old?.x ?? 0, y: placed?.y ?? old?.y ?? 0, ...size });
-      if (!old && !placed) Object.assign(box, freeSpot(others, box.w, box.h));
-      const base = { id, title: p.title.trim(), x: box.x, y: box.y, w: box.w, h: box.h, botId: old?.botId ?? a.botId, updatedAt: now };
+      const base = { id, title: p.title.trim(), w: size.w, h: size.h, botId: old?.botId ?? a.botId, ...(request ? { request } : {}), updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
       const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
-      const cards = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
+      const listed = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
+      const byId = new Map(listed.map((c) => [c.id, c]));
+      const cards = anchor ? moveInOrder(listed.map((c) => c.id), id, anchor.id).map((x) => byId.get(x)!) : listed;
       const allowed = { ...f.allowed };
       if (!source || changedSource) delete allowed[id];
       const allowedNetwork = { ...f.allowedNetwork };
       if (!network || changedNetwork) delete allowedNetwork[id];
-      const moved = placed || (old && (old.w !== box.w || old.h !== box.h));
-      return { cards: moved ? settleBoxes(cards, id) : cards, allowed, allowedNetwork };
+      return { cards, allowed, allowedNetwork };
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
-    let text = `Card "${card.title}" (id ${id}) is on the Dashboard, ${card.w}×${card.h} at column ${card.x + 1}, row ${card.y + 1}.${this.othersNote(a, old)}`;
+    const at = board.cards.findIndex((c) => c.id === id) + 1;
+    let text = `Card "${card.title}" (id ${id}) is on the Dashboard: ${card.w}×${card.h}, number ${at} of ${board.cards.length} in its order.${this.othersNote(a, old)}`;
+    if (old && old.kind === p.kind && (p.w === undefined && p.h === undefined) && (old.w !== card.w || old.h !== card.h)) text += ` It grew to ${card.w}×${card.h} to fit what it shows now.`;
     if (card.source) {
       const what = `${card.source.kind === 'url' ? 'reading' : 'running'} ${card.source.target} every ${minutes(card.source.everyS)}`;
       text += card.source.allowed
@@ -545,6 +571,21 @@ export class DashboardService {
     const c = this.card(id);
     this.remove(id);
     return { text: `Removed "${c.title}" from the Dashboard.${this.othersNote(a, c).replace('changed', 'removed')}` };
+  }
+
+  /** the card's size: the bot's (refused, naming the nearest that fits, when it doesn't fit), else the card's own grown to fit, else a new card's */
+  private sizeOf(p: DashboardSetParams, old: StoredCard | undefined, data: Record<string, unknown>): GridSize {
+    if (p.w !== undefined || p.h !== undefined) {
+      const w = p.w ?? old?.w ?? defaultSize(p.kind, data).w;
+      const h = p.h ?? old?.h ?? defaultSize(p.kind, data).h;
+      if (sizeFits(p.kind, data, w, h)) return { w, h };
+      const near = nearestSize(p.kind, data, w, h);
+      throw new RpcError('invalid_params', near
+        ? `A ${p.kind} card can't be ${w}×${h}. The nearest size that fits is ${near.w}×${near.h} (width ${near.w}, height ${near.h}).`
+        : `A ${p.kind} card can't be ${w}×${h}.`);
+    }
+    if (old) return nearestSize(p.kind, data, old.w, old.h) ?? defaultSize(p.kind, data);
+    return defaultSize(p.kind, data);
   }
 
   private parseData(kind: DashboardCardKind, data: unknown): Record<string, unknown> {

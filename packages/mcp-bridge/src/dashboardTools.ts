@@ -38,11 +38,10 @@ export const DASHBOARD_TOOLS = {
       title: z.string().max(80).describe('A short title, e.g. "Open issues"'),
       kind: DashboardCardKind,
       data: z.record(z.string(), z.unknown()).describe('The card\'s data, shaped by its kind (see above)'),
-      width: z.number().int().min(2).max(DASHBOARD_COLUMNS).optional().describe(`Columns of ${DASHBOARD_COLUMNS} (number 3, chart 6, kanban 8 if left out)`),
-      height: z.number().int().min(2).max(DASHBOARD_ROWS_MAX).optional().describe('Rows (number 2, chart 4 if left out)'),
-      column: z.number().int().min(1).max(DASHBOARD_COLUMNS).optional().describe(`Where the card goes: its first column, 1 to ${DASHBOARD_COLUMNS} (the cards there move down to make room); left out, a new card takes the first free spot and a card you change stays put`),
-      row: z.number().int().min(1).optional().describe('Where the card goes: its first row, from 1 at the top'),
-      before: z.string().max(60).optional().describe('Put the card where this other card is (by id); that card and the ones after it move along'),
+      width: z.number().int().min(1).max(DASHBOARD_COLUMNS).optional().describe(`Columns, 1 to ${DASHBOARD_COLUMNS} (left out: a number 1, a note 2, most others 2; a size that doesn't fit the card is refused with the nearest one that does)`),
+      height: z.number().int().min(1).max(DASHBOARD_ROWS_MAX).optional().describe(`Rows, 1 to ${DASHBOARD_ROWS_MAX} (left out: a number or a note 1, a chart 2 or what its type needs)`),
+      before: z.string().max(60).optional().describe('Put the card before this other card (by id) in the board\'s order; left out, a new card goes last and a card you change stays where it is'),
+      request: z.string().max(240).nullable().optional().describe('The user\'s own words this card answers, shown under its title, e.g. "how many stars does the repo have"; null takes them away'),
       refresh: z.object({
         url: z.string().optional().describe('An http(s) URL that answers JSON or text'),
         command: z.string().optional().describe('A shell command that prints JSON or text; it gets a bare environment (PATH, HOME), not your keys'),
@@ -81,7 +80,7 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     const r = await call('agent.dashboard.set', {
       ...(a.id !== undefined ? { id: a.id } : {}), title: a.title, kind: a.kind, data: a.data,
       ...(a.width !== undefined ? { w: a.width } : {}), ...(a.height !== undefined ? { h: a.height } : {}),
-      ...(a.column !== undefined ? { x: a.column - 1 } : {}), ...(a.row !== undefined ? { y: a.row - 1 } : {}), ...(a.before !== undefined ? { before: a.before } : {}),
+      ...(a.before !== undefined ? { before: a.before } : {}), ...(a.request !== undefined ? { request: a.request } : {}),
       ...(refresh !== undefined ? { refresh } : {}),
       ...(a.network !== undefined ? { network: a.network } : {}),
     }) as { text: string };

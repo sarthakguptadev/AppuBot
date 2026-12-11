@@ -27,7 +27,7 @@ describe('the Dashboard tools in the bridge', () => {
     // every kind is named, with its data's shape, and the richer ones with an example
     for (const kind of DashboardCardKind.options) expect(set.description).toContain(`${kind}: {`);
     for (const kind of ['code', 'mermaid', 'kpis', 'gauge', 'heatmap', 'timeline', 'kanban', 'media', 'app']) expect(set.description).toMatch(new RegExp(`${kind}: \\{[^;]*e\\.g\\. \\{`));
-    expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'width', 'height', 'column', 'row', 'before', 'refresh', 'network']);
+    expect(Object.keys((set.inputSchema as { properties: object }).properties)).toEqual(['id', 'title', 'kind', 'data', 'width', 'height', 'before', 'request', 'refresh', 'network']);
   });
 
   it('passes a card to the computer in its own words and hands back its answer', async () => {
@@ -45,9 +45,9 @@ describe('the Dashboard tools in the bridge', () => {
     expect(calls[4]).toEqual({ method: 'agent.dashboard.list', params: {} });
     await client.callTool({ name: 'dashboard_list_cards', arguments: { id: 'stars' } });
     expect(calls[5]).toEqual({ method: 'agent.dashboard.list', params: { id: 'stars' } });
-    // the bot counts columns and rows from 1, the computer from 0
-    await client.callTool({ name: 'dashboard_set_card', arguments: { title: 'Top', kind: 'note', data: { text: 'hi' }, column: 1, row: 1 } });
-    expect(calls[6]!.params).toMatchObject({ x: 0, y: 0 });
+    // the user's own words go along for the line under the title
+    await client.callTool({ name: 'dashboard_set_card', arguments: { title: 'Top', kind: 'note', data: { text: 'hi' }, request: 'what ships this week' } });
+    expect(calls[6]!.params).toMatchObject({ request: 'what ships this week' });
     await client.callTool({ name: 'dashboard_set_card', arguments: { title: 'Next', kind: 'note', data: { text: 'hi' }, before: 'stars' } });
     expect(calls[7]!.params).toMatchObject({ before: 'stars' });
   });

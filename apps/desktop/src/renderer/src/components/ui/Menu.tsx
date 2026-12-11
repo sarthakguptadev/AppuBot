@@ -21,6 +21,8 @@ export interface MenuItem {
   current?: boolean;
   /** a check at the row's end (a select's chosen option) */
   checked?: boolean;
+  /** one of a single-choice group: told to screen readers as a radio, its `checked` with no check drawn */
+  radio?: boolean;
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
   items?: Omit<MenuItem, 'items' | 'more'>[];
   /**
@@ -70,14 +72,14 @@ function itemBody(it: MenuItem) {
       {it.hint}
       {it.shortcut ? <span className="ms-4 shrink-0 text-note text-muted">{it.shortcut}</span> : null}
       {it.items ? <Icon icon={ChevronRight} size={18} strokeWidth={1.667} className="-me-1 text-muted" /> : null}
-      {it.checked ? <Icon icon={Check} size={14} className="-me-0.5 text-fg" /> : null}
+      {it.checked && !it.radio ? <Icon icon={Check} size={14} className="-me-0.5 text-fg" /> : null}
     </>
   );
 }
 
 /** A menu's items that can take focus, in order. */
 function menuItems(root: HTMLElement | null): HTMLElement[] {
-  return root ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')) : [];
+  return root ? Array.from(root.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled)')) : [];
 }
 
 /** Item height and the menu's padding (both sides), in px. */
@@ -137,7 +139,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
   // focus goes into the menu as it opens (a mouse open draws no ring: focus-visible follows the last input)
   useLayoutEffect(() => {
     returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const el = menu.current?.querySelector<HTMLElement>('[role="menuitem"][data-current]:not(:disabled)') ?? menuItems(menu.current)[0];
+    const el = menu.current?.querySelector<HTMLElement>('[data-current]:not(:disabled)') ?? menuItems(menu.current)[0];
     el?.focus({ preventScroll: true });
   }, []);
 
@@ -262,7 +264,8 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
               <button
                 key={it.label}
                 type="button"
-                role="menuitem"
+                role={it.radio ? 'menuitemradio' : 'menuitem'}
+                aria-checked={it.radio ? !!it.checked : undefined}
                 disabled={it.disabled}
                 data-current={it.current || undefined}
                 data-index={i}
@@ -321,7 +324,7 @@ export function MenuPanel({ items: rows, place, onClose, keep, className, scroll
  * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
  * Esc or a pick hands focus back to where it was. A right-click on its trigger opens it too, under the trigger.
  */
-export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, matchWidth = false }: {
+export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, matchWidth = false, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
   items: MenuItems;
   align?: 'start' | 'end';
@@ -332,6 +335,8 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
   scrollAfter?: number;
   /** at least as wide as its trigger (a select's list under its field) */
   matchWidth?: boolean;
+  /** the menu's name for screen readers */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -353,7 +358,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
       >
         {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}
       </span>
-      {open ? <MenuPanel items={items} place={place} onClose={() => setOpen(false)} keep={anchor} className={className} scrollAfter={scrollAfter} /> : null}
+      {open ? <MenuPanel items={items} place={place} onClose={() => setOpen(false)} keep={anchor} className={className} scrollAfter={scrollAfter} label={label} /> : null}
     </>
   );
 }

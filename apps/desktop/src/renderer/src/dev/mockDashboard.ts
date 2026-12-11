@@ -6,19 +6,30 @@
  * Allow) and a linked picture waiting for its Allow. An interactive card's page is drawn here as the gateway draws it
  * (`dashboardPageHtml`, framed by mockDocuments.ts).
  */
-import { DASHBOARD_SIZES, clampBox, dashboardSourceKey, freeSpot, settleBoxes, type Dashboard, type DashboardCard } from '@appubot/protocol';
+import { dashboardSourceKey, defaultSize, moveInOrder, nearestSize, sizeFits, type Dashboard, type DashboardCard } from '@appubot/protocol';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
 import { GatewayError } from '../lib/gateway';
 import { IDS, ago } from './mockIds';
 
-type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.layout' | 'dashboard.remove' | 'dashboard.restore' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
+type DashboardHandlers = Pick<Handlers, 'dashboard.get' | 'dashboard.move' | 'dashboard.resize' | 'dashboard.remove' | 'dashboard.restore' | 'dashboard.refresh' | 'dashboard.allow' | 'dashboard.deny' | 'dashboard.allowNetwork' | 'dashboard.denyNetwork' | 'agent.dashboard.list' | 'agent.dashboard.set' | 'agent.dashboard.remove'>;
 
 const MIN = 60_000;
 const at = { updatedAt: ago(20 * MIN), botId: IDS.appu };
 
+/** a card as the mocks write it: a place and a size on 12 columns of 64px rows */
+type Placed = DashboardCard extends infer C ? (C extends DashboardCard ? Omit<C, 'w' | 'h'> & { x: number; y: number; w: number; h: number } : never) : never;
+
+/** the mocks' cards in reading order, each sized for 4 columns of 136px rows as near as fits */
+function onGrid(list: Placed[]): DashboardCard[] {
+  return [...list].sort((a, b) => a.y - b.y || a.x - b.x).map(({ x: _x, y: _y, ...c }) => {
+    const size = nearestSize(c.kind, c.data, Math.max(1, Math.round(c.w / 3)), Math.max(1, Math.round((c.h * 76) / 144))) ?? defaultSize(c.kind, c.data);
+    return { ...c, ...size } as DashboardCard;
+  });
+}
+
 function sample(): DashboardCard[] {
-  return [
+  return onGrid([
     { ...at, id: 'revenue', title: 'Revenue this month', kind: 'number', x: 0, y: 0, w: 3, h: 2, data: { value: '$12.4K', change: '+8.1%', trend: 'up', spark: [6.1, 6.8, 7.2, 7.0, 8.4, 9.1, 9.6, 10.2, 11.0, 11.4, 12.4] } },
     { ...at, id: 'users', title: 'Active users', kind: 'number', x: 3, y: 0, w: 3, h: 2, data: { value: 1284, change: '+6%', trend: 'up', spark: [910, 980, 1010, 1002, 1090, 1150, 1170, 1230, 1284] } },
     { ...at, id: 'issues', title: 'Open issues', kind: 'number', x: 6, y: 0, w: 3, h: 2, data: { value: 23, change: '−4 today', trend: 'down', spark: [31, 30, 29, 30, 28, 27, 27, 23] } },
@@ -30,7 +41,7 @@ function sample(): DashboardCard[] {
     { ...at, botId: IDS.ledger, id: 'pages', title: 'Top pages', kind: 'table', x: 4, y: 6, w: 5, h: 4, data: { columns: ['Page', 'Views', 'Change'], rows: [['/download', 4210, '+12%'], ['/agents', 2980, '+4%'], ['/compare', 1764, '−2%'], ['/pricing', 1302, '+9%'], ['/releases', 866, '+1%']] } },
     { ...at, id: 'prs', title: 'Open pull requests', kind: 'list', x: 9, y: 6, w: 3, h: 4, data: { items: [{ text: 'Dashboard page' }, { text: 'Voice: faster first word' }] }, source: { kind: 'command', target: "gh pr list --repo sarthakguptadev/AppuBot --json title -q '[.[].title]'", everyS: 900, allowed: false } },
     { ...at, id: 'notes', title: 'Release notes', kind: 'note', x: 0, y: 10, w: 6, h: 3, data: { text: '**2026.1210** goes out Thursday.\n\n- Dashboard page\n- Faster voice replies\n- iMessage through Photon' } },
-  ];
+  ]);
 }
 
 /** a year of commits, quieter at weekends, a few days off */
@@ -47,7 +58,7 @@ function commitDays(): { date: string; value: number }[] {
 }
 
 function rich(): DashboardCard[] {
-  return [
+  return onGrid([
     { ...at, id: 'kpis', title: 'This month', kind: 'kpis', x: 0, y: 0, w: 9, h: 2, data: { items: [{ label: 'MRR', value: '$12.4K', change: '+8.1%', trend: 'up' }, { label: 'Customers', value: 318, change: '+21', trend: 'up' }, { label: 'Churn', value: 1.9, unit: '%', change: '−0.3', trend: 'down' }, { label: 'NPS', value: 61, change: 'flat', trend: 'flat' }] } },
     { ...at, id: 'disk', title: 'Disk', kind: 'gauge', x: 9, y: 0, w: 3, h: 3, data: { value: 72, unit: '%', label: 'of 1 TB used', tone: 'warn' } },
     { ...at, id: 'query', title: 'Slow query', kind: 'code', x: 0, y: 2, w: 5, h: 5, data: { language: 'sql', filename: 'reports/monthly.sql', code: "-- the month's revenue by plan\nSELECT plan,\n       count(*)          AS customers,\n       sum(amount) / 100 AS revenue\nFROM invoices\nWHERE paid_at >= date_trunc('month', now())\nGROUP BY plan\nORDER BY revenue DESC;" } },
@@ -60,7 +71,7 @@ function rich(): DashboardCard[] {
     { ...at, id: 'funnel', title: 'Sign-up funnel', kind: 'chart', x: 0, y: 15, w: 4, h: 4, data: { type: 'funnel', labels: ['Visits', 'Downloads', 'Sign-ups', 'Paid'], series: [{ name: 'People', values: [4200, 1630, 610, 95] }] } },
     { ...at, id: 'radar', title: 'Agents compared', kind: 'chart', x: 4, y: 15, w: 4, h: 4, data: { type: 'radar', labels: ['Speed', 'Cost', 'Quality', 'Tools', 'Context'], series: [{ name: 'Claude Code', values: [7, 5, 9, 8, 9] }, { name: 'Codex', values: [8, 7, 8, 6, 7] }] } },
     { ...at, id: 'scatter', title: 'Tickets: size and time', kind: 'chart', x: 8, y: 15, w: 4, h: 4, data: { type: 'scatter', labels: [], series: [{ name: 'Bugs', values: [], points: [[1, 2], [2, 3.5], [3, 3], [5, 6], [8, 7.5], [2, 1], [4, 5]] }, { name: 'Features', values: [], points: [[3, 8], [5, 12], [8, 15], [6, 9], [13, 22], [4, 7]] }] } },
-  ];
+  ]);
 }
 
 const INTEREST = `<style>
@@ -122,12 +133,12 @@ const PRICES = `<div style="font-size:12px;color:var(--muted)">BTC</div><div id=
 <script>fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd').then((r) => r.json()).then((d) => { document.getElementById('p').textContent = '$' + d.bitcoin.usd.toLocaleString(); }).catch(() => { document.getElementById('p').textContent = 'Offline'; });</script>`;
 
 function apps(): DashboardCard[] {
-  return [
+  return onGrid([
     { ...at, id: 'interest', title: 'Savings', kind: 'app', x: 0, y: 0, w: 5, h: 5, data: { html: INTEREST } },
     { ...at, id: 'game', title: 'Catch the dot', kind: 'app', x: 5, y: 0, w: 4, h: 5, data: { html: GAME } },
     { ...at, id: 'btc', title: 'Bitcoin', kind: 'app', x: 9, y: 0, w: 3, h: 3, data: { html: PRICES }, network: { origins: ['https://api.coingecko.com'], allowed: false } },
     { ...at, id: 'cover', title: 'Cover art', kind: 'image', x: 9, y: 3, w: 3, h: 3, data: { url: 'https://images.example.com/cover.jpg' }, network: { origins: ['https://images.example.com'], allowed: false } },
-  ];
+  ]);
 }
 
 /** the cards as the mock has them now, for their pages (`dashboardPageHtml`) */
@@ -148,7 +159,7 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   current = cards;
   const board = (): Dashboard => ({ cards: cards.map(withPage) });
   const set = (next: DashboardCard[]): Dashboard => { cards = next; current = next; g.emit('dashboard.updated', board()); return board(); };
-  const gone = new Map<string, DashboardCard>();
+  const gone = new Map<string, { card: DashboardCard; index: number }>();
   const find = (id: string): DashboardCard => {
     const c = cards.find((x) => x.id === id);
     if (!c) throw new GatewayError('not_found', `No card "${id}" on the Dashboard`);
@@ -156,12 +167,14 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
   };
   return {
     'dashboard.get': () => { if (mode === 'fail') throw new GatewayError('internal', 'The Dashboard file can\'t be read'); return board(); },
-    'dashboard.layout': (p) => {
-      const given = new Map(p.cards.map((c) => [c.id, c]));
-      return set(settleBoxes(cards.map((c) => { const b = given.get(c.id); return b ? { ...c, x: b.x, y: b.y, w: b.w, h: b.h } : c; }), p.moved));
+    'dashboard.move': (p) => { find(p.id); const byId = new Map(cards.map((c) => [c.id, c])); return set(moveInOrder(cards.map((c) => c.id), p.id, p.before).map((x) => byId.get(x)!)); },
+    'dashboard.resize': (p) => {
+      const c = find(p.id);
+      if (!sizeFits(c.kind, c.data, p.w, p.h)) throw new GatewayError('invalid_params', `A ${c.kind} card can't be ${p.w}×${p.h}.`);
+      return set(cards.map((x) => (x.id === p.id ? { ...x, w: p.w, h: p.h } : x)));
     },
-    'dashboard.remove': (p) => { gone.set(p.id, find(p.id)); return set(settleBoxes(cards.filter((c) => c.id !== p.id))); },
-    'dashboard.restore': (p) => { const c = gone.get(p.id); if (!c) throw new GatewayError('not_found', 'gone'); gone.delete(p.id); return set(settleBoxes([...cards, c], c.id)); },
+    'dashboard.remove': (p) => { gone.set(p.id, { card: find(p.id), index: cards.findIndex((c) => c.id === p.id) }); return set(cards.filter((c) => c.id !== p.id)); },
+    'dashboard.restore': (p) => { const g0 = gone.get(p.id); if (!g0) throw new GatewayError('not_found', 'gone'); gone.delete(p.id); return set([...cards.slice(0, g0.index), g0.card, ...cards.slice(g0.index)]); },
     'dashboard.refresh': async (p) => {
       await new Promise((r) => setTimeout(r, 400));
       return set(cards.map((c) => (c.id === p.id ? { ...c, refreshedAt: Date.now() } : c)));
@@ -178,8 +191,8 @@ export function createDashboardHandlers(g: MockGateway): DashboardHandlers {
     'agent.dashboard.set': (p) => {
       const id = p.id ?? `card_${Date.now().toString(36)}`;
       const old = cards.find((c) => c.id === id);
-      const size = { w: p.w ?? DASHBOARD_SIZES[p.kind].w, h: p.h ?? DASHBOARD_SIZES[p.kind].h };
-      const box = old ? clampBox({ id, x: old.x, y: old.y, ...size }) : clampBox({ id, ...freeSpot(cards, size.w, size.h), ...size });
+      const size = p.w || p.h ? nearestSize(p.kind, p.data, p.w ?? 1, p.h ?? 1) ?? defaultSize(p.kind, p.data) : old ? { w: old.w, h: old.h } : defaultSize(p.kind, p.data);
+      const box = { id, ...size };
       const source = p.refresh ? { kind: p.refresh.url ? 'url' as const : 'command' as const, target: (p.refresh.url ?? p.refresh.command)!, everyS: Math.max(60, Math.round(p.refresh.everyMinutes * 60)) } : undefined;
       const allowed = !!source && !!old?.source && old.source.allowed && dashboardSourceKey(old.source) === dashboardSourceKey(source);
       const card = { ...box, title: p.title, kind: p.kind, data: p.data, updatedAt: Date.now(), ...(source ? { source: { ...source, allowed } } : {}) } as DashboardCard;
