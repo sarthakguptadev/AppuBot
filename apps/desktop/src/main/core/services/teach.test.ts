@@ -76,13 +76,13 @@ describe('teach mode with the hooks recorder', () => {
     // the click on Stop & learn, in AppuBot's window
     send({ type: 'mousedown', button: 1, x: 1200, y: 40, mods: M() });
     send({ type: 'mouseup', button: 1, x: 1200, y: 40, mods: M() });
-    await vi.waitFor(() => expect(teach.status()?.stepCount).toBe(3), { timeout: 3000 });
+    await vi.waitFor(() => expect(teach.status()?.stepCount).toBe(3));
 
     const before = runtime.prompts.length;
     const stopped = await teach.stop(s.id, false);
     expect(stopped.status).toBe('summarizing');
     expect(watch.stops).toBe(1);
-    await vi.waitFor(() => expect(runtime.prompts.slice(before).some((p) => textOf(p.blocks).includes('Recorded steps'))).toBe(true), { timeout: 8000 });
+    await vi.waitFor(() => expect(runtime.prompts.slice(before).some((p) => textOf(p.blocks).includes('Recorded steps'))).toBe(true));
     const prompt = runtime.prompts.slice(before).find((p) => textOf(p.blocks).includes('Recorded steps'))!;
     const text = textOf(prompt.blocks);
     expect(text).toContain('I just showed you how to do a task on this');
@@ -93,7 +93,7 @@ describe('teach mode with the hooks recorder', () => {
     expect(text).not.toContain('AppuBot');
     expect(text).toContain('1 screenshot(s) taken at key clicks are attached in order.');
     expect(prompt.blocks.filter((b) => b.type === 'image')).toHaveLength(1);
-    await vi.waitFor(() => expect(teach.status()?.status).toBe('done'), { timeout: 8000 });
+    await vi.waitFor(() => expect(teach.status()?.status).toBe('done'));
   });
 
   it('goes manual where recording can\'t run, and says why', async () => {
@@ -105,7 +105,7 @@ describe('teach mode with the hooks recorder', () => {
     const s = await teach.start(bot.id, 'File invoices', 'Save each PDF invoice in Documents/Invoices');
     expect(s.status).toBe('summarizing');
     expect(watch.starts).toBe(starts);
-    await vi.waitFor(() => expect(teach.status()?.status).toBe('done'), { timeout: 8000 });
+    await vi.waitFor(() => expect(teach.status()?.status).toBe('done'));
     watch.ok = true;
   });
 

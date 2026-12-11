@@ -18,6 +18,9 @@ import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
+import type { BubbleSpot } from './Bubble';
+import { sentRuns } from './sentRuns';
+import { ScrollRail } from './ScrollRail';
 import { t, tn, useT } from '../../lib/i18n';
 
 /** rows rendered at first (a few screens: opening a long chat draws only these); scrolling up draws more of what is
@@ -70,8 +73,10 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, arriving = false }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, spot = null, isNew = false, arriving = false }: {
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
+  /** a message of yours: where it sits in a run of them (the run's bubbles sit 2px apart) */
+  spot?: BubbleSpot | null;
   /** the first reply you hadn't seen when the chat opened: the NEW line goes above it */
   isNew?: boolean;
   /** a message that turned up while the chat is open (not one it opened with or paged in): it eases in (index.css) */
@@ -93,9 +98,9 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
     <>
       {separator ? <Separator label={separator} /> : null}
       {isNew ? <NewDivider /> : null}
-      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5', enter && (msg.role === 'user' ? 'chat-sent' : 'chat-reply'))}>
+      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && (spot === 'first' || spot === 'middle' ? 'pb-0.5' : 'pb-3.5'), enter && (msg.role === 'user' ? 'chat-sent' : 'chat-reply'))}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} spot={spot ?? undefined} />}
       </div>
     </>
   );
@@ -135,7 +140,10 @@ const SHOW_JUMP_DELAY_MS = 150;
 const PROGRAMMATIC_SCROLL_MS = 200;
 /** the glide to a message you just sent; the message itself is there at once */
 export const SEND_GLIDE_MS = 160;
+/** the glide to a message picked on the scroll rail */
+export const RAIL_GLIDE_MS = 320;
 
+const stopFrame = (frame: { current: number | null }) => { if (frame.current !== null) { cancelAnimationFrame(frame.current); frame.current = null; } };
 const distanceFromEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight;
 const nearEnd = (el: HTMLElement, px = AT_END_PX) => distanceFromEnd(el) <= px;
 const SCROLL_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '];
@@ -221,6 +229,10 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     const byId = getState().convo[threadId]?.byId ?? {};
     return conversationSeparators(visible.map((id) => byId[id] ?? { createdAt: 0 }));
   }, [threadId, visible]);
+  const runs = useMemo(() => {
+    const byId = getState().convo[threadId]?.byId ?? {};
+    return sentRuns(visible.map((id) => byId[id]), separators);
+  }, [threadId, visible, separators]);
   // only worked out when a routine's prompt is among the rows (most chats have none)
   const folding = useStore((s) => {
     const byId = s.convo[threadId]?.byId;
@@ -233,11 +245,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   );
 
   const glideFrame = useRef<number | null>(null);
+  const railFrame = useRef<number | null>(null);
   const toBottom = useCallback((smooth = false) => {
     const el = scroller.current;
     if (!el) return;
     const now = performance.now();
     // a glide under way keeps going to the end as it moves (rows still landing under the sent message)
+    stopFrame(railFrame);
     if (glideFrame.current !== null && !smooth) { programmaticUntil.current = Math.max(programmaticUntil.current, now + PROGRAMMATIC_SCROLL_MS); return; }
     if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current);
     glideFrame.current = null;
@@ -255,7 +269,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     };
     glideFrame.current = requestAnimationFrame(step);
   }, []);
-  useEffect(() => () => { if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current); }, []);
+  useEffect(() => () => { if (glideFrame.current !== null) cancelAnimationFrame(glideFrame.current); stopFrame(railFrame); }, []);
 
   const hideJump = useCallback(() => {
     clearTimeout(jumpTimer.current);
@@ -280,6 +294,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   /** A gesture takes the scroll from auto-follow (only when there is anything to scroll). */
   const detach = useCallback(() => {
     if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }
+    stopFrame(railFrame);
     glideNext.current = false;
     programmaticUntil.current = 0;
     const el = scroller.current;
@@ -413,6 +428,31 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     if (!follow.current && !gesture.current && nearEnd(el)) resume(false);
     if (el.scrollTop <= PRELOAD_PX) nearTop();
   };
+
+  /** The rail's tick: the chat glides to that message, its top a little under the view's top, and stops following. */
+  const goTo = useCallback((id: string) => {
+    const el = scroller.current;
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (!el || !row) return;
+    detach();
+    const from = el.scrollTop;
+    const to = Math.min(el.scrollHeight - el.clientHeight, Math.max(0, row.getBoundingClientRect().top - el.getBoundingClientRect().top + from - 16));
+    const start = performance.now();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) <= 1) {
+      programmaticUntil.current = start + PROGRAMMATIC_SCROLL_MS;
+      el.scrollTop = to;
+      release();
+      return;
+    }
+    programmaticUntil.current = start + RAIL_GLIDE_MS + PROGRAMMATIC_SCROLL_MS;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - start) / RAIL_GLIDE_MS));
+      el.scrollTop = from + (to - from) * (1 - (1 - p) ** 3);
+      railFrame.current = p < 1 ? requestAnimationFrame(step) : null;
+      if (p >= 1) release();
+    };
+    railFrame.current = requestAnimationFrame(step);
+  }, [detach, release]);
 
   const onJump = () => {
     if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }
@@ -589,7 +629,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item, n) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} spot={runs[item.index] ?? null} isNew={item.id === newFrom} arriving={n >= items.length - 2 && !!known.current && !known.current.has(item.id) && !known.current.has(item.key)} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}
@@ -605,6 +645,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div aria-hidden className="h-11 shrink-0" />
         </div>
       </div>
+      <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
       {wallpaper ? null : (
         <>
           <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 top-0 h-2.5 bg-gradient-to-b from-[var(--ab-content)] to-transparent', !edges.top && 'opacity-0')} />

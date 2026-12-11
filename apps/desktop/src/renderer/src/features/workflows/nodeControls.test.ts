@@ -26,7 +26,7 @@ function Harness() {
   const board = useBoard(flow);
   useEffect(() => { seen = board; });
   return createElement(BoardCanvas, {
-    board, bots, tool: 'select', run: undefined, viewingPast: false,
+    board, bots, tool: 'select', run: undefined, runs: [], viewingPast: false,
     onCamera: () => undefined, onRunStep: () => undefined, onRunAll: () => undefined, onStop: () => undefined, onRetry: () => undefined, onAnswer: () => undefined,
   });
 }

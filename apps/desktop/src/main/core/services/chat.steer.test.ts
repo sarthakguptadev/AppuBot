@@ -276,7 +276,7 @@ describe('the line a bot writes before it starts on a job', () => {
     notices.length = 0;
     // not at once: a quick task would be done by now
     expect(said(messages().find((m) => m.id === job.id))).toEqual([]);
-    await vi.waitFor(() => expect(said(messages().find((m) => m.id === job.id))).toEqual([OPENING]), { timeout: 5000 });
+    await vi.waitFor(() => expect(said(messages().find((m) => m.id === job.id))).toEqual([OPENING]));
     expect(notices).toEqual([]);
     // it counts as one of the bot's own: the same line isn't sent again
     expect(() => core.services.chat.say(thread.id, OPENING)).toThrow(/already told the user/);

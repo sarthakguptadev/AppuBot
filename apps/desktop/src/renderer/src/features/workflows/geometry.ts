@@ -14,9 +14,17 @@ export const FIT_MARGIN = 64;
 export const DOT_PITCH = 20;
 /** a press moves this far before it counts as a drag */
 export const DRAG_SLOP = 4;
-/** a port's circle, and how far out from a step's side its centre sits (halfway down the card) */
-export const PORT_SIZE = 34;
-export const PORT_OUT = 32;
+/**
+ * A port's circle, the room between it and its step's side, and how far below the side's middle its centre sits, on the
+ * board (they zoom with it, so ports of steps side by side never run into each other). Below `PORT_GLYPH_ZOOM` the
+ * circle is too small for its type's letter and shows as a plain dot.
+ */
+export const PORT_SIZE = 28;
+export const PORT_GAP = 12;
+export const PORT_DROP = 11;
+export const PORT_GLYPH_ZOOM = 0.65;
+/** how far out from a step's side a port's centre sits */
+export const PORT_OUT = PORT_GAP + PORT_SIZE / 2;
 /** arrow keys nudge by this, or by the larger with Shift */
 export const NUDGE = 8;
 export const NUDGE_BIG = 32;
@@ -76,8 +84,8 @@ export const intersects = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + 
 export const boxFrom = (a: Point, b: Point): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
 
 /**
- * Where a step's input (left) or output (right) port sits on the board, or null when its kind has none: out from the
- * card's side, halfway down it (`h`, the card's height as drawn, else its kind's).
+ * Where a step's input (left) or output (right) port sits on the board at `zoom`, or null when its kind has none: out
+ * from the card's side, a little below halfway down it (`h`, the card's height as drawn, else its kind's).
  */
 export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number, branch?: WorkflowBranch, withRun = true): Point | null {
   const ports = WORKFLOW_PORTS[n.kind];
@@ -85,7 +93,7 @@ export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number, branch?:
   const size = nodeSize(n);
   const tall = h ?? size.h;
   if (side === 'out' && ports.branches) return { x: n.x + size.w + PORT_OUT, y: n.y + tall - branchPortFromBottom(branch ?? 'yes', withRun) };
-  return { x: side === 'in' ? n.x - PORT_OUT : n.x + size.w + PORT_OUT, y: n.y + tall / 2 };
+  return { x: side === 'in' ? n.x - PORT_OUT : n.x + size.w + PORT_OUT, y: n.y + tall / 2 + PORT_DROP };
 }
 
 /** a condition's yes and no rows: this tall, the card's last rows above its run button (when it shows one) */

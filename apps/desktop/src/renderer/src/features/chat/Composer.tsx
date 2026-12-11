@@ -42,6 +42,9 @@ const NO_MENTIONS: MentionItem[] = [];
 import { wantCommands } from './threadCommands';
 import { useRemoteComputer } from '../cloud/remoteFiles';
 import { QUOTE_EVENT, withQuotes, type QuoteRequest } from './QuoteSelection';
+import { pasteAsFile } from './pasteFile';
+import { glideHeight } from './heightGlide';
+import { applyDraftEdit, continueList, nestList } from './listEdit';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { tooBig } from './remoteAttachments';
 
@@ -344,6 +347,21 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
     if (!multi && !text) setTall(false);
   }, [text, images.length, paths.length, files.length, quotes.length, tall]);
 
+  const pill = useRef<HTMLDivElement>(null);
+  /** the pill's height when it last settled (a window resize changes it too) */
+  const settled = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = pill.current;
+    if (el) settled.current = glideHeight(el, settled.current);
+  }, [text, tall, images.length, paths.length, files.length, quotes.length, docked]);
+  useEffect(() => {
+    const el = pill.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => { if (!el.style.height) settled.current = el.getBoundingClientRect().height; });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+
   const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
@@ -425,6 +443,12 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       if (e.key === 'Escape') { e.preventDefault(); setText(text + ' '); return; }
     }
     if (isSendKey(e)) { e.preventDefault(); void send(); return; }
+    // a list: a new line starts its next item, Tab and Shift+Tab nest the items selected
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const el = e.currentTarget;
+      const edit = e.key === 'Enter' ? continueList(el.value, el.selectionStart, el.selectionEnd) : nestList(el.value, el.selectionStart, el.selectionEnd, e.shiftKey);
+      if (edit) { e.preventDefault(); applyDraftEdit(el, edit); setCaret(edit.selStart); return; }
+    }
     // ↑ in an empty box (or on an unedited recalled prompt's first line) brings back what you sent, ↓ comes forward
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !images.length && !paths.length && !files.length) {
       const el = e.currentTarget;
@@ -484,7 +508,10 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
-    if (files.length) { e.preventDefault(); void addFiles(files); }
+    if (files.length) { e.preventDefault(); void addFiles(files); return; }
+    // a long paste goes in as a text file, the draft keeps what you typed
+    const long = plain ? null : pasteAsFile(e.clipboardData.getData('text/plain'), t('chat.composer.pasted'));
+    if (long) { e.preventDefault(); setFiles((cur) => [...cur, long]); }
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault(); setDragging(false);
@@ -499,8 +526,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
         <MentionMenu items={mentions} active={mentionActive} at={menuAt} onPick={pickBot} onHover={setMentionActive} />
         {/* the pill: + (files) at the left, the editor, then the mic (dictation) and send (or voice mode) at the right */}
         <div
+          ref={pill}
           className={cn(
-            'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[border-radius,border-color] duration-200 ease-rare',
+            'chat-composer chat-composer-surface squircle relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 rounded-card p-[6.5px] transition-[height,border-radius,border-color] duration-300 ease-rare motion-reduce:duration-[120ms]',
             dragging && 'border-accent',
             docked && 'rounded-t-md border-t-transparent',
           )}

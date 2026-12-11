@@ -40,7 +40,7 @@ const get = (id: string): Thread => core.services.threads.require(id);
 async function say(threadId: string, text: string): Promise<void> {
   runtime.reply = () => 'Hello.';
   const { agentMessageId } = core.services.chat.send({ threadId, text, attachments: [], images: [] });
-  await vi.waitFor(() => expect(core.services.threads.messages(threadId).find((m) => m.id === agentMessageId)?.status).toBe('complete'), { timeout: 5000 });
+  await vi.waitFor(() => expect(core.services.threads.messages(threadId).find((m) => m.id === agentMessageId)?.status).toBe('complete'));
   await vi.waitFor(() => expect(get(threadId).status).toBe('idle'));
   runtime.reply = null;
 }
