@@ -41,14 +41,24 @@ export function timeLeftOf(w: LimitWindow, now: number): number | undefined {
 export const leftOf = (w: LimitWindow, l: ProviderLimits, now: number): number => (l.spendLimitReached || windowOut(w, now) ? 0 : windowLeft(w, now));
 
 const general = (w: LimitWindow) => w.scope.kind === 'all' || w.scope.kind === 'rest';
+/**
+ * The windows a ring shows: a model held on a limit its meters don't show (`held:`, used up), else the windows that
+ * count all its models (else all of them).
+ */
+function ringPool(l: ProviderLimits, now: number): LimitWindow[] {
+  const held = l.windows.filter((w) => w.id.startsWith('held:') && windowOut(w, now));
+  if (held.length) return held;
+  const own = l.windows.filter((w) => !w.id.startsWith('held:'));
+  return own.some(general) ? own.filter(general) : own;
+}
 
 /**
- * An account's ring: the windows that count all its models (else all its windows), the longest outside and the
- * shortest inside. Nothing when it is signed out, on an API key, or has neither numbers nor a failed read.
+ * An account's ring: the windows of `ringPool`, the longest outside and the shortest inside. Nothing when it is signed
+ * out, on an API key, or has neither numbers nor a failed read.
  */
 export function usageRing(l: ProviderLimits | undefined, now = Date.now()): UsageRing | undefined {
   if (!l || l.status === 'signed_out' || l.status === 'unavailable') return undefined;
-  const pool = l.windows.some(general) ? l.windows.filter(general) : l.windows;
+  const pool = ringPool(l, now);
   if (!pool.length) return l.status === 'error' ? { arcs: [], failed: true, least: 100 } : undefined;
   const byLength = [...pool].sort((a, b) => (b.minutes ?? Infinity) - (a.minutes ?? Infinity));
   const picked = byLength.length > 1 ? [byLength[0]!, byLength.at(-1)!] : [byLength[0]!];

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LimitWindow, Provider, ProviderLimits } from '@appubot/protocol';
-import { agentDisplayName, extraUsageText, intlLocale, limitsStatusText, providerInitials, providerMark } from '@appubot/chat-core';
+import { agentDisplayName, extraUsageText, intlLocale, limitsStatusText, providerMark, resetText } from '@appubot/chat-core';
 import { providerBase } from '@appubot/protocol';
 import { create } from 'zustand';
-import { Eye, EyeOff, Gauge } from '../ui/icons';
+import { Eye, EyeOff, Gauge, SquareTerminal } from '../ui/icons';
 import { Icon, Tooltip, cn } from '../ui';
 import { tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -53,12 +53,12 @@ const cardStay = () => clear();
 
 /* ---------- the ring ---------- */
 
-/** the agent's mark in its brand colour (else the text's), a registry agent's own icon, else its initials */
+/** the agent's mark in its brand colour (else the text's), a registry agent's own icon, else a terminal prompt */
 function Mark({ p, size = 12 }: { p: Provider; size?: number }) {
   const id = providerBase(p.id);
   if (providerMark(id)) return <ProviderLogo id={id} size={size} className="text-fg" />;
   if (p.iconSvg) return <RegistryIcon svg={p.iconSvg} size={size} className="text-fg" />;
-  return <span className="text-[9px] font-semibold">{providerInitials(p.name)}</span>;
+  return <Icon icon={SquareTerminal} size={size} className="text-fg" />;
 }
 
 function Gauge2({ ring, pace }: { ring: UsageRing; pace: boolean }) {
@@ -217,8 +217,12 @@ export function AccountBlock({ provider, limits }: { provider: Provider; limits:
       ? [limits.message ?? t('prefs.usage.rail.st.failed'), t('prefs.usage.unavailable')]
       : [limitsStatusText(limits, now) || t('prefs.usage.rail.st.none'), t('prefs.usage.unavailable')]
     : null;
+  // what a screen reader hears for the account: each window, what is left and when it resets
+  const label = status
+    ? `${name}: ${status[0]}`
+    : [name, ...windows.flatMap((w) => [`${windowLabel(t, w)} ${t('prefs.usage.rail.left', { percent: leftOf(w, limits, now) })}`, resetText(w.resetsAt, now)].filter(Boolean))].join(', ');
   return (
-    <div className="group/acct grid grid-cols-[16px_auto_minmax(32px,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-control-sm p-1">
+    <div role="group" aria-label={label} className="group/acct grid grid-cols-[16px_auto_minmax(32px,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-control-sm p-1">
       <span className="grid size-4 place-items-center"><Mark p={provider} size={16} /></span>
       <span className="col-span-3 min-w-0 truncate text-ui font-semibold text-fg">{name}</span>
       <span className="flex justify-end">

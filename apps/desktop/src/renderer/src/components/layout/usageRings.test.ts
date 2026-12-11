@@ -40,6 +40,12 @@ describe('usageRing', () => {
     expect(r.arcs.map((a) => a.window.id)).toEqual(['all']);
   });
 
+  it('shows a model held on a limit the meters don’t show as used up, and the meters again once it’s over', () => {
+    const held = win('held:opus', 100, { minutes: undefined, status: 'rejected', scope: { kind: 'models', slugs: ['opus'] } });
+    expect(usageRing(lim([win('5h', 20), held]), NOW)!.arcs.map((a) => [a.window.id, a.left, a.tone])).toEqual([['held:opus', 0, 'out']]);
+    expect(usageRing(lim([win('5h', 20), { ...held, status: undefined, usedPercent: 40 }]), NOW)!.arcs.map((a) => a.window.id)).toEqual(['5h']);
+  });
+
   it('is a dashed circle when the read failed with no numbers, and nothing signed out, on a key or without numbers', () => {
     expect(usageRing(lim([], { status: 'error' }), NOW)).toEqual({ arcs: [], failed: true, least: 100 });
     expect(usageRing(lim([win('w', 1)], { status: 'signed_out' }), NOW)).toBeUndefined();
