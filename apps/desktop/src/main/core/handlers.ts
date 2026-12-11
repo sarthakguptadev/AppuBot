@@ -55,7 +55,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
   // watching a bot's own browser (taking control of it stays with full access)
   'browser.status', 'browser.watch',
-  'routines.list', 'routines.runs', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView', 'files.library', 'files.picture',
+  'routines.list', 'routines.runs', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'messengers.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView', 'files.library', 'files.libraryPlaces', 'files.picture',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
@@ -566,6 +566,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
     'files.library': (p) => s.search.library(p),
+    'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
     'files.picture': (p) => s.search.picture(p.messageId, p.part),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),

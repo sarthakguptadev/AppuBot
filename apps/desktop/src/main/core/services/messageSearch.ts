@@ -402,10 +402,9 @@ export class MessageSearchService {
     }
   }
 
-  /** what the filters match, by type: the rows a page would show (a removed file's are left out, as there) */
-  private counts(db: DatabaseSync, where: string[], args: (string | number)[], files: Map<string, unknown>): Partial<Record<LibraryType, number>> {
-    const out: Partial<Record<LibraryType, number>> = {};
-    const rows = db.prepare(`SELECT type, file, thread FROM shared ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).all(...args);
+  /** each row the filters match that a page would show (a removed file's and a gone chat's are left out, as there) */
+  private eachShown(db: DatabaseSync, cols: string, where: string[], args: (string | number)[], files: Map<string, unknown>, fn: (r: Record<string, unknown>) => void): void {
+    const rows = db.prepare(`SELECT ${cols}, file, thread FROM shared ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).all(...args);
     const live = new Map<string, boolean>();
     for (const r of rows) {
       const file = String(r.file);
@@ -413,11 +412,41 @@ export class MessageSearchService {
       const thread = String(r.thread);
       let ok = live.get(thread);
       if (ok === undefined) live.set(thread, ok = searchable(this.ctx.store.threads.get(thread)));
-      if (!ok) continue;
+      if (ok) fn(r);
+    }
+  }
+
+  /** what the filters match, by type */
+  private counts(db: DatabaseSync, where: string[], args: (string | number)[], files: Map<string, unknown>): Partial<Record<LibraryType, number>> {
+    const out: Partial<Record<LibraryType, number>> = {};
+    this.eachShown(db, 'type', where, args, files, (r) => {
       const type = String(r.type) as LibraryType;
       out[type] = (out[type] ?? 0) + 1;
-    }
+    });
     return out;
+  }
+
+  /** The Library's places (`files.libraryPlaces`): every file, the recent ones, and each bot's, with its newest. */
+  libraryPlaces(recentSince: number): { total: number; recent: number; bots: { botId: string; count: number; latest: number }[] } {
+    const db = this.open();
+    if (!db) return { total: 0, recent: 0, bots: [] };
+    if (!this.passDone) void this.indexAll();
+    this.flush();
+    const files = new Map(this.ctx.store.files.get().map((f) => [f.id, f]));
+    let total = 0;
+    let recent = 0;
+    const bots = new Map<string, { botId: string; count: number; latest: number }>();
+    this.eachShown(db, 'bot, at', [], [], files, (r) => {
+      const at = Number(r.at);
+      total++;
+      if (at >= recentSince) recent++;
+      const id = String(r.bot);
+      const b = bots.get(id) ?? { botId: id, count: 0, latest: 0 };
+      b.count++;
+      b.latest = Math.max(b.latest, at);
+      bots.set(id, b);
+    });
+    return { total, recent, bots: [...bots.values()].sort((a, b) => b.latest - a.latest) };
   }
 
   /** A picture kept in a message (`LibraryItem.picture`): its bytes, from the chat's file (an archived part only if it's there). */
