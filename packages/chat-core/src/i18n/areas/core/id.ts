@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Bayangan titik-titik melayang perlahan di balik obrolan kosong. Klik ruang kosong untuk riak. Tetap diam saat Kurangi gerakan aktif.',
   'appearance.tooltips': 'Tooltip',
   'appearance.tooltips.desc': 'Label kecil yang muncul saat penunjuk berhenti di atas tombol.',
+  'appearance.sounds': 'Suara',
+  'appearance.sounds.desc': 'Klik lembut saat memilih sesuatu, dan nada rendah untuk kesalahan.',
   'appearance.chatBackground': 'Latar obrolan',
   'appearance.chatBackground.none': 'Tidak ada',
   'appearance.chatBackground.mountains': 'Pegunungan',

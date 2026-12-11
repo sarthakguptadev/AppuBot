@@ -65,6 +65,8 @@ export interface Toast {
   ts: number;
   /** stays until acted on or closed (no timer) */
   sticky?: boolean;
+  /** how long it stays, when not its level's time */
+  life?: number;
   /** an agent's notice (its update): its logo leads instead of the level's icon */
   agentId?: string;
   /** something is running for it: a spinner in place of its buttons */

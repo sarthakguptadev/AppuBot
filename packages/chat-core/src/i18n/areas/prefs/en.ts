@@ -67,6 +67,7 @@ export const en = {
   'prefs.kw.clock': 'time format 12 24 hour clock am pm',
   'prefs.kw.animatedBackground': 'dither dots pixels animation motion empty chat background field',
   'prefs.kw.tooltips': 'tooltips tooltip hints hover labels titles help',
+  'prefs.kw.sounds': 'sounds sound audio click beep tone noise chime',
   'prefs.kw.shape': 'buttons shape round pill pills circle circles squircle corners rounded square',
   'prefs.kw.language': 'language locale translation interface idioma langue sprache lingua',
   'prefs.kw.model': 'default provider agent claude codex model',

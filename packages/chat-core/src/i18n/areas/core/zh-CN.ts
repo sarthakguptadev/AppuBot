@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': '点状阴影在空聊天背后缓缓漂移。点击空白处泛起涟漪。开启“减弱动态效果”时保持静止。',
   'appearance.tooltips': '工具提示',
   'appearance.tooltips.desc': '指针停在按钮上时出现的小标签。',
+  'appearance.sounds': '声音',
+  'appearance.sounds.desc': '选择时发出轻微的点击声，出错时发出低沉的提示音。',
   'appearance.chatBackground': '聊天背景',
   'appearance.chatBackground.none': '无',
   'appearance.chatBackground.mountains': '群山',

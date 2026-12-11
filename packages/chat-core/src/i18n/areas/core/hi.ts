@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'खाली चैट के पीछे धीरे-धीरे बहती बिंदुओं की छाया। लहर के लिए खाली जगह पर क्लिक करें। गति कम करें चालू होने पर स्थिर रहता है।',
   'appearance.tooltips': 'टूलटिप',
   'appearance.tooltips.desc': 'छोटे लेबल जो पॉइंटर के किसी बटन पर रुकने पर दिखते हैं।',
+  'appearance.sounds': 'आवाज़ें',
+  'appearance.sounds.desc': 'कुछ चुनने पर हल्का क्लिक, और गड़बड़ी पर धीमी धुन।',
   'appearance.chatBackground': 'चैट बैकग्राउंड',
   'appearance.chatBackground.none': 'कोई नहीं',
   'appearance.chatBackground.mountains': 'पहाड़',

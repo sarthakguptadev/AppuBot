@@ -5,7 +5,7 @@ import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
 import { settingsFromServer } from './choices';
 import { remember } from './remembered';
-import { workflowDeleted, workflowRun, workflowUpdated } from '../features/workflows/workflowsClient';
+import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
@@ -421,6 +421,12 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'workflow.run':
       workflowRun(payload as P<'workflow.run'>);
+      return;
+    case 'workflow.folders':
+      workflowFolders(payload);
+      return;
+    case 'workflow.versions':
+      workflowVersions(payload as P<'workflow.versions'>);
       return;
     case 'workflow.chat':
       workflowChatUpdated(payload);

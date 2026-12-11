@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Ombreggiature a punti che fluttuano piano dietro una chat vuota. Clicca nel vuoto per un’onda. Resta fermo con Riduci movimento attivo.',
   'appearance.tooltips': 'Suggerimenti',
   'appearance.tooltips.desc': 'Piccole etichette che compaiono quando il puntatore si ferma su un pulsante.',
+  'appearance.sounds': 'Suoni',
+  'appearance.sounds.desc': 'Un clic leggero quando scegli qualcosa e un tono basso per gli errori.',
   'appearance.chatBackground': 'Sfondo della chat',
   'appearance.chatBackground.none': 'Nessuno',
   'appearance.chatBackground.mountains': 'Montagne',

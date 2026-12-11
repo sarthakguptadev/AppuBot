@@ -14,7 +14,7 @@ import { IS_WEB, MAC_WINDOW, shortcut } from '../../../lib/platform';
 import { useStore } from '../../../lib/store';
 import { useIsDark } from '../../../lib/theme';
 import { machineParams, useT } from '../../../lib/i18n';
-import { animatedBackgroundTitle, appIconTitle, chatBackgroundTitle, chatShowsTitle, clockTitle, colorSchemeTitle, glassOpacityTitle, mathTitle, sendShortcutTitle, shapeTitle, themeTitle, tooltipsTitle } from '../nav';
+import { animatedBackgroundTitle, appIconTitle, chatBackgroundTitle, chatShowsTitle, clockTitle, colorSchemeTitle, glassOpacityTitle, mathTitle, sendShortcutTitle, shapeTitle, soundsTitle, themeTitle, tooltipsTitle } from '../nav';
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { SectionLoading, SettingRow, SettingsCard, SettingsGroup, SettingsSegmented } from './shared';
@@ -22,6 +22,7 @@ import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } fro
 import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
 import { pushToast } from '../../../lib/store';
+import { playSound } from '../../../lib/sounds';
 import defaultIcon from '../../../assets/app-icon.png';
 import darkIcon from '../../../assets/app-icons/dark.png';
 import christmasIcon from '../../../assets/app-icons/christmas.png';
@@ -337,6 +338,9 @@ export function AppearanceSection() {
         </SettingRow>
         <SettingRow title={tooltipsTitle()} description={t('appearance.tooltips.desc')}>
           <Switch label={tooltipsTitle()} checked={prefs.tooltips} onChange={(v) => appearance.setTooltips(v)} />
+        </SettingRow>
+        <SettingRow title={soundsTitle()} description={t('appearance.sounds.desc')}>
+          <Switch label={soundsTitle()} checked={prefs.sounds} onChange={(v) => { appearance.setSounds(v); if (v) playSound('select', true); }} />
         </SettingRow>
       </SettingsGroup>
 
