@@ -10,6 +10,7 @@ import { call as callOn } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { getState } from '../../lib/store';
 import { remember } from '../../lib/remembered';
+import { tellMade } from './madeToast';
 
 export const WORKFLOWS_KEY = 'workflows';
 
@@ -106,7 +107,13 @@ function putRun(raw: WorkflowRun): void {
 
 /* ---------------------------------------------------------- the events */
 
-export function workflowUpdated(raw: Workflow): void { const w = asWorkflow(raw); if (w) putWorkflow(w, raw); }
+export function workflowUpdated(raw: Workflow): void {
+  const w = asWorkflow(raw);
+  if (!w) return;
+  const seen = keptList().some((x) => idOf(x) === w.id);
+  putWorkflow(w, raw);
+  if (!seen) tellMade(w);
+}
 export function workflowDeleted(id: string): void {
   remember(WORKFLOWS_KEY, keptList().filter((x) => idOf(x) !== id));
   const { [id]: _gone, ...rest } = runsHere();

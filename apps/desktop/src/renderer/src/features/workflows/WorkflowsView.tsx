@@ -22,6 +22,7 @@ import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, move
 import { Switcher } from './Switcher';
 import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf } from './access';
+import { takeWanted } from './madeToast';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, loadOlderRuns, loadRuns, loadWorkflows, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import './workflows.css';
@@ -76,6 +77,10 @@ export function WorkflowsView() {
     kept = { ...kept, trail: visit(kept.trail, id, shownId || undefined) };
     setTabs(openTab(drawn, id), id);
   };
+  useEffect(() => {
+    const id = takeWanted((x) => known.has(x));
+    if (id) pick(id);
+  }, [known]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (by: -1 | 1) => {
     const next = step(kept.trail, by, known);
     const id = next?.ids[next.at];

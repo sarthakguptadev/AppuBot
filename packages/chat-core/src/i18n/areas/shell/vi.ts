@@ -1300,6 +1300,8 @@ export default {
   'workflows.broken': 'Không mở được quy trình này',
   'workflows.tryAgain': 'Thử lại',
   'workflows.updating': 'Đang cập nhật…',
+  'workflows.madeBy': '{bot} đã tạo một quy trình',
+  'workflows.open': 'Mở',
   'workflows.lock.newer': 'Được tạo bằng AppuBot mới hơn. Hãy cập nhật để chỉnh sửa.',
   'workflows.lock.viewOnly': 'Chỉ xem. Muốn chỉnh sửa, thiết bị này cần quyền truy cập đầy đủ.',
   'workflows.start.title': 'Chọn điểm bắt đầu',

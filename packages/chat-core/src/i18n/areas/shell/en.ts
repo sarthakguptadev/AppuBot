@@ -1387,6 +1387,8 @@ export const en = {
   'workflows.broken': 'This workflow couldn’t open',
   'workflows.tryAgain': 'Try again',
   'workflows.updating': 'Updating…',
+  'workflows.madeBy': 'New workflow from {bot}',
+  'workflows.open': 'Open',
   'workflows.lock.newer': 'Made with a newer AppuBot. Update to edit it.',
   'workflows.lock.viewOnly': 'View only. Editing needs full access on this device.',
   'workflows.start.title': 'Choose a starting point',

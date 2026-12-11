@@ -1460,6 +1460,8 @@ export default {
   'workflows.broken': 'تعذّر فتح سير العمل هذا',
   'workflows.tryAgain': 'إعادة المحاولة',
   'workflows.updating': 'جارٍ التحديث…',
+  'workflows.madeBy': 'أنشأ {bot} سير عمل',
+  'workflows.open': 'فتح',
   'workflows.lock.newer': 'أُنشئ بإصدار أحدث من AppuBot. حدّث التطبيق لتعديله.',
   'workflows.lock.viewOnly': 'للعرض فقط. يتطلب التعديل وصولًا كاملًا على هذا الجهاز.',
   'workflows.start.title': 'اختر نقطة البداية',

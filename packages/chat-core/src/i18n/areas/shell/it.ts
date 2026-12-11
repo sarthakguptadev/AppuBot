@@ -1332,6 +1332,8 @@ export default {
   'workflows.broken': 'Impossibile aprire questo flusso',
   'workflows.tryAgain': 'Riprova',
   'workflows.updating': 'Aggiornamento…',
+  'workflows.madeBy': '{bot} ha creato un workflow',
+  'workflows.open': 'Apri',
   'workflows.lock.newer': 'Creato con un AppuBot più recente. Aggiorna per modificarlo.',
   'workflows.lock.viewOnly': 'Sola lettura. Per modificare serve l’accesso completo su questo dispositivo.',
   'workflows.start.title': 'Scegli da dove partire',

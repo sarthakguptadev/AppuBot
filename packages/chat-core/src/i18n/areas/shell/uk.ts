@@ -1396,6 +1396,8 @@ export default {
   'workflows.broken': 'Не вдалося відкрити цей процес',
   'workflows.tryAgain': 'Спробувати ще раз',
   'workflows.updating': 'Оновлення…',
+  'workflows.madeBy': '{bot} створив сценарій',
+  'workflows.open': 'Відкрити',
   'workflows.lock.newer': 'Створено в новішій версії AppuBot. Оновіть застосунок, щоб змінити його.',
   'workflows.lock.viewOnly': 'Лише перегляд. Для змін цьому пристрою потрібен повний доступ.',
   'workflows.start.title': 'Виберіть, з чого почати',

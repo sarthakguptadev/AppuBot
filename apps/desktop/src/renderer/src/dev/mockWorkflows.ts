@@ -4,7 +4,7 @@
  * seconds; steps whose inputs are all in start together), so the board can be shown being made and run.
  * `&workflows=empty` starts with none; `&workflows=running` opens with a run going; `old`, `fail` and `slow` show a
  * computer too old for workflows, a list that can't be read and one still on its way; `newer`, a board with a step from
- * a later version (`&role=limited`: a device that may only look). Dry runs use the computer's
+ * a later version (`&role=limited`: a device that may only look); `made`, Appu making one from its chat 6 s in. Dry runs use the computer's
  * own walk (chat-core `dryRunBoard`).
  */
 import { WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, newId, type Workflow, type WorkflowEdge, type WorkflowNode, type WorkflowRun, type WorkflowStepRun } from '@appubot/protocol';
@@ -173,6 +173,13 @@ export function createWorkflowHandlers(g: MockGateway): WorkflowHandlers {
     return r;
   };
   if (mode === 'running' && workflows[0]) start(workflows[0], {});
+  // Appu makes a workflow from its chat a few seconds in (shown to whoever sent Appu a message here meanwhile)
+  if (mode === 'made') {
+    setTimeout(() => {
+      const now = Date.now();
+      putW(WorkflowSchema.parse({ ...samples()[1], id: newId('wfl'), name: 'Weekly sales digest', enabled: false, madeBy: IDS.appu, createdAt: now, updatedAt: now }));
+    }, 6000);
+  }
 
   return {
     'workflows.list': () => {

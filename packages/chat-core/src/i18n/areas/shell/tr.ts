@@ -1332,6 +1332,8 @@ export default {
   'workflows.broken': 'Bu iş akışı açılamadı',
   'workflows.tryAgain': 'Tekrar dene',
   'workflows.updating': 'Güncelleniyor…',
+  'workflows.madeBy': '{bot} bir iş akışı oluşturdu',
+  'workflows.open': 'Aç',
   'workflows.lock.newer': 'Daha yeni bir AppuBot ile yapıldı. Düzenlemek için güncelleyin.',
   'workflows.lock.viewOnly': 'Yalnızca görüntüleme. Düzenlemek için bu cihazda tam erişim gerekir.',
   'workflows.start.title': 'Bir başlangıç noktası seçin',
