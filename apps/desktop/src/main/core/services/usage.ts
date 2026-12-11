@@ -195,11 +195,18 @@ export class UsageService {
   }
 
   /** session → chat: the index, then each chat's current session (which covers chats from before the index) */
-  private chatsBySession(): Map<string, string> {
-    const out = new Map<string, string>();
-    for (const [id, v] of this.sessionIndex()) out.set(id, v.threadId);
-    try { for (const th of this.ctx.s.threads.list({ limit: 100_000 })) if (th.acpSessionId && !out.has(th.acpSessionId)) out.set(th.acpSessionId, th.id); } catch (e) { this.ctx.log.warn('usage: threads', errMsg(e)); }
-    return out;
+  /** which chat each agent session ran for, and the chats that are workflow steps */
+  private chatsBySession(): { chats: Map<string, string>; workflows: Set<string> } {
+    const chats = new Map<string, string>();
+    const workflows = new Set<string>();
+    for (const [id, v] of this.sessionIndex()) chats.set(id, v.threadId);
+    try {
+      for (const th of this.ctx.s.threads.list({ limit: 100_000 })) {
+        if (th.acpSessionId && !chats.has(th.acpSessionId)) chats.set(th.acpSessionId, th.id);
+        if (th.workflow) workflows.add(th.id);
+      }
+    } catch (e) { this.ctx.log.warn('usage: threads', errMsg(e)); }
+    return { chats, workflows };
   }
 
   async summary(range: UsageRange, scope: UsageScope = 'all', now = Date.now(), bot?: string): Promise<UsageSummary> {
@@ -209,7 +216,8 @@ export class UsageService {
       const paths = this.sourceFiles.get(dir) ?? [];
       return (function* () { for (const p of paths) yield* files.get(p)?.records ?? []; })();
     };
-    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope, this.chatsBySession(), bot);
+    const { chats, workflows } = this.chatsBySession();
+    return summarize(sources.map((s) => ({ id: s.id, name: s.name, records: records(s.dir) })), range, now, MODEL_PRICES, scope, chats, bot, workflows);
   }
 
   /** the agents' log folders that exist: the built-ins' own, then each profile's (one folder counts once) */

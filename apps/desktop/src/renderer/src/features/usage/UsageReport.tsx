@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { intlLocale, threadTitle } from '@appubot/chat-core';
-import type { Bot, UsageSummary, UsageTotals } from '@appubot/protocol';
-import { ChevronDown } from '../../components/ui/icons';
+import { USAGE_WORKFLOWS_DIR, type Bot, type UsageSummary, type UsageTotals } from '@appubot/protocol';
+import { ChevronDown, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, cn } from '../../components/ui';
 import { SettingsSegmented } from '../../components/ui/SettingsCard';
 import { tn, useT } from '../../lib/i18n';
@@ -344,6 +344,7 @@ const Breakdown = forwardRef<HTMLDivElement, { data: UsageSummary; metric: Usage
   const rows: Record<Exclude<BreakdownTab, 'day'>, Row[]> = {
     model: data.models.map((m) => ({ ...m, key: m.model, label: m.name || t('prefs.usage.unknownModel'), name: named(<Mark id={modelAgent(m.model)} />, m.name || t('prefs.usage.unknownModel')) })),
     bot: (data.bots ?? []).filter((b) => b.tokens > 0).map((b) => {
+      if (b.dir === USAGE_WORKFLOWS_DIR) return { ...b, key: b.dir, label: t('workflows.title'), name: named(<Icon icon={Waypoints} size={18} className="shrink-0 text-muted" />, t('workflows.title')) };
       const bot = byDir.get(b.dir);
       return { ...b, key: b.dir, label: bot?.name ?? b.dir, name: named(avatar(bot), bot?.name ?? b.dir) };
     }),
