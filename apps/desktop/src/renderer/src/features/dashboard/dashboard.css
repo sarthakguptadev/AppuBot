@@ -156,3 +156,5 @@
 }
 .dash-tip-title { padding: 8px 12px; font-weight: 500; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ab-fg) 8%, transparent); }
 @keyframes dash-tip-in { from { opacity: 0; } }
+/* a gantt's task names stay at the start as its timeline scrolls under them */
+.dash-gantt-names { position: sticky; inset-inline-start: 0; background: var(--dash-card); z-index: 1; }

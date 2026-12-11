@@ -9,7 +9,7 @@ import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, T0 } from './mockIds';
 import { GatewayError } from '../lib/gateway';
 
-type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.picture'>;
+type LibraryHandlers = Pick<Handlers, 'files.library' | 'files.libraryPlaces' | 'files.picture'>;
 
 const svg = (body: string, w = 800, h = 600) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
 const grad = (id: string, a: string, b: string, vertical = true) => `<linearGradient id="${id}" x1="0" y1="0" x2="${vertical ? 0 : 1}" y2="${vertical ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -91,6 +91,17 @@ export function createLibraryHandlers(mode: string | null): LibraryHandlers {
       const start = q.cursor ? Number(q.cursor) : 0;
       const items = hits.slice(start, start + q.limit);
       return { items, ...(start + q.limit < hits.length ? { cursor: String(start + q.limit) } : {}), indexing: false, ...(q.cursor ? {} : { counts }) };
+    },
+    'files.libraryPlaces': async (p) => {
+      if (mode === 'slow') await new Promise((r) => setTimeout(r, 60_000));
+      const bots = new Map<string, { botId: string; count: number; latest: number }>();
+      for (const i of all) {
+        const b = bots.get(i.botId) ?? { botId: i.botId, count: 0, latest: 0 };
+        b.count++;
+        b.latest = Math.max(b.latest, i.createdAt);
+        bots.set(i.botId, b);
+      }
+      return { total: all.length, recent: all.filter((i) => i.createdAt >= p.recentSince).length, bots: [...bots.values()].sort((a, b) => b.latest - a.latest) };
     },
     'files.picture': (p) => {
       const name = KEPT[`${p.messageId}:${p.part}`];
