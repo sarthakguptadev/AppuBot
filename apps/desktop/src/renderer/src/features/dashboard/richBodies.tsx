@@ -1,13 +1,15 @@
 // The Dashboard's richer cards (protocol dashboard.ts): code in the chat's frame, a Mermaid diagram, a row of numbers, a
 // gauge, a calendar heatmap, a timeline, a small kanban board, and a video or a sound the computer keeps. Each fills its
 // card's body; colours are the board's (dashboard.css), so they follow light and dark.
+import { useMemo, useState } from 'react';
 import type { DashboardCard, DashboardTone } from '@appubot/protocol';
 import { ArrowDown, ArrowUp } from '../../components/ui/icons';
 import { Icon, Tooltip, cn } from '../../components/ui';
 import { CodeView } from '../chat/Markdown';
 import { MermaidSvg, useMermaid } from '../chat/MermaidDiagram';
 import { fileUrl } from '../../lib/gateway';
-import { useSize } from './charts';
+import { Tip, ringSlice, seriesColor, unitFormat, useSize } from './charts';
+import { useT } from '../../lib/i18n';
 import { formatNumber } from './dashboardLayout';
 
 type Data<K extends DashboardCard['kind']> = Extract<DashboardCard, { kind: K }>['data'];
@@ -64,38 +66,62 @@ export function KpisBody({ data }: { data: Data<'kpis'> }) {
 }
 
 /** a 240° dial: the track, the share filled in the card's tone, the value in its middle */
-export function GaugeBody({ data }: { data: Data<'gauge'> }) {
+/** A value on a 270° arc of 40 notches, filled up to it, the value in the middle and the two ends under the arc. */
+export function GaugeBody({ data, title = '' }: { data: Data<'gauge'>; title?: string }) {
+  const t = useT();
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const [ref, { width, height }] = useSize<HTMLDivElement>();
+  const [hot, setHot] = useState<{ part: 'done' | 'left'; x: number; y: number } | null>(null);
   const min = data.min ?? 0;
-  const max = data.max ?? 100;
+  const max = data.max ?? Math.max(100, data.value);
   const share = max > min ? Math.max(0, Math.min(1, (data.value - min) / (max - min))) : 0;
-  const r = 40;
-  const sweep = 240;
-  const start = 90 + (360 - sweep) / 2;
-  const point = (deg: number) => [50 + r * Math.cos((deg * Math.PI) / 180), 50 + r * Math.sin((deg * Math.PI) / 180)] as const;
-  const arc = (to: number) => {
-    const [x0, y0] = point(start);
-    const [x1, y1] = point(start + to);
-    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${to > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-  };
-  const tip = `${formatNumber(data.value)}${data.unit ? ` ${data.unit}` : ''} (${formatNumber(min)}–${formatNumber(max)})`;
+  const filled = Math.round(share * NOTCHES);
+  const r = Math.max(16, Math.min(width / 2 - 4, (height - 24) / 1.72));
+  const cy = Math.max(r, (height - (r * 1.72 + 20)) / 2 + r);
+  const cx = width / 2;
+  const rad = (deg: number) => ((deg - 90) * Math.PI) / 180;
+  const step = 270 / NOTCHES;
+  const colour = data.tone ? TONE[data.tone] : seriesColor(0);
+  const end = (deg: number): [number, number] => [cx + Math.cos(rad(deg)) * r * 0.84, cy + Math.sin(rad(deg)) * r * 0.84 + 18];
+  const [lx, ly] = end(-135);
+  const [rx, ry] = end(135);
+  const left = max - Math.max(min, Math.min(max, data.value));
+  const centre = hot?.part === 'left' ? { value: fmt(left), name: t('dashboard.chart.remaining') } : { value: fmt(data.value), name: data.label };
+  const pct = (v: number) => (max > min ? `${Math.round((v / (max - min)) * 100)}%` : '–');
   return (
-    <div className="flex h-full min-h-0 flex-col items-center justify-center">
-      <div className="relative aspect-[1/0.86] h-full max-h-full max-w-full min-h-0">
-        <svg viewBox="0 0 100 86" className="block h-full w-full overflow-visible" role="img" aria-label={tip}>
-          <path d={arc(sweep)} fill="none" stroke="var(--dash-grid)" strokeWidth={9} strokeLinecap="round" />
-          {share > 0 ? <path d={arc(Math.max(0.5, sweep * share))} fill="none" stroke={data.tone ? TONE[data.tone] : 'var(--dash-1)'} strokeWidth={9} strokeLinecap="round" className="transition-[d] duration-500" /> : null}
+    <div ref={ref} className="relative h-full min-h-0" role="img" aria-label={`${fmt(data.value)} (${formatNumber(min)}–${formatNumber(max)})`} onPointerLeave={() => setHot(null)}>
+      {width > 0 && height > 0 ? (
+        <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+          {Array.from({ length: NOTCHES }, (_, k) => {
+            const a0 = -135 + k * step + step * 0.18;
+            const done = k < filled;
+            return (
+              <path key={k} d={ringSlice(cx, cy, r * 0.68, r, rad(a0), rad(a0 + step * 0.64))} fill={done ? colour : 'var(--dash-track)'}
+                opacity={hot && (hot.part === 'done') !== done ? 0.45 : 1} className="transition-opacity duration-150"
+                onPointerMove={(e) => { const b = e.currentTarget.ownerSVGElement!.getBoundingClientRect(); setHot({ part: done ? 'done' : 'left', x: e.clientX - b.left, y: e.clientY - b.top }); }} />
+            );
+          })}
+          <text x={lx} y={ly} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] tabular-nums">{fmt(min, true)}</text>
+          <text x={rx} y={ry} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] tabular-nums">{fmt(max, true)}</text>
         </svg>
-        <div className="absolute inset-x-0 top-[34%] flex flex-col items-center">
-          <div className="flex items-baseline gap-0.5">
-            <span className="font-display text-[24px] leading-none font-semibold tracking-[-0.03em] tabular-nums text-fg">{formatNumber(data.value, true)}</span>
-            {data.unit ? <span className="text-note text-muted">{data.unit}</span> : null}
-          </div>
-          {data.label ? <span dir="auto" className="mt-1 max-w-[80%] truncate text-note text-muted">{data.label}</span> : null}
-        </div>
+      ) : null}
+      <div className="pointer-events-none absolute inset-x-0 flex flex-col items-center" style={{ top: cy, transform: 'translateY(-50%)' }}>
+        <span className="max-w-[70%] truncate leading-tight font-semibold tabular-nums text-fg" style={{ fontSize: Math.max(14, Math.min(28, r * 0.24)) }}>{centre.value}</span>
+        {centre.name ? <span dir="auto" className="max-w-[60%] truncate text-[12px] text-muted">{centre.name}</span> : null}
       </div>
+      {hot ? (
+        <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.label ?? title}
+          rows={[
+            { color: hot.part === 'done' ? colour : 'var(--dash-track)', name: hot.part === 'done' ? (data.label ?? title) : t('dashboard.chart.remaining'), value: fmt(hot.part === 'done' ? data.value : left) },
+            { name: t('dashboard.chart.share'), value: pct(hot.part === 'done' ? data.value - min : left) },
+            { name: t('dashboard.chart.max'), value: fmt(max) },
+          ]} />
+      ) : null}
     </div>
   );
 }
+
+const NOTCHES = 40;
 
 const DAY_MS = 86_400_000;
 const dayOf = (date: string): number => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
@@ -119,24 +145,51 @@ export function heatmapGrid(days: Data<'heatmap'>['days']): { weeks: number; cel
   return { weeks: cells.at(-1)!.week + 1, cells };
 }
 
-const LEVEL = ['var(--dash-grid)', 'color-mix(in srgb, var(--dash-3) 30%, transparent)', 'color-mix(in srgb, var(--dash-3) 55%, transparent)', 'color-mix(in srgb, var(--dash-3) 80%, transparent)', 'var(--dash-3)'];
+const EMPTY = 'color-mix(in srgb, var(--ab-fg) 7%, transparent)';
+const LEVEL = [EMPTY, ...[30, 55, 80].map((p) => `color-mix(in srgb, var(--chart-1) ${p}%, ${EMPTY})`), 'var(--chart-1)'];
 
-export function HeatmapBody({ data }: { data: Data<'heatmap'> }) {
-  const [ref, { width, height }] = useSize<HTMLDivElement>();
-  const { weeks, cells } = heatmapGrid(data.days);
-  const gap = 3;
-  const cell = weeks ? Math.max(4, Math.min(18, Math.floor((width - gap * (weeks - 1)) / weeks), Math.floor((height - gap * 6) / 7))) : 0;
+/** A calendar of days: weekdays down the start, a column a week, the months over it; five shades, Less to More under it. */
+export function HeatmapBody({ data, title = '' }: { data: Data<'heatmap'>; title?: string }) {
+  const t = useT();
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const [ref, { height }] = useSize<HTMLDivElement>();
+  const [hot, setHot] = useState<{ i: number; x: number; y: number } | null>(null);
+  const { weeks, cells } = useMemo(() => heatmapGrid(data.days), [data.days]);
+  const gap = 2;
+  const head = 18;
+  const foot = 28;
+  const cell = Math.max(8, Math.min(40, Math.floor((height - head - foot - gap * 6 - 4) / 7)));
+  const side = 34;
+  const at = (week: number) => side + week * (cell + gap);
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' });
+  const days = Array.from({ length: 7 }, (_, i) => weekday.format(new Date(Date.UTC(2024, 0, 1 + i))));
+  const monthName = new Intl.DateTimeFormat(undefined, { month: 'short', timeZone: 'UTC' });
+  const months = cells.filter((c, i) => c.weekday === 0 && (i === 0 || c.date.slice(5, 7) !== cells[i - 7]?.date.slice(5, 7)));
+  const long = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+  const gridW = side + weeks * (cell + gap);
+  const gridH = head + 7 * (cell + gap);
   return (
-    <div ref={ref} className="dash-scroll flex h-full min-h-0 items-center justify-center overflow-auto">
-      {cell ? (
-        <svg width={weeks * (cell + gap) - gap} height={7 * (cell + gap) - gap} className="block shrink-0">
-          {cells.map((c) => (
-            <rect key={c.date} x={c.week * (cell + gap)} y={c.weekday * (cell + gap)} width={cell} height={cell} rx={Math.min(3, cell / 4)} fill={LEVEL[c.level]}>
-              <title>{`${c.date} · ${formatNumber(c.value)}${data.unit ? ` ${data.unit}` : ''}`}</title>
-            </rect>
-          ))}
-        </svg>
+    <div className="relative h-full min-h-0">
+    <div ref={ref} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)}>
+      {height > 0 && weeks ? (
+        <div className="relative" style={{ width: gridW, minHeight: gridH + foot }}>
+          <svg width={gridW} height={gridH} className="block" aria-hidden>
+            {months.map((c) => <text key={c.date} x={at(c.week)} y={12} className="fill-[var(--ab-muted)] text-[12px]">{monthName.format(new Date(`${c.date}T00:00:00Z`))}</text>)}
+            {days.map((d, i) => (cell >= 14 || i % 2 === 0 ? <text key={i} x={0} y={head + i * (cell + gap) + cell / 2} dy="0.32em" className="fill-[var(--ab-muted)] text-[12px]">{d}</text> : null))}
+            {cells.map((c, i) => (
+              <rect key={c.date} x={at(c.week)} y={head + c.weekday * (cell + gap)} width={cell} height={cell} rx={2} fill={LEVEL[c.level]}
+                onPointerMove={(e) => { const b = ref.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + ref.current!.scrollLeft, y: e.clientY - b.top + ref.current!.scrollTop }); }} />
+            ))}
+          </svg>
+          <div className="mt-2 flex items-center justify-end gap-1.5 text-[12px] text-muted">
+            <span>{t('dashboard.chart.less')}</span>
+            {LEVEL.map((c, i) => <span key={i} aria-hidden className="size-2.5 rounded-[2px]" style={{ background: c }} />)}
+            <span>{t('dashboard.chart.more')}</span>
+          </div>
+          {hot ? <Tip x={hot.x} y={hot.y} width={gridW} height={gridH + foot} title={long.format(new Date(`${cells[hot.i]!.date}T00:00:00Z`))} rows={[{ color: LEVEL[cells[hot.i]!.level], name: title, value: fmt(cells[hot.i]!.value) }]} /> : null}
+        </div>
       ) : null}
+    </div>
     </div>
   );
 }

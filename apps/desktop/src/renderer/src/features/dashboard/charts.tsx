@@ -1,15 +1,14 @@
-// The Dashboard's charts, drawn as SVG at the card's own size: a number's small line, and lines, areas, bars (side by
-// side or stacked) and a ring for shares. Colours are the board's series colours (dashboard.css), so they follow light
-// and dark; each mark carries its value as a tooltip.
-import { useEffect, useRef, useState, type RefObject } from 'react';
+// The Dashboard's charts, drawn as SVG at the card's own size: lines and areas on smooth curves, bars (grouped,
+// stacked, or sideways), a donut with its list, a radar, a funnel and a scatter. Series take the board's eight
+// chart colours (dashboard.css). Two or more series get a legend that hides and shows them; the plot steps through
+// its points under the pointer or the arrow keys, with a frosted tooltip, and a hidden table reads it to screen readers.
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import type { DashboardChartSchema } from '@appubot/protocol';
 import type { z } from 'zod';
 import { cn } from '../../components/ui';
-import { axisTicks, formatNumber } from './dashboardLayout';
+import { useT } from '../../lib/i18n';
 
 type ChartData = z.infer<typeof DashboardChartSchema>;
-
-export const seriesColor = (i: number): string => `var(--dash-${(i % 6) + 1})`;
 
 /** an element's size, kept as it changes */
 export function useSize<T extends HTMLElement>(): [RefObject<T | null>, { width: number; height: number }] {
@@ -28,247 +27,704 @@ export function useSize<T extends HTMLElement>(): [RefObject<T | null>, { width:
   return [ref, size];
 }
 
-/** A number card's recent values: a line over a soft fill, stretched to its box. */
-export function Spark({ values, className }: { values: readonly number[]; className?: string }) {
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  const span = hi - lo || 1;
-  const pts = values.map((v, i) => [values.length === 1 ? 50 : (i / (values.length - 1)) * 100, 28 - ((v - lo) / span) * 26] as const);
-  const line = pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+/** the colour of the i-th series; past the eighth, the dim text colour */
+export const seriesColor = (i: number): string => (i < 8 ? `var(--chart-${i + 1})` : 'var(--dash-dim)');
+
+export type Fmt = (v: number, compact?: boolean) => string;
+
+const plain = (v: number, compact: boolean): string => {
+  const short = compact && Math.abs(v) >= 10_000;
+  return new Intl.NumberFormat(undefined, { notation: short ? 'compact' : 'standard', maximumFractionDigits: short ? 1 : Number.isInteger(v) ? 0 : 2 }).format(v);
+};
+
+/**
+ * Numbers in a chart's unit: a three-letter currency code as that currency (whole amounts without decimals), a
+ * percent word or sign after the number, a single currency sign in front, any other word after a space. `compact`
+ * (axis labels) writes thousands as K and millions as M from 10,000 up.
+ */
+export function unitFormat(unit?: string): Fmt {
+  const u = unit?.trim() ?? '';
+  if (/^[A-Z]{3}$/.test(u)) {
+    try {
+      new Intl.NumberFormat(undefined, { style: 'currency', currency: u }).format(1);
+      return (v, compact = false) => {
+        const short = compact && Math.abs(v) >= 10_000;
+        const digits = short ? { maximumFractionDigits: 1 } : Number.isInteger(v) ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+        return new Intl.NumberFormat(undefined, { style: 'currency', currency: u, notation: short ? 'compact' : 'standard', ...digits }).format(v);
+      };
+    } catch { /* a code this runtime doesn't know as a currency: a word after the number */ }
+  }
+  if (/^(%|percent|per ?cent|pct)$/i.test(u)) return (v, compact = false) => `${plain(v, compact)}%`;
+  if (/^[$€£¥₹]$/.test(u)) return (v, compact = false) => (v < 0 ? `-${u}${plain(-v, compact)}` : `${u}${plain(v, compact)}`);
+  if (u) return (v, compact = false) => `${plain(v, compact)} ${u}`;
+  return (v, compact = false) => plain(v, compact);
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const DAY = 86_400_000;
+
+/**
+ * Labels that are all dates, written for the span they cover: within 2 days the time (or day and month at midnight), up to
+ * 120 days day and month, up to 2 years the month (with the year at January), beyond that the year. `long` is the
+ * full date for the tooltip. Null when any label isn't a date.
+ */
+export function dateLabels(labels: readonly string[]): { short: string[]; long: string[] } | null {
+  if (!labels.length || !labels.every((l) => DATE.test(l))) return null;
+  const times = labels.map((l) => (l.length === 10 ? Date.parse(`${l}T00:00:00`) : Date.parse(l)));
+  if (times.some((t) => Number.isNaN(t))) return null;
+  const span = Math.max(...times) - Math.min(...times);
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, o);
+  const dayMonth = f({ day: 'numeric', month: 'short' });
+  const short = times.map((t) => {
+    const d = new Date(t);
+    if (span <= 2 * DAY) return d.getHours() === 0 && d.getMinutes() === 0 ? dayMonth.format(d) : f({ hour: 'numeric', minute: '2-digit' }).format(d);
+    if (span <= 120 * DAY) return dayMonth.format(d);
+    if (span <= 730 * DAY) return d.getMonth() === 0 ? f({ month: 'short', year: 'numeric' }).format(d) : f({ month: 'short' }).format(d);
+    return f({ year: 'numeric' }).format(d);
+  });
+  const full = f(span <= 2 * DAY ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
+  return { short, long: times.map((t) => full.format(new Date(t))) };
+}
+
+/** round steps from `lo` to `hi`, about `count` of them, both ends rounded out to a step */
+export function niceTicks(lo: number, hi: number, count = 4): number[] {
+  if (!(hi > lo)) hi = lo + 1;
+  const raw = (hi - lo) / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw * 0.999) ?? raw;
+  const out: number[] = [];
+  for (let v = Math.floor(lo / step + 1e-9) * step; out.length < 50; v += step) {
+    out.push(Number(v.toFixed(10)));
+    if (v >= hi - step * 1e-9) break;
+  }
+  return out;
+}
+
+/** a smooth curve through the points that never overshoots between them (monotone in x) */
+export function monotonePath(pts: readonly (readonly [number, number])[]): string {
+  const n = pts.length;
+  if (!n) return '';
+  const p = (i: number) => `${pts[i]![0].toFixed(2)},${pts[i]![1].toFixed(2)}`;
+  if (n < 3) return `M${p(0)}${n === 2 ? `L${p(1)}` : ''}`;
+  const dx: number[] = [];
+  const m: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx.push(pts[i + 1]![0] - pts[i]![0] || 1e-6);
+    m.push((pts[i + 1]![1] - pts[i]![1]) / dx[i]!);
+  }
+  const t = [m[0]!];
+  for (let i = 1; i < n - 1; i++) {
+    t.push(m[i - 1]! * m[i]! <= 0 ? 0 : (3 * (dx[i - 1]! + dx[i]!)) / ((2 * dx[i]! + dx[i - 1]!) / m[i - 1]! + (dx[i]! + 2 * dx[i - 1]!) / m[i]!));
+  }
+  t.push(m[n - 2]!);
+  let d = `M${p(0)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const [x0, y0] = pts[i]!;
+    const [x1, y1] = pts[i + 1]!;
+    const h = dx[i]! / 3;
+    d += `C${(x0 + h).toFixed(2)},${(y0 + t[i]! * h).toFixed(2)} ${(x1 - h).toFixed(2)},${(y1 - t[i + 1]! * h).toFixed(2)} ${p(i + 1)}`;
+  }
+  return d;
+}
+
+const num = (v: number | null | undefined): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** React's id without its colons, for an svg url(#…) */
+const svgId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, '');
+/** about how wide a 12px label is */
+const textW = (s: string) => s.length * 6.6 + 2;
+const clip = (s: string, w: number) => (textW(s) <= w ? s : `${s.slice(0, Math.max(1, Math.floor((w - 8) / 6.6)))}…`);
+
+export interface TipRow { color?: string; name: string; value: string }
+
+/** The frosted tooltip: a title strip, then a row per value (marker, name, value at the end), 16px beside the point. */
+export function Tip({ x, y, width, height, title, rows }: { x: number; y: number; width: number; height: number; title?: string; rows: TipRow[] }) {
+  const flip = x > width * 0.6;
   return (
-    <svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden className={cn('block overflow-visible', className)}>
-      <polygon points={`0,30 ${line} 100,30`} fill="var(--dash-1)" opacity={0.12} />
-      <polyline points={line} fill="none" stroke="var(--dash-1)" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
+    <div
+      role="presentation"
+      className="dash-tip pointer-events-none absolute z-10"
+      style={{ left: x, top: Math.max(8, Math.min(height - 8, y)), transform: `translate(${flip ? 'calc(-100% - 16px)' : '16px'}, -50%)` }}
+    >
+      {title ? <div dir="auto" className="dash-tip-title truncate">{title}</div> : null}
+      <div className="flex flex-col gap-1 px-3 py-2">
+        {rows.map((r, i) => (
+          <div key={i} className="flex min-w-0 items-center gap-2">
+            {r.color ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: r.color }} /> : null}
+            <span dir="auto" className="min-w-0 truncate text-muted">{r.name}</span>
+            <span className="ms-auto ps-4 font-medium tabular-nums text-fg">{r.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
-const LABEL_W = 6.4;
+export interface BodyProps { data: ChartData; width: number; height: number; hidden: ReadonlySet<number>; hot: number | null; title: string }
 
-/** A chart card's chart, filling its box. */
-export function Chart({ data }: { data: ChartData }) {
+/** A chart card's chart, filling its box; `tall` (more than one row) has room for a legend over the plot. */
+export function Chart({ data, title = '', tall = true }: { data: ChartData; title?: string; tall?: boolean }) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
-  const many = data.type === 'pie' || (data.series.length > 1 && data.type !== 'funnel');
-  const Body = data.type === 'pie' ? Ring : data.type === 'radar' ? Radar : data.type === 'funnel' ? Funnel : data.type === 'scatter' ? Scatter : Plot;
+  const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set());
+  const [hot, setHot] = useState<number | null>(null);
+  const count = data.series.length;
+  const legend = tall && count >= 2 && data.type !== 'pie' && data.type !== 'funnel';
+  const toggle = (i: number) => setHidden((h) => {
+    const next = new Set(h);
+    if (next.has(i)) next.delete(i);
+    else if (count - next.size > 1) next.add(i);
+    return next;
+  });
+  const Body = data.type === 'pie' ? Donut : data.type === 'radar' ? Radar : data.type === 'funnel' ? Funnel : data.type === 'scatter' ? Scatter : data.type === 'bar' && data.horizontal ? BarsAcross : Plot;
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <div ref={ref} className="relative min-h-0 flex-1">
-        {width > 0 && height > 0 ? <Body data={data} width={width} height={height} /> : null}
+    <div className="flex h-full min-h-0 flex-col gap-1">
+      {legend ? <Legend names={data.series.map((s) => s.name)} hidden={hidden} onToggle={toggle} hot={hot} onHot={setHot} /> : null}
+      <div ref={ref} className="relative min-h-12 flex-1">
+        {width > 0 && height > 0 ? <Body data={data} width={width} height={height} hidden={hidden} hot={hot} title={title} /> : null}
       </div>
-      {many ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-note text-muted">
-          {(data.type === 'pie' ? data.labels : data.series.map((s) => s.name)).map((name, i) => (
-            <span key={i} className="flex min-w-0 items-center gap-1.5">
-              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: seriesColor(i) }} />
-              <span dir="auto" className="truncate">{name}</span>
-            </span>
-          ))}
-        </div>
+      <DataTable data={data} title={title} />
+    </div>
+  );
+}
+
+function Legend({ names, hidden, onToggle, hot, onHot }: { names: string[]; hidden: ReadonlySet<number>; onToggle: (i: number) => void; hot: number | null; onHot: (i: number | null) => void }) {
+  return (
+    <div className="-ms-2 flex shrink-0 flex-wrap gap-x-2 gap-y-1">
+      {names.map((name, i) => (
+        <button
+          key={i}
+          type="button"
+          aria-pressed={!hidden.has(i)}
+          onClick={() => onToggle(i)}
+          onPointerEnter={() => onHot(i)}
+          onPointerLeave={() => onHot(null)}
+          onFocus={() => onHot(i)}
+          onBlur={() => onHot(null)}
+          className={cn('dash-legend-item flex min-w-0 items-center gap-2 rounded-[8px] px-2 py-1.5 text-[12px] leading-4 font-medium outline-none transition-opacity duration-150', hidden.has(i) ? 'text-[var(--dash-dim)]' : 'text-fg', hot !== null && hot !== i && 'opacity-40')}
+        >
+          <span aria-hidden className="size-2.5 shrink-0 rounded-full border-[1.5px]" style={{ borderColor: seriesColor(i) }} />
+          <span dir="auto" className="truncate">{name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** the chart's numbers as a table for screen readers, captioned with the card's title */
+function DataTable({ data, title }: { data: ChartData; title: string }) {
+  const fmt = unitFormat(data.unit);
+  const cell = (v: number | null | undefined) => { const n = num(v); return n === null ? '' : fmt(n); };
+  return (
+    <table className="sr-only">
+      <caption>{title}</caption>
+      {data.type === 'scatter' ? (
+        <>
+          <thead><tr><td /><th scope="col">{data.axes?.x ?? 'x'}</th><th scope="col">{data.axes?.y ?? 'y'}</th></tr></thead>
+          <tbody>{data.series.flatMap((s, k) => (s.points ?? []).map(([x, y], i) => <tr key={`${k}-${i}`}><th scope="row">{s.name}</th><td>{fmt(x)}</td><td>{fmt(y)}</td></tr>))}</tbody>
+        </>
+      ) : (
+        <>
+          <thead><tr><td />{data.series.map((s, k) => <th key={k} scope="col">{s.name}</th>)}</tr></thead>
+          <tbody>{data.labels.map((l, i) => <tr key={i}><th scope="row">{l}</th>{data.series.map((s, k) => <td key={k}>{cell(s.values[i])}</td>)}</tr>)}</tbody>
+        </>
+      )}
+    </table>
+  );
+}
+
+/** the point under the pointer or the keys, and where its tooltip goes; the arrows, Home, End and Escape step it */
+function useStepper(n: number) {
+  const [at, setAt] = useState<{ i: number; x: number; y: number; keyed: boolean } | null>(null);
+  const onKey = (e: KeyboardEvent, place: (i: number) => { x: number; y: number }) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    let i: number | null = null;
+    if (step) i = at === null ? (step > 0 ? 0 : n - 1) : Math.max(0, Math.min(n - 1, at.i + step));
+    else if (e.key === 'Home') i = 0;
+    else if (e.key === 'End') i = n - 1;
+    else if (e.key === 'Escape') { setAt(null); return; }
+    if (i === null || !n) return;
+    e.preventDefault();
+    setAt({ i, ...place(i), keyed: true });
+  };
+  return { at, setAt, onKey };
+}
+
+const PLOT = 'dash-plot absolute inset-0 outline-none';
+const AXIS = 'fill-[var(--ab-muted)] text-[12px] tabular-nums';
+
+/** which labels along an axis get drawn: every k-th, so none run into the next */
+function spaced(n: number, room: number, widest: number): Set<number> {
+  const k = Math.max(1, Math.ceil((n * (widest + 12)) / Math.max(1, room)));
+  const out = new Set<number>();
+  for (let i = 0; i < n; i += k) out.add(i);
+  return out;
+}
+
+const valueRows = (shown: { s: ChartData['series'][number]; k: number }[], i: number, fmt: Fmt): TipRow[] =>
+  shown.map(({ s, k }) => { const v = num(s.values[i]); return { color: seriesColor(k), name: s.name, value: v === null ? '–' : fmt(v) }; });
+
+/** Lines, areas and upright bars: the values up the start, the labels under the plot. */
+function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const dates = useMemo(() => dateLabels(data.labels), [data.labels]);
+  const ids = svgId(useId());
+  const n = Math.max(data.labels.length, ...data.series.map((s) => s.values.length));
+  const { at, setAt, onKey } = useStepper(n);
+  if (!n) return null;
+  const bar = data.type === 'bar';
+  const area = data.type === 'area';
+  const stacked = !!data.stacked && data.type !== 'line';
+  const shown = data.series.map((s, k) => ({ s, k })).filter(({ k }) => !hidden.has(k));
+  const short = dates?.short ?? data.labels;
+  const long = dates?.long ?? data.labels;
+  const tops = new Map<number, (number | null)[]>();
+  const floors = new Map<number, number[]>();
+  let below: number[] = Array.from({ length: n }, () => 0);
+  for (const { s, k } of shown) {
+    const vals = Array.from({ length: n }, (_, i) => num(s.values[i]));
+    if (stacked) {
+      floors.set(k, below);
+      const next = vals.map((v, i) => below[i]! + Math.max(0, v ?? 0));
+      tops.set(k, next);
+      below = next;
+    } else tops.set(k, vals);
+  }
+  const all = [...tops.values()].flat().filter((v): v is number => v !== null);
+  const lo0 = all.length ? Math.min(...all) : 0;
+  const hi0 = all.length ? Math.max(...all) : 1;
+  const fromZero = bar || area || stacked || lo0 >= 0;
+  const ticks = niceTicks(fromZero ? Math.min(0, lo0) : lo0, hi0, Math.max(2, Math.min(4, Math.floor((height - 34) / 64))));
+  const lo = ticks[0]!;
+  const hi = ticks[ticks.length - 1]!;
+  const left = Math.max(...ticks.map((t) => textW(fmt(t, true)))) + 12;
+  const top = 8;
+  const bottom = 26;
+  const w = Math.max(1, width - left);
+  const h = Math.max(1, height - top - bottom);
+  const y = (v: number) => top + h - ((v - lo) / (hi - lo || 1)) * h;
+  const band = w / n;
+  const xAt = (i: number) => left + (bar ? band * (i + 0.5) : n === 1 ? w / 2 : (i / (n - 1)) * w);
+  const nearest = (px: number) => Math.max(0, Math.min(n - 1, bar ? Math.floor((px - left) / band) : Math.round(((px - left) / w) * (n - 1))));
+  const place = (i: number) => ({ x: xAt(i), y: y(Math.max(lo, ...shown.map(({ k }) => tops.get(k)![i] ?? lo))) });
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    if (px < left - 4) { setAt(null); return; }
+    setAt({ i: nearest(px), x: px, y: e.clientY - r.top, keyed: false });
+  };
+  const idx = at?.i ?? null;
+  const dim = (k: number) => (hot !== null && hot !== k ? 0.3 : 1);
+  const marks: ReactNode[] = [];
+  if (bar) {
+    const inner = band * (2 / 3);
+    const count = stacked ? 1 : Math.max(1, shown.length);
+    const thick = stacked ? Math.min(40, inner) : Math.max(1, Math.min(28, (inner - 4 * (count - 1)) / count));
+    const groupW = stacked ? thick : count * thick + 4 * (count - 1);
+    for (let i = 0; i < n; i++) {
+      const x0 = xAt(i) - groupW / 2;
+      const last = stacked ? [...shown].reverse().find(({ s }) => (num(s.values[i]) ?? 0) > 0)?.k : undefined;
+      shown.forEach(({ k }, j) => {
+        const v = tops.get(k)![i];
+        if (v === null || v === undefined) return;
+        const from = stacked ? floors.get(k)![i]! : 0;
+        if (v === from) return;
+        const x = stacked ? x0 : x0 + j * (thick + 4);
+        const ya = y(Math.max(from, v));
+        const yb = y(Math.min(from, v));
+        const gap = stacked && from > 0 ? 2 : 0;
+        const far = !stacked || k === last;
+        marks.push(<path key={`${i}-${k}`} d={barPath(x, ya, thick, Math.max(0, yb - ya - gap), far ? Math.min(8, thick / 2) : 0, v >= 0 ? 'top' : 'bottom')} fill={seriesColor(k)} opacity={dim(k)} />);
+      });
+    }
+  } else {
+    for (const { k } of shown) {
+      const vals = tops.get(k)!;
+      const runs: [number, number][][] = [];
+      let run: [number, number][] = [];
+      vals.forEach((v, i) => {
+        if (v === null) { if (run.length) runs.push(run); run = []; } else run.push([xAt(i), y(v)]);
+      });
+      if (run.length) runs.push(run);
+      runs.forEach((pts, r) => {
+        if (area) {
+          const x0 = pts[0]![0];
+          const x1 = pts[pts.length - 1]![0];
+          const floor: [number, number][] = stacked
+            ? floors.get(k)!.map((v, i) => [xAt(i), y(v)] as [number, number]).filter((p) => p[0] >= x0 && p[0] <= x1)
+            : [[x1, y(Math.max(lo, 0))], [x0, y(Math.max(lo, 0))]];
+          const back = stacked ? monotonePath([...floor].reverse()).replace(/^M/, 'L') : `L${floor.map((p) => p.join(',')).join('L')}`;
+          marks.push(<path key={`a${k}-${r}`} d={`${monotonePath(pts)}${back}Z`} fill={`url(#${ids}g${k})`} className="dash-area" style={hot !== null && hot !== k ? { opacity: 0.08 } : undefined} />);
+        }
+        marks.push(<path key={`l${k}-${r}`} d={monotonePath(pts)} fill="none" stroke={seriesColor(k)} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" opacity={dim(k)} />);
+      });
+    }
+  }
+  const widest = Math.max(...short.map((l) => textW(l)));
+  const labelled = spaced(n, w, widest);
+  const pill = idx !== null && !bar ? { x: Math.max(left, Math.min(width, xAt(idx))), w: textW(short[idx] ?? '') + 16 } : null;
+  const zero = y(Math.max(lo, Math.min(hi, 0)));
+  return (
+    <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
+      <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+        <defs>
+          <linearGradient id={`${ids}fade`} gradientUnits="userSpaceOnUse" x1={left} x2={left + w} y1={0} y2={0}>
+            <stop offset="0" stopColor="#fff" stopOpacity={0} /><stop offset="0.12" stopColor="#fff" /><stop offset="0.88" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity={0} />
+          </linearGradient>
+          <mask id={`${ids}m`} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}><rect x={left} y={0} width={w} height={height} fill={`url(#${ids}fade)`} /></mask>
+          {area ? shown.map(({ k }) => (
+            <linearGradient key={k} id={`${ids}g${k}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={seriesColor(k)} /><stop offset="1" stopColor={seriesColor(k)} stopOpacity={0} /></linearGradient>
+          )) : null}
+        </defs>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={left} x2={width} y1={y(t)} y2={y(t)} className="dash-gridline" />
+            <text x={left - 12} y={y(t)} dy="0.32em" textAnchor="end" className={AXIS}>{fmt(t, true)}</text>
+          </g>
+        ))}
+        {bar && idx !== null ? <rect x={left + band * idx + 2} y={top} width={Math.max(0, band - 4)} height={h} rx={6} className="dash-band" /> : null}
+        {bar ? <line x1={left} x2={width} y1={zero} y2={zero} className="dash-baseline" /> : null}
+        {bar ? marks : <g mask={`url(#${ids}m)`}>{marks}</g>}
+        {!bar && idx !== null ? (
+          <g>
+            <line x1={xAt(idx)} x2={xAt(idx)} y1={top} y2={top + h} className="dash-cross" />
+            {shown.map(({ k }) => {
+              const v = tops.get(k)![idx];
+              return v === null || v === undefined ? null : (
+                <g key={k}><circle cx={xAt(idx)} cy={y(v)} r={10} fill={seriesColor(k)} opacity={0.3} /><circle cx={xAt(idx)} cy={y(v)} r={4} fill={seriesColor(k)} /></g>
+              );
+            })}
+          </g>
+        ) : null}
+        {short.map((l, i) => {
+          if (!labelled.has(i) || (pill && Math.abs(xAt(i) - pill.x) < (pill.w + textW(l)) / 2 + 4)) return null;
+          const anchor = bar || n === 1 ? 'middle' : i === 0 ? 'start' : xAt(i) + textW(l) / 2 > width ? 'end' : 'middle';
+          return <text key={i} x={xAt(i)} y={height - 6} textAnchor={anchor} className={AXIS}>{l}</text>;
+        })}
+        {pill ? (
+          <g>
+            <rect x={pill.x - pill.w / 2} y={height - 22} width={pill.w} height={20} rx={10} className="fill-[var(--ab-fg)]" />
+            <text x={pill.x} y={height - 8} textAnchor="middle" className="fill-[var(--ab-bg)] text-[13px] font-medium tabular-nums">{short[idx!]}</text>
+          </g>
+        ) : null}
+      </svg>
+      {at ? <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={long[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null}
+    </div>
+  );
+}
+
+/** a bar rounded only at its far end */
+function barPath(x: number, y: number, w: number, h: number, r: number, end: 'top' | 'bottom' | 'right'): string {
+  if (end === 'right') {
+    const rr = Math.max(0, Math.min(r, h / 2, w));
+    return `M${x},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h - rr}Q${x + w},${y + h} ${x + w - rr},${y + h}H${x}Z`;
+  }
+  const rr = Math.max(0, Math.min(r, w / 2, h));
+  if (end === 'top') return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`;
+  return `M${x},${y}V${y + h - rr}Q${x},${y + h} ${x + rr},${y + h}H${x + w - rr}Q${x + w},${y + h} ${x + w},${y + h - rr}V${y}Z`;
+}
+
+/** Bars lying sideways: the categories down the start (160px at most), the values along the bottom. */
+function BarsAcross({ data, width, height, hidden, hot, title }: BodyProps) {
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const n = Math.max(data.labels.length, ...data.series.map((s) => s.values.length));
+  const { at, setAt, onKey } = useStepper(n);
+  if (!n) return null;
+  const stacked = !!data.stacked;
+  const shown = data.series.map((s, k) => ({ s, k })).filter(({ k }) => !hidden.has(k));
+  const sums = Array.from({ length: n }, (_, i) => shown.reduce((a, { s }) => a + Math.max(0, num(s.values[i]) ?? 0), 0));
+  const vals = shown.flatMap(({ s }) => s.values.map(num)).filter((v): v is number => v !== null);
+  const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...(stacked ? sums : vals)), width < 320 ? 3 : 5);
+  const lo = ticks[0]!;
+  const hi = ticks[ticks.length - 1]!;
+  const labelW = Math.min(160, Math.max(0, ...data.labels.map((l) => textW(l))) + 12);
+  const right = textW(fmt(hi, true)) / 2 + 2;
+  const bottom = 26;
+  const w = Math.max(1, width - labelW - right);
+  const h = Math.max(1, height - bottom - 4);
+  const x = (v: number) => labelW + ((v - lo) / (hi - lo || 1)) * w;
+  const band = h / n;
+  const inner = band * (2 / 3);
+  const count = stacked ? 1 : Math.max(1, shown.length);
+  const thick = stacked ? Math.min(40, inner) : Math.max(1, Math.min(28, (inner - 4 * (count - 1)) / count));
+  const groupH = stacked ? thick : count * thick + 4 * (count - 1);
+  const place = (i: number) => ({ x: x(stacked ? sums[i]! : Math.max(0, ...shown.map(({ s }) => num(s.values[i]) ?? 0))), y: band * (i + 0.5) });
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const py = e.clientY - r.top;
+    if (py > h) { setAt(null); return; }
+    setAt({ i: Math.max(0, Math.min(n - 1, Math.floor(py / band))), x: e.clientX - r.left, y: py, keyed: false });
+  };
+  return (
+    <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
+      <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={x(t)} x2={x(t)} y1={0} y2={h} className="dash-gridline" />
+            <text x={x(t)} y={height - 6} textAnchor="middle" className={AXIS}>{fmt(t, true)}</text>
+          </g>
+        ))}
+        {at ? <rect x={labelW - 6} y={band * at.i + 2} width={w + 6} height={Math.max(0, band - 4)} rx={6} className="dash-band" /> : null}
+        <line x1={x(Math.max(lo, 0))} x2={x(Math.max(lo, 0))} y1={0} y2={h} className="dash-baseline" />
+        {data.labels.map((l, i) => <text key={i} x={labelW - 12} y={band * (i + 0.5)} dy="0.32em" textAnchor="end" className={AXIS}>{clip(l, labelW - 12)}</text>)}
+        {Array.from({ length: n }, (_, i) => {
+          let base = 0;
+          const y0 = band * (i + 0.5) - groupH / 2;
+          const last = stacked ? [...shown].reverse().find(({ s }) => (num(s.values[i]) ?? 0) > 0)?.k : undefined;
+          return shown.map(({ s, k }, j) => {
+            const v = num(s.values[i]);
+            if (v === null || v === 0) return null;
+            const from = stacked ? base : 0;
+            const to = stacked ? base + Math.max(0, v) : v;
+            if (stacked) base = to;
+            const xa = x(Math.min(from, to));
+            const xb = x(Math.max(from, to));
+            const gap = stacked && from > 0 ? 2 : 0;
+            const far = !stacked || k === last;
+            return <path key={`${i}-${k}`} d={barPath(xa + gap, stacked ? y0 : y0 + j * (thick + 4), Math.max(0, xb - xa - gap), thick, far ? Math.min(8, thick / 2) : 0, 'right')} fill={seriesColor(k)} opacity={hot !== null && hot !== k ? 0.3 : 1} />;
+          });
+        })}
+      </svg>
+      {at ? <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null}
+    </div>
+  );
+}
+
+/** a radar's outer ring: the top value rounded up to 5 neat steps (1, 2, 2.5, 5 or 10 times a power of ten) */
+export function radarTop(max: number): number {
+  if (!(max > 0)) return 5;
+  const raw = max / 5;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  return ([1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw * 0.999) ?? raw) * 5;
+}
+
+/** Each series as a filled shape over the labels' spokes, on 5 rings. */
+export function Radar({ data, width, height, hidden, hot, title }: BodyProps) {
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const n = data.labels.length;
+  const { at, setAt, onKey } = useStepper(n);
+  if (n < 3) return null;
+  const shown = data.series.map((s, k) => ({ s, k })).filter(({ k }) => !hidden.has(k));
+  const hi = radarTop(Math.max(0, ...shown.flatMap(({ s }) => s.values.map((v) => num(v) ?? 0))));
+  const pad = Math.min(64, width * 0.2);
+  const r = Math.max(8, Math.min(width / 2 - pad, height / 2 - 20));
+  const cx = width / 2;
+  const cy = height / 2;
+  const angle = (i: number) => -Math.PI / 2 + (i / n) * 2 * Math.PI;
+  const pt = (i: number, v: number): [number, number] => [cx + Math.cos(angle(i)) * r * (v / hi), cy + Math.sin(angle(i)) * r * (v / hi)];
+  const ring = (v: number) => data.labels.map((_, i) => pt(i, v).map((p) => p.toFixed(1)).join(',')).join(' ');
+  const place = (i: number) => { const [px, py] = pt(i, hi); return { x: px, y: py }; };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - b.left - cx;
+    const py = e.clientY - b.top - cy;
+    if (Math.hypot(px, py) > r + 24) { setAt(null); return; }
+    const a = (Math.atan2(py, px) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+    setAt({ i: Math.round((a / (2 * Math.PI)) * n) % n, x: px + cx, y: py + cy, keyed: false });
+  };
+  return (
+    <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
+      <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+        {[1, 2, 3, 4, 5].map((k) => <polygon key={k} points={ring((hi / 5) * k)} fill="none" className="dash-gridline dash-solid" />)}
+        {data.labels.map((l, i) => {
+          const [x, y] = pt(i, hi);
+          const [lx, ly] = pt(i, hi * 1.1);
+          const side = Math.abs(lx - cx) < 4 ? 'middle' : lx > cx ? 'start' : 'end';
+          return (
+            <g key={i}>
+              <line x1={cx} y1={cy} x2={x} y2={y} className="dash-gridline dash-solid" />
+              <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={cn(AXIS, at?.i === i && 'fill-[var(--ab-fg)]')}>{clip(l, pad)}</text>
+            </g>
+          );
+        })}
+        {shown.map(({ s, k }) => (
+          <g key={k} opacity={hot !== null && hot !== k ? 0.3 : 1}>
+            <polygon points={data.labels.map((_, i) => pt(i, Math.max(0, num(s.values[i]) ?? 0)).map((p) => p.toFixed(1)).join(',')).join(' ')} fill={seriesColor(k)} fillOpacity={0.16} stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" />
+            {data.labels.map((_, i) => {
+              const [x, y] = pt(i, Math.max(0, num(s.values[i]) ?? 0));
+              return <circle key={i} cx={x} cy={y} r={at?.i === i ? 3 : 2} fill={seriesColor(k)} />;
+            })}
+          </g>
+        ))}
+      </svg>
+      {at ? <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.labels[at.i]} rows={valueRows(shown, at.i, fmt)} /> : null}
+    </div>
+  );
+}
+
+/** The first series' stages left to right as one flowing funnel in translucent layers, 4px apart, each value over it. */
+export function Funnel({ data, width, height, title }: BodyProps) {
+  const t = useT();
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const values = data.labels.map((_, i) => Math.max(0, num(data.series[0]?.values[i]) ?? 0));
+  const n = values.length;
+  const { at, setAt, onKey } = useStepper(n);
+  if (!n) return null;
+  const most = Math.max(...values, 0) || 1;
+  const gap = 4;
+  const head = 28;
+  const colW = Math.max(1, (width - gap * (n - 1)) / n);
+  const mid = head + (height - head) / 2;
+  const half = (v: number) => Math.max(1, (v / most) * ((height - head) / 2 - 2));
+  const x0 = (i: number) => i * (colW + gap);
+  const shape = (i: number, scale: number) => {
+    const a = half(values[i]!) * scale;
+    const b = half(values[i + 1] ?? values[i]!) * scale;
+    const l = x0(i);
+    const r = l + colW;
+    const c = l + colW / 2;
+    return `M${l},${mid - a}C${c},${mid - a} ${c},${mid - b} ${r},${mid - b}V${mid + b}C${c},${mid + b} ${c},${mid + a} ${l},${mid + a}Z`;
+  };
+  const place = (i: number) => ({ x: x0(i) + colW / 2, y: mid });
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - b.left;
+    setAt({ i: Math.max(0, Math.min(n - 1, Math.floor(px / (colW + gap)))), x: px, y: e.clientY - b.top, keyed: false });
+  };
+  const share = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : '–');
+  return (
+    <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
+      <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+        {values.map((v, i) => (
+          <g key={i} opacity={at && at.i !== i ? 0.55 : 1} className="transition-opacity duration-150">
+            <path d={shape(i, 1)} fill={seriesColor(0)} opacity={0.3} />
+            <path d={shape(i, 0.8)} fill={seriesColor(0)} opacity={0.5} />
+            <path d={shape(i, 0.6)} fill={seriesColor(0)} />
+            <text x={x0(i) + 12} y={16} className="fill-[var(--ab-fg)] text-[13px] font-medium tabular-nums">{fmt(v, true)}</text>
+          </g>
+        ))}
+      </svg>
+      {at ? (
+        <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.labels[at.i]}
+          rows={[
+            { color: seriesColor(0), name: data.series[0]?.name ?? '', value: fmt(values[at.i]!) },
+            ...(at.i > 0 ? [{ name: t('dashboard.chart.ofFirst'), value: share(values[at.i]!, values[0]!) }, { name: t('dashboard.chart.ofPrevious'), value: share(values[at.i]!, values[at.i - 1]!) }] : []),
+          ]} />
       ) : null}
     </div>
   );
 }
 
-function Plot({ data, width, height }: { data: ChartData; width: number; height: number }) {
-  const n = Math.max(data.labels.length, ...data.series.map((s) => s.values.length));
-  if (!n) return null;
-  const stacked = !!data.stacked && data.type !== 'line';
-  const totals = Array.from({ length: n }, (_, i) => data.series.reduce((sum, s) => sum + Math.max(0, s.values[i] ?? 0), 0));
-  const all = data.series.flatMap((s) => s.values);
-  const ticks = axisTicks(Math.min(0, ...all), stacked ? Math.max(0, ...totals) : Math.max(0, ...all), height < 120 ? 2 : 4);
-  const lo = ticks[0]!;
-  const hi = ticks[ticks.length - 1]!;
-  const left = Math.max(...ticks.map((t) => formatNumber(t, true).length)) * LABEL_W + 8;
-  const bottom = 18;
-  const w = Math.max(1, width - left);
-  const h = Math.max(1, height - bottom);
-  const y = (v: number) => h - ((v - lo) / (hi - lo || 1)) * h;
-  const step = w / n;
-  const xAt = (i: number) => left + (data.type === 'bar' ? step * (i + 0.5) : n === 1 ? w / 2 : (i / (n - 1)) * w);
-  const shown = new Set([0, Math.floor((n - 1) / 2), n - 1]);
-  const marks: React.ReactNode[] = [];
-  if (data.type === 'bar') {
-    const groupW = Math.min(step * 0.72, 48);
-    const barW = stacked ? groupW : groupW / data.series.length;
-    for (let i = 0; i < n; i++) {
-      let base = 0;
-      data.series.forEach((s, k) => {
-        const v = s.values[i] ?? 0;
-        const top = stacked ? base + Math.max(0, v) : v;
-        const from = stacked ? base : 0;
-        const x = left + step * i + (step - groupW) / 2 + (stacked ? 0 : barW * k);
-        const y0 = y(Math.max(from, top));
-        const y1 = y(Math.min(from, top));
-        marks.push(
-          <rect key={`${i}-${k}`} x={x + 0.5} y={y0} width={Math.max(1, barW - 1)} height={Math.max(0, y1 - y0)} rx={Math.min(4, barW / 3)} fill={seriesColor(k)}>
-            <title>{`${data.labels[i] ?? ''} · ${s.name}: ${formatNumber(v)}`}</title>
-          </rect>,
-        );
-        if (stacked) base = top;
-      });
-    }
-  } else {
-    let below: number[] = Array.from({ length: n }, () => 0);
-    data.series.forEach((s, k) => {
-      const tops = Array.from({ length: n }, (_, i) => (stacked ? below[i]! + Math.max(0, s.values[i] ?? 0) : (s.values[i] ?? 0)));
-      const pts = tops.map((v, i) => `${xAt(i).toFixed(1)},${y(v).toFixed(1)}`);
-      if (data.type === 'area') {
-        const floor = stacked ? below.map((v, i) => `${xAt(i).toFixed(1)},${y(v).toFixed(1)}`).reverse() : [`${xAt(n - 1).toFixed(1)},${y(Math.max(lo, 0)).toFixed(1)}`, `${xAt(0).toFixed(1)},${y(Math.max(lo, 0)).toFixed(1)}`];
-        marks.push(<polygon key={`a${k}`} points={[...pts, ...floor].join(' ')} fill={seriesColor(k)} opacity={stacked ? 0.42 : 0.16} />);
-      }
-      marks.push(<polyline key={`l${k}`} points={pts.join(' ')} fill="none" stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />);
-      tops.forEach((v, i) => marks.push(
-        <circle key={`p${k}-${i}`} cx={xAt(i)} cy={y(v)} r={n <= 24 ? 2.5 : 0} fill={seriesColor(k)} className="dash-point">
-          <title>{`${data.labels[i] ?? ''} · ${s.name}: ${formatNumber(s.values[i] ?? 0)}`}</title>
-        </circle>,
-      ));
-      if (stacked) below = tops;
-    });
-  }
-  return (
-    <svg width={width} height={height} className="absolute inset-0 overflow-visible" role="img">
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={left} x2={width} y1={y(t)} y2={y(t)} stroke="var(--dash-grid)" strokeWidth={1} />
-          <text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-[var(--ab-muted)] text-[10.5px] tabular-nums">{formatNumber(t, true)}</text>
-        </g>
-      ))}
-      {marks}
-      {data.labels.map((l, i) => (shown.has(i) ? (
-        <text key={i} x={xAt(i)} y={height - 3} textAnchor={data.type === 'bar' || n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="fill-[var(--ab-muted)] text-[10.5px]">
-          {l.length > 12 ? `${l.slice(0, 11)}…` : l}
-        </text>
-      ) : null))}
-    </svg>
-  );
-}
-
-const AXIS_TEXT = 'fill-[var(--ab-muted)] text-[10.5px]';
-
-/** Each series as a shape over the labels' axes, out from the middle, on rings at round steps. */
-export function Radar({ data, width, height }: { data: ChartData; width: number; height: number }) {
-  const n = data.labels.length;
-  if (n < 3) return null;
-  const ticks = axisTicks(0, Math.max(0, ...data.series.flatMap((s) => s.values)), 3);
-  const hi = ticks[ticks.length - 1]! || 1;
-  const pad = Math.min(56, width * 0.18);
-  const r = Math.max(8, Math.min(width / 2 - pad, height / 2 - 16));
-  const cx = width / 2;
-  const cy = height / 2;
-  const at = (i: number, v: number): [number, number] => {
-    const a = -Math.PI / 2 + (i / n) * 2 * Math.PI;
-    return [cx + Math.cos(a) * r * (v / hi), cy + Math.sin(a) * r * (v / hi)];
+/** Each series' [x, y] points as 5px dots over x and y steps, the axes named when the bot named them. */
+export function Scatter({ data, width, height, hidden, hot, title }: BodyProps) {
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const pts = data.series.flatMap((s, k) => (hidden.has(k) ? [] : (s.points ?? []).map(([x, y], i) => ({ x, y, k, i }))));
+  const { at, setAt, onKey } = useStepper(pts.length);
+  if (!pts.length) return null;
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const yt = niceTicks(Math.min(...ys), Math.max(...ys), height < 140 ? 2 : 4);
+  const xt = niceTicks(Math.min(...xs), Math.max(...xs), width < 280 ? 2 : 4);
+  const yTitle = data.axes?.y ? 18 : 0;
+  const xTitle = data.axes?.x ? 18 : 0;
+  const left = Math.max(...yt.map((v) => textW(fmt(v, true)))) + 12 + yTitle;
+  const w = Math.max(1, width - left - 8);
+  const h = Math.max(1, height - 26 - xTitle - 8);
+  const [ylo, yhi] = [yt[0]!, yt[yt.length - 1]!];
+  const [xlo, xhi] = [xt[0]!, xt[xt.length - 1]!];
+  const x = (v: number) => left + ((v - xlo) / (xhi - xlo || 1)) * w;
+  const y = (v: number) => 8 + h - ((v - ylo) / (yhi - ylo || 1)) * h;
+  const place = (i: number) => ({ x: x(pts[i]!.x), y: y(pts[i]!.y) });
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - b.left;
+    const py = e.clientY - b.top;
+    let best = -1;
+    let d = 24;
+    pts.forEach((p, i) => { const dd = Math.hypot(x(p.x) - px, y(p.y) - py); if (dd < d) { d = dd; best = i; } });
+    setAt(best < 0 ? null : { i: best, x: px, y: py, keyed: false });
   };
-  const ring = (v: number) => data.labels.map((_, i) => at(i, v).map((p) => p.toFixed(1)).join(',')).join(' ');
+  const cur = at ? pts[at.i] : undefined;
   return (
-    <svg width={width} height={height} className="absolute inset-0 overflow-visible" role="img">
-      {ticks.slice(1).map((t) => <polygon key={t} points={ring(t)} fill="none" stroke="var(--dash-grid)" strokeWidth={1} />)}
-      {data.labels.map((l, i) => {
-        const [x, y] = at(i, hi);
-        const [lx, ly] = at(i, hi * 1.12);
-        const side = Math.abs(lx - cx) < 4 ? 'middle' : lx > cx ? 'start' : 'end';
-        return (
-          <g key={i}>
-            <line x1={cx} y1={cy} x2={x} y2={y} stroke="var(--dash-grid)" strokeWidth={1} />
-            <text x={lx} y={ly} dy="0.32em" textAnchor={side} className={AXIS_TEXT}>{l.length > 14 ? `${l.slice(0, 13)}…` : l}</text>
+    <div className={PLOT} tabIndex={0} role="img" aria-label={title} onPointerMove={move} onPointerLeave={() => setAt(null)} onKeyDown={(e) => onKey(e, place)} onBlur={() => { if (at?.keyed) setAt(null); }}>
+      <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
+        {yt.map((v) => (
+          <g key={`y${v}`}>
+            <line x1={left} x2={width} y1={y(v)} y2={y(v)} className="dash-gridline" />
+            <text x={left - 12} y={y(v)} dy="0.32em" textAnchor="end" className={AXIS}>{fmt(v, true)}</text>
           </g>
-        );
-      })}
-      {data.series.map((s, k) => (
-        <g key={k}>
-          <polygon points={data.labels.map((_, i) => at(i, Math.max(0, s.values[i] ?? 0)).map((p) => p.toFixed(1)).join(',')).join(' ')} fill={seriesColor(k)} fillOpacity={0.16} stroke={seriesColor(k)} strokeWidth={2} strokeLinejoin="round" />
-          {data.labels.map((l, i) => {
-            const [x, y] = at(i, Math.max(0, s.values[i] ?? 0));
-            return <circle key={i} cx={x} cy={y} r={2.5} fill={seriesColor(k)} className="dash-point"><title>{`${l} · ${s.name}: ${formatNumber(s.values[i] ?? 0)}`}</title></circle>;
-          })}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/** The first series' stages as bars narrowing down the card, each with its value and its share of the first. */
-export function Funnel({ data, height }: { data: ChartData; width: number; height: number }) {
-  const values = data.labels.map((_, i) => Math.max(0, data.series[0]?.values[i] ?? 0));
-  const top = Math.max(...values, 0) || 1;
-  const first = values[0] || 1;
-  const gap = 6;
-  const rowH = Math.max(14, Math.min(40, (height - gap * (values.length - 1)) / Math.max(1, values.length)));
-  return (
-    <div className="absolute inset-0 flex flex-col justify-center" style={{ gap }}>
-      {values.map((v, i) => (
-        <div key={i} className="grid min-w-0 items-center gap-3 text-note" style={{ height: rowH, gridTemplateColumns: 'minmax(0, 7.5rem) 1fr auto' }}>
-          <span dir="auto" className="truncate text-muted">{data.labels[i]}</span>
-          <div className="flex h-full justify-center">
-            <div className="h-full" style={{ width: `${Math.max(2, (v / top) * 100)}%`, background: seriesColor(0), opacity: 1 - (i / Math.max(1, values.length)) * 0.45, borderRadius: Math.min(8, rowH / 3) }} title={`${data.labels[i]}: ${formatNumber(v)}`} />
-          </div>
-          <span className="text-end tabular-nums text-fg">{formatNumber(v, true)}{i > 0 ? <span className="ms-1.5 text-muted">{Math.round((v / first) * 100)}%</span> : null}</span>
-        </div>
-      ))}
+        ))}
+        {xt.map((v, i) => <text key={`x${v}`} x={x(v)} y={height - 6 - xTitle} textAnchor={i === 0 ? 'start' : i === xt.length - 1 ? 'end' : 'middle'} className={AXIS}>{fmt(v, true)}</text>)}
+        {data.axes?.x ? <text x={left + w / 2} y={height - 4} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.x}</text> : null}
+        {data.axes?.y ? <text transform={`translate(12, ${8 + h / 2}) rotate(-90)`} textAnchor="middle" className="fill-[var(--ab-muted)] text-[12px] font-medium">{data.axes.y}</text> : null}
+        {pts.map((p, i) => (
+          <circle key={`${p.k}-${p.i}`} cx={x(p.x)} cy={y(p.y)} r={at?.i === i ? 5 * 1.35 : 5} fill={seriesColor(p.k)} fillOpacity={0.85} opacity={hot !== null && hot !== p.k ? 0.3 : 1} />
+        ))}
+      </svg>
+      {at && cur ? (
+        <Tip x={at.keyed ? place(at.i).x : at.x} y={at.keyed ? place(at.i).y : at.y} width={width} height={height} title={data.series[cur.k]!.name}
+          rows={[{ color: seriesColor(cur.k), name: data.axes?.x ?? 'x', value: fmt(cur.x) }, { name: data.axes?.y ?? 'y', value: fmt(cur.y) }]} />
+      ) : null}
     </div>
   );
 }
 
-/** Each series' [x, y] points over round x and y steps. */
-export function Scatter({ data, width, height }: { data: ChartData; width: number; height: number }) {
-  const pts = data.series.flatMap((s) => s.points ?? []);
-  if (!pts.length) return null;
-  const yt = axisTicks(Math.min(0, ...pts.map((p) => p[1])), Math.max(0, ...pts.map((p) => p[1])), height < 120 ? 2 : 4);
-  const xs = pts.map((p) => p[0]);
-  const xlo0 = Math.min(...xs);
-  const xt = axisTicks(xlo0 >= 0 ? 0 : xlo0, Math.max(...xs, xlo0 + 1), width < 260 ? 2 : 4);
-  const left = Math.max(...yt.map((t) => formatNumber(t, true).length)) * LABEL_W + 8;
-  const bottom = 18;
-  const w = Math.max(1, width - left - 6);
-  const h = Math.max(1, height - bottom);
-  const [ylo, yhi] = [yt[0]!, yt[yt.length - 1]!];
-  const [xlo, xhi] = [xt[0]!, xt[xt.length - 1]!];
-  const x = (v: number) => left + ((v - xlo) / (xhi - xlo || 1)) * w;
-  const y = (v: number) => h - ((v - ylo) / (yhi - ylo || 1)) * h;
-  return (
-    <svg width={width} height={height} className="absolute inset-0 overflow-visible" role="img">
-      {yt.map((t) => (
-        <g key={`y${t}`}>
-          <line x1={left} x2={width} y1={y(t)} y2={y(t)} stroke="var(--dash-grid)" strokeWidth={1} />
-          <text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" className={`${AXIS_TEXT} tabular-nums`}>{formatNumber(t, true)}</text>
-        </g>
-      ))}
-      {xt.map((t, i) => <text key={`x${t}`} x={x(t)} y={height - 3} textAnchor={i === 0 ? 'start' : i === xt.length - 1 ? 'end' : 'middle'} className={`${AXIS_TEXT} tabular-nums`}>{formatNumber(t, true)}</text>)}
-      {data.series.map((s, k) => (s.points ?? []).map(([px, py], i) => (
-        <circle key={`${k}-${i}`} cx={x(px)} cy={y(py)} r={pts.length > 200 ? 2.5 : 3.5} fill={seriesColor(k)} fillOpacity={0.75} className="dash-point">
-          <title>{`${s.name}: ${formatNumber(px)}, ${formatNumber(py)}`}</title>
-        </circle>
-      )))}
-    </svg>
-  );
+/** a ring's slice from angle a0 to a1 (radians, clockwise from 3 o'clock), between radii r0 and r1 */
+export function ringSlice(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
+  if (a1 - a0 >= Math.PI * 2 - 1e-6) {
+    return `M${cx + r1},${cy}A${r1},${r1} 0 1 1 ${cx - r1},${cy}A${r1},${r1} 0 1 1 ${cx + r1},${cy}M${cx + r0},${cy}A${r0},${r0} 0 1 0 ${cx - r0},${cy}A${r0},${r0} 0 1 0 ${cx + r0},${cy}Z`;
+  }
+  const big = a1 - a0 > Math.PI ? 1 : 0;
+  const p = (r: number, a: number) => `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)}`;
+  return `M${p(r1, a0)}A${r1},${r1} 0 ${big} 1 ${p(r1, a1)}L${p(r0, a1)}A${r0},${r0} 0 ${big} 0 ${p(r0, a0)}Z`;
 }
 
-/** Shares as a ring: each label's first value, in the series colours, the total in the middle. */
-function Ring({ data, width, height }: { data: ChartData; width: number; height: number }) {
-  const values = data.labels.map((_, i) => Math.max(0, data.series[0]?.values[i] ?? 0));
+/** Shares as a donut (its hole 62% across), the total in the middle, and beside it (under it when narrow) a list of them. */
+function Donut({ data, width, height, title }: BodyProps) {
+  const t = useT();
+  const fmt = useMemo(() => unitFormat(data.unit), [data.unit]);
+  const [hot, setHot] = useState<{ i: number; x: number; y: number } | null>(null);
+  const values = data.labels.map((_, i) => Math.max(0, num(data.series[0]?.values[i]) ?? 0));
   const total = values.reduce((a, b) => a + b, 0);
-  const size = Math.min(width, height);
-  const r = size / 2 - 2;
-  const band = Math.max(8, Math.min(22, r * 0.32));
-  const c = 2 * Math.PI * (r - band / 2);
-  let at = 0;
+  const wide = width >= 420;
+  const listW = wide ? Math.min(340, width * 0.5) : width;
+  const listH = values.length * 46;
+  const roomW = wide ? width - listW - 32 : width;
+  const roomH = wide ? height : Math.max(48, height - listH - 12);
+  const size = Math.max(40, Math.min(roomW, roomH));
+  const r1 = size / 2;
+  const r0 = r1 * 0.62;
+  const sharesAreValues = total > 0 && values.every((v) => Math.abs(v - (v / total) * 100) < 0.5);
+  const pct = (v: number) => (total > 0 ? `${Math.round((v / total) * 100)}%` : '0%');
+  let a = -Math.PI / 2 - (total > 0 ? values[0]! / total : 0) * Math.PI;
+  const slices = values.map((v) => { const a0 = a; a += total > 0 ? (v / total) * Math.PI * 2 : 0; return [a0, a] as const; });
+  const centre = hot ? { value: fmt(values[hot.i]!), name: data.labels[hot.i]! } : { value: fmt(total), name: t('dashboard.chart.total') };
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <div className="absolute inset-0 grid place-items-center">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r - band / 2} fill="none" stroke="var(--dash-grid)" strokeWidth={band} />
-        {total > 0 ? values.map((v, i) => {
-          const len = (v / total) * c;
-          const gap = values.filter((x) => x > 0).length > 1 ? Math.min(3, len / 2) : 0;
-          const el = (
-            <circle key={i} cx={size / 2} cy={size / 2} r={r - band / 2} fill="none" stroke={seriesColor(i)} strokeWidth={band} strokeDasharray={`${Math.max(0, len - gap)} ${c}`} strokeDashoffset={-at}>
-              <title>{`${data.labels[i]}: ${formatNumber(v)} (${Math.round((v / total) * 100)}%)`}</title>
-            </circle>
-          );
-          at += len;
-          return el;
-        }) : null}
-      </svg>
-      <span className="pointer-events-none absolute font-display text-[17px] font-semibold tracking-[-0.02em] tabular-nums text-fg">{formatNumber(total, true)}</span>
+    <div ref={box} className={cn('absolute inset-0 flex items-center', wide ? 'flex-row gap-8' : 'flex-col gap-3')} role="img" aria-label={title} onPointerLeave={() => setHot(null)}>
+      <div className="relative flex min-w-0 flex-1 items-center justify-center self-stretch">
+        <svg width={size} height={size} className="block shrink-0 overflow-visible" aria-hidden>
+          {total > 0 ? values.map((v, i) => (v > 0 ? (
+            <path key={i} d={ringSlice(r1, r1, r0, r1, slices[i]![0], slices[i]![1])} fill={seriesColor(i)} opacity={hot && hot.i !== i ? 0.4 : 1} className="transition-opacity duration-150"
+              onPointerMove={(e) => { const b = box.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left, y: e.clientY - b.top }); }} />
+          ) : null)) : <path d={ringSlice(r1, r1, r0, r1, 0, Math.PI * 2)} className="fill-[var(--dash-track)]" />}
+        </svg>
+        {r0 * 2 >= 40 ? (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="truncate leading-tight font-semibold tabular-nums text-fg" style={{ fontSize: Math.max(12, Math.min(32, r0 * 0.34)), maxWidth: r0 * 1.7 }}>{centre.value}</span>
+            <span dir="auto" className="truncate text-[12px] text-muted" style={{ maxWidth: r0 * 1.4 }}>{centre.name}</span>
+          </div>
+        ) : null}
+      </div>
+      <ul className={cn('flex min-w-0 flex-col', wide ? 'shrink-0' : 'w-full')} style={{ width: listW, maxWidth: 340 }}>
+        {values.map((v, i) => (
+          <li
+            key={i}
+            onPointerEnter={() => setHot({ i, x: -1, y: -1 })}
+            onPointerLeave={() => setHot(null)}
+            className={cn('flex flex-col gap-1.5 rounded-[8px] px-2 py-1.5 text-[12px] leading-4 transition-opacity duration-150', hot && hot.i !== i && 'opacity-40')}
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: seriesColor(i) }} />
+              <span dir="auto" className="min-w-0 flex-1 truncate font-medium text-fg">{data.labels[i]}</span>
+              <span className="shrink-0 tabular-nums text-fg">{fmt(v)}</span>
+              {sharesAreValues ? null : <span className="min-w-[4ch] shrink-0 text-end tabular-nums text-muted">{pct(v)}</span>}
+            </div>
+            <span aria-hidden className="block h-1.5 w-full overflow-hidden rounded-full bg-[var(--dash-track)]">
+              <span className="block h-full rounded-full" style={{ width: total > 0 ? `${(v / total) * 100}%` : 0, background: seriesColor(i) }} />
+            </span>
+          </li>
+        ))}
+      </ul>
+      {hot && hot.x >= 0 ? <Tip x={hot.x} y={hot.y} width={width} height={height} title={data.labels[hot.i]} rows={[{ color: seriesColor(hot.i), name: data.series[0]?.name ?? '', value: fmt(values[hot.i]!) }, ...(sharesAreValues ? [] : [{ name: t('dashboard.chart.share'), value: pct(values[hot.i]!) }])]} /> : null}
     </div>
   );
 }

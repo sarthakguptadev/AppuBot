@@ -111,3 +111,48 @@
 .dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: 1px solid var(--dash-border-strong); border-top: 1px solid var(--dash-border-strong); padding: 6px 12px; height: 36px; }
 .dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
 .dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
+
+/* charts (charts.tsx): eight series colours, then the lines, bands and tooltip around them */
+.dash-board {
+  --chart-1: #2f74c9; --chart-2: #c64d1d; --chart-3: #148a61; --chart-4: #6f62d6;
+  --chart-5: #a86f00; --chart-6: #c4336b; --chart-7: #0f8aa6; --chart-8: #d03b3b;
+  --dash-dim: #8e8e93;
+  --dash-hover: color-mix(in srgb, #000 3.5%, transparent);
+  --dash-gridline-c: color-mix(in srgb, #000 7%, transparent);
+  --dash-cross-c: color-mix(in srgb, #000 28%, transparent);
+  --dash-track: color-mix(in srgb, var(--ab-fg) 8%, transparent);
+}
+.dark .dash-board {
+  --chart-1: #3987e5; --chart-2: #d95926; --chart-3: #199e70; --chart-4: #9085e9;
+  --chart-5: #c98500; --chart-6: #d55181; --chart-7: #2aa3bd; --chart-8: #e0524f;
+  --dash-dim: #6a6a6a;
+  --dash-hover: color-mix(in srgb, #fff 4%, transparent);
+  --dash-gridline-c: color-mix(in srgb, #fff 7%, transparent);
+  --dash-cross-c: color-mix(in srgb, #fff 32%, transparent);
+  --dash-track: color-mix(in srgb, var(--ab-fg) 10%, transparent);
+}
+.dash-gridline { stroke: var(--dash-gridline-c); stroke-width: 1; stroke-dasharray: 4 4; shape-rendering: crispEdges; }
+.dash-gridline.dash-solid { stroke-dasharray: none; shape-rendering: auto; }
+.dash-baseline { stroke: color-mix(in srgb, var(--ab-fg) 16%, transparent); stroke-width: 1; shape-rendering: crispEdges; }
+.dash-cross { stroke: var(--dash-cross-c); stroke-width: 1; shape-rendering: crispEdges; }
+.dash-band { fill: var(--dash-hover); }
+.dash-area { opacity: 0.2; }
+.dark .dash-area { opacity: 0.28; mix-blend-mode: screen; }
+.dash-legend-item:hover, .dash-legend-item:focus-visible { background: var(--dash-hover); }
+.dash-plot:focus-visible { outline: 1px solid var(--ab-muted); outline-offset: 4px; border-radius: 4px; }
+.dash-tip {
+  min-width: 140px;
+  max-width: 260px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  color: var(--ab-fg);
+  background: color-mix(in srgb, var(--ab-popover) 85%, transparent);
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 11%, transparent), 0 8px 24px rgb(0 0 0 / 0.16);
+  animation: dash-tip-in 120ms ease-out;
+}
+.dash-tip-title { padding: 8px 12px; font-weight: 500; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ab-fg) 8%, transparent); }
+@keyframes dash-tip-in { from { opacity: 0; } }

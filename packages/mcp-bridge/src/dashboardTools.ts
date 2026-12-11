@@ -9,7 +9,7 @@ import { DASHBOARD_COLUMNS, DASHBOARD_ROWS_MAX, DashboardCardKind, type MethodNa
 
 const DATA_HELP = [
   'number: {value, unit?, caption? (a line under it, e.g. "Up 12% on last week")}',
-  'chart: {type: line|bar|area|pie|scatter|radar|funnel, labels: [...], series: [{name, values: [...]}], stacked?} (pie and funnel use the first series, a radar\'s labels are its 3 or more axes, and a scatter\'s series have points: [[x, y], ...] instead of values) e.g. {"type": "funnel", "labels": ["Visits", "Sign-ups", "Paid"], "series": [{"name": "Users", "values": [4200, 610, 95]}]}',
+  'chart: {type: line|bar|area|pie|scatter|radar|funnel, labels: [...], series: [{name, values: [...]}] (up to 8; null leaves a gap), stacked?, horizontal? (bars lying sideways), unit? ("USD", "%", "$" or a word), axes? ({x, y}: a scatter\'s axis names)} (pie and funnel use the first series, a radar\'s labels are its 3 or more axes, a scatter\'s series have points: [[x, y], ...] instead of values, and dates as labels, e.g. "2026-11-03", are written for the span they cover) e.g. {"type": "funnel", "labels": ["Visits", "Sign-ups", "Paid"], "series": [{"name": "Users", "values": [4200, 610, 95]}]}',
   'note: {text} (Markdown; ```lang code blocks are highlighted and ```mermaid blocks drawn)',
   'table: {columns: [...], rows: [[...], ...]}',
   'list: {items: [{text, meta?, done?, tone? (ok|warn|bad|info)}]}',
