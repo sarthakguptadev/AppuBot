@@ -4,6 +4,7 @@
 // run, once a day.
 import { Cron } from 'croner';
 import type { Routine } from '@appubot/protocol';
+import { timeValue } from '@appubot/chat-core';
 
 /** what a run shows: still to come, or a switched-off routine's place */
 export type RunStatus = 'scheduled' | 'paused';
@@ -150,4 +151,22 @@ export function weekDays(day: number, weekStart = WEEK_START): number[] {
   const d = new Date(dayStart(day));
   const start = nextDay(d.getTime(), -((d.getDay() - weekStart + 7) % 7));
   return Array.from({ length: 8 }, (_, i) => nextDay(start, i));
+}
+
+/** A day can take a new routine from today on (today until 23:00). */
+export function canCreateOn(day: number, now: number): boolean {
+  const today = dayStart(now);
+  return day > today || (day === today && new Date(now).getHours() < 23);
+}
+
+/** The time a new routine starts at: the hour picked while it's still to come, else the next whole hour today, else 9:00. */
+export function startTime(day: number, now: number, hour?: number): string {
+  const today = dayStart(now);
+  if (hour !== undefined) {
+    const at = new Date(day);
+    at.setHours(hour, 0, 0, 0);
+    if (at.getTime() > now) return timeValue(hour, 0);
+  }
+  if (day === today) return timeValue(Math.min(23, new Date(now).getHours() + 1), 0);
+  return timeValue(9, 0);
 }

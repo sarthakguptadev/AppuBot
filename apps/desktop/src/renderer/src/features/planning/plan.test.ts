@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Routine } from '@appubot/protocol';
-import { DAY_CAP, byHour, dayStart, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
+import { DAY_CAP, byHour, canCreateOn, dayStart, startTime, monthDays, nextDay, planDays, upcoming, weekDays, zoneOffset } from './plan';
 
 const routine = (id: string, schedule: string, extra: Partial<Routine> = {}): Routine => ({
   id, botId: 'bot_a', name: id, prompt: 'p', schedule, enabled: true, deliverTo: 'notify', createdAt: 0, updatedAt: 0, ...extra,
@@ -77,5 +77,17 @@ describe('planning', () => {
     for (const r of runs) expect(new Date(r.at).getUTCHours()).toBe(0);
     expect(here).toBe(-new Date(at(MON, 12)).getTimezoneOffset() || 0);
     expect(dayStart(at(MON, 15))).toBe(MON);
+  });
+
+  it('offers a new routine from today on, at the hour picked, the next whole hour today or 9:00 later', () => {
+    expect(canCreateOn(nextDay(MON, -1), at(MON, 10))).toBe(false);
+    expect(canCreateOn(MON, at(MON, 22, 59))).toBe(true);
+    expect(canCreateOn(MON, at(MON, 23, 5))).toBe(false);
+    expect(canCreateOn(nextDay(MON), at(MON, 23, 5))).toBe(true);
+    expect(startTime(MON, at(MON, 10, 20))).toBe('11:00');
+    expect(startTime(MON, at(MON, 10, 20), 15)).toBe('15:00');
+    expect(startTime(MON, at(MON, 10, 20), 8)).toBe('11:00');
+    expect(startTime(nextDay(MON), at(MON, 10, 20))).toBe('09:00');
+    expect(startTime(nextDay(MON), at(MON, 10, 20), 7)).toBe('07:00');
   });
 });

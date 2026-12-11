@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { clockTime, cronToHuman, intlLocale } from '@appubot/chat-core';
-import { ArrowLeft, ChevronLeft, ChevronRight, Pause } from '../../components/ui/icons';
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Plus } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { SEGMENT_RECT, SEGMENT_SIZE, SEGMENT_TRACK_RECT, SegmentChip } from '../../components/ui/Tabs';
@@ -14,8 +14,9 @@ import { activeComputer, rpc } from '../../lib/gateway';
 import { remember } from '../../lib/remembered';
 import { useNow } from '../../lib/hooks';
 import { t as tr, useT } from '../../lib/i18n';
+import { CreateCard, type CreateAt } from './PlanningCreate';
 import { ClockBand, PlanError, PlanHero, PlanSkeleton, clockChangeIn } from './PlanningStates';
-import { byHour, dayStart, localZone, monthDays, nextDay, planDays, upcoming, weekDays, type PlanRun } from './plan';
+import { byHour, canCreateOn, dayStart, localZone, monthDays, nextDay, planDays, upcoming, weekDays, type PlanRun } from './plan';
 
 type View = 'day' | 'week' | 'month';
 /** runs a day shows before "+N more" */
@@ -73,6 +74,7 @@ export function PlanningView() {
   const today = dayStart(now);
   const [view, setViewState] = useState<View>(kept.view);
   const [anchor, setAnchorState] = useState<number>(() => kept.anchor ?? today);
+  const [creating, setCreating] = useState<CreateAt | null>(null);
   const setView = (v: View) => { kept = { ...kept, view: v }; setViewState(v); };
   const setAnchor = (d: number) => { kept = { ...kept, anchor: d }; setAnchorState(d); };
 
@@ -146,7 +148,7 @@ export function PlanningView() {
       titleRef={title}
       className="planning-page"
       lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag -ms-2" onClick={() => ui.closePage()} /> : null}
-      actions={zone ? <p className="truncate text-note text-muted">{zone}</p> : null}
+      actions={zone ? <p className="truncate text-note text-muted">{t('planning.timesIn', { zone })}</p> : null}
     >
       <div className="@container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
         {empty ? <PlanHero bots={bots} now={now} /> : (
@@ -180,7 +182,7 @@ export function PlanningView() {
           {failed ? <PlanError onRetry={() => { setAnswer(null); setTries((n) => n + 1); }} /> : loading ? <PlanSkeleton view={view} /> : (
           <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_272px]">
             {view === 'day' ? (
-              <DayList runs={plan.get(anchor) ?? []} botOf={botOf} />
+              <DayList runs={plan.get(anchor) ?? []} botOf={botOf} onCreate={bots.length && canCreateOn(anchor, now) ? (at) => setCreating({ ...at, day: anchor }) : undefined} />
             ) : (
               <div className="flex min-w-0 flex-col gap-1">
                 {view === 'month' ? (
@@ -204,6 +206,8 @@ export function PlanningView() {
                         past={d < today}
                         outside={outside}
                         onOpen={() => openDay(d)}
+                        onCreate={bots.length && !outside && canCreateOn(d, now) ? setCreating : undefined}
+                        creating={creating?.day === d && creating.hour === undefined}
                       />
                     );
                   })}
@@ -216,9 +220,13 @@ export function PlanningView() {
         </div>
         )}
       </div>
+      {creating ? <CreateCard at={creating} bots={bots} now={now} onClose={() => setCreating(null)} /> : null}
     </PageFrame>
   );
 }
+
+/** a click that lands on the card itself, not on one of its buttons */
+const onEmpty = (e: { target: EventTarget }) => !(e.target as HTMLElement).closest('button');
 
 /** Day, Week or Month: segments on a rounded track */
 function ViewSwitch({ value, onChange, options, label }: { value: View; onChange: (v: View) => void; options: { value: View; label: string }[]; label: string }) {
@@ -253,8 +261,11 @@ function ViewSwitch({ value, onChange, options, label }: { value: View; onChange
   );
 }
 
-function DayCard({ day, runs, botOf, view, today, past, outside, onOpen }: {
+function DayCard({ day, runs, botOf, view, today, past, outside, onOpen, onCreate, creating }: {
   day: number; runs: PlanRun[]; botOf: Map<string, Bot>; view: 'week' | 'month'; today: boolean; past: boolean; outside: boolean; onOpen: () => void;
+  /** set on a day that can take a new routine: a click on its empty space, a right-click or its + opens the card */
+  onCreate?: (at: CreateAt) => void;
+  creating: boolean;
 }) {
   const t = useT();
   const cap = CHIPS[view];
@@ -263,13 +274,17 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen }: {
   return (
     <div
       aria-current={today ? 'date' : undefined}
+      onClick={onCreate ? (e) => { if (onEmpty(e)) onCreate({ x: e.clientX, y: e.clientY, day }); } : undefined}
+      onContextMenu={onCreate ? (e) => { e.preventDefault(); onCreate({ x: e.clientX, y: e.clientY, day }); } : undefined}
       className={cn(
-        'squircle flex min-w-0 flex-col gap-1 rounded-[12px] p-1.5',
+        'group/day squircle relative flex min-w-0 flex-col gap-1 rounded-[12px] p-1.5',
+        onCreate && 'cursor-pointer hover:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
+        creating && 'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]',
         view === 'week' ? 'min-h-48' : 'min-h-28',
         '@max-[920px]:min-h-0',
         view === 'week' && '@max-[920px]:grid @max-[920px]:grid-cols-[80px_minmax(0,1fr)] @max-[920px]:items-start @max-[920px]:gap-1',
         outside && '@max-[920px]:hidden',
-        today ? EDGE_TODAY : outside ? EDGE_SOFT : EDGE,
+        !(creating) && (today ? EDGE_TODAY : outside ? EDGE_SOFT : EDGE),
         !past && !outside && 'bg-surface',
       )}
     >
@@ -282,6 +297,21 @@ function DayCard({ day, runs, botOf, view, today, past, outside, onOpen }: {
         <span className={cn('text-muted', view === 'month' && 'hidden @max-[920px]:inline')}>{date.toLocaleDateString(intlLocale(), { weekday: 'short' })}</span>
         <span className={cn('tabular-nums', today ? 'font-semibold text-accent' : outside ? 'text-muted' : 'font-semibold text-fg')}>{date.getDate()}</span>
       </button>
+      {onCreate ? (
+        <Tooltip label={t('routines.new')}>
+          <button
+            type="button"
+            aria-label={t('planning.create.on', { day: longDay(day) })}
+            onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onCreate({ x: r.right, y: r.top, day }); }}
+            className={cn(
+              'absolute end-1.5 top-1.5 grid size-6 place-items-center rounded-full text-muted opacity-0 outline-none transition-opacity duration-150 hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:opacity-100 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] group-hover/day:opacity-100',
+              creating && 'opacity-100',
+            )}
+          >
+            <Icon icon={Plus} size={14} />
+          </button>
+        </Tooltip>
+      ) : null}
       {runs.length ? (
         <div className="flex min-w-0 flex-col gap-1.5">
           {runs.slice(0, cap).map((r) => <RunChip key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} tall={view === 'week'} />)}
@@ -347,20 +377,36 @@ function RunChip({ run, bot, tall }: { run: PlanRun; bot: Bot | undefined; tall:
 }
 
 /** A day by the hour: only the hours that have runs. */
-function DayList({ runs, botOf }: { runs: PlanRun[]; botOf: Map<string, Bot> }) {
+function DayList({ runs, botOf, onCreate }: { runs: PlanRun[]; botOf: Map<string, Bot>; onCreate?: (at: Omit<CreateAt, 'day'>) => void }) {
   const t = useT();
   const hours = byHour(runs);
-  if (!hours.length) return <p className="py-2 text-note text-muted">{t('planning.empty')}</p>;
+  const add = onCreate ? (
+    <button
+      type="button"
+      onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); onCreate({ x: r.right, y: r.top }); }}
+      className="squircle ab-press mt-1 inline-flex h-8 w-fit items-center gap-1.5 rounded-[8px] px-2.5 text-ui font-semibold text-fg-2 outline-none hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
+    >
+      <Icon icon={Plus} size={15} />
+      {t('routines.new')}
+    </button>
+  ) : null;
+  if (!hours.length) return <div className="flex flex-col items-start"><p className="py-2 text-note text-muted">{t('planning.empty')}</p>{add}</div>;
   return (
     <div className="flex min-w-0 flex-col">
       {hours.map(([h, list]) => (
-        <section key={h} className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 pt-2 pb-1 hairline-t">
+        <section
+          key={h}
+          onClick={onCreate ? (e) => { if (onEmpty(e)) onCreate({ x: e.clientX, y: e.clientY, hour: new Date(h).getHours() }); } : undefined}
+          onContextMenu={onCreate ? (e) => { e.preventDefault(); onCreate({ x: e.clientX, y: e.clientY, hour: new Date(h).getHours() }); } : undefined}
+          className={cn('grid grid-cols-[64px_minmax(0,1fr)] gap-2 pt-2 pb-1 hairline-t', onCreate && 'cursor-pointer')}
+        >
           <span className="pt-2 text-note font-medium text-muted tabular-nums">{new Date(h).toLocaleTimeString(intlLocale(), { hour: 'numeric' })}</span>
           <ul className="flex min-w-0 flex-col">
             {list.map((r) => <Entry key={`${r.routine.id}:${r.at}`} run={r} bot={botOf.get(r.routine.botId)} when={clockTime(r.at)} />)}
           </ul>
         </section>
       ))}
+      {add}
     </div>
   );
 }
