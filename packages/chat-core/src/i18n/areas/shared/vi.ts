@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': 'Danh bạ',
   'shared.file.file': 'Tệp',
   'shared.conversation.today': 'Hôm nay {time}',
+  'shared.conversation.yesterday': 'Hôm qua {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} của bạn',
   'shared.messageInfo.computer.from': 'Từ {machine} của bạn',

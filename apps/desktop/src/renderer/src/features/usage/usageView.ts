@@ -38,6 +38,9 @@ export function formatCost(n: number, locale?: string): string {
   return usd(n, digits);
 }
 
+/** every model used in the range has no price: no cost to show, rather than $0.00 */
+export const nothingPriced = (data: Pick<UsageSummary, 'models'>): boolean => data.models.length > 0 && data.models.every((m) => !m.priced);
+
 /** a cost on the chart's axis: the cost format ("$25.00"), compact from $1,000 ("$1.2K") */
 export const axisCost = (n: number, locale?: string): string =>
   n >= 1000 ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n) : formatCost(n, locale);

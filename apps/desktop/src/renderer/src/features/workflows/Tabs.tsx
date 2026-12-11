@@ -96,13 +96,21 @@ function TabRow({ tabs, current, readOnly, renaming, onRenaming, actions }: {
     if (start < box.scrollLeft) box.scrollLeft = start;
     else if (end > box.scrollLeft) box.scrollLeft = end;
   };
-  useLayoutEffect(() => { scrollToPicked(); place(); });
+  /** the row fades at an end that has more tabs past it */
+  const edges = () => {
+    const box = list.current;
+    if (!box) return;
+    const max = box.scrollWidth - box.clientWidth;
+    box.toggleAttribute('data-more-before', box.scrollLeft > 1);
+    box.toggleAttribute('data-more-after', box.scrollLeft < max - 1);
+  };
+  useLayoutEffect(() => { scrollToPicked(); place(); edges(); });
   useEffect(() => {
     const box = list.current;
     if (!box) return;
-    const ro = new ResizeObserver(() => place());
+    const ro = new ResizeObserver(() => { place(); edges(); });
     ro.observe(box);
-    const onScroll = () => place();
+    const onScroll = () => { place(); edges(); };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || box.scrollWidth <= box.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
       e.preventDefault();

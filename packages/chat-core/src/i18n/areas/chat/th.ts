@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'หยุดทั้งหมด',
   'chat.markdown.copy': 'คัดลอก',
   'chat.markdown.copied': 'คัดลอกแล้ว',
+  'chat.markdown.copyTableMd': 'คัดลอกตารางเป็น Markdown',
+  'chat.markdown.copyTableCsv': 'คัดลอกตารางเป็น CSV',
   'chat.markdown.showDiagram': 'แสดงแผนภาพ',
   'chat.markdown.showSource': 'แสดงซอร์ส',
   'chat.markdown.wrapOff': 'ปิดการตัดบรรทัด',
@@ -185,6 +187,7 @@ export default {
   'chat.transcript.new': 'ใหม่',
   'chat.transcript.loadFailed': 'โหลดข้อความก่อนหน้าไม่ได้',
   'chat.transcript.scrollDown': 'เลื่อนลง',
+  'chat.transcript.newReplies_other': 'การตอบกลับใหม่ {count} รายการ',
   'chat.trail.hideWork': 'ซ่อนการทำงาน',
   'chat.trail.showWork': 'แสดงการทำงาน',
   'chat.trail.hideSteps': 'ซ่อนขั้นตอนของ {title}',
@@ -370,4 +373,6 @@ export default {
   "chat.limit.extraDetail": "ใช้ขีดจำกัดของแพ็กเกจหมดแล้ว ใช้เครดิตถึง {time}",
   "chat.limit.extraLater": "ใช้ขีดจำกัดของแพ็กเกจหมดแล้ว ใช้เครดิตไปก่อน",
   "chat.limit.dismiss": "ปิด",
+  "chat.hold.detailChannel": "ยังไม่เริ่ม ย้าย {agent} ไปใช้โมเดลอื่น หรือรอจนถึง {time}",
+  "chat.hold.detailChannelLater": "ยังไม่เริ่ม ย้าย {agent} ไปใช้โมเดลอื่น หรือรอจนขีดจำกัดสิ้นสุด",
 } satisfies Translation<typeof en>;

@@ -487,6 +487,7 @@ export default {
   'shared.file.contact': 'جهة اتصال',
   'shared.file.file': 'ملف',
   'shared.conversation.today': 'اليوم {time}',
+  'shared.conversation.yesterday': 'أمس {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '{machine} الخاص بك',
   'shared.messageInfo.computer.from': 'من {machine} الخاص بك',

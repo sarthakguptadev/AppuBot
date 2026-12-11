@@ -8,8 +8,9 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
 import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Pdf02Icon } from '@hugeicons/core-free-icons';
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
-import { Folder01Icon, FolderAddIcon, FolderRemoveIcon } from '@hugeicons/core-free-icons';
+import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon } from '@hugeicons/core-free-icons';
 import { BrowserIcon } from '@hugeicons/core-free-icons';
+import { AlarmClockIcon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
 import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
 import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
@@ -253,6 +254,7 @@ export const WifiOff = createIcon(WifiOff01Icon, 'WifiOff');
 export const Wifi = createIcon(Wifi01Icon, 'Wifi');
 export const Bell = createIcon(BellIcon, 'Bell');
 export const Clock = createIcon(Clock01Icon, 'Clock');
+export const AlarmClock = createIcon(AlarmClockIcon, 'AlarmClock');
 
 /* ---------- things ---------- */
 // lucide's File is the blank folded page (the work rows' file reads); FileText keeps the lines
@@ -277,6 +279,8 @@ export const Folder = createIcon(Folder01Icon, 'Folder');
 export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
 export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');
 export const FolderSearch = createIcon(FolderSearchIcon, 'FolderSearch');
+export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
+export const Inbox = createIcon(InboxIcon, 'Inbox');
 export const Globe = createIcon(Globe02Icon, 'Globe');
 // the globe for small slots (the work trail's 14px): one meridian and the equator, where Globe's four lines blur together
 export const GlobeSimple = createIcon(InternetIcon, 'GlobeSimple');

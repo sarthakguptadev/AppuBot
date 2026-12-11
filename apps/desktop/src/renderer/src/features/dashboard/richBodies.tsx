@@ -1,14 +1,14 @@
 // The Dashboard's richer cards (protocol dashboard.ts): code in the chat's frame, a Mermaid diagram, a row of numbers, a
 // gauge, a calendar heatmap, a timeline, a small kanban board, and a video or a sound the computer keeps. Each fills its
 // card's body; colours are the board's (dashboard.css), so they follow light and dark.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import type { DashboardCard, DashboardTone } from '@appubot/protocol';
 import { ArrowDown, ArrowUp } from '../../components/ui/icons';
 import { Icon, Tooltip, cn } from '../../components/ui';
 import { CodeView } from '../chat/Markdown';
 import { MermaidSvg, useMermaid } from '../chat/MermaidDiagram';
 import { fileUrl } from '../../lib/gateway';
-import { Tip, ringSlice, seriesColor, unitFormat, useSize } from './charts';
+import { Tip, keyStep, ringSlice, seriesColor, unitFormat, useSize } from './charts';
 import { useT } from '../../lib/i18n';
 import { formatNumber } from './dashboardLayout';
 
@@ -88,8 +88,18 @@ export function GaugeBody({ data, title = '' }: { data: Data<'gauge'>; title?: s
   const left = max - Math.max(min, Math.min(max, data.value));
   const centre = hot?.part === 'left' ? { value: fmt(left), name: t('dashboard.chart.remaining') } : { value: fmt(data.value), name: data.label };
   const pct = (v: number) => (max > min ? `${Math.round((v / (max - min)) * 100)}%` : '–');
+  const parts = [...(filled > 0 ? ['done' as const] : []), ...(filled < NOTCHES ? ['left' as const] : [])];
+  const onKey = (e: KeyboardEvent) => {
+    const k = keyStep(e.key, hot ? parts.indexOf(hot.part) : null, parts.length);
+    if (k === undefined) return;
+    if (k === null) { setHot(null); return; }
+    e.preventDefault();
+    const part = parts[k]!;
+    const deg = -135 + (part === 'done' ? filled / 2 : (filled + NOTCHES) / 2) * step;
+    setHot({ part, x: cx + Math.cos(rad(deg)) * r * 0.84, y: cy + Math.sin(rad(deg)) * r * 0.84 });
+  };
   return (
-    <div ref={ref} className="relative h-full min-h-0" role="img" aria-label={`${fmt(data.value)} (${formatNumber(min)}–${formatNumber(max)})`} onPointerLeave={() => setHot(null)}>
+    <div ref={ref} tabIndex={0} className="dash-plot relative h-full min-h-0 outline-none" role="img" aria-label={`${fmt(data.value)} (${formatNumber(min)}–${formatNumber(max)})`} onPointerLeave={() => setHot(null)} onKeyDown={onKey} onBlur={() => setHot(null)}>
       {width > 0 && height > 0 ? (
         <svg width={width} height={height} className="absolute inset-0 overflow-visible" aria-hidden>
           {Array.from({ length: NOTCHES }, (_, k) => {
@@ -97,7 +107,7 @@ export function GaugeBody({ data, title = '' }: { data: Data<'gauge'>; title?: s
             const done = k < filled;
             return (
               <path key={k} d={ringSlice(cx, cy, r * 0.68, r, rad(a0), rad(a0 + step * 0.64))} fill={done ? colour : 'var(--dash-track)'}
-                opacity={hot && (hot.part === 'done') !== done ? 0.45 : 1} className="transition-opacity duration-150"
+                opacity={hot && (hot.part === 'done') !== done ? 0.45 : 1} className={done ? 'dash-notch transition-opacity duration-150' : 'transition-opacity duration-150'} style={done ? { animationDelay: `${120 + k * 22}ms` } : undefined}
                 onPointerMove={(e) => { const b = e.currentTarget.ownerSVGElement!.getBoundingClientRect(); setHot({ part: done ? 'done' : 'left', x: e.clientX - b.left, y: e.clientY - b.top }); }} />
             );
           })}
@@ -168,16 +178,28 @@ export function HeatmapBody({ data, title = '' }: { data: Data<'heatmap'>; title
   const long = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
   const gridW = side + weeks * (cell + gap);
   const gridH = head + 7 * (cell + gap);
+  const onKey = (e: KeyboardEvent) => {
+    const k = keyStep(e.key, hot?.i ?? null, cells.length);
+    if (k === undefined) return;
+    if (k === null) { setHot(null); return; }
+    e.preventDefault();
+    const c = cells[k]!;
+    const x = at(c.week) + cell / 2;
+    const y = head + c.weekday * (cell + gap) + cell / 2;
+    const box = ref.current!;
+    if (x - cell < box.scrollLeft || x + cell > box.scrollLeft + box.clientWidth) box.scrollLeft = x - box.clientWidth / 2;
+    setHot({ i: k, x, y });
+  };
   return (
     <div className="relative h-full min-h-0">
-    <div ref={ref} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)}>
+    <div ref={ref} tabIndex={0} role="region" aria-label={title} className="dash-scroll dash-plot absolute inset-0 overflow-auto outline-none" onPointerLeave={() => setHot(null)} onKeyDown={onKey} onBlur={() => setHot(null)}>
       {height > 0 && weeks ? (
         <div className="relative" style={{ width: gridW, minHeight: gridH + foot }}>
           <svg width={gridW} height={gridH} className="block" aria-hidden>
             {months.map((c) => <text key={c.date} x={at(c.week)} y={12} className="fill-[var(--ab-muted)] text-[12px]">{monthName.format(new Date(`${c.date}T00:00:00Z`))}</text>)}
             {days.map((d, i) => (cell >= 14 || i % 2 === 0 ? <text key={i} x={0} y={head + i * (cell + gap) + cell / 2} dy="0.32em" className="fill-[var(--ab-muted)] text-[12px]">{d}</text> : null))}
             {cells.map((c, i) => (
-              <rect key={c.date} x={at(c.week)} y={head + c.weekday * (cell + gap)} width={cell} height={cell} rx={2} fill={LEVEL[c.level]}
+              <rect key={c.date} x={at(c.week)} y={head + c.weekday * (cell + gap)} width={cell} height={cell} rx={2} fill={LEVEL[c.level]} className="dash-fade" style={{ animationDelay: `${c.weekday * 70}ms` }}
                 onPointerMove={(e) => { const b = ref.current!.getBoundingClientRect(); setHot({ i, x: e.clientX - b.left + ref.current!.scrollLeft, y: e.clientY - b.top + ref.current!.scrollTop }); }} />
             ))}
           </svg>

@@ -2,12 +2,14 @@
 // choices, then one line below with the next run, a hint or what is wrong. The state behind it is scheduleSentence.ts.
 // The older fields below (SchedState) are the workflow trigger's.
 import { Cron } from 'croner';
-import { clockHours, clockTime, cronToSpec, intlLocale, parseTimeValue, shortDayName, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
-import { useRef, useState } from 'react';
-import { Button, FIELD_HINT, Icon, Menu, Popover, cn, type MenuItems } from '../../components/ui';
-import { ChevronLeft, ChevronRight, Clock } from '../../components/ui/icons';
+import { clockTime, cronToSpec, intlLocale, parseTimeValue, specToCron, timeValue, type ScheduleSpec } from '@appubot/chat-core';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import './schedule.css';
+import { FIELD_HINT, Icon, Menu, cn, type MenuItems } from '../../components/ui';
+import { AlarmClock } from '../../components/ui/icons';
+import { CHIP, DateChip, DayChip, DaysChip, HoursChip, TimeChip, YEARLY_YEAR } from './scheduleParts';
 import { useT } from '../../lib/i18n';
-import { CRON_MAX, HOUR_STEPS, SCHED_KINDS, WEEK, WEEKDAYS, cronOfSentence, dateValue, daysIn, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
+import { CRON_MAX, SCHED_KINDS, cronOfSentence, hourlyMinute, dateValue, hintOf, onceAt, problemOf, switchKind, type Sentence } from './scheduleSentence';
 
 type Freq = ScheduleSpec['kind'];
 
@@ -44,9 +46,6 @@ export function cronOf(st: SchedState): string | null {
   return specToCron({ kind: st.freq, ...t });
 }
 
-/** a part of the sentence: its value, opening its choices */
-const CHIP = 'squircle inline-flex h-7 shrink-0 items-center rounded-[8px] bg-surface-2 px-2.5 text-copy text-fg outline-none hover:bg-surface-3 aria-expanded:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-50';
-
 function Chip({ label, text, items, scroll }: { label: string; text: string; items: MenuItems; scroll?: boolean }) {
   return (
     <Menu
@@ -54,98 +53,56 @@ function Chip({ label, text, items, scroll }: { label: string; text: string; ite
       label={label}
       scrollAfter={scroll ? 10 : 8}
       items={items}
-      trigger={(p) => <button {...p} type="button" aria-label={label + ': ' + text} className={CHIP}>{text}</button>}
+      trigger={(p) => <button {...p} type="button" aria-label={label + ': ' + text} className={CHIP}><span className="min-w-0 truncate">{text}</span></button>}
     />
   );
 }
 
-/** an hour: 4 PM on a 12-hour clock, 16:00 on a 24-hour one */
-const hourName = (h: number) => {
-  const twelve = new Intl.DateTimeFormat(intlLocale(), { hour: 'numeric', ...clockHours() }).resolvedOptions().hourCycle?.startsWith('h1');
-  return twelve ? new Date(2000, 0, 1, h).toLocaleTimeString(intlLocale(), { hour: 'numeric', ...clockHours() }) : clockTime(new Date(2000, 0, 1, h).getTime());
-};
-/** a time as a chip shows it: on the hour just the hour (4 PM), else with its minutes (8:55 AM) */
-const timeName = (v: string) => { const t = parseTimeValue(v) ?? { hour: 9, minute: 0 }; return t.minute ? clockTime(new Date(2000, 0, 1, t.hour, t.minute).getTime()) : hourName(t.hour); };
-const monthName = (m: number) => new Date(2000, m - 1, 1).toLocaleDateString(intlLocale(), { month: 'short' });
-const hoursName = (n: number) => new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(n);
-const minuteName = (m: number) => ':' + String(m).padStart(2, '0');
-/** a one-off's day: the date, opening a month to pick from (from today on) */
-function DateChip({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const anchor = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const picked = new Date(`${value}T00:00`);
-  const valid = !Number.isNaN(picked.getTime());
-  const [month, setMonth] = useState(() => { const d = valid ? picked : new Date(); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); });
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const first = new Date(month);
-  // Monday first: the blanks before the 1st, then each day of the month
-  const lead = (first.getDay() + 6) % 7;
-  const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-  const step = (by: number) => setMonth(new Date(first.getFullYear(), first.getMonth() + by, 1).getTime());
-  const text = valid ? picked.toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', ...(picked.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }) }) : '—';
-  return (
-    <>
-      <button ref={anchor} type="button" aria-label={label + ': ' + text} aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)} className={CHIP}>{text}</button>
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} className="w-[252px] p-2">
-        <div className="flex items-center gap-1 pb-1">
-          <Button variant="ghost" size="icon-xs" icon={ChevronLeft} aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" disabled={first.getTime() <= new Date(today.getFullYear(), today.getMonth(), 1).getTime()} onClick={() => step(-1)} />
-          <span className="flex-1 text-center text-copy font-medium text-fg">{first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })}</span>
-          <Button variant="ghost" size="icon-xs" icon={ChevronRight} aria-label={new Date(first.getFullYear(), first.getMonth() + 1, 1).toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="rtl:-scale-x-100" onClick={() => step(1)} />
-        </div>
-        <div role="grid" aria-label={first.toLocaleDateString(intlLocale(), { month: 'long', year: 'numeric' })} className="grid grid-cols-7 gap-0.5 text-center">
-          {WEEK.map((d) => <span key={d} aria-hidden className="py-1 text-note text-muted">{shortDayName(d).slice(0, 2)}</span>)}
-          {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} />)}
-          {Array.from({ length: count }, (_, i) => {
-            const day = new Date(first.getFullYear(), first.getMonth(), i + 1);
-            const v = dateValue(day.getTime());
-            const on = v === value;
-            const past = day.getTime() < today.getTime();
-            return (
-              <button
-                key={v}
-                type="button"
-                disabled={past}
-                aria-pressed={on}
-                aria-label={day.toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}
-                onClick={() => { onChange(v); setOpen(false); }}
-                className={cn('squircle grid h-8 place-items-center rounded-[8px] text-copy tabular-nums outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:text-muted disabled:opacity-50',
-                  on ? 'bg-fg text-bg' : 'text-fg hover:bg-surface-2 active:bg-surface-3', day.getTime() === today.getTime() && !on && 'font-semibold text-accent')}
-              >
-                {i + 1}
-              </button>
-            );
-          })}
-        </div>
-      </Popover>
-    </>
-  );
-}
-
-const TIMES = Array.from({ length: 96 }, (_, i) => timeValue(Math.floor(i / 4), (i % 4) * 15));
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** How often and when, as one sentence; `onChange` gets the whole schedule. */
+/** the steps the sentence tightens through when it runs out of room */
+const FITS = ['roomy', 'snug', 'tight', 'minimal'] as const;
+/** whether the sentence fits its line: its last part inside the row, and no chip cutting its text short */
+function fits(row: HTMLElement): boolean {
+  const chips = row.querySelector<HTMLElement>('.sched-chips');
+  const last = chips?.lastElementChild;
+  if (chips && last && last.getBoundingClientRect().right > chips.getBoundingClientRect().right + 0.5) return false;
+  return [...row.querySelectorAll<HTMLElement>('.sched-chip')].every((c) => {
+    const text = c.querySelector<HTMLElement>('span') ?? c;
+    return text.scrollWidth <= text.clientWidth + 0.5;
+  });
+}
 
 /** How often and when, as one sentence; `onChange` gets the whole schedule. */
 export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChange: (s: Sentence) => void }) {
   const t = useT();
   const set = (p: Partial<Sentence>) => onChange({ ...s, ...p });
-  const word = (k: string) => <span className="text-copy text-muted">{t('planning.sched.' + k)}</span>;
-  const weekdays = s.days.length === 5 && WEEKDAYS.every((d) => s.days.includes(d));
-  const daysText = s.days.length === 7 ? t('planning.sched.everyDay') : weekdays ? t('planning.sched.weekdays') : WEEK.filter((d) => s.days.includes(d)).map(shortDayName).join(', ');
-  const toggleDay = (d: number) => set({ days: s.days.includes(d) ? s.days.filter((x) => x !== d) : [...s.days, d] });
-  const daysChip = (
-    <Chip label={t('routines.dialog.days')} text={daysText || '—'} items={[
-      { label: t('planning.sched.everyDay'), checked: s.days.length === 7, onSelect: () => set({ days: [...WEEK] }) },
-      { label: t('planning.sched.weekdays'), checked: weekdays, onSelect: () => set({ days: [...WEEKDAYS] }) },
-      'separator',
-      ...WEEK.map((d) => ({ label: shortDayName(d), checked: s.days.includes(d), onSelect: () => toggleDay(d) })),
-    ]} />
+  const row = useRef<HTMLDivElement>(null);
+  // the sentence is measured after each change and as its row resizes, and takes the roomiest step that fits
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    let width = -1;
+    const fit = () => {
+      width = el.clientWidth;
+      for (const f of FITS) { el.dataset.fit = f; if (fits(el)) break; }
+    };
+    fit();
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== width) fit(); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const phrase = (k: string, chip: ReactNode, o: { flex?: boolean; optional?: boolean } = {}) => (
+    <span className="sched-phrase" data-flex={o.flex ? '' : undefined}>
+      <span className="sched-word" data-optional={o.optional ? '' : undefined}>{t('planning.sched.' + k)}</span>
+      {chip}
+    </span>
   );
-  const times = [...new Set([...TIMES, s.time])].sort();
-  const timeChip = <Chip scroll label={t('routines.dialog.time')} text={timeName(s.time)} items={times.map((v) => ({ label: timeName(v), checked: v === s.time, current: v === s.time, onSelect: () => set({ time: v }) }))} />;
-  const hourChip = (label: string, value: number, hours: number[], key: 'from' | 'to') => (
-    <Chip scroll label={label} text={hourName(value)} items={hours.map((h) => ({ label: hourName(h), checked: h === value, current: h === value, onSelect: () => set({ [key]: h }) }))} />
-  );
+  const daysChip = <DaysChip label={t('routines.dialog.days')} days={s.days} onChange={(days) => set({ days })} />;
+  const timeChip = <TimeChip label={t('routines.dialog.time')} value={s.time} onChange={(time) => set({ time })} />;
   const dayChip = (max: number) => <Chip scroll label={t('routines.dialog.dayOfMonth')} text={String(s.day)} items={range(1, max).map((d) => ({ label: String(d), checked: d === s.day, current: d === s.day, onSelect: () => set({ day: d }) }))} />;
+  const kindText = s.kind === 'hourly' && s.every > 1 ? t('planning.sched.everyShort', { hours: s.every }) : t('planning.sched.' + s.kind);
 
   const cron = cronOfSentence(s);
   const problem = problemOf(s);
@@ -164,62 +121,56 @@ export function SchedulePicker({ value: s, onChange }: { value: Sentence; onChan
 
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-        <Icon icon={Clock} size={16} className="shrink-0 text-muted" />
-        <Chip label={t('routines.dialog.howOften')} text={t('planning.sched.' + s.kind)} items={SCHED_KINDS.map((k) => ({ label: t('planning.sched.' + k), checked: k === s.kind, onSelect: () => onChange(switchKind(s, k)) }))} />
-        {s.kind === 'once' ? (
-          <>
-            {word('on')}
-            <DateChip label={t('planning.sched.date')} value={s.date} onChange={(date) => set({ date })} />
-            {word('at')}
-            {timeChip}
-          </>
-        ) : s.kind === 'hourly' ? (
-          <>
-            {word('every')}
-            <Chip label={t('planning.sched.every')} text={hoursName(s.every)} items={HOUR_STEPS.map((n) => ({ label: hoursName(n), checked: n === s.every, onSelect: () => set({ every: n }) }))} />
-            {word('from')}
-            {hourChip(t('planning.sched.from'), s.from, range(0, s.to), 'from')}
-            {word('to')}
-            {hourChip(t('planning.sched.to'), s.to, range(s.from, 23), 'to')}
-            {word('at')}
-            <Chip scroll label={t('routines.dialog.minutePast')} text={minuteName(s.minute)} items={range(0, 11).map((i) => i * 5).map((m) => ({ label: minuteName(m), checked: m === s.minute, onSelect: () => set({ minute: m }) }))} />
-            {word('on')}
-            {daysChip}
-          </>
-        ) : s.kind === 'daily' ? (
-          <>{word('on')}{daysChip}{word('at')}{timeChip}</>
-        ) : s.kind === 'weekly' ? (
-          <>
-            {word('on')}
-            <Chip label={t('routines.dialog.days')} text={shortDayName(s.weekday)} items={WEEK.map((d) => ({ label: shortDayName(d), checked: d === s.weekday, onSelect: () => set({ weekday: d }) }))} />
-            {word('at')}
-            {timeChip}
-          </>
-        ) : s.kind === 'monthly' ? (
-          <>{word('on')}{dayChip(31)}{word('at')}{timeChip}</>
-        ) : s.kind === 'yearly' ? (
-          <>
-            {word('on')}
-            <Chip scroll label={t('planning.sched.month')} text={monthName(s.month)} items={range(1, 12).map((m) => ({ label: monthName(m), checked: m === s.month, current: m === s.month, onSelect: () => set({ month: m }) }))} />
-            {dayChip(daysIn(s.month))}
-            {word('at')}
-            {timeChip}
-          </>
-        ) : (
-          <input
-            value={s.cron}
-            onChange={(e) => set({ cron: e.target.value })}
-            maxLength={CRON_MAX}
-            placeholder="0 18 * * 5"
-            spellCheck={false}
-            aria-label={t('routines.dialog.cron')}
-            aria-invalid={!!problem}
-            className={cn(CHIP, 'min-w-40 flex-1 font-mono placeholder:text-muted')}
-          />
-        )}
+      <div ref={row} className="sched-row" data-fit="roomy">
+        <span className="sched-icon" aria-hidden><Icon icon={AlarmClock} size={16} /></span>
+        <span className="sched-chips">
+          <Chip label={t('routines.dialog.howOften')} text={kindText} items={SCHED_KINDS.map((k) => ({ label: t('planning.sched.' + k), checked: k === s.kind, onSelect: () => onChange(switchKind(s, k)) }))} />
+          {s.kind === 'once' ? (
+            <>
+              {phrase('on', <DateChip label={t('planning.sched.date')} value={s.date} onChange={(date) => set({ date })} />, { flex: true })}
+              {phrase('at', timeChip)}
+            </>
+          ) : s.kind === 'hourly' ? (
+            <>
+              {phrase('on', daysChip, { flex: true, optional: true })}
+              <HoursChip
+                label={t('planning.sched.hours')}
+                window={s.window}
+                every={s.every}
+                minute={hourlyMinute(s)}
+                onWindow={(window) => set({ window })}
+                onEvery={(every) => set({ every })}
+              />
+            </>
+          ) : s.kind === 'daily' ? (
+            <>{phrase('on', daysChip, { flex: true })}{phrase('at', timeChip)}</>
+          ) : s.kind === 'weekly' ? (
+            <>
+              {phrase('on', <DayChip label={t('routines.dialog.days')} day={s.weekday} onChange={(weekday) => set({ weekday })} />, { flex: true })}
+              {phrase('at', timeChip)}
+            </>
+          ) : s.kind === 'monthly' ? (
+            <>{phrase('on', dayChip(31), { flex: true })}{phrase('at', timeChip)}</>
+          ) : s.kind === 'yearly' ? (
+            <>
+              {phrase('on', <DateChip yearly label={t('planning.sched.date')} value={dateValue(new Date(YEARLY_YEAR, s.month - 1, s.day).getTime())} onChange={(v) => { const [, m, d] = v.split('-').map(Number); set({ month: m!, day: d! }); }} />, { flex: true })}
+              {phrase('at', timeChip)}
+            </>
+          ) : (
+            <input
+              value={s.cron}
+              onChange={(e) => set({ cron: e.target.value })}
+              maxLength={CRON_MAX}
+              placeholder="0 18 * * 5"
+              spellCheck={false}
+              aria-label={t('routines.dialog.cron')}
+              aria-invalid={!!problem}
+              className={cn(CHIP, 'min-w-0 max-w-[220px] flex-[1_1_180px] font-mono placeholder:text-muted')}
+            />
+          )}
+        </span>
       </div>
-      {line.text ? <span className={cn(FIELD_HINT, line.bad && 'text-danger')}>{line.text}</span> : null}
+      {line.text ? <span className={cn(FIELD_HINT, 'ps-2', line.bad && 'text-danger')}>{line.text}</span> : null}
     </>
   );
 }

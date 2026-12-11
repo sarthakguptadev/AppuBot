@@ -4,7 +4,8 @@
  * (`files.library`). The computer keeps them in its message index (services/messageSearch.ts) as it keeps the
  * messages' words, so a page of them is one indexed read however long the chats are. A picture pasted into a message
  * (kept in the message itself, not as a file) comes with its type only; its bytes are read one at a time
- * (`files.picture`). Methods only: `wire.ts` wires them in.
+ * (`files.picture`). A bot's files can be put in its folders (`files.folders`, `files.folderChange`): the computer keeps the
+ * folders and which file is in which, and never moves a file on disk for it. Methods only: `wire.ts` wires them in.
  */
 import { z } from 'zod';
 import { FileAttachmentSchema, Id, Timestamp } from './entities';
@@ -18,6 +19,16 @@ export type LibraryType = z.infer<typeof LibraryType>;
 
 /** items in one page, at most */
 export const LIBRARY_PAGE_MAX = 200;
+/** folders on a computer, at most */
+export const LIBRARY_FOLDERS_MAX = 500;
+/** a folder's name, at most this many characters */
+export const LIBRARY_FOLDER_NAME_MAX = 80;
+/** folders nest this deep, at most (a bot's own folders are the first level) */
+export const LIBRARY_FOLDER_DEPTH = 5;
+/** files put in folders on a computer, at most */
+export const LIBRARY_PLACED_MAX = 20_000;
+/** files moved in one `files.place`, at most (bigger moves go in batches) */
+export const LIBRARY_MOVE_MAX = 2_000;
 
 export const LibraryItemSchema = z.object({
   /** `<messageId>:<part>`, and `:<n>` for a part's nth link: one item for good */
@@ -38,8 +49,62 @@ export const LibraryItemSchema = z.object({
   picture: z.object({ mimeType: z.string() }).optional(),
   /** a file on the web the message links to (a PDF, a picture): its address, and its label or file name */
   link: z.object({ url: z.string(), name: z.string() }).optional(),
+  /** the folder of its bot's it is in */
+  folderId: Id.optional(),
 });
 export type LibraryItem = z.infer<typeof LibraryItemSchema>;
+
+/** A folder of a bot's files: inside another of its folders (`parentId`) or at the top. */
+export const LibraryFolderSchema = z.object({
+  id: Id,
+  botId: Id,
+  parentId: Id.nullable(),
+  name: z.string().trim().min(1).max(LIBRARY_FOLDER_NAME_MAX),
+  createdAt: Timestamp,
+});
+export type LibraryFolder = z.infer<typeof LibraryFolderSchema>;
+
+/** a file put in a folder (`folderId`), or taken out of any (null), by its item's `key` */
+export const LibraryPlacementSchema = z.object({ key: z.string().min(1).max(100), folderId: Id.nullable() });
+export type LibraryPlacement = z.infer<typeof LibraryPlacementSchema>;
+
+const ItemKey = z.string().min(1).max(100);
+
+/** a change to the folders: each is applied whole or refused (`changeFolders` in libraryFolders.ts) */
+export const LibraryFolderChangeSchema = z.discriminatedUnion('type', [
+  /** a new folder (its id made by the page), with files put in it at once */
+  z.object({ type: z.literal('create'), folder: LibraryFolderSchema, keys: z.array(ItemKey).max(LIBRARY_MOVE_MAX).optional() }),
+  z.object({ type: z.literal('rename'), id: Id, name: z.string().trim().min(1).max(LIBRARY_FOLDER_NAME_MAX) }),
+  /** the folder and every folder in it; the files in them stay with the bot, in no folder */
+  z.object({ type: z.literal('delete'), id: Id }),
+  /** into another folder of its bot's (or its top: null), before a sibling or else last */
+  z.object({ type: z.literal('move'), id: Id, parentId: Id.nullable(), before: Id.nullable().optional() }),
+  /** files into a folder of the bot they came from, or out of any (null) */
+  z.object({ type: z.literal('place'), keys: z.array(ItemKey).min(1).max(LIBRARY_MOVE_MAX), folderId: Id.nullable() }),
+  /** deleted folders back where they were in the list (`at`), with the files they held */
+  z.object({
+    type: z.literal('restore'),
+    folders: z.array(z.object({ folder: LibraryFolderSchema, at: z.number().int().nonnegative() })).min(1).max(LIBRARY_FOLDERS_MAX),
+    placed: z.array(LibraryPlacementSchema).max(LIBRARY_PLACED_MAX),
+  }),
+]);
+export type LibraryFolderChange = z.infer<typeof LibraryFolderChangeSchema>;
+
+/** what a folder holds, for its row and tile */
+export const LibraryFolderStatsSchema = z.object({
+  count: z.number().int().nonnegative(),
+  latest: Timestamp.optional(),
+  peek: z.array(LibraryItemSchema).max(3),
+});
+export type LibraryFolderStats = z.infer<typeof LibraryFolderStatsSchema>;
+
+/** the folders in order, the change count, and what each holds */
+export const LibraryFoldersSchema = z.object({
+  rev: z.number().int().nonnegative(),
+  folders: z.array(LibraryFolderSchema),
+  stats: z.record(z.string(), LibraryFolderStatsSchema),
+});
+export type LibraryFolders = z.infer<typeof LibraryFoldersSchema>;
 
 export const LibraryQuerySchema = z.object({
   /** where the last page ended (its `cursor`) */
@@ -55,6 +120,10 @@ export const LibraryQuerySchema = z.object({
   until: Timestamp.optional(),
   /** words in its name, its caption or its message, each of them */
   query: z.string().trim().max(200).optional(),
+  /** in this folder or any folder inside it */
+  folderId: Id.optional(),
+  /** in no folder */
+  unsorted: z.boolean().optional(),
 });
 export type LibraryQuery = z.input<typeof LibraryQuerySchema>;
 /** a query as the computer reads it (the page size filled in) */
@@ -84,7 +153,26 @@ export const LibraryMethods = {
       total: z.number().int().nonnegative(),
       recent: z.number().int().nonnegative(),
       bots: z.array(z.object({ botId: Id, count: z.number().int().nonnegative(), latest: Timestamp })),
+      /** the files in no folder (a computer from before folders sends none) */
+      unsorted: z.number().int().nonnegative().optional(),
     }),
+  },
+  /**
+   * The folders as the computer has them: in order (siblings show in this order), with `rev` going up at each change,
+   * and for each folder how many files it holds (its subfolders' included), when the newest came and up to three of the
+   * newest (for its tile). A removed bot's folders are left out.
+   */
+  'files.folders': {
+    params: z.object({}),
+    result: LibraryFoldersSchema,
+  },
+  /**
+   * One change to the folders, made on the page first (`changeFolders`, the same rules) and then here: all of it, or
+   * a refusal saying why. The folders as they are after it; a delete also gives the files it took out of folders.
+   */
+  'files.folderChange': {
+    params: z.object({ change: LibraryFolderChangeSchema }),
+    result: LibraryFoldersSchema.extend({ dropped: z.array(LibraryPlacementSchema).optional() }),
   },
   /**
    * Deletes files the computer keeps (`LibraryItem.file`): each one's copy goes to the bin and the Library forgets it;

@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ENDPOINT_PRESETS, type EndpointKind, type ModelEndpoint } from '@appubot/protocol';
+import { ENDPOINT_PRESETS, USAGE_COMMAND_MAX, type EndpointKind, type ModelEndpoint } from '@appubot/protocol';
 import { Bot, Check, ChevronLeft, ChevronRight, Globe, HardDrive, Plus, Search, type IconComponent } from '../../components/ui/icons';
 import { Button, CardSection, Dialog, FIELD_LABEL, Field, Icon, Input, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_BUTTON, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, Textarea, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
@@ -236,6 +236,7 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
   const [command, setCommand] = useState('');
   const [args, setArgs] = useState('');
   const [envText, setEnvText] = useState('');
+  const [usage, setUsage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -252,7 +253,7 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
     setBusy(true);
     const res = await call(
       'providers.upsert',
-      { id, name: name.trim(), command: command.trim(), args: args.trim() ? args.trim().split(/\s+/) : [], env, enabled: true },
+      { id, name: name.trim(), command: command.trim(), args: args.trim() ? args.trim().split(/\s+/) : [], env, enabled: true, ...(usage.trim() ? { usageCommand: usage.trim() } : {}) },
       { errorTitle: tr('agents.custom.addAgentFailed'), success: tr('agents.custom.added', { name: name.trim() }) },
     );
     setBusy(false);
@@ -277,6 +278,9 @@ function AgentForm({ onDone, actions }: { onDone: () => void; actions: Actions }
       </div>
       <Field label={tr('agents.custom.env')} hint={tr('agents.custom.envHint')}>
         <Textarea value={envText} onChange={(e) => setEnvText(e.target.value)} minRows={3} placeholder={'API_KEY=...\nLOG_LEVEL=info'} spellCheck={false} className="font-mono text-copy" />
+      </Field>
+      <Field label={tr('agents.custom.usageCommand')} hint={tr('agents.custom.usageCommandHint')}>
+        <Input value={usage} onChange={(e) => setUsage(e.target.value)} placeholder="/usage" maxLength={USAGE_COMMAND_MAX} spellCheck={false} className="font-mono text-copy" />
       </Field>
       {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
       <FooterActions actions={actions}>

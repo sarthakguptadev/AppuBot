@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'すべて停止',
   'chat.markdown.copy': 'コピー',
   'chat.markdown.copied': 'コピーしました',
+  'chat.markdown.copyTableMd': '表を Markdown でコピー',
+  'chat.markdown.copyTableCsv': '表を CSV でコピー',
   'chat.markdown.showDiagram': '図を表示',
   'chat.markdown.showSource': 'ソースを表示',
   'chat.markdown.wrapOff': '折り返しをオフ',
@@ -185,6 +187,7 @@ export default {
   'chat.transcript.new': '新着',
   'chat.transcript.loadFailed': '以前のメッセージを読み込めませんでした',
   'chat.transcript.scrollDown': '下にスクロール',
+  'chat.transcript.newReplies_other': '新しい返信 {count} 件',
   'chat.trail.hideWork': '作業を隠す',
   'chat.trail.showWork': '作業を表示',
   'chat.trail.hideSteps': '{title} の手順を隠す',
@@ -370,4 +373,6 @@ export default {
   "chat.limit.extraDetail": "プランの上限に達しました。{time}までクレジットを使用します。",
   "chat.limit.extraLater": "プランの上限に達しました。当面はクレジットを使用します。",
   "chat.limit.dismiss": "閉じる",
+  "chat.hold.detailChannel": "まだ開始していません。{agent}を別のモデルに移すか、{time}まで待ちます。",
+  "chat.hold.detailChannelLater": "まだ開始していません。{agent}を別のモデルに移すか、上限の解除まで待ちます。",
 } satisfies Translation<typeof en>;

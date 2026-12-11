@@ -132,6 +132,18 @@ describe('side threads', () => {
     expect(prompt.endsWith('Compare the best Linux distros')).toBe(true);
   }, 30_000);
 
+  it('sends the files the person started it with in its first message, and refuses a file that is not there', async () => {
+    const root = chat();
+    const file = r.core.services.files.upload(new TextEncoder().encode('a,b\n1,2\n'), 'sales.csv', 'text/csv');
+    const side = r.core.services.tasks.startSide({ parentId: root.id, title: 'Sum up the sales sheet', brief: 'Sum up the sales sheet', attachments: [{ id: file.id }] }, 'desktop');
+    expect(side.task?.files).toEqual([file.id]);
+    await until(() => state(r.core, side.id) === 'done');
+    const first = r.core.services.threads.messages(side.id, { limit: 5 })[0]!;
+    expect(first.parts.map((p) => p.type)).toEqual(['text', 'file']);
+    expect(first.parts.find((p) => p.type === 'file')).toMatchObject({ file: { name: 'sales.csv' } });
+    expect(() => r.core.services.tasks.startSide({ parentId: root.id, title: 'Read it', brief: 'Read it', attachments: [{ id: 'file_gone' }] }, 'desktop')).toThrow(/not found/);
+  }, 30_000);
+
   it('the turn that starts side threads is no result yet: no notice until the wake after the last report', async () => {
     const root = chat();
     const gate = held();

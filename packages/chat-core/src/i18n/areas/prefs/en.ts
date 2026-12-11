@@ -947,5 +947,7 @@ export const en = {
   'prefs.usage.machine.label': 'CPU {cpu}, memory {memory}',
   'prefs.usage.machine.cores_one': '{count} core',
   'prefs.usage.machine.cores_other': '{count} cores',
+  'prefs.providers.pool': 'Switch accounts at a limit',
+  'prefs.providers.poolFor': 'Switch {agent} accounts at a limit',
   'prefs.storage.alerts': 'Alerts',
 } as const;

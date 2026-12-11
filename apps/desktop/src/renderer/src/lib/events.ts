@@ -26,6 +26,13 @@ export function onTurnDone(fn: (threadId: string, botId: string | undefined) => 
   return () => { turnListeners.delete(fn); };
 }
 
+const folderListeners = new Set<() => void>();
+/** The Library's folders changed on this computer, here or elsewhere (`features/library/useFolders.ts`). */
+export function onLibraryFolders(fn: () => void): () => void {
+  folderListeners.add(fn);
+  return () => { folderListeners.delete(fn); };
+}
+
 function stub(threadId: string, messageId: string): () => Message {
   const now = Date.now();
   return () => ({ id: messageId, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: now, updatedAt: now });
@@ -291,6 +298,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     }
 
+    case 'library.folders': {
+      for (const l of folderListeners) l();
+      return;
+    }
+
     /* ---------- routines, channels ---------- */
     case 'routine.updated': {
       const r = payload as P<'routine.updated'>;
@@ -408,6 +420,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'workflow.run':
       workflowRun(payload as P<'workflow.run'>);
+      return;
+    case 'workflow.chat':
+    case 'workflow.chat.edit':
       return;
     case 'notification': {
       const n = payload as P<'notification'>;

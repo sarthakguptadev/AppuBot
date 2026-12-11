@@ -4,10 +4,10 @@
 // a clip or a document the viewer, a file on the web the browser. In select mode (or with Mod or Shift) a click picks a
 // file the computer keeps instead, which then shows a check mark and an accent edge.
 import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
-import type { LibraryItem, LibraryType } from '@appubot/protocol';
+import { LIBRARY_FOLDERS_MAX, type LibraryItem, type LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
-import { Check, Download, ExternalLink, FolderOpen, MessageCircle, MoreHorizontal, Play, Trash2 } from '../../components/ui/icons';
-import { Icon, Menu, RevealImg, cn, type MenuItems } from '../../components/ui';
+import { Check, Download, ExternalLink, Folder, FolderInput, FolderOpen, FolderPlus, MessageCircle, MoreHorizontal, Play, Trash2, X } from '../../components/ui/icons';
+import { Icon, Menu, RevealImg, cn, type MenuItem, type MenuItems } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
@@ -20,6 +20,8 @@ import { openInApp } from '../files/FileViewer';
 import { byDay, chatAttr, chatOf, dayHeading, goToChat, pictureSrc } from './library';
 import { columnsFor, masonry } from './layout';
 import { typeGlyph } from './glyph';
+import { pathOf, treeOf } from './folders';
+import { useFolderOps, type FolderOps } from './useFolders';
 
 export type LibraryView = 'mosaic' | 'grid' | 'list';
 
@@ -69,11 +71,23 @@ export function itemType(i: LibraryItem): LibraryType {
   return libraryType({ kind: i.kind, name: i.file?.name ?? (i.link ? linkFile(i.link.url) : ''), ...(i.file ? { mimeType: i.file.mimeType } : {}) });
 }
 
-/** where it came from: its chat's title, else its bot's name */
-function useWhere(i: LibraryItem): { chat: string; bot: string } {
+/** where it came from: its chat's title, else its bot's name; the folder it is in (its path from the bot's top) */
+function useWhere(i: LibraryItem): { chat: string; bot: string; folder: string } {
   const chat = useStore((s) => s.threads.find((x) => x.id === i.threadId)?.title?.trim() ?? '');
   const bot = useStore((s) => s.bots.find((b) => b.id === i.botId)?.name ?? '');
-  return { chat, bot };
+  const ops = useFolderOps();
+  const folder = i.folderId && ops ? pathOf(ops.byId, i.folderId).map((f) => f.name).join(' › ') : '';
+  return { chat, bot, folder };
+}
+
+/** the line under a tile's name: the folder it is in, else its chat (or bot) */
+function WhereLine({ where, className }: { where: { chat: string; bot: string; folder: string }; className: string }) {
+  return (
+    <span className={cn('flex min-w-0 items-center gap-1', className)}>
+      {where.folder ? <Icon icon={Folder} size={12} className="shrink-0" /> : null}
+      <span className="truncate">{where.folder || where.chat || where.bot}</span>
+    </span>
+  );
 }
 
 /** a picture kept in its message: read from the computer once it's drawn */
@@ -89,7 +103,7 @@ function useKept(item: LibraryItem): string {
 }
 
 /** where a picture or clip is read from ('' while it is on its way) */
-function useItemSrc(i: LibraryItem): string {
+export function useItemSrc(i: LibraryItem): string {
   const fileSrc = useFileSrc(i.file ?? { url: '', mimeType: i.picture?.mimeType ?? 'image/png' });
   const kept = useKept(i);
   return i.file ? fileSrc : kept;
@@ -123,17 +137,17 @@ const TINT: Record<LibraryType, string> = {
 /** plain text (notes, Markdown, a page) reads as text: blue, not a document's red */
 const TEXT_ENDINGS = new Set(['md', 'markdown', 'txt', 'log', 'htm', 'html']);
 /** A file's type as a tile: its glyph in its type's ink on a wash of it. */
-export function TypeBadge({ item, size }: { item: LibraryItem; size: 36 | 48 }) {
+export function TypeBadge({ item, size }: { item: LibraryItem; size: 36 | 40 | 48 }) {
   const ending = fileExtLabel(item.file?.name ?? (item.link ? linkFile(item.link.url) : '')).toLowerCase();
   const type = itemType(item);
   const tint = type === 'document' && TEXT_ENDINGS.has(ending) ? BLUE : TINT[type];
   return (
     <span
       aria-hidden
-      className={cn('squircle grid shrink-0 place-items-center rounded-[8px]', size === 48 ? 'size-12' : 'size-9')}
+      className={cn('squircle grid shrink-0 place-items-center rounded-[8px]', size === 48 ? 'size-12' : size === 40 ? 'size-10' : 'size-9')}
       style={{ background: `color-mix(in srgb, ${tint} 13%, transparent)`, color: `color-mix(in srgb, ${tint} 82%, var(--ab-fg))` }}
     >
-      <Icon icon={typeGlyph({ kind: item.kind, name: item.file?.name ?? (item.link ? linkFile(item.link.url) : ''), mimeType: item.file?.mimeType })} size={size === 48 ? 24 : 20} />
+      <Icon icon={typeGlyph({ kind: item.kind, name: item.file?.name ?? (item.link ? linkFile(item.link.url) : ''), mimeType: item.file?.mimeType })} size={size === 48 ? 24 : size === 40 ? 22 : 20} />
     </span>
   );
 }
@@ -159,8 +173,34 @@ function useItemMenu(i: LibraryItem): MenuItems {
     items.push({ label: t('chat.media.open'), icon: ExternalLink, onSelect: () => void native().openExternal(url) });
   }
   items.push({ label: t('library.goToChat'), icon: MessageCircle, onSelect: () => void goToChat(chat) });
+  const move = useMoveItems([i]);
+  if (move) items.push({ label: t('library.moveTo'), icon: FolderInput, onSelect: () => undefined, items: move });
   if (picker && canAct(i)) items.push('separator', { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => picker.remove(i) });
   return items;
+}
+
+/**
+ * Where files can move: the folders of the bot they came from as a tree (the one they are all in checked), out of any
+ * folder, or into a new one. Null when they can't move: files of more than one bot, of a bot that is gone, kept only
+ * inside a message, or with nowhere to go.
+ */
+export function useMoveItems(files: LibraryItem[], given?: FolderOps): MenuItem[] | null {
+  const near = useFolderOps();
+  const ops = given ?? near;
+  const botId = files[0]?.botId;
+  const bot = useStore((s) => s.bots.some((b) => b.id === botId));
+  if (!ops?.list || !files.length || !bot || files.some((f) => f.botId !== botId || !canAct(f))) return null;
+  const here = files.every((f) => f.folderId === files[0]!.folderId) ? files[0]!.folderId : undefined;
+  const out: MenuItem[] = treeOf(ops.list, botId!).map(({ folder, level }) => ({
+    label: folder.name,
+    leading: <span className="flex items-center" style={{ paddingInlineStart: level * 16 }}><Icon icon={Folder} size={16} /></span>,
+    checked: folder.id === here,
+    disabled: folder.id === here,
+    onSelect: () => ops.move(files, folder.id),
+  }));
+  if (files.some((f) => f.folderId)) out.push({ label: t('library.takeOut'), icon: X, onSelect: () => ops.move(files, null) });
+  if (ops.list.length < LIBRARY_FOLDERS_MAX) out.push({ label: t('library.folder.new'), icon: FolderPlus, separatorBefore: out.length > 0, onSelect: () => void ops.create(botId!, null, 'side', files) });
+  return out.length ? out : null;
 }
 
 /** A file's ⋯: shown under the pointer, with keyboard focus and while its menu is open; over a picture on a wash. */
@@ -333,7 +373,7 @@ function MosaicCard({ item }: { item: LibraryItem }) {
           <TypeBadge item={item} size={36} />
           <span className="min-w-0 truncate text-copy font-medium text-fg">{name}</span>
         </span>
-        <span className="block truncate text-note text-fg-2">{where.chat || where.bot}</span>
+        <WhereLine where={where} className="text-note text-fg-2" />
         <Edge />
       </button>
       <ItemMenu item={item} className="absolute top-2 end-2" />
@@ -364,7 +404,7 @@ function GridTile({ item }: { item: LibraryItem }) {
           <Edge />
         </span>
         <span className="mt-0.5 block truncate px-0.5 text-copy font-medium text-fg">{name}</span>
-        <span className="block truncate px-0.5 text-note text-muted">{where.chat || where.bot}</span>
+        <WhereLine where={where} className="px-0.5 text-note text-muted" />
       </button>
       <ItemMenu item={item} over={visual} className="absolute top-2 end-2" />
     </div>
@@ -396,7 +436,7 @@ function ListRow({ item }: { item: LibraryItem }) {
   const name = itemName(item);
   let host = '';
   if (item.link) { try { host = new URL(item.link.url).hostname.replace(/^www./, ''); } catch { host = item.link.url; } }
-  const meta = [item.file ? bytes(item.file.size) : host, where.chat, where.bot !== where.chat ? where.bot : '', clockTime(item.createdAt)].filter(Boolean);
+  const meta = [item.file ? bytes(item.file.size) : host, where.chat, where.bot !== where.chat ? where.bot : '', where.folder, clockTime(item.createdAt)].filter(Boolean);
   const visual = isPicture(item) || isClip(item);
   const [open, picked] = useOpen(item, src);
   return (
