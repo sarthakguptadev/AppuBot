@@ -64,6 +64,9 @@ export const LimitsStatus = z.enum([
 ]);
 export type LimitsStatus = z.infer<typeof LimitsStatus>;
 
+/** the most of a custom agent's usage answer kept */
+export const USAGE_TEXT_MAX = 4000;
+
 export const ProviderLimitsSchema = z.object({
   providerId: z.string(),
   /** "Max", "Pro", "ChatGPT Plus", "Free"…, when the agent says */
@@ -71,6 +74,8 @@ export const ProviderLimitsSchema = z.object({
   status: LimitsStatus,
   /** why (`error`, `unavailable`, `live`), for people */
   message: z.string().optional(),
+  /** a custom agent's answer to its usage command (`Provider.usageCommand`), as plain text */
+  text: z.string().max(USAGE_TEXT_MAX).optional(),
   windows: z.array(LimitWindowSchema),
   /** extra usage (Claude: pay-as-you-go once a limit is reached), when the account has it */
   extra: z.object({

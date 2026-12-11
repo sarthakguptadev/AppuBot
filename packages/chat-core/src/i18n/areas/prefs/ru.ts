@@ -913,5 +913,7 @@ export default {
   "prefs.usage.machine.cores_few": "{count} ядра",
   "prefs.usage.machine.cores_many": "{count} ядер",
   "prefs.usage.machine.cores_other": "{count} ядра",
+  "prefs.providers.pool": "Менять аккаунт при лимите",
+  "prefs.providers.poolFor": "Менять аккаунт {agent} при лимите",
   "prefs.storage.alerts": "Оповещения",
 } satisfies Translation<typeof en>;

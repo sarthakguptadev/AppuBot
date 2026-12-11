@@ -1037,6 +1037,8 @@ export default {
   "main.hold.title": "{agent} đã đạt giới hạn sử dụng",
   "main.hold.until_other": "{count} bot đang chờ đến {time}",
   "main.hold.later_other": "{count} bot đang chờ, sẽ thử lại sau",
+  "main.hold.channel": "{bot} đã chạm giới hạn sử dụng đến {time}. Tin nhắn của bạn sẽ được gửi lúc đó.",
+  "main.hold.channelLater": "{bot} đã chạm giới hạn sử dụng. Tin nhắn của bạn sẽ được gửi khi giới hạn đặt lại.",
   "main.machine.alert.cpu": "CPU ở mức {percent}%",
   "main.machine.alert.memory": "Bộ nhớ đã đầy {percent}%",
   "main.machine.alert.disk": "Ổ đĩa đã đầy {percent}%",

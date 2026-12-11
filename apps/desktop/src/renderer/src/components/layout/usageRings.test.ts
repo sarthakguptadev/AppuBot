@@ -1,6 +1,6 @@
 import type { LimitWindow, Provider, ProviderLimits } from '@appubot/protocol';
 import { describe, expect, it } from 'vitest';
-import { countdownParts, fitRings, ringSlots, toneOf, usageRing, usageRings, windowName, type RingEntry } from './usageRingModel';
+import { agentTexts, countdownParts, fitRings, ringSlots, toneOf, usageRing, usageRings, windowName, type RingEntry } from './usageRingModel';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
@@ -38,6 +38,12 @@ describe('usageRing', () => {
   it("leaves a single model's own cap to the card when a window counts all the models", () => {
     const r = usageRing(lim([win('all', 10), win('opus', 95, { scope: { kind: 'family', families: ['opus'] } })]), NOW)!;
     expect(r.arcs.map((a) => a.window.id)).toEqual(['all']);
+  });
+
+  it('shows a model held on a limit the meters don’t show as used up, and the meters again once it’s over', () => {
+    const held = win('held:opus', 100, { minutes: undefined, status: 'rejected', scope: { kind: 'models', slugs: ['opus'] } });
+    expect(usageRing(lim([win('5h', 20), held]), NOW)!.arcs.map((a) => [a.window.id, a.left, a.tone])).toEqual([['held:opus', 0, 'out']]);
+    expect(usageRing(lim([win('5h', 20), { ...held, status: undefined, usedPercent: 40 }]), NOW)!.arcs.map((a) => a.window.id)).toEqual(['5h']);
   });
 
   it('is a dashed circle when the read failed with no numbers, and nothing signed out, on a key or without numbers', () => {
@@ -112,5 +118,15 @@ describe('the card', () => {
     expect(countdownParts(2 * HOUR + 14 * 60_000)).toEqual({ d: 0, h: 2, m: 14 });
     expect(countdownParts(4 * 24 * HOUR + 6 * HOUR)).toEqual({ d: 4, h: 6, m: 0 });
     expect(countdownParts(0)).toBeUndefined();
+  });
+});
+
+describe('agentTexts', () => {
+  it('lists the custom agents that answered a usage command, on and signed in, in the agents’ order', () => {
+    const agent = (id: string, extra: Partial<Provider> = {}) => ({ id, name: id, usageCommand: '/usage', enabled: true, ...extra }) as Provider;
+    const said = (providerId: string, text?: string): ProviderLimits => ({ providerId, status: 'ok', windows: [], ...(text !== undefined ? { text } : {}), updatedAt: NOW, source: 'none' });
+    const providers = [agent('b'), agent('a'), agent('off', { enabled: false }), agent('quiet'), agent('plain', { usageCommand: undefined })];
+    const limits = [said('a', 'A: 3 of 10'), said('b', ' B \n'), said('off', 'x'), said('quiet', ''), said('plain', 'y')];
+    expect(agentTexts(limits, providers).map((x) => [x.provider.id, x.text])).toEqual([['b', 'B'], ['a', 'A: 3 of 10']]);
   });
 });

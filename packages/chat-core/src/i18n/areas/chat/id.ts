@@ -96,6 +96,8 @@ export default {
   'chat.task.stopAll': 'Hentikan semua',
   'chat.markdown.copy': 'Salin',
   'chat.markdown.copied': 'Disalin',
+  'chat.markdown.copyTableMd': 'Salin tabel sebagai Markdown',
+  'chat.markdown.copyTableCsv': 'Salin tabel sebagai CSV',
   'chat.markdown.showDiagram': 'Tampilkan diagram',
   'chat.markdown.showSource': 'Tampilkan sumber',
   'chat.markdown.wrapOff': 'Matikan bungkus baris',
@@ -185,6 +187,7 @@ export default {
   'chat.transcript.new': 'Baru',
   'chat.transcript.loadFailed': 'Tidak dapat memuat pesan sebelumnya',
   'chat.transcript.scrollDown': 'Gulir ke bawah',
+  'chat.transcript.newReplies_other': '{count} balasan baru',
   'chat.trail.hideWork': 'Sembunyikan pekerjaan',
   'chat.trail.showWork': 'Tampilkan pekerjaan',
   'chat.trail.hideSteps': 'Sembunyikan langkah untuk {title}',
@@ -370,4 +373,6 @@ export default {
   "chat.limit.extraDetail": "Batas paket habis. Kredit hingga {time}.",
   "chat.limit.extraLater": "Batas paket habis. Memakai kredit untuk sementara.",
   "chat.limit.dismiss": "Tutup",
+  "chat.hold.detailChannel": "Belum dimulai. Pindahkan {agent} ke model lain, atau tunggu sampai {time}.",
+  "chat.hold.detailChannelLater": "Belum dimulai. Pindahkan {agent} ke model lain, atau tunggu batasnya berakhir.",
 } satisfies Translation<typeof en>;

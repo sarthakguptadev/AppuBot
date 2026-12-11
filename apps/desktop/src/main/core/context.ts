@@ -52,6 +52,7 @@ import type { CodexCli, LiveCallService } from './services/liveCall';
 import type { Embedder } from './services/memoryEmbedder';
 import type { MemorySearchService } from './services/memorySearch';
 import type { MessageSearchService } from './services/messageSearch';
+import type { LibraryFoldersService } from './services/libraryFolders';
 import type { TodayDigestService } from './services/todayDigest';
 import type { UsageService } from './services/usage';
 import type { LimitsService } from './services/limits';
@@ -476,6 +477,8 @@ export interface Services {
   memory: MemorySearchService;
   /** search across every chat's messages (`services/messageSearch.ts`) */
   search: MessageSearchService;
+  /** the Library's folders (`services/libraryFolders.ts`) */
+  libraryFolders: LibraryFoldersService;
   /** the morning notification of what the bots did (`services/todayDigest.ts`) */
   digest: TodayDigestService;
   usage: UsageService;

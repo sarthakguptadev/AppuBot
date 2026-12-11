@@ -1064,6 +1064,8 @@ export default {
   "main.hold.later_few": "{count} боти чекають, повторна спроба пізніше",
   "main.hold.later_many": "{count} ботів чекають, повторна спроба пізніше",
   "main.hold.later_other": "{count} бота чекають, повторна спроба пізніше",
+  "main.hold.channel": "{bot} вичерпав ліміт до {time}. Ваше повідомлення піде тоді.",
+  "main.hold.channelLater": "{bot} вичерпав ліміт. Ваше повідомлення піде після скидання.",
   "main.machine.alert.cpu": "Процесор завантажений на {percent}%",
   "main.machine.alert.memory": "Пам’ять заповнена на {percent}%",
   "main.machine.alert.disk": "Диск заповнений на {percent}%",

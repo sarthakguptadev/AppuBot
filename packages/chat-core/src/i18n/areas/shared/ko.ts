@@ -362,6 +362,7 @@ export default {
   'shared.file.contact': '연락처',
   'shared.file.file': '파일',
   'shared.conversation.today': '오늘 {time}',
+  'shared.conversation.yesterday': '어제 {time}',
   'shared.conversation.dateTime': '{date} {time}',
   'shared.messageInfo.computer.value': '내 {machine}',
   'shared.messageInfo.computer.from': '내 {machine}에서',

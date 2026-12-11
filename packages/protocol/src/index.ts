@@ -25,6 +25,7 @@ export * from './backup';
 export * from './dashboard';
 export * from './dashboardChartText';
 export * from './library';
+export * from './libraryFolders';
 export * from './workflows';
 export * from './viewerControl';
 export * from './transfer';

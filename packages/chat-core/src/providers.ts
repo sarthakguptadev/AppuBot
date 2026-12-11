@@ -13,6 +13,8 @@ export interface ProviderMarkPath {
   evenOdd?: boolean;
   /** monochrome marks: drawn in the text colour at this opacity (default 1) */
   opacity?: number;
+  /** this part's own brand colour (a mark in two colours); absent: the mark's */
+  color?: string;
 }
 
 export interface ProviderMark {
@@ -60,8 +62,17 @@ export const MODEL_MARKS: Readonly<Record<string, ProviderMark>> = {
   openrouter: { viewBox: '0 0 24 24', paths: [{ d: 'M18.654 3.87a5.087 5.087 0 110 10.174L23.7 19.09c.64.641.187 1.737-.72 1.737H8.48a8.479 8.479 0 010-16.958h10.175zM8.479 7.26a5.087 5.087 0 100 10.176 5.087 5.087 0 000-10.175z', evenOdd: true }] },
 };
 
+/**
+ * Marks of agents added from the ACP registry that AppuBot knows, by registry id: Gemini's sparkle in its blue,
+ * Kimi's "K" in the text colour with its blue dot. Paths from LobeHub's icons (MIT).
+ */
+export const REGISTRY_MARKS: Readonly<Record<string, ProviderMark>> = {
+  gemini: { viewBox: '0 0 24 24', color: '#3186FF', paths: [{ d: 'M20.616 10.835a14.147 14.147 0 01-4.45-3.001 14.111 14.111 0 01-3.678-6.452.503.503 0 00-.975 0 14.134 14.134 0 01-3.679 6.452 14.155 14.155 0 01-4.45 3.001c-.65.28-1.318.505-2.002.678a.502.502 0 000 .975c.684.172 1.35.397 2.002.677a14.147 14.147 0 014.45 3.001 14.112 14.112 0 013.679 6.453.502.502 0 00.975 0c.172-.685.397-1.351.677-2.003a14.145 14.145 0 013.001-4.45 14.113 14.113 0 016.453-3.678.503.503 0 000-.975 13.245 13.245 0 01-2.003-.678z' }] },
+  kimi: { viewBox: '0 0 24 24', paths: [{ d: 'M21.846 0a1.923 1.923 0 110 3.846H20.15a.226.226 0 01-.227-.226V1.923C19.923.861 20.784 0 21.846 0z', color: '#1783FF' }, { d: 'M11.065 11.199l7.257-7.2c.137-.136.06-.41-.116-.41H14.3a.164.164 0 00-.117.051l-7.82 7.756c-.122.12-.302.013-.302-.179V3.82c0-.127-.083-.23-.185-.23H3.186c-.103 0-.186.103-.186.23V19.77c0 .128.083.23.186.23h2.69c.103 0 .186-.102.186-.23v-3.25c0-.069.025-.135.069-.178l2.424-2.406a.158.158 0 01.205-.023l6.484 4.772a7.677 7.677 0 003.453 1.283c.108.012.2-.095.2-.23v-3.06c0-.117-.07-.212-.164-.227a5.028 5.028 0 01-2.027-.807l-5.613-4.064c-.117-.078-.132-.279-.028-.381z' }] },
+};
+
 export function providerMark(id: string): ProviderMark | undefined {
-  return PROVIDER_MARKS[providerBase(id)] ?? MODEL_MARKS[id];
+  return PROVIDER_MARKS[providerBase(id)] ?? REGISTRY_MARKS[providerBase(id)] ?? MODEL_MARKS[id];
 }
 
 /** Who made a model, by its id or name, where a mark shows it. */

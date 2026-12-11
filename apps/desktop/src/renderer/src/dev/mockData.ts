@@ -137,6 +137,8 @@ export interface MockOptions {
   /** `?palette=<id>`: this computer's theme; `?customtheme=1`: a theme a bot designed (Harbor) is saved too */
   palette?: string;
   customTheme?: boolean;
+  /** `?agenttext=1`: a custom agent with a usage command that has answered it */
+  agentText?: boolean;
 }
 
 /** a theme a bot designed from "navy and brass, like a harbour at night" */
@@ -208,6 +210,7 @@ export function readOptions(): MockOptions {
     grok: q.get('grok') === 'on',
     palette: q.get('palette') ?? undefined,
     customTheme: q.get('customtheme') === '1',
+    agentText: q.get('agenttext') === '1',
   };
 }
 
@@ -367,6 +370,12 @@ const providers: Provider[] = [
     iconSvg: MOCK_REGISTRY.find((a) => a.id === 'goose')!.iconSvg,
   },
 ];
+
+/** `?agenttext=1`: a custom agent with a usage command (its answer: `mockLimits`) */
+const QWEN: Provider = {
+  id: 'qwen-code', name: 'Qwen Code', description: '', command: 'qwen', args: ['--acp'], env: {}, icon: 'bot', builtin: false, enabled: true,
+  installed: true, authStatus: 'authenticated', authMethods: [], capabilities: ACP_CAPS, canLogOut: false, keysSaved: [], usageCommand: '/stats',
+};
 
 const devices: Device[] = [
   { id: 'dev_iphone', name: "Sarthak's iPhone", platform: 'ios', role: 'full', pairedAt: ago(18 * DAY), lastSeenAt: ago(MIN), lastIp: '100.101.12.44', tailscaleUser: 'sarthak@github', online: true, route: 'tailscale', appVersion: '2026.10.31', pushOn: true },
@@ -670,7 +679,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : (opts.backups === 'some' || (opts.thread === 'backup' && opts.backups !== 'default')) && b.id === IDS.appu ? { ...b, backups: [{ providerId: 'copilot', modelId: 'gpt-6.2', effort: 'medium' }, { providerId: 'claude-code', modelId: 'haiku' }, { providerId: 'codex' }] }
         : { ...b })).map((b) => (opts.custom && b.id === IDS.appu ? { ...b, modelId: 'opus', effort: 'high' } : b)).map((b) => ({ ...b, follows: mockFollows(b, settings) })),
       threads,
-      providers: [...providers.map((p) => (opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : [])],
+      providers: [...providers.map((p) => (opts.backups === 'nothing' && p.id !== 'claude-code' ? { ...p, installed: false, authStatus: 'not_installed' as const } : opts.agents ? freshAgent(p, opts.agents) : withGrok(p, opts.grok))), ...(prof ? [prof.provider] : []), ...(opts.agentText ? [QWEN] : [])],
       pendingPermissions: opts.approval ? [permissionRequest(opts.purchase)] : [],
       computer,
       settings,
@@ -684,7 +693,7 @@ export function buildSeed(opts: MockOptions): Seed {
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),
-      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers.map((p) => withGrok(p, opts.grok)), ...(prof ? [prof.provider] : [])]) }),
+      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers.map((p) => withGrok(p, opts.grok)), ...(prof ? [prof.provider] : []), ...(opts.agentText ? [QWEN] : [])]) }),
     }),
     messages,
   };

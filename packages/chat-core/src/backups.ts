@@ -10,6 +10,37 @@ export function backupsOf(bot: Pick<Bot, 'backups'>, settings: Pick<Settings, 'd
   return bot.backups?.length ? bot.backups : settings?.defaultBackups ?? [];
 }
 
+/**
+ * An agent's plan accounts in the order a turn tries them at a usage limit (`Settings.accountPools`): the person's
+ * order first, then the rest in the app's (the agent itself, then its profiles by name). API-key sign-ins and
+ * AppuBot's included credit aren't plan accounts and never join.
+ */
+export function poolAccounts<P extends Pick<Provider, 'id' | 'name' | 'profile' | 'auth'>>(base: string, providers: readonly P[], settings: Pick<Settings, 'accountPools'> | null | undefined): P[] {
+  const accounts = providers
+    .filter((p) => providerBase(p.id) === base && p.profile?.source !== 'credit' && p.auth?.plan !== 'API key')
+    .sort((a, b) => Number(!!a.profile) - Number(!!b.profile) || (a.profile ? a.name.localeCompare(b.name) : 0));
+  const order = settings?.accountPools?.[base]?.order ?? [];
+  const at = (p: P) => { const i = order.indexOf(p.id); return i < 0 ? order.length : i; };
+  return accounts.map((p, i) => ({ p, i })).sort((a, b) => at(a.p) - at(b.p) || a.i - b.i).map((x) => x.p);
+}
+
+/** whether switching accounts at a limit is on for this agent (it is unless switched off) */
+export const poolOn = (base: string, settings: Pick<Settings, 'accountPools'> | null | undefined): boolean => !settings?.accountPools?.[base]?.off;
+
+/**
+ * Where a turn on `own` carries on at its usage limit before any backup model: the same model and effort on each
+ * other plan account of its agent that can run now, in the pool's order. None when the agent's switch is off.
+ */
+export function poolOf(own: BackupModel, providers: readonly Provider[], settings: Pick<Settings, 'accountPools'> | null | undefined): BackupModel[] {
+  const base = providerBase(own.providerId);
+  if (!poolOn(base, settings)) return [];
+  const self = providers.find((p) => p.id === own.providerId);
+  if (!self || self.profile?.source === 'credit' || self.auth?.plan === 'API key') return [];
+  return poolAccounts(base, providers, settings)
+    .filter((p) => p.id !== own.providerId && canBackUp(p))
+    .map((p) => ({ ...own, providerId: p.id }));
+}
+
 /** agents with a plan of their own, most capable first: the order other agents are offered in */
 const PLAN_AGENTS = ['claude-code', 'codex', 'grok', 'cursor', 'antigravity-acp', 'gemini', 'copilot', 'kimi'];
 /** how many are offered at once */

@@ -1046,6 +1046,8 @@ export default {
   "main.hold.until_other": "{count} bots wachten tot {time}",
   "main.hold.later_one": "{count} bot wacht, later opnieuw proberen",
   "main.hold.later_other": "{count} bots wachten, later opnieuw proberen",
+  "main.hold.channel": "{bot} zit tot {time} aan zijn gebruikslimiet. Je bericht gaat dan.",
+  "main.hold.channelLater": "{bot} zit aan zijn gebruikslimiet. Je bericht gaat zodra die gereset is.",
   "main.machine.alert.cpu": "CPU op {percent}%",
   "main.machine.alert.memory": "Geheugen {percent}% vol",
   "main.machine.alert.disk": "Schijf {percent}% vol",
