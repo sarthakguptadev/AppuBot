@@ -224,6 +224,7 @@ export default {
   'chat.composer.attachFiles': '附加文件…',
   'chat.composer.tooBig': '{name} 太大，无法附加',
   'chat.composer.tooBigBody': '最大 200 MB 的文件可以发送到你的 AppuBot 电脑。',
+  'chat.composer.pasted': '粘贴的文本',
   'chat.composer.usePlus': '请用 + 附加文件',
   'chat.composer.usePlusBody': '其中一些文件无法在这里附加。',
   'chat.composer.asFile': '已作为文件附加',

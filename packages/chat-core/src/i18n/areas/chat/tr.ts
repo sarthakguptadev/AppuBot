@@ -230,6 +230,7 @@ export default {
   'chat.composer.attachFiles': 'Dosya ekle…',
   'chat.composer.tooBig': '{name} eklemek için çok büyük',
   'chat.composer.tooBigBody': 'AppuBot bilgisayarınıza 200 MB’a kadar dosya gönderebilirsiniz.',
+  'chat.composer.pasted': 'Yapıştırılan metin',
   'chat.composer.usePlus': 'Dosya eklemek için + kullanın',
   'chat.composer.usePlusBody': 'Bu dosyaların bazıları buraya eklenemedi.',
   'chat.composer.asFile': 'Dosya olarak eklendi',

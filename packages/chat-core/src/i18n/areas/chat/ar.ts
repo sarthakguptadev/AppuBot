@@ -254,6 +254,7 @@ export default {
   'chat.composer.attachFiles': 'إرفاق ملفات…',
   'chat.composer.tooBig': '{name} أكبر من أن يُرفق',
   'chat.composer.tooBigBody': 'يمكن إرسال ملفات حتى 200 ميغابايت إلى كمبيوتر AppuBot الخاص بك.',
+  'chat.composer.pasted': 'نص ملصق',
   'chat.composer.usePlus': 'استخدم + لإرفاق الملفات',
   'chat.composer.usePlusBody': 'تعذّر إرفاق بعض هذه الملفات هنا.',
   'chat.composer.asFile': 'أُرفقت كملف',

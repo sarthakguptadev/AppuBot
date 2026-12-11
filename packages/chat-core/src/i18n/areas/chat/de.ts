@@ -230,6 +230,7 @@ export default {
   'chat.composer.attachFiles': 'Dateien anhängen…',
   'chat.composer.tooBig': '{name} ist zu groß zum Anhängen',
   'chat.composer.tooBigBody': 'Dateien bis 200 MB lassen sich an deinen AppuBot-Computer senden.',
+  'chat.composer.pasted': 'Eingefügter Text',
   'chat.composer.usePlus': 'Dateien mit + anhängen',
   'chat.composer.usePlusBody': 'Einige dieser Dateien konnten hier nicht angehängt werden.',
   'chat.composer.asFile': 'Als Datei angehängt',

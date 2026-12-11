@@ -230,6 +230,7 @@ export default {
   'chat.composer.attachFiles': 'Adjuntar archivos…',
   'chat.composer.tooBig': '{name} es demasiado grande para adjuntarlo',
   'chat.composer.tooBigBody': 'Puedes enviar archivos de hasta 200 MB a tu ordenador AppuBot.',
+  'chat.composer.pasted': 'Texto pegado',
   'chat.composer.usePlus': 'Usa + para adjuntar archivos',
   'chat.composer.usePlusBody': 'Algunos de estos archivos no se pudieron adjuntar aquí.',
   'chat.composer.asFile': 'Adjuntado como archivo',

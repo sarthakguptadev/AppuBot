@@ -230,6 +230,7 @@ export default {
   'chat.composer.attachFiles': 'Joindre des fichiers…',
   'chat.composer.tooBig': '{name} est trop volumineux pour être joint',
   'chat.composer.tooBigBody': 'Les fichiers jusqu’à 200 Mo peuvent être envoyés à votre ordinateur AppuBot.',
+  'chat.composer.pasted': 'Texte collé',
   'chat.composer.usePlus': 'Utilisez + pour joindre des fichiers',
   'chat.composer.usePlusBody': 'Certains de ces fichiers n’ont pas pu être joints ici.',
   'chat.composer.asFile': 'Joint en tant que fichier',
