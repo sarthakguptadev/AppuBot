@@ -844,4 +844,5 @@ export default {
   "prefs.usage.machine.usedOf": "{used} dari {total}",
   "prefs.usage.machine.label": "CPU {cpu}, memori {memory}",
   "prefs.usage.machine.cores_other": "{count} inti",
+  "prefs.storage.alerts": "Peringatan",
 } satisfies Translation<typeof en>;

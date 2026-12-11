@@ -1036,4 +1036,7 @@ export default {
   "main.hold.title": "{agent}の使用上限に達しました",
   "main.hold.until_other": "{count}個のボットが{time}まで待機中",
   "main.hold.later_other": "{count}個のボットが待機中、後で再試行します",
+  "main.machine.alert.cpu": "CPU 使用率 {percent}%",
+  "main.machine.alert.memory": "メモリ使用率 {percent}%",
+  "main.machine.alert.disk": "ディスク使用率 {percent}%",
 } satisfies Translation<typeof en>;

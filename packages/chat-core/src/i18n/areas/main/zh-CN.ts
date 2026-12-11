@@ -1036,4 +1036,7 @@ export default {
   "main.hold.title": "{agent} 已达到使用上限",
   "main.hold.until_other": "{count} 个机器人等待至 {time}",
   "main.hold.later_other": "{count} 个机器人正在等待，稍后重试",
+  "main.machine.alert.cpu": "CPU 占用 {percent}%",
+  "main.machine.alert.memory": "内存已用 {percent}%",
+  "main.machine.alert.disk": "磁盘已用 {percent}%",
 } satisfies Translation<typeof en>;

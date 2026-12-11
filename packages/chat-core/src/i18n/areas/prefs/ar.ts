@@ -959,4 +959,5 @@ export default {
   "prefs.usage.machine.cores_few": "{count} أنوية",
   "prefs.usage.machine.cores_many": "{count} نواة",
   "prefs.usage.machine.cores_other": "{count} نواة",
+  "prefs.storage.alerts": "التنبيهات",
 } satisfies Translation<typeof en>;

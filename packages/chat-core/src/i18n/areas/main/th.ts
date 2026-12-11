@@ -1036,4 +1036,7 @@ export default {
   "main.hold.title": "{agent} ใช้งานถึงขีดจำกัดแล้ว",
   "main.hold.until_other": "บอท {count} ตัวรอถึง {time}",
   "main.hold.later_other": "บอท {count} ตัวกำลังรอ จะลองอีกครั้งภายหลัง",
+  "main.machine.alert.cpu": "CPU อยู่ที่ {percent}%",
+  "main.machine.alert.memory": "หน่วยความจำเต็ม {percent}%",
+  "main.machine.alert.disk": "ดิสก์เต็ม {percent}%",
 } satisfies Translation<typeof en>;

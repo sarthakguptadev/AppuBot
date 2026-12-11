@@ -1028,4 +1028,7 @@ export default {
   "main.hold.until_other": "{count} bots en attente jusqu’à {time}",
   "main.hold.later_one": "{count} bot en attente, nouvel essai plus tard",
   "main.hold.later_other": "{count} bots en attente, nouvel essai plus tard",
+  "main.machine.alert.cpu": "Processeur à {percent} %",
+  "main.machine.alert.memory": "Mémoire pleine à {percent} %",
+  "main.machine.alert.disk": "Disque plein à {percent} %",
 } satisfies Translation<typeof en>;

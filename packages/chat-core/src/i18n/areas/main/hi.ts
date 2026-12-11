@@ -1045,4 +1045,7 @@ export default {
   "main.hold.until_other": "{count} बॉट {time} तक प्रतीक्षा में",
   "main.hold.later_one": "{count} बॉट प्रतीक्षा में, बाद में फिर कोशिश होगी",
   "main.hold.later_other": "{count} बॉट प्रतीक्षा में, बाद में फिर कोशिश होगी",
+  "main.machine.alert.cpu": "CPU {percent}% पर है",
+  "main.machine.alert.memory": "मेमोरी {percent}% भरी है",
+  "main.machine.alert.disk": "डिस्क {percent}% भरी है",
 } satisfies Translation<typeof en>;

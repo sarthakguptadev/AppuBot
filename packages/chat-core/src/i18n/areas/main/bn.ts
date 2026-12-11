@@ -1045,4 +1045,7 @@ export default {
   "main.hold.until_other": "{count}টি বট {time} পর্যন্ত অপেক্ষায়",
   "main.hold.later_one": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
   "main.hold.later_other": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
+  "main.machine.alert.cpu": "CPU {percent}%-এ আছে",
+  "main.machine.alert.memory": "মেমরি {percent}% পূর্ণ",
+  "main.machine.alert.disk": "ডিস্ক {percent}% পূর্ণ",
 } satisfies Translation<typeof en>;

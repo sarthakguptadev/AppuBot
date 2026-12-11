@@ -1081,4 +1081,7 @@ export default {
   "main.hold.later_few": "{count} روبوتات تنتظر، ستُعاد المحاولة لاحقًا",
   "main.hold.later_many": "{count} روبوتًا ينتظر، ستُعاد المحاولة لاحقًا",
   "main.hold.later_other": "{count} روبوت ينتظر، ستُعاد المحاولة لاحقًا",
+  "main.machine.alert.cpu": "المعالج عند {percent}%",
+  "main.machine.alert.memory": "الذاكرة ممتلئة بنسبة {percent}%",
+  "main.machine.alert.disk": "القرص ممتلئ بنسبة {percent}%",
 } satisfies Translation<typeof en>;

@@ -1049,4 +1049,7 @@ export const en = {
   'main.hold.until_other': '{count} bots waiting until {time}',
   'main.hold.later_one': '{count} bot waiting, trying again later',
   'main.hold.later_other': '{count} bots waiting, trying again later',
+  'main.machine.alert.cpu': 'CPU is at {percent}%',
+  'main.machine.alert.memory': 'Memory is {percent}% full',
+  'main.machine.alert.disk': 'Disk is {percent}% full',
 } as const;

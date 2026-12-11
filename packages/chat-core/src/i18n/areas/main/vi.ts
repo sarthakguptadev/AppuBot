@@ -1036,4 +1036,7 @@ export default {
   "main.hold.title": "{agent} đã đạt giới hạn sử dụng",
   "main.hold.until_other": "{count} bot đang chờ đến {time}",
   "main.hold.later_other": "{count} bot đang chờ, sẽ thử lại sau",
+  "main.machine.alert.cpu": "CPU ở mức {percent}%",
+  "main.machine.alert.memory": "Bộ nhớ đã đầy {percent}%",
+  "main.machine.alert.disk": "Ổ đĩa đã đầy {percent}%",
 } satisfies Translation<typeof en>;

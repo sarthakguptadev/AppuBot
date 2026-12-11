@@ -867,4 +867,5 @@ export default {
   "prefs.usage.machine.label": "CPU {cpu}, মেমরি {memory}",
   "prefs.usage.machine.cores_one": "{count}টি কোর",
   "prefs.usage.machine.cores_other": "{count}টি কোর",
+  "prefs.storage.alerts": "সতর্কতা",
 } satisfies Translation<typeof en>;

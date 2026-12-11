@@ -1,9 +1,10 @@
 // Settings › Storage: how much room AppuBot takes on this computer (one figure, a bar split into its
 // parts and a row a part: `SpaceHead`, `PartRow`), and how long it keeps chat
-// files and its own logs (`settings.storage`; core `StorageService` deletes what's older, `storage.clean` at once).
+// files and its own logs (`settings.storage`; core `StorageService` deletes what's older, `storage.clean` at once),
+// and the levels past which the computer's processor, memory or disk raise a notification (core `MachineAlertsService`).
 import { useEffect, useState } from 'react';
-import { bytes, timeAgo } from '@appubot/chat-core';
-import type { Settings, StorageItem, StorageSummary } from '@appubot/protocol';
+import { bytes, intlLocale, timeAgo } from '@appubot/chat-core';
+import type { MachineAlerts, Settings, StorageItem, StorageSummary } from '@appubot/protocol';
 import { Button, Icon, Select, cn } from '../../../components/ui';
 import { Bot, Cloud, Eraser, FolderOpen, Mic, Paperclip, ScrollText, type IconComponent } from '../../../components/ui/icons';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
@@ -39,6 +40,15 @@ const FILE_DAYS = [0, 30, 90, 180, 365];
 const CLOUD_COPY_MB = [250, 500, 1000, 2000, 5000];
 const mbLabel = (mb: number): string => (mb >= 1000 ? t('prefs.storage.gb', { n: mb / 1000 }) : t('prefs.storage.mb', { n: mb }));
 const LOG_DAYS = [7, 14, 30, 90];
+
+/** alert levels in percent (0: off), and each part's row title */
+const ALERT_LEVELS = [0, 80, 85, 90, 95];
+const ALERT_PARTS = [
+  { id: 'cpu', title: 'prefs.usage.machine.cpu' },
+  { id: 'memory', title: 'prefs.usage.machine.memory' },
+  { id: 'disk', title: 'prefs.usage.machine.disk' },
+] as const satisfies readonly { id: keyof MachineAlerts; title: string }[];
+const levelLabel = (n: number): string => (n === 0 ? t('prefs.usage.off') : new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(n / 100));
 
 const daysLabel = (d: number): string => (d === 0 ? t('prefs.storage.forever') : d === 365 ? t('prefs.storage.year') : tn('prefs.storage.days', d));
 
@@ -194,6 +204,18 @@ export function StorageSection() {
           </SettingRow>
         ) : null}
       </SettingsGroup>
+      {/* a core from before has no levels */}
+      {storage.alerts ? (
+        <SettingsGroup title={t('prefs.storage.alerts')}>
+          {ALERT_PARTS.map(({ id, title }) => (
+            <SettingRow key={id} title={t(title)}>
+              <Select aria-label={t(title)} fit value={storage.alerts[id]} onChange={(e) => set({ alerts: { ...storage.alerts, [id]: Number(e.target.value) } })}>
+                {[...new Set([...ALERT_LEVELS, storage.alerts[id]])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{levelLabel(n)}</option>)}
+              </Select>
+            </SettingRow>
+          ))}
+        </SettingsGroup>
+      ) : null}
     </div>
   );
 }

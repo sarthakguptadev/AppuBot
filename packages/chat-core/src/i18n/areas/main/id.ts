@@ -1036,4 +1036,7 @@ export default {
   "main.hold.title": "{agent} mencapai batas penggunaannya",
   "main.hold.until_other": "{count} bot menunggu hingga {time}",
   "main.hold.later_other": "{count} bot menunggu, dicoba lagi nanti",
+  "main.machine.alert.cpu": "CPU di {percent}%",
+  "main.machine.alert.memory": "Memori {percent}% penuh",
+  "main.machine.alert.disk": "Disk {percent}% penuh",
 } satisfies Translation<typeof en>;

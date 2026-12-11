@@ -1045,4 +1045,7 @@ export default {
   "main.hold.until_other": "{count} bots wachten tot {time}",
   "main.hold.later_one": "{count} bot wacht, later opnieuw proberen",
   "main.hold.later_other": "{count} bots wachten, later opnieuw proberen",
+  "main.machine.alert.cpu": "CPU op {percent}%",
+  "main.machine.alert.memory": "Geheugen {percent}% vol",
+  "main.machine.alert.disk": "Schijf {percent}% vol",
 } satisfies Translation<typeof en>;
