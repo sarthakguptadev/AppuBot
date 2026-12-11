@@ -129,6 +129,7 @@ export default {
   'chat.media.reveal': 'दिखाएँ',
   'chat.media.play': '{name} चलाएँ',
   'chat.plan.progress': 'योजना · {total} में से {done} पूरे',
+  'chat.plan.title': 'योजना',
   'chat.page.cantShow': 'यह पेज यहाँ नहीं दिखाया जा सकता।',
   'chat.question.ownAnswer': 'अपना जवाब लिखें',
   'chat.question.asked': '{name} ने पूछा',

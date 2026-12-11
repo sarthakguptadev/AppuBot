@@ -82,3 +82,20 @@ export function startTitle(text: string, botNames: readonly string[] = []): stri
   const space = cut.lastIndexOf(' ');
   return `${(space > START_TITLE_MAX / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
+
+/**
+ * What was typed and the files the box adds under it (one `Files: <path>` line each, the chat composer's way of handing a
+ * bot files on this computer).
+ */
+export function splitFileLines(text: string): { typed: string; paths: string[] } {
+  const lines = text.split('\n');
+  const paths: string[] = [];
+  while (lines.length && /^Files: ./.test(lines[lines.length - 1]!)) paths.unshift(lines.pop()!.slice('Files: '.length));
+  return { typed: lines.join('\n').trim(), paths };
+}
+
+/** A start with only files: its title is the first one's name. */
+export function filesTitle(paths: readonly string[], names: readonly string[]): string {
+  const first = paths[0]?.split(/[\\/]/).pop() ?? names[0] ?? '';
+  return first.length <= START_TITLE_MAX ? first : `${first.slice(0, START_TITLE_MAX - 1)}…`;
+}

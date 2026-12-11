@@ -129,6 +129,7 @@ export default {
   'chat.media.reveal': 'Tonen',
   'chat.media.play': '{name} afspelen',
   'chat.plan.progress': 'Plan · {done} van {total} klaar',
+  'chat.plan.title': 'Plan',
   'chat.page.cantShow': 'Deze pagina kan hier niet getoond worden.',
   'chat.question.ownAnswer': 'Typ je eigen antwoord',
   'chat.question.asked': '{name} vroeg',

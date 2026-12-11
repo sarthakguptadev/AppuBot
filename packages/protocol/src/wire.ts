@@ -477,7 +477,11 @@ export const Methods = {
   /** Archive a thread that isn't going (`Thread.archivedAt`), or take it out of Archived; never the main thread. */
   'threads.archive': { params: z.object({ id: Id, archived: z.boolean() }), result: ThreadSchema },
   'threads.startSide': {
-    params: z.object({ parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional() }),
+    params: z.object({
+      parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional(),
+      /** stored files (`POST /api/files`) that go with the brief, in its first message */
+      attachments: z.array(FileAttachmentSchema.pick({ id: true })).max(20).optional(),
+    }),
     result: ThreadSchema,
   },
   'threads.warm': { params: z.object({ botId: Id, threadId: Id.optional(), session: z.boolean().optional(), retry: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },

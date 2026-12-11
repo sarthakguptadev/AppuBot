@@ -129,6 +129,7 @@ export default {
   'chat.media.reveal': 'Göster',
   'chat.media.play': '{name} oynat',
   'chat.plan.progress': 'Plan · {done} / {total} tamamlandı',
+  'chat.plan.title': 'Plan',
   'chat.page.cantShow': 'Bu sayfa burada gösterilemiyor.',
   'chat.question.ownAnswer': 'Kendi yanıtınızı yazın',
   'chat.question.asked': '{name} sordu',

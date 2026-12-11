@@ -64,6 +64,9 @@ export const LibraryFolderSchema = z.object({
 });
 export type LibraryFolder = z.infer<typeof LibraryFolderSchema>;
 
+/** a folder by its path from its bot's top, names joined by "/" ("Trips/Goa") */
+const LibraryFolderPath = z.string().trim().min(1).max(LIBRARY_FOLDER_DEPTH * (LIBRARY_FOLDER_NAME_MAX + 1));
+
 /** a file put in a folder (`folderId`), or taken out of any (null), by its item's `key` */
 export const LibraryPlacementSchema = z.object({ key: z.string().min(1).max(100), folderId: Id.nullable() });
 export type LibraryPlacement = z.infer<typeof LibraryPlacementSchema>;
@@ -191,5 +194,29 @@ export const LibraryMethods = {
   'files.picture': {
     params: z.object({ messageId: Id, part: z.number().int().nonnegative() }),
     result: z.object({ mimeType: z.string(), data: z.string() }),
+  },
+  /**
+   * A bot's own Library folders, in words for it: each folder by its path ("Trips/Goa") with the files in it (key
+   * and name), and its files in no folder. `folder`: that folder only.
+   */
+  'agent.library.folders': {
+    params: z.object({ folder: LibraryFolderPath.optional() }),
+    result: z.object({ text: z.string() }),
+  },
+  /**
+   * A bot changes its own Library folders, by path and by file key (from `agent.library.folders`): `create` makes
+   * `folder` (and any level missing) with `files` in it; `rename` names `folder` `name`; `move` puts `folder` in `to`
+   * (or at the top); `delete` drops `folder` and the folders in it, the files in them staying in no folder; `place` puts
+   * `files` in `to` (made if missing), or with no `to` takes them out. No file moves on disk. What changed, in words.
+   */
+  'agent.library.organize': {
+    params: z.object({
+      action: z.enum(['create', 'rename', 'move', 'delete', 'place']),
+      folder: LibraryFolderPath.optional(),
+      name: z.string().min(1).max(LIBRARY_FOLDER_NAME_MAX).optional(),
+      to: LibraryFolderPath.optional(),
+      files: z.array(ItemKey).min(1).max(LIBRARY_MOVE_MAX).optional(),
+    }),
+    result: z.object({ text: z.string() }),
   },
 } as const;

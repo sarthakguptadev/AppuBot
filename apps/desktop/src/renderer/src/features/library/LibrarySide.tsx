@@ -3,7 +3,7 @@
 // holds; under the pointer a bot's row stars it or makes a folder in it, a folder's row has its ⋯ and a new folder
 // inside. A folder's name is typed in place. With more than six bots, the rest are a search away (All bots). What is
 // open or closed and the favourites are kept per computer.
-import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { LIBRARY_FOLDER_NAME_MAX, type Bot } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, Clock, Folder, FolderOpen, FolderPlus, Inbox, Library, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Users } from '../../components/ui/icons';
 import { BotAvatar, Icon, Input, MENU_ITEM, Menu, Popover, ROW_HOVER, ROW_PRESS, cn, type MenuItems } from '../../components/ui';
@@ -11,7 +11,9 @@ import { remember } from '../../lib/remembered';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { SIDE_BOTS, sideBots, type BotFiles } from './places';
-import { canNest, childrenOf, pathOf, type FolderInfo } from './folders';
+import { canNest, childrenOf, pathOf, subtreeOf, type FolderInfo } from './folders';
+import { botOfFiles, type DropSpot } from './drag';
+import { useDragOps } from './useDrag';
 import { useFolderOps } from './useFolders';
 
 export type Place = { kind: 'all' } | { kind: 'recent' } | { kind: 'unsorted' } | { kind: 'bot'; botId: string } | { kind: 'folder'; botId: string; folderId: string };
@@ -38,6 +40,8 @@ const ROW = 'squircle flex h-[30px] w-full min-w-0 items-center gap-2 rounded-[8
 const ROW_IDLE = 'text-fg-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_5%,transparent)] hover:text-fg';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7%,transparent)] font-medium text-fg';
 /** the side's search: a 30px rounded rectangle on a light wash, its edge darker while typing */
+/** a row a drag is over: the accent's light fill with its edge; a line above or below it to go before or after it */
+const DROP_ROW = 'data-[drop-on=into]:bg-accent-soft data-[drop-on=into]:shadow-[inset_0_0_0_1px_var(--color-accent-strong)] data-[drop-on=before]:before:absolute data-[drop-on=before]:before:inset-x-1 data-[drop-on=before]:before:-top-px data-[drop-on=before]:before:h-0.5 data-[drop-on=before]:before:rounded-full data-[drop-on=before]:before:bg-accent data-[drop-on=after]:after:absolute data-[drop-on=after]:after:inset-x-1 data-[drop-on=after]:after:-bottom-px data-[drop-on=after]:after:h-0.5 data-[drop-on=after]:after:rounded-full data-[drop-on=after]:after:bg-accent';
 /** a folder's level in the tree: 18px further in each */
 const INDENT = 18;
 /** a row's small round button (star, plus, ⋯) */
@@ -83,6 +87,12 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
     const f = naming ? ops?.byId.get(naming.id) : undefined;
     if (f) reveal(['bots', `bot:${f.botId}`, ...pathOf(ops!.byId, f.id).slice(0, -1).map((x) => `folder:${x.id}`)]);
   }, [naming?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drag = useDragOps();
+  const dragging = drag?.dragging ?? null;
+  const dragBot = dragging ? (dragging.kind === 'folder' ? dragging.folder.botId : botOfFiles(dragging.files)) : null;
+  const dragBranch = dragging?.kind === 'folder' ? subtreeOf(folders, dragging.folder.id) : null;
+  /** while dragging, rows it can't go to fade */
+  const faded = (botId: string | null) => !!dragging && (botId === null || botId !== dragBot);
   const fav = (id: string) => setSide({ favs: side.favs.includes(id) ? side.favs.filter((k) => k !== id) : [...side.favs, id] });
   const current = placeKey(place);
   const mayAdd = ops ? canNest(folders, ops.byId, null) : false;
@@ -144,6 +154,11 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
             label={f.name}
             count={f.count}
             end={inFavs ? owner(f.botId) : undefined}
+            drop={{ spot: { kind: 'folder', folderId: f.id, lines: !inFavs }, name: f.name }}
+            spring={kids.length && shut ? `open:${key}` : undefined}
+            dim={faded(f.botId) || !!dragBranch?.has(f.id)}
+            still={!!dragging}
+            onPress={(e) => drag?.pressFolder(e, f)}
             open={kids.length ? !shut : undefined}
             onToggle={() => toggle(key)}
             controls={`library-tree-${f.id}`}
@@ -182,6 +197,10 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
           lead={<BotAvatar bot={b} size={20} still />}
           label={b.name}
           count={counts.get(b.id)}
+          drop={{ spot: { kind: 'bot', botId: b.id }, name: b.name }}
+          spring={kids.length && shut ? `open:${key}` : undefined}
+          dim={faded(b.id)}
+          still={!!dragging}
           open={kids.length ? !shut : undefined}
           onToggle={() => toggle(key)}
           controls={`library-tree-${section}-${b.id}`}
@@ -211,14 +230,14 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
           />
         </label>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4">
+      <div data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4">
         {places === null ? <SideSkeleton /> : (
           <div className="flex flex-col gap-3">
             <ul className="flex flex-col gap-0.5">
-              <li><SideRow on={current === 'all'} lead={<Icon icon={Library} size={16} />} label={t('library.place.all')} count={places.total} onClick={() => onPlace({ kind: 'all' })} /></li>
-              <li><SideRow on={current === 'recent'} lead={<Icon icon={Clock} size={16} />} label={t('library.place.recent')} count={places.recent} onClick={() => onPlace({ kind: 'recent' })} /></li>
+              <li><SideRow dim={faded(null)} still={!!dragging} on={current === 'all'} lead={<Icon icon={Library} size={16} />} label={t('library.place.all')} count={places.total} onClick={() => onPlace({ kind: 'all' })} /></li>
+              <li><SideRow dim={faded(null)} still={!!dragging} on={current === 'recent'} lead={<Icon icon={Clock} size={16} />} label={t('library.place.recent')} count={places.recent} onClick={() => onPlace({ kind: 'recent' })} /></li>
               {folders.length && places.unsorted !== undefined ? (
-                <li><SideRow on={current === 'unsorted'} lead={<Icon icon={Inbox} size={16} />} label={t('library.place.unsorted')} count={places.unsorted} onClick={() => onPlace({ kind: 'unsorted' })} /></li>
+                <li><SideRow dim={!!dragging && (dragging.kind === 'folder' || !dragging.files.some((x) => x.folderId))} still={!!dragging} drop={{ spot: { kind: 'unsorted' }, name: t('library.place.unsorted') }} on={current === 'unsorted'} lead={<Icon icon={Inbox} size={16} />} label={t('library.place.unsorted')} count={places.unsorted} onClick={() => onPlace({ kind: 'unsorted' })} /></li>
               ) : null}
             </ul>
             {favs.length ? (
@@ -252,8 +271,18 @@ export function LibrarySide({ place, onPlace, places, query, onQuery, searchLabe
  * under it, listed at `controls`): a chevron button over its icon under the pointer or with focus, pointing right
  * while closed and down while open, that opens or closes it (→ and ← on the row too).
  */
-function SideRow({ on, lead, label, count, end, onClick, action, depth = 0, open, onToggle, controls }: {
+function SideRow({ on, lead, label, count, end, onClick, action, depth = 0, open, onToggle, controls, drop, spring, dim, still, onPress }: {
   on: boolean; lead: ReactNode; label: string; count?: number; end?: ReactNode; onClick: () => void; action?: ReactNode; depth?: number; open?: boolean; onToggle?: () => void; controls?: string;
+  /** what a drag can land on here, and its name for the drag's chip */
+  drop?: { spot: DropSpot; name: string };
+  /** what a drag resting here opens */
+  spring?: string;
+  /** faded while dragging (it can't take the drag, or is the drag) */
+  dim?: boolean;
+  /** a drag is on: no hover fill, no actions, no chevron */
+  still?: boolean;
+  /** a press that can become a drag */
+  onPress?: (e: ReactPointerEvent) => void;
 }) {
   const t = useT();
   const onKey = (e: KeyboardEvent) => {
@@ -262,14 +291,19 @@ function SideRow({ on, lead, label, count, end, onClick, action, depth = 0, open
   };
   const start = 8 + depth * INDENT;
   return (
-    <div className="group/side relative">
-      <button type="button" data-side-row aria-current={on ? 'page' : undefined} onClick={onClick} onKeyDown={onKey} style={{ paddingInlineStart: start }} className={cn(ROW, on ? ROW_ON : ROW_IDLE)}>
+    <div
+      data-drop={drop ? JSON.stringify(drop.spot) : undefined}
+      data-drop-name={drop?.name}
+      data-spring={spring}
+      className={cn('group/side relative rounded-[8px] transition-opacity duration-[120ms]', DROP_ROW, dim && 'opacity-40')}
+    >
+      <button type="button" data-side-row aria-current={on ? 'page' : undefined} onClick={onClick} onKeyDown={onKey} onPointerDown={onPress} onDragStart={(e) => e.preventDefault()} style={{ paddingInlineStart: start }} className={cn(ROW, on ? ROW_ON : still ? 'text-fg-2' : ROW_IDLE)}>
         <span className={cn('grid size-5 shrink-0 place-items-center', on ? 'text-fg' : 'text-muted')}>{lead}</span>
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {count ? <span className={cn('shrink-0 text-ui font-normal text-muted tabular-nums', !!action && 'group-focus-within/side:invisible group-hover/side:invisible')}>{count}</span> : null}
+        {count ? <span className={cn('shrink-0 text-ui font-normal text-muted tabular-nums', !!action && !still && 'group-focus-within/side:invisible group-hover/side:invisible')}>{count}</span> : null}
         {end ? <span className="grid shrink-0 place-items-center">{end}</span> : null}
       </button>
-      {open !== undefined ? (
+      {open !== undefined && !still ? (
         <button
           type="button"
           aria-label={t('library.folders.in', { name: label })}
@@ -282,7 +316,7 @@ function SideRow({ on, lead, label, count, end, onClick, action, depth = 0, open
           <Icon icon={ChevronRight} size={14} className={cn('transition-transform duration-[120ms] ease-out', open && 'rotate-90')} />
         </button>
       ) : null}
-      {action ? <span className="absolute inset-y-0 end-1.5 hidden items-center group-focus-within/side:flex group-hover/side:flex">{action}</span> : null}
+      {action && !still ? <span className="absolute inset-y-0 end-1.5 hidden items-center group-focus-within/side:flex group-hover/side:flex">{action}</span> : null}
     </div>
   );
 }

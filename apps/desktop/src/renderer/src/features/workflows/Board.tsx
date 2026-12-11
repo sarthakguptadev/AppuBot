@@ -83,6 +83,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   /** the run on screen (the newest, or one picked from history) and whether it is a past one */
   run: WorkflowRun | undefined;
   viewingPast: boolean;
+  /** the workflow can't be changed here (access.ts) */
+  readOnly?: boolean;
   onCamera: (c: Camera) => void;
   onRunStep: (id: string, only: boolean) => void;
   onRunAll: () => void;
@@ -91,7 +93,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   onAnswer: (nodeId: string, approve: boolean, note?: string) => void;
   /** the bars over the board: shown or not, and the toggle (the board's menu offers it) */
   hud?: { shown: boolean; toggle: () => void };
-}>(function BoardCanvas({ board, bots, tool, run, viewingPast, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
+}>(function BoardCanvas({ board, bots, tool, run, viewingPast, readOnly: locked = false, onCamera, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
   const t = useT();
   const { doc, change, selected, setSelected } = board;
   const stage = useRef<HTMLDivElement>(null);
@@ -113,7 +115,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const say = (text: string) => setSaid((s) => (s === text ? `${text} ` : text));
   const pointer = useRef<Point | null>(null);
   const fitted = useRef(false);
-  const readOnly = viewingPast;
+  const readOnly = viewingPast || locked;
   const live = !!run && !viewingPast && ['queued', 'running', 'waiting'].includes(run.status);
 
   /* ------------------------------------------------- sizes as drawn */

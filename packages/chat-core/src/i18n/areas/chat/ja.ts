@@ -126,6 +126,7 @@ export default {
   'chat.media.reveal': '表示',
   'chat.media.play': '{name} を再生',
   'chat.plan.progress': 'プラン · {total} 件中 {done} 件完了',
+  'chat.plan.title': 'プラン',
   'chat.page.cantShow': 'このページはここでは表示できません。',
   'chat.question.ownAnswer': '自分で回答を入力',
   'chat.question.asked': '{name} の質問',

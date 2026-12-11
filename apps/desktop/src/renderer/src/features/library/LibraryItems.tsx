@@ -3,7 +3,7 @@
 // own app, show it in its folder or download it, go to its chat. A picture opens the gallery of the pictures shown,
 // a clip or a document the viewer, a file on the web the browser. In select mode (or with Mod or Shift) a click picks a
 // file the computer keeps instead, which then shows a check mark and an accent edge.
-import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { LIBRARY_FOLDERS_MAX, type LibraryItem, type LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
 import { Check, Download, ExternalLink, Folder, FolderInput, FolderOpen, FolderPlus, MessageCircle, MoreHorizontal, Play, Trash2, X } from '../../components/ui/icons';
@@ -22,6 +22,7 @@ import { columnsFor, masonry } from './layout';
 import { typeGlyph } from './glyph';
 import { pathOf, treeOf } from './folders';
 import { useFolderOps, type FolderOps } from './useFolders';
+import { useDragOps } from './useDrag';
 
 export type LibraryView = 'mosaic' | 'grid' | 'list';
 
@@ -261,9 +262,14 @@ function useOpen(i: LibraryItem, src: string): [Record<string, unknown>, boolean
   const base = openProps(i, src);
   const can = canAct(i);
   const picked = !!picker?.has(i.key);
+  const drag = useDragOps();
+  const dragged = drag?.dragging?.kind === 'files' && drag.dragging.files.some((f) => f.key === i.key);
   const props = {
     ...base,
     'data-lib-key': can ? i.key : undefined,
+    style: dragged ? { opacity: 0.4 } : undefined,
+    onPointerDown: (e: ReactPointerEvent<HTMLButtonElement>) => { if (can) drag?.pressFile(e, i); },
+    onDragStart: (e: MouseEvent) => e.preventDefault(),
     'aria-pressed': picker?.on && can ? picked : undefined,
     disabled: picker?.on && !can ? true : undefined,
     onClick: (e: MouseEvent<HTMLButtonElement>) => {

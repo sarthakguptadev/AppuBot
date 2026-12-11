@@ -135,6 +135,7 @@ export default {
   'chat.media.reveal': 'Pokaż',
   'chat.media.play': 'Odtwórz {name}',
   'chat.plan.progress': 'Plan · gotowe {done} z {total}',
+  'chat.plan.title': 'Plan',
   'chat.page.cantShow': 'Tej strony nie da się tu wyświetlić.',
   'chat.question.ownAnswer': 'Wpisz własną odpowiedź',
   'chat.question.asked': '{name} zapytał',

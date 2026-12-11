@@ -90,7 +90,8 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
   onRun: () => void;
   onStop: (runId: string) => void;
   onView: (runId: string | null) => void;
-  onResume: () => void;
+  /** absent: the workflow can't be changed here, so it shows paused without Resume */
+  onResume?: () => void;
   onOlder: () => void;
   onShowStep: (nodeId: string) => void;
 }) {
@@ -126,7 +127,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
       {paused ? (
         <>
           <span className="flex h-7 items-center gap-1.5 px-2 text-[14px] text-[var(--wf-fg)]"><Icon icon={PauseCircle} size={16} className="text-[var(--wf-muted)]" />{t('workflows.paused')}</span>
-          <Tip label={t('workflows.resume')} side="bottom"><button type="button" aria-label={t('workflows.resume')} onClick={onResume} className="wf-top-icon"><Icon icon={Play} size={17} /></button></Tip>
+          {onResume ? <Tip label={t('workflows.resume')} side="bottom"><button type="button" aria-label={t('workflows.resume')} onClick={onResume} className="wf-top-icon"><Icon icon={Play} size={17} /></button></Tip> : null}
         </>
       ) : null}
       {focus && focusRun ? (

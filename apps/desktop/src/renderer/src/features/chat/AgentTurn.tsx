@@ -42,6 +42,9 @@ import { Trans } from '../../lib/Trans';
 
 /** How long a turn that just ended keeps its live layout before folding. */
 export const SETTLE_HOLD_MS = 180;
+/** the working row stays under a reply that just came in this long, then folds away (index.css .chat-working-leave) */
+export const WORKING_LINGER_MS = 500;
+const WORKING_LEAVE_MS = 240;
 
 interface Ctx {
   settled: boolean;
@@ -298,6 +301,21 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   );
 });
 
+/** True for a moment after a turn stops streaming: the working row lingers under the reply, then folds away. */
+export function useWorkingLeave(streaming: boolean): boolean {
+  const [leaving, setLeaving] = useState(false);
+  const was = useRef(streaming);
+  useEffect(() => {
+    const ended = was.current && !streaming;
+    was.current = streaming;
+    if (!ended) { if (streaming) setLeaving(false); return; }
+    setLeaving(true);
+    const timer = setTimeout(() => setLeaving(false), WORKING_LINGER_MS + WORKING_LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [streaming]);
+  return leaving;
+}
+
 function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx; ended: boolean; answers: boolean; trail: boolean }) {
   const list = useMemo(() => chunkWork(answers ? voiceFirst(liveAnswerParts(msg.parts)) : msg.parts.map((part, index) => ({ part, index }))), [msg.parts, answers]);
   // the Messages theme: the bubbles so far are one run, its newest carrying the tail
@@ -456,6 +474,8 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
   else endRef.current ??= msg.updatedAt;
   const endAt = endRef.current ?? msg.updatedAt;
   const live = phase === 'live' || phase === 'hold';
+  // with the work trail on, its status line says the bot is working, and there is no row to leave
+  const leaving = useWorkingLeave(streaming) && answers && !(trail && !msg.from);
   // a hand-off's answer is the bot's that gave it (`Message.from`), not the chat's own bot's
   const botId = msg.from?.botId ?? useStore.getState().threads.find((t) => t.id === msg.threadId)?.botId;
   const bots = useStore((s) => s.bots);
@@ -484,6 +504,11 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
             <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
           </HandoffAnswer>
         ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
+      {leaving && !live ? (
+        <div className="chat-working-leave" aria-hidden>
+          <div><BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={msg.from ? undefined : liveStepLabel(msg.parts)} mood={msg.from ? undefined : botWorkMood(msg.parts)} work={msg.from ? undefined : botWorkKind(msg.parts)} /></div>
+        </div>
+      ) : null}
     </div>
   );
 });

@@ -351,3 +351,34 @@ describe("the Library's folders", () => {
     expect(folders.list().folders.some((f) => f.id === 'fld_gone')).toBe(false);
   });
 });
+
+describe("a bot's Library folder tools", () => {
+  it('lists its own folders by path and organizes them by path and file key, never reaching another bot\'s', () => {
+    const cleo = core.services.bots.create({ name: 'Cleo', providerId: 'claude-code' });
+    const t = core.services.threads.create({ botId: cleo.id, title: 'Trip' });
+    const a = upload('beach.png', 'image/png', t.id);
+    const b = upload('plan.md', 'text/markdown', t.id);
+    core.services.threads.addMessage(message(t.id, 990, 'user', [{ type: 'file', file: a }, { type: 'file', file: b }]));
+    const me = { botId: cleo.id, threadId: t.id };
+    const tools = core.services.libraryTools;
+    const key = (f: FileAttachment) => everything({ botId: cleo.id }).find((i) => i.file?.id === f.id)!.key;
+    expect(tools.folders(me, {}).text).toContain('You have no Library folders yet.');
+    expect(tools.organize(me, { action: 'create', folder: 'Trips/Goa', files: [key(a)] }).text).toBe('Made Trips/Goa, and put 1 file in it.');
+    const listed = tools.folders(me, {}).text;
+    expect(listed).toContain('Trips/Goa/');
+    expect(listed).toContain(`${key(a)}: beach.png`);
+    expect(listed).toContain(`${key(b)}: plan.md`);
+    expect(tools.organize(me, { action: 'place', to: 'trips/goa', files: [key(b)] }).text).toBe('Put 1 file in Trips/Goa.');
+    expect(tools.organize(me, { action: 'rename', folder: 'Trips/Goa', name: 'Goa 2026' }).text).toBe('Renamed Trips/Goa to Trips/Goa 2026.');
+    expect(tools.organize(me, { action: 'move', folder: 'Trips/Goa 2026' }).text).toBe('Moved Goa 2026 to the top.');
+    expect(tools.organize(me, { action: 'delete', folder: 'Trips' }).text).toBe('Deleted Trips. 0 files now in no folder; nothing changed on disk.');
+    expect(tools.organize(me, { action: 'delete', folder: 'Goa 2026' }).text).toBe('Deleted Goa 2026. 2 files now in no folder; nothing changed on disk.');
+    expect(() => tools.organize(me, { action: 'rename', folder: 'Nowhere', name: 'X' })).toThrow(/No folder "Nowhere"/);
+    // another bot's files and folders stay out of reach
+    const song = everything({ botId: ben.id })[0]!;
+    expect(() => tools.organize(me, { action: 'place', to: 'Music', files: [song.key] })).toThrow('Only your own files go in your folders.');
+    expect(() => tools.organize(me, { action: 'place', to: 'Music', files: ['msg_nope:0'] })).toThrow('A file key is not in the Library');
+    expect(tools.folders(me, {}).text).not.toContain('Music');
+    expect(tools.folders(me, {}).text).not.toContain('Mixes');
+  });
+});

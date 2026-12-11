@@ -22,7 +22,7 @@ import { ThreadPanel } from './ThreadPanel';
 import { statusText } from './status';
 import { ThreadsEmpty } from './ThreadsEmpty';
 import { loadPanelWidth, savePanelWidth } from './panelSize';
-import { START_DRAFT, commitStart, dismissStartError, dismissTook, isPendingId, pendingThread, queueStart, reassignStart, undoStart, useStarts } from './starts';
+import { START_DRAFT, clearRestoredFiles, commitStart, dismissStartError, dismissTook, isPendingId, pendingThread, queueStart, reassignStart, undoStart, useStarts, type StartImage } from './starts';
 import './threads.css';
 
 const BOT_KEY = 'appubot.threads.bot';
@@ -222,6 +222,8 @@ export function ThreadsPage() {
   useEffect(() => {
     if (!restore) return;
     pickBot(restore.botId);
+    // the box took the files back when it mounted (`seed`); a later visit starts it empty
+    clearRestoredFiles();
   }, [restore, pickBot]);
 
   const groups = useMemo(() => {
@@ -245,10 +247,10 @@ export function ThreadsPage() {
   // leaving the page sends a start still waiting
   useEffect(() => () => { void commitStart(); }, []);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, images: StartImage[], files?: File[]) => {
     if (!bot) return false;
     const names = getState().bots.map((b) => b.name);
-    return queueStart(bot.id, text, names);
+    return queueStart(bot.id, text, names, images, files);
   }, [bot]);
 
   const box = (
@@ -256,6 +258,7 @@ export function ThreadsPage() {
       <StartError />
       <Composer
         key={`start-${restore?.n ?? 0}`}
+        seed={restore && restore.images.length + restore.paths.length + restore.blobs.length > 0 ? restore : undefined}
         bot={bot}
         draftKey={START_DRAFT}
         placeholder={t('threads.placeholder')}
