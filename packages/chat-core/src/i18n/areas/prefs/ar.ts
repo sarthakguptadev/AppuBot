@@ -64,6 +64,7 @@ export default {
   "prefs.kw.clock": "وقت تنسيق ساعة time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "حركة رسوم متحركة نقاط بكسلات خلفية محادثة فارغة dither dots pixels animation motion empty chat background field",
   "prefs.kw.tooltips": "تلميحات مساعدة تسميات tooltips tooltip hints hover labels titles help",
+  "prefs.kw.sounds": "أصوات صوت نقرة نغمة تنبيه sounds",
   "prefs.kw.shape": "أزرار شكل دائري حبة دائرة زوايا مستديرة مربع buttons shape round pill pills circle circles squircle corners rounded square",
   "prefs.kw.language": "لغة ترجمة واجهة language locale translation interface idioma langue sprache lingua",
   "prefs.kw.model": "افتراضي مزوّد وكيل نموذج default provider agent claude codex model",

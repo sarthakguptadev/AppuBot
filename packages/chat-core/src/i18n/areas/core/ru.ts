@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Точечные тени медленно плывут за пустым чатом. Нажмите на пустое место — пойдёт рябь. Неподвижен при включённом уменьшении движения.',
   'appearance.tooltips': 'Подсказки',
   'appearance.tooltips.desc': 'Небольшие подписи, которые появляются, когда указатель задерживается на кнопке.',
+  'appearance.sounds': 'Звуки',
+  'appearance.sounds.desc': 'Тихий щелчок при выборе и низкий звук при ошибках.',
   'appearance.chatBackground': 'Фон чата',
   'appearance.chatBackground.none': 'Нет',
   'appearance.chatBackground.mountains': 'Горы',

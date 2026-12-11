@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Gestippelde schaduwen die langzaam achter een lege chat drijven. Klik op lege ruimte voor een rimpeling. Blijft stil met Beweging verminderen aan.',
   'appearance.tooltips': 'Tooltips',
   'appearance.tooltips.desc': 'Kleine labels die verschijnen wanneer de aanwijzer op een knop rust.',
+  'appearance.sounds': 'Geluiden',
+  'appearance.sounds.desc': 'Een zachte klik als je iets kiest, en een lage toon bij fouten.',
   'appearance.chatBackground': 'Chatachtergrond',
   'appearance.chatBackground.none': 'Geen',
   'appearance.chatBackground.mountains': 'Bergen',

@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'تظليل منقّط ينساب ببطء خلف محادثة فارغة. انقر على مساحة فارغة لتموّج. تبقى ساكنة مع تقليل الحركة.',
   'appearance.tooltips': 'تلميحات الأدوات',
   'appearance.tooltips.desc': 'تسميات صغيرة تظهر عند توقف المؤشر فوق زر.',
+  'appearance.sounds': 'الأصوات',
+  'appearance.sounds.desc': 'نقرة خفيفة عند اختيار شيء، ونغمة منخفضة عند الأخطاء.',
   'appearance.chatBackground': 'خلفية الدردشة',
   'appearance.chatBackground.none': 'بلا',
   'appearance.chatBackground.mountains': 'جبال',

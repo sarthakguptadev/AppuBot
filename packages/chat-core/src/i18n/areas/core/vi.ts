@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Bóng chấm trôi chậm phía sau cuộc trò chuyện trống. Nhấp vào khoảng trống để tạo gợn sóng. Đứng yên khi bật Giảm chuyển động.',
   'appearance.tooltips': 'Chú giải công cụ',
   'appearance.tooltips.desc': 'Những nhãn nhỏ hiện ra khi con trỏ dừng trên một nút.',
+  'appearance.sounds': 'Âm thanh',
+  'appearance.sounds.desc': 'Tiếng tách nhẹ khi bạn chọn, và âm trầm khi có lỗi.',
   'appearance.chatBackground': 'Nền trò chuyện',
   'appearance.chatBackground.none': 'Không',
   'appearance.chatBackground.mountains': 'Núi non',

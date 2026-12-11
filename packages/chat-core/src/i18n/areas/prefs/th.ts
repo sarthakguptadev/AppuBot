@@ -64,6 +64,7 @@ export default {
   "prefs.kw.clock": "เวลา รูปแบบ นาฬิกา ชั่วโมง time format 12 24 hour clock am pm",
   "prefs.kw.animatedBackground": "แอนิเมชัน การเคลื่อนไหว จุด พิกเซล พื้นหลัง แชทว่าง dither dots pixels animation motion empty chat background field",
   "prefs.kw.tooltips": "คำแนะนำเครื่องมือ คำใบ้ ป้ายกำกับ ความช่วยเหลือ tooltips tooltip hints hover labels titles help",
+  "prefs.kw.sounds": "เสียง คลิก sounds",
   "prefs.kw.shape": "ปุ่ม รูปทรง กลม แคปซูล วงกลม มุม โค้งมน สี่เหลี่ยม buttons shape round pill pills circle circles squircle corners rounded square",
   "prefs.kw.language": "ภาษา การแปล อินเทอร์เฟซ language locale translation interface idioma langue sprache lingua",
   "prefs.kw.model": "ค่าเริ่มต้น ผู้ให้บริการ เอเจนต์ โมเดล default provider agent claude codex model",

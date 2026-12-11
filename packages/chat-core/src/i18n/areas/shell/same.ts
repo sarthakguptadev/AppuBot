@@ -7,11 +7,11 @@ import type { LocaleCode } from '../../locales';
 export const same: Partial<Record<LocaleCode, string[]>> = {
   nl: ['nav.computers', 'planning.title', 'planning.week', 'bots.shape.robot', 'dashboard.chart.max', 'dashboard.chart.volume', 'workflows.chat.model'],
   es: ['bots.shape.robot', 'dashboard.chart.total'],
-  fr: ['bots.shape.robot', 'dashboard.size.wide', 'dashboard.chart.total', 'dashboard.chart.max', 'dashboard.chart.volume'],
+  fr: ['bots.shape.robot', 'dashboard.size.wide', 'dashboard.chart.total', 'dashboard.chart.max', 'dashboard.chart.volume', 'workflows.versions.label'],
   id: ['bots.shape.robot', 'dashboard.chart.total', 'dashboard.chart.volume', 'workflows.chat.model'],
   it: ['bots.shape.robot', 'dashboard.chart.volume'],
   pl: ['bots.shape.robot', 'workflows.chat.model'],
   tr: ['bots.shape.robot', 'workflows.chat.model'],
-  de: ['dashboard.chart.max'],
+  de: ['dashboard.chart.max', 'workflows.versions.label', 'workflows.versions.live'],
   'pt-BR': ['dashboard.chart.total', 'dashboard.chart.volume'],
 };

@@ -188,6 +188,8 @@ export default {
   'appearance.animatedBackground.desc': 'Крапчасті тіні, що повільно пливуть за порожнім чатом. Клацніть порожнє місце для хвилі. Нерухомі, коли ввімкнено зменшення руху.',
   'appearance.tooltips': 'Підказки',
   'appearance.tooltips.desc': 'Невеликі підписи, що з’являються, коли вказівник затримується на кнопці.',
+  'appearance.sounds': 'Звуки',
+  'appearance.sounds.desc': 'Тихе клацання під час вибору й низький звук у разі помилок.',
   'appearance.chatBackground': 'Фон чату',
   'appearance.chatBackground.none': 'Немає',
   'appearance.chatBackground.mountains': 'Гори',
