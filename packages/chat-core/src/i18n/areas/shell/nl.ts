@@ -1233,6 +1233,7 @@ export default {
   'library.favourites.add': 'Aan favorieten toevoegen',
   'library.favourites.remove': 'Uit favorieten verwijderen',
   'library.moveTo': 'Verplaatsen naar',
+  'library.moveToBot': 'Verplaatsen naar {name}',
   'library.move': 'Verplaatsen',
   'library.takeOut': 'Uit de map halen',
   'library.undo': 'Ongedaan maken',

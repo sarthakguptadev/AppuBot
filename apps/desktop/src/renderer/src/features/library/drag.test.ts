@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryFolder, LibraryItem } from '@appubot/protocol';
 import { botOfFiles, dragScroll, land, zoneOf } from './drag';
+import { ANY_BOT } from '@appubot/protocol';
 
 const f = (id: string, parentId: string | null, botId = 'bot_a'): LibraryFolder => ({ id, botId, parentId, name: id, createdAt: 0 });
 const folders = [f('r', null), f('y', 'r'), f('q', 'y'), f('a', null), f('b', null), f('m', null, 'bot_b')];
@@ -22,6 +23,15 @@ describe('dragging in the Library', () => {
     expect(land({ kind: 'files', files: [file('1'), file('3', 'bot_b')] }, { kind: 'folder', folderId: 'r' }, folders)).toEqual({ ok: false, why: 'mixed' });
     expect(land({ kind: 'files', files: [file('2', 'bot_a', 'a')] }, { kind: 'folder', folderId: 'a' }, folders)).toBeNull();
     expect(botOfFiles(one.files)).toBe('bot_a');
+  });
+
+  it("lets a workflow's outputs into any bot's folders, and with a bot's files only into that bot's", () => {
+    const out = (key: string, folderId?: string): LibraryItem => ({ ...file(key, 'bot_a', folderId), workflow: { id: 'wf', name: 'Brief' } });
+    expect(botOfFiles([out('w1'), out('w2')])).toBe(ANY_BOT);
+    expect(land({ kind: 'files', files: [out('w1')] }, { kind: 'folder', folderId: 'm' }, folders)).toEqual({ ok: true, zone: 'into', into: 'm' });
+    expect(botOfFiles([out('w1'), file('1', 'bot_b')])).toBe('bot_b');
+    expect(land({ kind: 'files', files: [out('w1'), file('1', 'bot_b')] }, { kind: 'folder', folderId: 'r' }, folders)).toEqual({ ok: false, why: 'otherBot' });
+    expect(land({ kind: 'files', files: [out('w1', 'm')] }, { kind: 'folder', folderId: 'm' }, folders)).toBeNull();
   });
 
   it('takes files out on Not in a folder only when one is in a folder, and makes a folder on the new-folder tile', () => {

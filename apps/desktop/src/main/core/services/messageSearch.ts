@@ -11,7 +11,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fileKind, libraryType, messageRawText } from '@appubot/chat-core';
-import { stripMarkdown, WORKFLOW_CHAT_RUN, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
+import { ANY_BOT, stripMarkdown, WORKFLOW_CHAT_RUN, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
 import type { LiveFolders } from './libraryFolders';
@@ -497,15 +497,16 @@ export class MessageSearchService {
     return { stats, seen: this.indexing ? null : seen };
   }
 
-  /** each shown file's bot, by its item key (those not in the Library are left out) */
+  /** each shown file's bot (ANY_BOT for a workflow's output), by its item key (those not in the Library are left out) */
   botsOf(keys: string[]): Map<string, string> {
     const out = new Map<string, string>();
     const db = this.open();
     if (!db || !keys.length) return out;
     this.flush();
+    const wf = this.workflowChats();
     this.eachShown(db, 'mid, n, k', [`${KEY_SQL} IN (SELECT value FROM json_each(?))`], [JSON.stringify(keys)], this.shownFiles(), (r) => {
       const t = this.ctx.store.threads.get(String(r.thread));
-      if (t) out.set(keyOf(r), t.botId);
+      if (t) out.set(keyOf(r), wf.has(t.id) ? ANY_BOT : t.botId);
     });
     return out;
   }

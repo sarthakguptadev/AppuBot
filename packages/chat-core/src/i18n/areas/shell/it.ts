@@ -1233,6 +1233,7 @@ export default {
   'library.favourites.add': 'Aggiungi ai preferiti',
   'library.favourites.remove': 'Rimuovi dai preferiti',
   'library.moveTo': 'Sposta in',
+  'library.moveToBot': 'Sposta in {name}',
   'library.move': 'Sposta',
   'library.takeOut': 'Togli dalla cartella',
   'library.undo': 'Annulla',

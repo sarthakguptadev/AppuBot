@@ -1206,6 +1206,7 @@ export default {
   'library.favourites.add': 'Tambahkan ke favorit',
   'library.favourites.remove': 'Hapus dari favorit',
   'library.moveTo': 'Pindahkan ke',
+  'library.moveToBot': 'Pindahkan ke {name}',
   'library.move': 'Pindahkan',
   'library.takeOut': 'Keluarkan dari folder',
   'library.undo': 'Urungkan',

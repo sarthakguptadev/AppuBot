@@ -5,7 +5,7 @@
 // it from the header's filter menu, and more come as the page scrolls. Select (or Mod, Shift or a drag across empty
 // space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import type { Bot, LibraryItem, LibraryType, MethodParams } from '@appubot/protocol';
+import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParams } from '@appubot/protocol';
 import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
@@ -32,6 +32,7 @@ import { DragContext, useDrag } from './useDrag';
 import { botOfFiles } from './drag';
 import './library.css';
 import { sideBots } from './places';
+import { botName, useBotNames } from './botNames';
 
 /** items asked for at once */
 const PAGE = 60;
@@ -97,6 +98,7 @@ export function LibraryView() {
   /** where the files were scrolled to, for coming back from a file */
   const top = useRef(0);
   const bots = useStore((s) => s.bots);
+  const names = useBotNames();
   const connected = useStore((s) => s.conn === 'connected');
   const now = useNow(60_000);
   const [items, setItems] = useState<LibraryItem[] | null>(null);
@@ -215,7 +217,7 @@ export function LibraryView() {
   }), [sel, order, busy]);
   const endSelect = () => { setSel(NO_SELECTION); setBar({ face: 'normal' }); };
   /** the bar's Move: picked files go, and select mode ends */
-  const move = moves?.map((m) => ({ ...m, onSelect: () => { m.onSelect(); endSelect(); } })) ?? null;
+  const move = moves?.map((m) => ({ ...m, onSelect: () => { m.onSelect(); endSelect(); }, ...(m.items ? { items: m.items.map((x) => ({ ...x, onSelect: () => { x.onSelect(); endSelect(); } })) } : {}) })) ?? null;
 
   /** files gone from the computer: off the page and out of the type and place counts */
   const forget = (keys: Set<string>) => {
@@ -292,7 +294,7 @@ export function LibraryView() {
   const content = useRef<HTMLDivElement>(null);
   const marquee = useMarquee(scroller, content, sel, setSel, !busy && !!items?.length && !folders.naming);
   const placeName = f.place.kind === 'all' ? t('library.place.all') : f.place.kind === 'recent' ? t('library.place.recent') : f.place.kind === 'unsorted' ? t('library.place.unsorted')
-    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : f.place.kind === 'workflow' ? placeWorkflow?.name || t('library.workflow.untitled') : placeBot?.name ?? t('library.place.all');
+    : f.place.kind === 'folder' ? placeFolder?.name ?? '' : f.place.kind === 'workflow' ? placeWorkflow?.name || t('library.workflow.untitled') : (placeBot && names.get(placeBot.id)) || t('library.place.all');
   /** where a new folder from the header goes: in the open bot or folder (null when it can't nest there) */
   const newHere = f.place.kind === 'bot' ? { botId: f.place.botId, parentId: null } : f.place.kind === 'folder' ? { botId: f.place.botId, parentId: f.place.folderId } : null;
   const pickable = sideBots(bots, places.data?.bots ?? [], new Set()).ordered;
@@ -331,10 +333,10 @@ export function LibraryView() {
   });
   const dragging = drag.ops.dragging;
   const dragBot = dragging?.kind === 'files' ? botOfFiles(dragging.files) : null;
-  /** while files of one bot are dragged: the tile that makes a folder with them, where this place can hold one */
-  const ghost = dragBot && folders.list && f.place.kind !== 'recent' && f.place.kind !== 'unsorted' && f.place.kind !== 'workflow' && (f.place.kind === 'all' || f.place.botId === dragBot)
-    ? { botId: dragBot, parentId: f.place.kind === 'folder' ? f.place.folderId : null }
-    : null;
+  /** while files of one bot (or a workflow's outputs) are dragged: the tile that makes a folder with them, where this place can hold one */
+  const ghostBot = !dragBot || f.place.kind === 'recent' || f.place.kind === 'unsorted' || f.place.kind === 'workflow' ? null
+    : f.place.kind === 'all' ? (dragBot === ANY_BOT ? null : dragBot) : dragBot === ANY_BOT || f.place.botId === dragBot ? f.place.botId : null;
+  const ghost = ghostBot && folders.list ? { botId: ghostBot, parentId: f.place.kind === 'folder' ? f.place.folderId : null } : null;
   /** the page as a place to drop on, once a drag has opened it */
   const pageDrop = sprung && dragging ? (f.place.kind === 'folder' ? { kind: 'folder', folderId: f.place.folderId } : f.place.kind === 'bot' ? { kind: 'bot', botId: f.place.botId } : null) : null;
 
@@ -399,7 +401,7 @@ export function LibraryView() {
               places={places.data}
               query={f.query}
               onQuery={(q) => set({ query: q })}
-              searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: placeBot.name }) : t('library.search')}
+              searchLabel={f.place.kind === 'folder' && placeFolder ? t('library.searchIn', { name: placeFolder.name }) : f.place.kind === 'bot' && placeBot ? t('library.searchIn', { name: names.get(placeBot.id) ?? placeBot.name }) : t('library.search')}
             />
           </div>
           <div className="relative flex min-w-0 flex-1 flex-col">
@@ -566,13 +568,14 @@ function useMarquee(scroller: RefObject<HTMLDivElement | null>, content: RefObje
  * then each folder it is in), each a step that goes there.
  */
 function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; onPlace: (p: Place) => void }) {
-  const bot = useStore((s) => (place.kind === 'bot' || place.kind === 'folder' ? s.bots.find((b) => b.id === place.botId) : undefined));
+  const bots = useStore((s) => s.bots);
+  const bot = place.kind === 'bot' || place.kind === 'folder' ? bots.find((b) => b.id === place.botId) : undefined;
   const folders = useContext(FoldersContext);
   if (place.kind === 'folder' && bot) {
     const path = pathOf(folders?.byId ?? new Map(), place.folderId);
     return (
       <nav aria-label={name} className="flex min-w-0 max-w-full items-center gap-0.5">
-        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} data-drop={JSON.stringify({ kind: 'bot', botId: bot.id })} data-drop-name={bot.name} data-spring={`bot:${bot.id}`} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{bot.name}</span></button>
+        <button type="button" onClick={() => onPlace({ kind: 'bot', botId: bot.id })} data-drop={JSON.stringify({ kind: 'bot', botId: bot.id })} data-drop-name={botName(bots, bot.id)} data-spring={`bot:${bot.id}`} className={CRUMB}><BotAvatar bot={bot} size={18} still /><span className="truncate">{botName(bots, bot.id)}</span></button>
         {path.slice(0, -1).map((x) => (
           <span key={x.id} className="flex min-w-0 items-center gap-0.5">
             <Icon icon={ChevronRight} size={14} className="shrink-0 text-muted" />

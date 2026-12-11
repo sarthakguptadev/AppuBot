@@ -4,7 +4,7 @@
  * `&library=error` fails to load, `&library=slow` takes a while, `&library=deny` won't delete or save. Appu's and
  * Ledger's files sit in a few folders.
  */
-import { FolderChangeRefused, LibraryQuerySchema, changeFolders, type LibraryFolder, type LibraryPlacement, type FileAttachment, type LibraryItem, type LibraryKind, type LibraryType } from '@appubot/protocol';
+import { ANY_BOT, FolderChangeRefused, LibraryQuerySchema, changeFolders, type LibraryFolder, type LibraryPlacement, type FileAttachment, type LibraryItem, type LibraryKind, type LibraryType } from '@appubot/protocol';
 import { libraryType } from '@appubot/chat-core';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, T0 } from './mockIds';
@@ -148,7 +148,7 @@ export function createLibraryHandlers(mode: string | null): LibraryHandlers {
       const before = { folders, placed: Object.fromEntries(placed) };
       let after;
       try {
-        after = changeFolders(before, c, { bots, botOf: (k) => all.find((i) => i.key === k)?.botId });
+        after = changeFolders(before, c, { bots, botOf: (k) => { const i = all.find((x) => x.key === k); return i?.workflow ? ANY_BOT : i?.botId; } });
       } catch (e) {
         if (e instanceof FolderChangeRefused) throw new GatewayError(e.why === 'folder' || e.why === 'file' || e.why === 'bot' ? 'not_found' : 'limit', e.message);
         throw e;

@@ -4,10 +4,10 @@
 // a clip or a document the viewer, a file on the web the browser. In select mode (or with Mod or Shift) a click picks a
 // file the computer keeps instead, which then shows a check mark and an accent edge.
 import { createContext, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { LIBRARY_FOLDERS_MAX, type LibraryItem, type LibraryType } from '@appubot/protocol';
+import { ANY_BOT, LIBRARY_FOLDERS_MAX, type LibraryItem, type LibraryType } from '@appubot/protocol';
 import { bytes, clockTime, fileExtLabel, fileTitle, libraryType } from '@appubot/chat-core';
 import { Check, Download, ExternalLink, Folder, FolderInput, FolderOpen, FolderPlus, MessageCircle, MoreHorizontal, Play, Trash2, Waypoints, X } from '../../components/ui/icons';
-import { Icon, Menu, RevealImg, cn, type MenuItem, type MenuItems } from '../../components/ui';
+import { BotAvatar, Icon, Menu, RevealImg, cn, type MenuItem, type MenuItems } from '../../components/ui';
 import { ROW_HOVER } from '../../components/layout/PanelChrome';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
@@ -23,6 +23,8 @@ import { typeGlyph } from './glyph';
 import { pathOf, treeOf } from './folders';
 import { useFolderOps, type FolderOps } from './useFolders';
 import { useDragOps } from './useDrag';
+import { botOfFiles } from './drag';
+import { botName, useBotNames } from './botNames';
 
 export type LibraryView = 'mosaic' | 'grid' | 'list';
 
@@ -82,7 +84,7 @@ interface Where { chat: string; bot: string; folder: string; workflow: string }
  */
 function useWhere(i: LibraryItem): Where {
   const title = useStore((s) => s.threads.find((x) => x.id === i.threadId)?.title?.trim() ?? '');
-  const bot = useStore((s) => s.bots.find((b) => b.id === i.botId)?.name ?? '');
+  const bot = useStore((s) => botName(s.bots, i.botId));
   const ops = useFolderOps();
   const here = useContext(WorkflowPlace);
   const folder = i.folderId && ops ? pathOf(ops.byId, i.folderId).map((f) => f.name).join(' › ') : '';
@@ -185,32 +187,52 @@ function useItemMenu(i: LibraryItem): MenuItems {
   }
   items.push({ label: t('library.goToChat'), icon: MessageCircle, onSelect: () => void goToChat(chat) });
   const move = useMoveItems([i]);
-  if (move) items.push({ label: t('library.moveTo'), icon: FolderInput, onSelect: () => undefined, items: move });
+  if (move && i.workflow) items.push(...move.map((m) => (m.items ? { ...m, label: t('library.moveToBot', { name: m.label }) } : m)));
+  else if (move) items.push({ label: t('library.moveTo'), icon: FolderInput, onSelect: () => undefined, items: move });
   if (picker && canAct(i)) items.push('separator', { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => picker.remove(i) });
   return items;
 }
 
 /**
  * Where files can move: the folders of the bot they came from as a tree (the one they are all in checked), out of any
- * folder, or into a new one. Null when they can't move: files of more than one bot, of a bot that is gone, kept only
- * inside a message, or with nowhere to go.
+ * folder, or into a new one. A workflow's outputs go in any bot's folders: one submenu per bot, each with its folders
+ * and a new one. Null when they can't move: files of more than one bot, of a bot that is gone, kept only inside a
+ * message, or with nowhere to go.
  */
 export function useMoveItems(files: LibraryItem[], given?: FolderOps): MenuItem[] | null {
   const near = useFolderOps();
   const ops = given ?? near;
-  const botId = files[0]?.botId;
-  const bot = useStore((s) => s.bots.some((b) => b.id === botId));
-  if (!ops?.list || !files.length || !bot || files.some((f) => f.botId !== botId || !canAct(f))) return null;
+  const bots = useStore((s) => s.bots);
+  const names = useBotNames();
+  const owner = botOfFiles(files);
+  if (!ops?.list || !owner || files.some((f) => !canAct(f))) return null;
+  const list = ops.list;
   const here = files.every((f) => f.folderId === files[0]!.folderId) ? files[0]!.folderId : undefined;
-  const out: MenuItem[] = treeOf(ops.list, botId!).map(({ folder, level }) => ({
-    label: folder.name,
-    leading: <span className="flex items-center" style={{ paddingInlineStart: level * 16 }}><Icon icon={Folder} size={16} /></span>,
-    checked: folder.id === here,
-    disabled: folder.id === here,
-    onSelect: () => ops.move(files, folder.id),
-  }));
-  if (files.some((f) => f.folderId)) out.push({ label: t('library.takeOut'), icon: X, onSelect: () => ops.move(files, null) });
-  if (ops.list.length < LIBRARY_FOLDERS_MAX) out.push({ label: t('library.folder.new'), icon: FolderPlus, separatorBefore: out.length > 0, onSelect: () => void ops.create(botId!, null, 'side', files) });
+  const room = list.length < LIBRARY_FOLDERS_MAX;
+  const into = (botId: string): Omit<MenuItem, 'items' | 'more'>[] => {
+    const out: Omit<MenuItem, 'items' | 'more'>[] = treeOf(list, botId).map(({ folder, level }) => ({
+      label: folder.name,
+      leading: <span className="flex items-center" style={{ paddingInlineStart: level * 16 }}><Icon icon={Folder} size={16} /></span>,
+      checked: folder.id === here,
+      disabled: folder.id === here,
+      onSelect: () => ops.move(files, folder.id),
+    }));
+    if (room) out.push({ label: t('library.folder.new'), icon: FolderPlus, separatorBefore: out.length > 0, onSelect: () => void ops.create(botId, null, 'side', files) });
+    return out;
+  };
+  const takeOut: MenuItem | null = files.some((f) => f.folderId) ? { label: t('library.takeOut'), icon: X, onSelect: () => ops.move(files, null) } : null;
+  if (owner === ANY_BOT) {
+    const out: MenuItem[] = bots.flatMap((b) => {
+      const items = into(b.id);
+      return items.length ? [{ label: names.get(b.id) ?? b.name, leading: <BotAvatar bot={b} size={16} still />, onSelect: () => undefined, items }] : [];
+    });
+    if (takeOut) out.push({ ...takeOut, separatorBefore: out.length > 0 });
+    return out.length ? out : null;
+  }
+  if (!bots.some((b) => b.id === owner)) return null;
+  const out: MenuItem[] = into(owner);
+  if (takeOut) out.splice(out.length - (room ? 1 : 0), 0, takeOut);
+  if (room && out.length > 1) { out[out.length - 1] = { ...out[out.length - 1]!, separatorBefore: true }; }
   return out.length ? out : null;
 }
 

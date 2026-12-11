@@ -10,6 +10,7 @@ import { onLibraryFolders } from '../../lib/events';
 import { pushToast, useStore } from '../../lib/store';
 import { t, tn } from '../../lib/i18n';
 import { batches, childrenOf, freeName, subtreeOf, type FolderInfo } from './folders';
+import { botName } from './botNames';
 
 /** a folder's name field: in the side panel or on its tile; `fresh` for one just made */
 export interface Naming { id: string; where: 'side' | 'tile'; fresh: boolean }
@@ -242,7 +243,7 @@ export function useFolders(o: {
       if (!base || !f) return;
       const ids = subtreeOf(base.folders, id);
       const gone = base.folders.flatMap((x, at) => (ids.has(x.id) ? [{ folder: x, at }] : []));
-      const bot = bots.find((b) => b.id === f.botId)?.name ?? '';
+      const bot = botName(bots, f.botId);
       live.current.onGone(ids, f.botId);
       change({ type: 'delete', id }, (r) => {
         live.current.onChanged();
@@ -267,7 +268,7 @@ export function useFolders(o: {
       const from = f.parentId;
       const ok = change({ type: 'move', id, parentId, ...(before ? { before } : {}) });
       if (!ok || from === parentId) return;
-      const place = parentId ? q.current.shown?.folders.find((x) => x.id === parentId)?.name ?? '' : bots.find((b) => b.id === f.botId)?.name ?? '';
+      const place = parentId ? q.current.shown?.folders.find((x) => x.id === parentId)?.name ?? '' : botName(bots, f.botId);
       pushToast({
         level: 'success',
         title: t('library.folder.moved', { name: f.name, place }),

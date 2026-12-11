@@ -1206,6 +1206,7 @@ export default {
   'library.favourites.add': 'เพิ่มในรายการโปรด',
   'library.favourites.remove': 'นำออกจากรายการโปรด',
   'library.moveTo': 'ย้ายไปที่',
+  'library.moveToBot': 'ย้ายไปที่ {name}',
   'library.move': 'ย้าย',
   'library.takeOut': 'นำออกจากโฟลเดอร์',
   'library.undo': 'เลิกทำ',
