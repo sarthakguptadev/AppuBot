@@ -5,13 +5,13 @@ import type { LocaleCode } from '../../locales';
  * which the check for English left untranslated would otherwise flag. Keep it short: most strings translate.
  */
 export const same: Partial<Record<LocaleCode, string[]>> = {
-  nl: ['nav.computers', 'planning.title', 'planning.week', 'bots.shape.robot', 'dashboard.chart.max'],
+  nl: ['nav.computers', 'planning.title', 'planning.week', 'bots.shape.robot', 'dashboard.chart.max', 'dashboard.chart.volume'],
   es: ['bots.shape.robot', 'dashboard.chart.total'],
-  fr: ['bots.shape.robot', 'dashboard.size.wide', 'dashboard.chart.total', 'dashboard.chart.max'],
-  id: ['bots.shape.robot', 'dashboard.chart.total'],
-  it: ['bots.shape.robot'],
+  fr: ['bots.shape.robot', 'dashboard.size.wide', 'dashboard.chart.total', 'dashboard.chart.max', 'dashboard.chart.volume'],
+  id: ['bots.shape.robot', 'dashboard.chart.total', 'dashboard.chart.volume'],
+  it: ['bots.shape.robot', 'dashboard.chart.volume'],
   pl: ['bots.shape.robot'],
   tr: ['bots.shape.robot'],
   de: ['dashboard.chart.max'],
-  'pt-BR': ['dashboard.chart.total'],
+  'pt-BR': ['dashboard.chart.total', 'dashboard.chart.volume'],
 };
