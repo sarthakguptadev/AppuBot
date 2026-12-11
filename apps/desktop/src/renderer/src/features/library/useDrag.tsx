@@ -13,6 +13,7 @@ import { t, tn, useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { DRAG_START, FLASH_MS, SPRING_MS, botOfFiles, dragScroll, land, zoneOf, type DropSpot, type Dragged, type Landing } from './drag';
 import { itemName } from './LibraryItems';
+import { botName } from './botNames';
 
 export interface DragOps {
   /** what is being dragged: set as a drag starts and cleared as it ends */
@@ -94,7 +95,7 @@ export function useDrag(o: {
     const lineName = (dragged: Dragged, into: string | null) => {
       if (dragged.kind !== 'folder' || into === dragged.folder.parentId) return '';
       if (into) return live.current.folders?.find((x) => x.id === into)?.name ?? '';
-      return useStore.getState().bots.find((b) => b.id === dragged.folder.botId)?.name ?? '';
+      return botName(useStore.getState().bots, dragged.folder.botId);
     };
     const tick = () => {
       const { x, y } = pos.current;
@@ -181,7 +182,7 @@ function Chip({ ref, dragged, hint, start }: { ref: Ref<HTMLDivElement>; dragged
   const bots = useStore((s) => s.bots);
   const files = dragged.kind === 'files' ? dragged.files : [];
   const name = dragged.kind === 'folder' ? dragged.folder.name : files.length === 1 ? itemName(files[0]!) : tn('library.folder.files', files.length);
-  const bot = bots.find((b) => b.id === (dragged.kind === 'folder' ? dragged.folder.botId : botOfFiles(files)))?.name ?? '';
+  const bot = botName(bots, dragged.kind === 'folder' ? dragged.folder.botId : botOfFiles(files));
   return (
     <div
       ref={ref}

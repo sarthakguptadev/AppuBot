@@ -1236,6 +1236,7 @@ export default {
   'library.favourites.add': 'Favorilere ekle',
   'library.favourites.remove': 'Favorilerden çıkar',
   'library.moveTo': 'Şuraya taşı',
+  'library.moveToBot': '{name} botuna taşı',
   'library.move': 'Taşı',
   'library.takeOut': 'Klasörden çıkar',
   'library.undo': 'Geri al',

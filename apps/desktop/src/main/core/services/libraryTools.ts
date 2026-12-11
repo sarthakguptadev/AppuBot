@@ -4,7 +4,7 @@
  * reaches its own folders and files; another bot's stay out of sight. Changes go through the folders service, so the
  * page shows them at once. Each answer is in words for the bot.
  */
-import { LIBRARY_FOLDER_DEPTH, LIBRARY_MOVE_MAX, newId, type LibraryFolder, type LibraryFolderChange, type LibraryItem, type MethodParams, type MethodResult } from '@appubot/protocol';
+import { ANY_BOT, LIBRARY_FOLDER_DEPTH, LIBRARY_MOVE_MAX, newId, type LibraryFolder, type LibraryFolderChange, type LibraryItem, type MethodParams, type MethodResult } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { RpcError } from '../util';
@@ -119,7 +119,10 @@ export class LibraryTools {
       if (!keys?.length) return;
       const bots = this.ctx.s.search.botsOf(keys);
       if (keys.some((k) => !bots.has(k))) throw new RpcError('not_found', WHY.file!);
-      if (keys.some((k) => bots.get(k) !== a.botId)) throw new RpcError('invalid_params', WHY.otherBot!);
+      // a workflow's output is the bot's once it is in one of the bot's folders
+      const { placed, byId } = this.ctx.s.libraryFolders.live();
+      const held = (k: string) => bots.get(k) === a.botId || (bots.get(k) === ANY_BOT && byId.get(placed.get(k) ?? '')?.botId === a.botId);
+      if (!keys.every(held)) throw new RpcError('invalid_params', WHY.otherBot!);
     };
     const place = (keys: string[] | undefined, folderId: string | null): number => {
       if (!keys?.length) return 0;

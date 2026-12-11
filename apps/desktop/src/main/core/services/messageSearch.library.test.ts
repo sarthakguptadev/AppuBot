@@ -419,4 +419,23 @@ describe("a workflow's outputs", () => {
     expect(after.unsorted).toBe(before.unsorted);
     expect(after.total).toBe(before.total);
   });
+
+  it("go in any bot's folders, and a bot's tools reach one only once it is in that bot's folder", () => {
+    const w = core.services.workflows.create({ name: 'Digest', nodes: [], edges: [] });
+    const run = core.services.threads.create({ botId: ada.id, title: 'Digest', workflow: { id: w.id, runId: 'wfr_9' } } as never);
+    const a = upload('digest.md', 'text/markdown', run.id);
+    core.services.threads.addMessage(message(run.id, 1010, 'agent', [{ type: 'file', file: a }]));
+    const key = everything({ workflowId: w.id })[0]!.key;
+    const folders = core.services.libraryFolders;
+    folders.change({ type: 'create', folder: { id: 'fld_ben_reads', botId: ben.id, parentId: null, name: 'Reads', createdAt: T0 } });
+    const me = { botId: ben.id, threadId: run.id };
+    expect(() => core.services.libraryTools.organize(me, { action: 'place', to: 'Reads', files: [key] })).toThrow('Only your own files go in your folders.');
+    folders.change({ type: 'place', keys: [key], folderId: 'fld_ben_reads' });
+    expect(everything({ botId: ben.id }).map((i) => i.file?.name)).toContain('digest.md');
+    expect(everything({ botId: ada.id }).map((i) => i.file?.name)).not.toContain('digest.md');
+    expect(core.services.search.libraryPlaces(0).bots.find((x) => x.botId === ben.id)!.count).toBeGreaterThan(0);
+    expect(core.services.libraryTools.organize(me, { action: 'place', to: 'Reads/Later', files: [key] }).text).toBe('Put 1 file in Reads/Later.');
+    const ada2 = { botId: ada.id, threadId: run.id };
+    expect(() => core.services.libraryTools.organize(ada2, { action: 'create', folder: 'Mine', files: [key] })).toThrow('Only your own files go in your folders.');
+  });
 });

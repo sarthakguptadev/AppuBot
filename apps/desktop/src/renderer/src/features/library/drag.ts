@@ -1,6 +1,6 @@
 // Dragging in the Library, pure: what is being dragged, what it is over, and whether it may land there (and why
 // not). The page (useDrag.tsx) follows the pointer; its tests share these.
-import { LIBRARY_FOLDER_DEPTH, branchHeight, folderBranch, folderLevel, type LibraryFolder, type LibraryItem } from '@appubot/protocol';
+import { ANY_BOT, LIBRARY_FOLDER_DEPTH, branchHeight, folderBranch, folderLevel, type LibraryFolder, type LibraryItem } from '@appubot/protocol';
 import { canNest } from './folders';
 
 /** how far the pointer goes before a press becomes a drag */
@@ -39,10 +39,16 @@ export function zoneOf(y: number, top: number, height: number, lines: boolean): 
   return at < DRAG_BAND ? 'before' : at > 1 - DRAG_BAND ? 'after' : 'into';
 }
 
-/** the bot every dragged file is of (null: more than one) */
+/** the bot every dragged file is of: a workflow's outputs go with any (ANY_BOT when all are); null: more than one */
 export function botOfFiles(files: readonly LibraryItem[]): string | null {
-  const b = files[0]?.botId;
-  return b && files.every((f) => f.botId === b) ? b : null;
+  if (!files.length) return null;
+  let bot = ANY_BOT;
+  for (const f of files) {
+    if (f.workflow) continue;
+    if (bot === ANY_BOT) bot = f.botId;
+    else if (f.botId !== bot) return null;
+  }
+  return bot;
 }
 
 /**
@@ -59,7 +65,7 @@ export function land(d: Dragged, spot: DropSpot, folders: readonly LibraryFolder
     const bot = botOfFiles(d.files);
     if (spot.kind === 'unsorted') return d.files.some((f) => f.folderId) ? { ok: true, zone: 'into', into: null } : null;
     if (!bot) return { ok: false, why: 'mixed' };
-    if (spotBot !== bot) return { ok: false, why: 'otherBot' };
+    if (bot !== ANY_BOT && spotBot !== bot) return { ok: false, why: 'otherBot' };
     if (spot.kind === 'ghost') return canNest(folders, byId, spot.parentId) ? { ok: true, zone: 'into', into: spot.parentId } : null;
     const into = spot.kind === 'folder' ? spot.folderId : null;
     if (d.files.every((f) => (f.folderId ?? null) === into)) return null;

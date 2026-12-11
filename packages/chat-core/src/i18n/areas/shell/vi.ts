@@ -1209,6 +1209,7 @@ export default {
   'library.favourites.add': 'Thêm vào mục yêu thích',
   'library.favourites.remove': 'Xóa khỏi mục yêu thích',
   'library.moveTo': 'Di chuyển đến',
+  'library.moveToBot': 'Di chuyển đến {name}',
   'library.move': 'Di chuyển',
   'library.takeOut': 'Đưa ra khỏi thư mục',
   'library.undo': 'Hoàn tác',

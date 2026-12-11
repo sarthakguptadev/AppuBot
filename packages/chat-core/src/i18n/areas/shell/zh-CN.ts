@@ -1209,6 +1209,7 @@ export default {
   'library.favourites.add': '添加到收藏',
   'library.favourites.remove': '从收藏中移除',
   'library.moveTo': '移动到',
+  'library.moveToBot': '移动到 {name}',
   'library.move': '移动',
   'library.takeOut': '移出文件夹',
   'library.undo': '撤销',

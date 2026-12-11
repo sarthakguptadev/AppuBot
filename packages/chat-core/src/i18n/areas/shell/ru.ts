@@ -1290,6 +1290,7 @@ export default {
   'library.favourites.add': 'Добавить в избранное',
   'library.favourites.remove': 'Убрать из избранного',
   'library.moveTo': 'Переместить в',
+  'library.moveToBot': 'Переместить к {name}',
   'library.move': 'Переместить',
   'library.takeOut': 'Убрать из папки',
   'library.undo': 'Отменить',
