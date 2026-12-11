@@ -56,6 +56,7 @@ export default {
   'main.voiceRuntime.windowsArm': '语音暂不支持 Windows on Arm。',
   'main.voiceRuntime.runtimeMissing': '此版本缺少语音运行时。',
   'main.voiceBar.title': 'AppuBot 通话',
+  'main.dashboardWindow.title': '仪表板',
   'main.audioDecode.empty': '录音为空',
   'main.audioDecode.tooLarge': '录音太大',
   'main.audioDecode.tooSlow': '解码耗时过长',
@@ -1038,4 +1039,9 @@ export default {
   "main.hold.title": "{agent} 已达到使用上限",
   "main.hold.until_other": "{count} 个机器人等待至 {time}",
   "main.hold.later_other": "{count} 个机器人正在等待，稍后重试",
+  "main.hold.channel": "{bot} 已达到使用限额，直到 {time}。届时会发送你的消息。",
+  "main.hold.channelLater": "{bot} 已达到使用限额。重置后会发送你的消息。",
+  "main.machine.alert.cpu": "CPU 占用 {percent}%",
+  "main.machine.alert.memory": "内存已用 {percent}%",
+  "main.machine.alert.disk": "磁盘已用 {percent}%",
 } satisfies Translation<typeof en>;

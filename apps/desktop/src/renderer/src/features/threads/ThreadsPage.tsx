@@ -1,7 +1,8 @@
 /**
  * Threads: one board of every bot's side threads, the work handed off that runs beside the chats. A box at the top
  * starts one with a chosen bot (starts.ts: a few seconds to undo, or to give it to another bot); under it the threads
- * in the groups that say what each needs (board.ts). The box stays at the top while the rows scroll under it.
+ * in the groups that say what each needs (board.ts). The box stays at the top while the rows scroll under it. A row
+ * opens its thread in the reading panel at the right (ThreadPanel.tsx); the same row again closes it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -11,13 +12,14 @@ import { PageFrame } from '../../components/layout/PageHeader';
 import { BotAvatar, Button, Icon, Tooltip, cn } from '../../components/ui';
 import { AlertCircle, X } from '../../components/ui/icons';
 import { Composer } from '../chat/Composer';
-import { openThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { t as tr, useT } from '../../lib/i18n';
 import { getState, upsertThreads, useStore } from '../../lib/store';
 import { ARCHIVED_SHOWN, boardRows, statusTone, type BoardGroup, type BoardRow, type BoardStatus } from './board';
 import { BotPick } from './BotPick';
 import { TaskGlyph } from './TaskGlyph';
+import { ThreadPanel } from './ThreadPanel';
+import { loadPanelWidth, savePanelWidth } from './panelSize';
 import { START_DRAFT, commitStart, dismissStartError, dismissTook, isPendingId, pendingThread, queueStart, reassignStart, undoStart, useStarts } from './starts';
 import './threads.css';
 
@@ -58,7 +60,13 @@ function useStartBot(bots: readonly Bot[]): [Bot | undefined, (id: string) => vo
   return [bot, pick];
 }
 
-function Row({ row, bot, flash }: { row: BoardRow; bot: Bot | undefined; flash: boolean }) {
+/** open a start still waiting: it goes now, and its thread opens once it is there */
+async function openStart(open: (id: string) => void): Promise<void> {
+  const id = await commitStart();
+  if (id) open(id);
+}
+
+function Row({ row, bot, flash, selected, onToggle }: { row: BoardRow; bot: Bot | undefined; flash: boolean; selected: boolean; onToggle: (id: string) => void }) {
   const t = useT();
   const th = row.thread;
   const pending = isPendingId(th.id);
@@ -70,18 +78,19 @@ function Row({ row, bot, flash }: { row: BoardRow; bot: Bot | undefined; flash: 
   });
   const title = threadTitle(th);
   const status = statusText(row.status, live);
-  const open = () => { if (pending) void commitStart().then((id) => { if (id) void openThread(id); }); else void openThread(th.id); };
+  const open = () => { if (pending) void openStart(onToggle); else onToggle(th.id); };
   return (
     <button
       type="button"
+      aria-pressed={selected}
       onClick={open}
       aria-label={t('threads.row', { title, bot: bot?.name ?? '', status })}
       data-thread-row={th.id}
       className={cn(
         'threads-row squircle flex h-9 w-full min-w-0 items-center gap-3 rounded-[8px] px-2 text-start text-copy outline-none',
         'hover:bg-[var(--threads-hover)] active:bg-[var(--threads-active)] focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
-        row.group === 'archived' && 'opacity-55',
-        pending ? 'bg-[var(--threads-active)]' : flash && 'threads-flash',
+        row.group === 'archived' && !selected && 'opacity-55',
+        selected || pending ? 'bg-[var(--threads-active)]' : flash && 'threads-flash',
       )}
     >
       <TaskGlyph status={row.status} />
@@ -92,7 +101,9 @@ function Row({ row, bot, flash }: { row: BoardRow; bot: Bot | undefined; flash: 
   );
 }
 
-function Group({ group, rows, bots, flash }: { group: BoardGroup; rows: BoardRow[]; bots: ReadonlyMap<string, Bot>; flash: string | null }) {
+function Group({ group, rows, bots, flash, openId, onToggle }: {
+  group: BoardGroup; rows: BoardRow[]; bots: ReadonlyMap<string, Bot>; flash: string | null; openId: string | null; onToggle: (id: string) => void;
+}) {
   const t = useT();
   const [all, setAll] = useState(false);
   const folds = group === 'archived' && rows.length > ARCHIVED_SHOWN;
@@ -103,7 +114,7 @@ function Group({ group, rows, bots, flash }: { group: BoardGroup; rows: BoardRow
         <span className="font-medium">{GROUP_LABEL[group]()}</span>
         <span className="tabular-nums">{rows.length}</span>
       </h2>
-      {shown.map((r) => <Row key={r.thread.id} row={r} bot={bots.get(r.thread.botId)} flash={flash === r.thread.id} />)}
+      {shown.map((r) => <Row key={r.thread.id} row={r} bot={bots.get(r.thread.botId)} flash={flash === r.thread.id} selected={openId === r.thread.id} onToggle={onToggle} />)}
       {folds ? (
         <button
           type="button"
@@ -119,7 +130,7 @@ function Group({ group, rows, bots, flash }: { group: BoardGroup; rows: BoardRow
 }
 
 /** the line under the box naming the start: its bot (still changeable while it waits), its title, then Undo, Open and ✕ */
-function TookLine({ bots }: { bots: readonly Bot[] }) {
+function TookLine({ bots, onOpen }: { bots: readonly Bot[]; onOpen: (id: string) => void }) {
   const t = useT();
   const took = useStarts((s) => s.took);
   const waiting = useStarts((s) => !!s.pending && s.pending.id === s.took?.key);
@@ -147,7 +158,7 @@ function TookLine({ bots }: { bots: readonly Bot[] }) {
             {waiting ? <Button size="xs" variant="ghost" onClick={undoStart}>{t('threads.undo')}</Button> : null}
             <Button
               size="xs" variant="ghost"
-              onClick={() => { if (waiting) void commitStart().then((id) => { if (id) void openThread(id); }); else if (took.threadId) void openThread(took.threadId); }}
+              onClick={() => { if (waiting) void openStart(onOpen); else if (took.threadId) onOpen(took.threadId); }}
             >
               {t('threads.open')}
             </Button>
@@ -192,6 +203,24 @@ export function ThreadsPage() {
   const flash = useStarts((s) => s.flash);
   const restore = useStarts((s) => s.restore);
   const [bot, pickBot] = useStartBot(bots);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = useCallback((id: string) => setOpenId((cur) => (cur === id ? null : id)), []);
+  const show = useCallback((id: string) => setOpenId(id), []);
+  const close = useCallback(() => setOpenId(null), []);
+  const opened = useMemo(() => threads.find((x) => x.id === openId), [threads, openId]);
+  // a thread deleted while open closes its panel
+  useEffect(() => { if (openId && !threads.some((x) => x.id === openId)) setOpenId(null); }, [openId, threads]);
+  const [panelWidth, setPanelWidth] = useState(loadPanelWidth);
+  const onWidth = useCallback((w: number) => { setPanelWidth(w); savePanelWidth(w); }, []);
+  const row = useRef<HTMLDivElement>(null);
+  const [pageWidth, setPageWidth] = useState(1200);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setPageWidth(e!.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // the ended side threads past the hello's newest, once a connection is up
   useEffect(() => {
@@ -232,7 +261,8 @@ export function ThreadsPage() {
 
   return (
     <PageFrame title={t('threads.title')}>
-      <div className="threads-page min-h-0 flex-1 overflow-y-auto">
+      <div ref={row} className="threads-page flex min-h-0 flex-1">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-[624px] flex-col gap-1 px-6 pt-6 pb-8">
           <div ref={sentinel} aria-hidden className="-mb-1 h-0" />
           <div data-stuck={stuck ? '' : undefined} className="threads-box sticky top-0 z-10 -mx-2 mb-2 px-2 pt-1">
@@ -246,11 +276,13 @@ export function ThreadsPage() {
               lead={<BotPick bots={bots} bot={bot} onPick={pickBot} />}
             />
           </div>
-          <TookLine bots={bots} />
+          <TookLine bots={bots} onOpen={show} />
           <div className="flex flex-col gap-4">
-            {groups.map((g) => <Group key={g.group} group={g.group} rows={g.rows} bots={byId} flash={flash} />)}
+            {groups.map((g) => <Group key={g.group} group={g.group} rows={g.rows} bots={byId} flash={flash} openId={openId} onToggle={toggle} />)}
           </div>
         </div>
+      </div>
+      <ThreadPanel thread={opened} bot={opened ? byId.get(opened.botId) : undefined} width={panelWidth} onWidth={onWidth} onClose={close} pageWidth={pageWidth} />
       </div>
     </PageFrame>
   );

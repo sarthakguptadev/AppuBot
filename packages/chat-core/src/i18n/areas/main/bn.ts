@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'ভয়েস এখনও Windows on Arm-এ পাওয়া যায় না।',
   'main.voiceRuntime.runtimeMissing': 'এই বিল্ডে স্পিচ রানটাইম নেই।',
   'main.voiceBar.title': 'AppuBot কল',
+  'main.dashboardWindow.title': 'ড্যাশবোর্ড',
   'main.audioDecode.empty': 'রেকর্ডিং খালি',
   'main.audioDecode.tooLarge': 'রেকর্ডিং খুব বড়',
   'main.audioDecode.tooSlow': 'ডিকোড করতে খুব বেশি সময় লেগেছে',
@@ -1047,4 +1048,9 @@ export default {
   "main.hold.until_other": "{count}টি বট {time} পর্যন্ত অপেক্ষায়",
   "main.hold.later_one": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
   "main.hold.later_other": "{count}টি বট অপেক্ষায়, পরে আবার চেষ্টা হবে",
+  "main.hold.channel": "{bot} {time} পর্যন্ত ব্যবহারের সীমায় আছে। তখন আপনার বার্তা যাবে।",
+  "main.hold.channelLater": "{bot} ব্যবহারের সীমায় আছে। রিসেট হলে আপনার বার্তা যাবে।",
+  "main.machine.alert.cpu": "CPU {percent}%-এ আছে",
+  "main.machine.alert.memory": "মেমরি {percent}% পূর্ণ",
+  "main.machine.alert.disk": "ডিস্ক {percent}% পূর্ণ",
 } satisfies Translation<typeof en>;

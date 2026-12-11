@@ -62,6 +62,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Głos nie jest jeszcze dostępny w Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'W tej wersji brakuje silnika mowy.',
   'main.voiceBar.title': 'Rozmowa AppuBot',
+  'main.dashboardWindow.title': 'Pulpit',
   'main.audioDecode.empty': 'nagranie jest puste',
   'main.audioDecode.tooLarge': 'nagranie jest za duże',
   'main.audioDecode.tooSlow': 'dekodowanie trwało za długo',
@@ -1065,4 +1066,9 @@ export default {
   "main.hold.later_few": "{count} boty czekają, ponowna próba później",
   "main.hold.later_many": "{count} botów czeka, ponowna próba później",
   "main.hold.later_other": "{count} bota czeka, ponowna próba później",
+  "main.hold.channel": "{bot} osiągnął limit użycia do {time}. Twoja wiadomość zostanie wtedy wysłana.",
+  "main.hold.channelLater": "{bot} osiągnął limit użycia. Twoja wiadomość zostanie wysłana po jego odnowieniu.",
+  "main.machine.alert.cpu": "Procesor na {percent}%",
+  "main.machine.alert.memory": "Pamięć zajęta w {percent}%",
+  "main.machine.alert.disk": "Dysk zajęty w {percent}%",
 } satisfies Translation<typeof en>;

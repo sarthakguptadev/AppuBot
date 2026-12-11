@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'La voix n’est pas encore disponible sous Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'Le moteur vocal manque dans cette version.',
   'main.voiceBar.title': 'Appel AppuBot',
+  'main.dashboardWindow.title': 'Tableau de bord',
   'main.audioDecode.empty': 'l’enregistrement est vide',
   'main.audioDecode.tooLarge': 'l’enregistrement est trop volumineux',
   'main.audioDecode.tooSlow': 'le décodage a pris trop de temps',
@@ -1030,4 +1031,9 @@ export default {
   "main.hold.until_other": "{count} bots en attente jusqu’à {time}",
   "main.hold.later_one": "{count} bot en attente, nouvel essai plus tard",
   "main.hold.later_other": "{count} bots en attente, nouvel essai plus tard",
+  "main.hold.channel": "{bot} a atteint sa limite d’utilisation jusqu’à {time}. Ton message partira à ce moment-là.",
+  "main.hold.channelLater": "{bot} a atteint sa limite d’utilisation. Ton message partira à sa réinitialisation.",
+  "main.machine.alert.cpu": "Processeur à {percent} %",
+  "main.machine.alert.memory": "Mémoire pleine à {percent} %",
+  "main.machine.alert.disk": "Disque plein à {percent} %",
 } satisfies Translation<typeof en>;

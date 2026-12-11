@@ -1138,4 +1138,7 @@ export default {
   'shared.workflow.conn.noInput': '此步骤不接收输入',
   'shared.workflow.conn.noOutput': '此步骤没有输出',
   'shared.workflow.conn.loop': '这会形成循环',
+  "shared.limit.windowResets": "{window}限额 · {when} 重置",
+  "shared.limit.limitResets": "限额 · {when} 重置",
+  "shared.limit.reached": "已达限额",
 } satisfies Translation<typeof en>;

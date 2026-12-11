@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { useT } from '../../lib/i18n';
 import type { Dashboard } from '@appubot/protocol';
-import { Mail, MessageCircle, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
+import { AppWindow, Mail, MessageCircle, MoreHorizontal, PinOff, Plus, Search, SupportBubble, User } from '../ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu } from '../ui';
 import { shortcut } from '../../lib/platform';
 import { RAIL_WIDTH, getState, setState, ui, useStore } from '../../lib/store';
@@ -16,6 +16,7 @@ import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { RAIL_TABS, pickRailTab, useRailTab, type RailTabItem } from './railTabs';
 import { RAIL_PAGES, isRailPage, railPinned, railShown, setRailPin, useRailPins, type RailPageItem, type RailRule } from './railPages';
 import { UsageRings } from './UsageRings';
+import { useWindowEntry } from '../../features/dashboard/windowEntry';
 
 /**
  * The rail's buttons, every one of them (RailButton), rounded squares: quiet on the window's coat (no fill at rest), a light
@@ -69,13 +70,17 @@ function TabButton({ tab, on }: { tab: RailTabItem; on: boolean }) {
 export function PageButton({ item, on }: { item: RailPageItem; on: boolean }) {
   const t = useT();
   const label = t(item.label);
+  const openWindow = useWindowEntry();
   return (
     <RailButton
       label={label}
       on={on}
       aria-pressed={on}
       onClick={() => ui.openPage(item.page)}
-      onContextMenu={contextMenu([{ label: t('sidebar.unpin'), icon: PinOff, onSelect: () => setRailPin(item.page, false) }])}
+      onContextMenu={contextMenu([
+        ...(item.page === 'dashboard' && openWindow ? [{ label: t('dashboard.openWindow'), icon: AppWindow, onSelect: openWindow }] : []),
+        { label: t('sidebar.unpin'), icon: PinOff, onSelect: () => setRailPin(item.page, false) },
+      ])}
     >
       <Icon icon={item.icon} {...RAIL_ICON} />
     </RailButton>

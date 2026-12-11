@@ -370,4 +370,6 @@ export default {
   "chat.limit.extraDetail": "Đã hết giới hạn gói. Tín dụng đến {time}.",
   "chat.limit.extraLater": "Đã hết giới hạn gói. Tạm thời dùng tín dụng.",
   "chat.limit.dismiss": "Đóng",
+  "chat.hold.detailChannel": "Chưa bắt đầu. Chuyển {agent} sang mô hình khác, hoặc chờ đến {time}.",
+  "chat.hold.detailChannelLater": "Chưa bắt đầu. Chuyển {agent} sang mô hình khác, hoặc chờ hết giới hạn.",
 } satisfies Translation<typeof en>;

@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Spraak is nog niet beschikbaar op Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'De spraakruntime ontbreekt in deze build.',
   'main.voiceBar.title': 'AppuBot-gesprek',
+  'main.dashboardWindow.title': 'Dashboard',
   'main.audioDecode.empty': 'de opname is leeg',
   'main.audioDecode.tooLarge': 'de opname is te groot',
   'main.audioDecode.tooSlow': 'het decoderen duurde te lang',
@@ -1047,4 +1048,9 @@ export default {
   "main.hold.until_other": "{count} bots wachten tot {time}",
   "main.hold.later_one": "{count} bot wacht, later opnieuw proberen",
   "main.hold.later_other": "{count} bots wachten, later opnieuw proberen",
+  "main.hold.channel": "{bot} zit tot {time} aan zijn gebruikslimiet. Je bericht gaat dan.",
+  "main.hold.channelLater": "{bot} zit aan zijn gebruikslimiet. Je bericht gaat zodra die gereset is.",
+  "main.machine.alert.cpu": "CPU op {percent}%",
+  "main.machine.alert.memory": "Geheugen {percent}% vol",
+  "main.machine.alert.disk": "Schijf {percent}% vol",
 } satisfies Translation<typeof en>;

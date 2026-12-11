@@ -251,6 +251,20 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
   }
 }
 
+/**
+ * One of many downloads from a remote computer (the Library's selection): brought here and put in Downloads without
+ * showing it; where it went (null where the browser saved it). Throws when it can't.
+ */
+export async function saveRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<string | null> {
+  const ref = refFor(file);
+  if (!ref) throw new Error(t('cloud.files.downloadFailedName', { name: file.name }));
+  const got = await bring(ref);
+  const rf = native().remoteFile;
+  if (got.path && typeof rf === 'function') return (await rf({ op: 'download', ref, quiet: true })) as string;
+  if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
+  return null;
+}
+
 /** Download on a remote computer: brought to this Mac, put in Downloads and shown there in Finder. */
 export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<void> {
   const ref = refFor(file);

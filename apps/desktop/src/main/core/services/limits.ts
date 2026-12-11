@@ -28,7 +28,7 @@ import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PROFILE_HOME_ENV, providerBase, type LimitSample, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
-import { addLimitSamples, agentDisplayName, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
+import { addLimitSamples, agentDisplayName, heldWindow, limitsForModel, applyClaudeRateLimit, applyCodexRateLimits, compareVersions, limitAlerts, resetText, runsOutText, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { relayReached } from '../mode';
 import { writeFileAtomic } from '../store';
@@ -96,6 +96,11 @@ export class LimitsService {
   private samples: LimitSample[] | null = null;
   /** a person's own server: the polling waits for first use */
   private onFirstUse = false;
+  /**
+   * Models an agent refused for a usage limit its meters don't show (`holdModel`): each shown as a window of its own
+   * until `until`, so the rings, the picker and the backups treat them as used up. Kept in memory only.
+   */
+  private held = new Map<string, { scope: LoginScope; providerId: string; model: { id: string; name?: string }; until: number; resetsAt?: number; timer: ReturnType<typeof setTimeout> }>();
 
   constructor(private ctx: CoreCtx) {
     this.fetch = { ...defaultLimitsFetch, ...(ctx.deps.limitsFetch ?? {}) };
@@ -178,7 +183,8 @@ export class LimitsService {
   }
 
   /** what is known for a scope, without reading anything (the snapshot) */
-  list(scope: LoginScope = ''): ProviderLimits[] {
+  /** `held`: include the models held on a limit the meters don't show (`holdModel`) */
+  list(scope: LoginScope = '', held = true): ProviderLimits[] {
     this.load();
     const out: ProviderLimits[] = [];
     const ids = new Set(this.candidates(scope).map((p) => p.id));
@@ -187,7 +193,43 @@ export class LimitsService {
       if (s === scope && ids.has(providerId)) out.push(e.limits);
     }
     // the credit's numbers are always current (they come with every heartbeat)
-    return out.map((l) => (isAppubotAi(l.providerId) ? this.creditLimits(l.providerId) ?? l : l));
+    const list = out.map((l) => (isAppubotAi(l.providerId) ? this.creditLimits(l.providerId) ?? l : l));
+    return held ? this.withHeld(scope, list) : list;
+  }
+
+  /** each held model as a used-up window of its own, unless its agent's windows already say it's used up */
+  private withHeld(scope: LoginScope, list: ProviderLimits[], now = Date.now()): ProviderLimits[] {
+    const out = [...list];
+    for (const h of this.held.values()) {
+      if (h.scope !== scope || h.until <= now) continue;
+      const i = out.findIndex((l) => l.providerId === h.providerId);
+      const l = out[i];
+      if (l && limitsForModel(l, h.model, now)?.tone === 'out') continue;
+      const w = heldWindow(h.model, h.resetsAt);
+      if (l) out[i] = { ...l, windows: [...l.windows, w] };
+      else out.push({ providerId: h.providerId, status: 'live', windows: [w], updatedAt: now, source: 'live' });
+    }
+    return out;
+  }
+
+  /** A turn on this model was refused for a usage limit the meters don't show: it counts as used up until `until`. */
+  holdModel(scope: LoginScope, providerId: string, model: { id: string; name?: string }, until: number, resetsAt?: number): void {
+    const key = `${keyOf(scope, providerId)}\u0000${model.id}`;
+    clearTimeout(this.held.get(key)?.timer);
+    const timer = setTimeout(() => { if (this.held.get(key)?.timer === timer) this.releaseModel(scope, providerId, model.id); }, Math.max(0, until - Date.now()));
+    timer.unref?.();
+    this.held.set(key, { scope, providerId, model, until, ...(resetsAt ? { resetsAt } : {}), timer });
+    if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
+  }
+
+  /** it answered again, or its time passed: no longer held */
+  releaseModel(scope: LoginScope, providerId: string, modelId: string): void {
+    const key = `${keyOf(scope, providerId)}\u0000${modelId}`;
+    const h = this.held.get(key);
+    if (!h) return;
+    clearTimeout(h.timer);
+    this.held.delete(key);
+    if (!scope) this.ctx.bus.emit('providers.limits', this.list(''));
   }
 
   /**

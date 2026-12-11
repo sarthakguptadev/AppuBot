@@ -1351,4 +1351,7 @@ export default {
   'shared.workflow.conn.noInput': 'Цей крок не приймає вхід',
   'shared.workflow.conn.noOutput': 'Цей крок нічого не видає',
   'shared.workflow.conn.loop': 'Вийде цикл',
+  "shared.limit.windowResets": "Ліміт ({window}) · скидання {when}",
+  "shared.limit.limitResets": "Ліміт · скидання {when}",
+  "shared.limit.reached": "Ліміт вичерпано",
 } satisfies Translation<typeof en>;

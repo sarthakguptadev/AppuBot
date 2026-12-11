@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'A voz ainda não está disponível no Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'O mecanismo de fala está faltando nesta versão.',
   'main.voiceBar.title': 'Chamada do AppuBot',
+  'main.dashboardWindow.title': 'Painel',
   'main.audioDecode.empty': 'a gravação está vazia',
   'main.audioDecode.tooLarge': 'a gravação é grande demais',
   'main.audioDecode.tooSlow': 'a decodificação demorou demais',
@@ -1047,4 +1048,9 @@ export default {
   "main.hold.until_other": "{count} bots aguardando até {time}",
   "main.hold.later_one": "{count} bot aguardando, nova tentativa mais tarde",
   "main.hold.later_other": "{count} bots aguardando, nova tentativa mais tarde",
+  "main.hold.channel": "{bot} atingiu o limite de uso até {time}. Sua mensagem vai nesse horário.",
+  "main.hold.channelLater": "{bot} atingiu o limite de uso. Sua mensagem vai quando ele renovar.",
+  "main.machine.alert.cpu": "CPU em {percent}%",
+  "main.machine.alert.memory": "Memória {percent}% cheia",
+  "main.machine.alert.disk": "Disco {percent}% cheio",
 } satisfies Translation<typeof en>;

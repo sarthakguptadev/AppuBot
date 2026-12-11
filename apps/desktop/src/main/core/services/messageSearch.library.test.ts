@@ -4,7 +4,7 @@
  * computer no longer keeps or a deleted chat's are left out. A picture kept in its message comes back by itself.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LibraryQuerySchema, type Bot, type FileAttachment, type LibraryItem, type LibraryQuery, type Message, type Part } from '@appubot/protocol';
@@ -49,7 +49,7 @@ beforeAll(async () => {
     runtime: (hooks) => new FakeRuntime(hooks),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: async () => ({ shown: true }),
     version: '0.0.0-test', hostName: 'Test Mac', log: silentLogger, validate: true, port: 0, quiet: true,
-    computerBackends: () => [], helperTransport: () => null,
+    computerBackends: () => [], helperTransport: () => null, downloadsDir: () => join(root, 'Downloads'),
   });
   await core.start();
   ada = core.services.bots.create({ name: 'Ada', providerId: 'claude-code' });
@@ -190,6 +190,39 @@ describe('the Library', () => {
     // only one page's rows are read, not the history: well under a second even on a slow runner
     expect(elapsed).toBeLessThan(1000);
     expect(library({ kinds: ['file'], botId: ada.id }).items.map((i) => i.file?.name)).toEqual(['Hotel receipt.pdf']);
+  });
+
+  it('leaves out a file gone from disk', () => {
+    const t = core.services.threads.create({ botId: ada.id, title: 'Gone' });
+    const notes = upload('notes.txt', 'text/plain', t.id);
+    core.services.threads.addMessage(message(t.id, 950, 'user', [{ type: 'file', file: notes }]));
+    rmSync(core.services.files.getRecord(notes.id)!.storedPath);
+    expect(everything().map((i) => i.file?.name)).not.toContain('notes.txt');
+  });
+
+  it('deletes files: the Library forgets them, the messages stay, and an unknown one fails', async () => {
+    const t = core.services.threads.create({ botId: ada.id, title: 'Tidy' });
+    const a = upload('draft-a.txt', 'text/plain', t.id);
+    const b = upload('draft-b.txt', 'text/plain', t.id);
+    core.services.threads.addMessage(message(t.id, 960, 'user', [{ type: 'file', file: a }, { type: 'file', file: b }]));
+    const stored = core.services.files.getRecord(a.id)!.storedPath;
+    expect(await core.services.files.remove([a.id, 'file_nope'])).toEqual({ deleted: [a.id], failed: ['file_nope'] });
+    expect(existsSync(stored)).toBe(false);
+    const names = everything().map((i) => i.file?.name);
+    expect(names).toContain('draft-b.txt');
+    expect(names).not.toContain('draft-a.txt');
+    expect(core.services.threads.messages(t.id).at(-1)?.parts).toHaveLength(2);
+  });
+
+  it('saves a copy of a file to Downloads under a free name', () => {
+    const t = core.services.threads.create({ botId: ada.id, title: 'Save' });
+    const f = upload('plan.txt', 'text/plain', t.id);
+    const first = core.services.files.saveToDownloads(f.id).path;
+    const second = core.services.files.saveToDownloads(f.id).path;
+    expect(first).toBe(join(root, 'Downloads', 'plan.txt'));
+    expect(second).toBe(join(root, 'Downloads', 'plan (2).txt'));
+    expect(readFileSync(second)).toEqual(Buffer.from([1, 2, 3]));
+    expect(() => core.services.files.saveToDownloads('file_nope')).toThrow();
   });
 });
 

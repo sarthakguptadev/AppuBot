@@ -388,4 +388,6 @@ export default {
   "chat.limit.extraDetail": "Лимит тарифа исчерпан. Кредиты до {time}.",
   "chat.limit.extraLater": "Лимит тарифа исчерпан. Пока используются кредиты.",
   "chat.limit.dismiss": "Закрыть",
+  "chat.hold.detailChannel": "Ещё не начато. Переключите {agent} на другую модель или подождите до {time}.",
+  "chat.hold.detailChannelLater": "Ещё не начато. Переключите {agent} на другую модель или подождите окончания лимита.",
 } satisfies Translation<typeof en>;

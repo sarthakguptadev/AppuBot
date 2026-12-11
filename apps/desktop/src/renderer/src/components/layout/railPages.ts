@@ -53,12 +53,12 @@ export function setRailPin(page: RailPage, on: boolean): void {
 // another window of this install changed a pin
 if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === KEY) useRailPins.setState({ pins: load() }); });
 
-/** what a page's own rule says when the person chose nothing: the Dashboard needs a card or to be open, the others are always in */
+/** what a page's own rule says when the person chose nothing: the Dashboard needs a card or to be open, Planning to be open (the ⋯ opens it), the others are always in */
 export interface RailRule { dashboardCards: number; open: MainPage | null }
 
 /** whether the page's pin shows as on: the person's choice, else its rule */
 export function railPinned(page: RailPage, pins: RailPins, rule: RailRule): boolean {
-  return pins[page] ?? (page !== 'dashboard' || rule.dashboardCards > 0 || rule.open === page);
+  return pins[page] ?? (page === 'dashboard' ? rule.dashboardCards > 0 || rule.open === page : page === 'planning' ? rule.open === page : true);
 }
 
 /** the pages in the rail, in RAIL_PAGES order */

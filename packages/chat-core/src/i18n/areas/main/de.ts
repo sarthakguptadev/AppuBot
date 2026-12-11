@@ -58,6 +58,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Sprache ist unter Windows on Arm noch nicht verfügbar.',
   'main.voiceRuntime.runtimeMissing': 'Die Sprach-Runtime fehlt in diesem Build.',
   'main.voiceBar.title': 'AppuBot-Anruf',
+  'main.dashboardWindow.title': 'Dashboard',
   'main.audioDecode.empty': 'die Aufnahme ist leer',
   'main.audioDecode.tooLarge': 'die Aufnahme ist zu groß',
   'main.audioDecode.tooSlow': 'das Dekodieren hat zu lange gedauert',
@@ -1030,4 +1031,9 @@ export default {
   "main.hold.until_other": "{count} Bots warten bis {time}",
   "main.hold.later_one": "{count} Bot wartet, neuer Versuch später",
   "main.hold.later_other": "{count} Bots warten, neuer Versuch später",
+  "main.hold.channel": "{bot} hat sein Nutzungslimit bis {time} erreicht. Deine Nachricht geht dann raus.",
+  "main.hold.channelLater": "{bot} hat sein Nutzungslimit erreicht. Deine Nachricht geht raus, sobald es zurückgesetzt ist.",
+  "main.machine.alert.cpu": "CPU bei {percent} %",
+  "main.machine.alert.memory": "Arbeitsspeicher zu {percent} % voll",
+  "main.machine.alert.disk": "Festplatte zu {percent} % voll",
 } satisfies Translation<typeof en>;

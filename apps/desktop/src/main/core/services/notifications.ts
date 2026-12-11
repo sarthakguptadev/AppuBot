@@ -17,6 +17,8 @@ export interface NotifyOptions {
    * the window could not tell which computer its id belongs to.
    */
   computer?: string;
+  /** a Settings section a click on the OS notification opens (`storage`), for a notice about no chat */
+  settings?: string;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
   push?: { kind: PushKind; botId: string; botName: string; title?: string; text: string };
 }
@@ -87,10 +89,15 @@ export class NotificationsService {
     }
   }
 
-  /** An OS notification was clicked: its chat opens on its computer (`openChat`); one about no chat brings the window forward. */
+  /**
+   * An OS notification was clicked: its Settings section opens (`openSettings`) or its chat on its computer (`openChat`);
+   * one about neither brings the window forward.
+   */
   private clicked(o: NotifyOptions): void {
     const d = this.ctx.deps;
-    if (d.openChat && (o.threadId || o.groupId || o.computer)) {
+    if (o.settings && d.openSettings) {
+      d.openSettings(o.settings);
+    } else if (d.openChat && (o.threadId || o.groupId || o.computer)) {
       d.openChat({ computer: o.computer ?? 'local', ...(o.threadId ? { threadId: o.threadId } : {}), ...(o.groupId ? { groupId: o.groupId } : {}) });
     } else d.showApp?.(o.threadId);
   }

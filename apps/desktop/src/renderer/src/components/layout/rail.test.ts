@@ -133,6 +133,9 @@ describe('rail', async () => {
     expect(railPinned('dashboard', {}, { dashboardCards: 0, open: 'dashboard' })).toBe(true);
     expect(railPinned('dashboard', { dashboard: false }, { dashboardCards: 2, open: 'dashboard' })).toBe(false);
     expect(railPinned('usage', {}, { dashboardCards: 0, open: null })).toBe(true);
+    expect(railPinned('planning', {}, { dashboardCards: 0, open: null })).toBe(false);
+    expect(railPinned('planning', {}, { dashboardCards: 0, open: 'planning' })).toBe(true);
+    expect(railPinned('planning', { planning: true }, { dashboardCards: 0, open: null })).toBe(true);
   });
 
   it('has the Dashboard right under the Bots tab, a rounded square dressed as the tab is, filled while the page is open', async () => {
@@ -173,6 +176,7 @@ describe('rail', async () => {
 
   it('has Workflows last of the pages, under Planning, dressed as they are', async () => {
     show(await mockCloudView('running'), { computer: 'local' });
+    railPins.pins = { ...railPins.pins, planning: true };
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
     const classOf = (b: string) => /class="([^"]*)"/.exec(b)![1]!.split(' ');
     const at = buttons(rail());

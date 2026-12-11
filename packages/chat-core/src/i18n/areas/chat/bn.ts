@@ -376,4 +376,6 @@ export default {
   "chat.limit.extraDetail": "প্ল্যানের সীমা শেষ। {time} পর্যন্ত ক্রেডিট।",
   "chat.limit.extraLater": "প্ল্যানের সীমা শেষ। আপাতত ক্রেডিট ব্যবহার হচ্ছে।",
   "chat.limit.dismiss": "বন্ধ করুন",
+  "chat.hold.detailChannel": "এখনও শুরু হয়নি। {agent}-কে অন্য মডেলে সরান, অথবা {time} পর্যন্ত অপেক্ষা করুন।",
+  "chat.hold.detailChannelLater": "এখনও শুরু হয়নি। {agent}-কে অন্য মডেলে সরান, অথবা সীমা শেষ হওয়া পর্যন্ত অপেক্ষা করুন।",
 } satisfies Translation<typeof en>;

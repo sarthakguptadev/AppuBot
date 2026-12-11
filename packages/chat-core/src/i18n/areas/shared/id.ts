@@ -1138,4 +1138,7 @@ export default {
   'shared.workflow.conn.noInput': 'Langkah ini tidak menerima masukan',
   'shared.workflow.conn.noOutput': 'Langkah ini tidak memberi keluaran',
   'shared.workflow.conn.loop': 'Itu akan membuat putaran',
+  "shared.limit.windowResets": "Batas {window} · reset {when}",
+  "shared.limit.limitResets": "Batas · reset {when}",
+  "shared.limit.reached": "Batas tercapai",
 } satisfies Translation<typeof en>;

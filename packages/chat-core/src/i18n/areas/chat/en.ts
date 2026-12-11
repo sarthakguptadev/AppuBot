@@ -378,4 +378,6 @@ export const en = {
   'chat.limit.extraDetail': 'Plan limit used up. Credits until {time}.',
   'chat.limit.extraLater': 'Plan limit used up. Using credits for now.',
   'chat.limit.dismiss': 'Dismiss',
+  'chat.hold.detailChannel': 'Not started yet. Move {agent} to another model, or wait until {time}.',
+  'chat.hold.detailChannelLater': 'Not started yet. Move {agent} to another model, or wait for the limit to end.',
 } as const;

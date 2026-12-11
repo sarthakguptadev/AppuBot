@@ -11,10 +11,12 @@ import { Trans } from '../../../lib/Trans';
 import { native } from '../../../lib/native';
 import { agentRowId, byId, pushToast, setState, upsertBy, useStore } from '../../../lib/store';
 import { ProviderActions, ProviderMark, ProviderStatusBadge, refreshProviders } from '../../providers/ProviderRow';
+import { LowUsageBadge } from '../../providers/LowUsageBadge';
 import { AddCustomDialog, type AddCustomStep } from '../../providers/AddCustomDialog';
 import { DeleteButton } from '../../../components/rare/DeleteButton';
 import { reloadEndpoints, useEndpoints } from '../../providers/endpoints';
 import { RegistryCatalog, useRegistry, type Registry } from '../../providers/RegistryCatalog';
+import { AccountPools } from '../../providers/AccountPools';
 import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfiles } from '../../providers/ProfilesGroup';
 import { ACP_REGISTRY, PROFILE_HOME_ENV } from '@appubot/protocol';
 import { TailscaleSettingRow } from '../TailscaleSettingRow';
@@ -157,6 +159,7 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
           {shownVersion && !p.profile ? <span className="max-w-[9rem] shrink-0 truncate font-mono text-note text-muted" title={versionTitle}>v{shownVersion}</span> : null}
           {p.profile ? <Badge tone="neutral" className="shrink-0">{p.profile.source === 'synara' ? 'Synara' : t('prefs.providers.profile')}</Badge> : p.registry ? <Badge tone="neutral">{t('prefs.providers.registry')}</Badge> : !p.builtin ? <Badge tone="neutral">{t('prefs.providers.custom')}</Badge> : null}
           <ProviderStatusBadge provider={p} />
+          <LowUsageBadge provider={p} />
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-0.5">
           {p.profile ? (
@@ -312,6 +315,8 @@ export function ProvidersSection() {
           <SettingsEmptyState>{t('prefs.providers.empty')}</SettingsEmptyState>
         )}
       </SettingsGroup>
+
+      <AccountPools />
 
       {ACP_REGISTRY ? <RegistryCatalog registry={registry} /> : null}
 

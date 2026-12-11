@@ -62,6 +62,7 @@ export default {
   'main.voiceRuntime.windowsArm': 'Голос пока недоступен в Windows on Arm.',
   'main.voiceRuntime.runtimeMissing': 'В этой сборке нет движка речи.',
   'main.voiceBar.title': 'Звонок AppuBot',
+  'main.dashboardWindow.title': 'Панель',
   'main.audioDecode.empty': 'запись пустая',
   'main.audioDecode.tooLarge': 'запись слишком большая',
   'main.audioDecode.tooSlow': 'декодирование заняло слишком много времени',
@@ -1065,4 +1066,9 @@ export default {
   "main.hold.later_few": "{count} бота ждут, повторная попытка позже",
   "main.hold.later_many": "{count} ботов ждут, повторная попытка позже",
   "main.hold.later_other": "{count} бота ждут, повторная попытка позже",
+  "main.hold.channel": "{bot} исчерпал лимит до {time}. Ваше сообщение уйдёт тогда.",
+  "main.hold.channelLater": "{bot} исчерпал лимит. Ваше сообщение уйдёт после сброса.",
+  "main.machine.alert.cpu": "Процессор загружен на {percent}%",
+  "main.machine.alert.memory": "Память заполнена на {percent}%",
+  "main.machine.alert.disk": "Диск заполнен на {percent}%",
 } satisfies Translation<typeof en>;

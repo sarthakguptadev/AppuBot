@@ -1493,4 +1493,7 @@ export default {
   'shared.workflow.conn.noInput': 'هذه الخطوة لا تأخذ مدخلًا',
   'shared.workflow.conn.noOutput': 'هذه الخطوة لا تعطي مُخرجًا',
   'shared.workflow.conn.loop': 'سيُنشئ هذا حلقة',
+  "shared.limit.windowResets": "حد {window} · يُعاد ضبطه {when}",
+  "shared.limit.limitResets": "الحد · يُعاد ضبطه {when}",
+  "shared.limit.reached": "تم بلوغ الحد",
 } satisfies Translation<typeof en>;

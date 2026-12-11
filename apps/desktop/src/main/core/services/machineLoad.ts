@@ -40,19 +40,22 @@ const vmStat = (): Promise<string> =>
 
 const SAMPLE_MS = 250;
 
+/** who reads: the Usage page's meter (every few seconds while open) or the alerts (once a minute), each with its own span */
+export type LoadReader = 'meter' | 'alerts';
+
 export class MachineLoad {
-  private last: CpuTimes | null = null;
+  private last = new Map<LoadReader, CpuTimes>();
 
   constructor(private dataDir: string) {}
 
-  async read(): Promise<SystemLoad> {
-    let prev = this.last;
+  async read(reader: LoadReader = 'meter'): Promise<SystemLoad> {
+    let prev = this.last.get(reader);
     if (!prev) {
       prev = cpuTimes();
       await new Promise((r) => setTimeout(r, SAMPLE_MS));
     }
     const now = cpuTimes();
-    this.last = now;
+    this.last.set(reader, now);
     const total = totalmem();
     const mac = platform() === 'darwin' ? vmStatUsed(await vmStat()) : undefined;
     const used = Math.min(total, mac ?? total - freemem());

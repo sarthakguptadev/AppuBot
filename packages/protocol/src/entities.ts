@@ -1432,6 +1432,15 @@ export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 /** A voice of a live call (`settings.voice.liveVoice`): a plain name on the wire (Codex lists its own); '' is Codex's own. */
 export const LiveVoice = z.string().regex(/^[a-z0-9_-]{0,40}$/);
 
+/** the Usage machine meter's and the machine notifications' levels, in percent (0: off) */
+export const MACHINE_ALERTS = { cpu: 95, memory: 90, disk: 90 } as const;
+export const MachineAlertsSchema = z.object({
+  cpu: z.number().int().min(0).max(100).default(MACHINE_ALERTS.cpu),
+  memory: z.number().int().min(0).max(100).default(MACHINE_ALERTS.memory),
+  disk: z.number().int().min(0).max(100).default(MACHINE_ALERTS.disk),
+});
+export type MachineAlerts = z.infer<typeof MachineAlertsSchema>;
+
 export const SettingsSchema = z.object({
   /**
    * The sidebar's folders, in their order (dragged there in the app). A folder stays while empty; only removing it
@@ -1459,6 +1468,13 @@ export const SettingsSchema = z.object({
   defaultModeId: z.string().default('bypassPermissions'),
   /** backup models for every bot without its own list (`Bot.backups`); absent: none. Older computers leave it out. */
   defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /**
+   * Switching accounts at a usage limit, per agent (`claude-code`, `codex`…): when the account a turn runs on is at
+   * its limit, the turn carries on with the same model on the agent's next signed-in plan account, in `order`
+   * (accounts left out of it follow in the app's order), before any backup model. `off`: never. Absent: on, in the
+   * app's order. Older computers leave it out.
+   */
+  accountPools: z.record(z.string(), z.object({ off: z.boolean().optional(), order: z.array(z.string()).optional() })).optional(),
   /**
    * Who may reach the gateway. bind `tailscale`: tailnet peers (checked with `tailscale whois` when
    * requireTailscalePeer) and, with allowLan, peers on the local network (private addresses), so a paired phone on
@@ -1545,7 +1561,13 @@ export const SettingsSchema = z.object({
      * in MB: the least recently shown go first (`CLOUD_COPY_MB` choices in Settings › Storage).
      */
     cloudCopyMb: z.number().int().min(50).max(20_000).default(500),
-  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500 }),
+    /**
+     * Alert levels for this computer, in percent (0: off): a notification when the processor stays busy, or memory
+     * or the data disk fills, past its level (services/machineAlerts.ts). The Usage page's machine meter turns
+     * warning colour at the same levels.
+     */
+    alerts: MachineAlertsSchema.default(MACHINE_ALERTS),
+  }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500, alerts: MACHINE_ALERTS }),
   /**
    * What the desktop app puts on the screen outside its window (Settings › General › On your screen). `talk`: a
    * shortcut that works in every app (`talkShortcut`, an Electron accelerator; empty: the platform's default) and

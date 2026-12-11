@@ -41,7 +41,8 @@ export interface AppuBotDesktopApi {
    * process older than the window (a dev reload): the window then keeps the bytes in memory and the browser saves them.
    */
   remoteFile?(req:
-    | { op: 'cached' | 'open' | 'download'; ref: RemoteFileRef }
+    | { op: 'cached' | 'open'; ref: RemoteFileRef }
+    | { op: 'download'; ref: RemoteFileRef; quiet?: boolean }
     | { op: 'read'; ref: RemoteFileRef }
     | { op: 'save'; ref: RemoteFileRef; bytes: Uint8Array }
     | { op: 'forget'; computer?: string }): Promise<string | Uint8Array | null>;
@@ -105,6 +106,8 @@ export interface AppuBotDesktopApi {
   floatShow(show: boolean): void;
   /** Opens a bot (or the new bot dialog) in the main window, in front of the app in use. */
   openInApp(to: { botId: string } | { newBot: true }): void;
+  /** the main window only: the Dashboard in a window of its own (electron/dashboardWindow.ts), or the open one brought forward */
+  openDashboardWindow(): void;
   /** The push-to-talk panel is done (sent, cancelled, or left): it hides until the shortcut comes again. */
   talkHide(): void;
   /** The push-to-talk shortcut was pressed: `fresh` when it just opened the panel, else while the panel is up. */

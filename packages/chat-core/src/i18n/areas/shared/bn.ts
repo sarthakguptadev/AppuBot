@@ -1209,4 +1209,7 @@ export default {
   'shared.workflow.conn.noInput': 'এই ধাপ ইনপুট নেয় না',
   'shared.workflow.conn.noOutput': 'এই ধাপ আউটপুট দেয় না',
   'shared.workflow.conn.loop': 'এতে একটি লুপ তৈরি হবে',
+  "shared.limit.windowResets": "{window} সীমা · রিসেট {when}",
+  "shared.limit.limitResets": "সীমা · রিসেট {when}",
+  "shared.limit.reached": "সীমায় পৌঁছেছে",
 } satisfies Translation<typeof en>;
