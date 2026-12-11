@@ -108,6 +108,8 @@ export function mockUsageSummary(p: MethodParams<'usage.summary'>, share = 1): S
   const scale = sum / Math.max(cost, 1e-9);
   const shown = series.map((b) => ({ ...b, costUsd: b.costUsd * scale }));
   const old = q.get('usage') === 'old';
+  // `?usage=one`: only Codex was used
+  const agents = q.get('usage') === 'one' ? [{ id: 'codex', name: 'Codex', share: 1 }] : AGENTS;
   return {
     range, scope, from: range === 'today' ? midnight : series[0]!.start, to: now,
     totals: { ...split(1), costUsd: sum, cacheSavingsUsd: models.reduce((s, m) => s + m.cacheSavingsUsd, 0), unpricedTokens: models.reduce((s, m) => s + m.unpricedTokens, 0) },
@@ -115,17 +117,17 @@ export function mockUsageSummary(p: MethodParams<'usage.summary'>, share = 1): S
     bucket: bucketOf(range),
     series: shown,
     models: models.sort((a, b) => b.costUsd - a.costUsd),
-    agents: AGENTS.map((a) => ({ id: a.id, name: a.name, ...split(a.share), costUsd: sum * a.share })),
+    agents: agents.map((a) => ({ id: a.id, name: a.name, ...split(a.share), costUsd: sum * a.share })),
     agentSeries: (() => {
-      const weights = shown.map((_, i) => AGENTS.map((a, n) => a.share * (0.5 + noise(i * 5 + n * 11))));
-      return AGENTS.map((a, n) => ({
+      const weights = shown.map((_, i) => agents.map((a, n) => a.share * (0.5 + noise(i * 5 + n * 11))));
+      return agents.map((a, n) => ({
         id: a.id,
         tokens: shown.map((b, i) => Math.round((b.tokens * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0))),
         costUsd: shown.map((b, i) => (b.costUsd * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0)),
         cacheRead: shown.map((b, i) => Math.round((b.tokens * 0.962 * weights[i]![n]!) / weights[i]!.reduce((x, y) => x + y, 0))),
       }));
     })(),
-    sources: AGENTS.map((a) => ({ id: a.id, name: a.name })),
+    sources: agents.map((a) => ({ id: a.id, name: a.name })),
     bots: (p.bot ? BOTS.filter((b) => b.dir === p.bot) : BOTS).map((b, n) => {
       const s = series.map((x, i) => Math.round(x.tokens * (p.bot ? 1 : b.share) * (p.bot ? 1 : 0.35 + 1.3 * noise(i * 7 + n * 13))));
       const n2 = s.reduce((a, v) => a + v, 0);

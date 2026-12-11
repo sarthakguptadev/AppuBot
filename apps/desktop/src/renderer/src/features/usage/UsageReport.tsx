@@ -7,6 +7,7 @@ import { SettingsSegmented } from '../../components/ui/SettingsCard';
 import { tn, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { ProviderLogo } from '../providers/providerLogos';
+import { SavingsBand } from './UsageSavings';
 import { USAGE_BREAKDOWN_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_BOT_TITLE, USAGE_BY_CHAT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_TITLE, settingAnchorId } from '../settings/nav';
 import {
   OTHER_COLOR, agentTotals, axisCost, byMetric, chartStacks, compact, folderName, formatCost, hitRate, labelEvery, metricOf, modelAgent, niceTicks, percent1,
@@ -14,7 +15,7 @@ import {
 } from './usageView';
 
 /*
- * The Usage page's report: the total and each agent's part, the chart over the range, the totals, a breakdown table
+ * The Usage page's report: what the plans saved, the total and each agent's part, the chart over the range, the totals, a breakdown table
  * (by model, bot, day or chat) and when the numbers were read.
  */
 
@@ -38,6 +39,7 @@ export function UsageReport({ data, metric, updatedAt }: { data: UsageSummary; m
   const providers = useStore((s) => s.providers);
   const agents = useMemo(() => agentTotals(data, (key) => providers.find((p) => p.id === key)?.name), [data, providers]);
   const colors = useMemo(() => seriesColors([...agents].sort((a, b) => shownTokens(b) - shownTokens(a)).map((a) => a.key)), [agents]);
+  const names = useMemo(() => new Map(agents.map((a) => [a.key, a.name])), [agents]);
   const [tab, setTab] = useState<BreakdownTab>('bot');
   const breakdown = useRef<HTMLDivElement>(null);
   const viewDaily = () => { setTab('day'); requestAnimationFrame(() => breakdown.current?.focus({ preventScroll: false })); };
@@ -51,6 +53,7 @@ export function UsageReport({ data, metric, updatedAt }: { data: UsageSummary; m
   }
   return (
     <div className="flex flex-col gap-8 @min-[850px]:gap-12">
+      <SavingsBand data={data} names={names} colors={colors} />
       <Overview data={data} metric={metric} agents={agents} colors={colors} />
       <Trend data={data} metric={metric} colors={colors} onViewDaily={viewDaily} />
       <Totals data={data} />
