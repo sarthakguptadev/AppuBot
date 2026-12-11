@@ -1332,6 +1332,8 @@ export default {
   'workflows.broken': 'এই ওয়ার্কফ্লো খোলা যায়নি',
   'workflows.tryAgain': 'আবার চেষ্টা করুন',
   'workflows.updating': 'আপডেট হচ্ছে…',
+  'workflows.lock.newer': 'নতুন AppuBot দিয়ে তৈরি। সম্পাদনা করতে আপডেট করুন।',
+  'workflows.lock.viewOnly': 'শুধু দেখা যাবে। সম্পাদনার জন্য এই ডিভাইসে পূর্ণ অ্যাক্সেস লাগবে।',
   'workflows.start.title': 'শুরুর জায়গা বেছে নিন',
   'workflows.start.blank': 'ফাঁকা',
   'workflows.start.open': '{name}-এ ফিরে যান',

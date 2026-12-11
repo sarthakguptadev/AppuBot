@@ -1332,6 +1332,8 @@ export default {
   'workflows.broken': 'Dieser Workflow konnte nicht geöffnet werden',
   'workflows.tryAgain': 'Erneut versuchen',
   'workflows.updating': 'Wird aktualisiert…',
+  'workflows.lock.newer': 'Mit einer neueren AppuBot-Version erstellt. Aktualisiere, um ihn zu bearbeiten.',
+  'workflows.lock.viewOnly': 'Nur ansehen. Zum Bearbeiten braucht dieses Gerät vollen Zugriff.',
   'workflows.start.title': 'Wähle einen Ausgangspunkt',
   'workflows.start.blank': 'Leer',
   'workflows.start.open': 'Zurück zu {name}',

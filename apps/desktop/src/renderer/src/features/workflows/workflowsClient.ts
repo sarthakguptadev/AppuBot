@@ -4,7 +4,7 @@
 // the protocol's schemas first, so a workflow saved in an older shape (a list of steps) shows as a board and one
 // that can't be read is left out instead of breaking the page.
 import { create } from 'zustand';
-import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
+import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { GatewayError, activeComputer, rpc, type ComputerId } from '../../lib/gateway';
 import { call as callOn } from '../../lib/actions';
 import { t } from '../../lib/i18n';
@@ -41,8 +41,33 @@ function runsHere(): RunsState['byWorkflow'] {
   return {};
 }
 
-/** a workflow as read, in today's shape, or undefined when it can't be read */
-export const asWorkflow = (x: unknown): Workflow | undefined => { const r = WorkflowSchema.safeParse(x); return r.success ? r.data : undefined; };
+/** workflows read without the steps this version doesn't know: shown to look at, never saved over */
+const fromNewer = new WeakSet<Workflow>();
+/** the workflow has steps from a later version of AppuBot (left off the board, which is then only to look at) */
+export const needsNewerApp = (w: Workflow): boolean => fromNewer.has(w);
+
+/** a workflow as read, in today's shape (without steps from a later version), or undefined when it can't be read */
+export const asWorkflow = (x: unknown): Workflow | undefined => {
+  const r = WorkflowSchema.safeParse(x);
+  return r.success ? r.data : withoutNewerSteps(x);
+};
+
+/** a workflow whose only trouble is steps this version can't read: the rest of it, marked as from a later version */
+function withoutNewerSteps(x: unknown): Workflow | undefined {
+  const raw = x && typeof x === 'object' ? (x as { nodes?: unknown; edges?: unknown; groups?: unknown }) : undefined;
+  if (!raw || !Array.isArray(raw.nodes)) return undefined;
+  const ids = new Set<unknown>(raw.nodes.flatMap((n) => { const r = WorkflowNodeSchema.safeParse(n); return r.success ? [r.data.id] : []; }));
+  if (ids.size === raw.nodes.length) return undefined;
+  const on = (e: unknown) => !!e && typeof e === 'object' && ids.has((e as { from?: unknown }).from) && ids.has((e as { to?: unknown }).to);
+  const groups = (Array.isArray(raw.groups) ? raw.groups : []).flatMap((g) => {
+    const kept = g && typeof g === 'object' && Array.isArray((g as { ids?: unknown }).ids) ? (g as { ids: unknown[] }).ids.filter((id) => ids.has(id)) : [];
+    return kept.length ? [{ ...(g as object), ids: kept }] : [];
+  });
+  const r = WorkflowSchema.safeParse({ ...raw, nodes: raw.nodes.filter((n) => ids.has((n as { id?: unknown })?.id)), edges: (Array.isArray(raw.edges) ? raw.edges : []).filter(on), groups });
+  if (!r.success) return undefined;
+  fromNewer.add(r.data);
+  return r.data;
+}
 export const asRun = (x: unknown): WorkflowRun | undefined => { const r = WorkflowRunSchema.safeParse(x); return r.success ? keepNewestRecords(r.data) : undefined; };
 
 /**
@@ -60,9 +85,14 @@ export const asWorkflows = (raw: unknown): Workflow[] => (Array.isArray(raw) ? r
 
 export const workflowsNow = (): Workflow[] => asWorkflows(getState().remembered[WORKFLOWS_KEY]?.value);
 
-function putWorkflow(w: Workflow): void {
-  const list = workflowsNow();
-  remember(WORKFLOWS_KEY, list.some((x) => x.id === w.id) ? list.map((x) => (x.id === w.id ? w : x)) : [...list, w]);
+/** the list as kept, each as it came (one from a later version keeps the steps this one can't read) */
+const keptList = (): unknown[] => { const v = getState().remembered[WORKFLOWS_KEY]?.value; return Array.isArray(v) ? v : []; };
+const idOf = (x: unknown): unknown => (x && typeof x === 'object' ? (x as { id?: unknown }).id : undefined);
+
+/** keep `w` (as it came: `raw`) in the list */
+function putWorkflow(w: Workflow, raw: unknown = w): void {
+  const list = keptList();
+  remember(WORKFLOWS_KEY, list.some((x) => idOf(x) === w.id) ? list.map((x) => (idOf(x) === w.id ? raw : x)) : [...list, raw]);
 }
 
 function putRun(raw: WorkflowRun): void {
@@ -76,9 +106,9 @@ function putRun(raw: WorkflowRun): void {
 
 /* ---------------------------------------------------------- the events */
 
-export function workflowUpdated(raw: Workflow): void { const w = asWorkflow(raw); if (w) putWorkflow(w); }
+export function workflowUpdated(raw: Workflow): void { const w = asWorkflow(raw); if (w) putWorkflow(w, raw); }
 export function workflowDeleted(id: string): void {
-  remember(WORKFLOWS_KEY, workflowsNow().filter((x) => x.id !== id));
+  remember(WORKFLOWS_KEY, keptList().filter((x) => idOf(x) !== id));
   const { [id]: _gone, ...rest } = runsHere();
   const { [id]: _more, ...older } = useRuns.getState().older;
   useRuns.setState({ byWorkflow: rest, older });
@@ -87,10 +117,11 @@ export function workflowRun(r: WorkflowRun): void { putRun(r); }
 
 /* ---------------------------------------------------------- the calls */
 
-export function loadWorkflows(): Promise<Workflow[] | undefined> {
+/** the computer's workflows, as they came (read with `asWorkflows`: one from a later version keeps what this can't read) */
+export function loadWorkflows(): Promise<unknown[] | undefined> {
   const from = activeComputer();
   return rpc('workflows.list').then(
-    (x) => { markOld(from, false); return asWorkflows(x); },
+    (x) => { markOld(from, false); return Array.isArray(x) ? x : []; },
     (e: unknown) => { if (e instanceof GatewayError && e.code === 'unknown_method') markOld(from, true); return undefined; },
   );
 }
@@ -120,14 +151,16 @@ export async function loadOlderRuns(id: string): Promise<void> {
 }
 
 export async function createWorkflow(p: MethodParams<'workflows.create'>): Promise<Workflow | undefined> {
-  const w = asWorkflow(await call('workflows.create', p));
-  if (w) putWorkflow(w);
+  const raw = await call('workflows.create', p);
+  const w = asWorkflow(raw);
+  if (w) putWorkflow(w, raw);
   return w;
 }
 
 export async function saveWorkflow(id: string, patch: MethodParams<'workflows.update'>['patch']): Promise<Workflow | undefined> {
-  const w = asWorkflow(await call('workflows.update', { id, patch }));
-  if (w) putWorkflow(w);
+  const raw = await call('workflows.update', { id, patch });
+  const w = asWorkflow(raw);
+  if (w) putWorkflow(w, raw);
   return w;
 }
 

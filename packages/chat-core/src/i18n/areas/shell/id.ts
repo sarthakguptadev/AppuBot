@@ -1300,6 +1300,8 @@ export default {
   'workflows.broken': 'Alur kerja ini tidak bisa dibuka',
   'workflows.tryAgain': 'Coba lagi',
   'workflows.updating': 'Memperbarui…',
+  'workflows.lock.newer': 'Dibuat dengan AppuBot yang lebih baru. Perbarui untuk mengeditnya.',
+  'workflows.lock.viewOnly': 'Hanya lihat. Mengedit perlu akses penuh di perangkat ini.',
   'workflows.start.title': 'Pilih titik awal',
   'workflows.start.blank': 'Kosong',
   'workflows.start.open': 'Kembali ke {name}',

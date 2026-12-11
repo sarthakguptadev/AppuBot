@@ -1300,6 +1300,8 @@ export default {
   'workflows.broken': '이 워크플로를 열 수 없어요',
   'workflows.tryAgain': '다시 시도',
   'workflows.updating': '업데이트 중…',
+  'workflows.lock.newer': '더 새로운 AppuBot으로 만들었어요. 편집하려면 업데이트하세요.',
+  'workflows.lock.viewOnly': '보기 전용이에요. 편집하려면 이 기기에 전체 권한이 필요해요.',
   'workflows.start.title': '시작점을 고르세요',
   'workflows.start.blank': '빈 보드',
   'workflows.start.open': '{name}(으)로 돌아가기',

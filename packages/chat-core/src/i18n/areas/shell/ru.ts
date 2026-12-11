@@ -1396,6 +1396,8 @@ export default {
   'workflows.broken': 'Не удалось открыть этот процесс',
   'workflows.tryAgain': 'Повторить',
   'workflows.updating': 'Обновление…',
+  'workflows.lock.newer': 'Создан в более новой версии AppuBot. Обновите приложение, чтобы изменить его.',
+  'workflows.lock.viewOnly': 'Только просмотр. Для изменений этому устройству нужен полный доступ.',
   'workflows.start.title': 'Выберите, с чего начать',
   'workflows.start.blank': 'Пустой',
   'workflows.start.open': 'Вернуться к «{name}»',

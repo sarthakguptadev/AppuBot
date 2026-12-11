@@ -1300,6 +1300,8 @@ export default {
   'workflows.broken': '无法打开此工作流',
   'workflows.tryAgain': '重试',
   'workflows.updating': '正在更新…',
+  'workflows.lock.newer': '由更新版本的 AppuBot 创建。请更新后再编辑。',
+  'workflows.lock.viewOnly': '仅可查看。编辑需要此设备拥有完全访问权限。',
   'workflows.start.title': '选择一个起点',
   'workflows.start.blank': '空白',
   'workflows.start.open': '返回 {name}',

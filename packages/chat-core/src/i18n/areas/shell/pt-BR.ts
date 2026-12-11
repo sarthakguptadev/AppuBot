@@ -1332,6 +1332,8 @@ export default {
   'workflows.broken': 'Não foi possível abrir este fluxo',
   'workflows.tryAgain': 'Tentar de novo',
   'workflows.updating': 'Atualizando…',
+  'workflows.lock.newer': 'Feito com um AppuBot mais novo. Atualize para editar.',
+  'workflows.lock.viewOnly': 'Somente leitura. Editar exige acesso total neste dispositivo.',
   'workflows.start.title': 'Escolha um ponto de partida',
   'workflows.start.blank': 'Em branco',
   'workflows.start.open': 'Voltar para {name}',

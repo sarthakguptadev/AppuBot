@@ -1332,6 +1332,8 @@ export default {
   'workflows.broken': 'Deze workflow kon niet openen',
   'workflows.tryAgain': 'Opnieuw proberen',
   'workflows.updating': 'Bijwerken…',
+  'workflows.lock.newer': 'Gemaakt met een nieuwere AppuBot. Werk bij om hem te bewerken.',
+  'workflows.lock.viewOnly': 'Alleen bekijken. Bewerken vraagt volledige toegang op dit apparaat.',
   'workflows.start.title': 'Kies een startpunt',
   'workflows.start.blank': 'Leeg',
   'workflows.start.open': 'Terug naar {name}',

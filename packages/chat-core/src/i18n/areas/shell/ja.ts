@@ -1300,6 +1300,8 @@ export default {
   'workflows.broken': 'このワークフローを開けませんでした',
   'workflows.tryAgain': '再試行',
   'workflows.updating': '更新中…',
+  'workflows.lock.newer': '新しい AppuBot で作られています。編集するにはアップデートしてください。',
+  'workflows.lock.viewOnly': '閲覧のみです。編集にはこのデバイスのフルアクセスが必要です。',
   'workflows.start.title': '始め方を選ぶ',
   'workflows.start.blank': '空白',
   'workflows.start.open': '{name} に戻る',
