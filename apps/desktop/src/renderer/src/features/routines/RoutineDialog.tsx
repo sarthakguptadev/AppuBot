@@ -4,6 +4,7 @@ import { Button, CardRow, Dialog, FIELD_LABEL, Field, Input, Select, SettingsCar
 import { call } from '../../lib/actions';
 import { byId, getState, pushToast, setState, upsertBy, useStore } from '../../lib/store';
 import { SchedulePicker } from './SchedulePicker';
+import { RoutineHistory } from './RoutineHistory';
 import { DEFAULT_SENTENCE, scheduleFields, sentenceOf, type Sentence } from './scheduleSentence';
 import { useT } from '../../lib/i18n';
 import { droppedSettings, localZone } from '../planning/plan';
@@ -139,6 +140,7 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
             <Switch checked={enabled} onChange={setEnabled} label={t('routines.dialog.enabled')} />
           </CardRow>
         </SettingsCard>
+        {routineId ? <RoutineHistory routineId={routineId} onOpen={onClose} /> : null}
         <button type="submit" hidden aria-hidden tabIndex={-1} />
       </form>
     </Dialog>

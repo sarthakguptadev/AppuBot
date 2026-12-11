@@ -590,7 +590,7 @@ function parseMessages(raw: unknown): Message[] {
 }
 
 /** A routine's run as kept: its reply's id tells how it went; `skipped` while the computer was paused. */
-export interface StoredRoutineRun { routineId: string; botId: string; at: number; threadId?: string; messageId?: string; skipped?: boolean }
+export interface StoredRoutineRun { routineId: string; botId: string; at: number; threadId?: string; messageId?: string; skipped?: boolean; manual?: boolean }
 
 /** The Library's folders in order, which folder each file is in (by its item's key), and how many changes there were. */
 export interface LibraryFoldersFile { rev: number; folders: LibraryFolder[]; placed: Record<string, string> }

@@ -1266,6 +1266,8 @@ export type Routine = z.infer<typeof RoutineSchema>;
 export const RoutineRunSchema = z.object({
   routineId: Id, botId: Id, at: Timestamp, threadId: Id.optional(),
   status: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'skipped']),
+  /** started by hand (Run now), not at its time */
+  manual: z.boolean().optional(),
 });
 export type RoutineRun = z.infer<typeof RoutineRunSchema>;
 
