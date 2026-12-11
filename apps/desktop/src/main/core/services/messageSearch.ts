@@ -19,7 +19,7 @@ import { loadSqlite } from './usageSqlite';
 import { errMsg, RpcError } from '../util';
 
 /** bumped when the tables or what goes in them change: an index of another version is dropped and built again */
-const VERSION = '4';
+const VERSION = '5';
 /** the background pass starts this long after launch, so it stays out of the app's start */
 const START_DELAY_MS = 20_000;
 /** new messages go in this long after they're written (a burst of them in one write) */
@@ -37,10 +37,20 @@ const SHARED_BATCH = 200;
 const MARK_ON = '\u0001';
 const MARK_OFF = '\u0002';
 
+/** a zero-width space: the tokenizer splits words at it */
+const SPLIT = '\u200b';
+/** Chinese, Japanese and Thai: no spaces between words */
+const UNSPACED = /[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}]/gu;
+/** Text with each `UNSPACED` character as a word of its own: the tokenizer takes a whole run of them as one word. */
+const splitUnspaced = (text: string): string => text.normalize('NFC').replaceAll(SPLIT, '').replace(UNSPACED, `${SPLIT}$&${SPLIT}`).replaceAll(SPLIT + SPLIT, SPLIT);
+
+/** a snippet's length in tokens when each is one character */
+const SNIPPET_UNSPACED = 48;
+
 /** The FTS5 query for what the person typed: every word, or a word starting with it; null for no words. */
 export function ftsQuery(query: string): string | null {
   const words = query.normalize('NFC').split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).slice(0, WORDS_MAX);
-  return words.length ? words.map((w) => `"${w}"*`).join(' ') : null;
+  return words.length ? words.map((w) => `"${splitUnspaced(w)}"*`).join(' ') : null;
 }
 
 /** FTS5's snippet with its marks taken out: the text on one line, and where the marks were. */
@@ -48,7 +58,7 @@ export function parseSnippet(marked: string): { snippet: string; ranges: { start
   let snippet = '';
   const ranges: { start: number; end: number }[] = [];
   let open = -1;
-  for (const ch of marked.replace(/\s+/g, ' ').trim()) {
+  for (const ch of marked.replaceAll(SPLIT, '').replace(/\s+/g, ' ').trim()) {
     if (ch === MARK_ON) open = snippet.length;
     else if (ch === MARK_OFF) { if (open >= 0 && snippet.length > open) ranges.push({ start: open, end: snippet.length }); open = -1; }
     else snippet += ch;
@@ -235,7 +245,7 @@ export class MessageSearchService {
     this.drop!.run(m.id);
     this.dropShared!.run(m.id);
     const body = stripMarkdown(messageRawText(m)).trim().slice(0, TEXT_MAX);
-    if (body) this.put!.run(m.id, t.id, t.botId, m.role, m.createdAt, body);
+    if (body) this.put!.run(m.id, t.id, t.botId, m.role, m.createdAt, splitUnspaced(body));
     const mine = m.role === 'user' && m.via !== 'bot' ? 1 : 0;
     for (const p of sharedParts(m)) {
       const part = JSON.stringify(p.file ? { file: p.file } : p.link ? { link: p.link } : { fileId: p.fileId, picture: p.picture });
@@ -346,7 +356,7 @@ export class MessageSearchService {
     this.flush();
     const limit = o.limit ?? 60;
     const rows = db.prepare(`
-      SELECT m.mid, m.thread, m.bot, m.role, m.at, snippet(msg_fts, 0, char(1), char(2), '…', 16) AS snip
+      SELECT m.mid, m.thread, m.bot, m.role, m.at, snippet(msg_fts, 0, char(1), char(2), '…', ${match.includes(SPLIT) ? SNIPPET_UNSPACED : 16}) AS snip
       FROM msg_fts JOIN msg m ON m.id = msg_fts.rowid
       WHERE msg_fts MATCH ? ${o.botId ? 'AND m.bot = ?' : ''}
       ORDER BY bm25(msg_fts), m.at DESC
