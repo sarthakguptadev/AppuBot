@@ -873,6 +873,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. Sana bildir: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} dk bekle',
   'main.agentBridge.wfCondition': '{n}. Eğer: {text}',
+  'main.agentBridge.wfAsset': '{n}. Dosya: {name}',
   'main.agentBridge.onMessage': 'biri bota yazınca',
   'main.agentBridge.onMessageIn': 'biri bota {service} üzerinden yazınca',
   'main.agentBridge.wfSend': '{n}. Gönder ({where}): {text}',

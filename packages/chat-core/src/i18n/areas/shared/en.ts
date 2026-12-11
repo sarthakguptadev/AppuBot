@@ -1418,6 +1418,9 @@ export const en = {
   // Workflows (workflows.ts): why a step can't run, and a dry run's stand-in for a bot's reply
   'shared.workflow.noBot': 'Pick a bot',
   'shared.workflow.sample': '{bot}’s reply',
+  'shared.workflow.noFile': 'Choose a file',
+  'shared.workflow.badFile': 'Use a picture, a clip or a sound',
+  'shared.workflow.noReplay': 'No message has started this trigger yet',
   'shared.workflow.noAccount': 'Choose an account',
   'shared.workflow.noPath': 'Choose a file',
   'shared.workflow.badPath': 'Use a full path',

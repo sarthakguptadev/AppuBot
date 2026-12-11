@@ -5,7 +5,7 @@
  * just what the computer would, and a dry run shows the very text a real run sends.
  */
 import type { WorkflowBranch, WorkflowEdge, WorkflowGroup, WorkflowNode, WorkflowPortType, WorkflowStepRun } from '@appubot/protocol';
-import { WORKFLOW_INPUT_MAX, WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS } from '@appubot/protocol';
+import { WORKFLOW_ASSET_TYPES, WORKFLOW_INPUT_MAX, WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS } from '@appubot/protocol';
 import { t } from './i18n';
 import { answersMessage, isMessageTrigger, originProblem, sendProblem } from './workflowSend';
 import { checkPasses, fieldTexts, fieldsOf, fieldsPrompt, inputProblems, parseCheck, valueLines, valueProblemsText, valuesInto, type FieldValues } from './workflowFields';
@@ -88,7 +88,11 @@ export function runScope(nodes: readonly WorkflowNode[], edges: readonly Workflo
 }
 
 /** what a step's output carries */
-export const portTypeOf = (_n: WorkflowNode): WorkflowPortType => 'text';
+export const portTypeOf = (n: WorkflowNode): WorkflowPortType => {
+  if (n.kind !== 'asset' || !n.file) return n.kind === 'asset' ? 'file' : 'text';
+  const top = n.file.mimeType.split('/')[0];
+  return top === 'image' ? 'image' : top === 'video' ? 'video' : top === 'audio' ? 'audio' : 'file';
+};
 
 /**
  * Why `from`'s result can't go into `to` (one short line), or null when the connection may be made: only a condition
@@ -198,6 +202,7 @@ export function workflowNodeText(node: WorkflowNode, c: WorkflowTextContext & { 
     case 'trigger': return c.input?.trim() ?? '';
     case 'condition': return node.check.trim() || workflowRulePrompt(node, c);
     case 'wait':
+    case 'asset':
     case 'unknown': return undefined;
   }
 }
@@ -214,6 +219,9 @@ export function workflowNodeProblem(node: WorkflowNode, botName: (id: string) =>
       return null;
     case 'prompt': return node.text.trim() ? null : t('shared.workflow.noPrompt');
     case 'llm': return node.prompt.trim() ? null : t('shared.workflow.noPrompt');
+    case 'asset':
+      if (!node.file) return t('shared.workflow.noFile');
+      return (WORKFLOW_ASSET_TYPES as readonly string[]).includes(node.file.mimeType) ? null : t('shared.workflow.badFile');
     case 'approval': return node.question.trim() ? null : t('shared.workflow.noQuestion');
     case 'output': return sendProblem(node, botName) ?? (hasInput || node.message.trim() || (answersMessage(node) && node.action === 'react') ? null : t('shared.workflow.needsInput'));
     case 'trigger': return isMessageTrigger(node.trigger) && !node.trigger.via ? t('shared.workflow.noAccount') : null;
@@ -252,13 +260,13 @@ export function dryRunBoard(nodes: readonly WorkflowNode[], edges: readonly Work
       const valuesOf = (id: string) => runs.get(id)?.values as FieldValues | undefined;
       const values = fieldTexts(nodes, edges, n.id, valuesOf, usesModel(n));
       const sent = workflowNodeText(n, { workflow: o.workflow, step, input: o.input, previous, values, now: o.now });
-      const output = n.kind === 'agent' ? t('shared.workflow.sample', { bot: o.botName(n.botId!) ?? '' }) : n.kind === 'llm' ? t('shared.workflow.sampleModel') : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
+      const output = n.kind === 'agent' ? t('shared.workflow.sample', { bot: o.botName(n.botId!) ?? '' }) : n.kind === 'llm' ? t('shared.workflow.sampleModel') : n.kind === 'asset' ? n.file?.name : n.kind === 'prompt' || n.kind === 'trigger' ? sent : n.kind === 'output' ? undefined : previous;
       const check = n.kind === 'condition' && n.check.trim() ? parseCheck(n.check) : null;
       const branch: WorkflowBranch | undefined = n.kind !== 'condition' ? undefined : check ? (checkPasses(check, valuesInto(nodes, edges, n.id, valuesOf)) ? 'yes' : 'no') : 'yes';
       const given = n.kind === 'trigger' ? inputProblems(fieldsOf(n), o.input) : undefined;
       if (given?.problems.length) { runs.set(n.id, { stepId: n.id, status: 'failed', attempts: [{ ...at, error: valueProblemsText(given.problems) }], ...at }); continue; }
       const sample: FieldValues | undefined = given?.values && Object.keys(given.values).length ? given.values : n.kind !== 'trigger' && fieldsOf(n).length ? Object.fromEntries(fieldsOf(n).map((f) => [f.name, f.type === 'number' || f.type === 'integer' ? 0 : f.type === 'boolean' ? true : f.type === 'list' ? [] : f.type === 'choice' ? f.labels[0] ?? '' : ''])) : undefined;
-      runs.set(n.id, { stepId: n.id, status: 'done', attempts: [at], ...(sent !== undefined ? { sent } : {}), ...(output !== undefined ? { output } : {}), ...(n.kind === 'approval' ? { answer: 'approved' as const } : {}), ...(branch ? { branch } : {}), ...(sample ? { values: sample } : {}), ...at });
+      runs.set(n.id, { stepId: n.id, status: 'done', attempts: [at], ...(sent !== undefined ? { sent } : {}), ...(output !== undefined ? { output } : {}), ...(n.kind === 'approval' ? { answer: 'approved' as const } : {}), ...(branch ? { branch } : {}), ...(sample ? { values: sample } : {}), ...(n.kind === 'asset' && n.file ? { file: n.file } : {}), ...at });
     }
   }
   return nodes.map((n) => runs.get(n.id) ?? { stepId: n.id, status: 'skipped', attempts: [] });

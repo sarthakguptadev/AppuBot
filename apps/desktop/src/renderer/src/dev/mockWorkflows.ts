@@ -13,6 +13,7 @@ import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
 import { DAY, HOUR, IDS, MIN, ago } from './mockIds';
+import { mockPicture } from './mockLibrary';
 
 type WorkflowHandlers = Pick<Handlers, 'workflows.list' | 'workflows.create' | 'workflows.update' | 'workflows.delete' | 'workflows.run' | 'workflows.runs' | 'workflows.stop' | 'workflows.retry' | 'workflows.answer' | 'workflows.places'>;
 
@@ -53,13 +54,14 @@ function samples(): Workflow[] {
       id: 'wfl_invoices', name: 'Chase unpaid invoices', enabled: true,
       nodes: [
         node({ id: 'n_tr', kind: 'trigger', x: 0, y: 64, trigger: { type: 'schedule', cron: '0 9 * * 1' } }),
+        node({ id: 'n_sheet', kind: 'asset', name: 'Invoices sheet', x: 0, y: -312, file: mockPicture('sheet', 'numbers-invoices.png') }),
         node({ id: 'n_tone', kind: 'prompt', name: 'House style', x: 0, y: 440, text: 'Keep it warm and short. Sign off as the accounts team.' }),
         node({ id: 'n_find', kind: 'agent', name: 'Find unpaid', x: 448, y: 0, botId: IDS.ledger, task: 'List every invoice that is unpaid or past due, with the client, amount and days late.', retries: 2 }),
         node({ id: 'n_draft', kind: 'agent', name: 'Draft reminders', x: 936, y: 96, botId: IDS.appu, task: 'Draft a short reminder email for each client in {{previous}}', retries: 1 }),
         node({ id: 'n_ok', kind: 'approval', x: 1424, y: 96, question: 'Send these reminders?', expireHours: 24 }),
         node({ id: 'n_out', kind: 'output', x: 1872, y: 96, title: 'Reminders sent' }),
       ],
-      edges: [edge('n_tr', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
+      edges: [edge('n_tr', 'n_find'), edge('n_sheet', 'n_find'), edge('n_find', 'n_draft'), edge('n_tone', 'n_draft'), edge('n_draft', 'n_ok'), edge('n_ok', 'n_out')],
       groups: [{ id: 'g_send', name: 'Send reminders', ids: ['n_ok', 'n_out'] }],
       createdAt: ago(30 * DAY), updatedAt: ago(2 * DAY),
     }),

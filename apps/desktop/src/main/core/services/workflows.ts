@@ -250,8 +250,13 @@ export class WorkflowsService {
   }
 
   /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. */
-  run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean } = {}): WorkflowRun {
+  run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean; replay?: boolean } = {}): WorkflowRun {
     const w = this.require(id);
+    if (o.replay && o.from) {
+      const last = this.runsOf(id).filter((r) => r.trigger === 'message' && r.origin && r.from?.nodeId === o.from).sort((a, b) => b.number - a.number)[0];
+      if (!last) throw new RpcError('invalid_params', t('shared.workflow.noReplay'));
+      return this.enqueue(w, { trigger: 'message', input: last.input, from: o.from, origin: last.origin });
+    }
     if (!w.nodes.length) throw new RpcError('invalid_params', t('main.workflows.noSteps'));
     if (o.from) {
       const node = w.nodes.find((n) => n.id === o.from);
@@ -456,6 +461,13 @@ export class WorkflowsService {
         return;
       }
       case 'unknown': this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, t('shared.workflow.newer'), true); return;
+      case 'asset': {
+        const problem = workflowNodeProblem({ ...node, locked: false }, () => undefined);
+        if (problem) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, problem, true); return; }
+        this.moveStep(runId, index, null, { file: node.file });
+        instant(node.file!.name);
+        return;
+      }
       case 'prompt': {
         const text = this.textOf(r, index) ?? '';
         if (!text) { this.moveStep(runId, index, null, { attempts: [{ startedAt: Date.now() }] }); this.failed(runId, index, t('shared.workflow.noPrompt'), true); return; }
@@ -556,18 +568,24 @@ export class WorkflowsService {
     const botId = node.kind === 'agent' ? node.botId! : this.hostBot();
     if (!botId) { this.failed(runId, index, t('shared.workflow.noBot'), true); return; }
     const model: StepModel | undefined = (node.kind === 'condition' || node.kind === 'llm') && node.providerId ? { providerId: node.providerId, modelId: node.modelId, effort: node.effort } : undefined;
-    this.turn(runId, index, botId, this.textOf(r, index)!, model);
+    this.turn(runId, index, botId, this.textOf(r, index)!, model, false, node.kind === 'agent' ? this.filesInto(r, index) : []);
+  }
+
+  /** the files the steps feeding step `index` gave (an asset step's), for an agent step's message */
+  private filesInto(r: WorkflowRun, index: number): { id: string }[] {
+    const at = (id: string) => r.nodes.findIndex((n) => n.id === id);
+    return this.passing(r, index).flatMap((e) => { const s = r.stepRuns[at(e.from)]; return s?.status === 'done' && s.file ? [{ id: s.file.id }] : []; });
   }
 
   /** A turn for step `index`: in the step's own thread (made now, on `model` when it names one), stopped after its timeout. */
-  private turn(runId: string, index: number, botId: string, text: string, model?: StepModel, fixing = false): void {
+  private turn(runId: string, index: number, botId: string, text: string, model?: StepModel, fixing = false, files: { id: string }[] = []): void {
     const r = this.getRun(runId);
     const node = r.nodes[index]!;
     const s = r.stepRuns[index]!;
     try {
       const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId, title: r.name, workflow: { id: r.workflowId, runId }, ...(model?.providerId ? { model } : {}) }).id;
       this.moveStep(runId, index, null, { threadId, ...(fixing ? {} : { sent: clip(text) }) });
-      const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: [], images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
+      const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: files, images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
       const turn: Turn = {
         runId, index, threadId, fixing,
         timer: setTimeout(() => {

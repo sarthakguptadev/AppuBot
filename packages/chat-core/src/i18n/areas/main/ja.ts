@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. あなたに通知: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} 分待つ',
   'main.agentBridge.wfCondition': '{n}. 条件: {text}',
+  'main.agentBridge.wfAsset': '{n}. ファイル: {name}',
   'main.agentBridge.onMessage': '誰かがボットにメッセージしたとき',
   'main.agentBridge.onMessageIn': '誰かが {service} でボットにメッセージしたとき',
   'main.agentBridge.wfSend': '{n}. 送信（{where}）: {text}',

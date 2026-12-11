@@ -15,3 +15,11 @@
 .wf-tile[data-tone='brand'] { background: var(--wf-card); box-shadow: inset 0 0 0 1px var(--wf-ring-strong); }
 .wf-emoji { width: 36px; justify-content: center; padding: 0; font-size: 16px; }
 .wf-emoji[data-on] { box-shadow: inset 0 0 0 1.5px var(--wf-fg); }
+.wf-asset { display: grid; place-items: center; width: 100%; height: 150px; overflow: hidden; border-radius: 10px; background: var(--wf-chip); }
+.wf-asset:enabled:hover { background: color-mix(in srgb, var(--wf-fg) 8%, var(--wf-chip)); }
+.wf-asset-img { width: 100%; height: 100%; object-fit: cover; }
+.wf-asset-kind { display: flex; max-width: 100%; flex-direction: column; align-items: center; gap: 6px; padding: 0 12px; font-size: 13px; color: var(--wf-fg-2); }
+.wf-lib-row { display: flex; min-height: 36px; align-items: center; gap: 8px; padding: 0 8px; border-radius: 8px; text-align: start; font-size: 13px; }
+.wf-lib-thumb { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; overflow: hidden; border-radius: 6px; }
+.wf-lib-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.wf-next { padding: 0 12px 10px; font-size: 13px; color: var(--wf-muted); }

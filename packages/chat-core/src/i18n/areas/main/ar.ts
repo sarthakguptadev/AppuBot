@@ -901,6 +901,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. أبلغك: {text}',
   'main.agentBridge.wfWait': '{n}. انتظر {minutes} دقيقة',
   'main.agentBridge.wfCondition': '{n}. إذا: {text}',
+  'main.agentBridge.wfAsset': '{n}. ملف: {name}',
   'main.agentBridge.onMessage': 'عندما يراسل أحدٌ البوت',
   'main.agentBridge.onMessageIn': 'عندما يراسل أحدٌ البوت على {service}',
   'main.agentBridge.wfSend': '{n}. إرسال ({where}): {text}',

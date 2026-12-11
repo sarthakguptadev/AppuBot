@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. Thông báo cho bạn: {text}',
   'main.agentBridge.wfWait': '{n}. Chờ {minutes} phút',
   'main.agentBridge.wfCondition': '{n}. Nếu: {text}',
+  'main.agentBridge.wfAsset': '{n}. Tệp: {name}',
   'main.agentBridge.onMessage': 'khi có người nhắn cho bot',
   'main.agentBridge.onMessageIn': 'khi có người nhắn cho bot trên {service}',
   'main.agentBridge.wfSend': '{n}. Gửi ({where}): {text}',

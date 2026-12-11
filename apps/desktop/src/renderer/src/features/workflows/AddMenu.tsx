@@ -11,7 +11,7 @@ import type { Point } from './geometry';
 
 type Kind = WorkflowNode['kind'];
 export const ADD_SECTIONS: { id: 'inputs' | 'steps' | 'flow'; kinds: Kind[] }[] = [
-  { id: 'inputs', kinds: ['trigger', 'prompt'] },
+  { id: 'inputs', kinds: ['trigger', 'prompt', 'asset'] },
   { id: 'steps', kinds: ['llm', 'agent'] },
   { id: 'flow', kinds: ['condition', 'approval', 'output', 'wait'] },
 ];

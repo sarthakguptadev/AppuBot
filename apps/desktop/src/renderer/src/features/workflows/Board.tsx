@@ -13,6 +13,9 @@ import { useT } from '../../lib/i18n';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { BranchLabels } from './steps/ConditionBody';
+import { isAssetType } from './steps/AssetBody';
+import { addAssets, assetFiles } from './steps/assetDrop';
+import { upload } from '../../lib/gateway';
 import { AddMenu } from './AddMenu';
 import { SearchPanel } from './SearchPanel';
 import { SelectionBar } from './SelectionBar';
@@ -87,7 +90,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   /** the workflow can't be changed here (access.ts) */
   readOnly?: boolean;
   onCamera: (c: Camera) => void;
-  onRunStep: (id: string, only: boolean) => void;
+  onRunStep: (id: string, only: boolean, replay?: boolean) => void;
   onRunAll: () => void;
   onStop: () => void;
   onRetry: () => void;
@@ -249,12 +252,37 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     lastClip = readClip(text);
     void navigator.clipboard?.writeText(text).catch(() => undefined);
   };
+  /** pictures, clips and sounds dropped or pasted at `at`: put on the computer, each an asset step */
+  const dropFiles = async (files: File[], at: Point) => {
+    if (readOnly || !files.length) return;
+    const ok = assetFiles(files, isAssetType);
+    if (!ok.length) { say(t('shared.workflow.badFile')); return; }
+    const sent = await Promise.allSettled(ok.map((f) => upload(f, f.name || 'picture.png')));
+    const got = sent.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    if (!got.length) return;
+    let ids: string[] = [];
+    change((d) => { const r = addAssets(d, got, at, t('workflows.asset.group')); ids = r.ids; return r.doc; });
+    setSelected(new Set(ids));
+  };
+  const pastedPictures = async (): Promise<File[]> => {
+    const items = await navigator.clipboard?.read?.().catch(() => []) ?? [];
+    const out: File[] = [];
+    for (const item of items) {
+      const type = item.types.find((x) => isAssetType(x));
+      if (type) out.push(new File([await item.getType(type)], `picture.${type.split('/')[1] ?? 'png'}`, { type }));
+    }
+    return out;
+  };
   const pasteAt = async (at?: Point) => {
     if (readOnly) return;
     const text = await navigator.clipboard?.readText().catch(() => '') ?? '';
-    const clip = readClip(text) ?? lastClip;
-    if (!clip) return;
-    const r = paste(doc, clip, at);
+    const clip = readClip(text) ?? (text ? lastClip : null);
+    if (!clip) {
+      const pictures = await pastedPictures();
+      if (pictures.length) { await dropFiles(pictures, at ?? center()); return; }
+      if (!lastClip) return;
+    }
+    const r = paste(doc, clip ?? lastClip!, at);
     change(r.doc);
     setSelected(new Set(r.ids));
   };
@@ -644,6 +672,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       onKeyDown={onKeyDown}
       onKeyUp={(e) => { if (e.key === ' ') setSpace(false); }}
       onContextMenu={canvasMenu}
+      onDragOver={(e) => { if (!readOnly && e.dataTransfer.types.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }}
+      onDrop={(e) => { if (readOnly || !e.dataTransfer.files.length) return; e.preventDefault(); void dropFiles([...e.dataTransfer.files], toBoard(camRef.current, local(e))); }}
     >
       <div className="wf-dots" style={{ backgroundSize: `${pitch}px ${pitch}px`, backgroundPosition: `${cam.x}px ${cam.y}px` }} />
       <div className="wf-board" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.zoom})`, ['--wf-zoom' as string]: cam.zoom }}>
@@ -722,6 +752,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
               onPortDown={(side, e) => onPortDown(n.id, side, e)}
               onPortUp={() => undefined}
               onRun={() => onRunStep(n.id, n.kind !== 'trigger' && n.kind !== 'approval')}
+              onReplay={() => onRunStep(n.id, false, true)}
               onStop={onStop}
               onRetry={onRetry}
               onAnswer={(approve, note) => onAnswer(n.id, approve, note)}

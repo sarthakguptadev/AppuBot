@@ -98,6 +98,7 @@ export class WorkflowTools {
       case 'output': return n.target === 'notify' ? t('main.agentBridge.wfNotify', { n: k, text: clip(n.message || n.title || '…', CARD_TEXT) }) : t('main.agentBridge.wfSend', { n: k, where: n.target === 'file' ? n.path ?? 'file' : n.action ? `${n.target} ${n.action}` : n.target, text: clip(n.message || '…', CARD_TEXT) });
       case 'wait': return t('main.agentBridge.wfWait', { n: k, minutes: n.minutes });
       case 'llm': return t('main.agentBridge.wfLlm', { n: k, text: clip(n.prompt, CARD_TEXT) });
+      case 'asset': return t('main.agentBridge.wfAsset', { n: k, name: n.file?.name ?? '?' });
       case 'condition': return t('main.agentBridge.wfCondition', { n: k, text: clip(n.check.trim() || n.rule, CARD_TEXT) });
       case 'unknown': return t('main.agentBridge.wfNewer', { n: k });
     }

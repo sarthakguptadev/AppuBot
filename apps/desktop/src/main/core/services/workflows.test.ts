@@ -212,8 +212,29 @@ describe('workflows', () => {
     const r3 = core.services.workflows.runs(w.id)[0]!;
     await settled(r3.id);
     expect(run(r3.id).stepRuns[2]!.attempts.at(-1)!.error).toBe('The account isn’t connected right now');
+    const again = core.services.workflows.run(w.id, { from: listen.id, replay: true });
+    expect(again).toMatchObject({ trigger: 'message', input: 'help, the printer', origin: { service: 'slack', via: 'sl_x', conv: 'C1', replyTo: '171.2' } });
+    await settled(again.id);
+    expect(() => core.services.workflows.run(core.services.workflows.create({ name: 'Quiet', nodes: [listen], edges: [] }).id, { from: listen.id, replay: true })).toThrow('No message has started this trigger yet');
     deliver.mockRestore();
     stored.mockRestore();
+  });
+
+  it('hands a file step’s picture to the bot step it feeds, and refuses a step with no file', async () => {
+    answer = () => 'A cat';
+    const pic = core.services.files.upload(new Uint8Array([137, 80, 78, 71]), 'cat.png', 'image/png');
+    const file = { ...at, id: newId('wfn'), kind: 'asset', file: pic } as WorkflowNode;
+    const look = agent(ada.id, 'What is in the picture?');
+    const w = core.services.workflows.create({ name: 'Look', ...chain(file, look) });
+    const r = core.services.workflows.run(w.id);
+    await settled(r.id);
+    expect(run(r.id).status).toBe('done');
+    expect(run(r.id).stepRuns[0]).toMatchObject({ status: 'done', output: 'cat.png', file: { id: pic.id } });
+    expect(sent.at(-1)).toMatch(/attached 1 file/);
+    const none = core.services.workflows.create({ name: 'No file', ...chain({ ...file, id: newId('wfn'), file: undefined } as WorkflowNode, agent(ada.id, 'Look')) });
+    const r2 = core.services.workflows.run(none.id);
+    await settled(r2.id);
+    expect(run(r2.id).stepRuns[0]!.attempts.at(-1)!.error).toBe('Choose a file');
   });
 
   it('asks once more when a structured answer doesn’t fit, then fails naming the fields', async () => {

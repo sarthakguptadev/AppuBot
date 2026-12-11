@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. Beri tahu kamu: {text}',
   'main.agentBridge.wfWait': '{n}. Tunggu {minutes} mnt',
   'main.agentBridge.wfCondition': '{n}. Jika: {text}',
+  'main.agentBridge.wfAsset': '{n}. Berkas: {name}',
   'main.agentBridge.onMessage': 'saat seseorang mengirim pesan ke bot',
   'main.agentBridge.onMessageIn': 'saat seseorang mengirim pesan ke bot di {service}',
   'main.agentBridge.wfSend': '{n}. Kirim ({where}): {text}',

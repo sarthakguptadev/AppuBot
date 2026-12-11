@@ -856,6 +856,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. Avvisarti: {text}',
   'main.agentBridge.wfWait': '{n}. Attendere {minutes} min',
   'main.agentBridge.wfCondition': '{n}. Se: {text}',
+  'main.agentBridge.wfAsset': '{n}. File: {name}',
   'main.agentBridge.onMessage': 'quando qualcuno scrive al bot',
   'main.agentBridge.onMessageIn': 'quando qualcuno scrive al bot su {service}',
   'main.agentBridge.wfSend': '{n}. Invia ({where}): {text}',

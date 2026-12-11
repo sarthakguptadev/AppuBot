@@ -9,7 +9,7 @@
  * turn, never dropped (up to `WORKFLOW_QUEUE_MAX`). Methods and events only: `wire.ts` wires them in.
  */
 import { z } from 'zod';
-import { Id, Timestamp } from './entities';
+import { FileAttachmentSchema, Id, Timestamp } from './entities';
 
 export const WORKFLOWS_MAX = 200;
 export const WORKFLOW_NODES_MAX = 200;
@@ -65,6 +65,7 @@ export const WORKFLOW_NODE_BOUNDS: Record<WorkflowNodeKind, { w: [number, number
   wait: { w: [240, 480], h: null, default: { w: 320, h: 120 } },
   condition: { w: [280, 520], h: null, default: { w: 340, h: 200 } },
   llm: { w: [304, 720], h: [200, 960], default: { w: 360, h: 300 } },
+  asset: { w: [200, 480], h: null, default: { w: 280, h: 240 } },
   unknown: { w: [240, 480], h: null, default: { w: 320, h: 120 } },
 };
 
@@ -200,6 +201,13 @@ export const WorkflowOutputNodeSchema = z.object({
   emoji: z.string().max(16).optional(),
 });
 export const WorkflowWaitNodeSchema = z.object({ ...StepBase, kind: z.literal('wait'), minutes: z.number().int().min(1).max(WORKFLOW_WAIT_MAX_MIN).default(5) });
+/** the files an asset step takes: pictures (PNG, JPEG, WebP), clips (MP4, MOV) and sounds (MP3, M4A, WAV, AAC, OGG, FLAC) */
+export const WORKFLOW_ASSET_TYPES = [
+  'image/png', 'image/jpeg', 'image/webp', 'video/mp4', 'video/quicktime',
+  'audio/mpeg', 'audio/mp4', 'audio/x-m4a', 'audio/wav', 'audio/x-wav', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/x-flac',
+] as const;
+/** A file kept on this computer (one of the Library's, or one uploaded to it), ready on its own: its output is the file. */
+export const WorkflowAssetNodeSchema = z.object({ ...StepBase, kind: z.literal('asset'), file: FileAttachmentSchema.optional() });
 /**
  * A model's answer to a prompt, with no bot's tools or memory: `system` sets how it answers, and it runs on
  * `providerId`/`modelId`/`effort` (else the model the workflow's model steps use by default).
@@ -238,7 +246,7 @@ export const WorkflowUnknownNodeSchema = z.object({ ...StepBase, kind: z.literal
 
 const NODE_SCHEMAS = {
   trigger: WorkflowTriggerNodeSchema, prompt: WorkflowPromptNodeSchema, agent: WorkflowAgentNodeSchema, approval: WorkflowApprovalNodeSchema,
-  output: WorkflowOutputNodeSchema, wait: WorkflowWaitNodeSchema, condition: WorkflowConditionNodeSchema, llm: WorkflowLlmNodeSchema, unknown: WorkflowUnknownNodeSchema,
+  output: WorkflowOutputNodeSchema, wait: WorkflowWaitNodeSchema, condition: WorkflowConditionNodeSchema, llm: WorkflowLlmNodeSchema, asset: WorkflowAssetNodeSchema, unknown: WorkflowUnknownNodeSchema,
 };
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const PLACE_KEYS = ['id', 'x', 'y', 'w', 'h', 'name', 'locked'] as const;
@@ -272,13 +280,13 @@ export function readWorkflowNode(raw: unknown): unknown {
 
 const WorkflowNodeUnion = z.discriminatedUnion('kind', [
   WorkflowTriggerNodeSchema, WorkflowPromptNodeSchema, WorkflowAgentNodeSchema, WorkflowApprovalNodeSchema, WorkflowOutputNodeSchema,
-  WorkflowWaitNodeSchema, WorkflowConditionNodeSchema, WorkflowLlmNodeSchema, WorkflowUnknownNodeSchema,
+  WorkflowWaitNodeSchema, WorkflowConditionNodeSchema, WorkflowLlmNodeSchema, WorkflowAssetNodeSchema, WorkflowUnknownNodeSchema,
 ]);
 export const WorkflowNodeSchema = z.preprocess(readWorkflowNode, WorkflowNodeUnion) as unknown as z.ZodType<z.output<typeof WorkflowNodeUnion>, z.input<typeof WorkflowNodeUnion>>;
 export type WorkflowNode = z.infer<typeof WorkflowNodeSchema>;
 export type WorkflowNodeKind = WorkflowNode['kind'];
 /** the kinds a person can add (`unknown` only ever comes from a newer app) */
-export const WORKFLOW_NODE_KINDS = ['trigger', 'prompt', 'agent', 'llm', 'approval', 'output', 'wait', 'condition'] as const satisfies readonly WorkflowNodeKind[];
+export const WORKFLOW_NODE_KINDS = ['trigger', 'prompt', 'asset', 'agent', 'llm', 'approval', 'output', 'wait', 'condition'] as const satisfies readonly WorkflowNodeKind[];
 /** what flows along a connection */
 export const WORKFLOW_PORT_TYPES = ['text', 'image', 'video', 'audio', 'file'] as const;
 export type WorkflowPortType = (typeof WORKFLOW_PORT_TYPES)[number];
@@ -295,6 +303,7 @@ export const WORKFLOW_PORTS: Record<WorkflowNodeKind, { input: boolean; output: 
   wait: { input: true, output: true, accepts: ['text'] },
   condition: { input: true, output: true, accepts: ['text'], branches: true },
   llm: { input: true, output: true, accepts: ['text'] },
+  asset: { input: false, output: true, accepts: [] },
   unknown: { input: true, output: true, accepts: WORKFLOW_PORT_TYPES },
 };
 /** a condition's two ways on */
@@ -398,6 +407,8 @@ export const WorkflowStepRunSchema = z.object({
   values: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])).optional(),
   /** a condition's way on */
   branch: WorkflowBranch.optional(),
+  /** the file it gave (an asset step's) */
+  file: FileAttachmentSchema.optional(),
   /** an approval's answer, and the person's note with it */
   answer: z.enum(['approved', 'declined', 'expired']).optional(),
   note: z.string().optional(),
@@ -462,9 +473,10 @@ export const WorkflowMethods = {
   /**
    * Run it now: the whole board, or from `from` (a trigger and what follows it; a step and what follows it, reusing
    * the newest results before it; with `only`, that step alone). `dryRun` walks it without asking a bot or telling anyone.
+   * `replay`, from a message trigger: again on the last message that trigger ran on.
    */
   'workflows.run': {
-    params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional(), from: Id.optional(), only: z.boolean().optional() }),
+    params: z.object({ id: Id, input: z.string().max(WORKFLOW_TEXT_MAX).optional(), dryRun: z.boolean().optional(), from: Id.optional(), only: z.boolean().optional(), replay: z.boolean().optional() }),
     result: WorkflowRunSchema,
   },
   /** a workflow's runs, newest first; `before`: only those numbered below it (the next page) */
@@ -486,7 +498,7 @@ export const WorkflowMethods = {
 const agentNode = <T extends z.ZodRawShape>(s: z.ZodObject<T>) => s.extend({ id: Id.optional(), x: z.number().finite().optional(), y: z.number().finite().optional() });
 export const AgentWorkflowNodeSchema = z.discriminatedUnion('kind', [
   agentNode(WorkflowTriggerNodeSchema), agentNode(WorkflowPromptNodeSchema), agentNode(WorkflowAgentNodeSchema),
-  agentNode(WorkflowApprovalNodeSchema), agentNode(WorkflowOutputNodeSchema), agentNode(WorkflowWaitNodeSchema), agentNode(WorkflowConditionNodeSchema), agentNode(WorkflowLlmNodeSchema),
+  agentNode(WorkflowApprovalNodeSchema), agentNode(WorkflowOutputNodeSchema), agentNode(WorkflowWaitNodeSchema), agentNode(WorkflowConditionNodeSchema), agentNode(WorkflowLlmNodeSchema), agentNode(WorkflowAssetNodeSchema),
 ]);
 export type AgentWorkflowNode = z.infer<typeof AgentWorkflowNodeSchema>;
 /** a connection as a bot writes it: by the steps' ids (from a condition, with its yes or no) */

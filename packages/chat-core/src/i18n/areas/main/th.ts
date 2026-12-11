@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. แจ้งคุณ: {text}',
   'main.agentBridge.wfWait': '{n}. รอ {minutes} นาที',
   'main.agentBridge.wfCondition': '{n}. ถ้า: {text}',
+  'main.agentBridge.wfAsset': '{n}. ไฟล์: {name}',
   'main.agentBridge.onMessage': 'เมื่อมีคนส่งข้อความถึงบอท',
   'main.agentBridge.onMessageIn': 'เมื่อมีคนส่งข้อความถึงบอทใน {service}',
   'main.agentBridge.wfSend': '{n}. ส่ง ({where}): {text}',

@@ -329,7 +329,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
     requestAnimationFrame(() => handle.current?.fit());
   };
 
-  const start = async (o: { from?: string; only?: boolean; dryRun?: boolean } = {}) => {
+  const start = async (o: { from?: string; only?: boolean; dryRun?: boolean; replay?: boolean } = {}) => {
     board.flush();
     setViewing(null);
     const id = blank ? await create() : w.id;
@@ -379,7 +379,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, o
           viewingPast={viewingPast}
           readOnly={readOnly}
           onCamera={onCamera}
-          onRunStep={(id, only) => void start({ from: id, only })}
+          onRunStep={(id, only, replay) => void start({ from: id, only, replay })}
           onRunAll={() => { if (board.doc.nodes.length && !viewingPast && !readOnly) void start(); }}
           onStop={() => { if (run) void stopRun(run.id); }}
           onRetry={() => { if (run) void retryRun(run.id); }}

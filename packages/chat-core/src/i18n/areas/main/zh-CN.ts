@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. 通知你：{text}',
   'main.agentBridge.wfWait': '{n}. 等待 {minutes} 分钟',
   'main.agentBridge.wfCondition': '{n}. 如果：{text}',
+  'main.agentBridge.wfAsset': '{n}. 文件：{name}',
   'main.agentBridge.onMessage': '有人给机器人发消息时',
   'main.agentBridge.onMessageIn': '有人在 {service} 上给机器人发消息时',
   'main.agentBridge.wfSend': '{n}. 发送（{where}）：{text}',

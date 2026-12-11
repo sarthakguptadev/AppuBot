@@ -1,11 +1,12 @@
 // A step's card on the board. Over it, its kind's icon and its name (edited in place), how it stands and its settings;
 // in it, its kind's panels (a heading that picks the type, chips, fields, the text it's given), its newest result and a
 // full-width run button; out on its sides, its typed ports. Kinds: a trigger (by hand or on a schedule), a prompt, an
-// agent step (a bot and its task), an LLM step (a prompt and a model), a condition, an approval, an output and a wait.
+// agent step (a bot and its task), an LLM step (a prompt and a model), a file (an asset), a condition, an approval,
+// an output and a wait.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { WORKFLOW_OUTPUT_TARGETS, WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowBranch, type WorkflowEdge, type WorkflowNode, type WorkflowStepRun } from '@appubot/protocol';
-import { nodeSize, workflowNodeProblem } from '@appubot/chat-core';
-import { Bell, Bot as BotIcon, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, FileText, Hand, Hourglass, Lock, MessageSquareText, MoreHorizontal, Play, RotateCcw, Send, Sparkles, Split, StepUnknown, TextType, UserCheck, X, XCircle, Zap } from '../../components/ui/icons';
+import { WORKFLOW_OUTPUT_TARGETS, WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot, type WorkflowBranch, type WorkflowEdge, type WorkflowNode, type WorkflowPortType, type WorkflowStepRun } from '@appubot/protocol';
+import { isMessageTrigger, nodeSize, portTypeOf, workflowNodeProblem } from '@appubot/chat-core';
+import { Bell, Bot as BotIcon, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, FileText, Hand, Image as ImageIcon, Hourglass, Lock, MessageSquareText, MoreHorizontal, Music, File as FileIcon, Play, RotateCcw, Send, Sparkles, Split, StepUnknown, TextType, UserCheck, Video, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { openThread } from '../../lib/actions';
@@ -18,11 +19,13 @@ import { AnswerButton, FieldProblems, checkNames } from './steps/AnswerEditor';
 import { InsertMenu, insertAt } from './steps/InsertMenu';
 import { ConditionBody, UnknownBody } from './steps/ConditionBody';
 import { LlmBody } from './steps/LlmBody';
+import { AssetBody } from './steps/AssetBody';
+import { CopyText, NextRun, ReplayButton } from './steps/StepExtras';
 import { MessageWatch, SendRows, ServiceMark, type MessageKind } from './steps/Messaging';
 import { StepModel } from './steps/StepModel';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
-  trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass, condition: Split, llm: Sparkles, unknown: StepUnknown,
+  trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass, condition: Split, llm: Sparkles, asset: ImageIcon, unknown: StepUnknown,
 };
 
 type Patch = Partial<WorkflowNode>;
@@ -37,7 +40,7 @@ export interface NodeRun {
   live: boolean;
 }
 
-export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onStop, onRetry, onAnswer, onFocusNode }: {
+export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, connecting, nodes = [], edges = [], onChange, onHeaderDown, onPortDown, onPortUp, onRun, onReplay, onStop, onRetry, onAnswer, onFocusNode }: {
   node: WorkflowNode;
   /** the board's steps and connections, for the fields that reach this step */
   nodes?: readonly WorkflowNode[];
@@ -56,6 +59,8 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
   onRun: () => void;
   onStop: () => void;
   onRetry: () => void;
+  /** a message trigger: run again on its last message */
+  onReplay?: () => void;
   onAnswer: (approve: boolean, note?: string) => void;
   onFocusNode: () => void;
 }) {
@@ -102,6 +107,8 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
         <span className="flex-1" />
         {n.locked ? <Tooltip label={t('workflows.locked')}><span className="grid shrink-0 text-[var(--wf-muted)]"><Icon icon={Lock} size={13} /></span></Tooltip> : null}
         <StepStatus step={s} live={run.live} />
+        {n.kind === 'prompt' ? <CopyText text={n.text} /> : null}
+        {n.kind === 'trigger' && !readOnly && onReplay && isMessageTrigger(n.trigger) ? <ReplayButton onReplay={onReplay} /> : null}
         {(n.kind === 'agent' || n.kind === 'llm' || n.kind === 'trigger') && (!locked || n.answer?.trim()) ? <AnswerButton value={n.answer ?? ''} locked={locked} onChange={(answer) => onChange({ answer: answer || undefined })} /> : null}
         {n.kind === 'condition' && (!locked || n.check.trim()) ? <AnswerButton check value={n.check} locked={locked} names={checkNames(n.check)} onChange={(check) => onChange({ check })} /> : null}
         {!locked && (n.kind === 'agent' || n.kind === 'llm' || n.kind === 'output' || n.kind === 'condition') ? <Settings node={n} onChange={onChange} /> : null}
@@ -116,13 +123,15 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
       {n.kind !== 'condition' ? <Result node={n} step={s} /> : null}
       <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
       {ports.input ? <Port side="in" connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
-      {ports.output && !ports.branches ? <Port side="out" connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
+      {ports.output && !ports.branches ? <Port side="out" type={portTypeOf(n)} connecting={connecting} width={size.w} onDown={onPortDown} onUp={onPortUp} /> : null}
     </div>
   );
 }
 
-/** a typed port out on the card's side, halfway down; everything a step gives and takes is text */
-function Port({ side, width = 0, branch, at, connecting, onDown, onUp }: { side: 'in' | 'out'; width?: number; branch?: WorkflowBranch; at?: CSSProperties; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
+const PORT_ICON: Record<WorkflowPortType, IconComponent> = { text: TextType, image: ImageIcon, video: Video, audio: Music, file: FileIcon };
+
+/** a typed port out on the card's side, halfway down, showing what it gives: text, or a file step's picture, clip or sound */
+function Port({ side, type = 'text', width = 0, branch, at, connecting, onDown, onUp }: { side: 'in' | 'out'; type?: WorkflowPortType; width?: number; branch?: WorkflowBranch; at?: CSSProperties; connecting: boolean; onDown: (side: 'in' | 'out', e: ReactPointerEvent) => void; onUp: (side: 'in' | 'out') => void }) {
   const t = useT();
   const [hot, setHot] = useState(false);
   return (
@@ -139,7 +148,7 @@ function Port({ side, width = 0, branch, at, connecting, onDown, onUp }: { side:
       onPointerEnter={() => setHot(true)}
       onPointerLeave={() => setHot(false)}
     >
-      <Icon icon={TextType} size={17} />
+      <Icon icon={PORT_ICON[type]} size={type === 'text' ? 17 : 14} />
     </span>
   );
 }
@@ -242,6 +251,7 @@ function Body({ node: n, bots, locked, nodes, edges, onChange }: { node: Workflo
         <Text label={t('workflows.kind.prompt')} grow rows={4} value={n.text} locked={locked} placeholder={t('workflows.ph.prompt')} onChange={(text) => onChange({ text })} />
       </div>
     );
+    case 'asset': return <AssetBody node={n} locked={locked} onChange={onChange} />;
     case 'llm': return <LlmBody node={n} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />;
     case 'agent': return <AgentBody node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />;
     case 'approval': {
@@ -377,6 +387,7 @@ function TriggerBody({ node: n, locked, onChange }: { node: Extract<WorkflowNode
       <Head icon={scheduled ? CalendarClock : tr.type === 'message' ? MessageSquareText : Hand} mark={brand ? <ServiceMark kind={tr.type} size={14} /> : undefined} tone={scheduled ? 'orange' : tr.type === 'message' ? 'blue' : undefined} title={name(tr.type)} label={t('workflows.field.type')}
         options={(['schedule', 'manual', ...MESSAGE_KINDS] as const).map((v) => ({ value: v, label: name(v), leading: v === 'schedule' ? <Icon icon={CalendarClock} size={16} /> : v === 'manual' ? <Icon icon={Hand} size={16} /> : <ServiceMark kind={v} /> }))} value={tr.type} onPick={pick} disabled={locked} />
       {scheduled ? <ScheduleChips sched={sched} locked={locked} onPatch={patch} /> : null}
+      {tr.type === 'schedule' ? <NextRun cron={tr.cron} /> : null}
       {tr.type !== 'schedule' && tr.type !== 'manual' ? <MessageWatch trigger={tr} locked={locked} onChange={(trigger) => onChange({ trigger } as Patch)} /> : null}
     </div>
   );

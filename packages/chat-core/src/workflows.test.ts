@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorkflowSchema, type WorkflowEdge, type WorkflowNode } from '@appubot/protocol';
-import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, groupsOn, nodeSize, runScope, upstreamOf, usesModel, workflowAgentPrompt, workflowLlmPrompt, workflowNodeProblem } from './workflows';
+import { connectionProblem, downstreamOf, dryRunBoard, fillWorkflowText, groupsOn, nodeSize, runScope, upstreamOf, portTypeOf, usesModel, workflowAgentPrompt, workflowLlmPrompt, workflowNodeProblem } from './workflows';
 
 const now = new Date(2026, 11, 10, 9, 5).getTime();
 const base = { retries: 0, onFail: 'stop' as const, x: 0, y: 0 };
@@ -76,6 +76,19 @@ describe('the board', () => {
     expect(workflowNodeProblem({ ...agent, locked: true } as WorkflowNode, bots)).toMatch(/Unlock/);
     expect(workflowNodeProblem(out, bots, false)).toMatch(/input/);
     expect(workflowNodeProblem(agent, bots)).toBeNull();
+  });
+
+  it('takes a picture, clip or sound from a file step, into a bot step only', () => {
+    const pic = { id: 'f_1', name: 'cat.png', mimeType: 'image/png', size: 10, url: '/files/f_1' };
+    const file = { id: 'n_f', kind: 'asset', x: 0, y: 0, retries: 0, onFail: 'stop', file: pic } as WorkflowNode;
+    expect(workflowNodeProblem({ ...file, file: undefined } as WorkflowNode, bots)).toBe('Choose a file');
+    expect(workflowNodeProblem({ ...file, file: { ...pic, mimeType: 'application/zip' } } as WorkflowNode, bots)).toBe('Use a picture, a clip or a sound');
+    expect(workflowNodeProblem(file, bots)).toBeNull();
+    expect(portTypeOf(file)).toBe('image');
+    expect(portTypeOf({ ...file, file: { ...pic, mimeType: 'video/mp4' } } as WorkflowNode)).toBe('video');
+    expect(connectionProblem([file, agent], [], file.id, agent.id)).toBeNull();
+    expect(connectionProblem([file, out], [], file.id, out.id)).not.toBeNull();
+    expect(dryRunBoard([file], [], { workflow: 'w', now: 0, botName: () => undefined })[0]).toMatchObject({ status: 'done', output: 'cat.png', file: pic });
   });
 });
 

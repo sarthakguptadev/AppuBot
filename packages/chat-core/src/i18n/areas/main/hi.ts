@@ -873,6 +873,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. आपको सूचित करें: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes} मिनट रुकें',
   'main.agentBridge.wfCondition': '{n}. अगर: {text}',
+  'main.agentBridge.wfAsset': '{n}. फ़ाइल: {name}',
   'main.agentBridge.onMessage': 'जब कोई बॉट को संदेश भेजे',
   'main.agentBridge.onMessageIn': 'जब कोई {service} पर बॉट को संदेश भेजे',
   'main.agentBridge.wfSend': '{n}. भेजें ({where}): {text}',

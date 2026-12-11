@@ -30,6 +30,9 @@ const PICTURES = {
 } as const;
 
 /** a picture kept in its message, by item key (`files.picture`) */
+const pictureType = (name: string) => (/\.png$/i.test(name) ? 'image/png' : /\.jpe?g$/i.test(name) ? 'image/jpeg' : 'image/svg+xml');
+/** a sample picture of the Library's, as a file */
+export const mockPicture = (name: keyof typeof PICTURES, title: string): FileAttachment => file(`f_lib_${name}`, title, pictureType(title), 180_000, PICTURES[name]);
 const KEPT: Record<string, keyof typeof PICTURES> = {};
 
 const file = (id: string, name: string, mimeType: string, size: number, url = `/files/${id}`, caption?: string): FileAttachment => ({ id, name, mimeType, size, url, path: `/Users/you/AppuBot/files/${name}`, ...(caption ? { caption } : {}) });
@@ -43,7 +46,7 @@ function seed(): LibraryItem[] {
     if (pictureName) KEPT[key] = pictureName;
     out.push({ key, threadId, botId, messageId, part: 0, from, kind, createdAt: T0 - at, ...part });
   };
-  const pic = (name: keyof typeof PICTURES, title: string, caption?: string) => file(`f_lib_${name}`, title, 'image/svg+xml', 180_000, PICTURES[name], caption);
+  const pic = (name: keyof typeof PICTURES, title: string, caption?: string) => file(`f_lib_${name}`, title, pictureType(title), 180_000, PICTURES[name], caption);
   const kept = { picture: { mimeType: 'image/svg+xml' } };
   // today
   add(25 * MIN, 'bot', IDS.appu, IDS.main, 'image', { file: pic('sheet', 'numbers-invoices.png', 'Invoices sheet after the update') });

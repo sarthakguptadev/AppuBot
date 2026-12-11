@@ -898,6 +898,7 @@ export const en = {
   'main.agentBridge.wfNotify': '{n}. Notify you: {text}',
   'main.agentBridge.wfWait': '{n}. Wait {minutes} min',
   'main.agentBridge.wfCondition': '{n}. If: {text}',
+  'main.agentBridge.wfAsset': '{n}. File: {name}',
   'main.agentBridge.onMessage': 'when someone messages the bot',
   'main.agentBridge.onMessageIn': 'when someone messages the bot on {service}',
   'main.agentBridge.wfSend': '{n}. Send ({where}): {text}',

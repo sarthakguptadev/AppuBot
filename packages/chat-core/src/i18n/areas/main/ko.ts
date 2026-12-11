@@ -866,6 +866,7 @@ export default {
   'main.agentBridge.wfNotify': '{n}. 나에게 알림: {text}',
   'main.agentBridge.wfWait': '{n}. {minutes}분 기다리기',
   'main.agentBridge.wfCondition': '{n}. 조건: {text}',
+  'main.agentBridge.wfAsset': '{n}. 파일: {name}',
   'main.agentBridge.onMessage': '누군가 봇에게 메시지를 보낼 때',
   'main.agentBridge.onMessageIn': '누군가 {service}에서 봇에게 메시지를 보낼 때',
   'main.agentBridge.wfSend': '{n}. 보내기 ({where}): {text}',
