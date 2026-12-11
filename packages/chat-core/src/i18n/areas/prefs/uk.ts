@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "тема вигляд темна світла режим системна theme appearance dark light mode system",
   "prefs.kw.background": "фон колір відтінок тема вигляд нейтральний сланець океан мох какао рожевий слива індиго background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "фон чату шпалери зображення фото крапки сутінки сяйво зорі хвилі затемнення chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "значок застосунку іконка док панель завдань логотип темний різдво новий рік",
   "prefs.kw.translucency": "скло непрозорість прозорість glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "скло суцільний фон glass solid background",
   "prefs.kw.glassOpacity": "суцільний меню спливні вікна поле введення прозорість скло solid menus popovers composer transparency glass",

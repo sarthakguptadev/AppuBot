@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "Design Erscheinungsbild dunkel hell Modus System theme appearance dark light mode system",
   "prefs.kw.background": "Hintergrund Farbe Tönung Design Aussehen neutral Schiefer Ozean Moos Kakao Rosé Pflaume Indigo background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "chat hintergrund hintergrundbild bild foto punkte dämmerung glühen sterne wellen abdunkeln chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "app symbol icon dock taskleiste logo dunkel weihnachten neujahr silvester",
   "prefs.kw.translucency": "Glas Deckkraft Transparenz glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "Glas undurchsichtig Hintergrund glass solid background",
   "prefs.kw.glassOpacity": "undurchsichtig Menüs Popover Eingabefeld Transparenz Glas solid menus popovers composer transparency glass",

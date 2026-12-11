@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "থিম চেহারা ডার্ক লাইট মোড সিস্টেম theme appearance dark light mode system",
   "prefs.kw.background": "ব্যাকগ্রাউন্ড রং আভা থিম চেহারা নিরপেক্ষ স্লেট সমুদ্র শ্যাওলা কোকো গোলাপি প্লাম নীল background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "চ্যাট পটভূমি ওয়ালপেপার ছবি ডট গোধূলি আভা তারা ঢেউ ম্লান chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "অ্যাপ আইকন লোগো ডক টাস্কবার ডার্ক ক্রিসমাস নববর্ষ",
   "prefs.kw.translucency": "কাচ অস্বচ্ছতা স্বচ্ছতা glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "কাচ নিরেট ব্যাকগ্রাউন্ড glass solid background",
   "prefs.kw.glassOpacity": "নিরেট মেনু পপওভার লেখার বক্স স্বচ্ছতা কাচ solid menus popovers composer transparency glass",

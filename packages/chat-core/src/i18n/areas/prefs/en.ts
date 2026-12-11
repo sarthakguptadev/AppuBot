@@ -57,6 +57,7 @@ export const en = {
   'prefs.kw.colorScheme': 'theme appearance dark light mode system',
   'prefs.kw.background': 'background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo',
   'prefs.kw.chatBackground': 'chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom',
+  'prefs.kw.appIcon': 'app icon dock taskbar logo dark christmas new year holiday festive',
   'prefs.kw.translucency': 'glass opacity transparency vibrancy',
   'prefs.kw.reduceTransparency': 'glass solid background',
   'prefs.kw.glassOpacity': 'solid menus popovers composer transparency glass',

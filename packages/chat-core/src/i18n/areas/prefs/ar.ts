@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "سمة مظهر داكن فاتح وضع النظام theme appearance dark light mode system",
   "prefs.kw.background": "خلفية لون صبغة سمة مظهر محايد أردوازي محيط طحلب كاكاو وردي برقوقي نيلي background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "خلفية الدردشة صورة نقاط غسق وهج نجوم أمواج تعتيم chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "أيقونة التطبيق شعار شريط المهام داكن عيد الميلاد رأس السنة",
   "prefs.kw.translucency": "زجاج عتامة شفافية glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "زجاج مصمت خلفية glass solid background",
   "prefs.kw.glassOpacity": "مصمت قوائم نوافذ منبثقة مربع الكتابة شفافية زجاج solid menus popovers composer transparency glass",

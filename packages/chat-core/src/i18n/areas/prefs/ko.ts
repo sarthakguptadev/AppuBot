@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "테마 모양 다크 라이트 모드 시스템 theme appearance dark light mode system",
   "prefs.kw.background": "배경 색상 색조 테마 모양 중립 슬레이트 오션 모스 코코아 로즈 플럼 인디고 background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "채팅 배경 배경화면 이미지 사진 점 황혼 빛 별 물결 어둡게 chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "앱 아이콘 독 작업 표시줄 로고 다크 크리스마스 새해",
   "prefs.kw.translucency": "유리 불투명도 투명도 glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "유리 불투명 배경 glass solid background",
   "prefs.kw.glassOpacity": "불투명 메뉴 팝오버 입력창 투명도 유리 solid menus popovers composer transparency glass",

@@ -1372,6 +1372,11 @@ export type ThemeTones = z.infer<typeof ThemeTonesSchema>;
 export const CustomThemeSchema = z.object({ id: z.string().min(1).max(48), name: z.string().min(1).max(32), light: ThemeTonesSchema, dark: ThemeTonesSchema });
 export type CustomTheme = z.infer<typeof CustomThemeSchema>;
 
+/** The app icons to pick from (Settings › Appearance › App icon): the default and the ones drawn for it. */
+export const APP_ICONS = ['default', 'dark', 'christmas', 'newYear'] as const;
+export const AppIconSchema = z.enum(APP_ICONS);
+export type AppIcon = z.infer<typeof AppIconSchema>;
+
 /** `settings.globalInstructions` at most: Telegram-sized, not a novel, so every bot's file stays readable for the agent. */
 export const GLOBAL_INSTRUCTIONS_MAX = 8000;
 
@@ -1392,6 +1397,8 @@ export const SettingsSchema = z.object({
    */
   palette: z.string().max(48).optional(),
   customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
+  /** This computer's app icon (the Dock's, the window's and the taskbar's); absent or one this version doesn't know: the default. */
+  appIcon: AppIconSchema.optional().catch(undefined),
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),

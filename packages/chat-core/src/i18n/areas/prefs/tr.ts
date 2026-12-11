@@ -54,6 +54,7 @@ export default {
   "prefs.kw.colorScheme": "tema görünüm koyu açık mod sistem theme appearance dark light mode system",
   "prefs.kw.background": "arka plan renk ton tema görünüm nötr arduvaz okyanus yosun kakao gül erik çivit background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo",
   "prefs.kw.chatBackground": "sohbet arka plan duvar kağıdı görsel fotoğraf nokta alacakaranlık ışıltı yıldızlar dalgalar karart chat background wallpaper picture image photo dither dots mountains peaks forest ocean dunes city aurora hills dim custom",
+  "prefs.kw.appIcon": "uygulama simgesi ikon dock görev çubuğu logo koyu noel yılbaşı yeni yıl",
   "prefs.kw.translucency": "cam opaklık saydamlık glass opacity transparency vibrancy",
   "prefs.kw.reduceTransparency": "cam düz arka plan glass solid background",
   "prefs.kw.glassOpacity": "düz menüler açılır pencereler yazma kutusu saydamlık cam solid menus popovers composer transparency glass",
