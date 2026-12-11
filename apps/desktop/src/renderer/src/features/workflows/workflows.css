@@ -260,6 +260,7 @@ input.wf-chip { width: 10ch; outline: none; }
 .wf-pick:enabled:hover, .wf-pick[aria-expanded='true'] { background: var(--wf-hover); }
 .wf-icon-btn { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--wf-muted); }
 .wf-icon-btn:hover { background: var(--wf-hover); color: var(--wf-fg); }
+.wf-live { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--wf-panel); color: var(--wf-fg); font-size: 14px; line-height: 1.45; }
 .wf-result { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 6px 12px 14px; border-radius: 10px; background: var(--wf-panel); }
 .wf-result-text { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 8px; font-size: 14px; line-height: 1.45; color: var(--wf-fg-2); }
 .wf-result-text[data-clamp='true'] { max-height: calc(14px * 1.45 * 6); overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }

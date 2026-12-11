@@ -23,6 +23,7 @@ import { AssetBody } from './steps/AssetBody';
 import { NextRun, ReplayButton } from './steps/StepExtras';
 import { MessageWatch, SendRows, ServiceMark, type MessageKind } from './steps/Messaging';
 import { StepModel } from './steps/StepModel';
+import { LiveStep } from './steps/LiveStep';
 
 export const KIND_ICON: Record<WorkflowNode['kind'], IconComponent> = {
   trigger: Zap, prompt: MessageSquareText, agent: BotIcon, approval: UserCheck, output: Send, wait: Hourglass, condition: Split, llm: Sparkles, asset: ImageIcon, unknown: StepUnknown,
@@ -121,7 +122,7 @@ export function NodeCard({ node: n, run, selected, readOnly, hasInput, bots, con
       {n.kind === 'agent' || n.kind === 'llm' || n.kind === 'trigger' || n.kind === 'output' || n.kind === 'approval' ? <FieldProblems node={n} nodes={nodes} edges={edges} /> : null}
       {status === 'waiting' && n.kind === 'approval' && run.live && !readOnly ? <Answer onAnswer={onAnswer} /> : null}
       {s?.answer && n.kind === 'approval' ? <AnswerLine step={s} /> : null}
-      {n.kind !== 'condition' ? <Result node={n} step={s} /> : null}
+      {n.kind !== 'condition' ? <Result node={n} step={s} live={run.live} bot={n.kind === 'agent' ? bots.find((b) => b.id === n.botId) : undefined} /> : null}
       <RunButton node={n} step={s} live={run.live} problem={readOnly ? null : problem} locked={!!n.locked} readOnly={readOnly} onRun={onRun} onStop={onStop} onRetry={onRetry} />
       {ports.input ? <Port side="in" type={inTypeOf(n.id, nodes, edges)} linked={hasInput} connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
       {ports.output && !ports.branches ? <Port side="out" type={portTypeOf(n)} linked={hasOutput} connecting={connecting} onDown={onPortDown} onUp={onPortUp} /> : null}
@@ -486,10 +487,11 @@ function AnswerLine({ step: s }: { step: WorkflowStepRun }) {
 
 /* ------------------------------------------------------------- the result */
 
-/** the step's newest result: what an output sent, in green; anything else under Result, a few lines (all once opened) */
-function Result({ node: n, step: s }: { node: WorkflowNode; step?: WorkflowStepRun }) {
+/** the step's newest result: what an output sent, in green; anything else under Result, a few lines (all once opened); a running agent step, what its bot is doing */
+function Result({ node: n, step: s, live, bot }: { node: WorkflowNode; step?: WorkflowStepRun; live: boolean; bot?: Bot }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  if (n.kind === 'agent' && live && s?.status === 'running' && s.threadId) return <LiveStep threadId={s.threadId} bot={bot} />;
   const text = n.kind === 'output' ? s?.sent : n.kind === 'trigger' || n.kind === 'prompt' || n.kind === 'wait' || n.kind === 'approval' ? undefined : s?.output;
   const error = s?.status === 'failed' ? s.attempts.at(-1)?.error : undefined;
   if (error) return <div className="wf-bad"><Icon icon={XCircle} size={16} className="mt-0.5 shrink-0" /><span className="min-w-0">{error}</span></div>;
