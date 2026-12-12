@@ -12,10 +12,10 @@
 // this run arrives as a grid of cells that take its colours (RevealImg, Rare UI's GridReveal).
 // Adapted from Akeru Bot (MIT; see THIRD_PARTY_NOTICES.md).
 import type { FileAttachment, Part } from '@appubot/protocol';
-import { Download, ExternalLink, File, FileText, FolderOpen, Music, Video } from '../../components/ui/icons';
+import { Download, ExternalLink, File, FileText, FolderOpen, ImageIcon, Music, Video } from '../../components/ui/icons';
 import { Button, Icon, RevealImg, Spinner, addContextMenu, cn, contextMenu } from '../../components/ui';
 import { fileMenuItems, pictureMenuItems } from './chatMenus';
-import { copyImageOrSay } from './copyImage';
+import { copyImageOrSay, copyText } from './copyImage';
 import { mediaShapes } from '../../lib/imageCache';
 import { basename, bytes } from '@appubot/chat-core';
 import { native } from '../../lib/native';
@@ -83,6 +83,9 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
     return () => { im.onload = null; };
   }, [single, src, shapeKey]);
   const [w, h] = shape ?? [4, 3];
+  // a picture that won't load (deleted, moved, gone from the computer): a quiet tile that says so, nothing to open
+  const [broken, setBroken] = useState<string | null>(null);
+  const gone = !!src && broken === src;
   const box = single
     ? { style: { aspectRatio: `${w} / ${h}`, width: Math.round(Math.min(MAX_W, (MAX_H * w) / h)), maxWidth: '100%' }, className: 'rounded-[16px] squircle' }
     : { style: undefined, className: wide ? 'col-span-2 aspect-[2/1]' : 'aspect-square' };
@@ -94,7 +97,7 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
       onContextMenu={(e) => {
         const el = e.currentTarget.querySelector('[data-gallery-src]');
         addContextMenu(e, pictureMenuItems({
-          view: !!src && !busy,
+          view: !!src && !busy && !gone,
           open: !!file && sending === undefined,
           save: !file || sending !== undefined ? null : remote ? 'download' : file.path ? 'reveal' : null,
           on: {
@@ -107,9 +110,14 @@ function PictureCell({ picture, single, wide }: { picture: Picture; single?: boo
         }));
       }}
     >
-      {src ? (
+      {gone ? (
+        <span role="img" aria-label={t('chat.media.unavailable')} title={file?.name} className="flex size-full min-h-16 flex-col items-center justify-center gap-1 px-2 text-center text-muted">
+          <Icon icon={ImageIcon} size={18} />
+          <span className="text-note leading-tight">{t('chat.media.unavailable')}</span>
+        </span>
+      ) : src ? (
         <button type="button" aria-label={t('chat.media.openImage')} {...galleryProps(src, file?.name)} onClick={openGalleryAt} className="block size-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
-          <RevealImg src={src} alt={file?.name ?? ''} />
+          <RevealImg src={src} alt={file?.name ?? ''} onError={() => setBroken(src)} />
         </button>
       ) : null}
       {busy ? (
@@ -163,7 +171,7 @@ function FileCard({ file, sending }: { file: FileAttachment; sending?: string })
           open: () => openInApp(file),
           reveal: () => { if (file.path) void native().showInFolder(file.path); },
           download: () => void downloadRemoteFile(file),
-          copyPath: () => void navigator.clipboard.writeText(file.path ?? ''),
+          copyPath: () => copyText(file.path ?? ''),
         },
       })) : undefined}
     >
@@ -267,7 +275,7 @@ export function PathChip({ path }: { path: string }) {
       onClick={() => void native().showInFolder(path)}
       onContextMenu={contextMenu(fileMenuItems({
         save: 'reveal', path,
-        on: { open: () => void call('system.openPath', { path }), reveal: () => void native().showInFolder(path), download: () => {}, copyPath: () => void navigator.clipboard.writeText(path) },
+        on: { open: () => void call('system.openPath', { path }), reveal: () => void native().showInFolder(path), download: () => {}, copyPath: () => copyText(path) },
       }))}
       className="inline-flex h-7 max-w-[240px] items-center gap-1.5 ab-pill squircle rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] px-2 text-ui text-fg-2 hover:text-fg"
     >

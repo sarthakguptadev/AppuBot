@@ -1,6 +1,17 @@
 import { pushToast } from '../../lib/store';
 import { t } from '../../lib/i18n';
 
+/**
+ * Words onto the clipboard from a menu (nothing on screen shows it happened): "Copied" once they're there, "Couldn't
+ * copy" when the clipboard refused them.
+ */
+export function copyText(text: string): void {
+  void navigator.clipboard.writeText(text).then(
+    () => pushToast({ title: t('chat.markdown.copied'), level: 'success' }),
+    () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
+  );
+}
+
 /** `copyImage`, saying so when the clipboard refused it. */
 export function copyImageOrSay(src: string): void {
   void copyImage(src).catch(() => pushToast({ title: t('ctx.copyFailed'), level: 'error' }));

@@ -29,7 +29,11 @@ import { t, tn, useT } from '../../lib/i18n';
 const WINDOW = 30;
 
 /** Chat search's requests to the transcript (window event `FIND_EVENT`). */
-export interface FindRequest { threadId: string; all?: boolean; detach?: boolean }
+export interface FindRequest {
+  threadId: string; all?: boolean; detach?: boolean;
+  /** the next older page, drawn with everything loaded: told how many messages came (0: none, or it failed) */
+  older?: (count: number) => void;
+}
 export const FIND_EVENT = 'appubot:transcript-find';
 /** A message to show, from search across every chat (window event `JUMP_EVENT`): drawn and scrolled to. */
 export interface JumpRequest { threadId: string; messageId: string }
@@ -561,10 +565,17 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       if (d.threadId !== threadId) return;
       if (d.all) setLimit((l) => Math.max(l, getState().convo[threadId]?.ids.length ?? l));
       if (d.detach) detach();
+      const told = d.older;
+      if (told) {
+        void fetchOlder().then((n) => {
+          setLimit((l) => Math.max(l, getState().convo[threadId]?.ids.length ?? l));
+          told(n);
+        });
+      }
     };
     window.addEventListener(FIND_EVENT, onFind);
     return () => window.removeEventListener(FIND_EVENT, onFind);
-  }, [threadId, detach]);
+  }, [threadId, detach, fetchOlder]);
 
   // a search result: every row from it down is drawn, then it is scrolled to the middle and lit for a moment
   const jumpTo = useRef<string | null>(null);

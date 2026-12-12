@@ -10,6 +10,7 @@ import { Copy, PenLine } from '../../components/ui/icons';
 import { Icon, Kbd, cn, contextMenu } from '../../components/ui';
 import { answerQuestion, usePendingAnswers } from '../../lib/actions';
 import { useT } from '../../lib/i18n';
+import { copyText } from './copyImage';
 
 type QuestionPart = Extract<Part, { type: 'question' }>;
 
@@ -93,7 +94,7 @@ export function QuestionCard({ part, botName, expired, keys = true }: { part: Qu
       onContextMenu={contextMenu([
         ...(open ? part.options.map((o, i) => ({ label: o, ...(keys && i < KEYS ? { shortcut: String.fromCharCode(65 + i) } : {}), onSelect: () => submit(o) })) : []),
         'separator',
-        { label: t('ctx.copyQuestion'), icon: Copy, onSelect: () => void navigator.clipboard.writeText(part.question) },
+        { label: t('ctx.copyQuestion'), icon: Copy, onSelect: () => copyText(part.question) },
       ])}
     >
       <div className="flex flex-col gap-0.5 px-2 pb-2">

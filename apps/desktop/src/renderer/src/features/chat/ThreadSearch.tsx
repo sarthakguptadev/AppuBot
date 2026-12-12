@@ -2,8 +2,9 @@
 // typing marks every match in the messages loaded so far with the CSS Custom Highlight API (nothing in the messages is
 // rewritten), Enter / ↓ and Shift+Enter / ↑ step through them, scrolling each into view; Escape closes it.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Search, X } from '../../components/ui/icons';
-import { Button, Icon, isDialogOpen } from '../../components/ui';
+import { ChevronDown, ChevronUp, History, Search, X } from '../../components/ui/icons';
+import { Button, Icon, Spinner, isDialogOpen } from '../../components/ui';
+import { useStore } from '../../lib/store';
 import { useHotkey } from '../../lib/hooks';
 import { FIND_EVENT, type FindRequest } from './Transcript';
 import { useT } from '../../lib/i18n';
@@ -43,6 +44,9 @@ const OPEN_EVENT = 'appubot:open-find';
 /** Open find in the chat on screen (the command palette's "Find in chat"). */
 export const openFind = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
+/** older pages looked through by themselves for a query with no match in what's loaded; past them, Search older goes on */
+export const FIND_OLDER_PAGES = 10;
+
 export function ThreadSearch({ threadId }: { threadId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -51,6 +55,12 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
   const [at, setAt] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const ranges = useRef<Range[]>([]);
+  /** the next current match is scrolled to: set by a step or by typing, never by matches coming and going as a reply streams */
+  const jump = useRef(false);
+  const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
+  /** an older page on its way, and how many more may be fetched for this query by themselves */
+  const [looking, setLooking] = useState(false);
+  const [budget, setBudget] = useState(FIND_OLDER_PAGES);
 
   const show = () => {
     setOpen(true);
@@ -66,6 +76,16 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
   });
 
   const close = () => { setOpen(false); setQuery(''); clearMarks(); };
+  useEffect(() => { setBudget(FIND_OLDER_PAGES); }, [query, threadId]);
+  // nothing found in what's loaded, and the chat goes further back: its older pages are looked through, one at a time
+  const q = query.trim();
+  useEffect(() => {
+    if (!open || !q || count > 0 || !hasMore || looking || budget <= 0) return;
+    setLooking(true);
+    setBudget((b) => b - 1);
+    jump.current = true;
+    request({ threadId, older: (n) => { setLooking(false); if (!n) setBudget(0); } });
+  }, [open, q, count, hasMore, looking, budget, threadId]);
   // another chat: start over
   useEffect(() => close, [threadId]);
 
@@ -95,15 +115,18 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
     const reg = highlights();
     if (!open || !r) { reg?.delete(CURRENT); return; }
     reg?.set(CURRENT, new Highlight(r));
+    if (!jump.current) return;
+    jump.current = false;
     request({ threadId, detach: true });
     r.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [at, count, open, threadId]);
 
-  useEffect(() => { setAt(0); }, [query]);
+  useEffect(() => { setAt(0); jump.current = true; }, [query]);
   useEffect(() => clearMarks, []);
 
   if (!open) return null;
-  const step = (d: number) => { if (count) setAt((a) => (a + d + count) % count); };
+  const step = (d: number) => { if (count) { jump.current = true; setAt((a) => (a + d + count) % count); } };
+  const older = !!q && !count && hasMore && !looking && budget <= 0;
   return (
     <div role="search" className="glass-popover ab-pop ab-pill squircle absolute top-2 end-5 z-20 flex h-9 items-center gap-1 rounded-control-lg pe-1 ps-3">
       <Icon icon={Search} size={14} className="shrink-0 text-muted" />
@@ -121,8 +144,9 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
         className="w-48 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
       />
       <span aria-live="polite" className="w-14 shrink-0 text-end text-note text-muted tabular-nums">
-        {query.trim() ? (count ? t('chat.find.position', { at: at + 1, count }) : t('chat.find.none')) : ''}
+        {!q ? '' : count ? t('chat.find.position', { at: at + 1, count }) : looking ? <Spinner size={12} className="ms-auto" /> : t('chat.find.none')}
       </span>
+      {older ? <Button size="icon-xs" variant="ghost" icon={History} aria-label={t('chat.find.older')} title={t('chat.find.older')} onClick={() => setBudget(FIND_OLDER_PAGES)} /> : null}
       <Button size="icon-xs" variant="ghost" icon={ChevronUp} aria-label={t('chat.find.previous')} disabled={!count} onClick={() => step(-1)} />
       <Button size="icon-xs" variant="ghost" icon={ChevronDown} aria-label={t('chat.find.next')} disabled={!count} onClick={() => step(1)} />
       <Button size="icon-xs" variant="ghost" icon={X} aria-label={t('chat.find.close')} onClick={close} />

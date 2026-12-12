@@ -10,7 +10,7 @@ import { useT } from '../../lib/i18n';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
-import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
+import { Icon, Menu, Popover, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { basename, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
 import { appearanceNow, isSendKey } from '../../lib/appearance';
@@ -18,7 +18,7 @@ import { PLATFORM } from '../../lib/platform';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { startVoice } from '../voice/useVoiceConversation';
-import { DictateButton } from '../voice/Dictation';
+import { DictateButton, type DictationHandle } from '../voice/Dictation';
 import { useVoiceRoute } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
 import { draftExtras, keepDraftExtras, type DraftExtras } from './drafts';
@@ -152,6 +152,30 @@ function BlobPreview({ file }: { file: globalThis.File }) {
   return url ? <Preview src={url} name={file.name} video={kind === 'video'} /> : <FileFace name={file.name} />;
 }
 
+/** A text file attached here (a long paste goes in as one): a click shows what's in it. */
+function TextPreview({ file }: { file: globalThis.File }) {
+  const t = useT();
+  const [text, setText] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open || text !== null) return;
+    let alive = true;
+    void file.text().then((s) => { if (alive) setText(s); }, () => { if (alive) setText(''); });
+    return () => { alive = false; };
+  }, [open, file, text]);
+  return (
+    <>
+      <button ref={anchor} type="button" aria-label={t('chat.composer.showText', { name: file.name })} aria-expanded={open} onClick={() => setOpen((o) => !o)} className="block size-full cursor-pointer focus-visible:outline-none">
+        <FileFace name={file.name} />
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" label={file.name} className="w-[420px] max-w-[calc(100vw-32px)] rounded-card">
+        <pre className="selectable max-h-[50vh] overflow-auto p-3.5 font-mono text-note leading-[1.55] break-words whitespace-pre-wrap text-fg-2">{text ?? ''}</pre>
+      </Popover>
+    </>
+  );
+}
+
 function Tile({ onRemove, label, children }: { onRemove: () => void; label: string; children: React.ReactNode }) {
   const t = useT();
   return (
@@ -271,6 +295,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // a chat's pictures, files and quotes wait for it while another chat is open, as its words do (drafts.ts)
   const extras = useRef<DraftExtras>({ images, paths, files, quotes });
   extras.current = { images, paths, files, quotes };
+  const typedNow = useRef(text);
+  typedNow.current = text;
+  const dictation = useRef<DictationHandle | null>(null);
   useEffect(() => {
     const kept = draftExtras(draftKey);
     setText(drafts.get(draftKey) ?? ''); setImages(kept?.images ?? []); setPaths(kept?.paths ?? []); setFiles(kept?.files ?? []); setQuotes(kept?.quotes ?? []);
@@ -387,8 +414,19 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
   const send = async () => {
-    if (!canSend) return;
-    const draft = { text, images, paths, files, quotes };
+    // what's being dictated goes with this message, not into the box after it has emptied
+    const saying = dictation.current?.take() ?? null;
+    if (!canSend && !saying) return;
+    let said = '';
+    if (saying) {
+      setSending(true);
+      said = await saying;
+      if (!mounted.current) return;
+    }
+    const typed = typedNow.current;
+    const words = said ? `${typed}${typed && !/\s$/.test(typed) ? ' ' : ''}${said}` : typed;
+    const draft = { text: words, ...extras.current };
+    if (!draft.text.trim() && !draft.images.length && !draft.paths.length && !draft.files.length && !draft.quotes.length) { setSending(false); return; }
     setText(''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); drafts.delete(draftKey); recall.current = null;
     ta.current?.focus();
     setSending(true);
@@ -453,7 +491,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
       }
       if (e.key === 'Escape') { e.preventDefault(); setText(text + ' '); return; }
     }
-    if (isSendKey(e)) { e.preventDefault(); void send(); return; }
+    // ⌘↵ in an empty box with an approval docked on it is the approval's (Allow once), not an empty send
+    if (isSendKey(e)) { if (!canSend && docked && (e.metaKey || e.ctrlKey)) return; e.preventDefault(); void send(); return; }
     // a list: a new line starts its next item, Tab and Shift+Tab nest the items selected
     if ((e.key === 'Enter' || e.key === 'Tab') && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const el = e.currentTarget;
@@ -577,8 +616,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             ) : null}
             {images.length || paths.length || files.length ? (
               <div className="mt-1 mb-2 flex flex-wrap gap-2">
-                {images.map((im) => (
-                  <Tile key={im.id} label="image" onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
+                {images.map((im, i) => (
+                  <Tile key={im.id} label={t('chat.composer.picture', { n: i + 1 })} onRemove={() => setImages((c) => c.filter((x) => x.id !== im.id))}>
                     <img src={im.preview} alt="" className="size-full object-cover" />
                   </Tile>
                 ))}
@@ -589,7 +628,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
                 ))}
                 {files.map((f, i) => (
                   <Tile key={`${i}:${f.name}`} label={f.name} onRemove={() => setFiles((c) => c.filter((x) => x !== f))}>
-                    <BlobPreview file={f} />
+                    {f.type.startsWith('text/') ? <TextPreview file={f} /> : <BlobPreview file={f} />}
                   </Tile>
                 ))}
               </div>
@@ -611,7 +650,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">
           {/* talk to type: what you say goes into the draft (a group's room has its own speak-and-send button instead) */}
-          {voice && !onVoiceText ? <DictateButton onText={insert} onActive={setDictating} /> : null}
+          {voice && !onVoiceText ? <DictateButton onText={insert} onActive={setDictating} handle={dictation} /> : null}
           {/* while the bot works and nothing is typed: Stop (typing brings Send back, and that message reaches it mid-task) */}
           {onStop && !hasDraft ? (
             <Tooltip label={t('composer.stop')} side="top">

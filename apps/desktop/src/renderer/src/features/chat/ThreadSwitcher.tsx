@@ -19,8 +19,10 @@ import { useT } from '../../lib/i18n';
  * or tries again (once it failed) instead of renaming. `archive`: next to delete, it archives one that is done, or
  * takes an archived one back out.
  */
-export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, archive, onHover, onOpen, onRename, onRenamed }: {
+export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming, side, nested, archive, tabbable = false, onHover, onOpen, onRename, onRenamed }: {
   t: Thread; active: boolean; onScreen: boolean; unread: boolean; waiting: boolean; now: number; renaming: boolean;
+  /** the list's one row Tab stops on (the arrows move between rows: ThreadsPanel); its actions follow it in Tab order */
+  tabbable?: boolean;
   side?: { mark: ThreadMark; under: number; live: boolean; failed: boolean };
   nested?: boolean;
   archive?: 'archive' | 'unarchive';
@@ -56,13 +58,13 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
 
   return (
     <div
-      role="option"
-      aria-selected={onScreen}
+      role="listitem"
+      aria-current={onScreen || undefined}
       data-thread-row={t.id}
       onMouseMove={onHover}
       className={cn(
         'group/thread relative rounded-row',
-        onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]' : active ? 'bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)]' : !renaming && 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]',
+        onScreen ? 'bg-[color-mix(in_srgb,var(--ab-fg)_8%,transparent)]' : active ? 'bg-[color-mix(in_srgb,var(--ab-fg)_4.5%,transparent)]' : !renaming && 'transition-[background-color] duration-[120ms] ease-[var(--ease-t3)] motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] has-[:focus-visible]:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)]',
       )}
     >
       {renaming ? (
@@ -86,7 +88,8 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
         <>
           <button
             type="button"
-            tabIndex={-1}
+            data-thread-open={t.id}
+            tabIndex={tabbable ? 0 : -1}
             onClick={onOpen}
             className={cn('squircle flex w-full min-w-0 flex-col gap-px rounded-row px-2.5 py-2 text-start outline-none', nested && 'ps-[22px]')}
           >
@@ -94,7 +97,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
               <span className={cn('min-w-0 truncate text-copy', unread ? 'font-semibold text-fg' : 'text-fg')}>{threadTitle(t)}</span>
               <span className="min-w-1 flex-1" />
               {/* where it stands and when: the hover actions take this place, so all of it gives way to them */}
-              <span className="flex shrink-0 items-center gap-1.5 transition-opacity group-hover/thread:opacity-0">
+              <span className="flex shrink-0 items-center gap-1.5 transition-opacity group-hover/thread:opacity-0 group-has-[:focus-visible]/thread:opacity-0">
                 {side ? (
                   <>
                     <SideCount count={side.under} />
@@ -121,31 +124,31 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
             </span>
           </button>
           {/* hover actions sit over the time */}
-          <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100">
+          <span className="pointer-events-none absolute top-1 end-1 flex items-center gap-px opacity-0 transition-opacity group-hover/thread:pointer-events-auto group-hover/thread:opacity-100 group-has-[:focus-visible]/thread:pointer-events-auto group-has-[:focus-visible]/thread:opacity-100">
             {side?.live ? (
               <Tooltip label={tr('composer.stop')}>
-                <Button size="icon-xs" variant="plain" icon={Square} aria-label={tr('composer.stop')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })} />
+                <Button size="icon-xs" variant="plain" icon={Square} aria-label={tr('composer.stop')} tabIndex={tabbable ? 0 : -1} onClick={() => void call('threads.task', { id: t.id, action: 'stop' }, { errorTitle: tr('composer.stopFailed') })} />
               </Tooltip>
             ) : side?.failed ? (
               <Tooltip label={tr('chat.failure.retry')}>
-                <Button size="icon-xs" variant="plain" icon={RefreshCw} aria-label={tr('chat.failure.retry')} tabIndex={-1} onClick={() => void call('threads.task', { id: t.id, action: 'retry' })} />
+                <Button size="icon-xs" variant="plain" icon={RefreshCw} aria-label={tr('chat.failure.retry')} tabIndex={tabbable ? 0 : -1} onClick={() => void call('threads.task', { id: t.id, action: 'retry' })} />
               </Tooltip>
             ) : side ? null : (
               <Tooltip label={tr('common.rename')}>
-                <Button size="icon-xs" variant="plain" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={-1} onClick={onRename} />
+                <Button size="icon-xs" variant="plain" icon={Pencil} aria-label={tr('chat.thread.rename')} tabIndex={tabbable ? 0 : -1} onClick={onRename} />
               </Tooltip>
             )}
             {archive ? (
               <Tooltip label={tr(archive === 'archive' ? 'chat.thread.archive' : 'chat.thread.unarchive')}>
                 <Button
-                  size="icon-xs" variant="plain" icon={archive === 'archive' ? Archive : Unarchive} tabIndex={-1}
+                  size="icon-xs" variant="plain" icon={archive === 'archive' ? Archive : Unarchive} tabIndex={tabbable ? 0 : -1}
                   aria-label={tr(archive === 'archive' ? 'chat.thread.archive' : 'chat.thread.unarchive')}
                   onClick={() => void call('threads.archive', { id: t.id, archived: archive === 'archive' })}
                 />
               </Tooltip>
             ) : null}
             <Tooltip label={tr('common.delete')}>
-              <Button size="icon-xs" variant="plain" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={-1} onClick={() => deleteThread(t.id)} className="hover:text-danger active:text-danger" />
+              <Button size="icon-xs" variant="plain" icon={Trash2} aria-label={tr('chat.thread.delete')} tabIndex={tabbable ? 0 : -1} onClick={() => deleteThread(t.id)} className="hover:text-danger active:text-danger" />
             </Tooltip>
           </span>
         </>

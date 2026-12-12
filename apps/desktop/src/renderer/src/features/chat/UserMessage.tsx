@@ -24,6 +24,7 @@ import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
+import { copyText } from './copyImage';
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
 function useSendLook(q: QueuedSend | undefined): 'quiet' | 'pending' | 'failed' | null {
@@ -149,7 +150,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, sp
         text: !!raw.trim(),
         failed: look === 'failed' && !!pending,
         on: {
-          copy: () => void navigator.clipboard.writeText(raw),
+          copy: () => copyText(raw),
           retry: () => { if (pending) retrySend(pending.localId); },
           edit: () => { if (pending) editUnsent(pending.localId); },
           discard: () => { if (pending) discardSend(pending.localId); },

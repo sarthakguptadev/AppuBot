@@ -39,6 +39,7 @@ import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
 import { t, tn, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
+import { copyText } from './copyImage';
 
 /** How long a turn that just ended keeps its live layout before folding. */
 export const SETTLE_HOLD_MS = 180;
@@ -451,8 +452,8 @@ function replyMenu(msg: Message) {
     quote: !!quote,
     reacted: reactionBy(msg, 'user') ?? null,
     on: {
-      copy: () => void navigator.clipboard.writeText(stripMarkdown(markdown)),
-      copyMarkdown: () => void navigator.clipboard.writeText(markdown),
+      copy: () => copyText(stripMarkdown(markdown)),
+      copyMarkdown: () => copyText(markdown),
       quote: () => sendQuote(msg.threadId, quote),
       react: (emoji) => void reactTo(msg, emoji),
     },

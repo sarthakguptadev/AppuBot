@@ -20,6 +20,7 @@ import {
   basename, editedFiles, rawCommand, failureInfo, isRunning, summarizeGroup, thoughtLine, toolIconKey, toolMeta, toolSentence,
   type Category, type ToolCallPart, type ToolIconKey, type ToolMeta,
 } from '@appubot/chat-core';
+import { copyText } from './copyImage';
 
 /** The row itself; the icon and sentence carry the tone so they brighten as one unit. */
 const ROW = 'group/tool-row flex w-full items-center gap-1.5 text-start transition-[opacity,translate] duration-200 focus-visible:outline-none';
@@ -78,7 +79,7 @@ function DetailsDisclosure({ summary, after, children, rowClassName = ROW, detai
       className="group/tool-details min-w-0"
       onContextMenu={contextMenu(() => [
         { label: open ? t('chat.header.hideDetails') : t('ctx.showDetails'), icon: open ? EyeOff : Eye, onSelect: () => setOpen((o) => !o) },
-        ...(copy?.text ? [{ label: copy.label, icon: Copy, onSelect: () => void navigator.clipboard.writeText(copy.text) }] : []),
+        ...(copy?.text ? [{ label: copy.label, icon: Copy, onSelect: () => copyText(copy.text) }] : []),
       ])}
     >
       <button type="button" aria-expanded={open} title={title} onClick={() => setOpen((o) => !o)} className={rowClassName}>

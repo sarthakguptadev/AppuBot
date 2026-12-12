@@ -88,6 +88,15 @@ describe('side threads in the Threads tab and the palette', async () => {
     expect(render(false)).not.toContain('New thread');
   });
 
+  it('is one stop for Tab, on the chat on screen, its actions after it; the arrows reach the rest', () => {
+    const stops = (html: string) => [...html.matchAll(/data-thread-open="([^"]+)" tabindex="0"/g)].map((m) => m[1]);
+    expect(stops(render(false, 'c1'))).toEqual(['c1']);
+    expect(row(render(false, 'c1'), 'c1')).toMatch(/aria-label="Rename thread" tabindex="0"|tabindex="0"[^>]*aria-label="Rename thread"/);
+    expect(row(render(false, 'c1'), 'c2')).not.toContain('tabindex="0"');
+    // nothing on screen: the first row
+    expect(stops(render(false))).toEqual(['main']);
+  });
+
   it('never lists a bot\'s main thread: its threads still going in progress, the rest done', () => {
     const withMain = { ...bot, mainThreadId: 'main' };
     setState({ bots: [withMain], selectedBotId: 'b1', selectedGroupId: null, threads: all, selectedThreadId: 'main', unread: {}, pendingPermissions: [], sideThreads: true } as never);

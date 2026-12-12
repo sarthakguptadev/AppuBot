@@ -3,10 +3,10 @@
 // level with the time, a quiet ✕ (throw it away) and a filled ✓ (Done: what was heard is added to the draft).
 // `round`: a group room's voice button in Send's place, in the room's colour; its Done is ↑ (what was heard is sent).
 // The speech model downloads on first use (the chat's notice shows how far).
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { VOICE_MAX_SECONDS } from '@appubot/protocol';
 import { ArrowUp, Check, MicSolid, VoiceWave, X } from '../../components/ui/icons';
-import { Icon, Spinner, Tooltip, cn } from '../../components/ui';
+import { Icon, Spinner, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { errorMessage, gateway, localGateway, rpc } from '../../lib/gateway';
 import { useShallow } from 'zustand/react/shallow';
@@ -41,8 +41,19 @@ function ListeningStrip({ levels, elapsed }: { levels: number[]; elapsed: number
   );
 }
 
-export function DictateButton({ onText, disabled, round, className, style, onActive }: {
+/** What the composer asks of a dictation under way when its draft is sent (`take`). */
+export interface DictationHandle {
+  /**
+   * What is being said or written down now, for the message being sent: the recording ends, and what it heard comes
+   * back here instead of into the draft. Null when nothing is under way.
+   */
+  take(): Promise<string> | null;
+}
+
+export function DictateButton({ onText, disabled, round, className, style, onActive, handle }: {
   onText: (text: string) => void; disabled?: boolean; round?: boolean; className?: string;
+  /** given the way to take what's being said for a send (the composer's) */
+  handle?: RefObject<DictationHandle | null>;
   /** the round button's own colours (a group room's) */
   style?: CSSProperties;
   /** told while the microphone is in use here (opening, recording, writing it down): the composer keeps voice mode off it meanwhile */
@@ -83,9 +94,9 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
   // leaving the chat throws a recording away
   useEffect(() => () => { const l = release(); if (l) { l.rec.discard(); closeStream(l.stream); } }, []);
 
-  const finish = async () => {
-    const l = release();
-    if (!l) return;
+  /** what's being written down now, and whether a send took it (then it doesn't go into the draft) */
+  const flight = useRef<{ heard: Promise<string>; taken: boolean } | null>(null);
+  const transcribe = async (l: NonNullable<typeof live.current>): Promise<string> => {
     setDictation('transcribing');
     try {
       const blob = await l.rec.stop();
@@ -93,14 +104,35 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       const { pcm16 } = await recordingToPcm16(blob);
       const res = await (onMac ? localGateway() : gateway()).call('voice.transcribe', { audio: toBase64(pcm16), format: 'pcm16' }, { timeoutMs: 120_000 });
       const heard = res.text.trim();
-      if (heard) text.current(heard);
-      else pushToast({ title: t('voice.dictate.nothingHeard'), body: t('voice.dictate.closer'), level: 'info' });
+      if (!heard) pushToast({ title: t('voice.dictate.nothingHeard'), body: t('voice.dictate.closer'), level: 'info' });
+      return heard;
     } catch (e) {
       pushToast({ title: t('voice.dictate.failed'), body: errorMessage(e), level: 'error' });
+      return '';
     } finally {
       setDictation('idle');
     }
   };
+  const finish = async () => {
+    const l = release();
+    if (!l) return;
+    const f = { heard: transcribe(l), taken: false };
+    flight.current = f;
+    const heard = await f.heard;
+    if (flight.current === f) flight.current = null;
+    if (heard && !f.taken) text.current(heard);
+  };
+  if (handle) {
+    handle.current = {
+      take: () => {
+        if (live.current) void finish();
+        const f = flight.current;
+        if (!f) return null;
+        f.taken = true;
+        return f.heard;
+      },
+    };
+  }
 
   /** ✕: what was said so far is thrown away */
   const discard = () => {
@@ -154,8 +186,10 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
     }
   };
 
+  useEscDiscards(state === 'recording', discard);
   if (!supported) return null;
   const recording = state === 'recording';
+
   if (recording) {
     return (
       <span className="flex shrink-0 items-center gap-1">
@@ -197,4 +231,21 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
       </button>
     </Tooltip>
   );
+}
+
+/** Esc while listening throws the recording away, as ✕ does (before anything else the key would do). */
+function useEscDiscards(on: boolean, discard: () => void): void {
+  const fn = useRef(discard);
+  fn.current = discard;
+  useEffect(() => {
+    if (!on) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || isDialogOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fn.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [on]);
 }

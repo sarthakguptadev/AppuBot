@@ -39,7 +39,8 @@ export function ApprovalPreview({ req }: { req: PermissionRequest }) {
 }
 
 /** `keys`: Enter allows and Escape refuses (off where those keys are the page's own) */
-export function ApprovalBar({ requests, botName, keys = true }: { requests: PermissionRequest[]; botName: string; keys?: boolean }) {
+/** `from`: the chat the request comes from, when it isn't the one on screen */
+export function ApprovalBar({ requests, botName, keys = true, from }: { requests: PermissionRequest[]; botName: string; keys?: boolean; from?: string }) {
   const t = useT();
   const req = requests[0]!;
   const allowOnce = req.options.find((o) => o.kind === 'allow_once') ?? req.options.find((o) => o.kind.startsWith('allow'));
@@ -73,6 +74,7 @@ export function ApprovalBar({ requests, botName, keys = true }: { requests: Perm
       <div className="flex min-w-0 items-center gap-2 text-ui">
         <Icon icon={req.purchase ? CreditCard : ShieldQuestion} size={15} className="text-muted" />
         <p className="min-w-0 flex-1 truncate text-fg-2"><Trans k="chat.approval.wantsTo" params={{ name: <span className="font-medium text-fg">{botName}</span>, action: wantsTo(req) }} /></p>
+        {from ? <span className="max-w-[40%] shrink-0 truncate text-muted" title={from}>{from}</span> : null}
         {requests.length > 1 ? <span className="shrink-0 text-muted tabular-nums">{t('chat.approval.position', { count: requests.length })}</span> : null}
       </div>
       {req.purchase ? null : <div className="mt-2"><ApprovalPreview req={req} /></div>}

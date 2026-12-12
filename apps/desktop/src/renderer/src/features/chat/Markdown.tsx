@@ -10,10 +10,11 @@ import remarkGfm from 'remark-gfm';
 import { AlertCircle, AlertTriangle, Check, Code, Copy, Info, Lightbulb, ShieldAlert, WrapText, type IconComponent } from '../../components/ui/icons';
 import { CachedImg, Icon, addContextMenu, cn, contextMenu } from '../../components/ui';
 import { codeMenuItems, linkMenuItems, pictureMenuItems } from './chatMenus';
-import { copyImageOrSay } from './copyImage';
+import { copyImageOrSay, copyText } from './copyImage';
 import { blockDirection } from './textDirection';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
+import { pushToast } from '../../lib/store';
 import { MENTION_HREF, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
 import { stripCitations } from '@appubot/protocol';
 import { MentionChip } from './MentionChip';
@@ -39,7 +40,7 @@ export function CopyButton({ text, className, label: own, iconOnly, describe }: 
       setDone(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setDone(false), 1200);
-    });
+    }, () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }));
   };
   return (
     <button
@@ -135,7 +136,7 @@ export function CodeView({ code, fence, label, wrapped = false, className }: { c
   const frame = useRef<HTMLDivElement>(null);
   const overflows = useOverflowsX(frame, !wrap && !drawn, code);
   return (
-    <div ref={frame} className="contents" onContextMenu={contextMenu(codeMenuItems({ copy: () => void navigator.clipboard.writeText(code) }))}>
+    <div ref={frame} className="contents" onContextMenu={contextMenu(codeMenuItems({ copy: () => copyText(code) }))}>
     <CodeFrame
       code={code}
       label={label || fence || 'text'}
@@ -215,7 +216,7 @@ const components: Components = {
       href={href}
       title={href}
       onClick={(e) => { e.preventDefault(); if (href && /^(https?:|mailto:)/.test(href)) void native().openExternal(href); }}
-      onContextMenu={href ? contextMenu(linkMenuItems(href, { open: () => void native().openExternal(href), copy: () => void navigator.clipboard.writeText(href.replace(/^mailto:/, '')) })) : undefined}
+      onContextMenu={href ? contextMenu(linkMenuItems(href, { open: () => void native().openExternal(href), copy: () => copyText(href.replace(/^mailto:/, '')) })) : undefined}
     >
       {children}
     </a>
@@ -241,7 +242,7 @@ const components: Components = {
         onContextMenu={(e: MouseEvent<HTMLImageElement>) => {
           const el = e.currentTarget;
           addContextMenu(e, pictureMenuItems({ view: true, open: false, save: null, on: { view: () => openGalleryOn(el), open: () => {}, copy: () => copyImageOrSay(src), reveal: () => {}, download: () => {} } }));
-          if (/^https?:/.test(src)) addContextMenu(e, linkMenuItems(src, { open: () => void native().openExternal(src), copy: () => void navigator.clipboard.writeText(src) }));
+          if (/^https?:/.test(src)) addContextMenu(e, linkMenuItems(src, { open: () => void native().openExternal(src), copy: () => copyText(src) }));
         }}
       />
     : null),

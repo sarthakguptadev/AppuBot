@@ -7,13 +7,13 @@
  * with its own still going one step in under it), open whenever the tab shows; Done (finished, stopped or failed, each
  * with Archive on hover) and Archived (what the person archived, with Unarchive), closed then.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { THREAD_GROUPS, THREAD_GROUPS_OPEN, isGoing, isLiveTask, listedThreads, liveUnder, taskState, threadGroups, type ListedThread, type ThreadGroup } from '@appubot/chat-core';
 import type { Thread } from '@appubot/protocol';
 import { ChevronRight, MessageSquare } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { sideMark, wholeList } from '../../components/layout/ThreadList';
-import { call, openThread } from '../../lib/actions';
+import { call, deleteThread, openThread } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
 import { selectSelectedBot, upsertThreads, useStore } from '../../lib/store';
@@ -65,6 +65,28 @@ export function ThreadsPanel() {
   const waiting = useMemo(() => new Set(pending.map((p) => p.threadId)), [pending]);
   const now = useNow();
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** the row Tab stops on (the arrows move it): the last one focused, else the chat on screen, else the first */
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const shown = useMemo(() => (grouped ? THREAD_GROUPS.flatMap(([k]) => (open[k] ? groups[k] : [])) : rows).map((r) => r.thread.id), [grouped, groups, open, rows]);
+  const tabStop = focusId && shown.includes(focusId) ? focusId : onScreenId && shown.includes(onScreenId) ? onScreenId : shown[0];
+
+  /** ↑ ↓ Home End move between rows, Enter opens (the row is a button), F2 renames, Delete deletes (asked first) */
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const from = (e.target as HTMLElement).closest<HTMLElement>('[data-thread-open]');
+    if (!from) return;
+    const id = from.dataset.threadOpen!;
+    if (e.key === 'F2') { e.preventDefault(); setRenaming(id); return; }
+    if (e.key === 'Delete' || (e.key === 'Backspace' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); deleteThread(id); return; }
+    const all = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[data-thread-open]'));
+    const at = all.indexOf(from);
+    const to = e.key === 'ArrowDown' ? at + 1 : e.key === 'ArrowUp' ? at - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = all[Math.max(0, Math.min(all.length - 1, to))];
+    if (!next) return;
+    setFocusId(next.dataset.threadOpen!);
+    next.focus();
+  };
 
   // the bot's whole list (the snapshot carries 200 threads in all), as the header's switcher asks on opening
   useEffect(() => {
@@ -86,6 +108,7 @@ export function ThreadsPanel() {
         nested={nested}
         archive={!grouped || t.id === bot?.mainThreadId || isGoing(t) ? undefined : t.archivedAt ? 'unarchive' : 'archive'}
         renaming={renaming === t.id}
+        tabbable={t.id === tabStop}
         onHover={() => undefined}
         onOpen={() => void openThread(t.id)}
         onRename={() => setRenaming(t.id)}
@@ -99,7 +122,7 @@ export function ThreadsPanel() {
   return (
     <div className="flex h-full flex-col">
       {/* room under the last row for the support bubble in the window's corner */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24" onKeyDown={onKeyDown} onFocus={(e) => { const id = (e.target as HTMLElement).dataset.threadOpen; if (id) setFocusId(id); }}>
         {rows.length ? (
           grouped ? (
             <div className="flex flex-col gap-1.5">
@@ -109,12 +132,12 @@ export function ThreadsPanel() {
                     label={t(label)} count={groups[k].length} open={open[k]} onToggle={() => setOpen((o) => ({ ...o, [k]: !o[k] }))}
                     action={k === 'progress' && working.length >= 2 ? <Button size="sm" variant="plain" onClick={stopAll}>{t('chat.task.stopAll')}</Button> : undefined}
                   />
-                  {open[k] ? <div role="listbox" aria-label={t(label)} className="py-1">{groups[k].map(row)}</div> : null}
+                  {open[k] ? <div role="list" aria-label={t(label)} className="py-1">{groups[k].map(row)}</div> : null}
                 </section>
               ) : null)}
             </div>
           ) : (
-            <div role="listbox" aria-label={t('chat.threads.label', { name: bot.name })}>{rows.map(row)}</div>
+            <div role="list" aria-label={t('chat.threads.label', { name: bot.name })}>{rows.map(row)}</div>
           )
         ) : (
           // with a main thread, the bot starts threads itself (a computer from before: your first message makes one)

@@ -376,12 +376,22 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
   );
 }
 
+/**
+ * What's typed into each open form card, by question, while the app runs: switching chats and coming back keeps it.
+ * Memory only (a card may hold a password), and gone once the card is answered.
+ */
+const typedForms = new Map<string, FormValues>();
+
 /** `expired`: the turn ended without an answer, so the card no longer goes anywhere. `botId`: the card's bot (an app card switches its apps). */
 export function FormCard({ part, botName, botId, botColor, expired }: { part: QuestionPart; botName: string; botId?: string; botColor?: string; expired: boolean }) {
   const t = useT();
   const form = part.form!;
   const vault = form.kind === 'vault' ? form.vault : undefined;
-  const [values, setValues] = useState<FormValues>(() => initialFormValues(form.fields));
+  const [values, setValues] = useState<FormValues>(() => typedForms.get(part.questionId) ?? initialFormValues(form.fields));
+  useEffect(() => {
+    if (part.answer !== undefined || expired) typedForms.delete(part.questionId);
+    else typedForms.set(part.questionId, values);
+  }, [values, part.answer, part.questionId, expired]);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState<'send' | 'decline' | null>(null);
   const [error, setError] = useState<string | null>(null);

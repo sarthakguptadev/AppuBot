@@ -110,8 +110,15 @@ export function ThreadView() {
     // a group thread's approvals show in the room (GroupView) and a workflow thread's on its board, unless it is the one on screen
     const mine = allPending.filter((p) => { const th = threads.find((t) => t.id === p.threadId); return p.botId === bot.id && (!th || ownThread(th) || th.id === thread?.id); }).sort((a, b) => a.createdAt - b.createdAt);
     const here = (p: PermissionRequest) => p.threadId === thread?.id || threads.find((t) => t.id === p.threadId)?.source === 'channel';
-    return [mine.filter(here), mine.filter((p) => !here(p))];
+    // this chat's own first: a channel chat's request shows only once this one has none waiting
+    const docked = mine.filter(here).sort((a, b) => Number(b.threadId === thread?.id) - Number(a.threadId === thread?.id));
+    return [docked, mine.filter((p) => !here(p))];
   }, [allPending, bot, thread?.id, threads]);
+  // the request docked now is another chat's (the same bot asking from a messaging app): named, and no keys answer it
+  const dockedFrom = useStore((s) => {
+    const req = docked[0];
+    return req && req.threadId !== thread?.id ? threadTitle(s.threads.find((x) => x.id === req.threadId)) : undefined;
+  });
   // a bot with other threads that have messages: its empty one is a fresh start
   const accessMissing = useComputerAccessMissing();
   const computerOn = useStore((s) => !!s.settings?.computer.enabled);
@@ -306,7 +313,7 @@ export function ThreadView() {
                         : null
                   ) : null}
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
-                  {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
+                  {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} from={dockedFrom} keys={dockedFrom === undefined} /> : null}
                   {thread?.held && !docked.length ? <HeldBar key={`held-${thread.held.messageId}`} thread={thread} held={thread.held} bot={bot} /> : null}
                 </AnimatePresence>
                 <Composer key={draftKey} thread={thread} bot={bot} draftKey={draftKey} onSend={send} docked={docked.length > 0 || !!thread?.held} />
