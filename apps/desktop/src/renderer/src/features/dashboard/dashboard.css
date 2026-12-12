@@ -168,9 +168,10 @@ html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
 @keyframes dash-tip-in { from { opacity: 0; } }
 /* a gantt's task names stay at the start as its timeline scrolls under them */
 /* the board's own window: no rail, so its header starts at the window's edge (after macOS's traffic lights, or before
-   the other systems' window buttons) and its panel keeps the same gap on both sides */
+   the other systems' window buttons; on macOS its name's tab, curved foot and all, keeps 14px clear of the lights at
+   any zoom, page.css) and its panel keeps the same gap on both sides */
 .dash-window .page-frame > .app-header { padding-inline: 16px calc(var(--wco-right) + 12px); }
-html[data-platform="darwin"]:not([data-fullscreen]) .dash-window .page-frame > .app-header { padding-left: calc(var(--page-lights-end) + 8px); }
+html[data-platform="darwin"]:not([data-fullscreen]) .dash-window .page-frame > .app-header { padding-left: calc(var(--page-lights-end) + 16px); }
 .dash-window .page-frame > .page-panel { margin: 0 4px 4px; }
 /* with no back and forward before it, the board's name sits at the header's start */
 .dash-window .page-tab-row[data-alone] { margin-inline-start: 8px; }
