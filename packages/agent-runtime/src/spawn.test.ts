@@ -198,7 +198,8 @@ describe('platform paths', () => {
 });
 
 describe('userEnv', () => {
-  it('gives a process started as another user its own home and none of the starter’s session', () => {
+  // a person's own OS user is a Linux computer's (Windows has no `RunAs`)
+  it.skipIf(process.platform === 'win32')('gives a process started as another user its own home and none of the starter’s session', () => {
     const env = userEnv({
       HOME: '/home/node', USER: 'node', LOGNAME: 'node', XDG_RUNTIME_DIR: '/run/user/1000', XDG_CONFIG_HOME: '/home/node/.config',
       DBUS_SESSION_BUS_ADDRESS: 'unix:path=/run/user/1000/bus', NPM_CONFIG_PREFIX: '/home/node/.local', LANG: 'C.UTF-8',
