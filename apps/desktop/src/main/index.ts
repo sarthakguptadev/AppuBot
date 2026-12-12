@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
-import { join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
 import { onLocaleChange } from '@appubot/chat-core';
@@ -119,6 +119,19 @@ function unpacked(p: string): string {
 }
 
 /**
+ * The packaged Mac app: a bot without computer use starts through `appubot-spawn` (beside the app's executable), on
+ * the app's Helper, so macOS doesn't give it AppuBot's Screen Recording and Accessibility (agent-runtime `apart`).
+ */
+function agentApart(): { apart?: { launcher: string; nodeExecutable: string } } {
+  if (process.platform !== 'darwin' || !app.isPackaged) return {};
+  const dir = dirname(process.execPath);
+  const name = basename(process.execPath);
+  const launcher = join(dir, 'appubot-spawn');
+  const nodeExecutable = join(dir, '..', 'Frameworks', `${name} Helper.app`, 'Contents', 'MacOS', `${name} Helper`);
+  return existsSync(launcher) && existsSync(nodeExecutable) ? { apart: { launcher, nodeExecutable } } : {};
+}
+
+/**
  * The sherpa-onnx addon for this OS and chip (an optional dependency: pnpm installs only this platform's package),
  * loaded by the voice host with dlopen, so packaged it is the app.asar.unpacked copy.
  */
@@ -227,7 +240,7 @@ async function main(): Promise<void> {
   core = createCore({
     paths,
     computerStartAfter,
-    runtime: (hooks) => createAgentRuntime({ hooks, dataDir: paths.dataDir }),
+    runtime: (hooks) => createAgentRuntime({ hooks, dataDir: paths.dataDir, ...agentApart() }),
     imageCodec: jpegCodec,
     svgToJpeg,
     svgToPng,

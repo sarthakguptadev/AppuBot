@@ -80,6 +80,9 @@ mac:
   extraFiles:
     - from: ../../native/appubot-helper/.build/release/appubot-notify
       to: MacOS/appubot-notify
+    # starts a bot without computer use apart from AppuBot's Screen Recording and Accessibility (agent-runtime `apart`)
+    - from: ../../native/appubot-helper/.build/release/appubot-spawn
+      to: MacOS/appubot-spawn
   # The Icon Composer bundle (resources/AppuBot.icon: Default, Dark, Clear and Tinted on macOS 26) compiled by
   # scripts/make-icon.mjs into Assets.car (named Icon, CFBundleIconName below) and the icns older macOS shows. Compiled
   # here rather than by electron-builder: its actool needs Xcode 26 on a macOS 26 host, and the CI runners are macOS 15.

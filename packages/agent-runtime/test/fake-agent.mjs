@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Minimal ACP agent over stdio for tests. Uses the SDK's AgentSideConnection.
 import { AgentSideConnection, PROTOCOL_VERSION, RequestError, ndJsonStream } from '@agentclientprotocol/sdk';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { Readable, Writable } from 'node:stream';
 
@@ -347,6 +347,21 @@ class FakeAgent {
         ],
       });
       return { stopReason: res.outcome.outcome === 'cancelled' ? 'cancelled' : 'end_turn' };
+    }
+
+    // a command in the agent's own shell (`sh:…`), or in a terminal the client runs (`term:…`): its output
+    if (text.startsWith('sh:')) {
+      const r = spawnSync('/bin/sh', ['-c', text.slice(3)], { cwd: s.cwd, encoding: 'utf8' });
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${r.stdout}${r.stderr}`.trim() } });
+      return { stopReason: 'end_turn' };
+    }
+    if (text.startsWith('term:')) {
+      const term = await this.conn.createTerminal({ sessionId: sid, command: text.slice(5), args: [], cwd: s.cwd });
+      await term.waitForExit();
+      const out = await term.currentOutput();
+      await term.release();
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: out.output.trim() } });
+      return { stopReason: 'end_turn' };
     }
 
     if (text === 'terminal') {

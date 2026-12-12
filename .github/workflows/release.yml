@@ -124,7 +124,7 @@ jobs:
         working-directory: native/appubot-helper
         run: |
           swift build -c release -q > "$RUNNER_TEMP/swift.log" 2>&1 || { cat "$RUNNER_TEMP/swift.log"; exit 1; }
-          codesign --force --sign - .build/release/appubot-helper .build/release/appubot-notify
+          codesign --force --sign - .build/release/appubot-helper .build/release/appubot-notify .build/release/appubot-spawn
       # the build's last step fetches Electron's release from GitHub for the Chromium notices, which answers 504 now and then
       # our releases only send usage analytics: the PostHog key is built in here, never kept in the source
       - env:

@@ -8,6 +8,8 @@ let package = Package(
         .executable(name: "appubot-helper", targets: ["appubot-helper"]),
         // ships in AppuBot.app/Contents/MacOS so macOS takes it for the app (notification permission)
         .executable(name: "appubot-notify", targets: ["appubot-notify"]),
+        // ships in AppuBot.app/Contents/MacOS: starts a bot without computer use apart from AppuBot's privacy permissions
+        .executable(name: "appubot-spawn", targets: ["appubot-spawn"]),
     ],
     targets: [
         .executableTarget(
@@ -32,6 +34,7 @@ let package = Package(
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "Sources/appubot-notify/Info.plist"]),
             ]
         ),
+        .executableTarget(name: "appubot-spawn", path: "Sources/appubot-spawn"),
     ],
     swiftLanguageVersions: [.v5]
 )

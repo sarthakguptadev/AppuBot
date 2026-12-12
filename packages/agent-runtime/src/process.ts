@@ -90,6 +90,8 @@ export interface SpawnSpec {
   env: NodeJS.ProcessEnv;
   /** the OS user the agent and its terminals run as (`LoginEnv.runAs`) */
   runAs?: RunAs;
+  /** the agent's terminals start through this launcher too (`RuntimeOptions.apart`) */
+  launcher?: string;
 }
 
 export interface AgentSessionEvents {
@@ -279,6 +281,7 @@ export class AgentSession {
       cwd: opts.cwd,
       env: spawnSpec.env,
       ...(spawnSpec.runAs ? { runAs: spawnSpec.runAs } : {}),
+      ...(spawnSpec.launcher ? { launcher: spawnSpec.launcher } : {}),
       onOutput: (terminalId, chunk) => {
         this.assembler.appendTerminalOutput(terminalId, chunk);
         this.emitOp({ op: 'terminal_output', terminalId, chunk });

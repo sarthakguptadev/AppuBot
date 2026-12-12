@@ -1574,6 +1574,8 @@ export class ChatService {
       floorHook: floorHookCommand(this.ctx.deps.bridgeLauncher ?? defaultBridgeLauncher(), this.ctx.paths.bridgePath),
       // parallel work goes to AppuBot's side threads, which the person sees, not the agent's own hidden subagents
       ...(sideThreads ? { noSubagents: true } : {}),
+      // without computer use, the agent and its commands don't share the app's screen and input permissions (macOS)
+      ...(computerUse ? {} : { apart: true }),
       env: { APPUBOT_THREAD_ID: thread.id, APPUBOT_BOT_ID: bot.id },
       ...this.ctx.s.logins.loginEnv(scope),
       modeId: thread.modeId,

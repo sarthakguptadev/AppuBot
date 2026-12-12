@@ -112,6 +112,11 @@ export interface CreateSessionOptions extends LoginEnv {
    * (`providerRuntimeEnv`, the desktop's OpenCode config).
    */
   noSubagents?: boolean;
+  /**
+   * Start the agent, and the commands it runs, apart from this app's macOS privacy permissions (Screen Recording,
+   * Accessibility): for a bot without computer use. Takes effect where the runtime has `RuntimeOptions.apart`.
+   */
+  apart?: boolean;
 }
 
 export interface SessionInfo {
@@ -320,6 +325,12 @@ export interface RuntimeOptions {
   hooks: RuntimeHooks;
   /** absolute path of the node executable to use for "$node" providers; default: process.execPath (with ELECTRON_RUN_AS_NODE=1 when running under Electron) */
   nodeExecutable?: string;
+  /**
+   * macOS: how a session with `apart` starts. `launcher` (the helper's `appubot-spawn`) starts a program as one of its
+   * own in macOS's eyes, so it doesn't share this app's privacy permissions; "$node" agents then run on
+   * `nodeExecutable` (the app's Helper, whose identity has none of them), not the app itself.
+   */
+  apart?: { launcher: string; nodeExecutable: string };
   /** extra PATH entries (login-shell PATH is auto-detected on macOS) */
   extraPath?: string[];
   dataDir?: string;

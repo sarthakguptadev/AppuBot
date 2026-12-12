@@ -34,6 +34,15 @@ export {
   pathKey, processGroup, spawnCommand, taskkillCommand, userEnv, whichSync, withPath, withoutEnv, type Launch,
 } from './spawn';
 
+/**
+ * A session started apart from the app's macOS privacy permissions (`RuntimeOptions.apart`): through the launcher,
+ * on the Helper where it would run on the app itself, with its terminals through the launcher too.
+ */
+export function apartSpec(s: SpawnSpec, apart: { launcher: string; nodeExecutable: string }, appNode: string): SpawnSpec {
+  const command = s.command === appNode ? apart.nodeExecutable : s.command;
+  return { ...s, command: apart.launcher, args: [command, ...s.args], launcher: apart.launcher };
+}
+
 /** How long an agent's own sign-in (`login`) may take: the user finishes it in the browser. */
 const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const LOGOUT_TIMEOUT_MS = 60_000;
@@ -196,7 +205,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
         if (existing && existing.alive && existing.info.state !== 'closed' && existing.info.state !== 'error') return existing.snapshot();
       }
       const built = await buildSpawnSpec(spec, o.env, o);
-      const spawnSpec = { ...built, args: withStartEffort(spec, built.args, o.effortId) };
+      const started = { ...built, args: withStartEffort(spec, built.args, o.effortId) };
+      const spawnSpec = o.apart && opts.apart ? apartSpec(started, opts.apart, nodeExecutable) : started;
       const session = new AgentSession(spec, spawnSpec, { ...o, cwd }, hooks, {
         onInitialized: (init) => onInitialized(spec.id, init),
         onAuthRequired: (methods, message) => {

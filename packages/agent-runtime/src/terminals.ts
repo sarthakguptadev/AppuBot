@@ -38,6 +38,8 @@ export interface TerminalManagerOptions {
   env: NodeJS.ProcessEnv;
   /** the OS user the session's agent runs as: its commands too (never what a command's request asks for) */
   runAs?: RunAs;
+  /** each command starts through this launcher (`SpawnSpec.launcher`) */
+  launcher?: string;
   onOutput(terminalId: string, chunk: string): void;
   onExit?(terminalId: string, status: ExitStatus): void;
 }
@@ -79,7 +81,8 @@ export class TerminalManager {
     const id = `term_${randomUUID()}`;
     const limit = req.outputByteLimit && req.outputByteLimit > 0 ? req.outputByteLimit : DEFAULT_OUTPUT_BYTE_LIMIT;
     const env = mergeEnv([this.opts.env, Object.fromEntries((req.env ?? []).map((v) => [v.name, v.value]))]);
-    const run = terminalLaunch(req.command, req.args ?? [], env);
+    const plain = terminalLaunch(req.command, req.args ?? [], env);
+    const run = this.opts.launcher ? { ...plain, command: this.opts.launcher, args: [plain.command, ...plain.args] } : plain;
 
     let resolveExit!: (s: ExitStatus) => void;
     const exited = new Promise<ExitStatus>((r) => (resolveExit = r));
