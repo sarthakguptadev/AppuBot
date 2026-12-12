@@ -8,7 +8,7 @@ import { WORKFLOW_OUTPUT_TARGETS, WORKFLOW_PORTS, WORKFLOW_RETRIES_MAX, type Bot
 import { isMessageTrigger, nodeSize, portTypeOf, workflowNodeProblem } from '@appubot/chat-core';
 import { Bell, Bot as BotIcon, CalendarClock, Check, CheckCircle2, ChevronDown, Copy, ExternalLink, FileText, Hand, Image as ImageIcon, Hourglass, Lock, MessageSquareText, MoreHorizontal, Music, File as FileIcon, Play, RotateCcw, Send, Sparkles, Split, StepUnknown, TextType, UserCheck, Video, X, XCircle, Zap } from '../../components/ui/icons';
 import type { IconComponent } from '../../components/ui/icons';
-import { BotAvatar, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
+import { BotAvatar, Icon, Menu, Spinner, StatusOrb, Tooltip, cn, type MenuItems, type OrbState } from '../../components/ui';
 import { openThread } from '../../lib/actions';
 import { useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -172,7 +172,7 @@ function Port({ side, type = 'text', linked, branch, at, connecting, onDown, onU
   );
 }
 
-/** how long a step has been going, then its time for a moment once it ends; a check or a cross once it has */
+/** the status orb and how long a step has been going, then its time for a moment once it ends, its orb while the run goes on; a cross if it failed */
 function StepStatus({ step, live }: { step?: WorkflowStepRun; live: boolean }) {
   const t = useT();
   const [now, setNow] = useState(Date.now());
@@ -185,10 +185,16 @@ function StepStatus({ step, live }: { step?: WorkflowStepRun; live: boolean }) {
     return () => clearInterval(id);
   }, [running, fresh]);
   if (!step) return null;
-  if (running && step.startedAt) return <span className="text-[12px] tabular-nums text-[var(--wf-muted)]">{Math.max(0, Math.round((now - step.startedAt) / 1000))}s</span>;
-  if (step.status === 'done' && step.startedAt && ended && now - ended < 1800) return <span className="text-[12px] tabular-nums text-[var(--wf-muted)]">{Math.max(0, Math.round((ended - step.startedAt) / 1000))}s</span>;
+  const line = (orb: OrbState, text?: string) => (
+    <span className="flex items-center gap-1.5 text-[12px] tabular-nums text-[var(--wf-muted)]"><StatusOrb state={orb} size={12} />{text}</span>
+  );
+  if (running && step.startedAt) return line('working', `${Math.max(0, Math.round((now - step.startedAt) / 1000))}s`);
+  if (running) return line('working');
+  if (step.status === 'done' && step.startedAt && ended && now - ended < 1800) return line('done', `${Math.max(0, Math.round((ended - step.startedAt) / 1000))}s`);
+  if (step.status === 'done' && live) return line('done');
   if (step.status === 'failed') return <Tooltip label={step.attempts.at(-1)?.error ?? t('workflows.status.failed')}><span className="grid text-[var(--wf-danger)]"><Icon icon={XCircle} size={14} /></span></Tooltip>;
-  if (step.status === 'waiting' && live) return <span className="text-[12px] text-[var(--wf-muted)]">{t('workflows.status.waiting')}</span>;
+  if (step.status === 'waiting' && live) return line('waiting', t('workflows.status.waiting'));
+  if (step.status === 'stopped' && (live || fresh)) return line('stopped');
   return null;
 }
 

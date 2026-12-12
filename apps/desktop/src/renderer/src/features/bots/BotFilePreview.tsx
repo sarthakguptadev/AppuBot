@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { offersFastMode, type AppToolkit } from '@appubot/protocol';
 import { cronToHuman, type BotFileAgent } from '@appubot/chat-core';
 import { AlertCircle } from '../../components/ui/icons';
-import { BotAvatar, EmptyState, SettingsCard, Spinner, Switch } from '../../components/ui';
+import { BotAvatar, EmptyState, SettingsCard, StatusOrb, Switch } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { COMPUTER_USE } from '../../lib/platform';
@@ -45,7 +45,7 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
   const toolkits = useToolkits(file?.apps.map((a) => a.id) ?? []);
 
   if (preview.error) return <EmptyState icon={AlertCircle} title={preview.error} className="h-full" />;
-  if (!file) return <div className="flex h-full items-center justify-center text-muted"><Spinner size={20} /></div>;
+  if (!file) return <div className="flex h-full items-center justify-center"><StatusOrb loading state="working" size={28} /></div>;
 
   const look = file.look;
   return (

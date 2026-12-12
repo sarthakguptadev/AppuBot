@@ -5,7 +5,7 @@
 // open the row is marked single and the tab has no ×.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ArrowLeft, ArrowRight, ArrowRightToLine, Pencil, Plus, Workflow as WorkflowIcon, X, XCircle } from '../../components/ui/icons';
-import { Icon, Spinner, Tooltip, claimContextMenu, cn, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
+import { Icon, StatusOrb, Tooltip, claimContextMenu, cn, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
 export interface TabInfo { id: string; name: string; running: boolean }
@@ -291,7 +291,7 @@ function TabRow({ tabs, current, readOnly, renaming, onRenaming, actions }: {
               onClick={(e) => { e.stopPropagation(); if (renaming !== x.id) close(x.id); }}
               onDoubleClick={(e) => e.stopPropagation()}
             >
-              <span className="wf-tab-icon">{x.running ? <Spinner size={11} className="text-[var(--wf-fg-2)]" /> : <Icon icon={WorkflowIcon} size={14} />}</span>
+              <span className="wf-tab-icon">{x.running ? <StatusOrb state="working" size={12} /> : <Icon icon={WorkflowIcon} size={14} />}</span>
               <Icon icon={X} size={14} className="wf-tab-x" />
             </span>
             {renaming === x.id ? (

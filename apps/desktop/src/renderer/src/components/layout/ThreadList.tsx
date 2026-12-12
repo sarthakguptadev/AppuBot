@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion, type Transition } from 'moti
 import { botThreads, threadActiveAt, type Bot, type TaskState, type Thread, type ThreadHold } from '@appubot/protocol';
 import { holdTime, isGoing, isLiveState, listedThreads, liveUnder, rollUpState, taskState, threadTitle, timeAgo, type ListedThread } from '@appubot/chat-core';
 import { Clock, MoreHorizontal, RefreshCw, Square, Trash2 } from '../ui/icons';
-import { Button, Icon, Menu, Spinner, cn, contextMenu, type MenuItem } from '../ui';
+import { Button, Icon, Menu, StatusOrb, cn, contextMenu, type MenuItem } from '../ui';
 import { useNow } from '../../lib/hooks';
 import { threadMenuItems } from './rowMenus';
 import { call, deleteThread, openThread, renameThread } from '../../lib/actions';
@@ -64,8 +64,8 @@ const QUIET = 'bg-[color-mix(in_srgb,var(--ab-fg)_38%,transparent)]';
 
 /**
  * A small mark at the end of a row, in an 11px cell so every kind lines up: the attention dot with a pulsing halo
- * while it waits on you (the same in grey while a side thread waits on the thread that started it), turning while it
- * works, blue when unread; a side thread's breathing ring while queued, a small square once stopped, the danger dot
+ * while it waits on you (the same in grey while a side thread waits on the thread that started it), the status orb
+ * while it works, blue when unread; a side thread's breathing ring while queued, a small square once stopped, the danger dot
  * when it failed, a check when done. `fresh`: it just got there, so a failure nudges and a check draws in.
  */
 export function StatusMark({ mark, fresh }: { mark: ThreadMark; fresh?: boolean }) {
@@ -73,7 +73,7 @@ export function StatusMark({ mark, fresh }: { mark: ThreadMark; fresh?: boolean 
   if (!mark) return null;
   const cell = (label: string, child: ReactNode) => <span role="img" aria-label={label} data-mark={mark} className="grid size-[11px] shrink-0 place-items-center">{child}</span>;
   switch (mark) {
-    case 'working': return cell(tr('shared.roster.working'), <Spinner size={11} className="text-fg-2" />);
+    case 'working': return cell(tr('shared.roster.working'), <StatusOrb state="working" size={11} />);
     case 'waiting': return cell(tr('sidebar.needsYou'), <span className="ab-dot task-halo relative size-[7px] rounded-full bg-attention" />);
     case 'blocked': return cell(tr('sidebar.task.blocked'), <span className={cn('task-halo relative size-[7px] rounded-full', QUIET)} />);
     case 'unread': return cell(tr('sidebar.unread'), <span className="ab-dot size-[7px] rounded-full bg-unread" />);

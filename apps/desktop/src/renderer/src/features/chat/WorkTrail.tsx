@@ -24,7 +24,7 @@ import {
   initialThinkingIndex, needsApproval, proseSummary, toolMeta, toolState, trailItems, trailSentence, turnHeader, workKind,
   workSummaryLine, type ToolCallPart, type TrailItem, type TrailOptions, type TrailStep, type WorkGroupKind,
 } from '@appubot/chat-core';
-import { BotAvatar, Icon, cn } from '../../components/ui';
+import { BotAvatar, Icon, StatusOrb, cn } from '../../components/ui';
 import {
   Bot, ChevronRight, ComputerUse, File, GlobeSimple, Hammer, MessageSquare, Minus, PenLine, Plug, Search, Send, SquareTerminal, X,
   type IconComponent,
@@ -121,6 +121,10 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
 }) {
   useT();
   const bot = useStore((s) => (botId ? s.bots.find((b) => b.id === botId) : undefined));
+  // the orb says how the turn is going, and how a turn you watched ended; history keeps its plain line
+  const watched = useRef(live);
+  if (live) watched.current = true;
+  const orb = live ? (waiting ? 'waiting' : 'working') : watched.current ? (msg.status === 'complete' ? 'done' : 'stopped') : null;
   const icon = (
     <span className="relative flex size-4 shrink-0 items-center justify-center">
       {open ? <Chevron open /> : (
@@ -133,19 +137,20 @@ function StatusLine({ msg, live, waiting, endAt, expandable, open, drop, onToggl
       )}
     </span>
   );
-  // while the bot works the clock shimmers; settled, the line sits with the icons and brightens on hover
+  // while the bot works the orb turns beside the clock; settled, the line sits with the icons and brightens on hover
   const label = live ? (
-    <span ref={syncAnimationsToTimelineOrigin} className="shimmer min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
+    <span className="min-w-0 truncate text-copy text-muted" role="status" aria-live="polite">
       {waiting ? t('chat.turn.waitingForYou') : <Trans k="chat.turn.workingFor" params={{ time: <span className="tabular-nums"><LiveElapsed since={msg.createdAt} /></span> }} />}
     </span>
   ) : (
     <span className="wt-dim wt-hover-up min-w-0 flex-1 truncate text-copy">{formatTurnHeaderLabel(turnHeader(msg, endAt))}</span>
   );
   const row = cn(STATUS_ROW, open && drop && 'wt-fold-drop');
-  if (!expandable) return <div className={row}>{icon}{label}</div>;
+  const mark = orb ? <StatusOrb state={orb} size={14} className="mx-0.5" /> : null;
+  if (!expandable) return <div className={row}>{icon}{mark}{label}</div>;
   return (
     <button type="button" aria-expanded={open} aria-label={open ? t('chat.trail.hideWork') : t('chat.trail.showWork')} onClick={onToggle} className={row}>
-      {icon}{label}
+      {icon}{mark}{label}
     </button>
   );
 }

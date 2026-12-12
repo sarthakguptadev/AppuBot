@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { shownPreview, stripMarkdown, type Thread } from '@appubot/protocol';
 import { liveStepLabel, rosterTime, sidePreview, threadTitle } from '@appubot/chat-core';
 import { Archive, Pencil, RefreshCw, Square, Trash2, Unarchive } from '../../components/ui/icons';
-import { Button, Spinner, Tooltip, cn } from '../../components/ui';
+import { Button, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { SideCount, StatusMark, type ThreadMark } from '../../components/layout/ThreadList';
 import { call, deleteThread, renameThread } from '../../lib/actions';
 import { useStore } from '../../lib/store';
@@ -102,7 +102,7 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
                   </>
                 ) : (
                   <>
-                    {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
+                    {t.status === 'running' ? <StatusOrb state="working" size={11} /> : null}
                     {waiting ? <span role="img" aria-label={tr('chat.header.needsYou')} className="ab-dot size-2 shrink-0 rounded-full bg-attention" /> : null}
                     {unread ? <span role="img" aria-label={tr('chat.thread.unread')} className="ab-dot size-2 shrink-0 rounded-full bg-unread" /> : null}
                   </>

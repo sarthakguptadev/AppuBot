@@ -15,7 +15,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import type { Part } from '@appubot/protocol';
-import { Spinner } from '../../components/ui';
+import { StatusOrb } from '../../components/ui';
 import { pageFrameUrl, rpc } from '../../lib/gateway';
 import { LruStore } from '../../lib/lruStore';
 import { native } from '../../lib/native';
@@ -187,7 +187,7 @@ export function PagePart({ part }: { part: PagePart }) {
     <div className={PAGE_CARD}>
       {src === null ? (
         // waiting for its copy (a cloud computer's page seen for the first time): at the size it will have, if known
-        <div className="flex items-center justify-center text-muted" style={{ height: remembered ? fitHeight(remembered) : 160 }}><Spinner size={16} /></div>
+        <div className="flex items-center justify-center" style={{ height: remembered ? fitHeight(remembered) : 160 }}><StatusOrb loading state="working" size={20} /></div>
       ) : src === 'error' ? (
         <p className="px-3 py-6 text-center text-ui text-muted">{t('chat.page.cantShow')}</p>
       ) : (
@@ -205,7 +205,7 @@ export function PageViewerBody({ file, title }: { file: { id: string; name: stri
   return (
     <div className="chat-page max-h-[calc(100vh-11rem)] overflow-y-auto bg-agent-bubble">
       {src === null ? (
-        <div className="flex h-60 items-center justify-center text-muted"><Spinner size={16} /></div>
+        <div className="flex h-60 items-center justify-center"><StatusOrb loading state="working" size={20} /></div>
       ) : src === 'error' ? (
         <p className="px-3 py-10 text-center text-ui text-muted">{t('chat.page.cantShow')}</p>
       ) : (
@@ -232,7 +232,7 @@ export function DocumentCard({ file, children }: { file: { id: string; name: str
       {src === 'error' ? null : (
         <div className="overflow-hidden rounded-[calc(var(--radius-card)-6px)] bg-surface-2">
           {src === null ? (
-            <div className="flex items-center justify-center text-muted" style={{ height: remembered ? fitHeight(remembered, DOC_MAX_H) : 240 }}><Spinner size={16} /></div>
+            <div className="flex items-center justify-center" style={{ height: remembered ? fitHeight(remembered, DOC_MAX_H) : 240 }}><StatusOrb loading state="working" size={20} /></div>
           ) : (
             <PageFrame src={src} title={file.name} fileId={tag} heightKey={key} max={DOC_MAX_H} />
           )}

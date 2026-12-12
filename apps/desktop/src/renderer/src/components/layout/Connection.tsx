@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCw, WifiOff } from '../ui/icons';
-import { Button, Icon, Logo, Spinner } from '../ui';
+import { Button, Icon, Logo, Spinner, StatusOrb } from '../ui';
 import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { useCloudLink } from '../../features/cloud/cloudClient';
@@ -74,7 +74,7 @@ export function Splash({ error }: { error?: string }) {
             <Button variant="primary" icon={RotateCw} onClick={() => native().relaunch()}>{t('nav.conn.relaunch')}</Button>
           </>
         ) : (
-          <Spinner size={18} className="text-muted" />
+          <StatusOrb loading state="working" size={28} />
         )}
       </div>
     </div>

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { isDirectApp, type AppCategory, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { activeSlugs } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MoreHorizontal, Plus, Search, Trash2, X } from '../../components/ui/icons';
-import { Badge, Button, Dialog, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
+import { Badge, Button, Dialog, Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_SIZE, SegmentChip } from '../../components/ui/Tabs';
 import { setState, ui, useStore } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
@@ -521,7 +521,7 @@ function Body() {
     clearCatalogCache();
   }, [apps?.account]);
 
-  if (!apps) return <div className="flex flex-1 items-center justify-center text-muted"><Spinner size={18} /></div>;
+  if (!apps) return <div className="flex flex-1 items-center justify-center"><StatusOrb loading state="working" size={28} /></div>;
   return connected ? <Connected /> : <Browse />;
 }
 

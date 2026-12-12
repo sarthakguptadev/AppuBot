@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type FileAttachment, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
 import { onBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 import { ArrowUp, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
-import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
+import { Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ChatMarkdown } from '../chat/Markdown';
@@ -53,10 +53,6 @@ function StepChips({ steps, onRemove }: { steps: readonly WorkflowChatStep[]; on
       ))}
     </ul>
   );
-}
-
-function Dots() {
-  return <span className="wf-chat-dots" aria-hidden><i /><i /><i /></span>;
 }
 
 /* ------------------------------------------------------------ the log */
@@ -426,7 +422,7 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
           <div className="wf-chat-title">
             <strong>{s.name}</strong>
             {s.working ? (
-              <span className="wf-chat-status" role="status"><Dots /><span className="truncate">{s.status}</span></span>
+              <span className="wf-chat-status" role="status"><StatusOrb state="working" size={12} /><span className="truncate">{s.status}</span></span>
             ) : minimized ? null : <ModelLine s={s} />}
           </div>
           {minimized && s.unread > 0 && !s.working ? <span className="wf-chat-badge" aria-label={t('workflows.chat.unread', { n: s.unread })}>{s.unread}</span> : null}

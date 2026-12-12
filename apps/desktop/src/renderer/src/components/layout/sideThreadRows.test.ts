@@ -3,7 +3,7 @@
  * done, one step in, strongest first (waiting on you, failed, blocked, working, queued, stopped), the chat with live ones
  * on top; a row with live side threads of its own counts them before its mark; finished ones and older chats are left
  * to the side panel's Archived, with no Show more.
- * Marks: the spinner, the attention dot with its halo (grey while blocked), a breathing ring, a small square, the
+ * Marks: the status orb, the attention dot with its halo (grey while blocked), a breathing ring, a small square, the
  * danger dot, a check. A side thread's actions: Stop while it goes, Try again once failed, Delete.
  */
 import { readFileSync } from 'node:fs';
@@ -107,7 +107,7 @@ describe('an open bot with side threads', async () => {
 
   it('draws each mark, a check drawing in and a failure nudging only as they land', () => {
     const html = (mark: Parameters<typeof StatusMark>[0]['mark'], fresh?: boolean) => renderToStaticMarkup(createElement(StatusMark, { mark, fresh }));
-    expect(html('working')).toContain('animate-spin');
+    expect(html('working')).toContain('data-orb="working"');
     expect(html('waiting')).toMatch(/task-halo[^"]*bg-attention/);
     expect(html('blocked')).toContain('task-halo');
     expect(html('blocked')).not.toContain('bg-attention');

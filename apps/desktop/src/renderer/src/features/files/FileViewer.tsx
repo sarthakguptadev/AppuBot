@@ -12,7 +12,7 @@ import type { FileAttachment } from '@appubot/protocol';
 import { parseCsv, fileTitle } from '@appubot/chat-core';
 import { viewerKind, type ViewerKind } from './viewerKind';
 import { Check, Code, Copy, Download, ExternalLink, FolderSearch, MessageCircle, WrapText } from '../../components/ui/icons';
-import { Button, Dialog, Icon, Spinner, Tooltip, cn } from '../../components/ui';
+import { Button, Dialog, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { native } from '../../lib/native';
 import { openFile } from '../../lib/openFile';
 import { SHOW_IN_FOLDER } from '../../lib/platform';
@@ -167,7 +167,7 @@ export function ViewerBody({ f, kind, v, box }: { f: FileAttachment; kind: Viewe
   if (broken) return <div className={cn('flex-1', box)} />;
   // a remote computer's file that isn't here yet (a big one comes only when asked for)
   if (!src || (words && text === null) || (kind === 'pdf' && pdf === null)) {
-    return <div className="flex h-60 items-center justify-center text-muted"><Spinner size={16} /></div>;
+    return <div className="flex h-60 items-center justify-center"><StatusOrb loading state="working" size={24} /></div>;
   }
   if (kind === 'pdf') return <iframe src={pdf as string} title={fileTitle(f)} className={cn('block w-full border-0 bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]', box, box.includes('h-full') ? '' : 'h-[calc(100vh-11rem)]')} />;
   if (kind === 'image') return <div className={cn('flex items-center justify-center overflow-auto bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] p-4', box)}><img src={src} alt={f.name} onError={onFailed} className="max-h-full max-w-full rounded-control object-contain" /></div>;

@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
 import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
-import { Button, Spinner } from '../../components/ui';
+import { Button, StatusOrb } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, useStore } from '../../lib/store';
@@ -259,7 +259,7 @@ export function WorkflowsView() {
             owner={role === 'owner'}
           />
         </BoardGuard>
-      ) : <div className="wf-box grid place-items-center"><Spinner size={28} className="wf-opening text-[var(--wf-fg)]" /></div>}
+      ) : <div className="wf-box grid place-items-center"><StatusOrb loading state="working" size={40} className="wf-opening" /></div>}
     </PageFrame>
   );
 }
@@ -502,7 +502,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
           hud={{ shown: hud, toggle: () => setHud(!hud) }}
         />
         {starting ? <StartPicker templates={offered} onTemplate={startFrom} onBlank={() => setStartDismissed(true)} open={back} cover={board.doc.nodes.length > 0} /> : null}
-        {updating ? <div data-hud aria-hidden className="wf-updating"><Spinner size={14} />{t('workflows.updating')}</div> : null}
+        {updating ? <div data-hud aria-hidden className="wf-updating"><StatusOrb state="working" size={14} />{t('workflows.updating')}</div> : null}
         <div role="status" className="sr-only">{updating ? t('workflows.updating') : ''}</div>
         {hud ? (
           <>

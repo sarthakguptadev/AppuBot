@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Skill } from '@appubot/protocol';
 import { Trash2 } from '../../components/ui/icons';
-import { Badge, Button, Dialog, Field, Input, MarkdownEditor, Spinner } from '../../components/ui';
+import { Badge, Button, Dialog, Field, Input, MarkdownEditor, StatusOrb } from '../../components/ui';
 import { call, confirm } from '../../lib/actions';
 import { setState, upsertBy } from '../../lib/store';
 import { skillKey } from './SkillsPanel';
@@ -115,7 +115,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
       }
     >
       {loading ? (
-        <div className="flex h-64 items-center justify-center text-muted"><Spinner size={20} /></div>
+        <div className="flex h-64 items-center justify-center"><StatusOrb loading state="working" size={28} /></div>
       ) : (
         <div className="flex flex-col gap-4">
           {isNew ? (

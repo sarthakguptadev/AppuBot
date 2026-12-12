@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { setupComputer, setupTrialTerms, withMachine } from '@appubot/chat-core';
 import { Check, Cloud, ExternalLink, type IconComponent } from '../../components/ui/icons';
-import { Button, Icon, Spinner } from '../../components/ui';
+import { Button, Icon, StatusOrb } from '../../components/ui';
 import { buyCloud, loadCloud, signInToCloud, useCloud } from '../cloud/cloudAccount';
 import { soldOutText } from '../cloud/names';
 import { machineParams, useT } from '../../lib/i18n';
@@ -23,7 +23,7 @@ function Mark({ icon, tone = 'accent', spin }: { icon?: IconComponent; tone?: 'a
       initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4, ease: [0.25, 1, 0.5, 1] }}
       className={`ab-pill flex size-20 items-center justify-center rounded-[24px] ${look}`}
     >
-      {spin ? <Spinner size={28} /> : icon ? <Icon icon={icon} size={34} /> : null}
+      {spin ? <StatusOrb loading state="working" size={40} /> : icon ? <Icon icon={icon} size={34} /> : null}
     </motion.span>
   );
 }

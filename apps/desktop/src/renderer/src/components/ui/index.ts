@@ -1,6 +1,7 @@
 export { cn } from './cn';
 export { Icon } from './Icon';
 export { Spinner } from './Spinner';
+export { StatusOrb, type OrbState } from './StatusOrb';
 export { Button, type ButtonProps, type ButtonVariant } from './Button';
 export { Input, Textarea, Select, Field, FIELD_CLASS, FIELD_SHAPE, FIELD_LABEL, FIELD_HINT } from './Input';
 export { Switch } from './Switch';

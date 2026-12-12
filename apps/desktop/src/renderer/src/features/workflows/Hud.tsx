@@ -2,8 +2,8 @@
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowRun, type WorkflowText } from '@appubot/protocol';
-import { AlertCircle, History, MapIcon, Minus, MousePointer2, OpenHand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
-import { Icon, Kbd, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
+import { AlertCircle, History, MapIcon, Minus, MousePointer2, OpenHand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, X } from '../../components/ui/icons';
+import { Icon, Kbd, Menu, Spinner, StatusOrb, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
 import { DRAG_SLOP, ZOOM_MAX, ZOOM_MIN, ZOOM_PRESETS, type Box, type Camera, type Point } from './geometry';
@@ -149,7 +149,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
       ) : null}
       {focus && focusRun ? (
         <button type="button" className="wf-status wf-step" data-tone={focus.status} onClick={() => onShowStep(focusRun.nodes[focus.index]!.id)}>
-          {focus.status === 'running' ? <Spinner size={15} /> : <Icon icon={focus.status === 'failed' ? AlertCircle : UserCheck} size={16} />}
+          {focus.status === 'failed' ? <Icon icon={AlertCircle} size={16} /> : <StatusOrb state={focus.status === 'running' ? 'working' : 'waiting'} size={14} />}
           <span className="min-w-0 truncate">
             {focus.status === 'approval' ? t('workflows.waitingAt', { step: name(focus.index) }) : focus.status === 'failed' ? t('workflows.failedAt', { step: name(focus.index) }) : <>{t('workflows.status.running')} <span className="text-[var(--wf-fg)]">{name(focus.index)}</span></>}
           </span>
@@ -179,7 +179,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
               <Menu
                 align="end"
                 items={open.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: r.status === 'queued' ? t('workflows.status.queued') : runTime(t, r.startedAt ?? r.createdAt), checked: going.id === r.id, onSelect: () => onView(r.id) }))}
-                trigger={(p) => <button {...p} type="button" className="wf-top-btn"><Spinner size={15} />{t('workflows.openRuns', { n: open.length })}</button>}
+                trigger={(p) => <button {...p} type="button" className="wf-top-btn"><StatusOrb state="working" size={14} />{t('workflows.openRuns', { n: open.length })}</button>}
               />
               <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
             </>

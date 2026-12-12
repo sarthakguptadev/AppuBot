@@ -8,7 +8,7 @@ import { foldRoutineRuns, routineOf, sentBubble, type RosterRow, type Transcript
 import { botAccentVars } from '@appubot/theme';
 import type { Message } from '@appubot/protocol';
 import { ArrowUp, ExternalLink, X } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Spinner, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { call, loadConversation, sendMessage } from '../../lib/actions';
 import { useGatewayBoot } from '../../lib/boot';
 import { native } from '../../lib/native';
@@ -140,7 +140,7 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
       ) : state === 'empty' ? (
         <EmptyThread bot={bot} />
       ) : state === 'loading' ? (
-        <div className="flex flex-1 items-center justify-center text-muted"><Spinner size={18} /></div>
+        <div className="flex flex-1 items-center justify-center"><StatusOrb loading state="working" size={24} /></div>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
           <span className="text-ui text-muted">{t('app.error.loadThread')}</span>

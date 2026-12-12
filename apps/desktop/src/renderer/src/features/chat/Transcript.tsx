@@ -9,7 +9,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Message } from '@appubot/protocol';
 import { conversationSeparators, foldRoutineRuns, hiddenThreadLine, isMemoryNotice, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown, ArrowUp } from '../../components/ui/icons';
-import { Icon, Spinner, cn } from '../../components/ui';
+import { Icon, Spinner, StatusOrb, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { connectionDropped } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
@@ -667,7 +667,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       >
         <div ref={content} className="chat-column flex flex-col pt-4">
-          {loading ? <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div> : null}
+          {loading ? <div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div> : null}
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item, n) => (item.kind === 'message' ? (
