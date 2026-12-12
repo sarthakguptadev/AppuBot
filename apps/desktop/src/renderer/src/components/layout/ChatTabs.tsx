@@ -1,4 +1,4 @@
-// The chats open as tabs in the chat's top bar (chatTabs.ts keeps them): each bot's avatar and name, or a room's tile
+// The chats open as tabs in the chat's top bar (chatTabState.ts keeps them): each bot's avatar and name, or a room's tile
 // and name, the one on screen joined to the chat under it. A click shows a tab's chat; its ×, a middle click, Delete or
 // its menu closes it; it's dragged along the row (or moved with ⌥⇧← →) to reorder. The tabs shrink to their narrowest,
 // then the row scrolls sideways (the wheel scrolls it too), fading at an end with more past it.
@@ -7,7 +7,7 @@ import type { Bot, Thread } from '@appubot/protocol';
 import { BotAvatar, Icon, TitleTag, claimContextMenu, openContextMenu, type MenuItems } from '../ui';
 import { ArrowRightToLine, Settings, X, XCircle } from '../ui/icons';
 import { GroupTile } from './Sidebar';
-import { closeChatTab, closeChatTabsRight, closeOtherChatTabs, moveChatTab, showTab, tabTarget, useChatTabsNow, type TabId } from './chatTabs';
+import { closeChatTab, closeChatTabsRight, closeOtherChatTabs, moveChatTab, showTab, tabTarget, useChatTabsNow, type TabId } from './chatTabState';
 import { headerMenuItems } from '../../features/chat/chatMenus';
 import { openFind } from '../../features/chat/ThreadSearch';
 import { openBotDetails, setPinned } from '../../lib/actions';
@@ -16,7 +16,7 @@ import { useWorkKind, useWorkMood } from '../../lib/workMood';
 import { chordLabel } from '../../lib/keys';
 import { IS_MAC } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
-import './chatTabs.css';
+import './chatTabStrip.css';
 
 /** the keys that close the tab on screen (MainLayout): ⌘W on a Mac, where it closes nothing else; Ctrl+F4 elsewhere, where Ctrl+W hides the window */
 export const CLOSE_TAB_KEYS = IS_MAC ? 'mod+w' : 'mod+f4';

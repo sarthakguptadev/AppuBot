@@ -4,7 +4,7 @@ import { PREFETCH_DELAY_MS, loadConversation, prefetchChats } from '../../lib/ac
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
 import { chordMatches, closeTabKey, commandChord, tabStepKey, type KeyCommand } from '../../lib/keys';
-import { closeChatTab, cycleChatTab, tabsNow, watchChatTabs } from './chatTabs';
+import { closeChatTab, cycleChatTab, tabsNow, watchChatTabs } from './chatTabState';
 import { toggleBotPanel } from '../../features/chat/ChatHeader';
 import { chatInFront, getState, saveChatInFront, ui, useStore } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
@@ -57,7 +57,7 @@ function useShortcuts(): void {
   });
   // ⌘B / Ctrl+B folds the sidebar to its strip of avatars, or opens it again (an editor's own ⌘B, bold, comes first)
   useHotkey((e) => is(e, 'sidebar'), () => toggleSidebar());
-  // the chats open as tabs (chatTabs.ts): ⌥⌘B opens or closes the bot's side panel; ⌘W (Ctrl+F4 off a Mac) closes the
+  // the chats open as tabs (chatTabState.ts): ⌥⌘B opens or closes the bot's side panel; ⌘W (Ctrl+F4 off a Mac) closes the
   // tab on screen; Control+Tab and Control+Shift+Tab step through them. Only while a chat is on screen and nothing
   // else holds the keys
   useEffect(watchChatTabs, []);

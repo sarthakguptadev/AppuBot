@@ -12,7 +12,7 @@ import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSe
 import { optimistic, settleChange, showChanges } from './optimistic';
 import { t as tr } from './i18n';
 import { drafts } from '../features/chat/attachments';
-import { botTab, closeChatTab } from '../components/layout/chatTabs';
+import { botTab, closeChatTab } from '../components/layout/chatTabState';
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
