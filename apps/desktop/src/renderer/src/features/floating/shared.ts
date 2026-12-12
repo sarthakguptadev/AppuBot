@@ -2,7 +2,7 @@
 // `electron/floating.ts›): a see-through page that reports its content's size so the window fits it, lets clicks
 // through around it, and reads which bots are working or need you.
 import { useCallback, useEffect, useRef } from 'react';
-import { buildRoster, type RosterRow } from '@appubot/chat-core';
+import { buildRoster, openQuestion, type RosterRow } from '@appubot/chat-core';
 import type { Bot, Message, PermissionRequest, Thread } from '@appubot/protocol';
 import { native } from '../../lib/native';
 import './floating.css';
@@ -53,4 +53,25 @@ export function botActivity(bots: readonly Bot[], threads: readonly Thread[], pe
 /** What a message says, its text parts joined (tool calls, pictures and the rest left out). */
 export function messageText(m: Pick<Message, 'parts'>): string {
   return m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n').trim();
+}
+
+/** What the push-to-talk panel shows under what was sent: the bot's words, and whether it is still at work or needs you. */
+export interface TalkReply {
+  text: string;
+  streaming: boolean;
+  /** what the bot waits on, or that its turn failed: the panel says so and offers the chat, instead of working forever */
+  stuck: 'approval' | 'question' | 'ask' | 'failed' | null;
+  /** the turn ended (with or without words): no working row */
+  done: boolean;
+}
+
+export function talkReply(o: { sentAt: number; messages: readonly Message[]; thread: Pick<Thread, 'status' | 'updatedAt'> | undefined; approval: boolean }): TalkReply {
+  const last = o.messages[o.messages.length - 1];
+  const reply = last && last.role === 'agent' && last.createdAt >= o.sentAt - 2000 ? last : undefined;
+  const text = reply ? messageText(reply) : '';
+  const streaming = reply?.status === 'streaming';
+  // (a thread that failed before this was sent isn't this turn's failure)
+  const failed = reply?.status === 'error' || (o.thread?.status === 'error' && o.thread.updatedAt >= o.sentAt - 2000 && !streaming);
+  const stuck = o.approval ? 'approval' : openQuestion(o.messages) ? 'question' : o.thread?.status === 'waiting' ? 'ask' : failed && !text ? 'failed' : null;
+  return { text, streaming, stuck, done: !!reply && !streaming };
 }

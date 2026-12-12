@@ -13,7 +13,7 @@ import { BotAvatar, Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, Spinner, T
 import { AiStatus } from '../../components/rare/AiStatus';
 import { loadConversation, sendMessage } from '../../lib/actions';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
-import { useMessagesTheme } from '../../lib/appearance';
+import { isComposingKey, isSendKey, useMessagesTheme } from '../../lib/appearance';
 import { useGatewayBoot } from '../../lib/boot';
 import { rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
@@ -29,7 +29,7 @@ import { SENT_BUBBLE } from '../chat/UserMessage';
 import { closeStream, createMeter, createRecorder, openMic, recordingToPcm16, toBase64, type Meter, type Recording } from '../voice/audio';
 import { QUIET_ROUND } from '../voice/Dictation';
 import { clock, readiness } from '../voice/models';
-import { messageText, useFloatingWindow } from './shared';
+import { talkReply, useFloatingWindow, type TalkReply } from './shared';
 import './talkDock.css';
 
 /** the bot talked to last, kept for the next time */
@@ -44,7 +44,7 @@ type Phase = 'idle' | 'opening' | 'listening' | 'hearing';
 
 interface Live { stream: MediaStream; rec: Recording; meter: Meter | null; startedAt: number; held: boolean; timer: ReturnType<typeof setInterval> }
 
-/** the browser preview's states: `?talk=listening›, `?talk=reply›, `?talk=waiting› or `?talk=failed› */
+/** the browser preview's states: `?talk=listening›, `?talk=reply›, `?talk=waiting›, `?talk=approval› or `?talk=failed› */
 const PREVIEW = import.meta.env.VITE_APPUBOT_MOCK === '1' ? new URLSearchParams(location.search).get('talk') : null;
 const PREVIEW_ASK = 'What’s on my calendar today?';
 const PREVIEW_REPLY = 'Two things: the **design review at 11:00** and lunch with Priya at 1:30. I moved the 4:00 call to tomorrow as you asked.';
@@ -136,6 +136,19 @@ export function HeaderButton({ label, icon, onClick }: { label: string; icon: Ic
 
 const workingStates = () => ({ working: { label: t('chat.turn.working'), active: true } });
 
+const STUCK_LABEL = { approval: 'floating.glance.why.approval', question: 'floating.glance.why.question', ask: 'floating.needsYou', failed: 'floating.glance.why.failed' } as const;
+
+/** The bot can't go on without you (an approval, a question) or its turn failed: say so, with the way to its chat. */
+function NeedsYouRow({ bot, stuck, className, onOpen }: { bot: Bot; stuck: NonNullable<TalkReply['stuck']>; className?: string; onOpen: () => void }) {
+  return (
+    <div role="status" className={cn('flex items-center gap-2 py-1', className)}>
+      <BotAvatar bot={bot} size={26} mood={stuck === 'failed' ? undefined : 'needs-you'} />
+      <span className="min-w-0 flex-1 truncate text-copy leading-normal text-muted">{t(STUCK_LABEL[stuck])}</span>
+      <Button size="sm" onClick={onOpen}>{t('floating.glance.open')}</Button>
+    </div>
+  );
+}
+
 export function TalkApp() {
   useT();
   useGatewayBoot();
@@ -164,17 +177,17 @@ export function TalkApp() {
   useEffect(() => { document.title = t('floating.talk.title'); }, []);
   useEffect(() => { if (threadId) void loadConversation(threadId); }, [threadId]);
 
-  // the answer: the newest message of the bot's since what was sent
-  const last = useStore((s) => {
-    const c = threadId ? s.convo[threadId] : undefined;
-    return c?.ids.length ? c.byId[c.ids[c.ids.length - 1]!] ?? null : null;
-  });
-  const reply = PREVIEW === 'waiting' ? null : PREVIEW === 'reply'
-    ? { text: PREVIEW_REPLY, streaming: false }
-    : last && last.role === 'agent' && sent && last.createdAt >= sent.at - 2000
-      ? { text: messageText(last), streaming: last.status === 'streaming' }
-      : null;
-  const shownSent = sent ?? (PREVIEW === 'reply' || PREVIEW === 'waiting' ? { text: PREVIEW_ASK, at: Date.now() - 3000 } : null);
+  // the answer: the newest message of the bot's since what was sent, and whether the bot needs you to go on
+  const convo = useStore((s) => (threadId ? s.convo[threadId] : undefined));
+  const thread = useStore((s) => s.threads.find((x) => x.id === threadId));
+  const approval = useStore((s) => !!threadId && s.pendingPermissions.some((p) => p.threadId === threadId && !p.resolvedAt));
+  const reply: TalkReply | null = PREVIEW === 'waiting' ? null : PREVIEW === 'reply'
+    ? { text: PREVIEW_REPLY, streaming: false, stuck: null, done: true }
+    : PREVIEW === 'approval' ? { text: '', streaming: false, stuck: 'approval', done: false }
+      : sent && convo
+        ? talkReply({ sentAt: sent.at, messages: convo.ids.map((id) => convo.byId[id]).filter((m): m is NonNullable<typeof m> => !!m), thread, approval })
+        : null;
+  const shownSent = sent ?? (PREVIEW === 'reply' || PREVIEW === 'waiting' || PREVIEW === 'approval' ? { text: PREVIEW_ASK, at: Date.now() - 3000 } : null);
 
   const stopMic = (): Live | null => {
     const l = live.current;
@@ -188,11 +201,16 @@ export function TalkApp() {
   const send = useCallback(async (text: string) => {
     const words = text.trim();
     if (!words || !bot) return;
-    setSent({ text: words, at: Date.now() });
+    const at = Date.now();
+    setSent({ text: words, at });
     setDraft('');
     setNotice(null);
     try { localStorage.setItem(BOT_KEY, bot.id); } catch { /* storage unavailable */ }
-    await sendMessage(bot.id, threadId, words, [], { direct: true });
+    // not sent (the computer refused or is away): the bubble goes and the words come back to the field
+    const ok = await sendMessage(bot.id, threadId, words, [], { direct: true }).catch(() => false);
+    if (ok) return;
+    setSent((cur) => (cur?.at === at ? null : cur));
+    setDraft((d) => (d.trim() ? d : words));
   }, [bot, threadId]);
 
   const finish = useCallback(async () => {
@@ -341,7 +359,10 @@ export function TalkApp() {
                   ) : (
                     <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS.only, 'max-w-[88%]')}><ChatMarkdown text={reply.text} streaming={reply.streaming} /></div>
                   )
-                ) : (
+                ) : null}
+                {reply?.stuck && bot ? (
+                  <NeedsYouRow bot={bot} stuck={reply.stuck} className={reply.text ? 'pt-3.5' : undefined} onOpen={() => { native().openInApp({ botId: bot.id }); hide(); }} />
+                ) : reply?.text || reply?.done ? null : (
                   <AiStatus
                     ref={syncAnimationsToTimelineOrigin}
                     className="py-1"
@@ -378,7 +399,7 @@ export function TalkApp() {
                       dir="auto"
                       value={draft}
                       onChange={(e) => { setDraft(e.target.value); setNotice(null); }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim()) { e.preventDefault(); void send(draft); } }}
+                      onKeyDown={(e) => { if (!isComposingKey(e) && isSendKey(e) && draft.trim()) { e.preventDefault(); void send(draft); } }}
                       aria-label={t('composer.message', { name: bot?.name ?? 'Appu' })}
                       placeholder={notice ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
                       className={FIELD}

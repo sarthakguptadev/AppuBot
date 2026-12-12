@@ -186,6 +186,12 @@ try {
   paintPaletteCss(PAGE_PALETTE ? paletteCss(paletteOf(PAGE_PALETTE)) : localStorage.getItem(PALETTE_CSS_KEY) ?? '');
   // another window (the voice bar) painted a new theme
   window.addEventListener('storage', (e) => { if (e.key === PALETTE_CSS_KEY) paintPaletteCss(e.newValue ?? ''); });
+  // the send key changed in the main window: the dock and push to talk send by it too
+  window.addEventListener('storage', (e) => {
+    if (e.key !== SEND_KEY) return;
+    current = { ...current, sendKey: e.newValue === 'mod-enter' ? 'mod-enter' : 'enter' };
+    listeners.forEach((l) => l());
+  });
 } catch { /* no document (tests) */ }
 const listeners = new Set<() => void>();
 let platformGlass: string | undefined;
@@ -260,6 +266,11 @@ export function isSendKey(e: { key: string; shiftKey: boolean; metaKey: boolean;
   if (e.key !== 'Enter' || e.shiftKey) return false;
   const mod = e.metaKey || e.ctrlKey;
   return current.sendKey === 'enter' ? !mod : mod;
+}
+
+/** A key pressed while an input method is still putting a word together (Windows ones say so only by keyCode 229): it never sends. */
+export function isComposingKey(e: { keyCode: number; nativeEvent: { isComposing: boolean } }): boolean {
+  return e.nativeEvent.isComposing || e.keyCode === 229;
 }
 
 /** The preferences now, outside React (the composer's keys). */

@@ -38,6 +38,16 @@ describe('DraftStore', () => {
     expect([b.get('a'), b.get('b'), b.get('c')]).toEqual(['1 more', undefined, '3']);
   });
 
+  it('keeps a store under its own key apart from the chats’ drafts', () => {
+    const s = memory();
+    const chats = new DraftStore(() => s);
+    const dock = new DraftStore(() => s, 20, 'appubot:dockDrafts');
+    chats.set('bot:1', 'in the chat'); dock.set('bot:1', 'in the dock');
+    chats.flush(); dock.flush();
+    expect(new DraftStore(() => s).get('bot:1')).toBe('in the chat');
+    expect(new DraftStore(() => s, 20, 'appubot:dockDrafts').get('bot:1')).toBe('in the dock');
+  });
+
   it('starts empty on an unreadable save and without storage', () => {
     const s = memory();
     s.items.set('appubot:drafts', '{nope');

@@ -1,7 +1,7 @@
 // The dock (`?view=dock›, main's `electron/dock.ts›): a strip of bots on one edge of the screen, each showing
 // whether it is working or needs you. A click opens a small chat with it beside the strip, toward the middle of the
 // screen: its newest messages, a field to write in (or speak, with the mic) and a way into AppuBot. Esc or a second
-// click closes it.
+// click closes it; what was typed waits for the bot's next opening.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { foldRoutineRuns, routineOf, sentBubble, type RosterRow, type TranscriptItem } from '@appubot/chat-core';
@@ -10,6 +10,7 @@ import type { Message } from '@appubot/protocol';
 import { ArrowUp, ExternalLink, X } from '../../components/ui/icons';
 import { BotAvatar, Button, Icon, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { call, loadConversation, sendMessage } from '../../lib/actions';
+import { isComposingKey, isSendKey } from '../../lib/appearance';
 import { useGatewayBoot } from '../../lib/boot';
 import { native } from '../../lib/native';
 import { chatThreadFor, useStore } from '../../lib/store';
@@ -20,6 +21,7 @@ import { AgentTurn } from '../chat/AgentTurn';
 import { EmptyThread } from '../chat/EmptyThread';
 import { RoutineFoldLine, RoutinePromptLine } from '../chat/RoutineLines';
 import { UserMessage } from '../chat/UserMessage';
+import { DraftStore } from '../chat/drafts';
 import { DictateButton } from '../voice/Dictation';
 import { botActivity, useFloatingWindow } from './shared';
 import { COMPOSER, FIELD, HeaderButton, ROUND } from './TalkApp';
@@ -32,6 +34,9 @@ const SHOWN = 30;
 /** the strip's radius and the inset of its items: an item's highlight is the strip's corner, inset (concentric) */
 const STRIP_RADIUS = 28;
 const STRIP_INSET = 6;
+/** what's typed to each bot and not sent: kept across closing, switching bots and restarts, apart from the chats' own drafts */
+const dockDrafts = new DraftStore(() => (typeof localStorage === 'undefined' ? null : localStorage), 20, 'appubot:dockDrafts');
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => dockDrafts.flush());
 /** a pinned tile's fills (Sidebar.tsx): a light wash under the pointer, the open one's deeper with a hairline */
 const TILE_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)]';
 const TILE_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
@@ -90,7 +95,10 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
       : convo?.loaded ? (messages.length ? 'shown' : 'empty')
         : !convo || convo.loading ? 'loading' : 'failed';
   const running = thread?.status === 'running' || thread?.status === 'waiting';
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => dockDrafts.get(bot.id) ?? '');
+  useEffect(() => { dockDrafts.set(bot.id, draft); }, [bot.id, draft]);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const scroller = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const tone = sentBubble(bot.color);
@@ -107,11 +115,21 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
     el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
   }, [draft]);
 
-  const send = () => {
+  // the box is free at once; a send the computer refuses puts the words back (unless something new was typed)
+  const send = async () => {
     const text = draft.trim();
     if (!text) return;
     setDraft('');
-    void sendMessage(bot.id, threadId, text, [], { direct: true });
+    const ok = await sendMessage(bot.id, threadId, text, [], { direct: true }).catch(() => false);
+    if (ok) return;
+    if (mounted.current) setDraft((d) => (d.trim() ? d : text));
+    else if (!dockDrafts.get(bot.id)) dockDrafts.set(bot.id, text);
+  };
+  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isComposingKey(e)) return;
+    if (isSendKey(e)) { e.preventDefault(); void send(); return; }
+    // Esc with words in the box leaves the box (a second one closes the chat); the words are kept either way
+    if (e.key === 'Escape' && draft.trim()) { e.preventDefault(); e.currentTarget.blur(); }
   };
 
   return (
@@ -155,7 +173,7 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
             rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
+            onKeyDown={onKeyDown}
             aria-label={t('composer.message', { name: bot.name })}
             placeholder={t(running ? 'composer.tellMore' : 'composer.message', { name: bot.name })}
             className={cn(FIELD, 'block max-h-[120px] resize-none')}
@@ -169,7 +187,7 @@ function MiniChat({ row, edge, onClose }: { row: RosterRow; edge: 'left' | 'righ
                 </button>
               </Tooltip>
             ) : (
-              <button type="button" aria-label={t('composer.send')} disabled={!draft.trim()} onClick={send} className={ROUND} style={roundStyle}>
+              <button type="button" aria-label={t('composer.send')} disabled={!draft.trim()} onClick={() => void send()} className={ROUND} style={roundStyle}>
                 <Icon icon={ArrowUp} size={15} />
               </button>
             )}
@@ -201,7 +219,7 @@ export function DockApp() {
   // no bots, no strip: the window stays hidden and takes no clicks at the screen's edge
   useEffect(() => { native().floatShow(rows.length > 0); }, [rows.length]);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenId(null); };
+    const down = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setOpenId(null); };
     window.addEventListener('keydown', down);
     return () => window.removeEventListener('keydown', down);
   }, []);

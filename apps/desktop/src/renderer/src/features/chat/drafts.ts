@@ -15,13 +15,13 @@ export class DraftStore {
   private map: Map<string, string> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly storage: () => DraftStorage | null, private readonly limit = DRAFT_LIMIT) {}
+  constructor(private readonly storage: () => DraftStorage | null, private readonly limit = DRAFT_LIMIT, private readonly key = KEY) {}
 
   private load(): Map<string, string> {
     if (this.map) return this.map;
     this.map = new Map();
     try {
-      const raw = this.storage()?.getItem(KEY);
+      const raw = this.storage()?.getItem(this.key);
       const saved: unknown = raw ? JSON.parse(raw) : null;
       if (Array.isArray(saved)) {
         for (const e of saved) if (Array.isArray(e) && typeof e[0] === 'string' && typeof e[1] === 'string' && e[1]) this.map.set(e[0], e[1]);
@@ -50,7 +50,7 @@ export class DraftStore {
   /** write now (the window is going away) */
   flush(): void {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
-    try { this.storage()?.setItem(KEY, JSON.stringify([...this.load()])); } catch { /* full or unavailable: kept in memory */ }
+    try { this.storage()?.setItem(this.key, JSON.stringify([...this.load()])); } catch { /* full or unavailable: kept in memory */ }
   }
 
   private later(): void {
