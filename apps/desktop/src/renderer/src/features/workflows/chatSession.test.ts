@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
+import { WORKFLOW_TOOLS } from '@appubot/mcp-bridge/src/workflowTools';
 import { chatEntries, messageText, shownMessage, undoBlocked, withNote, workingOn, type ChatCard } from './chatSession';
 import { clearOfZoom, placeTools } from './chatLayout';
 import { followStep } from './chatCamera';
@@ -32,12 +33,39 @@ describe('the chat\'s cards', () => {
   });
 
   it('show a message with words or files, and a reply at work by its tool', () => {
-    const working = msg('m', 'agent', [{ type: 'tool_call', toolCallId: 't', title: 'Reading the workflow', kind: 'read', status: 'in_progress', content: [], locations: [] } as never], 'streaming');
+    const working = msg('m', 'agent', [{ type: 'tool_call', toolCallId: 't', title: 'mcp.appubot.get_workflow', kind: 'other', status: 'in_progress', content: [], locations: [] } as never], 'streaming');
     expect(shownMessage(working)).toBe(false);
-    expect(workingOn(working)).toBe('Reading the workflow');
+    expect(workingOn(working)).toBe('Reading a workflow');
     expect(shownMessage(msg('f', 'agent', [], 'error'))).toBe(true);
     expect(shownMessage(msg('q', 'agent', [{ type: 'question', questionId: 'q1', question: 'Skip holidays?', options: ['Yes', 'No'] }], 'streaming'))).toBe(true);
     expect(messageText(msg('t', 'agent', [{ type: 'text', text: ' a ' }, { type: 'text', text: 'b' }]))).toBe('a \n\nb');
+  });
+});
+
+describe("the bot's cursor label", () => {
+  const at = (title: string, rawInput?: unknown) => workingOn(msg('m', 'agent', [{ type: 'tool_call', toolCallId: 't', title, kind: 'other', status: 'in_progress', content: [], locations: [], ...(rawInput ? { rawInput } : {}) } as never], 'streaming'));
+
+  it('says every workflow tool the builder uses in words, never its name', () => {
+    for (const name of Object.keys(WORKFLOW_TOOLS)) {
+      for (const title of [`mcp.appubot.${name}`, `mcp__appubot__${name}`, `appubot_${name}`]) {
+        const label = at(title);
+        expect(label, title).toBeTruthy();
+        expect(label, title).not.toMatch(/_|mcp|appubot/i);
+        expect(label, title).not.toBe('Working on the workflow');
+      }
+    }
+  });
+
+  it('says what an edit does to the board', () => {
+    expect(at('mcp.appubot.edit_workflow', { workflow_id: 'w', edits: [{ op: 'add', node: { kind: 'prompt' } }] })).toBe('Adding a step');
+    expect(at('mcp.appubot.edit_workflow', { workflow_id: 'w', edits: [{ op: 'connect', from: 'a', to: 'b' }] })).toBe('Connecting steps');
+    expect(at('mcp.appubot.run_workflow', { workflow_id: 'w' })).toBe('Running a workflow');
+  });
+
+  it('falls back to plain words for a tool it has none for', () => {
+    expect(at('mcp.appubot.some_new_tool')).toBe('Working on the workflow');
+    expect(at('mcp__linear__create_issue')).toBe('Working on the workflow');
+    expect(at('')).toBe('Working on the workflow');
   });
 });
 

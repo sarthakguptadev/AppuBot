@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BACKUP_MODELS_MAX, CitationStream, FLOOR_TEXT, HOLD_GRACE_MS, HOLD_RECHECK_MS, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, unreadStop, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Provider, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, agentDisplayName, asksFirst, backupsOf, holdTime, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, failureLine, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, agentDisplayName, approvalTitle, asksFirst, backupsOf, holdTime, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, failureLine, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -2661,7 +2661,7 @@ export class ChatService {
     // their own CLI.
     const kind = ToolKind.safeParse(ask.kind).success ? (ask.kind as PermissionRequest['kind']) : 'other';
     const req: PermissionRequest = {
-      id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: ask.title || t('main.chat.toolCall'), kind,
+      id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: approvalTitle(ask.title, ask.rawInput) || t('main.chat.toolCall'), kind,
       content: ask.content ?? [], rawInput: ask.rawInput, options: ask.options, createdAt: Date.now(),
     };
     return this.waitForAnswer(req, bot, ask.bridgeTool);

@@ -1505,6 +1505,7 @@ export default {
   'workflows.tryAgain': 'Спробувати ще раз',
   'workflows.chat.empty': 'Попросіть змінити {name}',
   'workflows.chat.thinking': 'Думає',
+  'workflows.chat.working': 'Працює над сценарієм',
   'workflows.chat.expand': 'Відкрити чат процесу',
   'workflows.chat.show': 'Показати {name}',
   'workflows.chat.steps': 'Кроки',

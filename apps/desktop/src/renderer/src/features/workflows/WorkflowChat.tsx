@@ -7,12 +7,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { flushSync } from 'react-dom';
 import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
 import { onBoard, type WorkflowChangeItem } from '@appubot/chat-core';
-import { ArrowUp, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
+import { ArrowUp, Check, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ChatMarkdown } from '../chat/Markdown';
 import { FileTile, ImageBox } from '../chat/MediaParts';
+import { AnsweredLookContext, type AnsweredLook } from '../chat/Answered';
 import { SEND } from '../chat/Composer';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { KIND_ICON } from './NodeCard';
@@ -57,14 +58,33 @@ function StepChips({ steps, onRemove }: { steps: readonly WorkflowChatStep[]; on
 
 /* ------------------------------------------------------------ the log */
 
-function Bubble({ m, steps, bot }: { m: Message; steps: readonly WorkflowChatStep[]; bot?: Bot }) {
+/** what a question card leaves once answered (chat/Answered.tsx), in this chat's own bubbles: the question, then the answer as yours */
+const ANSWERED: AnsweredLook = {
+  exchange: (ask, answer, secret) => (
+    <div className="wf-chat-answered">
+      {ask ? <div className="wf-chat-bubble whitespace-pre-wrap">{ask}</div> : null}
+      <div className="wf-chat-bubble whitespace-pre-wrap" data-own="" data-secret={secret ? '' : undefined}>{answer}</div>
+    </div>
+  ),
+  line: (text, declined) => (
+    <p className="wf-chat-note wf-chat-answered-line" role="note">
+      <Icon icon={declined ? X : Check} size={12} strokeWidth={2.4} className="shrink-0" />
+      <span className="min-w-0 truncate">{text}</span>
+    </p>
+  ),
+};
+
+export function Bubble({ m, steps, bot }: { m: Message; steps: readonly WorkflowChatStep[]; bot?: Bot }) {
   const t = useT();
   const own = m.role === 'user';
   const questions = own ? [] : m.parts.filter((p) => p.type === 'question');
-  const text = messageText(m);
+  // what the bot says after its question (once answered) reads below the exchange, in the order it came
+  const asked = questions.length ? m.parts.findIndex((p) => p.type === 'question') : -1;
+  const text = messageText(asked < 0 ? m : { parts: m.parts.slice(0, asked) });
+  const later = asked < 0 ? '' : messageText({ parts: m.parts.slice(asked) });
   const files = m.parts.flatMap((p) => (p.type === 'file' ? [p.file] : []));
   const images = m.parts.flatMap((p) => (p.type === 'image' ? [{ part: p }] : []));
-  if (!own && m.status === 'error' && !text) return <p className="wf-chat-failed" role="alert">{t('workflows.chat.failed')}</p>;
+  if (!own && m.status === 'error' && !text && !later) return <p className="wf-chat-failed" role="alert">{t('workflows.chat.failed')}</p>;
   return (
     <div className="wf-chat-entry" data-own={own ? '' : undefined}>
       {images.length ? <div className="wf-chat-media"><ImageBox pictures={images} /></div> : null}
@@ -75,8 +95,13 @@ function Bubble({ m, steps, bot }: { m: Message; steps: readonly WorkflowChatSte
         </div>
       ) : null}
       {files.length ? <div className="wf-chat-files">{files.map((f) => <FileTile key={f.id} file={f} />)}</div> : null}
-      {questions.map((q) => <div key={q.questionId} className="wf-chat-ask"><AskCard part={q} bot={bot} expired={m.status !== 'streaming'} /></div>)}
-      {!own && m.status === 'error' && text ? <p className="wf-chat-failed" role="alert">{t('workflows.chat.failed')}</p> : null}
+      {questions.length ? (
+        <AnsweredLookContext.Provider value={ANSWERED}>
+          {questions.map((q) => <div key={q.questionId} className="wf-chat-ask"><AskCard part={q} bot={bot} expired={m.status !== 'streaming'} /></div>)}
+        </AnsweredLookContext.Provider>
+      ) : null}
+      {later ? <div className="wf-chat-bubble"><ChatMarkdown text={later} streaming={m.status === 'streaming'} variant="assistant" className="wf-chat-md" /></div> : null}
+      {!own && m.status === 'error' && (text || later) ? <p className="wf-chat-failed" role="alert">{t('workflows.chat.failed')}</p> : null}
     </div>
   );
 }

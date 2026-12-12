@@ -64,18 +64,31 @@ export function createWorkflowChatHandlers(g: MockGateway, wf: WorkflowAccess): 
       g.patchThread(threadId, { status: 'running' });
       c = put({ ...c, threadId, working: replyId, steps: p.steps?.length ? { ...c.steps, [um.id]: p.steps } : c.steps });
 
+      // a request that names no change: the bot asks what to change, and once answered says it leaves the board be
+      if (/\bsomething\b/i.test(p.text)) {
+        const questionId = newId('q');
+        const asked: Part = { type: 'question', questionId, question: 'What would you like me to change this time?', options: [] };
+        const waitForAnswer = (): void => {
+          const part = g.messages[threadId]?.find((m) => m.id === replyId)?.parts[0];
+          if (part?.type === 'question' && part.answer !== undefined) { end(p.id, threadId, replyId, 'complete', 'Okay, I’ll leave the board as it is.'); return; }
+          turns.set(p.id, [g.later(waitForAnswer, 300)]);
+        };
+        turns.set(p.id, [g.later(() => { g.setMessagePart(threadId, replyId, 0, asked); g.patchThread(threadId, { status: 'waiting' }); waitForAnswer(); }, 600)]);
+        return { chat: c, userMessage: um, agentMessageId: replyId };
+      }
+
       // the step it builds after: the one picked, else the one farthest right that passes a result on
       const passes = (n: WorkflowNode) => n.kind !== 'output';
       const after = w.nodes.find((n) => p.steps?.some((s) => s.id === n.id) && passes(n)) ?? [...w.nodes].filter(passes).sort((a, b) => b.x + nodeSize(b).w - (a.x + nodeSize(a).w))[0];
       const fresh = `wfn_chat_${Math.random().toString(36).slice(2, 8)}`;
+      const adds: WorkflowEdit[] = [{ op: 'add', node: { id: fresh, kind: 'agent', name: 'Summarise replies', task: 'Summarise what came back in {{previous}} in three short lines.' } as never }];
       const timers = [
-        g.later(() => g.setMessagePart(threadId, replyId, 0, { type: 'tool_call', toolCallId: 'read', title: 'Reading the workflow', kind: 'read', status: 'completed', content: [], locations: [] } as Part), 500),
-        g.later(() => {
-          g.setMessagePart(threadId, replyId, 0, { type: 'tool_call', toolCallId: 'edit', title: 'Adding a step', kind: 'edit', status: 'in_progress', content: [], locations: [] } as Part);
-          void edit(p.id, [{ op: 'add', node: { id: fresh, kind: 'agent', name: 'Summarise replies', task: 'Summarise what came back in {{previous}} in three short lines.' } as never }, ...(after ? [{ op: 'connect' as const, from: after.id, to: fresh }] : [])]);
-        }, 1700),
-        g.later(() => { if (after) void edit(p.id, [{ op: 'update', id: after.id, patch: { name: after.name?.trim() || 'Find the news' } }]); }, 3000),
-        g.later(() => end(p.id, threadId, replyId, 'complete', after?.name?.trim() ? `Added **Summarise replies** after **${after.name.trim()}** and connected them.` : 'Added **Summarise replies** after the news step, connected them and named that step **Find the news**.'), 4200),
+        // the tools as an agent names them (`mcp.appubot.…`), so the chat says them in its own words
+        g.later(() => g.setMessagePart(threadId, replyId, 0, { type: 'tool_call', toolCallId: 'read', title: 'mcp.appubot.get_workflow', kind: 'other', status: 'completed', content: [], locations: [], rawInput: { workflow_id: p.id } } as Part), 500),
+        g.later(() => g.setMessagePart(threadId, replyId, 0, { type: 'tool_call', toolCallId: 'edit', title: 'mcp.appubot.edit_workflow', kind: 'other', status: 'in_progress', content: [], locations: [], rawInput: { workflow_id: p.id, edits: adds } } as Part), 1500),
+        g.later(() => void edit(p.id, [...adds, ...(after ? [{ op: 'connect' as const, from: after.id, to: fresh }] : [])]), 2300),
+        g.later(() => { if (after) void edit(p.id, [{ op: 'update', id: after.id, patch: { name: after.name?.trim() || 'Find the news' } }]); }, 3500),
+        g.later(() => end(p.id, threadId, replyId, 'complete', after?.name?.trim() ? `Added **Summarise replies** after **${after.name.trim()}** and connected them.` : 'Added **Summarise replies** after the news step, connected them and named that step **Find the news**.'), 4700),
       ];
       turns.set(p.id, timers);
       return { chat: c, userMessage: um, agentMessageId: replyId };

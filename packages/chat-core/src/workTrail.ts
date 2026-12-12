@@ -245,7 +245,7 @@ export function appOfSlug(slug: string): string {
 }
 
 /** The apps a call through Composio used (`apps_execute`'s tool slugs). */
-export function appsOfCall(t: ToolCallPart): string[] {
+export function appsOfCall(t: Pick<ToolCallPart, 'rawInput'>): string[] {
   const tools = (t.rawInput && typeof t.rawInput === 'object' ? (t.rawInput as { tools?: unknown }).tools : undefined);
   if (!Array.isArray(tools)) return [];
   const slugs = tools.flatMap((x) => (x && typeof x === 'object' && typeof (x as { tool_slug?: unknown }).tool_slug === 'string' ? [(x as { tool_slug: string }).tool_slug] : []));
@@ -443,6 +443,29 @@ export function foldableWork(items: TrailItem[], opts: TrailOptions): WorkFold |
 }
 
 /**
+ * What an `edit_workflow` call does to the board, by its edits: one kind of edit names it ("Added steps", "Connected
+ * steps", "Renamed a step"), a mix or edits still coming in read "Edited the workflow".
+ */
+function boardEditKey(edits: unknown): string {
+  const list = Array.isArray(edits) ? edits.filter((e): e is Record<string, unknown> => !!e && typeof e === 'object') : [];
+  const ops = new Set(list.map((e) => e.op));
+  const one = list.length === 1;
+  if (ops.size !== 1) return 'shared.trail.editedWorkflow';
+  switch ([...ops][0]) {
+    case 'add': return one ? 'shared.trail.addedStep' : 'shared.trail.addedSteps';
+    case 'remove': return one ? 'shared.trail.removedStep' : 'shared.trail.removedSteps';
+    case 'connect': return 'shared.trail.connectedSteps';
+    case 'disconnect': return 'shared.trail.disconnectedSteps';
+    case 'update': {
+      const patch = list[0]!.patch && typeof list[0]!.patch === 'object' ? Object.keys(list[0]!.patch as object) : [];
+      if (one && patch.length === 1 && patch[0] === 'name') return 'shared.trail.renamedStep';
+      return new Set(list.map((e) => e.id)).size === 1 ? 'shared.trail.changedStep' : 'shared.trail.changedSteps';
+    }
+    default: return 'shared.trail.editedWorkflow';
+  }
+}
+
+/**
  * A call as a row of the trail: the verb, dim, then what it acted on. AppuBot's own tools that `toolSentence` names
  * only by their raw title read as words here ("Used Gmail", "Sent you a message").
  */
@@ -480,6 +503,7 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'get_workflow': return { verb: tr(k('shared.trail.readWorkflow')) };
     case 'create_workflow': return { verb: tr(k('shared.trail.proposedWorkflow')), object: str('name') };
     case 'update_workflow': return { verb: tr(k('shared.trail.changedWorkflow')) };
+    case 'edit_workflow': return { verb: tr(k(boardEditKey(r.edits))) };
     case 'run_workflow': return { verb: tr(k(r.dry_run === true ? 'shared.trail.dryRanWorkflow' : 'shared.trail.ranWorkflow')) };
     case 'list_workflow_runs': return { verb: tr(k('shared.trail.readWorkflowRuns')) };
     case 'library_folders': return { verb: tr(k('shared.trail.readLibrary')) };

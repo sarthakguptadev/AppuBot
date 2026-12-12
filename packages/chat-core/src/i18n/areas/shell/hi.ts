@@ -1431,6 +1431,7 @@ export default {
   'workflows.tryAgain': 'फिर से कोशिश करें',
   'workflows.chat.empty': '{name} में बदलाव माँगें',
   'workflows.chat.thinking': 'सोच रहा है',
+  'workflows.chat.working': 'वर्कफ़्लो पर काम कर रहा है',
   'workflows.chat.expand': 'वर्कफ़्लो चैट खोलें',
   'workflows.chat.show': '{name} दिखाएँ',
   'workflows.chat.steps': 'चरण',

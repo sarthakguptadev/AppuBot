@@ -231,7 +231,7 @@ function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
         <div key={part.questionId} className={cn('flex w-full items-end gap-2 px-1 pb-3.5', bot && 'bot-accent')} style={bot ? (botAccentVars(bot.color) as React.CSSProperties) : undefined}>
           <span className="w-[26px] shrink-0">{bot ? <BotAvatar bot={bot} size={26} mood="needs-you" /> : null}</span>
           <div className="min-w-0 max-w-[88%] flex-1">
-            {part.form ? <FormCard part={part} botName={bot?.name ?? tr('groups.aBot')} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? tr('groups.aBot')} expired={false} />}
+            {part.form ? <FormCard part={part} botName={bot?.name ?? tr('groups.aBot')} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? tr('groups.aBot')} botColor={bot?.color} expired={false} />}
           </div>
         </div>
       ))}

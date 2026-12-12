@@ -1431,6 +1431,7 @@ export default {
   'workflows.tryAgain': 'Reintentar',
   'workflows.chat.empty': 'Pide un cambio en {name}',
   'workflows.chat.thinking': 'Pensando',
+  'workflows.chat.working': 'Trabajando en el flujo',
   'workflows.chat.expand': 'Abrir el chat del flujo',
   'workflows.chat.show': 'Mostrar {name}',
   'workflows.chat.steps': 'Pasos',

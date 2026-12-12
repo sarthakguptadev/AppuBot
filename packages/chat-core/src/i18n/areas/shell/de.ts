@@ -1431,6 +1431,7 @@ export default {
   'workflows.tryAgain': 'Erneut versuchen',
   'workflows.chat.empty': 'Bitte um eine Änderung an {name}',
   'workflows.chat.thinking': 'Denkt nach',
+  'workflows.chat.working': 'Arbeitet am Workflow',
   'workflows.chat.expand': 'Workflow-Chat öffnen',
   'workflows.chat.show': '{name} zeigen',
   'workflows.chat.steps': 'Schritte',

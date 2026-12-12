@@ -187,6 +187,34 @@ export function vaultAnswerText(how: 'saved' | 'picked', name: string): string {
 /** Whether a card is allowed or not (a routine, a bot) rather than sent or declined: its buttons and read-back say so. */
 export const isAllowCard = (form: Pick<QuestionForm, 'kind'>): boolean => form.kind === 'routine' || form.kind === 'bot' || form.kind === 'goal';
 
+type WordKey = 'main.vault.allow' | 'main.desktopControl.allowOnce' | 'main.desktopControl.allowChat' | 'main.vault.dontAllow' | 'main.desktopControl.dontAllow' | 'shared.form.dontAllow';
+const ALLOW_WORDS: WordKey[] = ['main.vault.allow', 'main.desktopControl.allowOnce', 'main.desktopControl.allowChat'];
+const DONT_ALLOW_WORDS: WordKey[] = ['main.vault.dontAllow', 'main.desktopControl.dontAllow', 'shared.form.dontAllow'];
+const plain = (s: string) => s.trim().toLowerCase().replace(/[’‘]/g, "'");
+/** `said` is one of the words (in the language in use, or English) */
+const saysOneOf = (said: string, keys: readonly WordKey[]) => keys.some((k) => [t(k), en[k]].some((w) => plain(w) === plain(said)));
+
+/** A question that is an Allow card (a new workflow, a run, a change to a bot, a command on the Mac…): a decision, not a chat. */
+export const isAllowQuestion = (p: { options: readonly string[]; form?: unknown }): boolean =>
+  !p.form && p.options.length >= 2 && saysOneOf(p.options.at(-1)!, DONT_ALLOW_WORDS) && p.options.slice(0, -1).every((o) => saysOneOf(o, ALLOW_WORDS));
+
+/** What an answered question leaves where its card was. */
+export type AnsweredQuestion = { kind: 'exchange'; ask: string; answer: string } | { kind: 'line'; text: string; declined: boolean };
+
+/**
+ * An answered question in a chat, with no card: the question as the bot's words and the answer as yours, or, for an
+ * Allow card, one line that keeps the decision on record ("Allowed · Sprout wants to make a workflow, News").
+ * Undefined while it waits for an answer.
+ */
+export function answeredQuestion(p: { question: string; options: readonly string[]; form?: unknown }, answer: string | null | undefined): AnsweredQuestion | undefined {
+  if (answer === null || answer === undefined) return undefined;
+  if (!isAllowQuestion(p)) return { kind: 'exchange', ask: p.question, answer };
+  const allowed = saysOneOf(answer, ALLOW_WORDS);
+  const about = p.question.split('\n').map((l) => l.trim()).find(Boolean)?.replace(/\s*[:：]$/, '');
+  const head = allowed ? t('chat.form.allowed') : t('shared.form.notAllowed');
+  return { kind: 'line', text: about ? `${head} · ${about}` : head, declined: !allowed };
+}
+
 /** What a form card's submit button says. */
 export function formSubmitLabel(form: Pick<QuestionForm, 'kind' | 'submit'>): string {
   if (form.submit?.trim()) return form.submit.trim();

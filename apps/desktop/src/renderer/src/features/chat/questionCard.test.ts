@@ -16,17 +16,15 @@ describe('the question card', () => {
     expect(css).not.toMatch(/\.gen-q[^{]*\{[^}]*transition/);
   });
 
-  it('letters its rows with a 22px #414141 chip that turns the accent on the chosen one', () => {
+  it('letters its rows with a 22px #414141 chip', () => {
     expect(css).toMatch(/\.gen-q-key \{[^}]*width: 22px; height: 22px/);
     expect(css).toMatch(/\.dark \.gen-q-key \{ background: #414141;/);
-    expect(css).toMatch(/\.gen-q-key\[data-chosen\][^{]*\{ background: var\(--ab-accent\)/);
     expect(card).toContain('String.fromCharCode(65 + i)');
   });
 
-  it('folds to the chosen row over 200 ms and dims the question once answered', () => {
-    expect(card).toMatch(/const FOLD = \{ duration: 0\.2,/);
-    expect(card).toContain("answer ? 'text-muted' : 'text-fg'");
-    expect(card).toContain('!answer || i === chosen');
+  it('leaves no card once answered: the exchange in words, or one line for an Allow card', () => {
+    expect(card).toContain('const done = answeredQuestion(part, answer);');
+    expect(card).toMatch(/if \(done\) return done\.kind === 'line' \? <AnsweredLine[^;]*: <AnsweredExchange /);
   });
 
   it('turns the composer into an answer prompt while a question waits', () => {

@@ -169,6 +169,12 @@ function mainThread(opts: MockOptions): Message[] {
     ], { updatedAt: agentEnd }),
     msg('m_main_3', th, 'user', ago(3 * MIN), [text('Looks good. Also rebuild the invoice templates so the new GST line shows up everywhere.')]),
     msg('m_main_4', th, 'agent', ago(3 * MIN) + 4_000, final, { status: opts.approval || opts.working ? 'streaming' : 'complete', updatedAt: ago(90_000) }),
+    ...(opts.ask ? [
+      msg('m_main_ask_1', th, 'user', ago(2 * MIN), [text('Tidy up the expenses sheet.')]),
+      msg('m_main_ask_2', th, 'agent', ago(2 * MIN) + 3_000, [
+        { type: 'question', questionId: 'q_mock_ask', question: 'Should I sort it by date or by amount?', options: ['By date', 'By amount'] },
+      ], { status: 'streaming' }),
+    ] : []),
     ...(opts.control === 'ask' ? [
       msg('m_main_ctl_1', th, 'user', ago(2 * MIN), [text('Build the invoice site on my Mac and open it.')]),
       msg('m_main_ctl_2', th, 'agent', ago(2 * MIN) + 3_000, [

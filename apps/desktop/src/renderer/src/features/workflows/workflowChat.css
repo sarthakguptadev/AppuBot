@@ -94,6 +94,10 @@
 .wf-chat-media { width: 85%; }
 .wf-chat-files { display: flex; max-width: 85%; flex-wrap: wrap; gap: 6px; }
 .wf-chat-ask { width: 100%; }
+.wf-chat-answered { display: flex; width: 100%; min-width: 0; flex-direction: column; align-items: flex-start; gap: 12px; }
+.wf-chat-answered > [data-own] { align-self: flex-end; }
+.wf-chat-answered > [data-secret] { letter-spacing: 0.1em; }
+.wf-chat-answered-line { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 6px; }
 .wf-chat-note { margin: 4px 0; font-size: 13px; text-align: center; color: var(--wf-muted); }
 .wf-chat-failed { font-size: 13px; color: var(--wf-danger); }
 

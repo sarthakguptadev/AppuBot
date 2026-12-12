@@ -1394,6 +1394,7 @@ export default {
   'workflows.tryAgain': '再試行',
   'workflows.chat.empty': '{name} への変更を頼んでください',
   'workflows.chat.thinking': '考え中',
+  'workflows.chat.working': 'ワークフローを作業中',
   'workflows.chat.expand': 'ワークフローチャットを開く',
   'workflows.chat.show': '{name} を表示',
   'workflows.chat.steps': 'ステップ',

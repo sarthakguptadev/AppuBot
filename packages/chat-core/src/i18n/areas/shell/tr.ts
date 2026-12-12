@@ -1431,6 +1431,7 @@ export default {
   'workflows.tryAgain': 'Tekrar dene',
   'workflows.chat.empty': '{name} için bir değişiklik isteyin',
   'workflows.chat.thinking': 'Düşünüyor',
+  'workflows.chat.working': 'İş akışı üzerinde çalışıyor',
   'workflows.chat.expand': 'İş akışı sohbetini aç',
   'workflows.chat.show': '{name} göster',
   'workflows.chat.steps': 'Adımlar',

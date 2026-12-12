@@ -1394,6 +1394,7 @@ export default {
   'workflows.tryAgain': '重试',
   'workflows.chat.empty': '请求修改 {name}',
   'workflows.chat.thinking': '思考中',
+  'workflows.chat.working': '正在处理工作流',
   'workflows.chat.expand': '打开工作流聊天',
   'workflows.chat.show': '显示 {name}',
   'workflows.chat.steps': '步骤',
