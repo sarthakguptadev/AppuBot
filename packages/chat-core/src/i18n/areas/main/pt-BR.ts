@@ -728,6 +728,8 @@ export default {
   'main.botBundle.apps_other': 'Lá ele usava {apps}. Os apps se conectam por computador e por pessoa: conecte-os aqui (Apps) para ele continuar usando.',
   'main.botBundle.secretsStayed': 'Os logins do Cofre e as chaves dos agentes ficaram onde estavam: eles nunca são levados.',
   'main.botBundle.unpackFailed': 'Não foi possível desempacotar o bot: {error}',
+  'main.botBundle.askLevel': 'Lá ele tinha acesso total: aqui começa em Perguntar.',
+  'main.botBundle.agentSettings': 'As configurações do agente (hooks, servidores MCP) ficaram lá.',
   // updates
   'main.appUpdate.unknownError': 'Erro desconhecido',
   'main.appUpdate.noRelease': 'Nenhuma versão publicada ainda.',

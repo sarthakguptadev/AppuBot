@@ -721,6 +721,8 @@ export default {
   'main.botBundle.apps_other': 'ที่นั่นบอทใช้ {apps} แอปเชื่อมต่อแยกตามคอมพิวเตอร์และบุคคล: เชื่อมต่อที่นี่ (แอป) เพื่อให้บอทใช้ต่อได้',
   'main.botBundle.secretsStayed': 'ข้อมูลเข้าสู่ระบบในตู้นิรภัยและคีย์ของเอเจนต์ยังอยู่ที่เดิม: ข้อมูลเหล่านี้ไม่ถูกย้ายไปไหน',
   'main.botBundle.unpackFailed': 'แตกแพ็กบอทไม่สำเร็จ: {error}',
+  'main.botBundle.askLevel': 'ที่นั่นมีการเข้าถึงทั้งหมด ที่นี่จะเริ่มที่ถาม',
+  'main.botBundle.agentSettings': 'การตั้งค่าเอเจนต์ (ฮุก เซิร์ฟเวอร์ MCP) ยังอยู่ที่เดิม',
   // updates
   'main.appUpdate.unknownError': 'ข้อผิดพลาดที่ไม่ทราบสาเหตุ',
   'main.appUpdate.noRelease': 'ยังไม่มีการเผยแพร่รุ่นใด',

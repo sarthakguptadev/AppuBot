@@ -1480,8 +1480,15 @@ export const SettingsSchema = z.object({
   defaultEffort: z.string().default(''),
   /** fast mode for new bots (`Bot.fast`; applied where the model offers it) */
   defaultFast: z.boolean().default(false),
-  /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it, e.g. Claude Code's Bypass, "Full access") */
-  defaultModeId: z.string().default('bypassPermissions'),
+  /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it); Ask until the person picks another */
+  defaultModeId: z.string().default('default'),
+  /**
+   * Set once new bots start on Ask here: a computer from before had Full access as its default, which then became Ask
+   * (its bots keep their own level). Absent: not moved yet.
+   */
+  askDefault: z.boolean().optional(),
+  /** bots at Full access that read what others send (a routine, a channel) when Ask became the default: asked once whether to switch */
+  askNudge: z.array(Id).max(1000).optional(),
   /** backup models for every bot without its own list (`Bot.backups`); absent: none. Older computers leave it out. */
   defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   /**

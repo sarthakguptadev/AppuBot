@@ -1556,6 +1556,7 @@ export class ChatService {
       botId: bot.id,
       botName: bot.name,
       computerUse,
+      browser: thread.task?.tools?.browser !== false,
       apps,
       connectors: !!connectorsKey,
       cloud: !!this.ctx.deps.cloud,
@@ -1661,7 +1662,7 @@ export class ChatService {
       startError: undefined,
     }, false);
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
-    this.bypassIfNoAuto(thread.id, info.id, info.currentModeId, thread.modeId);
+    this.editsIfNoAuto(thread.id, info.currentModeId, thread.modeId);
     return info.id;
   }
 
@@ -1735,16 +1736,15 @@ export class ChatService {
 
   /**
    * Claude Code's adapter puts a session whose model can't do Auto on Accept edits instead (seen after asking for Auto,
-   * that is the fallback, not the Edits level): the chat goes to Bypass, and Auto
-   * leaves its picker (the bot keeps Auto, for chats on a model that has it).
+   * that is the fallback, not the Edits level): the chat stays on Edits (never Full access, which only the person
+   * turns on), and Auto leaves its picker (the bot keeps Auto, for chats on a model that has it).
    */
-  private bypassIfNoAuto(threadId: string, sessionId: string, currentModeId: string | undefined, wanted: string | undefined): void {
+  private editsIfNoAuto(threadId: string, currentModeId: string | undefined, wanted: string | undefined): void {
     const t = this.ctx.s.threads.get(threadId);
     // Edits is a level of its own: only Auto landing on it means the fallback
     if (!t || wanted !== 'auto' || currentModeId !== 'acceptEdits' || providerBase(t.providerId) !== 'claude-code') return;
-    this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; running it in Bypass permissions`);
-    this.ctx.s.threads.update(threadId, { modeId: 'bypassPermissions', modes: t.modes.filter((m) => m.id !== 'auto') });
-    void this.ctx.runtime.setMode(sessionId, 'bypassPermissions').catch((e) => this.ctx.log.warn(`switching ${threadId} to Bypass permissions failed`, errMsg(e)));
+    this.ctx.log.info(`thread ${threadId}: its model has no Auto mode; running it on Edits`);
+    this.ctx.s.threads.update(threadId, { modeId: 'acceptEdits', modes: t.modes.filter((m) => m.id !== 'auto') });
   }
 
   /**
@@ -1900,7 +1900,7 @@ export class ChatService {
         return;
       case 'mode_changed':
         threads.update(threadId, { modeId: op.modeId }, false);
-        this.bypassIfNoAuto(threadId, sessionId, op.modeId, thread.modeId);
+        this.editsIfNoAuto(threadId, op.modeId, thread.modeId);
         return;
       case 'title': {
         const title = stripCitations(op.title).trim();

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { BUILTIN_PROVIDERS, type CreateSessionOptions, type McpServerStdio } from '@appubot/agent-runtime';
 import { createCore, type Core } from '../app';
+import { buildHandlers } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 
@@ -76,6 +77,25 @@ describe('side threads on every agent', () => {
     await until(() => !!sessionOf(runtime, room.id));
     expect(bridgeEnv(sessionOf(runtime, room.id)).APPUBOT_THREADS).toBeUndefined();
     expect(sessionOf(runtime, room.id)!.noSubagents).toBeUndefined();
+  });
+
+  it('leaves the browser out of a side thread started without it', async () => {
+    const { core, runtime } = await boot();
+    const s = core.services;
+    const bot = s.bots.list()[0]!;
+    const parent = s.threads.chatFor(bot.id);
+    const side = s.threads.create({
+      botId: bot.id,
+      task: { parentId: parent.id, rootId: parent.id, depth: 1, state: 'running', brief: 'Sum it up', by: 'bot', tools: { browser: false }, maxTurns: 10, turns: 0, live: 0, total: 0, startedAt: Date.now() },
+    });
+    void s.chat.send({ botId: bot.id, threadId: side.id, text: 'go', attachments: [], images: [] }, 'desktop');
+    await until(() => !!sessionOf(runtime, side.id));
+    expect(bridgeEnv(sessionOf(runtime, side.id)).APPUBOT_BROWSER).toBe('0');
+    await expect(Promise.resolve().then(() => buildHandlers(core.ctx)['browser.act']({ action: { type: 'snapshot' } } as never, { role: 'agent', deviceId: 'agent', agent: { botId: bot.id, threadId: side.id } })))
+      .rejects.toThrow(/without the browser/);
+    void s.chat.send({ botId: bot.id, threadId: parent.id, text: 'hi', attachments: [], images: [] }, 'desktop');
+    await until(() => !!sessionOf(runtime, parent.id));
+    expect(bridgeEnv(sessionOf(runtime, parent.id)).APPUBOT_BROWSER).toBeUndefined();
   });
 
   it('names only tools the bridge offers in the guide', async () => {

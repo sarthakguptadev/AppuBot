@@ -728,6 +728,8 @@ export default {
   'main.botBundle.apps_other': 'वहाँ यह {apps} इस्तेमाल करता था। ऐप्स हर कंप्यूटर और व्यक्ति के लिए अलग से कनेक्ट होते हैं: इन्हें यहाँ (ऐप्स में) कनेक्ट करें ताकि बॉट इनका इस्तेमाल करता रहे।',
   'main.botBundle.secretsStayed': 'वॉल्ट के लॉगिन और एजेंटों की कुंजियाँ जहाँ थीं वहीं रहीं: वे कभी साथ नहीं जातीं।',
   'main.botBundle.unpackFailed': 'बॉट अनपैक नहीं हो सका: {error}',
+  'main.botBundle.askLevel': 'वहाँ इसकी पूरी पहुँच थी: यहाँ यह पूछें पर शुरू होता है।',
+  'main.botBundle.agentSettings': 'इसकी एजेंट सेटिंग्स (हुक, MCP सर्वर) वहीं रह गईं।',
   // updates
   'main.appUpdate.unknownError': 'अज्ञात त्रुटि',
   'main.appUpdate.noRelease': 'अभी तक कोई रिलीज़ प्रकाशित नहीं हुई।',

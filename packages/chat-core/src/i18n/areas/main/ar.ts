@@ -756,6 +756,8 @@ export default {
   'main.botBundle.apps_other': 'كان يستخدم {apps} هناك. تُربط التطبيقات لكل كمبيوتر ولكل شخص: اربطها هنا (التطبيقات) ليواصل استخدامها.',
   'main.botBundle.secretsStayed': 'بقيت بيانات تسجيل الدخول في الخزنة ومفاتيح الوكلاء حيث كانت: فهي لا تنتقل أبدًا.',
   'main.botBundle.unpackFailed': 'فشل فك حزمة الروبوت: {error}',
+  'main.botBundle.askLevel': 'كان لديه وصول كامل هناك: يبدأ هنا على «اسأل».',
+  'main.botBundle.agentSettings': 'بقيت إعدادات وكيله (الخطافات وخوادم MCP) هناك.',
   // updates
   'main.appUpdate.unknownError': 'خطأ غير معروف',
   'main.appUpdate.noRelease': 'لم يُنشر أي إصدار بعد.',

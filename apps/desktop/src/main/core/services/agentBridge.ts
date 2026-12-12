@@ -2,9 +2,9 @@
 import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { extname } from 'node:path';
-import { appOn, approvalLevel, levelAtLeast, type ApprovalLevel, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill } from '@appubot/protocol';
+import { LEVEL_MODE_ID, appOn, approvalLevel, levelAtLeast, type ApprovalLevel, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill } from '@appubot/protocol';
 import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
-import { permissionChoice } from '@appubot/agent-runtime';
+import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
 import type { CoreCtx } from '../context';
 import { mimeFromName, notFound, RpcError } from '../util';
@@ -696,7 +696,9 @@ export class AgentBridgeService {
       if (!n) throw new RpcError('invalid_params', t('main.agentBridge.nameNeeded'), { problems: { name: t('main.agentBridge.required') } });
       return n;
     }, (n) => `Allowed: ${n}`);
-    const bot = this.ctx.s.bots.create({ ...p, name: picked ?? name, providerId, computerUse }, { ...(this.bot(a).memberId ? { memberId: this.bot(a).memberId } : {}) });
+    // a bot made by a bot never starts at Full access (the card doesn't show a level): Ask instead
+    const full = approvalLevel(toOfferedMode(providerId, this.ctx.s.settings.get().defaultModeId || undefined)) === 'full';
+    const bot = this.ctx.s.bots.create({ ...p, name: picked ?? name, providerId, computerUse, ...(full ? { modeId: LEVEL_MODE_ID.ask } : {}) }, { ...(this.bot(a).memberId ? { memberId: this.bot(a).memberId } : {}) });
     return this.detail(a, bot);
   }
 

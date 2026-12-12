@@ -728,6 +728,8 @@ export default {
   'main.botBundle.apps_other': 'Orada {apps} kullanıyordu. Uygulamalar her bilgisayar ve kişi için ayrı bağlanır: kullanmaya devam etmesi için bunları burada bağlayın (Uygulamalar).',
   'main.botBundle.secretsStayed': 'Kasa’daki oturum bilgileri ve ajanların anahtarları oldukları yerde kaldı: bunlar hiçbir zaman taşınmaz.',
   'main.botBundle.unpackFailed': 'Bot paketten çıkarılamadı: {error}',
+  'main.botBundle.askLevel': 'Orada tam erişimi vardı: burada Sor ile başlar.',
+  'main.botBundle.agentSettings': 'Ajan ayarları (hook’lar, MCP sunucuları) orada kaldı.',
   // updates
   'main.appUpdate.unknownError': 'Bilinmeyen hata',
   'main.appUpdate.noRelease': 'Henüz yayımlanmış bir sürüm yok.',

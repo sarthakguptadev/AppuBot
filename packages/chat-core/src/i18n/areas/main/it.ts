@@ -715,6 +715,8 @@ export default {
   'main.botBundle.apps_other': 'Lì usava {apps}. Le app si collegano per computer e per persona: collegale qui (App) perché possa continuare a usarle.',
   'main.botBundle.secretsStayed': 'Gli accessi della Cassaforte e le chiavi degli agenti sono rimasti dov’erano: non viaggiano mai.',
   'main.botBundle.unpackFailed': 'Spacchettamento del bot non riuscito: {error}',
+  'main.botBundle.askLevel': 'Lì aveva l’accesso completo: qui parte da Chiedi.',
+  'main.botBundle.agentSettings': 'Le sue impostazioni dell’agente (hook, server MCP) sono rimaste lì.',
   'main.appUpdate.unknownError': 'Errore sconosciuto',
   'main.appUpdate.noRelease': 'Nessuna versione ancora pubblicata.',
   'main.appUpdate.offline': 'Nessuna connessione a GitHub.',

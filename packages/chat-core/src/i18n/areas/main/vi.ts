@@ -721,6 +721,8 @@ export default {
   'main.botBundle.apps_other': 'Ở đó nó dùng {apps}. Ứng dụng được kết nối theo từng máy tính và từng người: hãy kết nối ở đây (Ứng dụng) để nó tiếp tục dùng được.',
   'main.botBundle.secretsStayed': 'Thông tin đăng nhập trong Két và khóa của các tác tử vẫn ở nguyên chỗ cũ: chúng không bao giờ được chuyển đi.',
   'main.botBundle.unpackFailed': 'Giải nén bot thất bại: {error}',
+  'main.botBundle.askLevel': 'Ở đó nó có toàn quyền: ở đây nó bắt đầu ở Hỏi.',
+  'main.botBundle.agentSettings': 'Cài đặt tác tử của nó (hook, máy chủ MCP) vẫn ở lại đó.',
   // updates
   'main.appUpdate.unknownError': 'Lỗi không xác định',
   'main.appUpdate.noRelease': 'Chưa có bản phát hành nào.',

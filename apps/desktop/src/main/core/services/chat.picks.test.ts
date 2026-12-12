@@ -102,7 +102,7 @@ describe('defaults for new bots', () => {
     core.services.settings.update({ defaultProviderId: 'claude-code', defaultModelId: 'opus', defaultEffort: 'high' });
     const a = core.services.bots.create({ name: 'Defaults A', providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
     expect([a.modelId, a.effort]).toEqual(['opus', 'high']);
-    expect(a.modeId).toBe('bypassPermissions'); // Settings' default permission mode (Full access unless changed)
+    expect(a.modeId).toBe('default'); // Settings' default permission mode (Ask unless changed)
     const b = core.services.bots.create({ name: 'Defaults B', providerId: 'codex' } as Parameters<typeof core.services.bots.create>[0]);
     expect([b.modelId, b.effort]).toEqual([undefined, 'high']);
     core.services.settings.update({ defaultModelId: '', defaultEffort: 'medium' });

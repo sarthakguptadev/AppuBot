@@ -729,6 +729,8 @@ export const en = {
   'main.botBundle.apps_other': 'It used {apps} there. Apps connect per computer and person: connect them here (Apps) for it to keep using them.',
   'main.botBundle.secretsStayed': 'The Vault’s logins and the agents’ keys stayed where they were: they never travel.',
   'main.botBundle.unpackFailed': 'Unpacking the bot failed: {error}',
+  'main.botBundle.askLevel': 'It had Full access there: it starts on Ask here.',
+  'main.botBundle.agentSettings': 'Its agent settings (hooks, MCP servers) stayed behind.',
   // updates
   'main.appUpdate.unknownError': 'Unknown error',
   'main.appUpdate.noRelease': 'No release published yet.',

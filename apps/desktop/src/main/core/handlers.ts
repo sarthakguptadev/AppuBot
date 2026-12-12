@@ -474,6 +474,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       const threadId = cx.agent?.threadId ?? p.threadId;
       const botId = cx.agent?.botId ?? (threadId ? s.threads.get(threadId)?.botId : undefined);
       if (!botId) throw new RpcError('invalid_params', 'browser.act needs the thread of a bot');
+      // a side thread started without the browser (the bridge offers it no browser tools)
+      if (cx.agent && s.threads.get(cx.agent.threadId)?.task?.tools?.browser === false) throw new RpcError('forbidden', 'This thread was started without the browser.');
       return s.browsers.act(botId, threadId, p.action);
     },
     'browser.status': (p) => s.browsers.status(p.botId),
