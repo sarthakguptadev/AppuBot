@@ -1149,6 +1149,7 @@ export default {
   'shared.workflow.noPrompt': 'Hãy viết lời nhắc',
   'shared.workflow.noQuestion': 'Hãy viết câu hỏi',
   'shared.workflow.needsInput': 'Hãy nối một đầu vào trước',
+  'shared.workflow.nothingToSend': 'Không có gì để gửi: bước trước không cho ra văn bản',
   'shared.workflow.locked': 'Hãy mở khóa trước',
   'shared.workflow.runEarlier': 'Hãy chạy các bước trước đó',
   'shared.workflow.conn.self': 'Một bước không thể nối với chính nó',

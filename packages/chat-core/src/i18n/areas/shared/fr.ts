@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'Écrivez un prompt',
   'shared.workflow.noQuestion': 'Écrivez une question',
   'shared.workflow.needsInput': 'Reliez d’abord une entrée',
+  'shared.workflow.nothingToSend': 'Rien à envoyer : l’étape précédente n’a donné aucun texte',
   'shared.workflow.locked': 'Déverrouillez-la d’abord',
   'shared.workflow.runEarlier': 'Lancez d’abord les étapes précédentes',
   'shared.workflow.conn.self': 'Une étape ne peut pas se relier à elle-même',

@@ -1441,6 +1441,7 @@ export const en = {
   'shared.workflow.noPrompt': 'Write a prompt',
   'shared.workflow.noQuestion': 'Write a question',
   'shared.workflow.needsInput': 'Connect an input first',
+  'shared.workflow.nothingToSend': 'Nothing to send: the step before gave no text',
   'shared.workflow.locked': 'Unlock it first',
   'shared.workflow.runEarlier': 'Run the steps before it first',
   'shared.workflow.conn.self': 'A step can’t connect to itself',

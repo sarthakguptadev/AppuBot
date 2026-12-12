@@ -45,10 +45,12 @@ let kept = { minimap: false, hud: true };
  * workflows open as tabs (+ opens one each time; none is saved until it's changed, run or renamed) */
 const trails = new Map<string, Trail>();
 const blankTabs = new Map<string, Workflow[]>();
+/** the workflows whose start (the workflows to start from) Blank put away, kept while the app runs */
+const startsDismissed = new Set<string>();
 /** a blank workflow saved under a new id keeps its page (its undo, camera, tool and chat) under the id it had */
 const pageKeys = new Map<string, string>();
 /** forgets the session's back and forward and its blank tabs (a new session, and between tests) */
-export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(); pageKeys.clear(); forgetBoardSyncs(); }
+export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(); pageKeys.clear(); startsDismissed.clear(); forgetBoardSyncs(); }
 
 export { RUN_TONE } from './Switcher';
 
@@ -92,10 +94,6 @@ export function WorkflowsView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
   const old = useWorkflowSupport((s) => s.old.includes(activeComputer()));
-  useEffect(() => {
-    if (!failed || data || old) return;
-    const id = pushToast({ id: 'workflows-load', title: t('workflows.failed'), level: 'error', actions: [{ label: t('workflows.tryAgain'), primary: true, onClick: () => { dismissToast(id); void reload(); } }] });
-  }, [failed, data, old]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => asWorkflows(data).sort((a, b) => a.createdAt - b.createdAt), [data]);
   const known = useMemo(() => new Set(list.map((w) => w.id)), [list]);
   const computer = activeComputer();
@@ -241,6 +239,8 @@ export function WorkflowsView() {
   const before = !current && own.back ? step(trail, -1, openIds) : null;
   const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
 
+  // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
+  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
   if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   // the bar over the board stays put while the board under it changes with the tab picked (so the picked tab's shape
   // slides, and focus and the row's scroll stay); the page's run controls go into its end
@@ -411,7 +411,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const selfStarting = startsItself(board.doc.nodes);
   const paused = !w.enabled && selfStarting;
   // an empty board (or a new one not yet touched) offers workflows to start from, until Blank is picked
-  const [startDismissed, setStartDismissed] = useState(false);
+  const [startDismissed, setStartDismissedHere] = useState(() => startsDismissed.has(w.id));
+  const setStartDismissed = (on: boolean) => { if (on) startsDismissed.add(w.id); setStartDismissedHere(on); };
   const starting = !startDismissed && !viewingPast && !readOnly && !preview && (board.doc.nodes.length === 0 || (blank && board.doc.nodes === w.nodes));
   const offered = useMemo(() => (starting ? templatesOffered(bots.length > 0) : []), [starting, bots.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const startFrom = (tpl: WorkflowTemplate) => {
@@ -444,6 +445,10 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
     board.flush();
     const id = w.id;
     setDeleting(true);
+    // while Undo is offered, a workflow that starts itself doesn't (it's put back as it was on Undo or a failed delete)
+    const hold = w.enabled && selfStarting;
+    if (hold) void saveWorkflow(id, { enabled: false });
+    const putBack = () => { setDeleting(false); if (hold) void saveWorkflow(id, { enabled: true }); };
     let settled = false;
     let toast = '';
     let off = () => {};
@@ -453,9 +458,9 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
       settleDelete.current = null;
       off();
       dismissToast(toast);
-      if (undo) { setDeleting(false); return; }
-      onDeleted(id);
-      void deleteWorkflow(id).catch(() => undefined);
+      if (undo) { putBack(); return; }
+      // the workflow leaves its tab once the computer has deleted it; if it can't, it's back on the board
+      void deleteWorkflow(id).then((ok) => { if (ok) onDeleted(id); else putBack(); });
     };
     toast = pushToast({ title: t('workflows.deletedName', { name: w.name }), level: 'info', life: DELETE_UNDO_MS, actions: [{ label: t('workflows.undo'), primary: true, onClick: () => settle(true) }] });
     off = useStore.subscribe((s) => { if (!s.toasts.some((x) => x.id === toast)) settle(false); });
@@ -569,14 +574,14 @@ class BoardGuard extends Component<{ children: ReactNode }, { failed: boolean }>
   static getDerivedStateFromError(): { failed: boolean } { return { failed: true }; }
   componentDidCatch(e: unknown): void { console.error('workflow board', e); }
   render(): ReactNode {
-    return this.state.failed ? <BoardFailed onRetry={() => this.setState({ failed: false })} /> : this.props.children;
+    return this.state.failed ? <BoardFailed text={null} onRetry={() => this.setState({ failed: false })} /> : this.props.children;
   }
 }
-function BoardFailed({ onRetry }: { onRetry: () => void }) {
+function BoardFailed({ text, onRetry }: { text: string | null; onRetry: () => void }) {
   const t = useT();
   return (
     <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 text-copy text-muted">
-      {t('workflows.broken')}
+      {text ?? t('workflows.broken')}
       <Button variant="secondary" onClick={onRetry}>{t('workflows.tryAgain')}</Button>
     </div>
   );

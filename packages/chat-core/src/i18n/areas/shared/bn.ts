@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'একটি প্রম্পট লিখুন',
   'shared.workflow.noQuestion': 'একটি প্রশ্ন লিখুন',
   'shared.workflow.needsInput': 'আগে একটি ইনপুট যুক্ত করুন',
+  'shared.workflow.nothingToSend': 'পাঠানোর কিছু নেই: আগের ধাপ কোনো লেখা দেয়নি',
   'shared.workflow.locked': 'আগে আনলক করুন',
   'shared.workflow.runEarlier': 'আগে আগের ধাপগুলো চালান',
   'shared.workflow.conn.self': 'কোনো ধাপ নিজের সাথে যুক্ত হতে পারে না',

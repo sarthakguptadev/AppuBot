@@ -573,7 +573,9 @@ export class WorkflowsService {
         const text = react ? node.emoji ?? '' : this.textOf(r, index) ?? '';
         this.moveStep(runId, index, null, { sent: clip(text), attempts: [{ startedAt: Date.now() }] });
         const bots = new Map(this.ctx.s.bots.list().map((b) => [b.id, b.name]));
-        const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id), true) ?? (text ? null : t('shared.workflow.needsInput'));
+        // joined to a step that gave no text is not the same as joined to none
+        const fed = r.edges.some((e) => e.to === node.id);
+        const problem = workflowNodeProblem({ ...node, locked: false }, (id) => bots.get(id), true) ?? (text ? null : t(fed ? 'shared.workflow.nothingToSend' : 'shared.workflow.needsInput'));
         if (problem) { this.failed(runId, index, problem, true); return; }
         if (node.target === 'notify') {
           this.ctx.s.notifications.notify({ title: node.title.trim() || r.name, body: text, level: 'info', about: 'routine' });

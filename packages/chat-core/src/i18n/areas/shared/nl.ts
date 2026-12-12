@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'Schrijf een prompt',
   'shared.workflow.noQuestion': 'Schrijf een vraag',
   'shared.workflow.needsInput': 'Verbind eerst een invoer',
+  'shared.workflow.nothingToSend': 'Niets te versturen: de vorige stap gaf geen tekst',
   'shared.workflow.locked': 'Ontgrendel hem eerst',
   'shared.workflow.runEarlier': 'Voer eerst de stappen ervoor uit',
   'shared.workflow.conn.self': 'Een stap kan niet met zichzelf verbinden',

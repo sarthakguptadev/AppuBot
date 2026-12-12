@@ -1362,6 +1362,7 @@ export default {
   'shared.workflow.noPrompt': 'Wpisz prompt',
   'shared.workflow.noQuestion': 'Wpisz pytanie',
   'shared.workflow.needsInput': 'Najpierw połącz wejście',
+  'shared.workflow.nothingToSend': 'Nie ma czego wysłać: poprzedni krok nie zwrócił tekstu',
   'shared.workflow.locked': 'Najpierw odblokuj',
   'shared.workflow.runEarlier': 'Najpierw uruchom wcześniejsze kroki',
   'shared.workflow.conn.self': 'Krok nie może połączyć się sam ze sobą',

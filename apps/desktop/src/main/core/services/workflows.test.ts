@@ -181,6 +181,21 @@ describe('workflows', () => {
     expect(run(r2.id).stepRuns[0]!.attempts.at(-1)!.error).toBe('Write a prompt');
   });
 
+  it('says an output joined to a step that gave no text has nothing to send, and one joined to none needs an input', async () => {
+    const t0 = trigger();
+    const joined = notify('');
+    const w = core.services.workflows.create({ name: 'Nothing in', ...chain(t0, joined) });
+    const r = core.services.workflows.run(w.id);
+    await settled(r.id);
+    expect(run(r.id).stepRuns[1]!.attempts.at(-1)!.error).toBe('Nothing to send: the step before gave no text');
+    const alone = core.services.workflows.create({ name: 'Alone', nodes: [notify('')], edges: [] });
+    const r2 = core.services.workflows.run(alone.id);
+    await settled(r2.id);
+    expect(run(r2.id).stepRuns[0]!.attempts.at(-1)!.error).toBe('Connect an input first');
+    core.services.workflows.delete(w.id);
+    core.services.workflows.delete(alone.id);
+  });
+
   it('starts from a message on a bot account, replies there, writes a file, and keeps the chat for the pickers', async () => {
     answer = (text) => (text.includes('Sum up') ? 'Printer is jammed' : 'ok');
     const listen = { ...at, id: newId('wfn'), kind: 'trigger', trigger: { type: 'slack', via: 'sl_x', contains: 'help' } } as WorkflowNode;

@@ -1362,6 +1362,7 @@ export default {
   'shared.workflow.noPrompt': 'Напишіть промпт',
   'shared.workflow.noQuestion': 'Напишіть запитання',
   'shared.workflow.needsInput': 'Спершу під’єднайте вхід',
+  'shared.workflow.nothingToSend': 'Нічого надіслати: попередній крок не дав тексту',
   'shared.workflow.locked': 'Спершу розблокуйте',
   'shared.workflow.runEarlier': 'Спершу запустіть попередні кроки',
   'shared.workflow.conn.self': 'Крок не може з’єднатися сам із собою',

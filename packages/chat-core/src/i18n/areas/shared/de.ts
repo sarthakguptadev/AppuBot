@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'Schreib einen Prompt',
   'shared.workflow.noQuestion': 'Schreib eine Frage',
   'shared.workflow.needsInput': 'Verbinde zuerst einen Eingang',
+  'shared.workflow.nothingToSend': 'Nichts zu senden: Der vorige Schritt hat keinen Text geliefert',
   'shared.workflow.locked': 'Erst entsperren',
   'shared.workflow.runEarlier': 'Führe zuerst die Schritte davor aus',
   'shared.workflow.conn.self': 'Ein Schritt kann sich nicht mit sich selbst verbinden',

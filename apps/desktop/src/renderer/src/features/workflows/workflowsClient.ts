@@ -257,8 +257,11 @@ export async function saveBoard(id: string, doc: BoardDoc, base: number): Promis
   }
 }
 
-export async function deleteWorkflow(id: string): Promise<void> {
-  if (await call('workflows.delete', { id })) workflowDeleted(id);
+/** true once the computer has deleted it (a failure says so in one line) */
+export async function deleteWorkflow(id: string): Promise<boolean> {
+  if (!(await call('workflows.delete', { id }))) return false;
+  workflowDeleted(id);
+  return true;
 }
 
 /** run it now: the whole board, from one step and what follows it, or (`only`) that step alone; `replay`, from a message trigger, on its last message */

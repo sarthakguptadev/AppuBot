@@ -16,7 +16,7 @@ vi.mock('../../lib/actions', async (real) => ({ ...(await real<object>()), call,
 
 const { setState } = await import('../../lib/store');
 const { WORKFLOWS_KEY } = await import('./workflowsClient');
-const { WorkflowsView } = await import('./WorkflowsView');
+const { WorkflowsView, forgetWorkflowSession } = await import('./WorkflowsView');
 
 const settle = async (ms = 0) => { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); };
 const created = () => call.mock.calls.filter(([m]) => m === 'workflows.create');
@@ -26,6 +26,7 @@ let host: HTMLDivElement;
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   call.mockClear();
+  forgetWorkflowSession();
   setState({ remembered: { [WORKFLOWS_KEY]: { at: 1, value: [] } }, bots: [BotSchema.parse({ id: 'b1', slug: 'appu', name: 'Appu', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 })] } as never);
   host = document.createElement('div');
   document.body.appendChild(host);

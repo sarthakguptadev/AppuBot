@@ -7,7 +7,7 @@ import { newId, type Workflow, type WorkflowRun, type WorkflowVersionInfo } from
 import { NO_FOLDERS, folderOf } from '@appubot/chat-core';
 import { Check, ChevronDown, Copy, Download, FlaskConical, Folder, FolderInput, FolderOpen, FolderPlus, History, LayoutGrid, Pause, Pencil, PenLine, Play, Plus, Trash2, Upload } from '../../components/ui/icons';
 import { Icon, Menu, type MenuItem, type MenuItems } from '../../components/ui';
-import { pushToast } from '../../lib/store';
+import { dismissToast, pushToast } from '../../lib/store';
 import { useRemembered } from '../../lib/remembered';
 import { tn, useT } from '../../lib/i18n';
 import { runTime } from './Hud';
@@ -50,11 +50,18 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
     const copy = await createWorkflow({ name: t('workflows.copyOf', { name: w.name }), enabled: false, nodes: w.nodes, edges: w.edges, groups: w.groups, annotations: w.annotations, strokes: w.strokes });
     if (copy) onPick(copy.id);
   };
-  const newFolder = () => {
+  // its name field opens once the computer has the folder (a create it refused leaves nothing to rename)
+  const newFolder = async () => {
     const id = newId('wff');
     const name = t('workflows.folders.new');
-    folder({ type: 'create', id, name, ...(blank ? {} : { workflowIds: [w.id] }) });
+    if (!(await changeFolders({ type: 'create', id, name, ...(blank ? {} : { workflowIds: [w.id] }) }))) { failed(); return; }
     setEdit({ kind: 'folder', id, value: name, before: name });
+  };
+  // a deleted folder can be brought back from its notice, with the workflows that were in it
+  const deleteFolder = async (f: { id: string; name: string }) => {
+    const ids = inFolder(f.id).map((x) => x.id);
+    if (!(await changeFolders({ type: 'delete', folderId: f.id }))) { failed(); return; }
+    const toast = pushToast({ title: t('workflows.deletedName', { name: f.name }), level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); folder({ type: 'create', id: f.id, name: f.name, ...(ids.length ? { workflowIds: ids } : {}) }); } }] });
   };
   const endEdit = (keep: boolean) => {
     const e = edit;
@@ -89,7 +96,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
           ...(rows.length ? rows.map(row) : [{ label: t('workflows.folders.empty'), disabled: true, onSelect: () => {} }]),
           ...(!readOnly ? [
             { label: t('workflows.folders.rename'), icon: PenLine, onSelect: () => setEdit({ kind: 'folder', id: f.id, value: f.name, before: f.name }) },
-            { label: t('workflows.folders.delete'), icon: Trash2, danger: true, onSelect: () => folder({ type: 'delete', folderId: f.id }) },
+            { label: t('workflows.folders.delete'), icon: Trash2, danger: true, onSelect: () => void deleteFolder(f) },
           ] : []),
         ],
       };
@@ -113,7 +120,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
         items: [
           ...folders.folders.map((f) => ({ label: f.name, icon: current === f.id ? Check : Folder, current: current === f.id, onSelect: () => folder({ type: 'place', workflowIds: [w.id], folderId: f.id }) })),
           { label: t('workflows.folders.none'), icon: current === null ? Check : Folder, current: current === null, onSelect: () => folder({ type: 'place', workflowIds: [w.id], folderId: null }) },
-          { label: t('workflows.folders.new'), icon: FolderPlus, onSelect: newFolder },
+          { label: t('workflows.folders.new'), icon: FolderPlus, onSelect: () => void newFolder() },
         ],
       }] : []),
       ...(selfStarting ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => onSave({ enabled: !w.enabled }) }] : []),
@@ -138,6 +145,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
         <Menu
           align="start"
           scrollAfter={16}
+          className="max-w-[min(400px,calc(100vw-16px))]"
           items={items}
           label={t('workflows.switch')}
           trigger={(p) => (

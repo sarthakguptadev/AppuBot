@@ -1149,6 +1149,7 @@ export default {
   'shared.workflow.noPrompt': 'เขียนพรอมต์',
   'shared.workflow.noQuestion': 'เขียนคำถาม',
   'shared.workflow.needsInput': 'เชื่อมต่ออินพุตก่อน',
+  'shared.workflow.nothingToSend': 'ไม่มีอะไรให้ส่ง: ขั้นตอนก่อนหน้าไม่ได้ให้ข้อความ',
   'shared.workflow.locked': 'ปลดล็อกก่อน',
   'shared.workflow.runEarlier': 'เรียกใช้ขั้นตอนก่อนหน้าก่อน',
   'shared.workflow.conn.self': 'ขั้นตอนเชื่อมต่อกับตัวเองไม่ได้',

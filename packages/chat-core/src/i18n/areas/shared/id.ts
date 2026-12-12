@@ -1149,6 +1149,7 @@ export default {
   'shared.workflow.noPrompt': 'Tulis prompt',
   'shared.workflow.noQuestion': 'Tulis pertanyaan',
   'shared.workflow.needsInput': 'Sambungkan masukan dulu',
+  'shared.workflow.nothingToSend': 'Tidak ada yang dikirim: langkah sebelumnya tidak memberi teks',
   'shared.workflow.locked': 'Buka kuncinya dulu',
   'shared.workflow.runEarlier': 'Jalankan langkah sebelumnya dulu',
   'shared.workflow.conn.self': 'Langkah tidak bisa tersambung ke dirinya sendiri',

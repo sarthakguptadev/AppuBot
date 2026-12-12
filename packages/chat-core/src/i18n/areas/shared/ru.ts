@@ -1362,6 +1362,7 @@ export default {
   'shared.workflow.noPrompt': 'Напишите промпт',
   'shared.workflow.noQuestion': 'Напишите вопрос',
   'shared.workflow.needsInput': 'Сначала подключите вход',
+  'shared.workflow.nothingToSend': 'Нечего отправить: предыдущий шаг не дал текста',
   'shared.workflow.locked': 'Сначала разблокируйте',
   'shared.workflow.runEarlier': 'Сначала запустите предыдущие шаги',
   'shared.workflow.conn.self': 'Шаг не может соединиться сам с собой',

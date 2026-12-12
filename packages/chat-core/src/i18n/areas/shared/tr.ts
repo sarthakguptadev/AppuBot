@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'Bir istem yazın',
   'shared.workflow.noQuestion': 'Bir soru yazın',
   'shared.workflow.needsInput': 'Önce bir girdi bağlayın',
+  'shared.workflow.nothingToSend': 'Gönderilecek bir şey yok: önceki adım metin vermedi',
   'shared.workflow.locked': 'Önce kilidi açın',
   'shared.workflow.runEarlier': 'Önce önceki adımları çalıştırın',
   'shared.workflow.conn.self': 'Bir adım kendisine bağlanamaz',

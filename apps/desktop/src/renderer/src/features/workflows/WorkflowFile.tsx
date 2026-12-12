@@ -88,9 +88,14 @@ export function ImportDialog({ file, bots, onClose, onImported }: { file: Workfl
     try {
       const files: Record<string, FileAttachment> = {};
       // a file that won't go up leaves its step waiting for one; the rest of the copy still comes in
-      if (storable) for (const { key, asset } of uploads) await upload(fromBase64(asset.data, asset.type), asset.name).then((f) => { files[key] = f; }, () => undefined);
+      let missed = 0;
+      if (storable) for (const { key, asset } of uploads) await upload(fromBase64(asset.data, asset.type), asset.name).then((f) => { files[key] = f; }, () => { missed += 1; });
       const w = await createWorkflow({ ...workflowFromFile(file, choices, files), enabled: false });
-      if (w) { onImported(w); onClose(); } else setError(t('workflows.file.importFailed'));
+      if (w) {
+        if (missed) pushToast({ title: t('workflows.filesFailed', { n: missed }), level: 'error' });
+        onImported(w);
+        onClose();
+      } else setError(t('workflows.file.importFailed'));
     } catch {
       setError(t('workflows.file.importFailed'));
     } finally {
@@ -100,13 +105,13 @@ export function ImportDialog({ file, bots, onClose, onImported }: { file: Workfl
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={() => { if (!busy) onClose(); }}
       size="sm"
       title={t('workflows.file.importTitle', { name: file.name })}
       description={t('workflows.file.paused')}
       footer={(
         <>
-          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant="primary" loading={busy} onClick={() => void confirm()}>{t('workflows.file.import')}</Button>
         </>
       )}

@@ -1149,6 +1149,7 @@ export default {
   'shared.workflow.noPrompt': '프롬프트를 입력하세요',
   'shared.workflow.noQuestion': '질문을 입력하세요',
   'shared.workflow.needsInput': '먼저 입력을 연결하세요',
+  'shared.workflow.nothingToSend': '보낼 내용이 없습니다: 이전 단계가 텍스트를 주지 않았습니다',
   'shared.workflow.locked': '먼저 잠금을 해제하세요',
   'shared.workflow.runEarlier': '먼저 앞 단계를 실행하세요',
   'shared.workflow.conn.self': '단계는 자기 자신에 연결할 수 없어요',

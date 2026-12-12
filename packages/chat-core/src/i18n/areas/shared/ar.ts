@@ -1504,6 +1504,7 @@ export default {
   'shared.workflow.noPrompt': 'اكتب موجّهًا',
   'shared.workflow.noQuestion': 'اكتب سؤالًا',
   'shared.workflow.needsInput': 'صِل مدخلًا أولًا',
+  'shared.workflow.nothingToSend': 'لا شيء للإرسال: الخطوة السابقة لم تُخرج نصًا',
   'shared.workflow.locked': 'ألغِ القفل أولًا',
   'shared.workflow.runEarlier': 'شغّل الخطوات التي قبلها أولًا',
   'shared.workflow.conn.self': 'لا يمكن وصل الخطوة بنفسها',

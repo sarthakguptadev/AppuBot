@@ -1149,6 +1149,7 @@ export default {
   'shared.workflow.noPrompt': 'プロンプトを入力してください',
   'shared.workflow.noQuestion': '質問を入力してください',
   'shared.workflow.needsInput': '先に入力をつないでください',
+  'shared.workflow.nothingToSend': '送る内容がありません: 前のステップがテキストを返しませんでした',
   'shared.workflow.locked': '先にロックを解除してください',
   'shared.workflow.runEarlier': '先に前のステップを実行してください',
   'shared.workflow.conn.self': 'ステップは自分自身につなげません',

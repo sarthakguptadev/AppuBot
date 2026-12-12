@@ -10,6 +10,7 @@ import { BringToFront, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Gro
 import { Icon, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
+import { dismissToast, pushToast } from '../../lib/store';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
 import { BranchLabels } from './steps/ConditionBody';
@@ -60,6 +61,9 @@ export function newNode(kind: WorkflowNode['kind'], at: Point, bots: Bot[]): Wor
   const base = { id: newId('wfn'), kind, x: at.x, y: at.y };
   return WorkflowNodeSchema.parse(kind === 'agent' && bots[0] ? { ...base, botId: bots[0].id } : base);
 }
+
+/** the one notice about deleting steps (a newer one takes its place) */
+const STEP_TOAST = 'workflow-steps-deleted';
 
 /** a folded group's card: this wide, with its ports where a step's are */
 const FOLDED_W = 240;
@@ -114,6 +118,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
 }>(function BoardCanvas({ board, bots, tool, onTool, run, runs = NO_RUNS, viewingPast, readOnly: locked = false, onCamera, fitCover = 0, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
   const t = useT();
   const { doc, change, selected, setSelected } = board;
+  const boardRef = useRef(board);
+  boardRef.current = board;
   const stage = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ w: 0, h: 0 });
   const [cam, setCamState] = useState<Camera>({ x: 0, y: 0, zoom: 1 });
@@ -265,11 +271,17 @@ export const BoardCanvas = forwardRef<BoardHandle, {
 
   const pickIds = () => [...selected].filter((id) => byId.has(id));
   const removeIds = (ids: string[]) => {
+    if (readOnly) return;
     const gone = new Set(ids.filter((id) => !byId.get(id)?.locked));
-    if (!gone.size || readOnly) return;
-    change((d) => removeNodes(d, gone));
+    // only locked steps picked: why nothing went
+    if (!gone.size) { if (ids.some((id) => byId.has(id))) pushToast({ id: STEP_TOAST, title: t('workflows.lockedStep'), level: 'info' }); return; }
+    let after: BoardDoc | null = null;
+    change((d) => (after = removeNodes(d, gone)));
     setSelected(new Set());
-    say(gone.size === 1 ? t('workflows.say.deleted', { step: nameOf(byId.get([...gone][0]!)) }) : t('workflows.say.deletedMany', { n: gone.size }));
+    const said = gone.size === 1 ? t('workflows.say.deleted', { step: nameOf(byId.get([...gone][0]!)) }) : t('workflows.say.deletedMany', { n: gone.size });
+    say(said);
+    // Undo on the notice takes the delete back while nothing has changed on the board since
+    const toast = pushToast({ id: STEP_TOAST, title: said, level: 'info', actions: [{ label: t('workflows.undo'), primary: true, onClick: () => { dismissToast(toast); if (boardRef.current.doc === after) boardRef.current.undo(); } }] });
   };
   const dup = (ids: string[]) => {
     if (readOnly || !ids.length) return;
@@ -290,6 +302,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     if (!ok.length) { say(t('shared.workflow.badFile')); return; }
     const sent = await Promise.allSettled(ok.map((f) => upload(f, f.name || 'picture.png')));
     const got = sent.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    if (got.length < sent.length) pushToast({ title: t('workflows.filesFailed', { n: sent.length - got.length }), level: 'error' });
     if (!got.length) return;
     let ids: string[] = [];
     change((d) => { const r = addAssets(d, got, at, t('workflows.asset.group')); ids = r.ids; return r.doc; });

@@ -1149,6 +1149,7 @@ export default {
   'shared.workflow.noPrompt': '请填写提示词',
   'shared.workflow.noQuestion': '请填写问题',
   'shared.workflow.needsInput': '请先连接一个输入',
+  'shared.workflow.nothingToSend': '没有可发送的内容：上一步没有给出文字',
   'shared.workflow.locked': '请先解锁',
   'shared.workflow.runEarlier': '请先运行前面的步骤',
   'shared.workflow.conn.self': '步骤不能连接到自身',

@@ -39,6 +39,10 @@
   height: 48px;
   border-radius: 16px;
 }
+/* in a narrow window the open panel covers much of the board: solid, so no step shows through its words */
+@media (max-width: 1180px) {
+  .wf-chat:not([data-minimized]) { background: var(--wf-bar); }
+}
 .wf-chat[data-morphing] { overflow: clip; }
 .wf-chat-in { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: clip; border-radius: inherit; }
 .wf-chat[data-morphing] .wf-chat-in { height: var(--wf-morph-h); flex: none; }

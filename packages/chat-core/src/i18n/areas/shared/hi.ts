@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'प्रॉम्प्ट लिखें',
   'shared.workflow.noQuestion': 'सवाल लिखें',
   'shared.workflow.needsInput': 'पहले कोई इनपुट जोड़ें',
+  'shared.workflow.nothingToSend': 'भेजने को कुछ नहीं: पिछले चरण ने कोई टेक्स्ट नहीं दिया',
   'shared.workflow.locked': 'पहले अनलॉक करें',
   'shared.workflow.runEarlier': 'पहले इससे पहले के चरण चलाएँ',
   'shared.workflow.conn.self': 'चरण खुद से नहीं जुड़ सकता',

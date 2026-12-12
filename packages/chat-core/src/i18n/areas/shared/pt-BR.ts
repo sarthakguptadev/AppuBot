@@ -1220,6 +1220,7 @@ export default {
   'shared.workflow.noPrompt': 'Escreva um prompt',
   'shared.workflow.noQuestion': 'Escreva uma pergunta',
   'shared.workflow.needsInput': 'Conecte uma entrada antes',
+  'shared.workflow.nothingToSend': 'Nada para enviar: a etapa anterior não deu texto',
   'shared.workflow.locked': 'Desbloqueie primeiro',
   'shared.workflow.runEarlier': 'Execute antes as etapas anteriores',
   'shared.workflow.conn.self': 'Uma etapa não pode se conectar a si mesma',
