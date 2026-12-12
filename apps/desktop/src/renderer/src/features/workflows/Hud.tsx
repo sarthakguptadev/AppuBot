@@ -183,7 +183,7 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
                 items={[
                   ...open.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: r.status === 'queued' ? t('workflows.status.queued') : runTime(t, r.startedAt ?? r.createdAt), checked: going.id === r.id, onSelect: () => onView(r.id) })),
                   'separator' as const,
-                  { label: t('workflows.stopAll'), icon: Square, onSelect: () => onStopAll(open.map((r) => r.id)) },
+                  { label: t('workflows.stopAll'), onSelect: () => onStopAll(open.map((r) => r.id)) },
                 ]}
                 trigger={(p) => <button {...p} type="button" className="wf-top-btn"><StatusOrb state="working" size={14} />{t('workflows.openRuns', { n: open.length })}</button>}
               />
