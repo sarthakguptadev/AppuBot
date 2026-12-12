@@ -255,6 +255,31 @@ describe('an owner device', () => {
     await expect(mac.services.devices.startPairing(120, { member: { id: 'acc_x', email: 'x@y.test' } })).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('on a team’s computer: a device a member pairs from their own device is theirs too, and goes when they do', async () => {
+    const core = makeCore();
+    await core.start();
+    const info = await core.services.devices.startPairing(120, { role: 'full', member: { id: 'acc_bob', email: 'bob@acme.test' } });
+    const phone = await TestPhone.direct(`ws://127.0.0.1:${core.gateway.port}/secure`, info.connectKey!);
+    phones.push(phone);
+    const paired = await phone.request('POST', '/api/pair', { code: info.code, device: { id: 'bob', name: 'Bob’s iPhone', platform: 'ios' } });
+    const { token, deviceId } = paired.json as { token: string; deviceId: string };
+    expect(JSON.parse(await phone.openGateway(1, token, deviceId))).toMatchObject({ ok: true, role: 'full' });
+    phone.sendText(1, JSON.stringify({ type: 'req', id: 'p-1', method: 'pairing.start', params: { ttlSec: 120 } }));
+    const started = await phone.nextRes(1, 'p-1') as { ok: boolean; result?: { code: string; connectKey?: string } };
+    expect(started.ok).toBe(true);
+    const laptop = await TestPhone.direct(`ws://127.0.0.1:${core.gateway.port}/secure`, started.result!.connectKey!);
+    phones.push(laptop);
+    const second = await laptop.request('POST', '/api/pair', { code: started.result!.code, device: { id: 'bob-laptop', name: 'Bob’s laptop', platform: 'desktop' } });
+    const { token: token2, deviceId: deviceId2 } = second.json as { token: string; deviceId: string };
+    expect(core.ctx.store.devices.get().devices.find((d) => d.id === deviceId2)).toMatchObject({ role: 'full', memberId: 'acc_bob', memberEmail: 'bob@acme.test' });
+    expect(JSON.parse(await laptop.openGateway(1, token2, deviceId2))).toMatchObject({ ok: true, role: 'full' });
+    laptop.sendText(1, JSON.stringify({ type: 'req', id: 'l-1', method: 'providers.deviceLogin.start', params: { id: 'claude-code' } }));
+    expect(await laptop.nextRes(1, 'l-1')).toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    expect(core.services.devices.revokeMember('acc_bob')).toBe(2);
+    expect(core.services.devices.list().some((d) => d.id === deviceId2)).toBe(false);
+    expect(core.ctx.auth.verify(token2, 'cloud')).toEqual({ kind: 'revoked' });
+  });
+
   it('answers system.info and system.notificationAccess on a headless computer', async () => {
     const core = makeCore();
     await core.start();

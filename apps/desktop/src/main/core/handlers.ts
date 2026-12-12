@@ -563,7 +563,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       cx.presence?.(p.foreground, p.desk);
       return { ok: true as const };
     },
-    'pairing.start': (p) => s.devices.startPairing(p.ttlSec),
+    'pairing.start': (p, cx) => s.devices.startPairing(p.ttlSec, cx.member ? { member: { id: cx.member, email: s.devices.members().find((m) => m.id === cx.member)?.email ?? '' } } : {}),
     'connect.status': () => s.connect.info(),
     'connect.set': (p) => s.connect.set(p.enabled),
     'connect.reset': () => s.connect.reset(),
