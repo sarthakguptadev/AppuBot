@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <!-- the landing hero's warm ribbon of light on its 1440x900 page: a wide glow, its core and a hot line, each blurred -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#6d3cff"/><stop offset=".32" stop-color="#ff4fa8"/><stop offset=".58" stop-color="#ff7a1f"/><stop offset=".8" stop-color="#ffb02e"/><stop offset="1" stop-color="#ff4fa8"/></linearGradient>
+    <filter id="w" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter>
+    <filter id="c" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="h" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <path d="M-260 860 C 140 700 420 560 720 650 S 1180 560 1250 300 S 1380 -40 1700 -160" stroke="url(#g)" stroke-width="230" filter="url(#w)" opacity=".95"/>
+    <path d="M-260 860 C 140 700 420 560 720 650 S 1180 560 1250 300 S 1380 -40 1700 -160" stroke="url(#g)" stroke-width="120" filter="url(#c)"/>
+    <path d="M-260 860 C 140 700 420 560 720 650 S 1180 560 1250 300 S 1380 -40 1700 -160" stroke="#ffe2b8" stroke-width="22" filter="url(#h)" opacity=".7"/>
+  </g>
+</svg>

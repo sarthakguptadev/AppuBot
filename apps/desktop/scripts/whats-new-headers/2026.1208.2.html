@@ -1,154 +1,49 @@
 <!doctype html>
 <!-- 2026.1208.2: right-click shows the right actions. A sidebar with the right-clicked bot pressed, and its menu
-     open at the pointer: Open, then Rename and Bot settings, Pin and Move up with its keys, then Delete, over a lit horizon.
-     Black = ground, #555 = dim ink, #aaa = orange, white = bright ink (scripts/whats-new-header.mjs). -->
-<html><head><meta charset="utf-8"><style>
-  html, body { margin: 0; width: 496px; height: 232px; overflow: hidden; background: #000; }
-  .a { position: absolute; box-sizing: border-box; }
-  .o { border-radius: 50%; }
-  .p { border-radius: 99px; }
-  .D { background: #555; } .O { background: #aaa; } .B { background: #fff; } .G { background: #000; }
-</style></head><body>
-  <!-- the horizon: a planet's lit edge, and the haze over it -->
-  <div class="a o" style="left:-60px;top:150px;width:616px;height:150px;background:radial-gradient(closest-side, #6e6e6e, #000)"></div>
-  <div class="a o" style="left:-352px;top:204px;width:1200px;height:1200px;background:radial-gradient(closest-side, #000 97.6%, #4a4a4a 98.4%, #e0e0e0 99.4%, #aaa 100%)"></div>
-  <!-- stars -->
-  <div class="a" style="left:28px;top:30px;width:4px;height:4px;background:#fff"></div>
-  <div class="a" style="left:66px;top:84px;width:2px;height:2px;background:#aaa"></div>
-  <div class="a" style="left:470px;top:24px;width:4px;height:4px;background:#aaa"></div>
-  <div class="a" style="left:478px;top:94px;width:2px;height:2px;background:#fff"></div>
-  <div class="a" style="left:20px;top:128px;width:2px;height:2px;background:#888"></div>
-  <div class="a" style="left:474px;top:150px;width:2px;height:2px;background:#888"></div>
-  <div class="a" style="left:96px;top:40px;width:2px;height:2px;background:#888"></div>
-  <div class="a" style="left:404px;top:58px;width:2px;height:2px;background:#fff"></div>
+     open at the pointer: Open, then Rename and Bot settings, Pin and Move up with its keys, then Delete. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="theme.css"></head><body>
 
   <!-- the sidebar, the right-clicked bot pressed -->
-  <div class="a D" style="left:72px;top:22px;width:176px;height:168px;border-radius:18px"></div>
-  <div class="a G" style="left:80px;top:30px;width:160px;height:40px;border-radius:10px"></div>
-  <div class="a o B" style="left:88px;top:38px;width:24px;height:24px"></div>
-  <div class="a G" style="left:92px;top:46px;width:16px;height:8px;border-radius:4px"></div>
-  <div class="a B" style="left:94px;top:48px;width:4px;height:4px"></div>
-  <div class="a B" style="left:102px;top:48px;width:4px;height:4px"></div>
-  <div class="a B" style="left:120px;top:42px;width:40px;height:6px"></div>
-  <div class="a D" style="left:120px;top:54px;width:84px;height:4px"></div>
-  <div class="a o B" style="left:88px;top:86px;width:24px;height:24px"></div>
-  <div class="a G" style="left:92px;top:94px;width:16px;height:8px;border-radius:4px"></div>
-  <div class="a B" style="left:94px;top:96px;width:4px;height:4px"></div>
-  <div class="a B" style="left:102px;top:96px;width:4px;height:4px"></div>
-  <div class="a B" style="left:120px;top:90px;width:48px;height:6px"></div>
-  <div class="a G" style="left:120px;top:102px;width:90px;height:4px"></div>
-  <div class="a o B" style="left:88px;top:134px;width:24px;height:24px"></div>
-  <div class="a G" style="left:92px;top:142px;width:16px;height:8px;border-radius:4px"></div>
-  <div class="a B" style="left:94px;top:144px;width:4px;height:4px"></div>
-  <div class="a B" style="left:102px;top:144px;width:4px;height:4px"></div>
-  <div class="a B" style="left:120px;top:138px;width:36px;height:6px"></div>
-  <div class="a G" style="left:120px;top:150px;width:76px;height:4px"></div>
+  <div class="a glass" style="left:72px;top:22px;width:176px;height:168px;border-radius:18px"></div>
+  <div class="a sunk" style="left:80px;top:30px;width:160px;height:40px;border-radius:10px"></div>
+  <div class="a o ink" style="left:88px;top:38px;width:24px;height:24px"></div>
+  <div class="a face" style="left:92px;top:46px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a ink" style="left:94px;top:48px;width:4px;height:4px"></div>
+  <div class="a ink" style="left:102px;top:48px;width:4px;height:4px"></div>
+  <div class="a ink" style="left:120px;top:42px;width:40px;height:6px"></div>
+  <div class="a ink-2" style="left:120px;top:54px;width:84px;height:4px"></div>
+  <div class="a o ink" style="left:88px;top:86px;width:24px;height:24px"></div>
+  <div class="a face" style="left:92px;top:94px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a ink" style="left:94px;top:96px;width:4px;height:4px"></div>
+  <div class="a ink" style="left:102px;top:96px;width:4px;height:4px"></div>
+  <div class="a ink" style="left:120px;top:90px;width:48px;height:6px"></div>
+  <div class="a sunk" style="left:120px;top:102px;width:90px;height:4px"></div>
+  <div class="a o ink" style="left:88px;top:134px;width:24px;height:24px"></div>
+  <div class="a face" style="left:92px;top:142px;width:16px;height:8px;border-radius:4px"></div>
+  <div class="a ink" style="left:94px;top:144px;width:4px;height:4px"></div>
+  <div class="a ink" style="left:102px;top:144px;width:4px;height:4px"></div>
+  <div class="a ink" style="left:120px;top:138px;width:36px;height:6px"></div>
+  <div class="a sunk" style="left:120px;top:150px;width:76px;height:4px"></div>
   <!-- its menu at the pointer: Open, then Rename and Bot settings, Pin and Move up with its keys, then Delete -->
-  <div class="a G" style="left:204px;top:46px;width:184px;height:160px;border-radius:16px;border:2px solid #555"></div>
-  <div class="a D" style="left:210px;top:54px;width:172px;height:20px;border-radius:10px"></div>
-  <div class="a B" style="left:218px;top:60px;width:8px;height:8px"></div>
-  <div class="a B" style="left:232px;top:62px;width:36px;height:4px"></div>
-  <div class="a D" style="left:218px;top:90px;width:8px;height:8px"></div>
-  <div class="a B" style="left:232px;top:92px;width:40px;height:4px"></div>
-  <div class="a D" style="left:218px;top:110px;width:8px;height:8px"></div>
-  <div class="a B" style="left:232px;top:112px;width:56px;height:4px"></div>
-  <div class="a D" style="left:218px;top:140px;width:8px;height:8px"></div>
-  <div class="a B" style="left:232px;top:142px;width:44px;height:4px"></div>
-  <div class="a D" style="left:218px;top:160px;width:8px;height:8px"></div>
-  <div class="a B" style="left:232px;top:162px;width:50px;height:4px"></div>
-  <div class="a O" style="left:218px;top:190px;width:8px;height:8px"></div>
-  <div class="a O" style="left:232px;top:192px;width:44px;height:4px"></div>
-  <div class="a D" style="left:218px;top:78px;width:156px;height:2px"></div>
-  <div class="a D" style="left:218px;top:128px;width:156px;height:2px"></div>
-  <div class="a D" style="left:218px;top:178px;width:156px;height:2px"></div>
-  <div class="a D" style="left:352px;top:162px;width:10px;height:4px"></div>
-  <div class="a D" style="left:366px;top:162px;width:8px;height:4px"></div>
+  <div class="a glass" style="left:204px;top:46px;width:184px;height:160px;border-radius:16px;"></div>
+  <div class="a fill" style="left:210px;top:54px;width:172px;height:20px;border-radius:10px"></div>
+  <div class="a ink" style="left:218px;top:60px;width:8px;height:8px"></div>
+  <div class="a ink" style="left:232px;top:62px;width:36px;height:4px"></div>
+  <div class="a ink-2" style="left:218px;top:90px;width:8px;height:8px"></div>
+  <div class="a ink" style="left:232px;top:92px;width:40px;height:4px"></div>
+  <div class="a ink-2" style="left:218px;top:110px;width:8px;height:8px"></div>
+  <div class="a ink" style="left:232px;top:112px;width:56px;height:4px"></div>
+  <div class="a ink-2" style="left:218px;top:140px;width:8px;height:8px"></div>
+  <div class="a ink" style="left:232px;top:142px;width:44px;height:4px"></div>
+  <div class="a ink-2" style="left:218px;top:160px;width:8px;height:8px"></div>
+  <div class="a ink" style="left:232px;top:162px;width:50px;height:4px"></div>
+  <div class="a acc" style="left:218px;top:190px;width:8px;height:8px"></div>
+  <div class="a acc" style="left:232px;top:192px;width:44px;height:4px"></div>
+  <div class="a ink-2" style="left:218px;top:78px;width:156px;height:2px"></div>
+  <div class="a ink-2" style="left:218px;top:128px;width:156px;height:2px"></div>
+  <div class="a ink-2" style="left:218px;top:178px;width:156px;height:2px"></div>
+  <div class="a ink-2" style="left:352px;top:162px;width:10px;height:4px"></div>
+  <div class="a ink-2" style="left:366px;top:162px;width:8px;height:4px"></div>
   <!-- the pointer -->
-  <div class="a G" style="left:198px;top:46px;width:2px;height:2px"></div>
-  <div class="a G" style="left:200px;top:46px;width:2px;height:2px"></div>
-  <div class="a G" style="left:202px;top:46px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:48px;width:2px;height:2px"></div>
-  <div class="a G" style="left:202px;top:48px;width:2px;height:2px"></div>
-  <div class="a G" style="left:204px;top:48px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:50px;width:2px;height:2px"></div>
-  <div class="a G" style="left:204px;top:50px;width:2px;height:2px"></div>
-  <div class="a G" style="left:206px;top:50px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:52px;width:2px;height:2px"></div>
-  <div class="a G" style="left:206px;top:52px;width:2px;height:2px"></div>
-  <div class="a G" style="left:208px;top:52px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:54px;width:2px;height:2px"></div>
-  <div class="a G" style="left:208px;top:54px;width:2px;height:2px"></div>
-  <div class="a G" style="left:210px;top:54px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:56px;width:2px;height:2px"></div>
-  <div class="a G" style="left:210px;top:56px;width:2px;height:2px"></div>
-  <div class="a G" style="left:212px;top:56px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:58px;width:2px;height:2px"></div>
-  <div class="a G" style="left:212px;top:58px;width:2px;height:2px"></div>
-  <div class="a G" style="left:214px;top:58px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:60px;width:2px;height:2px"></div>
-  <div class="a G" style="left:214px;top:60px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:62px;width:2px;height:2px"></div>
-  <div class="a G" style="left:208px;top:62px;width:2px;height:2px"></div>
-  <div class="a G" style="left:210px;top:62px;width:2px;height:2px"></div>
-  <div class="a G" style="left:212px;top:62px;width:2px;height:2px"></div>
-  <div class="a G" style="left:214px;top:62px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:64px;width:2px;height:2px"></div>
-  <div class="a G" style="left:204px;top:64px;width:2px;height:2px"></div>
-  <div class="a G" style="left:210px;top:64px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:66px;width:2px;height:2px"></div>
-  <div class="a G" style="left:202px;top:66px;width:2px;height:2px"></div>
-  <div class="a G" style="left:204px;top:66px;width:2px;height:2px"></div>
-  <div class="a G" style="left:210px;top:66px;width:2px;height:2px"></div>
-  <div class="a G" style="left:212px;top:66px;width:2px;height:2px"></div>
-  <div class="a G" style="left:198px;top:68px;width:2px;height:2px"></div>
-  <div class="a G" style="left:200px;top:68px;width:2px;height:2px"></div>
-  <div class="a G" style="left:202px;top:68px;width:2px;height:2px"></div>
-  <div class="a G" style="left:204px;top:68px;width:2px;height:2px"></div>
-  <div class="a G" style="left:206px;top:68px;width:2px;height:2px"></div>
-  <div class="a G" style="left:212px;top:68px;width:2px;height:2px"></div>
-  <div class="a G" style="left:206px;top:70px;width:2px;height:2px"></div>
-  <div class="a G" style="left:208px;top:70px;width:2px;height:2px"></div>
-  <div class="a G" style="left:210px;top:70px;width:2px;height:2px"></div>
-  <div class="a G" style="left:212px;top:70px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:48px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:50px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:50px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:52px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:52px;width:2px;height:2px"></div>
-  <div class="a B" style="left:204px;top:52px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:54px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:54px;width:2px;height:2px"></div>
-  <div class="a B" style="left:204px;top:54px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:54px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:56px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:56px;width:2px;height:2px"></div>
-  <div class="a B" style="left:204px;top:56px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:56px;width:2px;height:2px"></div>
-  <div class="a B" style="left:208px;top:56px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:58px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:58px;width:2px;height:2px"></div>
-  <div class="a B" style="left:204px;top:58px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:58px;width:2px;height:2px"></div>
-  <div class="a B" style="left:208px;top:58px;width:2px;height:2px"></div>
-  <div class="a B" style="left:210px;top:58px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:204px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:208px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:210px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:212px;top:60px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:62px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:62px;width:2px;height:2px"></div>
-  <div class="a B" style="left:204px;top:62px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:62px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:64px;width:2px;height:2px"></div>
-  <div class="a B" style="left:202px;top:64px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:64px;width:2px;height:2px"></div>
-  <div class="a B" style="left:208px;top:64px;width:2px;height:2px"></div>
-  <div class="a B" style="left:200px;top:66px;width:2px;height:2px"></div>
-  <div class="a B" style="left:206px;top:66px;width:2px;height:2px"></div>
-  <div class="a B" style="left:208px;top:66px;width:2px;height:2px"></div>
-  <div class="a B" style="left:208px;top:68px;width:2px;height:2px"></div>
-  <div class="a B" style="left:210px;top:68px;width:2px;height:2px"></div>
+  <svg class="a" style="left:196px;top:44px;width:16px;height:22px;overflow:visible" viewBox="0 0 16 22"><path d="M1 1v17l4.3-4.1 2.9 6.6 2.8-1.2-2.9-6.5H14Z" fill="#141414" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>
 </body></html>

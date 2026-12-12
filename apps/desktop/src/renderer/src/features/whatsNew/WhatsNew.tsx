@@ -28,7 +28,7 @@ import { useIsDark } from '../../lib/theme';
 import { EASE_OUT } from '../../lib/motion';
 import { SettingsCard, SettingsEmptyState } from '../settings/sections/shared';
 import { useApprovalsOnScreen } from '../chat/approvalsOnScreen';
-import { HEADER_H, HEADER_W, drawFallbackHeader, headerPicture } from './headerArt';
+import { HEADER_GROUND, HEADER_H, HEADER_INK, HEADER_W, drawFallbackHeader, headerPicture } from './headerArt';
 import { RELEASES } from './releases';
 import { tn, useT } from '../../lib/i18n';
 
@@ -196,11 +196,11 @@ export function ReleaseArt({ notes, className }: { notes: ReleaseNotes; classNam
   return (
     <div
       className={cn('relative isolate overflow-hidden rounded-[10px] bg-[var(--wn-ground)] shadow-[inset_0_0_0_1px_var(--ab-hairline)]', className)}
-      style={{ aspectRatio: `${HEADER_W} / ${HEADER_H}`, ['--wn-ground' as string]: dark ? '#15110e' : '#fbf3eb' }}
+      style={{ aspectRatio: `${HEADER_W} / ${HEADER_H}`, ['--wn-ground' as string]: dark ? HEADER_GROUND.dark : HEADER_GROUND.light }}
     >
       {picture
-        ? <img src={picture} alt="" draggable={false} className="absolute inset-0 -z-10 size-full object-cover [image-rendering:pixelated]" />
-        : <canvas ref={canvas} aria-hidden className="absolute inset-0 -z-10 size-full [image-rendering:pixelated]" />}
+        ? <img src={picture} alt="" draggable={false} className="absolute inset-0 -z-10 size-full object-cover" />
+        : <canvas ref={canvas} aria-hidden className="absolute inset-0 -z-10 size-full" />}
       {stats.length ? (
         <div className="absolute inset-x-[7%] top-1/2 flex -translate-y-1/2 rounded-card bg-[var(--ab-content)] py-3.5 shadow-[0_0_0_1px_var(--ab-hairline),0_12px_32px_-8px_rgba(0,0,0,.35)]">
           {stats.map((s, i) => <Stat key={i} stat={s} divider={i > 0} />)}
@@ -208,7 +208,7 @@ export function ReleaseArt({ notes, className }: { notes: ReleaseNotes; classNam
       ) : !picture ? (
         <div className="absolute inset-x-0 top-[34%] flex -translate-y-1/2 flex-col items-center gap-2.5">
           <Logo size={30} />
-          <span className={cn('text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums', dark ? 'text-[#ffe7d3]' : 'text-[#2a1a10]')}>{notes.version}</span>
+          <span className="text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums" style={{ color: dark ? HEADER_INK.dark : HEADER_INK.light }}>{notes.version}</span>
         </div>
       ) : null}
     </div>

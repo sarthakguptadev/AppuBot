@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Workflows, for the release that brings the Workflows tab (rename to <version>.html then): a board of steps joined
+     left to right. A schedule trigger, a bot's step running and waiting on an approval, the next step waiting its turn
+     and a group of two (an approval and where the result goes), with the board's tools along the bottom. -->
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="theme.css"><style>
+  .port { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); box-shadow: inset 0 0 0 1px var(--ink-2); }
+  .ic { width: 6px; height: 6px; border-radius: 2px; background: var(--ink-2); }
+  svg.wires { position: absolute; inset: 0; z-index: 0; }
+  .ico { position: absolute; width: 12px; height: 12px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .ico.dim { stroke: var(--ink-2); } .ico.on { stroke: var(--on-solid); stroke-width: 2.8; }
+  .wires path { fill: none; stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 3 3; stroke-linecap: round; }
+  .wires path.live { stroke: var(--ink); stroke-dasharray: none; stroke-width: 1.4; }
+  .run { box-shadow: var(--glass-ring), inset 0 0 0 1.5px var(--ink-2), var(--glass-shadow); }
+</style></head><body>
+  <svg class="wires" viewBox="0 0 496 232"><path class="live" d="M118 132 C 128 132, 128 120, 136 120"/><path d="M256 120 C 266 120, 266 116, 274 116"/><path d="M378 116 C 386 116, 386 108, 394 108"/></svg>
+
+  <!-- the trigger: a schedule, its days and time, Run now -->
+  <div class="a ic" style="left:24px;top:86px"></div><div class="a t ink-2" style="left:34px;top:87px;width:30px"></div>
+  <div class="a glass" style="left:22px;top:96px;width:94px;height:72px;border-radius:10px">
+    <div class="a fill" style="left:6px;top:6px;width:82px;height:18px;border-radius:6px"></div>
+    <div class="a acc" style="left:11px;top:11px;width:8px;height:8px;border-radius:2px"></div>
+    <div class="a t ink" style="left:24px;top:13px;width:30px"></div>
+    <div class="a fill p" style="left:6px;top:30px;width:20px;height:10px"></div>
+    <div class="a fill p" style="left:30px;top:30px;width:20px;height:10px"></div>
+    <div class="a fill p" style="left:54px;top:30px;width:30px;height:10px"></div>
+    <div class="a t ink-3" style="left:8px;top:45px;width:46px;height:3px"></div>
+    <div class="a solid" style="left:6px;top:54px;width:82px;height:12px;border-radius:4px"></div>
+  </div>
+  <div class="a port" style="left:115px;top:128px"></div>
+
+  <!-- a bot's step, running: what to do, its bot, Needs you and the approval -->
+  <div class="a ic" style="left:142px;top:46px"></div><div class="a t ink-2" style="left:152px;top:47px;width:36px"></div>
+  <div class="a glass run" style="left:140px;top:56px;width:116px;height:132px;border-radius:10px">
+    <div class="a t ink" style="left:9px;top:10px;width:92px"></div>
+    <div class="a t ink" style="left:9px;top:18px;width:62px"></div>
+    <div class="a o blue" style="left:9px;top:38px;width:8px;height:8px;"></div>
+    <div class="a t ink-2" style="left:21px;top:40px;width:22px"></div>
+    <div class="a o acc" style="left:82px;top:38px;width:8px;height:8px"></div>
+    <div class="a t ink-2" style="left:93px;top:40px;width:14px"></div>
+    <div class="a fill" style="left:6px;top:54px;width:104px;height:16px;border-radius:6px"></div>
+    <div class="a o blue" style="left:11px;top:58px;width:8px;height:8px;"></div>
+    <div class="a t ink" style="left:23px;top:60px;width:30px"></div>
+    <div class="a t ink-2" style="left:9px;top:79px;width:56px"></div>
+    <div class="a fill" style="left:9px;top:88px;width:98px;height:10px;border-radius:4px"></div>
+    <div class="a solid p" style="left:9px;top:103px;width:26px;height:9px"></div>
+    <div class="a fill p" style="left:38px;top:103px;width:28px;height:9px"></div>
+    <div class="a p red" style="left:69px;top:103px;width:20px;height:9px;"></div>
+    <div class="a solid" style="left:6px;top:117px;width:104px;height:10px;border-radius:4px"></div>
+  </div>
+  <div class="a port" style="left:133px;top:117px"></div>
+  <div class="a port" style="left:253px;top:117px"></div>
+
+  <!-- the next step, waiting its turn -->
+  <div class="a ic" style="left:280px;top:76px"></div><div class="a t ink-2" style="left:290px;top:77px;width:40px"></div>
+  <div class="a glass" style="left:278px;top:86px;width:100px;height:74px;border-radius:10px">
+    <div class="a t ink" style="left:9px;top:10px;width:78px"></div>
+    <div class="a t ink" style="left:9px;top:18px;width:40px"></div>
+    <div class="a o acc" style="left:9px;top:42px;width:8px;height:8px"></div>
+    <div class="a t ink-2" style="left:21px;top:44px;width:20px"></div>
+    <div class="a t ink-2" style="left:66px;top:44px;width:24px"></div>
+    <div class="a fill" style="left:6px;top:58px;width:88px;height:10px;border-radius:4px"></div>
+  </div>
+  <div class="a port" style="left:271px;top:113px"></div>
+  <div class="a port" style="left:375px;top:113px"></div>
+
+  <!-- a group of two: an approval and where the result goes -->
+  <div class="a glass" style="left:396px;top:62px;width:130px;height:104px;border-radius:12px">
+    <div class="a t ink" style="left:10px;top:10px;width:40px"></div>
+    <div class="a fill" style="left:8px;top:24px;width:52px;height:72px;border-radius:7px"></div>
+    <div class="a t ink-2" style="left:13px;top:30px;width:34px"></div>
+    <div class="a fill" style="left:12px;top:72px;width:44px;height:9px;border-radius:3px"></div>
+    <div class="a fill" style="left:66px;top:24px;width:56px;height:72px;border-radius:7px"></div>
+    <div class="a o blue" style="left:71px;top:29px;width:8px;height:8px;"></div>
+    <div class="a t ink" style="left:83px;top:31px;width:28px"></div>
+  </div>
+  <div class="a port" style="left:392px;top:105px"></div>
+
+  <!-- the board's tools: pointer, hand, pen, note, text, Add step -->
+  <div class="a glass p" style="left:150px;top:198px;width:196px;height:28px">
+    <div class="a fill o" style="left:4px;top:4px;width:20px;height:20px"></div>
+    <svg class="ico" style="left:8px;top:8px" viewBox="0 0 24 24"><path d="M4.04 4.85 9.9 20.3a.5.5 0 0 0 .94-.03l2.3-6.53a1 1 0 0 1 .6-.6l6.53-2.3a.5.5 0 0 0 .03-.94L4.85 4.04a.6.6 0 0 0-.81.81Z"/></svg>
+    <svg class="ico dim" style="left:32px;top:8px" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v1M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+    <svg class="ico dim" style="left:54px;top:8px" viewBox="0 0 24 24"><path d="M12 20h9M16.4 3.6a2.1 2.1 0 0 1 3 3L7.4 18.6 3 20l1.4-4.4Z"/></svg>
+    <div class="a acc" style="left:76px;top:8px;width:12px;height:12px;border-radius:2.5px"></div>
+    <svg class="ico dim" style="left:96px;top:8px" viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+    <div class="a solid p" style="left:116px;top:4px;width:76px;height:20px"></div>
+    <svg class="ico on" style="left:125px;top:9px;width:10px;height:10px" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+    <div class="a t on-solid" style="left:140px;top:12px;width:40px;opacity:.85"></div>
+  </div>
+</body></html>
