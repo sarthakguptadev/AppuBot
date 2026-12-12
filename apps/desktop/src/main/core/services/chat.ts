@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BACKUP_MODELS_MAX, CitationStream, FLOOR_TEXT, HOLD_GRACE_MS, HOLD_RECHECK_MS, approvalLevel, commandOfInput, levelAtLeast, neverAllowed, stripCitations, type ApprovalLevel } from '@appubot/protocol';
 import { AGENT_DEFAULT_EFFORT, DEFAULT_VARIANT_CHOICE_ID, applyDelta, claudePickStart, optionRowId, computerUseSupported, currentChat, effortSteps, fastModeSwitch, hasPermissionModes, reasoningSelect, withModelOption, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type ClaudePickStart, type PermissionRequest, type Provider, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
-import { AGENT_IMAGE_TYPES, FollowUpsStream, agentDisplayName, asksFirst, backupsOf, holdTime, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, FollowUpsStream, agentDisplayName, asksFirst, backupsOf, holdTime, isLiveTask, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, failureKind, failureLine, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseCleanup, parseMemoryChanges, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply, type ProviderLoginKind } from '@appubot/chat-core';
 import { elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -1382,19 +1382,20 @@ export class ChatService {
     // the thread went (its bot deleted mid-turn): whoever waits on the turn (a group, a bot's message) still hears
     if (!thread) { this.tellTurnEnded({ threadId: run.threadId, message: structuredClone(msg), via: run.job?.via ?? 'desktop', status }); return; }
     threads.flush(run.threadId);
-    const preview = (!nothingNew && messagePreview(msg)) || (error ? t('main.chat.errorPreview', { error }) : thread.lastMessagePreview);
+    const bot = this.ctx.s.bots.get(thread.botId);
+    const failed = error ? this.failureLine(bot, thread.providerId, error) : '';
+    const preview = (!nothingNew && messagePreview(msg)) || (error ? t('main.chat.errorPreview', { error: failed }) : thread.lastMessagePreview);
     threads.update(run.threadId, { status: error ? 'error' : 'idle', lastMessagePreview: preview.slice(0, 200) });
     if (error) void this.ctx.s.providers.refreshQuiet(thread.providerId);
 
     const via = run.job?.via ?? 'desktop';
-    const bot = this.ctx.s.bots.get(thread.botId);
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
     // a side thread's turns notify nobody: it reports to the chat that started it, and needs you only through its
     // approvals and questions (their own notices); a chat with side threads still going is mid-task: the wake turn
     // after the last report is the one that notifies
     if (bot && status !== 'cancelled' && !((run.job?.quiet || this.ctx.s.tasks?.waitsOnSideThreads(thread.id)) && !error) && !run.job?.opener && !nothingNew && !thread.task) {
-      const body = error ? t('main.chat.errorPreview', { error }) : (messagePreview(msg) || t('notify.push.done'));
+      const body = error ? failed : (messagePreview(msg) || t('notify.push.done'));
       this.ctx.s.notifications.notify({
         title: bot.name,
         body,
@@ -1409,6 +1410,14 @@ export class ChatService {
     // the plan's limits moved with this turn: Codex wrote them to its rollout, and every agent is read again a little later
     if (bot) this.ctx.s.limits.noteTurnEnd(thread.providerId, this.ctx.s.logins.scopeOfBot(bot));
     this.tellTurnEnded({ threadId: run.threadId, message: structuredClone(msg), via, status, ...(run.usage ? { usage: { ...run.usage } } : {}) });
+  }
+
+  /** A failed turn in one plain line, naming the agent where it is the thing to fix. */
+  private failureLine(bot: Bot | undefined, providerId: string, error: string): string {
+    if (!bot) return failureLine(error, { botName: '' });
+    const providers = this.ctx.s.providers.list(this.ctx.s.logins.scopeOfBot(bot));
+    const p = providers.find((x) => x.id === providerId);
+    return failureLine(error, { botName: bot.name, agentName: p ? agentDisplayName(p, providers) : undefined });
   }
 
   private tellTurnEnded(ev: TurnCompleted): void {

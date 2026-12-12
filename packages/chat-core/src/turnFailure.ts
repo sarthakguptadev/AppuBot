@@ -80,3 +80,15 @@ export function turnFailure(error: string | undefined, who: { botName: string; a
       return { ...base, title: t('shared.turn.other.title', { bot }), body: detail ? '' : t('shared.turn.other.body'), fixes: [...retry, 'model'] };
   }
 }
+
+/** The agent's words without the generic labels it chains in front ("Error: Internal error: …"). */
+const unlabelled = (s: string): string => s.replace(/^(?:\s*(?:(?:internal|unknown|unexpected|api|server) )?(?:error|exception)\s*:\s*)+/i, '');
+
+/**
+ * The failure in one line, for a notice or a chat's preview: the card's title where the words name the trouble, else
+ * the agent's own words without their labels.
+ */
+export function failureLine(error: string | undefined, who: { botName: string; agentName?: string }): string {
+  const f = turnFailure(error, who);
+  return f.kind === 'other' ? clip(unlabelled(f.detail), 200) || f.title : f.title;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { failureKind, turnFailure } from './turnFailure';
+import { failureKind, failureLine, turnFailure } from './turnFailure';
 
 describe('a failed turn, as something to act on', () => {
   it('reads the agent’s words into what went wrong', () => {
@@ -36,5 +36,12 @@ describe('a failed turn, as something to act on', () => {
   it('keeps the agent’s own words short, and says something when it said nothing', () => {
     expect(turnFailure(`boom\n\n  ${'x'.repeat(600)}`, { botName: 'Olive' }).detail.length).toBe(400);
     expect(turnFailure('', { botName: 'Olive', asked: true })).toMatchObject({ kind: 'other', title: 'Olive couldn’t finish', body: 'Something went wrong on the way.', detail: '', fixes: ['retry', 'model'] });
+  });
+
+  it('says the failure in one line for a notice', () => {
+    expect(failureLine('Error: Internal error: Free usage limit reached. Connect a provider to keep going.', { botName: 'Scout', agentName: 'OpenCode' })).toBe('OpenCode has reached its limit');
+    expect(failureLine('Error: Internal error: the tool returned nothing', { botName: 'Scout' })).toBe('the tool returned nothing');
+    expect(failureLine('Something odd', { botName: 'Scout' })).toBe('Something odd');
+    expect(failureLine('Error: ', { botName: 'Scout' })).toBe('Scout couldn’t finish');
   });
 });
