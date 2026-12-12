@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'إعادة تسمية المجلد',
   'folders.remove': 'إزالة المجلد',
   'folders.name': 'اسم المجلد',
+  'folders.exists': 'يوجد مجلد بهذا الاسم بالفعل',
   'folders.error.move': 'تعذّر نقل {name}',
   'sidebar.unfold': 'توسيع الشريط الجانبي',
   'sidebar.clearSearch': 'مسح البحث',

@@ -233,6 +233,7 @@ export default {
   'folders.rename': '폴더 이름 변경',
   'folders.remove': '폴더 삭제',
   'folders.name': '폴더 이름',
+  'folders.exists': '같은 이름의 폴더가 이미 있습니다',
   'folders.error.move': '{name}을(를) 이동할 수 없습니다',
   'sidebar.unfold': '사이드바 펼치기',
   'sidebar.clearSearch': '검색 지우기',

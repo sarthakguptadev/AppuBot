@@ -85,7 +85,8 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       }
       // the bot setup made rides along (it hasn't talked yet, so nothing is lost)
       const first = getState().bots[0];
-      if (first && first.providerId !== selected.id) await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: t('onboarding.agents.moveFailed', { name: first.name }) });
+      // the step stays until it has (its error says so), rather than going on with the bot on another agent
+      if (first && first.providerId !== selected.id && !(await call('bots.update', { id: first.id, patch: { providerId: selected.id } }, { errorTitle: t('onboarding.agents.moveFailed', { name: first.name }) }))) return;
       onNext();
     } finally {
       setSaving(false);

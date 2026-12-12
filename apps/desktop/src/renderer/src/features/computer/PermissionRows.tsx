@@ -138,15 +138,19 @@ export function PermissionRows({ className, dense, settings }: {
       <div className={cn('flex flex-col gap-1.5', className)}>
         <Shell className={shell}>
           {REACH_ROWS.map((r) => {
-            const ok = perms?.[r.key] !== false;
+            // not reported yet (the computer's status is still on its way): neither working nor not
+            const known = perms?.[r.key];
+            const ok = known !== false;
             return (
               <div key={r.key} className={row}>
-                <RowIcon icon={r.icon} tone={ok ? 'ok' : 'missing'} />
+                <RowIcon icon={r.icon} tone={known === undefined ? 'quiet' : ok ? 'ok' : 'missing'} />
                 <div className="min-w-0 flex-1">
                   <div className="text-copy font-medium text-fg">{t(r.title)}</div>
                   {!dense ? <div className={why}>{t(ok ? r.why : r.fix)}</div> : null}
                 </div>
-                <PermissionEnd state={ok ? 'ok' : 'missing'} label={ok ? t('computer.working') : t('computer.notWorking')} />
+                {known === undefined
+                  ? <PermissionEnd state="info" label={t('cloud.view.checking')} />
+                  : <PermissionEnd state={ok ? 'ok' : 'missing'} label={ok ? t('computer.working') : t('computer.notWorking')} />}
               </div>
             );
           })}

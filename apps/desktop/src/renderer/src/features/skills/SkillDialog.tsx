@@ -23,34 +23,46 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [touched, setTouched] = useState(false);
+  /** what it held when it opened: anything else is an edit Cancel asks about */
+  const [start, setStart] = useState({ name: '', description: '', body: '' });
+  /** closing with edits not saved: the footer asks first */
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
     setTouched(false);
     setSaving(false);
+    setAsking(false);
     setSkill(null);
     if (!name) {
       setSkillName('');
       setDescription('');
       setBody(template());
+      setStart({ name: '', description: '', body: template() });
       setLoading(false);
       return;
     }
     setSkillName(name);
     setDescription('');
     setBody('');
+    setStart({ name, description: '', body: '' });
     setLoading(true);
     void call('skills.get', { botId, name }, { errorTitle: t('skills.error.loadOne') }).then((k) => {
       if (!alive) return;
       setLoading(false);
-      if (!k) return;
+      // a skill that couldn't be read is never shown as an empty one to edit (saving it would wipe it)
+      if (!k) { onClose(); return; }
       setSkill(k);
       setDescription(k.description);
       setBody(k.body ?? '');
+      setStart({ name, description: k.description, body: k.body ?? '' });
     });
     return () => { alive = false; };
   }, [open, botId, name]);
+
+  const edited = !loading && (skillName !== start.name || description !== start.description || body !== start.body);
+  const close = () => { if (edited && !saving) setAsking(true); else onClose(); };
 
   const trimmedName = skillName.trim();
   const nameValid = SKILL_NAME_RE.test(trimmedName);
@@ -91,7 +103,7 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       size="lg"
       title={
         isNew ? t('skills.new') : (
@@ -102,17 +114,23 @@ export function SkillDialog({ open, onClose, botId, name }: { open: boolean; onC
         )
       }
       description={isNew ? t('skills.new.desc') : skill?.path ? <span className="font-mono text-note select-text">{skill.path}</span> : undefined}
-      footer={
+      footer={asking ? (
+        <>
+          <span className="me-auto text-copy text-fg">{t('skills.discard.title')}</span>
+          <Button variant="ghost" onClick={() => setAsking(false)}>{t('skills.discard.keep')}</Button>
+          <Button variant="danger" data-autofocus onClick={onClose}>{t('skills.discard.confirm')}</Button>
+        </>
+      ) : (
         <>
           {!isNew && skill?.source !== 'bundled' ? (
             <Button variant="danger" icon={Trash2} onClick={remove} className="me-auto" disabled={loading}>{t('common.delete')}</Button>
           ) : null}
-          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="ghost" onClick={close}>{t('common.cancel')}</Button>
           <Button variant="primary" loading={saving} disabled={!canSave} onClick={() => void save()}>
             {isNew ? t('skills.create') : t('routines.dialog.save')}
           </Button>
         </>
-      }
+      )}
     >
       {loading ? (
         <div className="flex h-64 items-center justify-center"><StatusOrb loading state="working" size={28} /></div>

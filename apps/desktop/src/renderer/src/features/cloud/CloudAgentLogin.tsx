@@ -134,6 +134,8 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
   /** the person asked for the code or address route instead of the browser */
   const [manual, setManual] = useState(false);
   const started = useRef(false);
+  /** the dialog was closed: a sign-in that starts after that is called off at once */
+  const closed = useRef(false);
   const relayed = useRef<number | null>(null);
   /** Try again after a failure starts a new sign-in */
   const [retry, setRetry] = useState(0);
@@ -152,7 +154,10 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
     if (started.current) return;
     started.current = true;
     rpc('providers.deviceLogin.start', { id: p.id, ...(method ? { methodId: method.id } : {}), ...(here ? { here: true } : {}) })
-      .then((l) => setLogin((cur) => (cur && cur.startedAt >= l.startedAt && cur.state !== 'starting' ? cur : l)))
+      .then((l) => {
+        if (closed.current) { void rpc('providers.deviceLogin.cancel', { id: p.id }).catch(() => undefined); return; }
+        setLogin((cur) => (cur && cur.startedAt >= l.startedAt && cur.state !== 'starting' ? cur : l));
+      })
       .catch((e: unknown) => setError(errorMessage(e)));
   }, [retry]);
   const shown = !!(login?.url || login?.code || login?.prompt || login?.relay);
@@ -181,8 +186,10 @@ function DeviceLoginDialog({ provider: p, method, onClose, others = [], here = f
       });
   }, [way?.port]);
   const close = () => {
+    closed.current = true;
     if (relayed.current !== null) void native().authRelayCancel?.(relayed.current).catch(() => undefined);
-    if (login && login.state !== 'done' && login.state !== 'failed') void rpc('providers.deviceLogin.cancel', { id: p.id }).catch(() => undefined);
+    // what it started is called off, its first answer still on the way or not (one that ended needs nothing)
+    if ((login || !error) && login?.state !== 'done' && login?.state !== 'failed') void rpc('providers.deviceLogin.cancel', { id: p.id }).catch(() => undefined);
     onClose();
   };
   /** the code Claude's page shows, or the address a sign-in page ended on */

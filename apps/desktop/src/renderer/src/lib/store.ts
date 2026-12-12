@@ -43,7 +43,8 @@ export type Modal =
   /** a bot's new name, from its right-click (features/bots/RenameBotDialog.tsx) */
   | { kind: 'rename-bot'; botId: string }
   /** a sidebar folder's name: a new folder, or `name` renamed (features/folders/FolderDialog.tsx) */
-  | { kind: 'folder'; name?: string; onSave: (name: string) => Promise<void> }
+  /** `onSave` answers false when a folder of that name is there already */
+  | { kind: 'folder'; name?: string; onSave: (name: string) => Promise<boolean | void> }
   | { kind: 'confirm'; title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> };
 
 export interface Toast {

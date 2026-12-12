@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'फ़ोल्डर का नाम बदलें',
   'folders.remove': 'फ़ोल्डर हटाएं',
   'folders.name': 'फ़ोल्डर का नाम',
+  'folders.exists': 'इस नाम का फ़ोल्डर पहले से है',
   'folders.error.move': '{name} को ले जाया नहीं जा सका',
   'sidebar.unfold': 'साइडबार बड़ा करें',
   'sidebar.clearSearch': 'खोज साफ़ करें',

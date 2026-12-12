@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Đổi tên thư mục',
   'folders.remove': 'Xóa thư mục',
   'folders.name': 'Tên thư mục',
+  'folders.exists': 'Đã có thư mục mang tên này',
   'folders.error.move': 'Không thể chuyển {name}',
   'sidebar.unfold': 'Mở rộng thanh bên',
   'sidebar.clearSearch': 'Xóa tìm kiếm',

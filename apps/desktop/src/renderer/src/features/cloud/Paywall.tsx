@@ -8,7 +8,7 @@ import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
 import { Input } from '../../components/ui';
 import { native } from '../../lib/native';
-import { openSupport } from '../support/support';
+import { SUPPORT_EMAIL, openSupport } from '../support/support';
 import { paywallStart } from './cloudAccount';
 import { useT } from '../../lib/i18n';
 import { soldOutText } from './names';
@@ -311,7 +311,7 @@ function CustomCell() {
       cta={(
         <div className="pw-cta-stack">
           <button type="button" className="pw-btn" data-primary onClick={() => openSupport()}>{custom.talk}</button>
-          <button type="button" className="pw-btn" onClick={() => void native().openExternal('mailto:sarthak@appubot.com')}>{custom.email}</button>
+          <button type="button" className="pw-btn" onClick={() => void native().openExternal(`mailto:${SUPPORT_EMAIL}`)}>{custom.email}</button>
         </div>
       )}
       stat={custom.stat}

@@ -67,6 +67,8 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [agent, setAgent] = useState<BotFileAgent>({ providerId: 'claude-code', modelId: '' });
   const [computerUse, setComputerUse] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** File or link's link, kept while its preview shows */
+  const [link, setLink] = useState('');
   // a file arriving starts on the person's own agent and model, the file's suggestion where they have it
   const file = preview?.file;
   useEffect(() => {
@@ -87,6 +89,7 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
     setTab('bot');
     setCheer(undefined);
     setAdding(false);
+    setLink('');
     if (!useBotFilePreview.getState().preview) setPane('create');
   }, [open]);
 
@@ -259,12 +262,12 @@ export function NewBotDialog({ open, onClose }: { open: boolean; onClose: () => 
           <button type="submit" hidden aria-hidden tabIndex={-1} />
         </form>
         {preview ? null : pane === 'import' ? (
-          <div className="absolute inset-0"><ImportBot onFile={(f) => showFile(f)} onSlug={showSlug} /></div>
+          <div className="absolute inset-0"><ImportBot onFile={(f) => showFile(f)} onSlug={showSlug} link={link} onLink={setLink} /></div>
         ) : null}
         </div>
         {preview ? (
           <div className="absolute inset-0 -mx-1 overflow-y-auto px-1">
-            <BotFilePreview preview={preview} agent={agent} onAgent={setAgent} computerUse={computerUse} onComputerUse={setComputerUse} />
+            <BotFilePreview preview={preview} agent={agent} onAgent={setAgent} computerUse={computerUse} onComputerUse={setComputerUse} onRetry={preview.slug ? () => showSlug(preview.slug!) : undefined} />
           </div>
         ) : null}
       </div>

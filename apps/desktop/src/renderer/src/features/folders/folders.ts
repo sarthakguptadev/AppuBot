@@ -51,12 +51,15 @@ export async function moveToFolder(row: FiledRow, folder: string): Promise<void>
 }
 
 /** Makes a folder (kept even while empty), last in the list, and files `row` in it when one is given. */
-export async function newFolder(name: string, row?: FiledRow): Promise<void> {
+/** A new folder (with `row` filed in it, which may go into one there already); false when one of that name is there. */
+export async function newFolder(name: string, row?: FiledRow): Promise<boolean> {
   const clean = cleanFolderName(name);
-  if (!clean) return;
-  if (row) { await moveToFolder(row, clean); return; }
+  if (!clean) return true;
+  if (row) { await moveToFolder(row, clean); return true; }
   const kept = keptHere();
-  if (!kept.some((n) => sameFolder(n, clean))) await keep([...kept, clean]);
+  if (kept.some((n) => sameFolder(n, clean))) return false;
+  await keep([...kept, clean]);
+  return true;
 }
 
 /** Renames a folder where it is in the list; everything filed in it follows. */

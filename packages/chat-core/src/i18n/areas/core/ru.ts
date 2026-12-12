@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Переименовать папку',
   'folders.remove': 'Удалить папку',
   'folders.name': 'Название папки',
+  'folders.exists': 'Папка с таким названием уже есть',
   'folders.error.move': 'Не удалось переместить {name}',
   'sidebar.unfold': 'Развернуть боковую панель',
   'sidebar.clearSearch': 'Очистить поиск',

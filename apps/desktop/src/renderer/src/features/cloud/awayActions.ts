@@ -7,16 +7,26 @@
 import type { Bot } from '@appubot/protocol';
 import { setPinned } from '../../lib/actions';
 import { localGateway } from '../../lib/gateway';
-import { pushToast } from '../../lib/store';
+import { dismissToast, pushToast } from '../../lib/store';
 import { t } from '../../lib/i18n';
 import { openOnComputer, type ChatTarget } from './openOn';
 import { screenComputerKey } from './cloudClient';
 import { MAC } from './rosters';
 import { watchCall } from './watchList';
 
+/** a switch that takes longer than this (a computer waking) says so while the action waits */
+const SLOW_SWITCH_MS = 800;
+
 /** Puts `key`'s computer on screen with `to` open, then runs `fn` there (nothing when the switch didn't happen). */
 export async function actOn(key: string, to: ChatTarget, fn: () => unknown): Promise<void> {
-  await openOnComputer(key, to);
+  let waking: string | null = null;
+  const slow = setTimeout(() => { waking = pushToast({ title: t('cloud.view.waking'), body: t('cloud.view.waking.line'), level: 'info' }); }, SLOW_SWITCH_MS);
+  try {
+    await openOnComputer(key, to);
+  } finally {
+    clearTimeout(slow);
+    if (waking) dismissToast(waking);
+  }
   if (screenComputerKey() === key) await fn();
 }
 

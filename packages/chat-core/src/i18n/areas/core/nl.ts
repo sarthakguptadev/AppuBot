@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Map hernoemen',
   'folders.remove': 'Map verwijderen',
   'folders.name': 'Mapnaam',
+  'folders.exists': 'Er is al een map met die naam',
   'folders.error.move': 'Kan {name} niet verplaatsen',
   'sidebar.unfold': 'Zijbalk uitklappen',
   'sidebar.clearSearch': 'Zoekopdracht wissen',

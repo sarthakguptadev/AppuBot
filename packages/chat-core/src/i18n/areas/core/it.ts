@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Rinomina cartella',
   'folders.remove': 'Rimuovi cartella',
   'folders.name': 'Nome della cartella',
+  'folders.exists': 'Esiste già una cartella con questo nome',
   'folders.error.move': 'Impossibile spostare {name}',
   'sidebar.unfold': 'Espandi la barra laterale',
   'sidebar.clearSearch': 'Cancella la ricerca',

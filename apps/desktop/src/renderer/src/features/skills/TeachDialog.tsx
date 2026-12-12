@@ -61,8 +61,11 @@ export function TeachDialog({ open, onClose }: { open: boolean; onClose: () => v
   }, [open]);
 
   useEffect(() => {
+    // asked again for the computer on screen each time it opens: what another one said (it can't record) doesn't carry over
+    setNoRecording(null);
+    setThroughScreen(false);
     // a Mac records with its helper; any other computer (a PC, your AppuBot computer) says how it records
-    if (!open || (IS_MAC && !onCloud)) { setThroughScreen(false); return; }
+    if (!open || (IS_MAC && !onCloud)) return;
     let live = true;
     rpc('teach.support').then(
       (s) => { if (live) { setNoRecording(s.recording ? null : (s.reason ?? t('skills.teach.noRecording'))); setThroughScreen(s.recording && s.how === 'live'); } },

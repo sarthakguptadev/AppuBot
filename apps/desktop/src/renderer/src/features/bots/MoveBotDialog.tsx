@@ -7,7 +7,7 @@
  * A bundle bigger than the other computer takes at once (`SystemInfo.transfer`, `transferLimit`) isn't sent: the
  * dialog says so in words (a move can't leave its chats behind; Settings › Transfer can, as a copy).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { GatewayClient, uploadFile } from '@appubot/client';
 import { transferLimit, type Bot, type BotImportResult, type CloudAccountView } from '@appubot/protocol';
@@ -18,7 +18,8 @@ import { Button, Dialog, Icon, ROW_HOVER, ROW_PRESS, Spinner, Switch, cn } from 
 import { activeComputer, errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { PLATFORM } from '../../lib/platform';
 import { machineParams, t, tn, useT } from '../../lib/i18n';
-import { pushToast, setState, ui, useStore } from '../../lib/store';
+import { pushToast, ui, useStore } from '../../lib/store';
+import { forgetBot } from '../../lib/botRemoval';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, cloudFileBlob, switchComputer, useCloudLink } from '../cloud/cloudClient';
 
@@ -92,51 +93,86 @@ export function MoveBotDialog() {
   const [keepCopy, setKeepCopy] = useState(false);
   const [step, setStep] = useState<Step>('idle');
   const [result, setResult] = useState<BotImportResult | null>(null);
+  /** the other computer has the bot, but removing it here failed: only the removal is tried again */
+  const [copied, setCopied] = useState<BotImportResult | null>(null);
   const [failed, setFailed] = useState('');
-  useEffect(() => { if (bot) { setTarget(targets[0]?.key ?? null); setKeepCopy(false); setStep('idle'); setResult(null); setFailed(''); } }, [bot?.id]);
-  const close = () => { if (step !== 'idle') return; useMoveBot.setState({ bot: null }); };
+  /** the move under way (a close before the other computer unpacks it leaves it; nothing after that step is undone) */
+  const runs = useRef(0);
+  useEffect(() => { if (bot) { setTarget(targets[0]?.key ?? null); setKeepCopy(false); setStep('idle'); setResult(null); setCopied(null); setFailed(''); } }, [bot?.id]);
+  // until the other computer starts unpacking it, a move can be left: nothing has changed on either computer yet
+  const leavable = step === 'idle' || step === 'packing' || step === 'downloading' || step === 'uploading';
+  const close = () => {
+    if (!leavable) return;
+    runs.current++;
+    setStep('idle');
+    useMoveBot.setState({ bot: null });
+  };
+  // the computers listed after it opened: the first one is the pick (and shows checked) until another is
   const to = targets.find((t) => t.key === target) ?? targets[0];
   const team = from.startsWith('cloud:') ? view?.teams?.find((x) => x.team.id === from.slice('cloud:'.length))?.team.name : undefined;
   const extra = from.startsWith('cloud:') ? computerOfSlot(from.slice('cloud:'.length)) ?? serverOfSlot(from.slice('cloud:'.length)) : null;
   const named = extra ? view?.computers?.find((c) => c.id === extra)?.name : undefined;
   const fromLabel = from === 'local' ? machineParams().thisMachine : from === 'cloud' ? tr('machine.yourCloud') : named ? named : team ? tr('bots.move.teamCloud', { team }) : tr('bots.move.yourTeamCloud');
 
+  /** Removes the bot here once the other computer has it; false (with why) when this computer refuses. */
+  const removeHere = async (b: Bot, r: BotImportResult, run: number): Promise<boolean> => {
+    setStep('removing');
+    try {
+      const src = await clientFor(from);
+      await src.call('bots.delete', { id: b.id, deleteWorkspace: true });
+    } catch (e) {
+      if (runs.current !== run) return false;
+      setStep('idle');
+      setCopied(r);
+      setFailed(errorMessage(e));
+      return false;
+    }
+    // gone from the roster on screen (the computer it was on is the one shown)
+    forgetBot(b.id);
+    return true;
+  };
   const run = async () => {
     if (!bot || !to) return;
+    const run = ++runs.current;
+    const left = () => runs.current !== run;
     setFailed('');
+    let r: BotImportResult;
     try {
       setStep('packing');
       const [src, dst] = await Promise.all([clientFor(from), clientFor(to.key)]);
+      if (left()) return;
       const { file } = await src.call('bots.export', { id: bot.id }, { timeoutMs: LONG_MS });
       // what the other computer takes at once (one from before says nothing: 300 MB)
       const takes = await dst.call('system.info', {}).then((i) => i.transfer, () => undefined);
       const limit = transferLimit(takes);
       const toLabel = to.inText;
       if (file.size > limit) throw new Error(tooBigText(bot.name, file.size, limit, toLabel, from === 'local'));
+      if (left()) return;
       setStep('downloading');
       const blob = await blobFrom(src, from, file);
+      if (left()) return;
       setStep('uploading');
       const up = await uploadTo(dst, blob, file.name).catch((e: unknown) => {
         throw sizeRefusalText(e, { name: bot.name, bytes: file.size, target: toLabel }) ? new Error(tooBigText(bot.name, file.size, limit, toLabel, from === 'local')) : e;
       });
+      if (left()) return;
       setStep('unpacking');
-      const r = await dst.call('bots.import', { fileId: up.id }, { timeoutMs: LONG_MS });
-      if (!keepCopy) {
-        setStep('removing');
-        await src.call('bots.delete', { id: bot.id, deleteWorkspace: true });
-        // gone from the roster on screen (the computer it was on is the one shown)
-        setState((s) => {
-          const bots = s.bots.filter((b) => b.id !== bot.id);
-          return { bots, threads: s.threads.filter((t) => t.botId !== bot.id), skills: s.skills.filter((k) => k.botId !== bot.id), routines: s.routines.filter((x) => x.botId !== bot.id), selectedBotId: s.selectedBotId === bot.id ? (bots[0]?.id ?? null) : s.selectedBotId };
-        });
-        ui.syncSelection();
-      }
-      setResult(r);
-      setStep('idle');
+      r = await dst.call('bots.import', { fileId: up.id }, { timeoutMs: LONG_MS });
     } catch (e) {
+      if (left()) return;
       setStep('idle');
       setFailed(errorMessage(e));
+      return;
     }
+    if (!keepCopy && !(await removeHere(bot, r, run))) return;
+    setResult(r);
+    setStep('idle');
+  };
+  const retryRemove = async () => {
+    if (!bot || !copied) return;
+    setFailed('');
+    const r = copied;
+    if (await removeHere(bot, r, runs.current)) { setCopied(null); setResult(r); setStep('idle'); }
   };
   const open = async () => {
     if (!to || !result) return;
@@ -160,9 +196,15 @@ export function MoveBotDialog() {
           <Button size="sm" variant="ghost" onClick={() => useMoveBot.setState({ bot: null })}>{tr('bots.move.done')}</Button>
           <Button size="sm" variant="primary" icon={ArrowRight} onClick={() => void open()}>{tr('bots.move.openThere', { name: result.bot.name })}</Button>
         </>
+      ) : copied ? (
+        // the other computer has it already: moving again would make a second copy, so only the removal is offered
+        <>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setResult(copied); setCopied(null); setFailed(''); }}>{tr('bots.move.keepBoth')}</Button>
+          <Button size="sm" variant="primary" loading={busy} disabled={busy} onClick={() => void retryRemove()}>{tr('bots.move.removeHere')}</Button>
+        </>
       ) : (
         <>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={close}>{tr('common.cancel')}</Button>
+          <Button size="sm" variant="ghost" disabled={!leavable} onClick={close}>{tr('common.cancel')}</Button>
           <Button size="sm" variant="primary" disabled={busy || !to} loading={busy} onClick={() => void run()}>{keepCopy ? tr('bots.move.copy') : tr('bots.move.move')}</Button>
         </>
       )}
@@ -179,7 +221,7 @@ export function MoveBotDialog() {
               <div className="text-note font-medium text-muted">{tr('bots.move.to')}</div>
               {targets.map((t) => (
                 <label key={t.key} className={cn('flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5', ROW_HOVER, ROW_PRESS)}>
-                  <input type="radio" name="move-target" checked={target === t.key} disabled={busy} onChange={() => setTarget(t.key)} />
+                  <input type="radio" name="move-target" checked={to?.key === t.key} disabled={busy || !!copied} onChange={() => setTarget(t.key)} />
                   <Icon icon={t.key === 'local' ? Laptop : Monitor} size={14} className="text-muted" />
                   <span>{t.label}</span>
                 </label>
@@ -195,10 +237,10 @@ export function MoveBotDialog() {
           <div className="flex gap-2 text-muted"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{tr('bots.move.whatStays')}</span></div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-fg">{tr('bots.move.keepCopy', { computer: fromLabel })}</span>
-            <Switch checked={keepCopy} disabled={busy} onChange={setKeepCopy} label={tr('bots.move.keepCopy', { computer: fromLabel })} />
+            <Switch checked={keepCopy} disabled={busy || !!copied} onChange={setKeepCopy} label={tr('bots.move.keepCopy', { computer: fromLabel })} />
           </div>
           {busy ? <div className="flex items-center gap-2 text-muted"><Spinner size={14} />{tr(STEP_WORDS[step])}</div> : null}
-          {failed ? <div className="flex gap-2 text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{failed}</span></div> : null}
+          {failed ? <div className="flex gap-2 text-danger"><Icon icon={AlertTriangle} size={14} className="mt-0.5 shrink-0" /><span>{copied ? tr('bots.move.notRemoved', { computer: to?.inText ?? tr('bots.move.otherComputer'), error: failed }) : failed}</span></div> : null}
         </div>
       )}
     </Dialog>

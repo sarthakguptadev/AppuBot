@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Cambiar nombre de la carpeta',
   'folders.remove': 'Quitar carpeta',
   'folders.name': 'Nombre de la carpeta',
+  'folders.exists': 'Ya hay una carpeta con ese nombre',
   'folders.error.move': 'No se pudo mover {name}',
   'sidebar.unfold': 'Expandir la barra lateral',
   'sidebar.clearSearch': 'Borrar la búsqueda',

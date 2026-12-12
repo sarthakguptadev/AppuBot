@@ -7,7 +7,8 @@ import { BOT_FILE_EXTENSION, botFileName, botShapesOf, botFileText, type Bot, ty
 import { addBotFile, exportBotFile, type BotFileAgent, type BotFileRpc } from '@appubot/chat-core';
 import { openBot } from '../../lib/actions';
 import { countDirectoryAdd } from '../../lib/directory';
-import { errorMessage, rpc } from '../../lib/gateway';
+import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
+import { whenCloudReady } from '../../lib/outbox';
 import { t } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { getState, pushToast } from '../../lib/store';
@@ -49,6 +50,8 @@ export const useBotFilePreview = create<{ preview: BotFilePreviewState | null }>
 export async function addFromBotFile(file: BotFile, agent: BotFileAgent, slug?: string): Promise<boolean> {
   const s = getState();
   try {
+    // a cloud computer asleep wakes first, as for a bot made in New bot
+    if (activeComputer() === 'cloud' && !(await whenCloudReady())) throw new Error(t('app.error.cloudNoAnswer'));
     const { bot, skipped } = await addBotFile(call, file, {
       agent,
       taken: s.bots.map((b) => b.name),

@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Zmień nazwę folderu',
   'folders.remove': 'Usuń folder',
   'folders.name': 'Nazwa folderu',
+  'folders.exists': 'Folder o tej nazwie już istnieje',
   'folders.error.move': 'Nie udało się przenieść {name}',
   'sidebar.unfold': 'Rozwiń pasek boczny',
   'sidebar.clearSearch': 'Wyczyść wyszukiwanie',

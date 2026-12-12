@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'ফোল্ডারের নাম বদলান',
   'folders.remove': 'ফোল্ডার সরান',
   'folders.name': 'ফোল্ডারের নাম',
+  'folders.exists': 'এই নামে একটি ফোল্ডার আগে থেকেই আছে',
   'folders.error.move': '{name} সরানো যায়নি',
   'sidebar.unfold': 'সাইডবার খুলুন',
   'sidebar.clearSearch': 'খোঁজা মুছুন',

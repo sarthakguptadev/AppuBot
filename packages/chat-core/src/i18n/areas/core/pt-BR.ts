@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Renomear pasta',
   'folders.remove': 'Remover pasta',
   'folders.name': 'Nome da pasta',
+  'folders.exists': 'Já existe uma pasta com esse nome',
   'folders.error.move': 'Não foi possível mover {name}',
   'sidebar.unfold': 'Expandir a barra lateral',
   'sidebar.clearSearch': 'Limpar a busca',

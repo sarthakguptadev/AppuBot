@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Ganti nama folder',
   'folders.remove': 'Hapus folder',
   'folders.name': 'Nama folder',
+  'folders.exists': 'Sudah ada folder dengan nama itu',
   'folders.error.move': 'Tidak dapat memindahkan {name}',
   'sidebar.unfold': 'Bentangkan bilah samping',
   'sidebar.clearSearch': 'Hapus pencarian',

@@ -11,7 +11,7 @@ export function FolderDialog({ modal, onClose }: { modal: Extract<Modal, { kind:
     <NameDialog
       open onClose={onClose} current={modal.name ?? ''} busy={false} max={FOLDER_NAME_MAX}
       title={modal.name === undefined ? t('sidebar.newFolder') : t('folders.rename')} label={t('folders.name')}
-      onSave={async (name) => { await modal.onSave(name); return true; }}
+      onSave={async (name) => ((await modal.onSave(name)) === false ? t('folders.exists') : true)}
     />
   );
 }

@@ -1,9 +1,9 @@
-import { applyDelta, groupChatOf, groupChats, messagePreview, ownThread, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
+import { applyDelta, groupChatOf, groupChats, messagePreview, ownThread, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot, type TeachSession } from '@appubot/protocol';
 import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread, type Toast } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { forgetBot } from './botRemoval';
 import { layOverStore, noteServerEvent } from './optimistic';
-import { openThread } from './actions';
+import { activeComputer, rpc } from './gateway';
 import { settingsFromServer } from './choices';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
@@ -84,6 +84,24 @@ export function applyEvent(event: EventName | 'hello', payload: unknown): void {
   layOverStore();
 }
 
+const teachLive = (t: TeachSession | null | undefined): t is TeachSession => !!t && (t.status === 'recording' || t.status === 'summarizing');
+
+/**
+ * A teach session the computer is still running shows again after the window reloads, the connection comes back or
+ * the computer comes back on screen (the hello carries none): its banner, with Stop.
+ */
+function readTeach(): void {
+  const from = activeComputer();
+  // (a window with no connection yet skips it: the next hello asks)
+  Promise.resolve().then(() => rpc('teach.status')).then(
+    (t) => {
+      if (activeComputer() !== from) return;
+      setState((s) => (teachLive(t) ? { teach: t } : teachLive(s.teach) ? { teach: null } : {}));
+    },
+    () => undefined,
+  );
+}
+
 /** The bot whose chat a thread is. */
 const botOfThread = (threadId: string): string | undefined => getState().threads.find((t) => t.id === threadId)?.botId;
 
@@ -93,6 +111,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       hydrate(payload as Snapshot);
       // settings picks still on their way stay on top (lib/choices.ts)
       settingsFromServer((payload as Snapshot).settings);
+      readTeach();
       return;
 
     /* ---------- bots ---------- */
@@ -292,10 +311,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       const t = payload as P<'teach.updated'>;
       const prev = getState().teach;
       setState({ teach: t.status === 'cancelled' ? null : t });
+      // the skill is saved: said, never navigated to (the person may be busy with another bot); the banner keeps its
+      // Open chat until dismissed
       if (t.status === 'done' && prev?.status !== 'done') {
         pushToast({ title: tr('app.toast.skillSaved'), body: t.skillName ? tr('app.toast.skillSaved.named', { name: t.skillName }) : tr('app.toast.skillSaved.body'), level: 'success', threadId: t.threadId });
-        if (t.threadId) void openThread(t.threadId);
-        setTimeout(() => { if (getState().teach?.id === t.id) setState({ teach: null }); }, 4000);
       } else if (t.status === 'error') {
         pushToast({ title: tr('app.toast.teachFailed'), body: t.error ?? tr('app.toast.teachFailed.body'), level: 'error' });
       }

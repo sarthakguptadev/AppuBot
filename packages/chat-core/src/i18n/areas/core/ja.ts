@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'フォルダ名を変更',
   'folders.remove': 'フォルダを削除',
   'folders.name': 'フォルダ名',
+  'folders.exists': '同じ名前のフォルダがすでにあります',
   'folders.error.move': '{name}を移動できませんでした',
   'sidebar.unfold': 'サイドバーを展開',
   'sidebar.clearSearch': '検索をクリア',

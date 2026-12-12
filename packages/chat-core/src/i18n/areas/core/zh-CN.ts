@@ -233,6 +233,7 @@ export default {
   'folders.rename': '重命名文件夹',
   'folders.remove': '删除文件夹',
   'folders.name': '文件夹名称',
+  'folders.exists': '已有同名文件夹',
   'folders.error.move': '无法移动 {name}',
   'sidebar.unfold': '展开侧边栏',
   'sidebar.clearSearch': '清除搜索',

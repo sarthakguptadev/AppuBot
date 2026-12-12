@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'Klasörü yeniden adlandır',
   'folders.remove': 'Klasörü kaldır',
   'folders.name': 'Klasör adı',
+  'folders.exists': 'Bu adda bir klasör zaten var',
   'folders.error.move': '{name} taşınamadı',
   'sidebar.unfold': 'Kenar çubuğunu genişlet',
   'sidebar.clearSearch': 'Aramayı temizle',

@@ -233,6 +233,7 @@ export default {
   'folders.rename': 'เปลี่ยนชื่อโฟลเดอร์',
   'folders.remove': 'ลบโฟลเดอร์',
   'folders.name': 'ชื่อโฟลเดอร์',
+  'folders.exists': 'มีโฟลเดอร์ชื่อนี้อยู่แล้ว',
   'folders.error.move': 'ย้าย {name} ไม่ได้',
   'sidebar.unfold': 'ขยายแถบด้านข้าง',
   'sidebar.clearSearch': 'ล้างการค้นหา',

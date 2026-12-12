@@ -9,12 +9,15 @@ import { Upload } from '../../components/ui/icons';
 import { Button, Icon, Input, cn } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
-export function ImportBot({ onFile, onSlug }: { onFile: (file: BotFile) => void; onSlug: (slug: string) => void }) {
+export function ImportBot({ onFile, onSlug, link, onLink }: {
+  onFile: (file: BotFile) => void; onSlug: (slug: string) => void;
+  /** the link typed, kept by the dialog so it is still there after going back from its preview */
+  link: string; onLink: (link: string) => void;
+}) {
   const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [problem, setProblem] = useState('');
-  const [link, setLink] = useState('');
   const [linkProblem, setLinkProblem] = useState('');
 
   const read = async (f: File | undefined) => {
@@ -51,7 +54,7 @@ export function ImportBot({ onFile, onSlug }: { onFile: (file: BotFile) => void;
         <div className="flex items-center gap-2">
           <Input
             value={link}
-            onChange={(e) => { setLink(e.target.value); setLinkProblem(''); }}
+            onChange={(e) => { onLink(e.target.value); setLinkProblem(''); }}
             placeholder={t('bots.import.link')}
             aria-label={t('bots.import.link')}
             spellCheck={false}

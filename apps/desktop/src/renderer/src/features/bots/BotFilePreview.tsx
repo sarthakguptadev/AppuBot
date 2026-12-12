@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { offersFastMode, type AppToolkit } from '@appubot/protocol';
 import { cronToHuman, type BotFileAgent } from '@appubot/chat-core';
 import { AlertCircle } from '../../components/ui/icons';
-import { BotAvatar, EmptyState, SettingsCard, StatusOrb, Switch } from '../../components/ui';
+import { BotAvatar, Button, EmptyState, SettingsCard, StatusOrb, Switch } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { COMPUTER_USE } from '../../lib/platform';
@@ -31,8 +31,10 @@ function useToolkits(slugs: readonly string[]): Pick<AppToolkit, 'slug' | 'name'
   return slugs.map((s) => found.find((t) => t.slug === s) ?? { slug: s, name: s.charAt(0).toUpperCase() + s.slice(1) });
 }
 
-export function BotFilePreview({ preview, agent, onAgent, computerUse, onComputerUse }: {
+export function BotFilePreview({ preview, agent, onAgent, computerUse, onComputerUse, onRetry }: {
   preview: BotFilePreviewState;
+  /** fetch a directory bot that couldn't be fetched again */
+  onRetry?: () => void;
   agent: BotFileAgent;
   onAgent: (a: BotFileAgent) => void;
   computerUse: boolean;
@@ -44,7 +46,14 @@ export function BotFilePreview({ preview, agent, onAgent, computerUse, onCompute
   const file = preview.file;
   const toolkits = useToolkits(file?.apps.map((a) => a.id) ?? []);
 
-  if (preview.error) return <EmptyState icon={AlertCircle} title={preview.error} className="h-full" />;
+  if (preview.error) {
+    return (
+      <EmptyState
+        icon={AlertCircle} title={preview.error} className="h-full"
+        action={onRetry ? <Button size="sm" variant="secondary" onClick={onRetry}>{t('chat.failure.retry')}</Button> : undefined}
+      />
+    );
+  }
   if (!file) return <div className="flex h-full items-center justify-center"><StatusOrb loading state="working" size={28} /></div>;
 
   const look = file.look;

@@ -32,6 +32,8 @@ import { watchAll } from '../../features/cloud/watchList';
 import { asleepNow, newBotOn, outOfReach, rowOutOfReach, shownFilter, useComputerFilter } from '../../features/cloud/computerFilter';
 import { openOnComputer } from '../../features/cloud/openOn';
 import { useCloud } from '../../features/cloud/cloudAccount';
+import { moveTargets, openMoveBot, type ComputerKey } from '../../features/bots/MoveBotDialog';
+import { isLocalId } from '../../lib/outbox';
 import { useRailTab } from './railTabs';
 import { BotThreads, LimitChip, StatusMark, heldLine, sidebarRows, type AwayThreads } from './ThreadList';
 import { NeedsYouChip, needOf, waitingAsk } from './needsYou';
@@ -400,6 +402,9 @@ function useBotMenu({ bot, where, chat, unread, threadsOf }: {
   const away = where?.away ? where.c.key : null;
   const there = (fn: () => unknown) => (away ? void actOn(away, { botId: bot.id }, fn) : void fn());
   const folder = useFolderMove({ ...filedFrom(where), bot });
+  // another computer it can move to (one being made here has nothing to move yet)
+  const here = useCloudLink((s): ComputerKey => (s.computer === 'cloud' ? (s.team ? `cloud:${s.team}` : 'cloud') : 'local'));
+  const canMove = useCloud((s) => moveTargets(here, s.view).length > 0) && !isLocalId(bot.id);
   return botMenuItems({
     ...(folder ? { folder } : {}),
     name: bot.name,
@@ -426,7 +431,7 @@ function useBotMenu({ bot, where, chat, unread, threadsOf }: {
         () => pushToast({ title: t('ctx.copyFailed'), level: 'error' }),
       ),
       remove: () => there(() => deleteBot(bot, { body: t('sidebar.deleteBot.body'), confirmLabel: t('common.delete') })),
-      ...(away ? {} : { exportFile: () => void exportBot(bot) }),
+      ...(away ? {} : { exportFile: () => void exportBot(bot), ...(canMove ? { move: () => openMoveBot(bot) } : {}) }),
     },
   });
 }

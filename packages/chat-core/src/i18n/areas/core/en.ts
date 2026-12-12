@@ -259,6 +259,7 @@ export const en = {
   'folders.rename': 'Rename folder',
   'folders.remove': 'Remove folder',
   'folders.name': 'Folder name',
+  'folders.exists': 'There’s a folder with that name already',
   'folders.error.move': 'Could not move {name}',
   'sidebar.unfold': 'Expand sidebar',
   'sidebar.clearSearch': 'Clear search',
