@@ -1394,6 +1394,7 @@ export default {
   'workflows.tryAgain': 'Thử lại',
   'workflows.chat.empty': 'Yêu cầu thay đổi {name}',
   'workflows.chat.thinking': 'Đang nghĩ',
+  'workflows.chat.working': 'Đang làm việc với quy trình',
   'workflows.chat.expand': 'Mở trò chuyện quy trình',
   'workflows.chat.show': 'Hiện {name}',
   'workflows.chat.steps': 'Các bước',

@@ -295,6 +295,13 @@ describe('friendlyToolTitle', () => {
     expect(friendlyToolTitle('Write /tmp/x.md')).toBe('Write /tmp/x.md');
   });
 
+  it('knows a bridge tool named the dotted way (`mcp.appubot.get_workflow`)', () => {
+    expect(bridgeToolName('mcp.appubot.get_workflow')).toBe('get_workflow');
+    expect(bridgeToolName('mcp__appubot__edit_workflow')).toBe('edit_workflow');
+    expect(friendlyToolTitle('mcp.appubot.send_file')).toBe('Send file to you');
+    expect(bridgeToolName('mcp.linear.create_issue')).toBeUndefined();
+  });
+
   it('keeps computer kind detection on the raw name', () => {
     const a = new TurnAssembler();
     const ops = a.handle({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'mcp__appubot__computer_click', status: 'pending' } as SessionUpdate, false);

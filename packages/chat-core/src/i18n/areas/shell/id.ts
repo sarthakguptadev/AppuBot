@@ -1394,6 +1394,7 @@ export default {
   'workflows.tryAgain': 'Coba lagi',
   'workflows.chat.empty': 'Minta perubahan pada {name}',
   'workflows.chat.thinking': 'Berpikir',
+  'workflows.chat.working': 'Sedang mengerjakan alur kerja',
   'workflows.chat.expand': 'Buka obrolan alur kerja',
   'workflows.chat.show': 'Tampilkan {name}',
   'workflows.chat.steps': 'Langkah',

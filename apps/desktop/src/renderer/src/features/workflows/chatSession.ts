@@ -2,7 +2,7 @@
 // board before and after, undone or not, kept while the app runs), the lines saying the model changed, how they sit
 // among the messages, and whether a card can still be undone.
 import type { FileAttachment, Message, WorkflowNode } from '@appubot/protocol';
-import { touchedIds, type WorkflowBoard, type WorkflowChangeItem } from '@appubot/chat-core';
+import { stepLabel as toolStepLabel, t as tr, touchedIds, type WorkflowBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 
 export interface ChatCard {
   id: string;
@@ -80,10 +80,13 @@ export const messageText = (m: Pick<Message, 'parts'>): string => m.parts.flatMa
 /** A message has something to show: words or files (a reply still at work with nothing said yet shows in the header). */
 export const shownMessage = (m: Message): boolean => !!messageText(m) || m.parts.some((p) => p.type === 'file' || p.type === 'image' || (p.type === 'question' && m.role === 'agent')) || (m.role === 'agent' && m.status === 'error');
 
-/** what the bot is doing, for the header while it works: its latest tool's title, when it has one */
+/**
+ * What the bot is doing, for the header and the cursor while it works: its latest tool in the words the chat's working
+ * row uses ("Reading a workflow", "Adding a step"), else "Working on the workflow"; never a tool's own name.
+ */
 export function workingOn(m: Message | undefined): string | undefined {
   const last = m?.parts.at(-1);
-  return last?.type === 'tool_call' && last.title?.trim() ? last.title.trim() : undefined;
+  return last?.type === 'tool_call' ? toolStepLabel(last) ?? tr('workflows.chat.working') : undefined;
 }
 
 /** a step's name as the chat shows it */

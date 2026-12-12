@@ -11,9 +11,14 @@ import { diffLines, diffStats } from './diff';
 
 export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
-/** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `appubot.send_message`, OpenCode's `appubot_send_message`), if any. */
+/** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `mcp.appubot.get_workflow`, `appubot.send_message`, OpenCode's `appubot_send_message`), if any. */
 export function bridgeTool(title: string): string | undefined {
-  return /^(?:mcp__appubot__|appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
+  return /^(?:mcp(?:__|[./:_-]))?(?:appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
+}
+
+/** A tool's raw MCP id (`mcp__linear__create_issue`, `mcp.github.list_issues`): its own name in words ("create issue"), else undefined. */
+export function rawToolWords(title: string): string | undefined {
+  return /^mcp(?:__|[./:])[\w-]+?(?:__|[./:])([\w-]+)$/.exec(title.trim())?.[1]?.replace(/[_-]+/g, ' ').trim() || undefined;
 }
 
 const MEMORY_BRIDGE = new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
@@ -254,7 +259,11 @@ export function toolSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'Read a bot’s chat': return { verb: str(r.bot_id) ? v(tr('shared.tool.readBotChat'), tr('shared.tool.readingBotChat')) : v(tr('shared.tool.readOwnChat'), tr('shared.tool.readingOwnChat')) };
     case 'ToolSearch': return { verb: v(tr('shared.tool.loadedTools'), tr('shared.tool.loadingTools')) };
     case 'TodoWrite': return { verb: v(tr('shared.tool.updatedPlan'), tr('shared.tool.updatingPlan')) };
-    default: return t.title ? { verb: withTense(t.title, running) } : { verb: tr('shared.tool.toolCall') };
+    default: {
+      const words = rawToolWords(t.title);
+      if (words) return { verb: tr(running ? 'shared.trail.usedToolLive' : 'shared.trail.usedTool', { tool: words }) };
+      return t.title ? { verb: withTense(t.title, running) } : { verb: tr('shared.tool.toolCall') };
+    }
   }
 }
 

@@ -1394,6 +1394,7 @@ export default {
   'workflows.tryAgain': '다시 시도',
   'workflows.chat.empty': '{name}의 변경을 요청하세요',
   'workflows.chat.thinking': '생각 중',
+  'workflows.chat.working': '워크플로 작업 중',
   'workflows.chat.expand': '워크플로 채팅 열기',
   'workflows.chat.show': '{name} 보기',
   'workflows.chat.steps': '단계',

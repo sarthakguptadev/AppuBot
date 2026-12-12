@@ -46,6 +46,12 @@ describe("OpenCode's names for AppuBot's tools", () => {
     expect(isOwnTool('appubot_computer_click')).toBe(false);
     expect(actsInAccounts('appubot_apps_execute')).toBe(true);
   });
+
+  it('reads the dotted "mcp.appubot.get_workflow" as its own tool too', () => {
+    expect(bridgeTool('mcp.appubot.get_workflow')).toBe('get_workflow');
+    expect(isOwnTool('mcp.appubot.edit_workflow')).toBe(true);
+    expect(isOwnTool('mcp.appubot.computer_click')).toBe(false);
+  });
 });
 
 describe("Cursor's names for AppuBot's tools", () => {

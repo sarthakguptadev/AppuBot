@@ -1394,6 +1394,7 @@ export default {
   'workflows.tryAgain': 'ลองอีกครั้ง',
   'workflows.chat.empty': 'ขอให้เปลี่ยน {name}',
   'workflows.chat.thinking': 'กำลังคิด',
+  'workflows.chat.working': 'กำลังทำงานกับเวิร์กโฟลว์',
   'workflows.chat.expand': 'เปิดแชตเวิร์กโฟลว์',
   'workflows.chat.show': 'แสดง {name}',
   'workflows.chat.steps': 'ขั้นตอน',

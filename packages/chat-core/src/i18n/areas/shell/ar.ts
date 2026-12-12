@@ -1579,6 +1579,7 @@ export default {
   'workflows.tryAgain': 'إعادة المحاولة',
   'workflows.chat.empty': 'اطلب تغييرًا على {name}',
   'workflows.chat.thinking': 'يفكر',
+  'workflows.chat.working': 'يعمل على سير العمل',
   'workflows.chat.expand': 'افتح دردشة سير العمل',
   'workflows.chat.show': 'إظهار {name}',
   'workflows.chat.steps': 'الخطوات',

@@ -8,9 +8,12 @@ import { BotAvatar } from '../../../components/ui';
 import { loadConversation } from '../../../lib/actions';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
+import { AnsweredLookContext, type AnsweredLook } from '../../chat/Answered';
 import { AskApprovals, AskCard, useThreadAsks } from './StepAsks';
 
 const NO_PARTS: Message['parts'] = [];
+/** a question answered here leaves the step's card at once: the step's own chat keeps the exchange */
+const GONE: AnsweredLook = { exchange: () => null, line: () => null };
 
 export function LiveStep({ threadId, bot }: { threadId: string; bot?: Bot }) {
   const t = useT();
@@ -30,7 +33,7 @@ export function LiveStep({ threadId, bot }: { threadId: string; bot?: Bot }) {
           <BotAvatar bot={bot} size={26} mood="needs-you" />
           <span className="truncate">{t('chat.header.needsYou')}</span>
         </div>
-        {questions.map((q) => <AskCard key={q.questionId} part={q} bot={bot} />)}
+        <AnsweredLookContext.Provider value={GONE}>{questions.map((q) => <AskCard key={q.questionId} part={q} bot={bot} />)}</AnsweredLookContext.Provider>
         <AskApprovals requests={approvals} bot={bot} />
       </div>
     );

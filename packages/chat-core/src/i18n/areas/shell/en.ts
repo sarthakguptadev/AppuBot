@@ -1486,6 +1486,7 @@ export const en = {
   'workflows.tryAgain': 'Try again',
   'workflows.chat.empty': 'Ask for a change to {name}',
   'workflows.chat.thinking': 'Thinking',
+  'workflows.chat.working': 'Working on the workflow',
   'workflows.chat.expand': 'Open the workflow chat',
   'workflows.chat.show': 'Show {name}',
   'workflows.chat.steps': 'Steps',

@@ -1,10 +1,31 @@
 /** What an approval request says, on any client: "<bot> wants to run a command" and the tool's arguments. */
 import type { PermissionRequest } from '@appubot/protocol';
-import { basename } from './format';
+import { basename, joinList } from './format';
 import { t } from './i18n';
-import { rawPath } from './toolText';
+import { bridgeTool, rawPath, rawToolWords } from './toolText';
+import { appsOfCall } from './workTrail';
 
 const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+const upperFirst = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+/** "use Gmail", "use one of your apps", "use a tool" for a tool known only by its raw id; undefined for any other title. */
+function rawToolAction(title: string, rawInput: unknown): string | undefined {
+  const bridge = bridgeTool(title);
+  if (!bridge && !rawToolWords(title)) return undefined;
+  if (bridge !== 'apps_execute') return t('shared.approval.useTool');
+  const apps = appsOfCall({ rawInput });
+  return apps.length ? t('shared.approval.useApp', { app: joinList(apps) }) : t('shared.approval.useAnApp');
+}
+
+/**
+ * A request's title as a person reads it (its notification, the row that needs you): a tool's raw id
+ * (`mcp__appubot__apps_execute`, `mcp.appubot.mac_files_get`, `mcp__linear__create_issue`) in words ("Use Gmail",
+ * "Use a tool"); any other title as it is.
+ */
+export function approvalTitle(title: string, rawInput?: unknown): string {
+  const action = rawToolAction(title, rawInput);
+  return action ? upperFirst(action) : title;
+}
 
 /** The end of "<bot> wants to …": "run a command", "edit invoice.ts", "use your computer (click …)". */
 export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput' | 'purchase'>): string {
@@ -22,7 +43,7 @@ export function wantsTo(req: Pick<PermissionRequest, 'kind' | 'title' | 'content
     case 'read': return onFile('shared.approval.read');
     case 'fetch': return t('shared.approval.fetch');
     case 'computer': return t('shared.approval.computer', { action: lowerFirst(req.title) });
-    default: return req.title === 'Ask you' ? t('shared.approval.ask') : lowerFirst(req.title) || t('shared.approval.something');
+    default: return req.title === 'Ask you' ? t('shared.approval.ask') : rawToolAction(req.title, req.rawInput) ?? (lowerFirst(req.title) || t('shared.approval.something'));
   }
 }
 

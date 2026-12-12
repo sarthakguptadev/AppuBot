@@ -17,7 +17,7 @@ import { DiffStat, ToolDetails, hasToolDetails } from './ToolDetails';
 import { t, tn, useT } from '../../lib/i18n';
 import { Trans } from '../../lib/Trans';
 import {
-  basename, editedFiles, rawCommand, failureInfo, isRunning, summarizeGroup, thoughtLine, toolIconKey, toolMeta, toolSentence,
+  basename, editedFiles, rawCommand, failureInfo, isRunning, summarizeGroup, thoughtLine, toolIconKey, toolMeta, trailSentence,
   type Category, type ToolCallPart, type ToolIconKey, type ToolMeta,
 } from '@appubot/chat-core';
 import { copyText } from './copyImage';
@@ -50,7 +50,7 @@ function IconBox({ icon, className }: { icon: IconComponent; className?: string 
 
 /** The sentence of a call: the verb carries the tense, commands sit in a mono chip. */
 function Sentence({ part, running }: { part: ToolCallPart; running: boolean }) {
-  const s = toolSentence(part, running);
+  const s = trailSentence(part, running);
   return (
     <>
       {s.verb}

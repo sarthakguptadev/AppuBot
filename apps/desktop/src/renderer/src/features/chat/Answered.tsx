@@ -3,9 +3,17 @@
 // reads as the conversation it was: the bot's question as its bubble, your answer as yours (`AnsweredExchange`). A
 // card that was a decision or a setup step (a bot or routine allowed, a Vault item, an app or Telegram connected, any
 // of them declined) leaves one quiet line (`AnsweredLine`), so what was allowed stays on the record.
+import { createContext, useContext, type ReactNode } from 'react';
 import { sentBubble } from '@appubot/chat-core';
 import { Check, X } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
+
+/** How a chat other than the bot's own (the workflow chat) draws what a card leaves behind, in its own bubbles. */
+export interface AnsweredLook {
+  exchange?: (ask: string | undefined, answer: string, secret?: boolean) => ReactNode;
+  line?: (text: string, declined: boolean) => ReactNode;
+}
+export const AnsweredLookContext = createContext<AnsweredLook>({});
 
 /** the reply bubble's fill, sheen, padding and type, and the sent bubble's (AgentTurn.tsx `REPLY_BUBBLE`, UserMessage.tsx `SENT_BUBBLE`: both import the cards, so the classes are named here) */
 const ASKED = 'chat-bubble-reply squircle w-fit max-w-[58%] min-w-9 rounded-[16px] bg-agent-bubble px-3 py-[7px] text-[15px] leading-[22px] tracking-[.01em] text-fg';
@@ -13,6 +21,8 @@ const SAID = 'chat-bubble-sent squircle w-fit max-w-[88%] min-w-9 rounded-[18px]
 
 /** The bot's question and your answer, as two messages. `ask` left out: only what you answered. */
 export function AnsweredExchange({ ask, answer, botColor, secret }: { ask?: string; answer: string; botColor?: string; secret?: boolean }) {
+  const look = useContext(AnsweredLookContext);
+  if (look.exchange) return look.exchange(ask?.trim() || undefined, answer, secret);
   const bubble = sentBubble(botColor ?? '#8e8e93');
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
@@ -31,6 +41,8 @@ export function AnsweredExchange({ ask, answer, botColor, secret }: { ask?: stri
 
 /** One quiet line where a card was: what was decided or done ("Allowed · Scout", "Connected Gmail", "Declined"). */
 export function AnsweredLine({ text, declined }: { text: string; declined?: boolean }) {
+  const look = useContext(AnsweredLookContext);
+  if (look.line) return look.line(text, !!declined);
   return (
     <div className="flex w-full min-w-0 items-center justify-center gap-1.5 py-0.5 text-note text-muted">
       <Icon icon={declined ? X : Check} size={12} strokeWidth={2.4} className="shrink-0" />
