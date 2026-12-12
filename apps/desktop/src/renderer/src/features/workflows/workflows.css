@@ -129,7 +129,7 @@
 .wf-tabs[data-more-before] { mask-image: linear-gradient(to right, transparent, #000 24px); }
 .wf-tabs[data-more-after] { mask-image: linear-gradient(to left, transparent, #000 24px); }
 .wf-tabs[data-more-before][data-more-after] { mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-.wf-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; width: 140px; min-width: 96px; max-width: 140px; height: 34px; padding: 0 8px 0 6px; border-radius: 10px 10px 0 0; font-size: var(--wf-text-md); color: var(--wf-muted); white-space: nowrap; cursor: default; outline: none; transition: transform var(--wf-slow) var(--wf-ease); animation: wf-tab-in var(--wf-normal) var(--wf-ease); }
+.wf-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; width: 140px; min-width: 96px; max-width: 140px; height: 34px; padding: 0 6px 0 12px; border-radius: 10px 10px 0 0; font-size: var(--wf-text-md); color: var(--wf-muted); white-space: nowrap; cursor: default; outline: none; transition: transform var(--wf-slow) var(--wf-ease); animation: wf-tab-in var(--wf-normal) var(--wf-ease); }
 .wf-tab:not([aria-selected='true'], [data-renaming]) { height: var(--wf-h-sm); margin-bottom: 4px; border-radius: 8px; }
 .wf-tab:not([aria-selected='true'], [data-renaming]):is(:hover, [data-menu-open]) { background: var(--wf-hover); color: var(--wf-fg); }
 .wf-tab[aria-selected='true'] { color: var(--wf-fg); }
@@ -137,22 +137,13 @@
 .wf-tabs[data-dragging] .wf-tab { transition: none; }
 .wf-tabs[data-dragging] .wf-tab:not([data-dragged]) { transition: transform var(--wf-slow) var(--wf-ease); }
 .wf-tab[data-dragged] { z-index: 2; }
-.wf-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.wf-tab-close { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 999px; color: var(--wf-muted); }
-.wf-tab-icon, .wf-tab-x { grid-area: 1 / 1; }
-.wf-tab-icon { display: grid; place-items: center; opacity: 0.7; }
-.wf-tab-busy .wf-tab-icon { opacity: 1; }
-.wf-tab-x { opacity: 0; }
-.wf-tab:hover:not([data-renaming]) .wf-tab-close { background: var(--wf-hover); }
-.wf-tab:hover:not([data-renaming]) .wf-tab-icon { opacity: 0; }
-.wf-tab:hover:not([data-renaming]) .wf-tab-x { opacity: 1; }
+.wf-tab-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.wf-tab-busy { display: grid; flex: none; place-items: center; }
+.wf-tab-close { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin-inline-start: auto; border-radius: 999px; color: var(--wf-muted); opacity: 0; }
+.wf-tab:hover:not([data-renaming]) .wf-tab-close { background: var(--wf-hover); opacity: 1; }
 .wf-tab-close:hover { background: color-mix(in srgb, var(--wf-fg) 10%, transparent) !important; color: var(--wf-fg); }
 .wf-tab[data-renaming] .wf-tab-close { pointer-events: none; }
-.wf-tab-row[data-single] .wf-tab-close:not(.wf-tab-busy) { display: none; }
-.wf-tab-row[data-single] .wf-tab-close.wf-tab-busy { background: none !important; pointer-events: none; }
-.wf-tab-row[data-single] .wf-tab-close.wf-tab-busy .wf-tab-icon { opacity: 1; }
-.wf-tab-row[data-single] .wf-tab-close.wf-tab-busy .wf-tab-x { display: none; }
-.wf-tab-row[data-single] .wf-tab { padding-inline-start: 12px; }
+.wf-tab-row[data-single] .wf-tab-close { display: none; }
 .wf-tab-rename { min-width: 0; flex: 1; height: var(--wf-h-xs); margin-inline-start: -4px; padding: 0 4px; border-radius: 6px; background: var(--wf-panel); box-shadow: inset 0 0 0 1px var(--wf-accent); font-size: var(--wf-text-md); color: var(--wf-fg); outline: none; }
 .wf-tab-new { flex: none; margin-inline-start: 4px; margin-bottom: 3px; }
 .wf-tab-shape { --wf-shape-curve: 10px; --wf-shape-line: var(--page-edge); position: absolute; z-index: -1; display: block; border: 1px solid var(--wf-shape-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--wf-canvas); pointer-events: none; transition: left var(--wf-slow) var(--wf-ease) var(--wf-shape-start-delay, 0ms), right var(--wf-slow) var(--wf-ease) var(--wf-shape-end-delay, 0ms); }

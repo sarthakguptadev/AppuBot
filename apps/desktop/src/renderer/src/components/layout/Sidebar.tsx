@@ -352,7 +352,7 @@ function BotRow({ bot, latest, main, selected, unread, presence, expanded, onTog
               {expanded === undefined ? null : <span aria-hidden className="h-[18px] w-7 shrink-0 [anchor-name:--bot-chevron]" />}
             </span>
             <span className="min-w-1 flex-1" />
-            {expanded ? null : held && !presence ? <LimitChip held={held} /> : need ? <NeedsYouChip kind={need.kind} /> : <StatusMark mark={presence === 'working' ? 'working' : unread ? 'unread' : null} />}
+            {expanded ? null : held && !presence ? <LimitChip held={held} /> : need ? <NeedsYouChip kind={need.kind} /> : <StatusMark mark={presence === 'working' ? null : unread ? 'unread' : null} />}
           </span>
           <span dir="auto" className={cn(ROW_PREVIEW, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {held && !presence ? heldLine(held) : need ? need.line : rosterPreview(bot, latest, presence)}

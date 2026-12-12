@@ -11,8 +11,7 @@
  * which has moods of its own; only the built-in state icons swap); `time` takes a ready-made node (the chat's live
  * timer) in place of the counter; the app's colours and type. Since 2026-11-27: a new label
  * swaps in 50ms with a plain fade and the row takes its width at once, and the shimmer is a bright band that crosses
- * the label in about 550ms every 1.1s, linear, from a dim grey to the text's own colour. A `mark` (the status orb) sits
- * between the icon and the label.
+ * the label in about 550ms every 1.1s, linear, from a dim grey to the text's own colour.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion, type Transition, type Variants } from 'motion/react';
@@ -107,8 +106,6 @@ export type AiStatusProps = Omit<ComponentProps<'div'>, 'children'> & {
   icon?: ReactNode;
   /** the icon's box, px */
   iconSize?: number;
-  /** drawn between the icon and the label, kept across states */
-  mark?: ReactNode;
   detail?: string;
   favicon?: string | ReactNode;
   timer?: boolean;
@@ -119,7 +116,7 @@ export type AiStatusProps = Omit<ComponentProps<'div'>, 'children'> & {
 };
 
 export function AiStatus({
-  state = 'thinking', states, label, icon, iconSize = 20, mark, detail, favicon, timer = true, elapsed, time: ownTime, shimmer, className, ...props
+  state = 'thinking', states, label, icon, iconSize = 20, detail, favicon, timer = true, elapsed, time: ownTime, shimmer, className, ...props
 }: AiStatusProps) {
   useLocale();
   const reduced = !!useReducedMotion();
@@ -176,7 +173,6 @@ export function AiStatus({
           </AnimatePresence>
         )}
       </span>
-      {mark}
 
       {/* the row springs between widths, so the detail and timer glide instead of jumping */}
       <motion.div className="relative min-w-0 overflow-x-clip" initial={false} animate={{ width: width || 'auto' }} transition={INSTANT}>

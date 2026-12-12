@@ -1,11 +1,11 @@
 // The bar over the board: back and forward through the workflows seen, the open workflows as tabs, and + for a new one.
 // The tab on screen joins the board under it (rounded top corners and a curved foot each side, sliding to the tab picked).
 // A tab closes with its ×, a middle click, Delete or its menu; a double click or F2 renames it in place; it's dragged
-// along the row (or moved with ⌥⇧← →) to reorder. A workflow running shows a spinner where its icon goes. With one tab
+// along the row (or moved with ⌥⇧← →) to reorder. A workflow running shows the status orb before its title. With one tab
 // open the row is marked single and the tab has no ×.
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { ArrowLeft, ArrowRight, ArrowRightToLine, Pencil, Plus, Workflow as WorkflowIcon, X, XCircle } from '../../components/ui/icons';
-import { Icon, StatusOrb, Tooltip, claimContextMenu, cn, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
+import { ArrowLeft, ArrowRight, ArrowRightToLine, Pencil, Plus, X, XCircle } from '../../components/ui/icons';
+import { Icon, StatusOrb, Tooltip, claimContextMenu, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 
 export interface TabInfo { id: string; name: string; running: boolean }
@@ -281,19 +281,7 @@ function TabRow({ tabs, current, readOnly, renaming, onRenaming, actions }: {
             onContextMenu={(e) => menu(e, x.id)}
             onKeyDown={(e) => onKey(e, x.id)}
           >
-            <span
-              data-tab-close
-              aria-hidden
-              title={t('workflows.tabs.close')}
-              className={cn('wf-tab-close', x.running && 'wf-tab-busy')}
-              onPointerDown={(e) => e.stopPropagation()}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); if (renaming !== x.id) close(x.id); }}
-              onDoubleClick={(e) => e.stopPropagation()}
-            >
-              <span className="wf-tab-icon">{x.running ? <StatusOrb state="working" size={12} /> : <Icon icon={WorkflowIcon} size={14} />}</span>
-              <Icon icon={X} size={14} className="wf-tab-x" />
-            </span>
+            {x.running ? <span className="wf-tab-busy" aria-hidden><StatusOrb state="working" size={12} /></span> : null}
             {renaming === x.id ? (
               <RenameField name={x.name} onDone={(name, refocus) => {
                 onRenaming(null);
@@ -303,6 +291,18 @@ function TabRow({ tabs, current, readOnly, renaming, onRenaming, actions }: {
               }} />
             ) : <span className="wf-tab-title">{x.name}</span>}
             {x.running ? <span className="sr-only">{t('workflows.tabs.running')}</span> : null}
+            <span
+              data-tab-close
+              aria-hidden
+              title={t('workflows.tabs.close')}
+              className="wf-tab-close"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); if (renaming !== x.id) close(x.id); }}
+              onDoubleClick={(e) => e.stopPropagation()}
+            >
+              <Icon icon={X} size={14} />
+            </span>
           </div>
         ))}
       </div>

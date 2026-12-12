@@ -9,7 +9,7 @@ import { sentBubble, type BotMood } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { VOICE_MAX_SECONDS, type Bot } from '@appubot/protocol';
 import { ArrowUp, Check, ChevronDown, ExternalLink, MicSolid, X, type IconComponent } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Button, Icon, Menu, ROW_HOVER, ROW_ON, ROW_PRESS, Spinner, Tooltip, cn } from '../../components/ui';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { loadConversation, sendMessage } from '../../lib/actions';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
@@ -350,8 +350,6 @@ export function TalkApp() {
                     label={t('chat.turn.working')}
                     icon={<BotAvatar bot={bot} size={26} mood={mood ?? 'working'} />}
                     iconSize={26}
-                    mark={<StatusOrb state="working" size={14} />}
-                    shimmer={false}
                     time={<LiveElapsed since={shownSent.at} />}
                   />
                 )}

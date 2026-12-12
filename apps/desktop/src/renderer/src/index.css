@@ -100,7 +100,7 @@
 /* the working row once the reply is in (AgentTurn.tsx): it stays a moment, then folds away, fading, softening and
    settling 2px as its height closes; with reduced motion it simply goes */
 @keyframes chat-working-leave { to { grid-template-rows: 0fr; opacity: 0; filter: blur(2px); transform: translateY(2px); } }
-.chat-working-leave { display: grid; grid-template-rows: 1fr; animation: chat-working-leave 240ms var(--ease-out-quint) 900ms both; }
+.chat-working-leave { display: grid; grid-template-rows: 1fr; animation: chat-working-leave 240ms var(--ease-out-quint) 500ms both; }
 .chat-working-leave > * { min-height: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .chat-working-leave { display: none; } }
 /* the selection bar's other set of requests sliding in from the side it was asked for (QuoteSelection.tsx) */

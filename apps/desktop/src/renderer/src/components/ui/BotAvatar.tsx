@@ -36,6 +36,7 @@ import { useCharacterPhoto } from '../../lib/characterPhotos';
 import { BOT_MOTION_CSS, BOT_MOTION_VARS, botVariety } from './botAvatarMotion';
 import { botSolidHtml, faceNodes } from './botSolid';
 import { cn } from './cn';
+import { StatusOrb } from './StatusOrb';
 
 // the motion's keyframes, once per document
 if (typeof document !== 'undefined' && !document.getElementById('ab-bot-motion')) {
@@ -411,9 +412,11 @@ export function BotAvatar({ bot, shape: shapeProp, figure: figureProp, color: co
       ) : null}
       {presence ? (
         <span
-          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-accent' : 'bg-attention', 'ab-dot')}
+          className={cn('absolute -end-px rounded-full', badge ? '-top-px' : '-bottom-px', 'ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', presence === 'working' ? 'bg-[var(--ab-coat-solid,var(--ab-bg))]' : 'bg-attention', 'ab-dot')}
           style={{ width: dot, height: dot }}
-        />
+        >
+          {presence === 'working' ? <StatusOrb state="working" size={dot} className="block" /> : null}
+        </span>
       ) : null}
     </span>
   );

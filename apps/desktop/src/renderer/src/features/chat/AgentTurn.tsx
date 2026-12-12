@@ -9,7 +9,7 @@
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ownThread, stripCitations, stripMarkdown, type Bot, type Message, type Part } from '@appubot/protocol';
-import { BotAvatar, StatusOrb, cn, contextMenu } from '../../components/ui';
+import { BotAvatar, cn, contextMenu } from '../../components/ui';
 import { replyMenuItems } from './chatMenus';
 import { selectedQuote, sendQuote } from './QuoteSelection';
 import { reactTo } from './Reactions';
@@ -42,8 +42,8 @@ import { Trans } from '../../lib/Trans';
 
 /** How long a turn that just ended keeps its live layout before folding. */
 export const SETTLE_HOLD_MS = 180;
-/** the working row stays under a reply that just came in this long (its orb gathers into a check), then folds away (index.css .chat-working-leave) */
-export const WORKING_LINGER_MS = 900;
+/** the working row stays under a reply that just came in this long, then folds away (index.css .chat-working-leave) */
+export const WORKING_LINGER_MS = 500;
 const WORKING_LEAVE_MS = 240;
 
 interface Ctx {
@@ -269,10 +269,8 @@ const workingStates = () => ({
  * alone with a bare clock read as nothing happening). It names no tool and shows no command (the owner's call, 2026-11-15, on
  * seeing "Running nohup google-chrome --no-…" beside it): a step with no plain words for it says "Working".
  */
-const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood, work, ended }: {
+const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood, work }: {
   threadId: string; since: number;
-  /** the turn has just ended, and the row lingers saying how */
-  ended?: 'done' | 'stopped';
   /** what its avatar shows the bot doing (chat-core botWorkMood); unknown: `working` */
   mood?: BotMood;
   /** on a tool step, what it is about (chat-core botWorkKind) */
@@ -298,8 +296,6 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
       label={label}
       icon={<BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : mood ?? 'working'} work={work} />}
       iconSize={26}
-      mark={<StatusOrb state={ended ?? (needsYou ? 'waiting' : 'working')} size={14} />}
-      shimmer={false}
       time={<LiveElapsed since={since} />}
     />
   );
@@ -510,7 +506,7 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd }: { msg: M
         ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
       {leaving && !live ? (
         <div className="chat-working-leave" aria-hidden>
-          <div><BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={msg.from ? undefined : liveStepLabel(msg.parts)} mood={msg.from ? undefined : botWorkMood(msg.parts)} work={msg.from ? undefined : botWorkKind(msg.parts)} ended={msg.status === 'complete' ? 'done' : 'stopped'} /></div>
+          <div><BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={msg.from ? undefined : liveStepLabel(msg.parts)} mood={msg.from ? undefined : botWorkMood(msg.parts)} work={msg.from ? undefined : botWorkKind(msg.parts)} /></div>
         </div>
       ) : null}
     </div>
