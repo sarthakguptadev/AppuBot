@@ -25,7 +25,7 @@ const CHIPS: Record<Exclude<View, 'day'>, number> = { week: 4, month: 3 };
 /** at this window width and under, the header gets a back button */
 const NARROW_PX = 720;
 /** what the page shows, kept while the app runs */
-let kept: { view: View; anchor: number | null } = { view: 'week', anchor: null };
+let kept: { view: View; anchor: number | null } = { view: 'month', anchor: null };
 
 /** a row inside a card: a light fill under the pointer, the darker one pressed */
 const ROW = 'plan-row';

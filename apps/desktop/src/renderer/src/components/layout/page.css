@@ -182,7 +182,7 @@ html[data-platform='darwin'] .page-top > .page-top-actions { margin-top: -4px; }
 
 /* the top bar's tabs: the picked one (or the page's name, when the page has no tabs) has no fill of its own; the shape
    under it (the page's colour, a hairline round its top and a curved foot each side) joins it to the page */
-.page-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: 8px; }
+.page-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: -4px; }
 /* with nothing before it, the row keeps the room back and forward take (28 + 28 + the 8px gap), so a page's name sits
    where every rail page's does */
 .page-tab-row[data-alone] { margin-inline-start: 72px; }

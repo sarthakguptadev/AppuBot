@@ -123,7 +123,7 @@
 /* the open workflows as tabs: 140px each (down to 96 when the row is full), scrolled sideways past 720px. The picked
    one has no fill of its own: the shape under it (the board's colour, a hairline round its top and a curved foot each
    side) joins it to the board and slides to the tab picked, its trailing edge a beat behind. With one tab, no × */
-.wf-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: 8px; }
+.wf-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: -4px; }
 .wf-tabs { position: relative; display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .wf-tabs::-webkit-scrollbar { display: none; }
 .wf-tabs[data-more-before] { mask-image: linear-gradient(to right, transparent, #000 24px); }
