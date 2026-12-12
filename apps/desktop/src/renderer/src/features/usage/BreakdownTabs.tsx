@@ -4,7 +4,7 @@ import { radioTarget } from '../../components/ui/menuKeys';
 
 /**
  * The Breakdown's tabs: a rounded track (radius 8, 3px inside) whose raised chip (radius 6) slides under the chosen
- * tab over 250ms; arrow keys move between tabs. Reduced motion moves the chip at once.
+ * tab over 200ms; arrow keys move between tabs. Reduced motion moves the chip at once.
  */
 export function BreakdownTabs<T extends string>({ value, onChange, options, label }: {
   value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string;
@@ -38,12 +38,12 @@ export function BreakdownTabs<T extends string>({ value, onChange, options, labe
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKey}
-      className="squircle no-drag relative flex w-full gap-[3px] rounded-[8px] bg-surface-2 p-[3px] shadow-[inset_0_0_0_1px_var(--ab-hairline)] sm:inline-flex sm:w-auto"
+      className="squircle no-drag relative flex w-full gap-[3px] rounded-[8px] bg-[var(--u-panel)] p-[3px] shadow-[inset_0_0_0_1px_var(--u-hairline)] sm:inline-flex sm:w-auto"
     >
       {chip ? (
         <span
           aria-hidden
-          className={cn('squircle absolute inset-y-[3px] rounded-[6px] bg-surface shadow-lift dark:bg-[rgba(255,255,255,.12)]', chip.slide && 'transition-[left,width] duration-[250ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none')}
+          className={cn('squircle absolute inset-y-[3px] rounded-[6px] bg-[var(--u-chip-on)] shadow-[0_0_0_1px_var(--u-hairline),0_1px_2px_rgba(0,0,0,.06)]', chip.slide && 'transition-[left,width] duration-[200ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none')}
           style={{ left: chip.left, width: chip.width }}
         />
       ) : null}
@@ -57,7 +57,7 @@ export function BreakdownTabs<T extends string>({ value, onChange, options, labe
             aria-checked={on}
             tabIndex={on ? 0 : -1}
             onClick={() => onChange(o.value)}
-            className={cn('squircle relative h-7 flex-1 rounded-[6px] px-3 text-copy font-medium whitespace-nowrap outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-[.42] sm:flex-none', on ? 'text-fg' : 'text-muted hover:text-fg')}
+            className={cn('squircle relative h-[26px] flex-1 rounded-[6px] px-3 text-[14px] font-medium whitespace-nowrap outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--u-fg)_45%,transparent)] disabled:opacity-[.42] sm:flex-none', on ? 'text-[var(--u-fg)]' : 'text-[var(--u-muted)] hover:text-[var(--u-fg)]')}
           >
             {o.label}
           </button>
