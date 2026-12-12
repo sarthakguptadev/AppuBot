@@ -297,12 +297,34 @@ export function keyStep(key: string, at: number | null, n: number): number | nul
 const PLOT = 'dash-plot absolute inset-0 outline-none';
 const AXIS = 'fill-[var(--ab-muted)] text-[12px] tabular-nums';
 
-/** which labels along an axis get drawn: every k-th, so none run into the next */
-function spaced(n: number, room: number, widest: number): Set<number> {
-  const k = Math.max(1, Math.ceil((n * (widest + 12)) / Math.max(1, room)));
-  const out = new Set<number>();
-  for (let i = 0; i < n; i += k) out.add(i);
-  return out;
+/** where an axis label sits: centred on its point, the first starting at it and one that would run off the end ending at it */
+export function labelAt(x: number, w: number, i: number, end: number, middle: boolean): { from: number; anchor: 'start' | 'middle' | 'end' } {
+  if (middle) return { from: x - w / 2, anchor: 'middle' };
+  if (i === 0) return { from: x, anchor: 'start' };
+  return x + w / 2 > end ? { from: x - w, anchor: 'end' } : { from: x - w / 2, anchor: 'middle' };
+}
+
+/**
+ * Which labels along an axis get drawn: every k-th from the first, at an even step, the smallest k that keeps each
+ * clear of the next (8px) where it actually sits, its ends anchored in.
+ */
+export function spaced(xs: readonly number[], widths: readonly number[], room: number, end: number, middle: boolean): Set<number> {
+  const n = xs.length;
+  const widest = Math.max(0, ...widths);
+  for (let k = Math.max(1, Math.ceil((n * (widest + 12)) / Math.max(1, room))); ; k++) {
+    let last = -Infinity;
+    let clear = true;
+    for (let i = 0; i < n && clear; i += k) {
+      const { from } = labelAt(xs[i]!, widths[i]!, i, end, middle);
+      clear = from >= last + 8;
+      last = from + widths[i]!;
+    }
+    if (clear || k >= n) {
+      const out = new Set<number>();
+      for (let i = 0; i < n; i += k) out.add(i);
+      return out;
+    }
+  }
 }
 
 const valueRows = (shown: { s: ChartData['series'][number]; k: number }[], i: number, fmt: Fmt): TipRow[] =>
@@ -407,8 +429,7 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
       });
     }
   }
-  const widest = Math.max(...short.map((l) => textW(l)));
-  const labelled = spaced(n, w, widest);
+  const labelled = spaced(Array.from({ length: n }, (_, i) => xAt(i)), Array.from({ length: n }, (_, i) => textW(short[i] ?? '')), w, width, bar || n === 1);
   const pill = idx !== null && !bar ? { x: Math.max(left, Math.min(width, xAt(idx))), w: textW(short[idx] ?? '') + 16 } : null;
   const zero = y(Math.max(lo, Math.min(hi, 0)));
   return (
@@ -465,8 +486,7 @@ function Plot({ data, width, height, hidden, hot, title }: BodyProps) {
           let end = -Infinity;
           return short.map((l, i) => {
             if (!labelled.has(i) || (pill && Math.abs(xAt(i) - pill.x) < (pill.w + textW(l)) / 2 + 4)) return null;
-            const anchor = bar || n === 1 ? 'middle' : i === 0 ? 'start' : xAt(i) + textW(l) / 2 > width ? 'end' : 'middle';
-            const from = anchor === 'start' ? xAt(i) : anchor === 'end' ? xAt(i) - textW(l) : xAt(i) - textW(l) / 2;
+            const { from, anchor } = labelAt(xAt(i), textW(l), i, width, bar || n === 1);
             if (from < end + 8) return null;
             end = from + textW(l);
             return <text key={i} x={xAt(i)} y={height - 6} textAnchor={anchor} className={AXIS}>{l}</text>;

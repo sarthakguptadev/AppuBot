@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DashboardChartSchema } from '@appubot/protocol';
-import { Chart, Funnel, Radar, Scatter, dateLabels, monotonePath, niceTicks, radarTop, unitFormat } from './charts';
+import { Chart, Funnel, Radar, Scatter, dateLabels, monotonePath, niceTicks, radarTop, spaced, unitFormat } from './charts';
 import { Candles, ganttBounds, ganttScale, ganttView, sankeyLayout } from './chartsMore';
 
 const draw = (C: typeof Radar, data: unknown) => renderToStaticMarkup(createElement(C, { data: DashboardChartSchema.parse(data), width: 320, height: 220, hidden: new Set<number>(), hot: null, title: 'T' }));
@@ -134,5 +134,23 @@ describe('flows, candles and tasks', () => {
     expect(candles).toContain('var(--chart-8)');
     const table = renderToStaticMarkup(createElement(Chart, { data: DashboardChartSchema.parse({ type: 'gantt', tasks: [{ name: 'Ship it', start: '2026-11-03', end: '2026-11-05' }] }), title: 'Plan' }));
     expect(table).toContain('<th scope="row">Ship it</th>');
+  });
+});
+
+describe('the axis labels', () => {
+  it('draws every k-th from the first, at an even step that keeps the anchored ends clear', () => {
+    const xs = Array.from({ length: 30 }, (_, i) => 40 + (i / 29) * 460);
+    const widths = xs.map(() => 40);
+    const picked = [...spaced(xs, widths, 460, 500, false)];
+    const step = picked[1]! - picked[0]!;
+    expect(picked[0]).toBe(0);
+    expect(picked.every((i, j) => i === j * step)).toBe(true);
+    // every 4th fits centred, but the first one starts at its point and would run into the next
+    expect(step).toBe(5);
+  });
+
+  it('keeps the step it would have taken when nothing runs into anything', () => {
+    const xs = Array.from({ length: 7 }, (_, i) => 40 + i * 100);
+    expect([...spaced(xs, xs.map(() => 40), 600, 700, false)]).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 });
