@@ -46,3 +46,29 @@ export const MOCK_DIRECTORY_FILES: Record<string, string> = Object.fromEntries(M
   approval: b.slug === 'inbox-cleaner' ? 'full' : 'ask',
   about: b.slug === 'news-brief' ? 'Reads the sources you pick and writes a five-minute brief. Ask it to add or drop a topic any time.' : '',
 })]));
+
+const COMMIT = 'c82f95bc9d46711013adb11f692bcd915f559ce0';
+const skill = (slug: string, name: string, line: string, category: string, color: string, author: string, path: string) => ({
+  slug, folder: slug, name, line, about: [line], category, color, author: { name: author, url: 'https://github.com/' + author.toLowerCase().replace(/\s+/g, '') },
+  licence: { name: 'Apache License 2.0', spdx: 'Apache-2.0', file: path + '/LICENSE.txt' }, repo: 'anthropics/skills', commit: COMMIT, path, added: '2026-12-08',
+});
+
+/** the Marketplace's skills in the browser preview, in the shape appu.bot/skills/index.json has */
+export const MOCK_SKILLS_INDEX = {
+  version: 1,
+  updatedAt: '2026-12-12T06:00:00Z',
+  categories: [
+    { id: 'design', name: 'Design' }, { id: 'documents', name: 'Documents' }, { id: 'writing', name: 'Writing' },
+    { id: 'research', name: 'Research' }, { id: 'marketing', name: 'Marketing' }, { id: 'planning', name: 'Planning' },
+  ],
+  skills: [
+    skill('pdf', 'PDF', 'Read, fill, merge and make PDF files.', 'documents', '#E5484D', 'Anthropic', 'skills/pdf'),
+    skill('docx', 'DOCX', 'Write and edit Word documents, tracked changes included.', 'documents', '#2F6FEB', 'Anthropic', 'skills/docx'),
+    skill('xlsx', 'XLSX', 'Build spreadsheets with formulas, charts and clean formatting.', 'documents', '#1F9D55', 'Anthropic', 'skills/xlsx'),
+    skill('pptx', 'PPTX', 'Make and edit slide decks.', 'documents', '#E8692C', 'Anthropic', 'skills/pptx'),
+    skill('frontend-design', 'Frontend Design', 'Build pages and app screens that look designed, not generated.', 'design', '#8B5CF6', 'Anthropic', 'skills/frontend-design'),
+    skill('canvas-design', 'Canvas Design', 'Make posters and art as PNG and PDF files.', 'design', '#EC4899', 'Anthropic', 'skills/canvas-design'),
+    skill('copywriting', 'Copywriting', 'Write landing pages, headlines and calls to action that convert.', 'marketing', '#6366F1', 'Corey Haines', 'skills/copywriting'),
+    skill('brainstorming', 'Brainstorming', 'Turn a rough idea into a plan through questions, one at a time.', 'planning', '#16A34A', 'Jesse Vincent', 'skills/brainstorming'),
+  ],
+};

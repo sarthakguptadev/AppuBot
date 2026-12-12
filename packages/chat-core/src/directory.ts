@@ -5,8 +5,8 @@
  * empty POST that says nothing about the person.
  */
 import {
-  BOT_FILE_BYTES_MAX, BOT_SLUG, DIRECTORY_INDEX_BYTES_MAX, DIRECTORY_INDEX_URL, SITE_URL, directoryBotFileUrl, parseBotFile, parseDirectoryIndex,
-  type BotFile, type DirectoryIndex,
+  BOT_FILE_BYTES_MAX, BOT_SLUG, DIRECTORY_INDEX_BYTES_MAX, DIRECTORY_INDEX_URL, SITE_URL, SKILLS_INDEX_BYTES_MAX, SKILLS_INDEX_URL, directoryBotFileUrl,
+  parseBotFile, parseDirectoryIndex, parseSkillsIndex, type BotFile, type DirectoryIndex, type SkillsIndex,
 } from '@appubot/protocol';
 
 export type DirectoryFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -54,6 +54,11 @@ export async function fetchDirectoryBot(fetchFn: DirectoryFetch, slug: string): 
 /** The directory's list, read and checked. */
 export async function fetchDirectoryIndex(fetchFn: DirectoryFetch): Promise<DirectoryIndex> {
   return parseDirectoryIndex(JSON.parse(await siteText(fetchFn, DIRECTORY_INDEX_URL, DIRECTORY_INDEX_BYTES_MAX)));
+}
+
+/** The Marketplace's skills list, read and checked. */
+export async function fetchSkillsIndex(fetchFn: DirectoryFetch): Promise<SkillsIndex> {
+  return parseSkillsIndex(JSON.parse(await siteText(fetchFn, SKILLS_INDEX_URL, SKILLS_INDEX_BYTES_MAX)));
 }
 
 /** Counts one add of a directory bot: no body, nothing about the person; a failure changes nothing. */

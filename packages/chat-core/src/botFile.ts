@@ -5,7 +5,7 @@
  * whatever the file says, with its routines paused, its skills and its look. Nothing in the file is run or connected.
  */
 import {
-  BOT_FILE_APP, BOT_SLUG, BotFileError, LEVEL_MODE_ID, botFileFrom, directoryLinkSlug,
+  BOT_FILE_APP, BOT_SLUG, BotFileError, LEVEL_MODE_ID, botFileFrom, marketplaceLink,
   type AgentCatalog, type AppToolkit, type Bot, type BotFile, type BotFileSource, type Character, type DirectoryBot, type DirectoryIndex,
   type MethodName, type MethodParams, type MethodResult, type Provider, type Routine,
 } from '@appubot/protocol';
@@ -105,7 +105,7 @@ export function botFileProblem(e: unknown): string {
 }
 
 /**
- * The directory slug in something pasted: `appubot://directory/add?slug=…`, `https://appu.bot/directory/<slug>` (its
+ * The directory slug in something pasted: `appubot://marketplace/add?bot=…` (or `appubot://directory/add?slug=…`), `https://appu.bot/directory/<slug>` (its
  * `.appubot` file too) or a bare slug; null for anything else, another host included.
  */
 export function botFileLinkSlug(text: string): string | null {
@@ -113,7 +113,7 @@ export function botFileLinkSlug(text: string): string | null {
   if (BOT_SLUG.test(s)) return s;
   let u: URL;
   try { u = new URL(s); } catch { return null; }
-  if (u.protocol === 'appubot:') return directoryLinkSlug(s);
+  if (u.protocol === 'appubot:') { const item = marketplaceLink(s); return item?.kind === 'bot' ? item.slug : null; }
   if (u.protocol !== 'https:' || (u.hostname !== 'appu.bot' && u.hostname !== 'www.appu.bot') || u.port) return null;
   const m = /^\/directory\/([^/]+?)(?:\.appubot)?\/?$/.exec(u.pathname);
   return m && BOT_SLUG.test(m[1]!) ? m[1]! : null;

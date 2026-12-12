@@ -13,4 +13,4 @@ if (typeof window.requestIdleCallback !== 'function') {
 }
 
 window.appubot = createWebNative(import.meta.env.VITE_APPUBOT_VERSION ?? '0.0.0');
-void import('../main').then(() => import('./openApp')).then((m) => m.openAppFromAddress());
+void import('../main').then(() => import('./openApp')).then((m) => { m.openAppFromAddress(); m.openMarketFromAddress(); });

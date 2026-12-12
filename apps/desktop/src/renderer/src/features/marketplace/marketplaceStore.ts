@@ -1,0 +1,62 @@
+/**
+ * What the Marketplace shows: Bots or Skills, the search, the category picked, and the bot or skill open in its sheet.
+ * Kept while the app runs, so going back to the page finds it as it was. A site Add (the desktop link, the web app's
+ * address) opens an item here; nothing is added until its Add.
+ */
+import { create } from 'zustand';
+import { filterDirectory } from '@appubot/chat-core';
+import type { DirectoryIndex, MarketItem, MarketSkill, SkillsIndex } from '@appubot/protocol';
+import { ui } from '../../lib/store';
+
+export type MarketTab = 'bots' | 'skills';
+
+interface MarketState {
+  tab: MarketTab;
+  query: string;
+  /** a category id ('' all) */
+  category: string;
+  open: MarketItem | null;
+}
+
+export const useMarketplace = create<MarketState>()(() => ({ tab: 'bots', query: '', category: '', open: null }));
+
+export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? {} : { tab, category: '' }));
+export const setMarketQuery = (query: string): void => useMarketplace.setState({ query });
+export const setMarketCategory = (category: string): void => useMarketplace.setState({ category });
+export const openMarketSheet = (open: MarketItem | null): void => useMarketplace.setState({ open });
+
+/** "bot:<slug>" or "skill:<slug>" as the item it names; null for anything else */
+export function marketItemFromId(id: string): MarketItem | null {
+  const m = /^(bot|skill):([a-z0-9-]{2,48})$/.exec(id);
+  return m ? { kind: m[1] as MarketItem['kind'], slug: m[2]! } : null;
+}
+
+/** The Marketplace on screen with an item open (from a site Add): its tab, the whole list, its sheet. */
+export function openMarketItem(item: MarketItem | string): void {
+  const it = typeof item === 'string' ? marketItemFromId(item) : item;
+  if (!it) return;
+  useMarketplace.setState({ tab: it.kind === 'bot' ? 'bots' : 'skills', query: '', category: '', open: it });
+  ui.openPage('marketplace');
+}
+
+/** The skills for a search and a category ('' all), newest on the list first. */
+export function filterSkills(index: Pick<SkillsIndex, 'skills'>, query: string, category: string): MarketSkill[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return index.skills
+    .filter((s) => {
+      if (category && s.category !== category) return false;
+      if (!words.length) return true;
+      const hay = [s.name, s.line, s.author.name, s.category, s.folder].join(' ').toLowerCase();
+      return words.every((w) => hay.includes(w));
+    })
+    .sort((a, b) => b.added.localeCompare(a.added));
+}
+
+/** A tab's chips: its categories that hold something, with how many, in the list's own order. */
+export function categoryChips(tab: MarketTab, bots: DirectoryIndex | null, skills: SkillsIndex | null): { id: string; name: string; count: number }[] {
+  const items: { category: string }[] = tab === 'bots' ? bots?.bots ?? [] : skills?.skills ?? [];
+  const cats = tab === 'bots' ? bots?.categories ?? [] : skills?.categories ?? [];
+  return cats.map((c) => ({ id: c.id, name: c.name, count: items.filter((x) => x.category === c.id).length })).filter((c) => c.count > 0);
+}
+
+export { filterDirectory as filterBots };

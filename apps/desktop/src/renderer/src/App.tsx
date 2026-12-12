@@ -12,7 +12,7 @@ import { useThemeSync } from './lib/theme';
 import { watchThisMac } from './lib/thisMac';
 import { useQuitPrompt } from './lib/quit';
 import { useAppearance } from './lib/appearance';
-import { t, useI18n } from './lib/i18n';
+import { useI18n } from './lib/i18n';
 import { getState, isSideView, isVoiceBarView, ui, useStore, type SettingsSection } from './lib/store';
 import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
@@ -23,7 +23,7 @@ import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openWorkflow } from './features/workflows/madeToast';
-import { useBotFilePreview } from './features/bots/botFileActions';
+import { openMarketItem } from './features/marketplace/marketplaceStore';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
@@ -48,17 +48,10 @@ export default function App() {
     // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it (a link that launched the app
     // waits until the window is on its computer: getting there closes the dialog)
     else if (to === 'apps') whenPlaced(() => { if (ready()) ui.openApps('browse', id, true); });
+    // Add on a bot's or a skill's page at appu.bot: the Marketplace with it open, added only by its Add
+    else if (to === 'marketplace') whenPlaced(() => { if (ready() && id) openMarketItem(id); });
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     else if (id) openBot(id);
-  }), []);
-  // Add to AppuBot on a directory page (`appubot://directory/add`): New bot on that bot's preview, its file as main
-  // fetched and checked it; nothing is added before Add
-  useEffect(() => native().onBotFile?.(({ slug, file, failed }) => {
-    const shown = useBotFilePreview.getState().preview;
-    // a later answer for a preview the person already left changes nothing
-    if ((file || failed) && shown?.slug !== slug) return;
-    useBotFilePreview.setState({ preview: file ? { slug, file } : failed ? { slug, error: t('bots.import.fetchFailed') } : { slug, loading: true } });
-    if (getState().modal?.kind !== 'new-bot') ui.openModal({ kind: 'new-bot' });
   }), []);
   const hydrated = useStore((s) => s.hydrated);
   const onboarded = useStore((s) => s.settings?.onboarded ?? false);

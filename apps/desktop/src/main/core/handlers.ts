@@ -484,6 +484,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'skills.get': (p) => s.skills.get(p.botId, p.name),
     'skills.save': (p) => s.skills.save(p.botId, p.name, p.description, p.body),
     'skills.delete': (p) => s.skills.delete(p.botId, p.name),
+    'skills.install': (p) => s.skills.install(p.botId, p.slug),
     'skills.getShared': (p) => s.botBundle.sharedSkill(p.name),
     'teach.start': (p) => s.teach.start(p.botId, p.name, p.goal),
     'teach.stop': (p) => s.teach.stop(p.id, p.cancel),

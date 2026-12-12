@@ -1,4 +1,4 @@
-import type { BotFile, DirectoryIndex } from '@appubot/protocol';
+import type { BotFile, DirectoryIndex, SkillsIndex } from '@appubot/protocol';
 
 /** A file of another computer: which one (`own`, `team-<id>`), its id there, its name and size. */
 export interface RemoteFileRef { computer: string; id: string; name: string; size?: number }
@@ -58,14 +58,14 @@ export interface AppuBotDesktopApi {
   /** Saves text the window made (a bot's .appubot file) where the person picks, Downloads to start; its path, or null when cancelled. */
   saveFile?(req: { name: string; text: string; filter?: { name: string; extensions: string[] } }): Promise<string | null>;
   /**
-   * The bot directory at appu.bot, fetched by main (electron/directory.ts): its list, one bot's file by its slug (both
-   * checked against the protocol's schemas), or counting an add. Absent from a main process older than the window.
+   * The Marketplace at appu.bot, fetched by main (electron/directory.ts): its bots, its skills, one bot's file by its
+   * slug (each checked against the protocol's schemas), or counting an add. Absent from a main process older than the
+   * window.
    */
   directory?(req: { kind: 'index' }): Promise<DirectoryIndex>;
+  directory?(req: { kind: 'skills' }): Promise<SkillsIndex>;
   directory?(req: { kind: 'bot'; slug: string }): Promise<BotFile>;
   directory?(req: { kind: 'added'; slug: string }): Promise<null>;
-  /** An `appubot://directory/add` link: first with its slug alone (loading), then with the bot's file or `failed`. */
-  onBotFile?(cb: (link: { slug: string; file?: BotFile; failed?: boolean }) => void): () => void;
   /** Where a dropped or pasted file lives on disk ('' for one that has no file, like a copied screenshot). */
   pathForFile(file: File): string;
   /** A picture on disk the window can't decode (HEIC, TIFF…) as a JPEG ≤2048px (macOS `sips`, else nativeImage); null when it can't. */
@@ -147,7 +147,7 @@ export interface AppuBotDesktopApi {
    * `cloud`, `cloud:<team>`), which the window switches to first. An `appubot://apps/open` link opens Connect apps
    * on one app (`apps`: `id` its slug).
    */
-  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow'; id?: string; computer?: string; groupId?: string }) => void): () => void;
+  onNavigate(cb: (to: { to: 'settings' | 'bot' | 'newBot' | 'chat' | 'apps' | 'workflow' | 'marketplace'; id?: string; computer?: string; groupId?: string }) => void): () => void;
   /**
    * A Composio sign-in the window started for the cloud computer came back to `appubot://apps/signed-in` (main checked
    * the link): hand it to the cloud with `apps.finishSignIn`.

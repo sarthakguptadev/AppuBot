@@ -65,12 +65,13 @@ describe('addBotFile', () => {
 describe('botFileLinkSlug', () => {
   it('reads a directory link, a page, its file and a bare slug', () => {
     expect(botFileLinkSlug('appubot://directory/add?slug=news-brief')).toBe('news-brief');
+    expect(botFileLinkSlug('appubot://marketplace/add?bot=job-scout')).toBe('job-scout');
     expect(botFileLinkSlug('https://appu.bot/directory/news-brief')).toBe('news-brief');
     expect(botFileLinkSlug(' https://appu.bot/directory/news-brief.appubot ')).toBe('news-brief');
     expect(botFileLinkSlug('news-brief')).toBe('news-brief');
   });
   it('refuses another host, path or slug', () => {
-    for (const bad of ['https://evil.example/directory/news-brief', 'http://appu.bot/directory/news-brief', 'https://appu.bot.evil.example/directory/x1', 'https://appu.bot/bots/news-brief', 'https://appu.bot:8443/directory/news-brief', 'appubot://cloud/invite', 'appubot://directory/add?slug=../x', 'Not a link at all']) {
+    for (const bad of ['https://evil.example/directory/news-brief', 'http://appu.bot/directory/news-brief', 'https://appu.bot.evil.example/directory/x1', 'https://appu.bot/bots/news-brief', 'https://appu.bot:8443/directory/news-brief', 'appubot://cloud/invite', 'appubot://directory/add?slug=../x', 'appubot://marketplace/add?skill=pdf', 'Not a link at all']) {
       expect(botFileLinkSlug(bad), bad).toBeNull();
     }
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { countDirectoryAdd, fetchDirectoryBot, fetchDirectoryIndex, siteText } from './directory';
+import { countDirectoryAdd, fetchDirectoryBot, fetchDirectoryIndex, fetchSkillsIndex, siteText } from './directory';
 
 const file = JSON.stringify({ format: 'appubot.bot/v1', name: 'News Brief', memory: 'never kept' });
 const answer = (body: string, init: { status?: number; url?: string; headers?: Record<string, string> } = {}) => {
@@ -41,6 +41,14 @@ describe('the directory', () => {
   it('reads the list', async () => {
     const index = await fetchDirectoryIndex(async (url) => answer(JSON.stringify({ version: 1, bots: [{ slug: 'news-brief', name: 'News Brief' }] }), { url }));
     expect(index.bots.map((b) => b.slug)).toEqual(['news-brief']);
+  });
+
+  it('reads the skills list from appu.bot', async () => {
+    const asked: string[] = [];
+    const list = JSON.stringify({ version: 1, skills: [{ slug: 'pdf', folder: 'pdf', name: 'PDF', repo: 'anthropics/skills', commit: 'c82f95bc9d46711013adb11f692bcd915f559ce0', path: 'skills/pdf' }] });
+    const index = await fetchSkillsIndex(async (url) => { asked.push(url); return answer(list, { url }); });
+    expect(asked).toEqual(['https://appu.bot/skills/index.json']);
+    expect(index.skills.map((s) => s.slug)).toEqual(['pdf']);
   });
 
   it('counts an add with an empty POST and nothing about the person, and never fails', async () => {

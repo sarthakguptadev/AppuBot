@@ -1,44 +1,64 @@
 /**
- * The bot directory for New bot: its list (Browse bots) and one bot's file by its slug (Browse, a pasted link and
- * `appubot://directory/add`), fetched by main (`electron/directory.ts`). The list is kept here, so Browse shows the
- * last one at once and reads it again each time it opens. In the browser preview (no main) the dev fixture stands in.
+ * The Marketplace's lists at appu.bot: its bots (the directory) and its skills, and one bot's file by its slug, fetched
+ * by main on the desktop (`electron/directory.ts`) and from this host on the web (`web/webNative.ts`). Each list is
+ * kept here, so the page shows the last one at once and reads it again each time it opens. In the browser preview (no
+ * main) the dev fixture stands in.
  */
 import { create } from 'zustand';
-import { parseBotFile, parseDirectoryIndex, type BotFile, type DirectoryIndex } from '@appubot/protocol';
+import { parseBotFile, parseDirectoryIndex, parseSkillsIndex, type BotFile, type DirectoryIndex, type SkillsIndex } from '@appubot/protocol';
 import { native } from './native';
 
-const KEY = 'appubot.directory.index';
 const MOCK = import.meta.env.VITE_APPUBOT_MOCK === '1';
-
-function cached(): DirectoryIndex | null {
-  try { const raw = localStorage.getItem(KEY); return raw ? parseDirectoryIndex(JSON.parse(raw)) : null; } catch { return null; }
-}
-
-interface DirectoryState {
-  index: DirectoryIndex | null;
-  loading: boolean;
-  failed: boolean;
-}
-export const useDirectory = create<DirectoryState>()(() => ({ index: cached(), loading: false, failed: false }));
 
 async function mockDirectory(): Promise<typeof import('../dev/mockDirectory')> {
   return import('../dev/mockDirectory');
 }
 
-/** Reads the list again (Browse opening, Try again); the last one stays on screen meanwhile. */
-export async function refreshDirectory(): Promise<void> {
-  if (useDirectory.getState().loading) return;
-  useDirectory.setState({ loading: true, failed: false });
-  try {
-    const ask = native().directory;
-    const index = ask ? await ask({ kind: 'index' }) : MOCK ? parseDirectoryIndex((await mockDirectory()).MOCK_DIRECTORY_INDEX) : null;
-    if (!index) throw new Error('no directory here');
-    useDirectory.setState({ index, loading: false });
-    try { localStorage.setItem(KEY, JSON.stringify({ version: 1, ...index })); } catch { /* full or off */ }
-  } catch {
-    useDirectory.setState({ loading: false, failed: true });
-  }
+interface ListState<T> {
+  index: T | null;
+  loading: boolean;
+  failed: boolean;
 }
+
+/** One list: its store, kept in localStorage, and how to read it again. */
+function list<T>(key: string, parse: (raw: unknown) => T, ask: () => Promise<T | null>) {
+  const cached = (): T | null => {
+    try { const raw = localStorage.getItem(key); return raw ? parse(JSON.parse(raw)) : null; } catch { return null; }
+  };
+  const store = create<ListState<T>>()(() => ({ index: cached(), loading: false, failed: false }));
+  const refresh = async (): Promise<void> => {
+    if (store.getState().loading) return;
+    store.setState({ loading: true, failed: false });
+    try {
+      const index = await ask();
+      if (!index) throw new Error('no Marketplace here');
+      store.setState({ index, loading: false });
+      try { localStorage.setItem(key, JSON.stringify({ version: 1, ...index })); } catch { /* full or off */ }
+    } catch {
+      store.setState({ loading: false, failed: true });
+    }
+  };
+  return { store, refresh };
+}
+
+const bots = list<DirectoryIndex>('appubot.directory.index', parseDirectoryIndex, async () => {
+  const ask = native().directory;
+  if (ask) return ask({ kind: 'index' });
+  return MOCK ? parseDirectoryIndex((await mockDirectory()).MOCK_DIRECTORY_INDEX) : null;
+});
+const skills = list<SkillsIndex>('appubot.marketplace.skills', parseSkillsIndex, async () => {
+  const ask = native().directory;
+  if (ask) return ask({ kind: 'skills' });
+  return MOCK ? parseSkillsIndex((await mockDirectory()).MOCK_SKILLS_INDEX) : null;
+});
+
+/** the directory's bots */
+export const useDirectory = bots.store;
+/** Reads the bots again (the Marketplace opening, Try again); the last list stays on screen meanwhile. */
+export const refreshDirectory = bots.refresh;
+/** the Marketplace's skills */
+export const useSkillsIndex = skills.store;
+export const refreshSkills = skills.refresh;
 
 /** One directory bot's file, by its slug. */
 export async function directoryBot(slug: string): Promise<BotFile> {

@@ -5,8 +5,6 @@ const h = vi.hoisted(() => ({
   sent: [] as { channel: string; payload: unknown }[],
   cloudLinks: [] as string[],
   shown: 0,
-  fetched: [] as string[],
-  answer: null as null | (() => Promise<unknown>),
 }));
 
 vi.mock('electron', () => ({ app: { isReady: () => h.ready, on: () => undefined, whenReady: () => new Promise(() => undefined), setAsDefaultProtocolClient: () => true } }));
@@ -15,7 +13,6 @@ vi.mock('./window', () => ({
   showMainWindow: () => { h.shown++; },
 }));
 vi.mock('./cloudLinks', () => ({ handleCloudLink: (url: string) => { h.cloudLinks.push(url); return true; } }));
-vi.mock('./directory', () => ({ directoryBotForLink: (slug: string) => { h.fetched.push(slug); return h.answer ? h.answer() : Promise.resolve({ name: 'News Brief' }); } }));
 
 describe('parseCloudLink', async () => {
   const { parseCloudLink } = await import('./deeplinks');
@@ -128,28 +125,23 @@ describe('parseAppOpenLink', async () => {
 describe('handling a link', async () => {
   const { handle } = await import('./deeplinks');
   const state = '0123456789abcdef0123456789abcdef';
-  beforeEach(() => { h.ready = true; h.sent.length = 0; h.cloudLinks.length = 0; h.shown = 0; h.fetched.length = 0; h.answer = null; });
+  beforeEach(() => { h.ready = true; h.sent.length = 0; h.cloudLinks.length = 0; h.shown = 0; });
 
-  it('opens a directory bot\u2019s preview: the slug at once, then its file', async () => {
-    handle('appubot://directory/add?slug=news-brief', () => undefined);
-    expect(h.shown).toBe(1);
-    expect(h.fetched).toEqual(['news-brief']);
-    expect(h.sent).toEqual([{ channel: 'appubot:botFile', payload: { slug: 'news-brief' } }]);
-    await Promise.resolve();
-    expect(h.sent[1]).toEqual({ channel: 'appubot:botFile', payload: { slug: 'news-brief', file: { name: 'News Brief' } } });
+  it('opens the Marketplace on the bot or skill a site Add names', () => {
+    handle('appubot://marketplace/add?bot=news-brief', () => undefined);
+    handle('appubot://marketplace/add?skill=pdf', () => undefined);
+    handle('appubot://directory/add?slug=job-scout', () => undefined);
+    expect(h.shown).toBe(3);
+    expect(h.sent).toEqual([
+      { channel: 'appubot:navigate', payload: { to: 'marketplace', id: 'bot:news-brief' } },
+      { channel: 'appubot:navigate', payload: { to: 'marketplace', id: 'skill:pdf' } },
+      { channel: 'appubot:navigate', payload: { to: 'marketplace', id: 'bot:job-scout' } },
+    ]);
     expect(h.cloudLinks).toEqual([]);
   });
 
-  it('tells the window when the directory bot couldn\u2019t be fetched or read', async () => {
-    h.answer = () => Promise.reject(new Error('HTTP 404'));
-    handle('appubot://directory/add?slug=gone', () => undefined);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(h.sent.at(-1)).toEqual({ channel: 'appubot:botFile', payload: { slug: 'gone', failed: true } });
-  });
-
-  it('drops a directory link with a slug that isn\u2019t one, fetching nothing', () => {
-    for (const bad of ['appubot://directory/add?slug=../../etc', 'appubot://directory/add?slug=https://evil.example/x', 'appubot://directory/add', 'appubot://directory/remove?slug=news-brief']) handle(bad, () => undefined);
-    expect(h.fetched).toEqual([]);
+  it('drops a Marketplace link with a slug that isn\u2019t one', () => {
+    for (const bad of ['appubot://marketplace/add?bot=../../etc', 'appubot://marketplace/add?skill=https://evil.example/x', 'appubot://marketplace/add', 'appubot://directory/add?slug=../x', 'appubot://marketplace/remove?bot=news-brief']) handle(bad, () => undefined);
     expect(h.sent).toEqual([]);
   });
 

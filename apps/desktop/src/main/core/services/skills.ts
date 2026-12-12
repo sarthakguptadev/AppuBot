@@ -1,7 +1,11 @@
 /** Skills: <workspace>/.claude/skills/<name>/SKILL.md with YAML frontmatter (name, description). */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { slugify, type Bot, type Skill } from '@appubot/protocol';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { dirname, join } from 'node:path';
+import {
+  SKILLS_INDEX_BYTES_MAX, SKILLS_INDEX_URL, SKILL_INSTALL_BYTES_MAX, SKILL_SLUG, parseSkillsIndex, skillFilesOf, slugify,
+  type Bot, type MarketSkill, type Skill,
+} from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError } from '../util';
 import { writeFileAtomic } from '../store';
@@ -37,6 +41,22 @@ export function renderSkillMd(name: string, description: string, body: string): 
   const clean = parseSkillMd(body); // tolerate a body that already has frontmatter
   return `---\nname: ${name}\ndescription: ${yamlString(description || clean.description || name)}\n---\n\n${clean.body.trim()}\n`;
 }
+
+const FETCH_TIMEOUT_MS = 30_000;
+/** files fetched at once while a skill comes in */
+const AT_ONCE = 12;
+
+/** One answer as bytes, refused past `max` (what it says it is, then what came). */
+async function bytesOf(f: typeof fetch, url: string, max: number, headers: Record<string, string> = {}): Promise<Uint8Array> {
+  const res = await f(url, { headers: { 'user-agent': 'AppuBot', ...headers }, redirect: 'follow', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (Number(res.headers.get('content-length') ?? 0) > max) throw new Error('too large');
+  const buf = new Uint8Array(await res.arrayBuffer());
+  if (buf.byteLength > max) throw new Error('too large');
+  return buf;
+}
+
+const githubPath = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 
 export class SkillsService {
   constructor(private ctx: CoreCtx) {}
@@ -86,6 +106,74 @@ export class SkillsService {
     const s = this.read(bot, slug, true)!;
     this.ctx.bus.emit('skill.updated', s);
     return s;
+  }
+
+  /**
+   * A Marketplace skill (`skills.install`): its entry in appu.bot's list, then its folder at the pinned commit from
+   * GitHub (the tree, then each file), written beside the bot's other skills under a temporary name and swapped in
+   * whole, so a failure leaves what was there. A licence kept outside the folder comes along as LICENSE, with its notice.
+   */
+  async install(botId: string, slug: string): Promise<Skill> {
+    const bot = this.ctx.s.bots.require(botId);
+    if (!SKILL_SLUG.test(slug)) throw new RpcError('invalid_params', `Invalid skill: ${slug}`);
+    const f = this.ctx.deps.fetch ?? fetch;
+    let skill: MarketSkill | undefined;
+    try {
+      const index = parseSkillsIndex(JSON.parse(new TextDecoder().decode(await bytesOf(f, SKILLS_INDEX_URL, SKILLS_INDEX_BYTES_MAX))));
+      skill = index.skills.find((x) => x.slug === slug);
+    } catch (e) {
+      throw new RpcError('unavailable', `Couldn’t read the skills list: ${(e as Error).message}`);
+    }
+    if (!skill) throw notFound('Skill', slug);
+    const { repo, commit, path, folder } = skill;
+    let files: { path: string; size: number }[] | null;
+    try {
+      const tree = JSON.parse(new TextDecoder().decode(await bytesOf(f, `https://api.github.com/repos/${repo}/git/trees/${commit}?recursive=1`, 8 * 1024 * 1024, { accept: 'application/vnd.github+json' }))) as { tree?: { path: string; type: string; mode?: string; size?: number }[]; truncated?: boolean };
+      if (!Array.isArray(tree.tree) || tree.truncated) throw new Error('no tree');
+      files = skillFilesOf(tree.tree, path);
+    } catch (e) {
+      throw new RpcError('unavailable', `Couldn’t reach the skill on GitHub: ${(e as Error).message}`);
+    }
+    if (!files) throw new RpcError('invalid_params', `${skill.name} can’t be added: its folder is missing SKILL.md or is too large.`);
+    const inFolder = (p: string) => !path || p.startsWith(path + '/');
+    // the licence (and a notice it asks to keep) from outside the folder, beside the skill under their own names
+    const outside = (from: string | undefined, to: string) => (from && !inFolder(from) && !files!.some((x) => x.path === to) ? [{ from, to }] : []);
+    const extra = [...outside(skill.licence.file, 'LICENSE'), ...outside(skill.licence.notice, skill.licence.notice?.split('/').pop() ?? 'NOTICE')];
+
+    const root = this.dir(bot);
+    mkdirSync(root, { recursive: true });
+    const temp = join(root, `.${folder}.adding-${randomBytes(4).toString('hex')}`);
+    let total = 0;
+    try {
+      const raw = (p: string) => `https://raw.githubusercontent.com/${repo}/${commit}/${githubPath(p)}`;
+      const jobs = [
+        ...files.map((x) => ({ from: path ? `${path}/${x.path}` : x.path, to: x.path })),
+        ...extra,
+      ];
+      for (let i = 0; i < jobs.length; i += AT_ONCE) {
+        // every file of a batch settles before the next (or before a failure clears the folder, so none lands after)
+        const done = await Promise.allSettled(jobs.slice(i, i + AT_ONCE).map(async (j) => {
+          const bytes = await bytesOf(f, raw(j.from), SKILL_INSTALL_BYTES_MAX);
+          total += bytes.byteLength;
+          if (total > SKILL_INSTALL_BYTES_MAX) throw new Error('too large');
+          const out = join(temp, ...j.to.split('/'));
+          mkdirSync(dirname(out), { recursive: true });
+          writeFileSync(out, bytes);
+        }));
+        const failed = done.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+        if (failed) throw failed.reason;
+      }
+    } catch (e) {
+      rmSync(temp, { recursive: true, force: true });
+      throw new RpcError('unavailable', `Couldn’t download ${skill.name}: ${(e as Error).message}`);
+    }
+    const dir = join(root, folder);
+    rmSync(dir, { recursive: true, force: true });
+    renameSync(temp, dir);
+    const added = this.read(bot, folder, true);
+    if (!added) throw new RpcError('invalid_params', `${skill.name} has no SKILL.md`);
+    this.ctx.bus.emit('skill.updated', added);
+    return added;
   }
 
   delete(botId: string, name: string): { ok: true } {

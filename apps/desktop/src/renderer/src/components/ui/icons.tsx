@@ -10,6 +10,7 @@ import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusic
 import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardCopyIcon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon, UnavailableIcon } from '@hugeicons/core-free-icons';
 import { BrowserIcon } from '@hugeicons/core-free-icons';
+import { Store01Icon } from '@hugeicons/core-free-icons';
 import { AlarmClockIcon } from '@hugeicons/core-free-icons';
 import { Bug01Icon } from '@hugeicons/core-free-icons';
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons';
@@ -181,6 +182,8 @@ export const ArrowRightToLine = createIcon(ArrowRightToLineIcon, 'ArrowRightToLi
 // the Workflows page: a step that waits, one that waits for an OK, and a dry run
 export const Hourglass = createIcon(HourglassIcon, 'Hourglass');
 export const Waypoints = createIcon(Route01Icon, 'Waypoints');
+/** the Marketplace (its page in the rail) */
+export const Store = createIcon(Store01Icon, 'Store');
 export const Group = createIcon(GroupLayersIcon, 'Group');
 export const Ungroup = createIcon(UngroupLayersIcon, 'Ungroup');
 export const BringToFront = createIcon(LayerBringToFrontIcon, 'BringToFront');

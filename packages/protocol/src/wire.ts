@@ -809,6 +809,12 @@ export const Methods = {
   'skills.get': { params: z.object({ botId: Id, name: z.string() }), result: SkillSchema },
   'skills.save': { params: z.object({ botId: Id, name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema },
   'skills.delete': { params: z.object({ botId: Id, name: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * A Marketplace skill (protocol \`marketplace.ts\`), by its slug at appu.bot: the computer reads the skills' list there,
+   * then the skill's folder at its pinned commit from GitHub, into the bot's \`.claude/skills/<folder>\` (replacing one of
+   * that name), its licence beside it.
+   */
+  'skills.install': { params: z.object({ botId: Id, slug: z.string().max(48) }), result: SkillSchema },
   /** one of this computer's shared skills (`bots.exportable`), its SKILL.md read */
   'skills.getShared': { params: z.object({ name: z.string() }), result: SharedSkillTextSchema },
   'teach.start': { params: z.object({ botId: Id, name: z.string(), goal: z.string().default('') }), result: TeachSessionSchema },

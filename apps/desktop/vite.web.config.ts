@@ -12,6 +12,9 @@ import { mockPages } from './scripts/mockPages.mjs';
 
 const BACKEND = (process.env.APPUBOT_WEB_BACKEND ?? 'https://appu.bot').replace(/\/+$/, '');
 const mock = process.env.VITE_APPUBOT_MOCK === '1';
+/** the site beside the app: the Marketplace's lists and bot files (/directory, /skills), proxied in dev */
+const SITE = (process.env.APPUBOT_WEB_SITE ?? 'https://appu.bot').replace(/\/+$/, '');
+const toSite: ProxyOptions = { target: SITE, changeOrigin: true, secure: true };
 
 /** the newest version in What's new: what this build tells a computer it pairs with */
 function latestVersion(): string {
@@ -62,7 +65,9 @@ export default defineConfig({
   server: {
     port: Number(process.env.APPUBOT_WEB_PORT ?? 5199),
     strictPort: true,
-    proxy: mock ? {} : {
+    proxy: mock ? { '/directory': toSite, '/skills': toSite } : {
+      '/directory': toSite,
+      '/skills': toSite,
       '/app/v1': toBackend,
       '/app/account': toBackend,
       '/app/billing': toBackend,

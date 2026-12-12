@@ -24,7 +24,7 @@ import { APPU_WS, COMMANDS, DAY, EFFORTS, FILM_IDS, FILM_PIXEL_CHAT, HOST_NAME, 
 export interface MockOptions {
   onboarded: boolean;
   /** `?main=search&q=…` opens Search with that query; `?main=dashboard` the Dashboard (`&dashboard=empty|ask`, dev/mockDashboard.ts); `?main=library` the Library (`&library=empty`, dev/mockLibrary.ts); `?main=planning` Planning; `?main=workflows` Workflows (`&workflows=empty`, dev/mockWorkflows.ts); `?main=usage` Usage */
-  main?: 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'usage';
+  main?: 'search' | 'dashboard' | 'library' | 'planning' | 'workflows' | 'marketplace' | 'usage';
   search?: string;
   theme?: 'light' | 'dark';
   panel?: RightTab;
@@ -161,7 +161,7 @@ export function readOptions(): MockOptions {
   const panel = q.get('panel');
   return {
     onboarded: q.get('onboarding') !== '1',
-    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : q.get('main') === 'planning' ? 'planning' : q.get('main') === 'workflows' ? 'workflows' :  q.get('main') === 'usage' ? 'usage' : undefined,
+    main: q.get('main') === 'search' ? 'search' : q.get('main') === 'dashboard' ? 'dashboard' : q.get('main') === 'library' ? 'library' : q.get('main') === 'planning' ? 'planning' : q.get('main') === 'workflows' ? 'workflows' : q.get('main') === 'marketplace' ? 'marketplace' : q.get('main') === 'usage' ? 'usage' : undefined,
     search: q.get('q') ?? undefined,
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),

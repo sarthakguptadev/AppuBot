@@ -11,7 +11,7 @@
  */
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, type CloudScope } from '@appubot/client';
 import {
-  SettingsSchema, fromBase64Url, newId, setChannelCipher, webCryptoChannelCipher,
+  SettingsSchema, fromBase64Url, marketItemOf, newId, setChannelCipher, webCryptoChannelCipher,
   type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudTeamView, type CloudWorkspace, type CloudWorkspaceView,
   type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Settings, type Snapshot,
 } from '@appubot/protocol';
@@ -37,10 +37,12 @@ const PAIR_TIMEOUT_MS = 240_000;
 
 interface Pairing { publicUrl: string; key: string; token: string; deviceId: string; hostName: string; role: 'owner' | 'full'; pairedAt: number; team?: string; computer?: string }
 
-/** the sign-in page, coming back to the app (on the app its address still asks for: `?app=<slug>`, web/openApp.ts) */
+/** the sign-in page, coming back to the app (on the app or Marketplace item its address still asks for: `?app=<slug>`, `?bot=`, `?skill=`, web/openApp.ts) */
 export function signInUrl(): string {
-  const app = new URLSearchParams(location.search).get('app');
-  const next = app && /^[a-z0-9_]{1,64}$/.test(app) ? `/?app=${app}` : '/';
+  const q = new URLSearchParams(location.search);
+  const app = q.get('app');
+  const item = marketItemOf(q);
+  const next = app && /^[a-z0-9_]{1,64}$/.test(app) ? `/?app=${app}` : item ? `/?${item.kind}=${item.slug}` : '/';
   return `${WEB_BASE}/account/sign-in?next=${encodeURIComponent(next)}`;
 }
 
