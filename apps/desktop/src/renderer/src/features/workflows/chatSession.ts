@@ -1,7 +1,7 @@
 // A workflow chat's own bookkeeping, apart from the screen: what each turn changed (a card of the steps it touched, its
 // board before and after, undone or not, kept while the app runs), the lines saying the model changed, how they sit
 // among the messages, and whether a card can still be undone.
-import type { Message, WorkflowNode } from '@appubot/protocol';
+import type { FileAttachment, Message, WorkflowNode } from '@appubot/protocol';
 import { touchedIds, type WorkflowBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 
 export interface ChatCard {
@@ -24,13 +24,24 @@ export interface CursorRun {
   items: WorkflowChangeItem[];
 }
 
+/** a file put in the box, uploading until it has its attachment */
+export interface DraftFile { key: string; name: string; file?: FileAttachment }
+/** what's typed in the box and the files put with it, not yet sent */
+export interface ChatDraft { text: string; files: DraftFile[] }
 /** a chat's bookkeeping for one workflow, kept while the app runs */
-export interface ChatKept { cards: ChatCard[]; notes: ChatNote[]; unread: number; open: boolean }
+export interface ChatKept { cards: ChatCard[]; notes: ChatNote[]; unread: number; open: boolean; draft: ChatDraft }
 const kept = new Map<string, ChatKept>();
 export function keptFor(workflowId: string): ChatKept {
   let k = kept.get(workflowId);
-  if (!k) { k = { cards: [], notes: [], unread: 0, open: false }; kept.set(workflowId, k); }
+  if (!k) { k = { cards: [], notes: [], unread: 0, open: false, draft: { text: '', files: [] } }; kept.set(workflowId, k); }
   return k;
+}
+/** a blank workflow was saved under a new id: its chat's bookkeeping (open, the draft) goes with it */
+export function moveKept(from: string, to: string): void {
+  const k = kept.get(from);
+  if (!k || kept.has(to)) return;
+  kept.set(to, k);
+  kept.delete(from);
 }
 
 /** A card can't be undone (or redone) while a later card still in place touched one of its steps or connections. */

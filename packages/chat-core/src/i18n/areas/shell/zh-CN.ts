@@ -1760,6 +1760,7 @@ export default {
   'workflows.selection': '已选：{n}',
   'workflows.selected': '已选 {n} 个',
   'workflows.openRuns': '进行中的运行：{n}',
+  'workflows.stopAll': '全部停止',
   'workflows.menu.step': '步骤操作',
   'workflows.menu.connection': '连接操作',
   'workflows.menu.board': '画板操作',

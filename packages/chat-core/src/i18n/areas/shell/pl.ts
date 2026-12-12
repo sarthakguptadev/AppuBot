@@ -1874,6 +1874,7 @@ export default {
   'workflows.selection': 'Zaznaczenie: {n}',
   'workflows.selected': 'Zaznaczono: {n}',
   'workflows.openRuns': 'Otwarte uruchomienia: {n}',
+  'workflows.stopAll': 'Zatrzymaj wszystko',
   'workflows.menu.step': 'Działania kroku',
   'workflows.menu.connection': 'Działania połączenia',
   'workflows.menu.board': 'Działania tablicy',

@@ -1798,6 +1798,7 @@ export default {
   'workflows.selection': 'Seleção: {n}',
   'workflows.selected': '{n} selecionados',
   'workflows.openRuns': 'Execuções abertas: {n}',
+  'workflows.stopAll': 'Parar tudo',
   'workflows.menu.step': 'Ações da etapa',
   'workflows.menu.connection': 'Ações da conexão',
   'workflows.menu.board': 'Ações do quadro',

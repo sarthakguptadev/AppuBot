@@ -3,9 +3,9 @@
 // what each turn changed with its undo, model changes) and a small composer that knows the steps picked on the board.
 // Opening and minimising morph its size; the board's tools move aside (or the panel lifts) to make room. Files come from
 // the + menu, a paste or a drop. Escape minimises it.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type FileAttachment, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
+import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
 import { onBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 import { ArrowUp, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
@@ -16,7 +16,7 @@ import { FileTile, ImageBox } from '../chat/MediaParts';
 import { SEND } from '../chat/Composer';
 import { ModelPicker, type ModelPick } from '../providers/ModelPicker';
 import { KIND_ICON } from './NodeCard';
-import { messageText, type ChatCard, type ChatNote } from './chatSession';
+import { keptFor, messageText, type ChatCard, type ChatNote, type DraftFile } from './chatSession';
 import { useChatSession, type ChatSession, type Message } from './useChatSession';
 import type { Board } from './useBoard';
 import type { BoardHandle } from './Board';
@@ -171,12 +171,14 @@ function Log({ s }: { s: ChatSession }) {
 
 /* ------------------------------------------------------------ the composer */
 
-interface Pending { key: string; name: string; file?: FileAttachment }
-
 function Composer({ s, selected, panel }: { s: ChatSession; selected: readonly WorkflowChatStep[]; panel: React.RefObject<HTMLElement | null> }) {
   const t = useT();
-  const [text, setText] = useState('');
-  const [files, setFiles] = useState<Pending[]>([]);
+  // the draft is kept per workflow (switching tabs and back finds it as it was); an upload that ends meanwhile lands in it
+  const k = keptFor(s.workflowId);
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const { text, files } = k.draft;
+  const setText = (next: string | ((now: string) => string)) => { k.draft = { ...k.draft, text: typeof next === 'function' ? next(k.draft.text) : next }; redraw(); };
+  const setFiles = (next: (now: DraftFile[]) => DraftFile[]) => { k.draft = { ...k.draft, files: next(k.draft.files) }; redraw(); };
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const [stacked, setStacked] = useState(false);
   const picker = useRef<HTMLInputElement>(null);

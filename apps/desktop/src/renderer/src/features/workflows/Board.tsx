@@ -26,7 +26,7 @@ import { edgeTone } from './runTone';
 import { MarkLayer } from './MarkLayer';
 import { TOOL_KEYS, marksBoxes, textSizeIn, type MarkTool } from './annotations';
 import {
-  DRAG_SLOP, PORT_GAP, PORT_GLYPH_ZOOM, PORT_SIZE, GLIDE, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, cameraWay, timing, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
+  DRAG_SLOP, PORT_GAP, PORT_GLYPH_ZOOM, PORT_SIZE, GLIDE, NUDGE, NUDGE_BIG, ZOOM_STEP, boxFrom, cameraWay, timing, dotPitch, edgeMid, edgePath, fitBox, freeSpot, intersects, SPOT_GAP, portAt, snap, tidy, toBoard, toScreen, wheelZoom, zoomAt,
   type Box, type Camera, type Glide, type Point,
 } from './geometry';
 import {
@@ -241,9 +241,11 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   /* ------------------------------------------------------ editing */
   const addAt = useCallback((kind: WorkflowNode['kind'], at?: Point, from?: { id: string; side: 'in' | 'out'; branch?: WorkflowBranch }, insert?: string) => {
     if (readOnly) return;
+    const size = nodeSize({ kind });
+    const picked = !at && !from && !insert && selected.size === 1 ? byId.get([...selected][0]!) : undefined;
     const c = at ?? center();
-    const spot = freeSpot(doc.nodes, at ? c : { x: c.x - 150, y: c.y - 80 }, camRef.current.zoom);
-    const n = newNode(kind, spot, bots);
+    const want = at ? c : picked ? { x: picked.x + sizeOf(picked).w + SPOT_GAP, y: picked.y } : { x: c.x - size.w / 2, y: c.y - size.h / 2 };
+    const n = newNode(kind, freeSpot(doc.nodes, want, size, sizeOf), bots);
     if (insert) {
       const next = insertOnEdge(doc, insert, n, sizeOf);
       if (next) { change(next); setSelected(new Set([n.id])); say(t('workflows.say.inserted', { step: nameOf(n) })); }
@@ -259,7 +261,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
       return { ...d, nodes: [...d.nodes, n], edges };
     });
     setSelected(new Set([n.id]));
-  }, [doc, bots, change, setSelected, readOnly, view, sizeOf]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [doc, bots, change, selected, setSelected, readOnly, view, sizeOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickIds = () => [...selected].filter((id) => byId.has(id));
   const removeIds = (ids: string[]) => {
@@ -580,7 +582,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     if (mod && e.shiftKey && k === 'g') { e.preventDefault(); ungroupIds(ids); return; }
     if (mod && k === 'g') { e.preventDefault(); if (ids.length > 1) groupIds(ids); return; }
     if (mod && e.shiftKey && k === 'l') { e.preventDefault(); lockIds(ids); return; }
-    if (mod && e.key === 'Enter') { e.preventDefault(); onRunAll(); return; }
+    if (mod && e.key === 'Enter') { e.preventDefault(); if (!e.repeat) onRunAll(); return; }
     if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); flyTo(zoomAt(camRef.current, camRef.current.zoom * ZOOM_STEP, { x: view.w / 2, y: view.h / 2 }), 'step'); return; }
     if (mod && e.key === '-') { e.preventDefault(); flyTo(zoomAt(camRef.current, camRef.current.zoom / ZOOM_STEP, { x: view.w / 2, y: view.h / 2 }), 'step'); return; }
     if (mod && e.key === '0') { e.preventDefault(); flyTo(zoomAt(camRef.current, 1, { x: view.w / 2, y: view.h / 2 }), 'step'); return; }

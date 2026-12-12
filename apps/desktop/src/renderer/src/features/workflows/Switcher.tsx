@@ -23,13 +23,15 @@ export const RUN_TONE: Record<WorkflowRun['status'], 'online' | 'busy' | 'idle' 
 /** kinds that are notes on the board, not steps */
 const NOT_STEPS = new Set(['text', 'note', 'shape']);
 export const stepCount = (w: Pick<Workflow, 'nodes'>): number => w.nodes.filter((n) => !NOT_STEPS.has(n.kind)).length;
-export const isPaused = (w: Pick<Workflow, 'enabled' | 'nodes'>): boolean => !w.enabled && w.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
+/** a trigger that starts runs by itself (a schedule, or a message coming in): what Pause stops */
+export const startsItself = (nodes: Workflow['nodes']): boolean => nodes.some((n) => n.kind === 'trigger' && n.trigger.type !== 'manual');
+export const isPaused = (w: Pick<Workflow, 'enabled' | 'nodes'>): boolean => !w.enabled && startsItself(w.nodes);
 
 type Edit = { kind: 'workflow'; value: string } | { kind: 'folder'; id: string; value: string; before: string };
 
-export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, hasSchedule, readOnly: lockedHere = false, versions = [], viewing = null, versionsDisabled = false, onVersion, onExport, onImport }: {
+export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, onNew, onDryRun, canRun, selfStarting, readOnly: lockedHere = false, versions = [], viewing = null, versionsDisabled = false, onVersion, onExport, onImport }: {
   workflow: Workflow; blank: boolean; onSave: (patch: { name?: string; enabled?: boolean }) => void; onDelete: () => void; list: Workflow[];
-  onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; hasSchedule: boolean; readOnly?: boolean;
+  onPick: (id: string) => void; onNew: () => void; onDryRun: () => void; canRun: boolean; selfStarting: boolean; readOnly?: boolean;
   /** the saved versions (newest first), the one on screen (null: the live board), and opening one (null: back to live) */
   versions?: WorkflowVersionInfo[]; viewing?: string | null; versionsDisabled?: boolean; onVersion?: (id: string | null) => void;
   onExport?: () => void; onImport?: () => void;
@@ -114,7 +116,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
           { label: t('workflows.folders.new'), icon: FolderPlus, onSelect: newFolder },
         ],
       }] : []),
-      ...(hasSchedule ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => onSave({ enabled: !w.enabled }) }] : []),
+      ...(selfStarting ? [{ label: w.enabled ? t('workflows.pause') : t('workflows.resume'), icon: w.enabled ? Pause : Play, onSelect: () => onSave({ enabled: !w.enabled }) }] : []),
       ...(!blank ? [{ label: t('workflows.duplicate'), icon: Copy, onSelect: () => void duplicate() }] : []),
       ...(!blank && onExport ? [{ label: t('workflows.export'), icon: Download, onSelect: onExport }] : []),
       { label: t('workflows.dryRun'), icon: FlaskConical, disabled: !canRun, onSelect: onDryRun },

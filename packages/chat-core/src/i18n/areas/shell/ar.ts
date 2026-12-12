@@ -1950,6 +1950,7 @@ export default {
   'workflows.selection': 'التحديد: {n}',
   'workflows.selected': 'المحدد: {n}',
   'workflows.openRuns': 'التشغيلات المفتوحة: {n}',
+  'workflows.stopAll': 'إيقاف الكل',
   'workflows.menu.step': 'إجراءات الخطوة',
   'workflows.menu.connection': 'إجراءات الاتصال',
   'workflows.menu.board': 'إجراءات اللوحة',

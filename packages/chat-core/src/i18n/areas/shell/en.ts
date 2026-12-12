@@ -1853,6 +1853,7 @@ export const en = {
   'workflows.selection': 'Selection: {n}',
   'workflows.selected': '{n} selected',
   'workflows.openRuns': 'Open runs: {n}',
+  'workflows.stopAll': 'Stop all',
   'workflows.menu.step': 'Step actions',
   'workflows.menu.connection': 'Connection actions',
   'workflows.menu.board': 'Board actions',

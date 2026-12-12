@@ -22,7 +22,7 @@ import { textSizeIn } from './annotations';
 import type { Camera } from './geometry';
 import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
-import { Switcher } from './Switcher';
+import { Switcher, startsItself } from './Switcher';
 import { VersionBar } from './Versions';
 import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { StartPicker } from './StartPicker';
@@ -33,6 +33,7 @@ import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
 import { WorkflowChatDock } from './WorkflowChat';
 import { trackChanges } from './workflowChatClient';
+import { moveKept } from './chatSession';
 import type { Placement } from './chatLayout';
 import './workflows.css';
 
@@ -42,8 +43,10 @@ let kept = { minimap: false, hud: true };
  * workflows open as tabs (+ opens one each time; none is saved until it's changed, run or renamed) */
 const trails = new Map<string, Trail>();
 const blankTabs = new Map<string, Workflow[]>();
+/** a blank workflow saved under a new id keeps its page (its undo, camera, tool and chat) under the id it had */
+const pageKeys = new Map<string, string>();
 /** forgets the session's back and forward and its blank tabs (a new session, and between tests) */
-export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(); }
+export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(); pageKeys.clear(); }
 
 export { RUN_TONE } from './Switcher';
 
@@ -168,6 +171,8 @@ export function WorkflowsView() {
   };
   // a blank workflow was saved: its tab keeps its place under the new id (and stays on screen if it was)
   const created = (from: string, id: string) => {
+    pageKeys.set(id, pageKeys.get(from) ?? from);
+    moveKept(from, id);
     setBlanks((blankTabs.get(computer) ?? []).filter((b) => b.id !== from));
     if (from === spare.id) setSpare(blankWorkflow(t('workflows.new')));
     const now = trails.get(computer) ?? NO_TRAIL;
@@ -246,7 +251,7 @@ export function WorkflowsView() {
       actions={<div ref={setActionsAt} className="contents" />}
     >
       {shown ? (
-        <BoardGuard key={shown.id}>
+        <BoardGuard key={pageKeys.get(shown.id) ?? shown.id}>
           <Page
             workflow={shown}
             blank={!current}
@@ -398,8 +403,11 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   }, [w.id, wantedStep, board.doc.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => settling.current?.(), []);
   const canTidy = board.doc.nodes.length > 1;
-  const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
-  const paused = !w.enabled && hasSchedule;
+  // Run workflow (its button, Ctrl+Enter) starts a run only on the live board with none going; Stop takes over meanwhile
+  const canRun = !readOnly && !preview && board.doc.nodes.length > 0;
+  const going = runs.some((r) => !r.dryRun && isLiveRun(r));
+  const selfStarting = startsItself(board.doc.nodes);
+  const paused = !w.enabled && selfStarting;
   // an empty board (or a new one not yet touched) offers workflows to start from, until Blank is picked
   const [startDismissed, setStartDismissed] = useState(false);
   const starting = !startDismissed && !viewingPast && !readOnly && !preview && (board.doc.nodes.length === 0 || (blank && board.doc.nodes === w.nodes));
@@ -461,9 +469,10 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
           current={run}
           viewing={viewingPast}
           paused={paused}
-          canRun={!readOnly && !preview && board.doc.nodes.length > 0}
+          canRun={canRun}
           onRun={() => void start()}
           onStop={(id) => void stopRun(id)}
+          onStopAll={(ids) => { for (const id of ids) void stopRun(id); }}
           onView={setViewing}
           onResume={readOnly ? undefined : () => save({ enabled: true })}
           older={older}
@@ -499,7 +508,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
           onCamera={onCamera}
           fitCover={chatAllowed ? place.cover : 0}
           onRunStep={(id, only, replay) => void start({ from: id, only, replay })}
-          onRunAll={() => { if (board.doc.nodes.length && !viewingPast && !readOnly) void start(); }}
+          onRunAll={() => { if (canRun && !viewingPast && !going) void start(); }}
           onStop={() => { if (run) void stopRun(run.id); }}
           onRetry={() => { if (run) void retryRun(run.id); }}
           onAnswer={(nodeId, approve, note) => { if (run) void answerRun(run.id, approve, note, nodeId); }}
@@ -510,7 +519,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
         <div role="status" className="sr-only">{updating ? t('workflows.updating') : ''}</div>
         {hud ? (
           <>
-            <Switcher workflow={w} blank={blank} readOnly={readOnly} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} hasSchedule={hasSchedule} versions={versions} viewing={preview?.id ?? null} versionsDisabled={!!run && isLiveRun(run)} onVersion={(id) => void openVersion(id)} onExport={() => void exportWorkflow({ ...w, ...board.doc }, bots)} onImport={() => pickWorkflowFile(setImporting)} />
+            <Switcher workflow={w} blank={blank} readOnly={readOnly} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} selfStarting={selfStarting} versions={versions} viewing={preview?.id ?? null} versionsDisabled={!!run && isLiveRun(run)} onVersion={(id) => void openVersion(id)} onExport={() => void exportWorkflow({ ...w, ...board.doc }, bots)} onImport={() => pickWorkflowFile(setImporting)} />
             {preview ? <VersionBar at={preview.at} onBack={() => void openVersion(null)} onMakeCurrent={readOnly ? undefined : () => void makeCurrent()} /> : <ToolBar tool={tool} onTool={setTool} onSearch={() => handle.current?.openSearch()} onAdd={() => handle.current?.openAdd()} compact={compact || (chatAllowed && place.compact)} shift={chatAllowed ? place.shift : 0} readOnly={viewingPast || readOnly} />}
             <ZoomBar
               cam={cam}

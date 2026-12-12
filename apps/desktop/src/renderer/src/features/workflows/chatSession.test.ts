@@ -96,3 +96,17 @@ describe('the builder\'s cursor', () => {
     expect(matchLanes(lanes, centre, [{ x: 2100, y: 0 }, { x: 0, y: 0 }])).toEqual([['c', 'd', 'gone'], ['a', 'b']]);
   });
 });
+
+describe('the chat\'s draft', () => {
+  it('is kept per workflow, and goes with a blank workflow saved under a new id', async () => {
+    const { keptFor, moveKept } = await import('./chatSession');
+    keptFor('wfl_x').draft = { text: 'add a step', files: [] };
+    expect(keptFor('wfl_y').draft.text).toBe('');
+    expect(keptFor('wfl_x').draft.text).toBe('add a step');
+    keptFor('wfl_blank').open = true;
+    keptFor('wfl_blank').draft = { text: 'half typed', files: [] };
+    moveKept('wfl_blank', 'wfl_saved');
+    expect(keptFor('wfl_saved').draft.text).toBe('half typed');
+    expect(keptFor('wfl_saved').open).toBe(true);
+  });
+});

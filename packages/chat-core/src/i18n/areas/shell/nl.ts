@@ -1798,6 +1798,7 @@ export default {
   'workflows.selection': 'Selectie: {n}',
   'workflows.selected': '{n} geselecteerd',
   'workflows.openRuns': 'Open runs: {n}',
+  'workflows.stopAll': 'Alles stoppen',
   'workflows.menu.step': 'Stapacties',
   'workflows.menu.connection': 'Verbindingsacties',
   'workflows.menu.board': 'Bordacties',

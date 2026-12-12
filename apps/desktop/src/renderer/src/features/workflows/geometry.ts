@@ -123,12 +123,32 @@ export function edgeMid(a: Point, b: Point): Point {
   return { x, y };
 }
 
-/** a free place for a new step near `at`: moved along by 40px (at least a grid step on screen) while one sits there */
-export function freeSpot(nodes: readonly WorkflowNode[], at: Point, zoom = 1): Point {
-  const step = Math.max(WORKFLOW_GRID, 40 / zoom);
-  let p = { x: snap(at.x), y: snap(at.y) };
-  for (let i = 0; i < 50 && nodes.some((n) => Math.abs(n.x - p.x) < 4 && Math.abs(n.y - p.y) < 4); i++) p = { x: snap(p.x + step), y: snap(p.y + step) };
-  return p;
+/** room kept clear around each step when a new one is placed */
+export const SPOT_GAP = 40;
+/** past this many places to try, a new step goes below everything */
+const SPOT_TRIES = 40_000;
+
+/**
+ * Where a new step `size` big goes near `at` (its top-left corner): there when it overlaps no step (with `SPOT_GAP`
+ * around each), else the nearest place beside or below a step (or above, left of one) that is clear, nearest by
+ * a distance that favours the right (steps run left to right) over below, above and left; with none, below everything.
+ */
+export function freeSpot(nodes: readonly WorkflowNode[], at: Point, size: { w: number; h: number }, sizeOf: (n: WorkflowNode) => { w: number; h: number } = nodeSize): Point {
+  const start = { x: snap(at.x), y: snap(at.y) };
+  const boxes = nodes.map((n) => ({ x: n.x, y: n.y, ...sizeOf(n) }));
+  const clear = (p: Point) => !boxes.some((b) => p.x < b.x + b.w + SPOT_GAP && p.x + size.w + SPOT_GAP > b.x && p.y < b.y + b.h + SPOT_GAP && p.y + size.h + SPOT_GAP > b.y);
+  if (clear(start)) return start;
+  const xs = [...new Set([start.x, ...boxes.flatMap((b) => [snap(b.x + b.w + SPOT_GAP), snap(b.x - size.w - SPOT_GAP), snap(b.x)])])];
+  const ys = [...new Set([start.y, ...boxes.flatMap((b) => [snap(b.y + b.h + SPOT_GAP), snap(b.y - size.h - SPOT_GAP), snap(b.y)])])];
+  const far = (p: Point) => { const dx = p.x - start.x; const dy = p.y - start.y; return Math.hypot(dx < 0 ? dx * 2 : dx, dy * (dy < 0 ? 2.5 : 2)); };
+  let best: Point | null = null;
+  if (xs.length * ys.length <= SPOT_TRIES) {
+    for (const x of xs) for (const y of ys) {
+      const p = { x, y };
+      if ((!best || far(p) < far(best)) && clear(p)) best = p;
+    }
+  }
+  return best ?? { x: start.x, y: snap(Math.max(...boxes.map((b) => b.y + b.h)) + SPOT_GAP) };
 }
 
 

@@ -1760,6 +1760,7 @@ export default {
   'workflows.selection': '선택: {n}',
   'workflows.selected': '{n}개 선택됨',
   'workflows.openRuns': '열린 실행: {n}',
+  'workflows.stopAll': '모두 중지',
   'workflows.menu.step': '단계 작업',
   'workflows.menu.connection': '연결 작업',
   'workflows.menu.board': '보드 작업',

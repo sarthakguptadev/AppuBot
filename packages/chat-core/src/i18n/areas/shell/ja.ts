@@ -1760,6 +1760,7 @@ export default {
   'workflows.selection': '選択: {n}',
   'workflows.selected': '{n} 件選択中',
   'workflows.openRuns': '開いている実行: {n}',
+  'workflows.stopAll': 'すべて停止',
   'workflows.menu.step': 'ステップの操作',
   'workflows.menu.connection': '接続の操作',
   'workflows.menu.board': 'ボードの操作',

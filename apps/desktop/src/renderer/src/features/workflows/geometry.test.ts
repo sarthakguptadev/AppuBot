@@ -37,7 +37,21 @@ describe('the board', () => {
   });
   it('boxes everything, and steps a new place along while one is taken', () => {
     expect(boundsOf([node('a', 0, 0), node('b', 400, 100)])).toEqual({ x: 0, y: 0, w: 760, h: 340 });
-    expect(freeSpot([node('a', 0, 0)], { x: 0, y: 0 })).toEqual({ x: 40, y: 40 });
+    expect(freeSpot([], { x: 3, y: 5 }, { w: 300, h: 240 })).toEqual({ x: 0, y: 8 });
+  });
+  it('places a new step clear of every step by its size, beside one before above it', () => {
+    const size = { w: 300, h: 240 };
+    const overlaps = (p: { x: number; y: number }, nodes: WorkflowNode[]) => nodes.some((n) => p.x < n.x + 360 && p.x + size.w > n.x && p.y < n.y + 240 && p.y + size.h > n.y);
+    const one = [node('t', 0, 0, 'trigger')];
+    const a = freeSpot(one, { x: 8, y: 0 }, size, () => ({ w: 300, h: 160 }));
+    expect(a).toEqual({ x: 344, y: 0 });
+    const two = [node('t', 0, 0), node('p', 400, 0)];
+    const b = freeSpot(two, { x: 200, y: 40 }, size, () => ({ w: 360, h: 240 }));
+    expect(overlaps(b, two)).toBe(false);
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    const many = Array.from({ length: 30 }, (_, i) => node(`n${i}`, (i % 6) * 400, Math.floor(i / 6) * 300));
+    const c = freeSpot(many, { x: 0, y: 0 }, size, () => ({ w: 360, h: 240 }));
+    expect(overlaps(c, many)).toBe(false);
   });
   it('tidies into columns by how steps are joined, keeping locked steps, and says when nothing would move', () => {
     const nodes = [node('t', 500, 300, 'trigger'), node('a', 40, 0), node('b', 40, 600), { ...node('l', 999, 999), locked: true } as WorkflowNode];

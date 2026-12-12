@@ -40,13 +40,17 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
   docRef.current = doc;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // where a save goes: read when it goes, so one waiting as a blank workflow is saved under its new id goes there
+  const target = useRef({ id: w.id, persist });
+  target.current = { id: w.id, persist };
   const flush = useCallback(() => {
     if (!timer.current) return;
     clearTimeout(timer.current);
     timer.current = null;
-    if (persist) persist(docRef.current);
-    else void saveWorkflow(w.id, docRef.current);
-  }, [w.id, persist]);
+    const { id, persist: keep } = target.current;
+    if (keep) keep(docRef.current);
+    else void saveWorkflow(id, docRef.current);
+  }, []);
   useEffect(() => { if (!timer.current) setDoc(docOf(w)); }, [w.nodes, w.edges, w.groups, w.annotations, w.strokes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => flush(), [flush]);
 

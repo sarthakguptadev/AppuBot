@@ -393,9 +393,22 @@ const timeName = (v: string) => {
   return new Date(2026, 0, 1, h ?? 0, m ?? 0).toLocaleTimeString(document.documentElement.lang || [], { hour: '2-digit', minute: '2-digit' });
 };
 
+/** the chips' state once the saved schedule is `saved`: as they are when they already say it, else read from it */
+export function schedFollowing(sched: SchedState, saved: string | null): SchedState {
+  return saved === null || cronOf(sched) === saved ? sched : schedFrom(saved);
+}
+
 function TriggerBody({ node: n, locked, onChange }: { node: Extract<WorkflowNode, { kind: 'trigger' }>; locked: boolean; onChange: (p: Patch) => void }) {
   const t = useT();
-  const [sched, setSched] = useState<SchedState>(() => (n.trigger.type === 'schedule' ? schedFrom(n.trigger.cron) : DEFAULT_SCHED));
+  const saved = n.trigger.type === 'schedule' ? n.trigger.cron : null;
+  const [sched, setSched] = useState<SchedState>(() => (saved !== null ? schedFrom(saved) : DEFAULT_SCHED));
+  // the chips follow the saved schedule when it changes from elsewhere (undo, the chat's bot, a version brought back)
+  const [seen, setSeen] = useState(saved);
+  if (seen !== saved) {
+    setSeen(saved);
+    const next = schedFollowing(sched, saved);
+    if (next !== sched) setSched(next);
+  }
   const patch = (p: Partial<SchedState>) => {
     const next = { ...sched, ...p };
     setSched(next);

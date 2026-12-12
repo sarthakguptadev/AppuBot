@@ -92,3 +92,14 @@ describe('controls inside a step', () => {
     expect(node().x).toBe(x);
   });
 });
+
+describe('a schedule\'s chips', () => {
+  it('follow the saved schedule when it changes from elsewhere, and stay as they are when they already say it', async () => {
+    const { schedFollowing } = await import('./NodeCard');
+    const { schedFrom } = await import('../routines/SchedulePicker');
+    const hourly = schedFrom('0 * * * *');
+    expect(schedFollowing(hourly, '0 * * * *')).toBe(hourly);
+    expect(schedFollowing(hourly, '0 8 * * *')).toEqual(schedFrom('0 8 * * *'));
+    expect(schedFollowing(hourly, null)).toBe(hourly);
+  });
+});

@@ -1760,6 +1760,7 @@ export default {
   'workflows.selection': 'ที่เลือก: {n}',
   'workflows.selected': 'เลือก {n} รายการ',
   'workflows.openRuns': 'การเรียกใช้ที่เปิดอยู่: {n}',
+  'workflows.stopAll': 'หยุดทั้งหมด',
   'workflows.menu.step': 'การทำงานของขั้นตอน',
   'workflows.menu.connection': 'การทำงานของการเชื่อมต่อ',
   'workflows.menu.board': 'การทำงานของบอร์ด',

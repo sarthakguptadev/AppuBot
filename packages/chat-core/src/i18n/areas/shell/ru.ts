@@ -1874,6 +1874,7 @@ export default {
   'workflows.selection': 'Выбрано: {n}',
   'workflows.selected': 'Выбрано: {n}',
   'workflows.openRuns': 'Открытых запусков: {n}',
+  'workflows.stopAll': 'Остановить все',
   'workflows.menu.step': 'Действия с шагом',
   'workflows.menu.connection': 'Действия со связью',
   'workflows.menu.board': 'Действия с доской',

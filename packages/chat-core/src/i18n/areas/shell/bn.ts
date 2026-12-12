@@ -1798,6 +1798,7 @@ export default {
   'workflows.selection': 'বাছাই: {n}',
   'workflows.selected': '{n}টি বাছাই করা',
   'workflows.openRuns': 'খোলা রান: {n}',
+  'workflows.stopAll': 'সব থামান',
   'workflows.menu.step': 'ধাপের কাজ',
   'workflows.menu.connection': 'সংযোগের কাজ',
   'workflows.menu.board': 'বোর্ডের কাজ',

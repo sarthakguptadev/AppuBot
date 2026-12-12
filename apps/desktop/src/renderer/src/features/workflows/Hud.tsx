@@ -88,7 +88,7 @@ const took = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000)
  * its play, the step the run is at (where it waits on someone, failed, or is going; a click shows it on the board),
  * then the history of runs, and Run workflow; while a run goes, the runs open, its progress and Stop instead.
  */
-export function RunControls({ runs, current, viewing, paused, canRun, older, onRun, onStop, onView, onResume, onOlder, onShowStep }: {
+export function RunControls({ runs, current, viewing, paused, canRun, older, onRun, onStop, onStopAll, onView, onResume, onOlder, onShowStep }: {
   runs: WorkflowRun[];
   /** the run the board shows */
   current?: WorkflowRun;
@@ -100,6 +100,8 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
   older: boolean;
   onRun: () => void;
   onStop: (runId: string) => void;
+  /** every open run stopped, the queued ones too */
+  onStopAll: (runIds: string[]) => void;
   onView: (runId: string | null) => void;
   /** absent: the workflow can't be changed here, so it shows paused without Resume */
   onResume?: () => void;
@@ -178,7 +180,11 @@ export function RunControls({ runs, current, viewing, paused, canRun, older, onR
             <>
               <Menu
                 align="end"
-                items={open.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: r.status === 'queued' ? t('workflows.status.queued') : runTime(t, r.startedAt ?? r.createdAt), checked: going.id === r.id, onSelect: () => onView(r.id) }))}
+                items={[
+                  ...open.map((r) => ({ label: t('workflows.run.n', { n: r.number }), hint: r.status === 'queued' ? t('workflows.status.queued') : runTime(t, r.startedAt ?? r.createdAt), checked: going.id === r.id, onSelect: () => onView(r.id) })),
+                  'separator' as const,
+                  { label: t('workflows.stopAll'), icon: Square, onSelect: () => onStopAll(open.map((r) => r.id)) },
+                ]}
                 trigger={(p) => <button {...p} type="button" className="wf-top-btn"><StatusOrb state="working" size={14} />{t('workflows.openRuns', { n: open.length })}</button>}
               />
               <span className="mx-1.5 h-5 w-px bg-[var(--wf-line)]" />
