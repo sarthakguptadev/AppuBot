@@ -4,7 +4,7 @@
  * open it; name and edit it; pin, read state and place; what else it has; delete last, set apart. Callers pass the
  * actions, so the same rows run on the computer on screen or on one under All (features/cloud/awayActions.ts).
  */
-import { Archive, Bot, CircleCheck, Copy, Download, Folder, FolderMinus, FolderOpen, FolderPlus, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
+import { Archive, CircleCheck, Copy, Download, Folder, FolderMinus, FolderOpen, FolderPlus, Mail, MessageCircle, Pencil, Pin, RefreshCw, Settings, Square, Trash2, Unarchive, Users } from '../ui/icons';
 import type { MenuItem, MenuItems } from '../ui/Menu';
 import { tidy } from '../ui/contextMenuEvents';
 import { t } from '../../lib/i18n';
@@ -142,9 +142,9 @@ export interface NewMenu {
 export function newMenuItems(n: NewMenu): MenuItems {
   return [
     n.computers?.length
-      ? { label: t('sidebar.newBot'), icon: Bot, onSelect: () => {}, items: n.computers }
-      : { label: t('sidebar.newBot'), icon: Bot, shortcut: commandLabel('newBot'), onSelect: n.on.bot },
-    ...(n.groups ? [{ label: t('sidebar.newGroup'), icon: Users, onSelect: n.on.group }] : []),
-    ...(n.folders ? [{ label: t('sidebar.newFolder'), icon: FolderPlus, onSelect: n.on.folder }] : []),
+      ? { label: t('sidebar.newBot'), onSelect: () => {}, items: n.computers }
+      : { label: t('sidebar.newBot'), shortcut: commandLabel('newBot'), onSelect: n.on.bot },
+    ...(n.groups ? [{ label: t('sidebar.newGroup'), onSelect: n.on.group }] : []),
+    ...(n.folders ? [{ label: t('sidebar.newFolder'), onSelect: n.on.folder }] : []),
   ];
 }

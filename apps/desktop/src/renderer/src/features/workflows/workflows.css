@@ -139,8 +139,11 @@
 .wf-tab[data-dragged] { z-index: 2; }
 .wf-tab-title { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .wf-tab-busy { display: grid; flex: none; place-items: center; }
-.wf-tab-close { position: relative; display: grid; flex: none; place-items: center; width: 20px; height: 20px; margin-inline-start: auto; border-radius: 999px; color: var(--wf-muted); opacity: 0; }
+.wf-tab-close { position: absolute; inset-inline-end: 6px; top: 50%; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; color: var(--wf-muted); opacity: 0; translate: 0 -50%; }
 .wf-tab:hover:not([data-renaming]) .wf-tab-close { background: var(--wf-hover); opacity: 1; }
+.wf-tab:hover:not([data-renaming]) .wf-tab-title { mask-image: linear-gradient(to left, transparent 22px, #000 34px); }
+.wf-tab:hover:not([data-renaming]) .wf-tab-title:dir(rtl) { mask-image: linear-gradient(to right, transparent 22px, #000 34px); }
+.wf-tab-row[data-single] .wf-tab:hover .wf-tab-title { mask-image: none; }
 .wf-tab-close:hover { background: color-mix(in srgb, var(--wf-fg) 10%, transparent) !important; color: var(--wf-fg); }
 .wf-tab[data-renaming] .wf-tab-close { pointer-events: none; }
 .wf-tab-row[data-single] .wf-tab-close { display: none; }
