@@ -1,12 +1,12 @@
 /**
- * The status orb (statusOrb.ts, StatusOrb.tsx): each state's look is its own (a swirl, an open ring, a check, a grey
+ * The status orb (orbEngine.ts, StatusOrb.tsx): each state's look is its own (a swirl, an open ring, a check, a grey
  * square), done and stopped play their beats and come to rest, reduced motion shows a still frame, and where it can't
  * draw (this test DOM) it is an empty box of its size that only a loader announces.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ORB_TARGET, orbGoal, orbStill, orbsSupported } from './statusOrb';
+import { ORB_TARGET, orbGoal, orbStill, orbsSupported } from './orbEngine';
 import { StatusOrb } from './StatusOrb';
 
 describe('status orb', () => {

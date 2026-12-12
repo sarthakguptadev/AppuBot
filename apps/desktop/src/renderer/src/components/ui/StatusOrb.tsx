@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { cn } from './cn';
 import { t } from '../../lib/i18n';
-import { addOrb, orbsSupported, removeOrb, setOrb, type Orb, type OrbState } from './statusOrb';
+import { addOrb, orbsSupported, removeOrb, setOrb, type Orb, type OrbState } from './orbEngine';
 
-export type { OrbState } from './statusOrb';
+export type { OrbState } from './orbEngine';
 
 /**
  * A bot's or a run's state as a small living light: working, waiting on you, done, stopped. Its glow spills past its
