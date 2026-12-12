@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { threadTitle, updatedAgoText } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type UsageSummary } from '@appubot/protocol';
 import { ArrowLeft, Download, RefreshCw } from '../../components/ui/icons';
-import { Button, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { rpc } from '../../lib/gateway';
 import { onTurnDone } from '../../lib/events';
@@ -166,34 +166,35 @@ export function UsagePage() {
       title={<>{t('settings.page.usage')}{narrow ? <span className="font-normal text-muted"> / {computer.name}</span> : null}</>}
       titleRef={title}
       className="usage-page"
-      lead={narrow ? <Button size="icon-xs" variant="ghost" icon={ArrowLeft} aria-label={t('common.back')} className="no-drag rounded-full" onClick={() => ui.closePage()} /> : null}
+      lead={narrow ? <button type="button" aria-label={t('common.back')} className="usage-top-icon no-drag" data-rtl-mirror onClick={() => ui.closePage()}><Icon icon={ArrowLeft} size={17} /></button> : null}
       actions={(
         <>
           <MachineMeter />
           <UsagePicker variant="header" label={t('prefs.usage.col.bot')} value={botId} onChange={setBotId} options={[{ value: '', label: t('prefs.usage.allBots') }, ...bots.map((b) => ({ value: b.id, label: b.name })), ...(workflows || botId === USAGE_WORKFLOWS_DIR ? [{ value: USAGE_WORKFLOWS_DIR, label: t('workflows.title') }] : [])]} />
           <UsagePicker variant="header" label={t('prefs.usage.metric')} value={metric} onChange={setMetric} options={[{ value: 'cost', label: t('prefs.usage.col.cost') }, { value: 'tokens', label: t('prefs.usage.col.tokens') }]} />
           <UsagePicker variant="header" label={t('prefs.usage.range')} value={period} onChange={setPeriod} options={USAGE_PERIODS.map((p) => ({ value: p, label: periods[p] }))} />
-          <div className="flex items-center gap-1">
+          <span aria-hidden className="usage-top-sep" />
+          <div className="flex items-center gap-0.5">
             {data && !tooOld(data) ? (
               <Tooltip label={t('prefs.usage.exportCsv')}>
-                <Button size="icon-xs" variant="ghost" icon={Download} aria-label={t('prefs.usage.exportCsv')} className="rounded-full" onClick={exportCsv} />
+                <button type="button" aria-label={t('prefs.usage.exportCsv')} className="usage-top-icon" onClick={exportCsv}><Icon icon={Download} size={16} /></button>
               </Tooltip>
             ) : null}
             <Tooltip label={t('prefs.usage.readAgain')}>
-              <Button size="icon-xs" variant="ghost" icon={RefreshCw} aria-label={t('prefs.usage.readAgain')} aria-busy={loading} className={cn('rounded-full', loading && 'disabled:opacity-100 [&_svg]:animate-[spin_600ms_linear_infinite] motion-reduce:[&_svg]:animate-none')} disabled={loading} onClick={() => void reload()} />
+              <button type="button" aria-label={t('prefs.usage.readAgain')} aria-busy={loading} disabled={loading} className={cn('usage-top-icon', loading && '[&_svg]:animate-[spin_600ms_linear_infinite] motion-reduce:[&_svg]:animate-none')} onClick={() => void reload()}><Icon icon={RefreshCw} size={16} /></button>
             </Tooltip>
           </div>
         </>
       )}
     >
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]" aria-busy={loading}>
-        <div className="@container mx-auto flex w-full max-w-[1200px] flex-col gap-8 p-6 @min-[850px]:gap-12 @min-[850px]:px-12 @min-[850px]:py-8">
+      <div ref={scroller} className="usage-canvas min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]" aria-busy={loading}>
+        <div className="@container mx-auto flex w-full max-w-[1200px] flex-col gap-4 p-4 @min-[850px]:p-6">
           {elsewhere.answers.length && data ? (
-            <div className="-mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-ui text-muted">
+            <div className="usage-muted flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
               {elsewhere.answers.map(({ c, at: when }) => (
                 <span key={c.key} className="inline-flex min-w-0 items-center gap-1.5">
-                  <span className="grid size-4 shrink-0 place-items-center text-fg-2"><ComputerIcon c={c} size={14} quiet /></span>
-                  <span className="truncate text-fg-2">{c.name}</span>
+                  <span className="grid size-4 shrink-0 place-items-center text-[var(--u-fg-2)]"><ComputerIcon c={c} size={14} quiet /></span>
+                  <span className="truncate text-[var(--u-fg-2)]">{c.name}</span>
                   <span className="shrink-0 tabular-nums">{updatedAgoText(when, now)}</span>
                 </span>
               ))}
@@ -203,12 +204,12 @@ export function UsagePage() {
             failed || error ? (
               <UsageNotice>
                 <p>{t('prefs.usage.failed')}</p>
-                <Button size="sm" variant="secondary" className="mt-3" onClick={() => void reload()}>{t('prefs.voice.retry')}</Button>
+                <button type="button" className="usage-cta mt-3" onClick={() => void reload()}>{t('prefs.voice.retry')}</button>
               </UsageNotice>
             ) : (
-              <div className="flex flex-col gap-6">
-                <p className="text-ui text-muted">{t('prefs.usage.loading')}</p>
-                <div className="h-[280px] rounded-control-sm bg-surface" />
+              <div className="usage-card flex flex-col gap-4">
+                <p className="usage-muted">{t('prefs.usage.loading')}</p>
+                <div className="h-[280px] rounded-[10px] bg-[var(--u-panel)]" />
               </div>
             )
           ) : tooOld(data) ? (
@@ -225,5 +226,5 @@ export function UsagePage() {
 }
 
 function UsageNotice({ children }: { children: ReactNode }) {
-  return <div className="rounded-control-sm bg-surface p-4 text-copy text-fg-2">{children}</div>;
+  return <div className="usage-card text-copy text-[var(--u-fg-2)]">{children}</div>;
 }

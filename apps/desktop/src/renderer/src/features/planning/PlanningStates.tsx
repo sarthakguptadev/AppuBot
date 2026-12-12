@@ -19,23 +19,23 @@ export function clockChangeIn(days: readonly number[]): number | undefined {
 export function ClockBand({ day }: { day: number }) {
   const t = useT();
   const when = new Date(day).toLocaleDateString(intlLocale(), { weekday: 'long', month: 'long', day: 'numeric' });
-  return <p className="squircle rounded-[8px] bg-warning-soft px-3 py-1.5 text-note text-warning">{t('planning.clockChange', { day: when })}</p>;
+  return <p className="plan-band">{t('planning.clockChange', { day: when })}</p>;
 }
 
 /** grey day cards in the view's shape, while the routines are first read */
 export function PlanSkeleton({ view }: { view: 'day' | 'week' | 'month' }) {
   const t = useT();
   const cards = view === 'month' ? 35 : view === 'week' ? 7 : 0;
-  const bar = 'plan-pulse squircle rounded-[6px] bg-surface-2';
+  const bar = 'plan-pulse plan-bar';
   return (
     <div role="status" aria-busy="true" aria-label={t('ui.loading')} className="ab-skeleton">
       {view === 'day' ? (
-        <div className="flex flex-col gap-2">{Array.from({ length: 4 }, (_, i) => <div key={i} className={cn(bar, 'h-12')} />)}</div>
+        <div className="plan-ghost flex flex-col gap-2">{Array.from({ length: 4 }, (_, i) => <div key={i} className={cn(bar, 'h-12')} />)}</div>
       ) : (
         <div className="grid grid-cols-7 gap-1.5 @max-[920px]:grid-cols-1">
           {Array.from({ length: cards }, (_, i) => (
-            <div key={i} className={cn('squircle flex flex-col gap-1.5 rounded-[12px] p-1.5 shadow-[inset_0_0_0_1px_var(--ab-hairline)]', view === 'week' ? 'min-h-48' : 'min-h-28', '@max-[920px]:min-h-0')}>
-              <div className={cn(bar, 'h-6 w-1/2')} />
+            <div key={i} className={cn('plan-ghost flex flex-col gap-1', view === 'week' ? 'min-h-48' : 'min-h-28', '@max-[920px]:min-h-0')}>
+              <div className={cn(bar, 'h-7 w-1/2')} />
               <div className={cn(bar, 'h-8')} />
               <div className={cn(bar, 'h-8')} />
             </div>
@@ -50,13 +50,9 @@ export function PlanSkeleton({ view }: { view: 'day' | 'week' | 'month' }) {
 export function PlanError({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (
-    <div role="alert" className="squircle flex items-center justify-between gap-3 rounded-[8px] bg-danger-soft px-3 py-2 text-note text-danger">
+    <div role="alert" className="plan-bad">
       <span className="min-w-0 truncate">{t('routines.error.load')}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="squircle inline-flex h-7 shrink-0 items-center rounded-[7px] px-2.5 text-note font-semibold text-fg shadow-[inset_0_0_0_1px_var(--ab-border)] outline-none hover:bg-surface-2 active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-      >
+      <button type="button" onClick={onRetry} className="plan-top-btn shrink-0">
         {t('chat.failure.retry')}
       </button>
     </div>
@@ -141,7 +137,7 @@ export function PlanHero({ bots, now }: { bots: Bot[]; now: number }) {
   const [line2a, line2b] = t('planning.hero.line2').split('{word}');
   useEffect(addHand, []);
   const turn = useSampleTurn();
-  const button = 'squircle flex h-9 w-full items-center justify-center rounded-[8px] bg-primary text-copy font-semibold text-primary-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-primary)_88%,var(--ab-bg))] active:bg-primary focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]';
+  const button = 'plan-cta h-9 w-full text-[length:var(--plan-text-lg)]';
   const samples = SAMPLE_CELLS.map((cell, i) => {
     const d = new Date(days[Math.min(cell, days.length - 1)]!);
     d.setHours(SAMPLE_TIMES[i]![0], SAMPLE_TIMES[i]![1], 0, 0);
@@ -152,14 +148,14 @@ export function PlanHero({ bots, now }: { bots: Bot[]; now: number }) {
   const alive = Array.from({ length: Math.min(SAMPLE_ALIVE, turn + 1) }, (_, k) => turn - k).map((n) => ({ n, s: samples[n % samples.length]! }));
   const chip = (s: (typeof samples)[number], still?: boolean) => (
     <span className="flex flex-col">
-      <span className="squircle flex flex-col gap-0.5 rounded-[6px] bg-surface-2 px-1.5 py-1 text-note">
+      <span className="plan-run flex-col gap-0.5">
         <span className="flex items-center gap-1">
           <span className="grid size-4 place-items-center"><DrawnCheck still={still} /></span>
-          <span className="text-muted tabular-nums">{clockTime(s.at)}</span>
+          <span className="plan-muted tabular-nums">{clockTime(s.at)}</span>
           <span className="flex-1" />
           {s.bot ? <BotAvatar bot={s.bot} size={16} still /> : null}
         </span>
-        <span className="truncate text-fg">{s.name}</span>
+        <span className="truncate">{s.name}</span>
       </span>
       <HandNote text={s.note} start={NOTE_AT} still={still} />
     </span>
@@ -170,19 +166,19 @@ export function PlanHero({ bots, now }: { bots: Bot[]; now: number }) {
           {days.map((d, i) => {
             const on = alive.find((x) => x.s.cell === i);
             return (
-              <div key={d} className={cn('flex flex-col gap-1.5 px-3 py-2 shadow-[inset_.5px_.5px_0_var(--ab-hairline)]', new Date(d).getMonth() !== month && 'opacity-45')}>
-                <span className={cn('text-copy tabular-nums', d === today ? 'font-semibold text-fg' : 'text-muted/70')}>{new Date(d).getDate()}</span>
+              <div key={d} className={cn('plan-board-cell flex flex-col gap-1.5 px-3 py-2', new Date(d).getMonth() !== month && 'opacity-45')}>
+                <span className={cn('text-[length:var(--plan-text-md)] tabular-nums', d === today ? 'font-semibold text-[var(--plan-fg)]' : 'text-[color-mix(in_srgb,var(--plan-muted)_70%,transparent)]')}>{new Date(d).getDate()}</span>
                 {on ? <span key={on.n} className="plan-sample">{chip(on.s)}</span> : null}
               </div>
             );
           })}
       </div>
       <div className="relative z-[1] flex w-full max-w-[544px] flex-col items-center gap-4 p-6 text-center">
-        <h2 className="text-[32px] font-semibold tracking-[-0.01em] leading-[1.2] @max-[920px]:text-[24px]">
-          <span className="block text-muted">{t('planning.hero.line1')}</span>
-          <span className="block text-fg">{line2a}<span className="plan-hand plan-word inline-block px-[.06em] text-[1.12em] font-medium text-accent">{t('planning.hero.word')}</span>{line2b}</span>
+        <h2 className="plan-hero-title @max-[920px]:text-[length:var(--plan-text-3xl)]">
+          <span className="block plan-muted">{t('planning.hero.line1')}</span>
+          <span className="block">{line2a}<span className="plan-hand plan-word inline-block px-[.06em] text-[1.12em] font-medium text-accent">{t('planning.hero.word')}</span>{line2b}</span>
         </h2>
-        <p className="text-[16px] leading-[1.5] text-muted @max-[920px]:text-[15px]">
+        <p className="plan-muted text-[16px] leading-[1.5] @max-[920px]:text-[length:var(--plan-text-lg)]">
           {t('planning.hero.sub1')}<br />{t('planning.hero.sub2')}
         </p>
         {bots.length === 1 ? (

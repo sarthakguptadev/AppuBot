@@ -21,8 +21,8 @@ const EDGE = 16;
 /** the bot last picked, kept while the app runs */
 let lastBot: string | undefined;
 
-const TRIGGER = 'squircle flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-start text-copy text-fg shadow-[inset_0_0_0_1px_var(--ab-border)] outline-none hover:bg-surface-2 aria-expanded:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-const LABEL = 'px-1 text-note font-medium text-fg-2';
+const TRIGGER = 'plan-field';
+const LABEL = 'plan-field-label';
 
 /** which bot runs it: a list with a search field over it */
 function BotPicker({ bots, bot, onPick }: { bots: Bot[]; bot: Bot; onPick: (id: string) => void }) {
@@ -206,7 +206,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     under?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
   };
 
-  const caption = (on: boolean, text: string) => (on ? <span className="px-1 text-note text-danger">{text}</span> : null);
+  const caption = (on: boolean, text: string) => (on ? <span className="plan-field-error">{text}</span> : null);
   const label = LABEL;
 
   return createPortal(
@@ -219,10 +219,10 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         aria-label={t('routines.new')}
         onSubmit={(e) => void submit(e)}
         style={pos ? { top: pos.top, left: pos.left, width: WIDTH } : { top: -9999, left: -9999, width: WIDTH }}
-        className="glass-popover ab-pop squircle no-drag fixed z-[59] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto rounded-[12px] p-3"
+        className="plan-set plan-pop ab-pop no-drag fixed z-[59] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="px-1 text-copy font-semibold text-fg">{t('routines.new')}</h2>
+          <h2 className="plan-pop-title">{t('routines.new')}</h2>
           <Tooltip label={t('common.cancel')}>
             <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('common.cancel')} onClick={() => close.current()} />
           </Tooltip>
@@ -273,15 +273,15 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
           { value: 'once', label: t('planning.create.onMissed.once') },
         ]} />
         <div className="flex items-center justify-between gap-3 px-1">
-          <span className="text-copy font-medium text-fg">{t('planning.create.newThread')}</span>
+          <span className="text-[length:var(--plan-text-md)] font-medium">{t('planning.create.newThread')}</span>
           <Switch checked={newThread} onChange={setNewThread} label={t('planning.create.newThread')} />
         </div>
-        {failed ? <p role="alert" className="px-1 text-note text-danger">{failed}</p> : null}
+        {failed ? <p role="alert" className="plan-field-error">{failed}</p> : null}
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={() => close.current()} className="squircle ab-press inline-flex h-8 items-center rounded-[8px] px-3 text-ui font-semibold text-fg-2 outline-none hover:bg-surface-2 hover:text-fg active:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+          <button type="button" onClick={() => close.current()} className="plan-top-btn h-8 px-3">
             {t('common.cancel')}
           </button>
-          <button type="submit" aria-busy={saving} className="squircle ab-press inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-primary px-3 text-ui font-semibold text-primary-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-primary)_84%,var(--ab-bg))] focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]">
+          <button type="submit" aria-busy={saving} className="plan-cta h-8 px-3 text-[length:var(--plan-text-md)]">
             {saving ? <Spinner size={13} /> : null}
             {t('routines.dialog.create')}
           </button>

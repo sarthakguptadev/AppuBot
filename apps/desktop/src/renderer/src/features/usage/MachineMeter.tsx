@@ -100,11 +100,7 @@ export function MachineMeter() {
         aria-expanded={open}
         aria-label={t('prefs.usage.machine.label', { cpu: wholePercent(r.cpu.share, intlLocale()), memory: wholePercent(r.memory.share, intlLocale()) })}
         onClick={() => setOpen((v) => !v)}
-        className={cn(
-          'flex h-7 items-center gap-3 rounded-full px-2 outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-          'hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]',
-          open && 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]',
-        )}
+        className="usage-top-btn gap-3"
       >
         <Item icon={Cpu} reading={r.cpu} />
         <Item icon={MemoryStick} reading={r.memory} />

@@ -1,3 +1,65 @@
+/* The Usage page's look: the Workflows page's colours, surfaces, sizes and motion, in both themes. */
+.usage-page {
+  --u-canvas: #f7f7f8;
+  --u-card: #ffffff;
+  --u-card-ring: #e6e6e9;
+  --u-panel: #f3f3f5;
+  --u-line: #e3e3e6;
+  --u-glass: rgba(255, 255, 255, 0.76);
+  --u-bar-ring: #e3e3e6;
+  --u-hairline: rgba(20, 20, 20, 0.07);
+  --u-fg: #141414;
+  --u-fg-2: #2e2e31;
+  --u-muted: #6b6b70;
+  --u-chip-on: #ffffff;
+  --u-cta: #1c1c1e;
+  --u-cta-hover: #2c2c2e;
+  --u-cta-fg: #ffffff;
+  --u-hover: color-mix(in srgb, var(--u-fg) 6%, transparent);
+  --u-press: color-mix(in srgb, var(--u-fg) 10%, transparent);
+  --u-blur: blur(40px) saturate(1.4);
+  color: var(--u-fg);
+}
+.dark .usage-page {
+  --u-canvas: #0d0d0d;
+  --u-card: #1a1a1a;
+  --u-card-ring: #1f1f1f;
+  --u-panel: #242424;
+  --u-line: #222222;
+  --u-glass: rgba(33, 33, 33, 0.76);
+  --u-bar-ring: #262626;
+  --u-hairline: rgba(255, 255, 255, 0.07);
+  --u-fg: #f5f5f5;
+  --u-fg-2: #d6d6d6;
+  --u-muted: #979797;
+  --u-chip-on: rgba(255, 255, 255, 0.12);
+  --u-cta: #f0f0f0;
+  --u-cta-hover: #ffffff;
+  --u-cta-fg: #111111;
+}
+
+/* the header's controls: 28px, radius 8, a light fill under the pointer and the darker one pressed or open */
+.usage-top-btn { display: inline-flex; min-width: 0; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: var(--u-fg); white-space: nowrap; outline: none; }
+.usage-top-icon { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--u-fg); outline: none; }
+:is(.usage-top-btn, .usage-top-icon):hover { background: var(--u-hover); }
+:is(.usage-top-btn, .usage-top-icon):is(:active, [aria-expanded='true']) { background: var(--u-press); }
+:is(.usage-top-btn, .usage-top-icon):focus-visible { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--u-fg) 45%, transparent); }
+.usage-top-icon:disabled { pointer-events: none; }
+.usage-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; background: var(--u-cta); color: var(--u-cta-fg); font-size: 14px; font-weight: 500; white-space: nowrap; outline: none; }
+.usage-cta:hover { background: var(--u-cta-hover); }
+.usage-cta:focus-visible { box-shadow: 0 0 0 2px var(--u-canvas), 0 0 0 3.5px var(--u-fg); }
+.usage-top-sep { width: 1px; height: 20px; margin: 0 6px; background: var(--u-line); }
+
+/* the page: cards (radius 16, a 1px ring) on the canvas; inside them, panels (radius 10) whose rows part on a hairline */
+.usage-canvas { background: var(--u-canvas); }
+.usage-card { min-width: 0; padding: 16px; border-radius: 16px; background: var(--u-card); box-shadow: 0 0 0 1px var(--u-card-ring); }
+.usage-panel { display: flex; flex-direction: column; min-width: 0; border-radius: 10px; background: var(--u-panel); }
+.usage-panel > * + * { box-shadow: inset 0 1px 0 var(--u-hairline); }
+.usage-title { font-size: 15px; font-weight: 600; letter-spacing: -0.1px; color: var(--u-fg); }
+.usage-muted { font-size: 13px; color: var(--u-muted); }
+/* frosted glass: the floating card over the chart */
+.usage-glass { background: var(--u-glass); -webkit-backdrop-filter: var(--u-blur); backdrop-filter: var(--u-blur); box-shadow: 0 0 0 1px var(--u-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); }
+
 /* The Usage page's series colours: one per agent (Codex, Claude, Grok, then the others in order), in both themes. */
 .usage-page {
   --usage-lilac: #8f7cf0;
