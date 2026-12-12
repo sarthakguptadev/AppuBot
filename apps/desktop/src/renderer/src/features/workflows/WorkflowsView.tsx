@@ -56,6 +56,32 @@ const DELETE_UNDO_MS = 8000;
 const store = (): Storage | undefined => (typeof localStorage === 'undefined' ? undefined : localStorage);
 const opened = (computer: string) => ({ computer, ids: readTabs(store(), computer), picked: readLast(store(), computer) ?? null });
 
+/** a step opened from a notice is kept in the middle this long while its card grows (its run and question coming in) */
+const SETTLE_MS = 4000;
+
+/**
+ * Centres step `id` now and again each time its card changes size, until `SETTLE_MS` have passed or the person moves
+ * the board; returns the stop.
+ */
+function keepCentred(stage: HTMLElement | null, id: string, center: () => void): () => void {
+  let frame = requestAnimationFrame(center);
+  if (!stage) return () => cancelAnimationFrame(frame);
+  const ro = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(center); });
+  const watch = () => { const el = stage.querySelector(`[data-node="${CSS.escape(id)}"]`); if (el) ro.observe(el); else frame = requestAnimationFrame(watch); };
+  watch();
+  const stop = () => {
+    ro.disconnect();
+    cancelAnimationFrame(frame);
+    clearTimeout(timer);
+    stage.removeEventListener('pointerdown', stop, true);
+    stage.removeEventListener('wheel', stop, true);
+  };
+  const timer = setTimeout(stop, SETTLE_MS);
+  stage.addEventListener('pointerdown', stop, true);
+  stage.addEventListener('wheel', stop, true);
+  return stop;
+}
+
 export function WorkflowsView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<unknown>(WORKFLOWS_KEY, loadWorkflows);
@@ -357,13 +383,16 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   };
   // a notice about a step (its bot asking, or waiting on an approval) opens the board on it, picked, with its run
   const wantedStep = useWanted((x) => x.step);
+  const settling = useRef<(() => void) | null>(null);
   useEffect(() => {
     const id = takeStep(w.id, (x) => board.doc.nodes.some((n) => n.id === x));
     if (!id) return;
     setViewing(null);
     board.setSelected(new Set([id]));
-    requestAnimationFrame(() => handle.current?.centerOn(id));
+    settling.current?.();
+    settling.current = keepCentred(box.current, id, () => handle.current?.centerOn(id));
   }, [w.id, wantedStep, board.doc.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => settling.current?.(), []);
   const canTidy = board.doc.nodes.length > 1;
   const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
   const paused = !w.enabled && hasSchedule;
