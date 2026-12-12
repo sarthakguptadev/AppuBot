@@ -31,7 +31,8 @@ export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? 
 const TOP_STRIP = 64;
 /**
  * Windows and Linux: minimize / maximize / close drawn by the system over the page's top-right corner, as tall as the
- * chat header (the renderer keeps that corner clear: --wco-right in index.css), on the header's own colour.
+ * chat header (the renderer keeps that corner clear: --wco-right in index.css), on the theme's page colour until the
+ * page reports the colour of the strip under them (renderer lib/windowChrome.ts).
  */
 export const titleBarOverlay = (): TitleBarOverlayOptions => {
   const d = nativeTheme.shouldUseDarkColors;
