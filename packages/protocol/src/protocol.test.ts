@@ -124,6 +124,8 @@ test('a bot may change its setup or another bot’s, but never its folder or raw
 test('bot creation can ask the new bot to speak first; settings default to keeping the Mac awake', () => {
   assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p', greet: true }).greet, true);
   assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p' }).greet, undefined);
+  assert.equal(Methods['bots.create'].params.parse({ name: 'N', providerId: 'p', marketplace: 'news-brief' }).marketplace, 'news-brief');
+  assert.equal(BotSchema.parse({ id: 'b', slug: 'n', name: 'N', providerId: 'p', workspace: '/w', createdAt: 1, updatedAt: 1, marketplace: 7 }).marketplace, undefined);
   const s = Methods['settings.get'].result.parse({});
   assert.deepEqual(s.power, { keepAwake: true, lidClosed: false });
   assert.ok(Methods['power.setLidClosed'].params.parse({ on: true }));

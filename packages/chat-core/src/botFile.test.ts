@@ -59,6 +59,13 @@ describe('addBotFile', () => {
     expect(calls.some(([m]) => m === 'characters.save')).toBe(false);
     expect(calls.find(([m]) => m === 'bots.create')![1]).toMatchObject({ shape: 'circle' });
     expect(calls.find(([m]) => m === 'bots.create')![1]).not.toHaveProperty('characterId');
+    expect(calls.find(([m]) => m === 'bots.create')![1]).not.toHaveProperty('marketplace');
+  });
+  it('keeps the Marketplace bot it came from on the bot', async () => {
+    const calls: [MethodName, unknown][] = [];
+    const rpc = (async (m: MethodName, p: unknown) => { calls.push([m, p]); return m === 'bots.create' ? { id: 'b' } : {}; }) as unknown as BotFileRpc;
+    await addBotFile(rpc, file, { agent: { providerId: 'claude-code', modelId: '' }, taken: [], marketplace: 'news-brief' });
+    expect(calls.find(([m]) => m === 'bots.create')![1]).toMatchObject({ marketplace: 'news-brief' });
   });
 });
 

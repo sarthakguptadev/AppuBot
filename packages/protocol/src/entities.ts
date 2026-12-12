@@ -267,6 +267,8 @@ export const BotSchema = z.object({
   job: z.string().default(''),            // one-line primary job
   /** its title on the team ("Team lead"), a small tag beside its name; absent: none. Older computers leave it out. */
   title: z.string().max(BOT_TITLE_MAX).optional().catch(undefined),
+  /** the Marketplace bot it was added from, by its slug (the Marketplace shows that bot as added); absent: made here. Older computers leave it out. */
+  marketplace: z.string().max(64).optional().catch(undefined),
   instructions: z.string().default(''),   // system prompt / CLAUDE.md body
   providerId: Id,
   modelId: z.string().optional(),

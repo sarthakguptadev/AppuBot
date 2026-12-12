@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/store', () => ({ ui: { openPage: vi.fn() } }));
 
-const { botsWithSkill, categoryChips, filterSkills, marketItemFromId, openMarketApps, openMarketItem, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace } = await import('./marketplaceStore');
+const { botsFromMarket, botsWithSkill, clearMarketSearch, skillSheetState, categoryChips, filterSkills, marketItemFromId, openMarketApps, openMarketItem, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace } = await import('./marketplaceStore');
 const { ui } = await import('../../lib/store');
 
 const COMMIT = 'c82f95bc9d46711013adb11f692bcd915f559ce0';
@@ -25,6 +25,27 @@ describe('the Marketplace', () => {
     const list = [k('bot_a', 'pdf', 'pdf'), k('bot_b', 'pdf'), k('bot_c', 'pdf', 'pdf'), k('bot_a', 'docx', 'docx')];
     expect(botsWithSkill(list, 'pdf')).toEqual(['bot_a', 'bot_c']);
     expect(botsWithSkill(list, 'taste')).toEqual([]);
+  });
+
+  it('knows which bots were added from a Marketplace bot, the first added first', () => {
+    const b = (id: string, createdAt: number, marketplace?: string) => ({ id, name: id, createdAt, ...(marketplace ? { marketplace } : {}) }) as unknown as import('@appubot/protocol').Bot;
+    const list = [b('late', 3, 'news-brief'), b('mine', 1), b('early', 2, 'news-brief'), b('other', 4, 'job-scout')];
+    expect(botsFromMarket(list, 'news-brief').map((x) => x.id)).toEqual(['early', 'late']);
+    expect(botsFromMarket(list, 'pdf')).toEqual([]);
+  });
+
+  it('waits for the skills list before saying a skill is not in it', () => {
+    expect(skillSheetState(true, { loading: true, failed: false, read: false })).toBe('skill');
+    expect(skillSheetState(false, { loading: false, failed: false, read: false })).toBe('loading');
+    expect(skillSheetState(false, { loading: true, failed: true, read: true })).toBe('loading');
+    expect(skillSheetState(false, { loading: false, failed: true, read: true })).toBe('failed');
+    expect(skillSheetState(false, { loading: false, failed: false, read: true })).toBe('missing');
+  });
+
+  it('clears the search and the category together', () => {
+    useMarketplace.setState({ query: 'pdf', category: 'design' });
+    clearMarketSearch();
+    expect(useMarketplace.getState()).toMatchObject({ query: '', category: '' });
   });
 
   it('chips only the categories that hold something, with their counts', () => {

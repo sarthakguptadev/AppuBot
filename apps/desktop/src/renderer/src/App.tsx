@@ -25,6 +25,7 @@ import { watchAddedComputer } from './features/cloud/addedComputer';
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openWorkflow } from './features/workflows/madeToast';
 import { openMarketApps, openMarketItem } from './features/marketplace/marketplaceStore';
+import { followHeld, followWhenReady } from './lib/heldLink';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
@@ -45,12 +46,13 @@ export default function App() {
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     const ready = () => getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
     if (to === 'settings') { if (ready()) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
-    else if (to === 'workflow') { if (id && ready()) openWorkflow(id, step); }
+    // a workflow, an app or a Marketplace item asked for mid-setup opens once setup is done
+    else if (to === 'workflow') { if (id) followWhenReady(ready, () => openWorkflow(id, step)); }
     // Open in AppuBot on an app's page at appu.bot: the Marketplace's Apps with that app open, adding it (a link that
     // launched the app waits until the window is on its computer)
-    else if (to === 'apps') whenPlaced(() => { if (ready()) openMarketApps({ slug: id || undefined, add: true }); });
+    else if (to === 'apps') whenPlaced(() => followWhenReady(ready, () => openMarketApps({ slug: id || undefined, add: true })));
     // Add on a bot's or a skill's page at appu.bot: the Marketplace with it open, added only by its Add
-    else if (to === 'marketplace') whenPlaced(() => { if (ready() && id) openMarketItem(id); });
+    else if (to === 'marketplace') whenPlaced(() => { if (id) followWhenReady(ready, () => openMarketItem(id)); });
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });
     else if (id) openBot(id);
   }), []);
@@ -87,6 +89,8 @@ export default function App() {
     window.addEventListener('pointerdown', note, true);
     return () => { window.removeEventListener('keydown', note, true); window.removeEventListener('pointerdown', note, true); };
   }, []);
+  // setup done (or a cloud computer on screen): a link held meanwhile is followed now
+  useEffect(() => { if (hydrated && (onboarded || onCloud)) followHeld(); }, [hydrated, onboarded, onCloud]);
   // the computer used last comes back on screen at launch (the cloud computer, for someone who works there)
   useEffect(() => { if (hydrated && !isVoiceBarView()) void reopenLastComputer(); }, [hydrated]);
 

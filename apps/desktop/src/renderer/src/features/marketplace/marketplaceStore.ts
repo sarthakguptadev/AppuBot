@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand';
 import { filterDirectory } from '@appubot/chat-core';
-import type { DirectoryIndex, MarketItem, MarketSkill, Skill, SkillsIndex } from '@appubot/protocol';
+import type { Bot, DirectoryIndex, MarketItem, MarketSkill, Skill, SkillsIndex } from '@appubot/protocol';
 import { ui } from '../../lib/store';
 
 export type MarketTab = 'bots' | 'skills' | 'apps';
@@ -32,6 +32,8 @@ export const setMarketQuery = (query: string): void => useMarketplace.setState(q
 export const setMarketCategory = (category: string): void => useMarketplace.setState({ category, appsView: 'browse' });
 export const openMarketSheet = (open: MarketOpen | null): void => useMarketplace.setState({ open, appsAdd: false });
 export const setMarketAppsView = (appsView: MarketState['appsView']): void => useMarketplace.setState({ appsView });
+/** the search and the category both back to everything (an empty list's Clear) */
+export const clearMarketSearch = (): void => useMarketplace.setState({ query: '', category: '' });
 
 /** "bot:<slug>" or "skill:<slug>" as the item it names; null for anything else */
 export function marketItemFromId(id: string): MarketItem | null {
@@ -73,6 +75,22 @@ export function filterSkills(index: Pick<SkillsIndex, 'skills'>, query: string, 
 /** The bots that have a Marketplace skill (by its slug), from every bot's skills on the computer. */
 export function botsWithSkill(skills: readonly Skill[], slug: string): string[] {
   return [...new Set(skills.filter((k) => k.marketplace === slug && k.botId).map((k) => k.botId!))];
+}
+
+/** The bots on the computer added from a Marketplace bot (by its slug), the first added first. */
+export function botsFromMarket(bots: readonly Bot[], slug: string): Bot[] {
+  return bots.filter((b) => b.marketplace === slug).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
+ * What a skill's sheet shows: the skill once the list has it; until this run's read of the list has answered, that it
+ * is on its way (a skill newer than the kept list); a list that couldn't be read, that (with Try again); else that the
+ * skill isn't in the Marketplace.
+ */
+export function skillSheetState(found: boolean, list: { loading: boolean; failed: boolean; read: boolean }): 'skill' | 'loading' | 'failed' | 'missing' {
+  if (found) return 'skill';
+  if (list.loading || !list.read) return 'loading';
+  return list.failed ? 'failed' : 'missing';
 }
 
 /** A tab's chips: its categories that hold something, with how many, in the list's own order. */

@@ -19,6 +19,8 @@ interface ListState<T> {
   index: T | null;
   loading: boolean;
   failed: boolean;
+  /** a read since the app started has answered (or failed): until then the list is the kept or shipped one */
+  read: boolean;
 }
 
 /**
@@ -29,17 +31,17 @@ function list<T>(key: string, parse: (raw: unknown) => T, ask: () => Promise<T |
   const cached = (): T | null => {
     try { const raw = localStorage.getItem(key); return raw ? parse(JSON.parse(raw)) : null; } catch { return null; }
   };
-  const store = create<ListState<T>>()(() => ({ index: over(cached()), loading: false, failed: false }));
+  const store = create<ListState<T>>()(() => ({ index: over(cached()), loading: false, failed: false, read: false }));
   const refresh = async (): Promise<void> => {
     if (store.getState().loading) return;
     store.setState({ loading: true, failed: false });
     try {
       const index = await ask();
       if (!index) throw new Error('no Marketplace here');
-      store.setState({ index: over(index), loading: false });
+      store.setState({ index: over(index), loading: false, read: true });
       try { localStorage.setItem(key, JSON.stringify({ version: 1, ...index })); } catch { /* full or off */ }
     } catch {
-      store.setState({ loading: false, failed: true });
+      store.setState({ loading: false, failed: true, read: true });
     }
   };
   return { store, refresh };

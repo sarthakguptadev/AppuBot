@@ -54,6 +54,7 @@ export async function addFromBotFile(file: BotFile, agent: BotFileAgent, slug?: 
       taken: s.bots.map((b) => b.name),
       characters: s.charactersSupported,
       shapes: botShapesOf(s.system),
+      ...(slug ? { marketplace: slug } : {}),
     });
     if (slug) countDirectoryAdd(slug);
     openBot(bot.id);

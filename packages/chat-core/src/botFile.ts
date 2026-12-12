@@ -54,6 +54,8 @@ export interface AddBotFileOptions {
   characters?: boolean;
   /** the shapes the computer takes (an older one refuses the newer shapes) */
   shapes?: readonly string[];
+  /** the Marketplace bot's slug, when it comes from there: kept on the bot */
+  marketplace?: string;
 }
 
 export interface AddedBotFile {
@@ -84,6 +86,7 @@ export async function addBotFile(rpc: BotFileRpc, file: BotFile, opts: AddBotFil
     ...(opts.agent.effort ? { effort: opts.agent.effort } : {}),
     modeId: LEVEL_MODE_ID.ask,
     computerUse: file.computerUse,
+    ...(opts.marketplace ? { marketplace: opts.marketplace } : {}),
   });
   for (const s of file.skills) {
     await rpc('skills.save', { botId: bot.id, name: s.name, description: s.description, body: s.body }).catch(() => skipped.push(s.name));

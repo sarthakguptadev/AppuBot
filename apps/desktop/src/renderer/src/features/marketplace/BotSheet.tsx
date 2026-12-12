@@ -1,5 +1,6 @@
 // A Marketplace bot before Add: its file from appu.bot, shown as New bot shows one (BotFilePreview: the person's own
-// agent and model, Ask, its apps, routines paused). Add makes it and opens its chat (botFileActions.ts).
+// agent and model, Ask, its apps, routines paused). Add makes it and opens its chat (botFileActions.ts). Once a bot was
+// added from it, the sheet opens that bot's chat instead of making a second one.
 import { useEffect, useState } from 'react';
 import type { BotFile } from '@appubot/protocol';
 import { botFileAgent, type BotFileAgent } from '@appubot/chat-core';
@@ -7,6 +8,8 @@ import { Button, Dialog } from '../../components/ui';
 import { directoryBot } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
+import { openBot } from '../../lib/actions';
+import { botsFromMarket } from './marketplaceStore';
 import { BotFilePreview } from '../bots/BotFilePreview';
 import { addFromBotFile, type BotFilePreviewState } from '../bots/botFileActions';
 
@@ -19,6 +22,8 @@ export function BotSheet({ slug, onClose }: { slug: string | null; onClose: () =
   const [agent, setAgent] = useState<BotFileAgent>({ providerId: 'claude-code', modelId: '' });
   const [computerUse, setComputerUse] = useState(false);
   const [adding, setAdding] = useState(false);
+  const bots = useStore((s) => s.bots);
+  const added = slug ? botsFromMarket(bots, slug)[0] : undefined;
 
   useEffect(() => {
     if (!slug) { setPreview(null); return; }
@@ -56,7 +61,9 @@ export function BotSheet({ slug, onClose }: { slug: string | null; onClose: () =
       footer={(
         <>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" disabled={!file} loading={adding} onClick={() => void add()}>{t('prefs.common.add')}</Button>
+          {added && !adding
+            ? <Button variant="primary" onClick={() => { openBot(added.id); onClose(); }}>{t('ctx.open')}</Button>
+            : <Button variant="primary" disabled={!file} loading={adding} onClick={() => void add()}>{t('prefs.common.add')}</Button>}
         </>
       )}
     >

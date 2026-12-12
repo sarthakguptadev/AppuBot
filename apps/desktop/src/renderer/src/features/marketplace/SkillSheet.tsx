@@ -3,15 +3,15 @@
 // into that bot's skills.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { AlertCircle, BookOpen, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
-import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, SettingsCard } from '../../components/ui';
+import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, SettingsCard, Spinner } from '../../components/ui';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { pushToast, setState, upsertBy, useStore } from '../../lib/store';
-import { useSkillsIndex } from '../../lib/directory';
+import { refreshSkills, useSkillsIndex } from '../../lib/directory';
 import { ROW_PICKER, Row } from '../bots/BotPanel';
 import { skillKey } from '../skills/SkillsPanel';
-import { botsWithSkill } from './marketplaceStore';
+import { botsWithSkill, skillSheetState } from './marketplaceStore';
 
 /** a computer from before `skills.install` answers this */
 export const tooOld = (e: unknown): boolean => (e instanceof GatewayError && e.code === 'unknown_method') || /unknown[_ ]method/i.test(e instanceof Error ? e.message : '');
@@ -20,7 +20,12 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
   const t = useT();
   const index = useSkillsIndex((s) => s.index);
   const failed = useSkillsIndex((s) => s.failed);
+  const loading = useSkillsIndex((s) => s.loading);
+  const read = useSkillsIndex((s) => s.read);
   const skill = useMemo(() => index?.skills.find((s) => s.slug === slug), [index, slug]);
+  const state = skillSheetState(!!skill, { loading, failed, read });
+  // a skill the kept list lacks: the list is read now, if nothing has asked yet
+  useEffect(() => { if (slug && state === 'loading' && !loading) void refreshSkills(); }, [slug, state, loading]);
   const bots = useStore((s) => s.bots);
   const selected = useStore((s) => s.selectedBotId);
   const allSkills = useStore((s) => s.skills);
@@ -53,10 +58,12 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
   };
 
   let body;
-  if (!skill) {
-    body = !index && !failed
-      ? null
-      : <EmptyState icon={AlertCircle} title={t('marketplace.notFound')} className="h-full" />;
+  if (state === 'loading') {
+    body = <div role="status" aria-label={t('ui.loading')} className="flex h-[220px] items-center justify-center"><Spinner size={18} className="text-muted" /></div>;
+  } else if (state === 'failed') {
+    body = <EmptyState icon={AlertCircle} title={t('marketplace.failed')} action={<Button size="sm" onClick={() => void refreshSkills()}>{t('workflows.tryAgain')}</Button>} className="h-full" />;
+  } else if (!skill) {
+    body = <EmptyState icon={AlertCircle} title={t('marketplace.notFound')} className="h-full" />;
   } else {
     body = (
       <div className="flex flex-col gap-3 pb-1">

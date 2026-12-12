@@ -1,29 +1,24 @@
 // The Marketplace's Apps, where Connect apps goes: the apps directory shipped with the app (`apps.catalog`), as cards.
-// The categories are chips (as many as fit, the rest under More), the header's search searches it, and the list comes
+// The categories are chips (MarketCard's CategoryChips), the header's search searches it, and the list comes
 // page by page as it scrolls; with neither, the apps recommended for you come first. A card's Add is the app's own
 // connect flow (`startConnect`); a connected app shows Added, with its menu. At the bar's end, how many apps are
 // connected leads to them (ConnectedApps.tsx): the bots that may use each, and each one's accounts.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { isDirectApp, type AppCategory, type AppConnection, type AppToolkit } from '@appubot/protocol';
-import { AlertCircle, ChevronDown, Plus, Search } from '../../components/ui/icons';
-import { Button, EmptyState, Icon, Menu, Spinner, cn } from '../../components/ui';
-import { SEGMENT } from '../../components/ui/Tabs';
+import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
+import { AlertCircle, Plus, Search } from '../../components/ui/icons';
+import { Button, EmptyState, Spinner } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
 import { AllAppsLink, ConnectedApps, ConnectedLink, Problem, Trouble } from '../apps/ConnectedApps';
 import { AppAction, AppLogo } from '../apps/AppRow';
 import { RECOMMENDED, clearCatalogCache, loadConnections, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps } from '../apps/appsData';
-import { useChipFit } from '../apps/chips';
-import { Card, Chip, Loading } from './MarketCard';
-import { openMarketSheet, setMarketAppsView, setMarketCategory, useMarketplace } from './marketplaceStore';
+import { Card, CategoryChips, Loading } from './MarketCard';
+import { clearMarketSearch, openMarketSheet, setMarketAppsView, useMarketplace } from './marketplaceStore';
 
 const PAGE = 60;
 /** a card's least width and the gap between cards (marketplace.css `.mk-grid`) */
 const CARD_MIN = 232;
 const CARD_GAP = 16;
-const CHIP_GAP = 4;
-/** the More chip and the gap before it */
-const MORE_ROOM = 84;
 
 /** an app's accounts, from the connections read so far */
 export function useAppConns(slug: string): AppConnection[] {
@@ -80,7 +75,7 @@ export function AppsTab({ query, category }: { query: string; category: string }
   } else if (!list.toolkits.length && list.loading) {
     body = <Loading />;
   } else if (!list.toolkits.length) {
-    body = <EmptyState icon={Search} title={t('marketplace.empty')} className="py-16" />;
+    body = <EmptyState icon={Search} title={t('marketplace.empty')} action={q || category ? <Button size="sm" onClick={clearMarketSearch}>{t('apps.view.clear')}</Button> : undefined} className="py-16" />;
   } else {
     const grid = (
       <div className="mk-grid">
@@ -105,7 +100,7 @@ export function AppsTab({ query, category }: { query: string; category: string }
     <>
       {connected || all.categories.length ? (
         <div className="mk-bar mk-apps-bar">
-          {connected ? <AllAppsLink onClick={() => setMarketAppsView('browse')} /> : <Categories categories={all.categories} total={all.total} value={category} />}
+          {connected ? <AllAppsLink onClick={() => setMarketAppsView('browse')} /> : <CategoryChips categories={all.categories} total={all.total} value={category} />}
           {connected ? null : <ConnectedLink onClick={() => setMarketAppsView('connected')} />}
         </div>
       ) : null}
@@ -169,42 +164,6 @@ function More({ loading, onMore }: { loading: boolean; onMore: () => void }) {
   return (
     <div ref={ref} className="flex justify-center py-4">
       {loading ? <Spinner size={16} className="text-muted" /> : <Button size="sm" variant="ghost" onClick={onMore}>{t('apps.view.more')}</Button>}
-    </div>
-  );
-}
-
-/** "All" and the directory's categories, as many as fit on the line, the rest under More (a pick from it moves to the front) */
-function Categories({ categories, total, value }: { categories: AppCategory[]; total?: number; value: string }) {
-  const t = useT();
-  const [front, setFront] = useState<string | null>(null);
-  const ordered = useMemo(() => {
-    const first = categories.find((c) => c.id === front);
-    return first ? [first, ...categories.filter((c) => c !== first)] : categories;
-  }, [categories, front]);
-  const [ref, fit] = useChipFit(ordered, CHIP_GAP, MORE_ROOM);
-  const shown = Math.max(0, fit.count - 1);
-  const pick = (id: string) => {
-    if (id && ordered.findIndex((c) => c.id === id) >= shown) setFront(id);
-    setMarketCategory(id);
-  };
-  const more = ordered.slice(shown);
-  return (
-    <div ref={ref} className="flex min-h-6 items-start gap-1">
-      <div role="tablist" aria-label={t('marketplace.categories')} style={{ maxWidth: fit.width }} className="flex h-6 min-w-0 flex-wrap gap-1 overflow-hidden">
-        <Chip on={!value} label={t('marketplace.all')} count={total} onPick={() => pick('')} />
-        {ordered.map((c, i) => <Chip key={c.id} on={value === c.id} label={c.name} count={c.count} onPick={() => pick(c.id)} hidden={i >= shown} />)}
-      </div>
-      {more.length ? (
-        <Menu
-          scrollAfter={9}
-          items={more.map((c) => ({ label: c.name, current: c.id === value, onSelect: () => pick(c.id) }))}
-          trigger={(p) => (
-            <button {...p} type="button" className={cn(SEGMENT, 'h-6 shrink-0 gap-1 px-2.5 text-copy text-muted hover:bg-[var(--page-hover)] hover:text-fg aria-expanded:bg-[var(--page-pressed)]')}>
-              {t('apps.view.moreChip')}<Icon icon={ChevronDown} size={13} />
-            </button>
-          )}
-        />
-      ) : null}
     </div>
   );
 }
