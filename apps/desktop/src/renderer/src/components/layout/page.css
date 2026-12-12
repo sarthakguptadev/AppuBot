@@ -154,6 +154,10 @@ html:is([data-platform='win32'], [data-platform='linux']) .chat-frame > .page-to
 html:is([data-platform='win32'], [data-platform='linux']) .chat-frame-edge > .page-top { padding-inline-end: calc(12px + var(--wco-right)); }
 html[data-platform='darwin']:not([data-fullscreen]) .app-shell .page-top { padding-left: max(26px, calc(var(--page-lights-end) + 14px - 52px)); }
 .page-top-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-inline-start: auto; }
+/* the actions centre on the whole bar, as much room above them as below, not under the top padding that puts the lead
+   and the tabs on the traffic lights' line */
+.page-top > .page-top-actions { align-self: stretch; margin-top: -2px; }
+html[data-platform='darwin'] .page-top > .page-top-actions { margin-top: -4px; }
 /* a page whose name sits in the joined tab: the name keeps its room (its full name, up to 280px, then an ellipsis) and
    the actions give way first. They take the rest of the bar from the end (the room before them still drags the
    window), shrink, and past that hide what a page marks data-page-drop. Pages can drop more with

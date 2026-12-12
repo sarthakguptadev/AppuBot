@@ -100,7 +100,7 @@ function Kinds({ value, onChange }: { value: MarketTab; onChange: (v: MarketTab)
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onChange(o.value)} className={cn(SEGMENT, 'h-6 px-3 text-ui', on ? 'text-fg' : 'text-muted hover:text-fg')}>
+          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onChange(o.value)} className={cn(SEGMENT, 'h-[22px] px-3 text-ui', on ? 'text-fg' : 'text-muted hover:text-fg')}>
             {on ? <SegmentChip /> : null}
             <span className="relative">{o.label}</span>
           </button>
