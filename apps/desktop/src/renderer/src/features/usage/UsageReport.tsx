@@ -431,7 +431,7 @@ function ScrollTable({ head, body, clicks }: { head: string[]; body: ReactNode[]
               <tr
                 key={n}
                 {...(open ? { tabIndex: 0, onClick: open, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } } : {})}
-                className={cn(open && 'cursor-default outline-none [&>td]:transition-colors [&>td]:duration-[120ms] hover:[&>td]:bg-[var(--u-hover)] focus-visible:[&>td]:bg-[var(--u-hover)] active:[&>td]:bg-[var(--u-press)] motion-reduce:[&>td]:transition-none')}
+                className={cn(open && 'cursor-default outline-none hover:[&>td]:bg-[var(--u-hover)] focus-visible:[&>td]:bg-[var(--u-hover)] active:[&>td]:bg-[var(--u-press)]')}
               >
                 {r.map((v, i) => <td key={i} className={cell(i)}>{v}</td>)}
               </tr>
