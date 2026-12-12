@@ -9,6 +9,7 @@ import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParam
 import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal, Waypoints } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
+import { MotionConfig } from 'motion/react';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
@@ -24,7 +25,7 @@ import { FolderTiles } from './FolderTiles';
 import { canNest, pathOf, subtreeOf, tilesFor } from './folders';
 import { SelectionBar, type BarFace } from './SelectionBar';
 import { MARQUEE_START, NO_SELECTION, boxOf, edgeScroll, keepShown, pick, toggleAll, touched, type Box, type Selection } from './selection';
-import { HEADER_BUTTON, HEADER_ON } from './headerButton';
+import { HEADER_BUTTON, HEADER_ON, HEADER_TEXT, LIB_ROOT } from './headerButton';
 import { FilePage } from './FilePage';
 import { closeFileViewer, useFileViewer } from '../files/FileViewer';
 import { BotPicker, LibrarySide, placeKey, useSideState, type Place, type Places } from './LibrarySide';
@@ -370,16 +371,18 @@ export function LibraryView() {
   } else body = view === 'mosaic' ? <Mosaic items={items} /> : view === 'grid' ? <Grid items={items} /> : <List items={items} now={now} />;
 
   return (
+    <MotionConfig reducedMotion="user">
     <FoldersContext.Provider value={folders}>
     <DragContext.Provider value={drag.ops}>
       {viewing ? <FilePage /> : null}
       <div className={cn('contents', viewing && 'hidden')} inert={viewing}>
         <PageFrame
+          className={LIB_ROOT}
           title={<PlaceHeading place={f.place} name={placeName} onPlace={go} />}
           actions={sel.on ? (
             <div inert={busy} className="flex items-center gap-1">
-              <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={TEXT_BUTTON}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
-              <button type="button" disabled={busy} onClick={endSelect} className={cn(TEXT_BUTTON, 'text-fg')}>{t('library.done')}</button>
+              <button type="button" disabled={busy || !order.length} onClick={() => setSel((s) => toggleAll(s, order))} className={HEADER_TEXT}>{order.length > 0 && order.every((k) => sel.keys.has(k)) ? t('library.deselectAll') : t('library.selectAll')}</button>
+              <button type="button" disabled={busy} onClick={endSelect} className={cn(HEADER_TEXT, 'text-fg')}>{t('library.done')}</button>
             </div>
           ) : (
             <>
@@ -389,7 +392,7 @@ export function LibraryView() {
               }} /> : null}
               <FilterMenu from={f.from} when={f.when} onFrom={(from) => set({ from })} onWhen={(when) => set({ when })} />
               <ViewSwitch view={view} onChange={setView} />
-              {order.length ? <button type="button" onClick={() => setSel({ ...NO_SELECTION, on: true })} className={TEXT_BUTTON}>{t('library.select')}</button> : null}
+              {order.length ? <button type="button" onClick={() => setSel({ ...NO_SELECTION, on: true })} className={HEADER_TEXT}>{t('library.select')}</button> : null}
             </>
           )}
           panelClassName="flex-row"
@@ -442,11 +445,11 @@ export function LibraryView() {
       {drag.chip}
     </DragContext.Provider>
     </FoldersContext.Provider>
+    </MotionConfig>
   );
 }
 
 /** a header button that is a word: Select, Select all, Done */
-const TEXT_BUTTON = 'no-drag h-8 rounded-[8px] px-2.5 text-ui font-medium text-fg-2 outline-none disabled:pointer-events-none disabled:opacity-40 hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)]';
 
 /** One file's Delete, asked first: what goes, that its chat keeps the message, and why it failed if it does. */
 function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onClose: () => void; onDeleted: (i: LibraryItem) => void }) {

@@ -18,7 +18,7 @@ import { downloadRemoteFile, progressLabel, useFileProgress, useRemoteComputer }
 import type { RemoteProgress } from '../cloud/remoteFileCore';
 import { goToChat } from './library';
 import { typeGlyph } from './glyph';
-import { HEADER_BUTTON } from './headerButton';
+import { HEADER_BUTTON, LIB_ROOT } from './headerButton';
 
 export function FilePage() {
   const t = useT();
@@ -47,6 +47,7 @@ export function FilePage() {
   );
   return (
     <PageFrame
+      className={LIB_ROOT}
       titleRef={title}
       title={(
         <span className="flex min-w-0 items-center gap-2">

@@ -85,14 +85,16 @@ function FolderTile({ folder, owner, onOpen }: { folder: FolderInfo; owner: bool
       data-spring={`folder:${folder.botId}:${folder.id}`}
       className={cn('group/folder relative h-[164px] transition-opacity duration-[120ms]', lifted && 'opacity-40')}
     >
-      <button type="button" onClick={() => onOpen()} onPointerDown={(e) => { if (!naming) drag?.pressFolder(e, folder); }} onDragStart={(e) => e.preventDefault()} disabled={!!naming} aria-labelledby={`${id}-name ${id}-detail`} className="absolute inset-0 rounded-[14px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
-        <span aria-hidden className="absolute start-0 top-0 h-[22px] w-[42%] rounded-t-[14px] bg-[var(--ab-surface)] group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--ab-surface))]" />
-        <span aria-hidden className="absolute inset-x-0 top-[14px] bottom-0 rounded-[14px] rounded-ss-none bg-[var(--ab-surface)] group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--ab-surface))]" />
+      <button type="button" onClick={() => onOpen()} onPointerDown={(e) => { if (!naming) drag?.pressFolder(e, folder); }} onDragStart={(e) => e.preventDefault()} disabled={!!naming} aria-labelledby={`${id}-name ${id}-detail`} className="absolute inset-0 rounded-[var(--lib-r-card)] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]">
+        <span aria-hidden className="absolute inset-0 [filter:drop-shadow(0_0_0.5px_var(--lib-ring-strong))]">
+          <span className="absolute start-0 top-0 h-[22px] w-[42%] rounded-t-[var(--lib-r-card)] bg-[var(--ab-surface)] group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--ab-surface))]" />
+          <span className="absolute inset-x-0 top-[14px] bottom-0 rounded-[var(--lib-r-card)] rounded-ss-none bg-[var(--ab-surface)] group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_14%,var(--ab-surface))]" />
+        </span>
         <span aria-hidden className="absolute inset-x-3 top-[30px] h-24">
           {sheets.map((item, n) => ({ item, slot: SLOTS[n]! })).sort((a, b) => a.slot - b.slot).map(({ item, slot }) => <Sheet key={item.key} item={item} at={FAN[slot]!} still={!!dragging} />)}
         </span>
       </button>
-      <span className={cn('pointer-events-none absolute inset-x-0 bottom-0 flex h-[60px] flex-col justify-center rounded-[14px] border-t-2 border-[var(--ab-content)] lib-panel bg-[color-mix(in_srgb,var(--ab-fg)_6%,var(--ab-surface))] ps-3 group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_18%,var(--ab-surface))]', !dragging && 'group-hover/folder:bg-[color-mix(in_srgb,var(--ab-fg)_10%,var(--ab-surface))]', avatar ? 'pe-11' : 'pe-9')}>
+      <span className={cn('pointer-events-none absolute inset-x-0 bottom-0 flex h-[60px] flex-col justify-center rounded-[var(--lib-r-card)] border-t-2 border-[var(--ab-content)] lib-panel bg-[var(--lib-panel)] ps-3 group-data-[drop-on]/folder:bg-[color-mix(in_srgb,var(--color-accent)_18%,var(--ab-surface))]', !dragging && 'group-hover/folder:bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--lib-panel))]', avatar ? 'pe-11' : 'pe-9')}>
         {naming ? <TileName folder={folder} /> : <span id={`${id}-name`} className="block truncate text-copy font-medium text-fg">{folder.name}</span>}
         <span id={`${id}-detail`} className="block truncate text-ui text-fg-2">{detail}</span>
       </span>

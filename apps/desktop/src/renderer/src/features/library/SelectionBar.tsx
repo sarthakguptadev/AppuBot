@@ -34,8 +34,8 @@ export function SelectionBar({ count, face, canDownload, canDelete, move, onDown
         transition={{ duration: 0.18, ease: EASE_OUT, layout: { duration: 0.2, ease: EASE_OUT } }}
         style={{ borderRadius: 999 }}
         className={cn(
-          'pointer-events-auto relative flex h-11 items-center gap-1 overflow-hidden border bg-surface ps-4 pe-1.5 text-fg shadow-[var(--ab-shadow-pop)] transition-[border-color] duration-[160ms] ease-out',
-          danger ? 'border-danger' : 'border-[color-mix(in_srgb,var(--ab-fg)_16%,transparent)]',
+          'pointer-events-auto relative flex h-[42px] items-center gap-1 overflow-hidden border bg-[var(--lib-glass)] ps-4 pe-1 text-fg shadow-[0_8px_24px_rgba(0,0,0,0.08)] [-webkit-backdrop-filter:var(--lib-blur-clear)] [backdrop-filter:var(--lib-blur-clear)] transition-[border-color] duration-[var(--lib-normal)] ease-[var(--lib-ease)]',
+          danger ? 'border-danger' : 'border-[var(--lib-bar-ring)]',
         )}
       >
         <span aria-hidden className={cn('pointer-events-none absolute inset-0 bg-danger-soft transition-opacity duration-[160ms] ease-out', danger ? 'opacity-100' : 'opacity-0')} />
