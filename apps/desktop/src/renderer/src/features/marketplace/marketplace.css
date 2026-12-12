@@ -1,25 +1,24 @@
-/* The Marketplace page: the Workflows page's surfaces (.wf-root's colours and scale), the categories on a frosted bar
-   that stays at the top while the cards scroll under it, and the cards (the Workflows start cards' shape). */
-.mk-root .page-panel { background: var(--wf-canvas); }
+/* The Marketplace page on the shared page surfaces: the categories on a frosted bar that stays at the top while the
+   cards scroll under it, and the cards. */
 .mk-scroll { position: relative; min-height: 0; flex: 1; overflow-y: auto; padding: 0 16px 24px; container-type: inline-size; }
-.mk-bar { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: color-mix(in srgb, var(--wf-canvas) 78%, transparent); -webkit-backdrop-filter: var(--wf-blur); backdrop-filter: var(--wf-blur); }
+.mk-bar { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: color-mix(in srgb, var(--page-canvas) 78%, transparent); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); }
 .mk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 @container (max-width: 560px) { .mk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; padding-top: 6px; max-width: 1240px; margin: 0 auto; }
 
-.mk-card { --mk-tone: var(--wf-fg-2); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--wf-r-card); background: var(--wf-card); box-shadow: 0 0 0 1px var(--wf-card-ring); color: var(--wf-fg); transition: background-color var(--wf-fast) var(--wf-ease), box-shadow var(--wf-fast) var(--wf-ease); }
-.mk-card:hover { background: color-mix(in srgb, var(--wf-fg) 2%, var(--wf-card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-fg) 18%, transparent); }
-.mk-card:has(.mk-open:active) { background: color-mix(in srgb, var(--wf-fg) 5%, var(--wf-card)); }
-.mk-card:has(.mk-open:focus-visible) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-fg) 45%, transparent); }
-.mk-ghost { height: 232px; background: color-mix(in srgb, var(--wf-fg) 5%, transparent); box-shadow: none; }
-.mk-open { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 8px 8px 0; border-radius: var(--wf-r-card) var(--wf-r-card) 0 0; text-align: start; color: inherit; outline: none; user-select: none; }
-.mk-thumb { display: grid; place-items: center; height: 112px; overflow: hidden; border-radius: 8px; background-color: color-mix(in srgb, var(--mk-tone) 12%, var(--wf-canvas)); background-image: radial-gradient(color-mix(in srgb, var(--mk-tone) 22%, transparent) 1px, transparent 1px); background-size: 10px 10px; }
-.mk-skill-name { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; color: color-mix(in srgb, var(--mk-tone) 82%, var(--wf-fg)); }
+.mk-card { --mk-tone: var(--page-fg-2); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); color: var(--page-fg); transition: background-color var(--page-fast) var(--page-ease), box-shadow var(--page-fast) var(--page-ease); }
+.mk-card:hover { background: color-mix(in srgb, var(--page-fg) 2%, var(--page-card)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 18%, transparent); }
+.mk-card:has(.mk-open:active) { background: color-mix(in srgb, var(--page-fg) 5%, var(--page-card)); }
+.mk-card:has(.mk-open:focus-visible) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--page-fg) 45%, transparent); }
+.mk-ghost { height: 232px; background: color-mix(in srgb, var(--page-fg) 5%, transparent); box-shadow: none; }
+.mk-open { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 12px; padding: 8px 8px 0; border-radius: var(--page-r-card) var(--page-r-card) 0 0; text-align: start; color: inherit; outline: none; user-select: none; }
+.mk-thumb { display: grid; place-items: center; height: 112px; overflow: hidden; border-radius: 8px; background-color: color-mix(in srgb, var(--mk-tone) 12%, var(--page-canvas)); background-image: radial-gradient(color-mix(in srgb, var(--mk-tone) 22%, transparent) 1px, transparent 1px); background-size: 10px 10px; }
+.mk-skill-name { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; font-weight: 700; letter-spacing: -0.3px; color: color-mix(in srgb, var(--mk-tone) 82%, var(--page-fg)); }
 .mk-text { display: flex; flex-direction: column; gap: 2px; padding: 0 4px; }
-.mk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wf-text-md); font-weight: 600; letter-spacing: var(--wf-tight); color: var(--wf-fg); }
-.mk-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.4em); font-size: var(--wf-text-sm); line-height: 1.4; color: var(--wf-muted); }
+.mk-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-md); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
+.mk-line { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.4em); font-size: var(--page-text-sm); line-height: 1.4; color: var(--page-muted); }
 .mk-foot { display: flex; align-items: center; gap: 8px; padding: 10px 8px 8px 12px; }
-.mk-meta { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--wf-text-xs); color: var(--wf-muted); }
+.mk-meta { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--page-text-xs); color: var(--page-muted); }
 
 .mk-search { display: flex; align-items: center; gap: 6px; width: 200px; height: 28px; padding: 0 10px; border-radius: 9999px; background: color-mix(in srgb, var(--ab-fg) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 6%, transparent); color: var(--ab-muted, currentColor); transition: box-shadow 120ms ease-out; }
 .mk-search:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ab-fg) 16%, transparent); }

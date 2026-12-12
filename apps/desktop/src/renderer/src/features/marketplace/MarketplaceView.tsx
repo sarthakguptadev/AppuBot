@@ -13,7 +13,6 @@ import { useT } from '../../lib/i18n';
 import { categoryChips, filterBots, filterSkills, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace, type MarketTab } from './marketplaceStore';
 import { BotSheet } from './BotSheet';
 import { SkillSheet } from './SkillSheet';
-import '../workflows/workflows.css';
 import './marketplace.css';
 
 export function MarketplaceView() {
@@ -50,7 +49,7 @@ export function MarketplaceView() {
   return (
     <PageFrame
       title={t('marketplace.title')}
-      className="wf-root mk-root"
+      className="mk-root"
       actions={(
         <>
           <Kinds value={tab} onChange={setMarketTab} />
@@ -122,7 +121,7 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
 /** a category: the Library's type chip, filled while picked */
 function Chip({ on, label, count, onPick }: { on: boolean; label: string; count: number; onPick: () => void }) {
   return (
-    <button type="button" role="tab" aria-selected={on} onClick={onPick} className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[color-mix(in_srgb,var(--wf-fg)_6%,transparent)] hover:text-fg')}>
+    <button type="button" role="tab" aria-selected={on} onClick={onPick} className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--page-hover)] hover:text-fg')}>
       {on ? <SegmentChip raised={false} /> : null}
       <span className="relative">{label}</span>
       <span className={cn('relative tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{count}</span>
