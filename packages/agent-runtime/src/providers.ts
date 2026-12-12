@@ -268,6 +268,9 @@ const ADAPTER_CLI: Record<string, { name: string; env: string }> = {
 /** The CLI an agent's bundled adapter drives (`claude`, `codex`), or undefined for an agent without one. */
 export const adapterCliName = (providerId: string): string | undefined => ADAPTER_CLI[providerBase(providerId)]?.name;
 
+/** The variable an agent's bundled adapter reads its CLI's path from (`CLAUDE_CODE_EXECUTABLE`, `CODEX_PATH`), or undefined. */
+export const adapterCliEnv = (providerId: string): string | undefined => ADAPTER_CLI[providerBase(providerId)]?.env;
+
 /**
  * The user's own CLI for an agent run through a bundled adapter: one set in its env (`CLAUDE_CODE_EXECUTABLE`,
  * `CODEX_PATH`), else the one on PATH (the Claude Agent SDK spawns it without a shell: on Windows an npm install's

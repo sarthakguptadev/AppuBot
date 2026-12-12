@@ -2,7 +2,9 @@
  * @appubot/agent-runtime - ACP client that runs coding agents as child processes.
  */
 import { homedir, tmpdir } from 'node:os';
-import { isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { basename, isAbsolute, join, resolve as resolvePath } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import type { AuthMethod, InitializeResponse } from '@agentclientprotocol/sdk';
 import { AgentAuthError, ProviderNotInstalledError, SessionNotFoundError, errorMessage } from './errors';
 import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from './path';
@@ -10,7 +12,7 @@ import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
 import { applyLoginHome, mergeEnv, userEnv, withPath, withoutEnv } from './spawn';
 import { LOGOUT_ARGS, checkLogin, logoutCli, noteLoginRefused, noteLoginWorked } from './login';
 import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
-import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins, withStartEffort } from './providers';
+import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliEnv, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins, withStartEffort } from './providers';
 import { captureBrowser, clearScratch, quirkCtx, quirksFor } from './quirks';
 import type { AgentRuntime, CreateSessionOptions, LoginEnv, ProviderSpec, ProviderStatus, RuntimeOptions, SessionInfo } from './types';
 
@@ -35,12 +37,21 @@ export {
 } from './spawn';
 
 /**
- * A session started apart from the app's macOS privacy permissions (`RuntimeOptions.apart`): through the launcher,
- * on the Helper where it would run on the app itself, with its terminals through the launcher too.
+ * A session started apart from the app's macOS privacy permissions (`RuntimeOptions.apart`). macOS gives any program
+ * inside the app's bundle the app's permissions, whoever starts it, so an adapter that runs on the app itself
+ * ("$node") stays as it is and the CLI it drives (`cli.env`: Claude Code's, Codex's) starts through the launcher
+ * instead, by `cli.wrapper`; any other agent starts through the launcher itself. Its terminals start through it too.
  */
-export function apartSpec(s: SpawnSpec, apart: { launcher: string; nodeExecutable: string }, appNode: string): SpawnSpec {
-  const command = s.command === appNode ? apart.nodeExecutable : s.command;
-  return { ...s, command: apart.launcher, args: [command, ...s.args], launcher: apart.launcher };
+export function apartSpec(s: SpawnSpec, launcher: string, appNode: string, cli?: { env: string; wrapper: (path: string) => string }): SpawnSpec {
+  if (s.command !== appNode) return { ...s, command: launcher, args: [s.command, ...s.args], launcher };
+  const path = cli ? s.env[cli.env] : undefined;
+  return { ...s, env: { ...s.env, ...(cli && path ? { [cli.env]: cli.wrapper(path) } : {}) }, launcher };
+}
+
+/** A program that starts `path` through `launcher` with its own arguments, for an env var that names a CLI to run. */
+export function launcherScript(launcher: string, path: string): string {
+  const q = (v: string) => `'${v.replace(/'/g, `'\\''`)}'`;
+  return `#!/bin/sh\nexec ${q(launcher)} ${q(path)} "$@"\n`;
 }
 
 /** How long an agent's own sign-in (`login`) may take: the user finishes it in the browser. */
@@ -80,6 +91,18 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
   }
 
   const nodeEnv = nodeRunEnv;
+
+  /** `launcherScript` for a CLI, kept in `dataDir` (one per launcher and CLI) */
+  function apartCli(path: string): string {
+    const body = launcherScript(opts.apart!.launcher, path);
+    const dir = join(dataDir, 'apart');
+    const file = join(dir, `${basename(path)}-${createHash('sha256').update(body).digest('hex').slice(0, 12)}`);
+    if (!existsSync(file)) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, body, { mode: 0o755 });
+    }
+    return file;
+  }
 
   /** The ACP agent said it needs a login: so does the CLI check's answer (only for providers that have one). */
   function markLoggedOut(id: string): void {
@@ -206,7 +229,8 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       }
       const built = await buildSpawnSpec(spec, o.env, o);
       const started = { ...built, args: withStartEffort(spec, built.args, o.effortId) };
-      const spawnSpec = o.apart && opts.apart ? apartSpec(started, opts.apart, nodeExecutable) : started;
+      const cliEnv = adapterCliEnv(spec.id);
+      const spawnSpec = o.apart && opts.apart ? apartSpec(started, opts.apart.launcher, nodeExecutable, cliEnv ? { env: cliEnv, wrapper: apartCli } : undefined) : started;
       const session = new AgentSession(spec, spawnSpec, { ...o, cwd }, hooks, {
         onInitialized: (init) => onInitialized(spec.id, init),
         onAuthRequired: (methods, message) => {

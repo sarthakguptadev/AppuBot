@@ -327,10 +327,9 @@ export interface RuntimeOptions {
   nodeExecutable?: string;
   /**
    * macOS: how a session with `apart` starts. `launcher` (the helper's `appubot-spawn`) starts a program as one of its
-   * own in macOS's eyes, so it doesn't share this app's privacy permissions; "$node" agents then run on
-   * `nodeExecutable` (the app's Helper, whose identity has none of them), not the app itself.
+   * own in macOS's eyes, so it doesn't share this app's privacy permissions (`apartSpec`).
    */
-  apart?: { launcher: string; nodeExecutable: string };
+  apart?: { launcher: string };
   /** extra PATH entries (login-shell PATH is auto-detected on macOS) */
   extraPath?: string[];
   dataDir?: string;

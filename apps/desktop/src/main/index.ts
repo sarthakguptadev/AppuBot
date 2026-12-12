@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, shell } from 'electron';
 import { onLocaleChange } from '@appubot/chat-core';
@@ -119,16 +119,13 @@ function unpacked(p: string): string {
 }
 
 /**
- * The packaged Mac app: a bot without computer use starts through `appubot-spawn` (beside the app's executable), on
- * the app's Helper, so macOS doesn't give it AppuBot's Screen Recording and Accessibility (agent-runtime `apart`).
+ * The packaged Mac app: a bot without computer use starts through `appubot-spawn` (beside the app's executable), so
+ * macOS doesn't give it AppuBot's Screen Recording and Accessibility (agent-runtime `apart`).
  */
-function agentApart(): { apart?: { launcher: string; nodeExecutable: string } } {
+function agentApart(): { apart?: { launcher: string } } {
   if (process.platform !== 'darwin' || !app.isPackaged) return {};
-  const dir = dirname(process.execPath);
-  const name = basename(process.execPath);
-  const launcher = join(dir, 'appubot-spawn');
-  const nodeExecutable = join(dir, '..', 'Frameworks', `${name} Helper.app`, 'Contents', 'MacOS', `${name} Helper`);
-  return existsSync(launcher) && existsSync(nodeExecutable) ? { apart: { launcher, nodeExecutable } } : {};
+  const launcher = join(dirname(process.execPath), 'appubot-spawn');
+  return existsSync(launcher) ? { apart: { launcher } } : {};
 }
 
 /**
