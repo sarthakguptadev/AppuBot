@@ -25,14 +25,13 @@ export function UsagePicker<V extends string>({ label, value, options, onChange,
           {...p}
           type="button"
           aria-label={label}
-          className={cn(
-            'flex min-w-0 items-center gap-1.5 rounded-[8px] text-start text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
-            header ? 'h-7 ps-2.5 pe-2 text-[14px]' : 'h-8 w-full gap-2 border border-border-subtle ps-3 pe-2 text-ui',
+          className={header ? 'usage-top-btn pe-1.5 text-start' : cn(
+            'flex h-8 w-full min-w-0 items-center gap-2 rounded-[8px] border border-border-subtle ps-3 pe-2 text-start text-ui text-fg outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
             ROW_HOVER, ROW_PRESS, p['aria-expanded'] && ROW_ON,
           )}
         >
           <span className={cn('min-w-0 truncate', !header && 'flex-1')}>{options.find((o) => o.value === value)?.label}</span>
-          <Icon icon={ChevronsUpDown} size={header ? 16 : 14} className="shrink-0 text-muted" />
+          <Icon icon={ChevronsUpDown} size={14} className={cn('shrink-0', header ? 'text-[var(--u-muted)]' : 'text-muted')} />
         </button>
       )}
     />
