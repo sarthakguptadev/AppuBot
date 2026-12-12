@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorPoint, anchored, glanceShape, parseNotches, talkShortcutFor } from './floatingGeometry';
+import { anchorPoint, anchored, glanceShape, glanceSupported, parseNotches, talkShortcutFor } from './floatingGeometry';
 
 describe('anchored', () => {
   it('keeps the anchor where it was as the content grows', () => {
@@ -46,5 +46,13 @@ describe('talkShortcutFor', () => {
     expect(talkShortcutFor('', 'darwin')).toBe('Alt+Space');
     expect(talkShortcutFor('Command+Shift+Space', 'darwin')).toBe('Command+Shift+Space');
     expect(talkShortcutFor('Alt+Space', 'win32')).toBe('Control+Alt+Space');
+  });
+});
+
+describe('glanceSupported', () => {
+  it('offers the island on macOS and Windows, never on Linux', () => {
+    expect(glanceSupported('darwin')).toBe(true);
+    expect(glanceSupported('win32')).toBe(true);
+    expect(glanceSupported('linux')).toBe(false);
   });
 });

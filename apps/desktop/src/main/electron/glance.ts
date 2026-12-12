@@ -12,12 +12,13 @@
  * and on a Mac holds the keyboard without bringing AppuBot forward), and shows its window only while there are bots
  * (`appubot:floatShow`). The windows sit above the menu bar but under system alerts, and step aside for full-screen
  * apps on their screen, but not for AppuBot's own: with its window full screen they join every full-screen Space.
+ * Not on Linux (`glanceSupported`): there it was a permanent see-through window per screen that stalled the desktop.
  */
 import { ipcMain, screen, type BrowserWindow, type Display } from 'electron';
 import type { Settings } from '@appubot/protocol';
 import { t } from '../core/i18n';
 import { createFloatingWindow } from './floating';
-import { glanceShape, ownNotch, type GlanceShape, type NotchSize } from './floatingGeometry';
+import { glanceShape, glanceSupported, ownNotch, type GlanceShape, type NotchSize } from './floatingGeometry';
 import { measureNotches } from './notch';
 import { mainWindow, onMainFullScreen } from './window';
 
@@ -25,8 +26,6 @@ type Screens = Settings['floating']['glanceScreens'];
 
 /** a window: room for the largest open panel */
 const SIZE = { width: 560, height: 680 };
-/** Linux has no forwarded pointer moves for a click-through window: main reads the pointer this often instead */
-const POINTER_MS = 50;
 
 interface Island {
   win: BrowserWindow;
@@ -43,7 +42,6 @@ let screens: Screens = 'all';
 let notches = new Map<number, NotchSize | null>();
 let measuredFor = '';
 let ipcReady = false;
-let pointerTimer: NodeJS.Timeout | null = null;
 /** AppuBot's own window is full screen: the islands show over full-screen Spaces too */
 let overFullScreen = false;
 let offFullScreen: (() => void) | null = null;
@@ -166,16 +164,6 @@ function start(): void {
   screen.on('display-added', changed);
   screen.on('display-removed', changed);
   screen.on('display-metrics-changed', changed);
-  if (process.platform === 'linux') {
-    pointerTimer = setInterval(() => {
-      const p = screen.getCursorScreenPoint();
-      for (const { win } of islands.values()) {
-        if (win.isDestroyed() || !win.isVisible()) continue;
-        const b = win.getBounds();
-        win.webContents.send('appubot:glancePointer', { x: p.x - b.x, y: p.y - b.y });
-      }
-    }, POINTER_MS);
-  }
   void measure();
 }
 
@@ -183,14 +171,15 @@ function stop(): void {
   screen.off('display-added', changed);
   screen.off('display-removed', changed);
   screen.off('display-metrics-changed', changed);
-  if (pointerTimer) { clearInterval(pointerTimer); pointerTimer = null; }
   offFullScreen?.();
   offFullScreen = null;
   for (const { win } of islands.values()) if (!win.isDestroyed()) win.destroy();
   islands.clear();
 }
 
-export function applyGlance(glance: boolean, which: Screens | undefined): void {
+export function applyGlance(requested: boolean, which: Screens | undefined): void {
+  // never on Linux (glanceSupported), whatever the saved setting says
+  const glance = requested && glanceSupported(process.platform);
   screens = which ?? 'all';
   if (glance && !on) { on = true; start(); }
   else if (!glance && on) { on = false; stop(); return; }

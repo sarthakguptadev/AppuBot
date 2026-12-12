@@ -87,6 +87,15 @@ export function parseNotches(out: string): Map<number, NotchSize | null> {
   return found;
 }
 
+/**
+ * Is the island (the bots at the top of the screen) offered on this platform? It is a MacBook-notch feature; drawn on
+ * Linux it was a permanent 560x680 see-through always-on-top window per screen, polled every 50 ms for the pointer,
+ * which window managers and compositors there handle badly (stalls, clicks lost behind it, a stray second window).
+ */
+export function glanceSupported(platform: NodeJS.Platform): boolean {
+  return platform !== 'linux';
+}
+
 /** the push-to-talk shortcuts offered in Settings, by platform; the first is the default */
 export function talkShortcutChoices(platform: NodeJS.Platform): string[] {
   return platform === 'darwin'

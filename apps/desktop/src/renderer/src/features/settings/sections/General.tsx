@@ -266,17 +266,19 @@ function OnScreenGroup() {
         ) : null}
         <Switch label={t('general.onScreen.talk')} checked={floating.talk} onChange={(talk) => set({ talk })} />
       </SettingRow>
-      <SettingRow title={t('general.onScreen.glance')}>
-        {floating.glance ? (
-          <SettingsSegmented
-            label={t('general.onScreen.screens')}
-            options={[{ value: 'all' as const, label: t('general.onScreen.allScreens') }, { value: 'main' as const, label: t('general.onScreen.mainScreen') }]}
-            value={floating.glanceScreens ?? 'all'}
-            onChange={(glanceScreens) => set({ glanceScreens })}
-          />
-        ) : null}
-        <Switch label={t('general.onScreen.glance')} checked={floating.glance} onChange={(glance) => set({ glance })} />
-      </SettingRow>
+      {PLATFORM !== 'linux' ? (
+        <SettingRow title={t('general.onScreen.glance')}>
+          {floating.glance ? (
+            <SettingsSegmented
+              label={t('general.onScreen.screens')}
+              options={[{ value: 'all' as const, label: t('general.onScreen.allScreens') }, { value: 'main' as const, label: t('general.onScreen.mainScreen') }]}
+              value={floating.glanceScreens ?? 'all'}
+              onChange={(glanceScreens) => set({ glanceScreens })}
+            />
+          ) : null}
+          <Switch label={t('general.onScreen.glance')} checked={floating.glance} onChange={(glance) => set({ glance })} />
+        </SettingRow>
+      ) : null}
       <SettingRow title={t('general.onScreen.dock')}>
         {floating.dock ? (
           <SettingsSegmented
