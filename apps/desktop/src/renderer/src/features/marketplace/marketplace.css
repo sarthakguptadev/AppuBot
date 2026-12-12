@@ -1,7 +1,7 @@
-/* The Marketplace page on the shared page surfaces: the categories on a frosted bar that stays at the top while the
-   cards scroll under it, and the cards. */
+/* The Marketplace page on the shared page surfaces: the categories on a bar of the page's canvas that stays at the top
+   while the cards scroll cleanly under it, and the cards. */
 .mk-scroll { position: relative; min-height: 0; flex: 1; overflow-y: auto; padding: 0 16px 24px; container-type: inline-size; }
-.mk-bar { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: color-mix(in srgb, var(--page-canvas) 78%, transparent); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); }
+.mk-bar { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: var(--page-canvas); }
 .mk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 @container (max-width: 560px) { .mk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; padding-top: 6px; max-width: 1240px; margin: 0 auto; }
