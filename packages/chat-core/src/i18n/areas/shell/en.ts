@@ -259,6 +259,9 @@ export const en = {
   'marketplace.licence': 'Licence',
   'marketplace.source': 'Source',
   'marketplace.notFound': 'Not in the Marketplace',
+  'marketplace.apps': 'Apps',
+  'marketplace.app': 'App',
+  'marketplace.category': 'Category',
   'bots.name': 'Name',
   // the bot’s look
   'bots.look.shape': 'Shape',

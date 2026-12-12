@@ -335,6 +335,8 @@ export function directoryLinkSlug(url: string): string | null {
 /* ---------- the directory's list (https://appu.bot/directory/index.json) ---------- */
 
 export const DIRECTORY_INDEX_URL = 'https://appu.bot/directory/index.json';
+/** the same list where the Marketplace reads it (the site serves both) */
+export const BOTS_INDEX_URL = 'https://appu.bot/bots/index.json';
 /** an index bigger than this isn't one */
 export const DIRECTORY_INDEX_BYTES_MAX = 8 * 1024 * 1024;
 

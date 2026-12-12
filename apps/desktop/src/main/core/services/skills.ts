@@ -3,8 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import {
-  SKILLS_INDEX_BYTES_MAX, SKILLS_INDEX_URL, SKILL_INSTALL_BYTES_MAX, SKILL_SLUG, parseSkillsIndex, skillFilesOf, slugify,
-  type Bot, type MarketSkill, type Skill,
+  SKILLS_INDEX_BYTES_MAX, SKILLS_INDEX_URL, SKILL_INSTALL_BYTES_MAX, SKILL_SLUG, bundledSkillsIndex, newerSkillsIndex, parseSkillsIndex, skillFilesOf, slugify,
+  type Bot, type MarketSkill, type Skill, type SkillsIndex,
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError } from '../util';
@@ -109,7 +109,7 @@ export class SkillsService {
   }
 
   /**
-   * A Marketplace skill (`skills.install`): its entry in appu.bot's list, then its folder at the pinned commit from
+   * A Marketplace skill (`skills.install`): its entry in appu.bot's list (or the one shipped with the app), then its folder at the pinned commit from
    * GitHub (the tree, then each file), written beside the bot's other skills under a temporary name and swapped in
    * whole, so a failure leaves what was there. A licence kept outside the folder comes along as LICENSE, with its notice.
    */
@@ -117,13 +117,12 @@ export class SkillsService {
     const bot = this.ctx.s.bots.require(botId);
     if (!SKILL_SLUG.test(slug)) throw new RpcError('invalid_params', `Invalid skill: ${slug}`);
     const f = this.ctx.deps.fetch ?? fetch;
-    let skill: MarketSkill | undefined;
+    // the site's list when it answers, else (or for a skill it lacks) the one shipped with the app
+    let site: SkillsIndex | null = null;
     try {
-      const index = parseSkillsIndex(JSON.parse(new TextDecoder().decode(await bytesOf(f, SKILLS_INDEX_URL, SKILLS_INDEX_BYTES_MAX))));
-      skill = index.skills.find((x) => x.slug === slug);
-    } catch (e) {
-      throw new RpcError('unavailable', `Couldn’t read the skills list: ${(e as Error).message}`);
-    }
+      site = parseSkillsIndex(JSON.parse(new TextDecoder().decode(await bytesOf(f, SKILLS_INDEX_URL, SKILLS_INDEX_BYTES_MAX))));
+    } catch { /* offline, or the site without its list: the shipped one */ }
+    const skill: MarketSkill | undefined = newerSkillsIndex(site).skills.find((x) => x.slug === slug) ?? bundledSkillsIndex().skills.find((x) => x.slug === slug);
     if (!skill) throw notFound('Skill', slug);
     const { repo, commit, path, folder } = skill;
     let files: { path: string; size: number }[] | null;

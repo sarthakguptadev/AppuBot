@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isDirectApp, type AppCategory, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { activeSlugs } from '@appubot/chat-core';
 import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MoreHorizontal, Plus, Search, Trash2, X } from '../../components/ui/icons';
@@ -7,7 +7,7 @@ import { SEGMENT, SEGMENT_SIZE, SegmentChip } from '../../components/ui/Tabs';
 import { setState, ui, useStore } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
 import { BotAccess } from './BotAccess';
-import { chipsThatFit } from './chips';
+import { useChipFit } from './chips';
 import { tn, useT } from '../../lib/i18n';
 import {
   RECOMMENDED, accountName, addOnArrival, clearCatalogCache, loadConnections, makeDefault, removeAccount, signIn, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps,
@@ -219,31 +219,6 @@ const CHIP_GAP = 4;
 const MORE_ROOM = 80;
 
 /**
- * How many of a row's chips fit on one line beside a More button, and how wide those are: every chip is laid out (the
- * ones past the line wrap out of sight), so each has its width whatever the row's is.
- */
-function useChipFit(chips: unknown): [React.RefObject<HTMLDivElement | null>, { count: number; width?: number }] {
-  const ref = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<{ count: number; width?: number }>({ count: Number.POSITIVE_INFINITY });
-  useLayoutEffect(() => {
-    const row = ref.current;
-    const list = row?.firstElementChild;
-    if (!row || !list) return;
-    const measure = () => {
-      const { count, width } = chipsThatFit(Array.from(list.children, (k) => (k as HTMLElement).offsetWidth), row.clientWidth, CHIP_GAP, MORE_ROOM);
-      setFit((was) => (was.count === count && was.width === width ? was : { count, width }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(row);
-    // the interface font arriving changes every chip's width
-    void document.fonts?.ready.then(measure);
-    return () => ro.disconnect();
-  }, [chips]);
-  return [ref, fit];
-}
-
-/**
  * The directory's categories as a row of chips, "All" first: as many as fit on one line, the rest under More. One
  * picked from More (or from a section's "View all") moves to the front of the row, where it shows.
  */
@@ -254,7 +229,7 @@ function Categories({ categories, value, onPick }: { categories: AppCategory[]; 
     const first = categories.find((c) => c.id === front);
     return first ? [first, ...categories.filter((c) => c !== first)] : categories;
   }, [categories, front]);
-  const [ref, fit] = useChipFit(ordered);
+  const [ref, fit] = useChipFit(ordered, CHIP_GAP, MORE_ROOM);
   // "All" is the row's first chip
   const shown = Math.max(0, fit.count - 1);
   useEffect(() => {

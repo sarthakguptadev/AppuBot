@@ -43,6 +43,18 @@ describe('the directory', () => {
     expect(index.bots.map((b) => b.slug)).toEqual(['news-brief']);
   });
 
+  it('reads the list from /bots/index.json, and from /directory/index.json on a site without it', async () => {
+    const list = JSON.stringify({ version: 1, bots: [{ slug: 'news-brief', name: 'News Brief' }] });
+    const asked: string[] = [];
+    const both = await fetchDirectoryIndex(async (url) => { asked.push(String(url)); return answer(list, { url: String(url) }); });
+    expect(both.bots).toHaveLength(1);
+    expect(asked).toEqual(['https://appu.bot/bots/index.json']);
+    asked.length = 0;
+    const old = await fetchDirectoryIndex(async (url) => { asked.push(String(url)); return String(url).endsWith('/bots/index.json') ? answer('not found', { status: 404, url: String(url) }) : answer(list, { url: String(url) }); });
+    expect(old.bots).toHaveLength(1);
+    expect(asked).toEqual(['https://appu.bot/bots/index.json', 'https://appu.bot/directory/index.json']);
+  });
+
   it('reads the skills list from appu.bot', async () => {
     const asked: string[] = [];
     const list = JSON.stringify({ version: 1, skills: [{ slug: 'pdf', folder: 'pdf', name: 'PDF', repo: 'anthropics/skills', commit: 'c82f95bc9d46711013adb11f692bcd915f559ce0', path: 'skills/pdf' }] });

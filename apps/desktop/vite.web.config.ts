@@ -65,8 +65,9 @@ export default defineConfig({
   server: {
     port: Number(process.env.APPUBOT_WEB_PORT ?? 5199),
     strictPort: true,
-    proxy: mock ? { '/directory': toSite, '/skills': toSite } : {
+    proxy: mock ? { '/directory': toSite, '/bots': toSite, '/skills': toSite } : {
       '/directory': toSite,
+      '/bots': toSite,
       '/skills': toSite,
       '/app/v1': toBackend,
       '/app/account': toBackend,

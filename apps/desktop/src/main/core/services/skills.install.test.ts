@@ -46,10 +46,15 @@ const raw: Record<string, string> = {
 };
 const asked: string[] = [];
 let failRaw: string | null = null;
+/** appu.bot unreachable (offline, or the site without its list) */
+let siteDown = false;
 const fakeFetch = (async (input: string | URL | Request) => {
   const url = String(input);
   asked.push(url);
-  if (url === 'https://appu.bot/skills/index.json') return new Response(JSON.stringify(index));
+  if (url.startsWith('https://appu.bot/')) {
+    if (siteDown) throw new TypeError('fetch failed');
+    return new Response(JSON.stringify(index));
+  }
   const tree = /^https:\/\/api\.github\.com\/repos\/([^/]+\/[^/]+)\/git\/trees\/([0-9a-f]{40})\?recursive=1$/.exec(url);
   if (tree && trees[tree[1]!]) return new Response(JSON.stringify({ sha: tree[2], tree: trees[tree[1]!], truncated: false }));
   const file = /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\/(.+)$/.exec(url);
@@ -108,6 +113,19 @@ describe('adding a Marketplace skill', () => {
     failRaw = null;
     expect(readdirSync(join(bot.workspace, '.claude', 'skills'))).toEqual(['pdf']);
     expect(readFileSync(join(bot.workspace, '.claude', 'skills', 'pdf', 'scripts', 'fill.py'), 'utf8')).toBe('print(1)\n');
+  });
+
+  it('adds a skill from the list shipped with the app when the site can’t be reached', async () => {
+    siteDown = true;
+    try {
+      const bot = core.services.bots.create({ name: 'Eve', providerId: 'claude-code' });
+      const added = await core.services.skills.install(bot.id, 'pdf');
+      expect(added).toMatchObject({ name: 'pdf', botId: bot.id });
+      expect(readFileSync(join(bot.workspace, '.claude', 'skills', 'pdf', 'LICENSE.txt'), 'utf8')).toBe('Apache\n');
+      expect(asked).toContain(`https://api.github.com/repos/anthropics/skills/git/trees/${COMMIT}?recursive=1`);
+    } finally {
+      siteDown = false;
+    }
   });
 
   it('refuses a slug that isn’t listed, a bad one, or a folder without SKILL.md', async () => {

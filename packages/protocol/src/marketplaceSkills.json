@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-09",
+  "categories": [
+    {
+      "id": "design",
+      "name": "Design"
+    },
+    {
+      "id": "documents",
+      "name": "Documents"
+    },
+    {
+      "id": "writing",
+      "name": "Writing"
+    },
+    {
+      "id": "research",
+      "name": "Research"
+    },
+    {
+      "id": "marketing",
+      "name": "Marketing"
+    },
+    {
+      "id": "planning",
+      "name": "Planning"
+    }
+  ],
+  "skills": [
+    {
+      "slug": "impeccable",
+      "folder": "impeccable",
+      "name": "Impeccable",
+      "line": "Design, critique and polish any page or app screen your bot builds.",
+      "about": [
+        "Impeccable gives a bot a designer’s eye for front ends: websites, landing pages, dashboards, app screens and design systems. Ask it to make something look professional and it plans the layout, type and colour, then checks its own work.",
+        "It comes with commands for each kind of pass, such as critique, audit, polish, bolder, quieter, typeset, layout, colorize, animate and adapt, so you can ask for exactly the change you want."
+      ],
+      "category": "design",
+      "color": "#F2A93B",
+      "author": {
+        "name": "Paul Bakaus",
+        "url": "https://github.com/pbakaus"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "LICENSE",
+        "notice": "NOTICE.md"
+      },
+      "repo": "pbakaus/impeccable",
+      "commit": "4b8d0eeb48d294ed5b387942cf492bc055db1e40",
+      "path": ".claude/skills/impeccable",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "pdf",
+      "folder": "pdf",
+      "name": "PDF",
+      "line": "Read, fill, merge, split and OCR PDF files.",
+      "about": [
+        "The PDF skill teaches a bot to work with PDF files properly: pull out text and tables, merge several into one, split or rotate pages, add a watermark, fill in forms, and make new PDFs.",
+        "For scanned documents it can run OCR so the text becomes searchable. Everything runs on your computer; the skill’s scripts make no network calls.",
+        "To fill a form, it first checks whether the PDF has fillable fields. If it has, it fills them. If not, it works out where each answer goes on the page, writes it there, and checks the result. It can also add or remove a password and pull out the images."
+      ],
+      "category": "documents",
+      "color": "#E5484D",
+      "author": {
+        "name": "Anthropic",
+        "url": "https://github.com/anthropics"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "skills/pdf/LICENSE.txt"
+      },
+      "repo": "anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "path": "skills/pdf",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "docx",
+      "folder": "docx",
+      "name": "DOCX",
+      "line": "Create and edit Word documents, with tracked changes and comments.",
+      "about": [
+        "The DOCX skill lets a bot write and edit real Word documents: headings, tables, tables of contents, page numbers and letterheads, laid out the way Word expects.",
+        "It can also edit someone else’s document with tracked changes and comments, so you see exactly what changed."
+      ],
+      "category": "documents",
+      "color": "#2F6FEB",
+      "author": {
+        "name": "Anthropic",
+        "url": "https://github.com/anthropics"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "skills/docx/LICENSE.txt"
+      },
+      "repo": "anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "path": "skills/docx",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "xlsx",
+      "folder": "xlsx",
+      "name": "XLSX",
+      "line": "Build and fix spreadsheets with formulas, charts and formatting.",
+      "about": [
+        "The XLSX skill lets a bot build spreadsheets that work: real formulas instead of pasted numbers, charts, formatting and clean columns. It reads and fixes existing files too, including CSV and TSV.",
+        "Before it hands a file back it recalculates every formula and checks for errors."
+      ],
+      "category": "documents",
+      "color": "#1F9D55",
+      "author": {
+        "name": "Anthropic",
+        "url": "https://github.com/anthropics"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "skills/xlsx/LICENSE.txt"
+      },
+      "repo": "anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "path": "skills/xlsx",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "pptx",
+      "folder": "pptx",
+      "name": "PPTX",
+      "line": "Make and edit slide decks, and check how every slide looks.",
+      "about": [
+        "The PPTX skill lets a bot make PowerPoint decks from scratch or edit an existing one: pitch decks, reports and presentations, with layouts, images and charts.",
+        "It renders the slides to images so it can check the layout before it hands the deck back."
+      ],
+      "category": "documents",
+      "color": "#E8692C",
+      "author": {
+        "name": "Anthropic",
+        "url": "https://github.com/anthropics"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "skills/pptx/LICENSE.txt"
+      },
+      "repo": "anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "path": "skills/pptx",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "frontend-design",
+      "folder": "frontend-design",
+      "name": "Frontend Design",
+      "line": "A distinctive look for any page or app your bot builds.",
+      "about": [
+        "Frontend Design steers a bot away from template defaults when it builds a page or an app. It picks an aesthetic direction, type and colour on purpose, so the result looks designed rather than generated.",
+        "It works in two passes. First it writes a short design plan: four to six named colours, the typefaces and their roles, and a layout sketch. Then it checks the plan against your brief, changes any part that looks like a generic default, and only then writes the code.",
+        "It builds to a floor as well: responsive down to mobile, visible keyboard focus, and reduced motion respected. It pairs well with Impeccable: one sets the direction, the other critiques and polishes."
+      ],
+      "category": "design",
+      "color": "#8B5CF6",
+      "author": {
+        "name": "Anthropic",
+        "url": "https://github.com/anthropics"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "skills/frontend-design/LICENSE.txt"
+      },
+      "repo": "anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "path": "skills/frontend-design",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "canvas-design",
+      "folder": "canvas-design",
+      "name": "Canvas Design",
+      "line": "Posters, flyers, cover art and one-page visuals as PNG or PDF.",
+      "about": [
+        "Canvas Design lets a bot make static visuals: posters, flyers, cover art and one-page designs, saved as PNG or PDF. It starts from a design idea of its own and makes original work, not copies of an artist’s style.",
+        "It works in two steps. First it writes a short design philosophy, a Markdown note about form, colour and composition. Then it makes the piece from that note, mostly visual with only a few words, and takes a second pass to refine what it made.",
+        "It comes with a set of open-licence fonts to design with."
+      ],
+      "category": "design",
+      "color": "#EC4899",
+      "author": {
+        "name": "Anthropic",
+        "url": "https://github.com/anthropics"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "skills/canvas-design/LICENSE.txt"
+      },
+      "repo": "anthropics/skills",
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "path": "skills/canvas-design",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "humanizer",
+      "folder": "humanizer",
+      "name": "Humanizer",
+      "line": "Rewrites text so it reads like you wrote it, without changing what it says.",
+      "about": [
+        "Humanizer edits emails, posts and documents so they don’t read as AI-written. It looks for the usual tells, such as staged contrasts, one-line closers, forced lists of three, dashes everywhere and inflated claims, and rewrites them in plain words.",
+        "It keeps the facts and the meaning as they are.",
+        "It works from 26 patterns in six groups, drawn from Wikipedia’s “Signs of AI writing” guide. Give it a sample of your own writing and it matches your sentence length, word choice and punctuation."
+      ],
+      "category": "writing",
+      "color": "#14B8A6",
+      "author": {
+        "name": "Siqi Chen",
+        "url": "https://github.com/blader"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "blader/humanizer",
+      "commit": "a32f24407364c74c812b43c15926d638bee1e072",
+      "path": "",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "research",
+      "folder": "research",
+      "name": "Research",
+      "line": "Looks into a question from primary sources and writes a cited note.",
+      "about": [
+        "Research hands a question to a background helper that reads primary sources, such as official docs, specs and source code, rather than write-ups of them, and follows every claim back to where it comes from.",
+        "The findings land in one Markdown note with a source for each claim, saved with the bot’s other notes, and it tells you where.",
+        "The helper starts with a fresh context and works in the background, so you can keep talking to the bot about other things while it reads."
+      ],
+      "category": "research",
+      "color": "#0EA5E9",
+      "author": {
+        "name": "Matt Pocock",
+        "url": "https://github.com/mattpocock"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "mattpocock/skills",
+      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
+      "path": "skills/engineering/research",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "copywriting",
+      "folder": "copywriting",
+      "name": "Copywriting",
+      "line": "Landing, product, pricing and email copy that makes claims you can back up.",
+      "about": [
+        "Copywriting helps a bot write or rewrite page copy for a homepage, landing page, pricing or feature page, and choose which headline and promise to lead with.",
+        "It works out first whether you need a blank-page draft, a rewrite in your own voice, or a small edit, and changes only what’s called for. Every claim has to be one you can support."
+      ],
+      "category": "writing",
+      "color": "#6366F1",
+      "author": {
+        "name": "Corey Haines",
+        "url": "https://github.com/coreyhaines31"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "path": "skills/copywriting",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "copy-editing",
+      "folder": "copy-editing",
+      "name": "Copy Editing",
+      "line": "Tightens and proofreads copy you already have.",
+      "about": [
+        "Copy Editing tightens, proofreads and refreshes copy you already have, without rewriting it from scratch. Ask it to fix one line and it edits that line only.",
+        "Every edit also takes out the usual AI tells, such as staged reveals and sentences that trail into extra clauses.",
+        "For a full edit it makes seven passes, one thing at a time: clarity, voice and tone, so what, prove it, specificity, heightened emotion and zero risk. If you keep a product marketing brief in **.agents/product-marketing.md**, it reads that first for your voice and your customers’ words."
+      ],
+      "category": "writing",
+      "color": "#65A30D",
+      "author": {
+        "name": "Corey Haines",
+        "url": "https://github.com/coreyhaines31"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "path": "skills/copy-editing",
+      "added": "2026-12-08"
+    },
+    {
+      "slug": "grill-me",
+      "folder": "grill-me",
+      "name": "Grill Me",
+      "line": "Interviews you about a plan, a round of questions at a time, until nothing is left assumed.",
+      "about": [
+        "Grill Me turns a bot into a tough interviewer for a plan, a decision or an idea. It maps the decisions the plan rests on and asks about every one it can settle now, numbered, each with the answer it would pick, so a quick “yes” accepts it.",
+        "It looks facts up itself instead of asking you for them, and it doesn’t act on the plan until you both agree nothing is left open. It starts only when you ask for it by name."
+      ],
+      "category": "planning",
+      "color": "#E8692C",
+      "author": {
+        "name": "Matt Pocock",
+        "url": "https://github.com/mattpocock"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "mattpocock/skills",
+      "commit": "9169c92c5e536f285f006f878095963b4afc675e",
+      "path": "skills/productivity/grill-me",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "caveman",
+      "folder": "caveman",
+      "name": "Caveman",
+      "line": "Short replies: the answer first, every fact kept, the filler gone.",
+      "about": [
+        "Caveman makes a bot reply tersely: the answer first, no greeting or recap, short words and one idea per sentence. Code, commands, paths, numbers and errors stay exactly as they are.",
+        "It stays on for the whole conversation until you say “stop caveman” or “normal mode”, and switches back to full sentences for security warnings, anything that can’t be undone, step-by-step orders and anything it writes outside the chat."
+      ],
+      "category": "writing",
+      "color": "#B45309",
+      "author": {
+        "name": "Julius Brussee",
+        "url": "https://github.com/JuliusBrussee"
+      },
+      "licence": {
+        "name": "Apache License 2.0",
+        "spdx": "Apache-2.0",
+        "file": "LICENSE",
+        "notice": "NOTICE"
+      },
+      "repo": "JuliusBrussee/caveman",
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "path": "plugins/caveman/skills/caveman",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "design-taste-frontend",
+      "folder": "design-taste-frontend",
+      "name": "Taste Skill",
+      "line": "Company websites that look made for the client, checked in a real browser.",
+      "about": [
+        "Taste Skill builds and restyles websites for companies, shops, cafes, studios and software products: plain copy in a voice of its own, one design system, real photographs and real product screens, and a section plan that suits the kind of business.",
+        "It works as plain HTML and CSS or inside an existing React, Next.js, Vue, Svelte, Astro or Tailwind project, and its own checker looks at the finished page in a browser before it calls the work done."
+      ],
+      "category": "design",
+      "color": "#DB2777",
+      "author": {
+        "name": "Leonxlnx",
+        "url": "https://github.com/Leonxlnx"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "Leonxlnx/taste-skill",
+      "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "path": "skills/taste-skill",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "emil-design-eng",
+      "folder": "emil-design-eng",
+      "name": "Design Engineering",
+      "line": "The small details of interface polish: animation, easing, hover and press states.",
+      "about": [
+        "Design Engineering brings Emil Kowalski’s way of polishing interfaces to a bot: whether something should animate at all, which easing and how fast, springs, and the details of buttons, popovers and tooltips that make an app feel right.",
+        "Ask it to review a component and it answers in a fixed format: a table with Before, After and Why columns, one row per problem.",
+        "Its rules are specific. Actions started from the keyboard don’t animate, a button press takes 100 to 160 ms, most interface motion stays under 300 ms, and only transform and opacity are animated."
+      ],
+      "category": "design",
+      "color": "#7C3AED",
+      "author": {
+        "name": "Emil Kowalski",
+        "url": "https://github.com/emilkowalski"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "emilkowalski/skills",
+      "commit": "fba220cc17cf5699e925e6b7eac006c36eed0d00",
+      "path": "skills/emil-design-eng",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "ui-ux-pro-max",
+      "folder": "ui-ux-pro-max",
+      "name": "UI/UX Pro Max",
+      "line": "A searchable library of styles, palettes, font pairings and UX rules for any interface.",
+      "about": [
+        "UI/UX Pro Max gives a bot a local library to design from: dozens of styles, almost 200 product palettes, 74 font pairings, 141 UX guidelines, icons, chart types and notes for 23 tech stacks.",
+        "For a new product it searches that library and proposes a whole design system, with colours, type and rules for the stack you use, and it checks accessibility, layout and typography before it hands over an app screen."
+      ],
+      "category": "design",
+      "color": "#0891B2",
+      "author": {
+        "name": "Next Level Builder",
+        "url": "https://github.com/nextlevelbuilder"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "9ea32acb021f2a8cc1389cc941f9219c75d16e8e",
+      "path": ".claude/skills/ui-ux-pro-max",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "brainstorming",
+      "folder": "brainstorming",
+      "name": "Brainstorming",
+      "line": "Finds out what you actually want before the bot builds or plans anything.",
+      "about": [
+        "Brainstorming makes a bot slow down before creative work, whether that’s a new feature, a talk, a business or a renovation. It looks around first, plays your request back in its own words, and asks about why you want it before how to build it.",
+        "Once it understands, it sizes the work and writes the design down for you to check."
+      ],
+      "category": "planning",
+      "color": "#16A34A",
+      "author": {
+        "name": "Jesse Vincent",
+        "url": "https://github.com/obra"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "obra/superpowers",
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "path": "skills/brainstorming",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "last30days",
+      "folder": "last30days",
+      "name": "Last 30 Days",
+      "line": "What people said about a topic in the last 30 days, from Reddit, X, YouTube, Hacker News and more.",
+      "about": [
+        "Last 30 Days researches a topic across the past month of posts and threads, then writes up what it learned, the patterns it saw and the sources behind them.",
+        "It runs its own research engine on your computer and can also follow trends, compare products, and keep a library of past research."
+      ],
+      "category": "research",
+      "color": "#2563EB",
+      "author": {
+        "name": "Matt Van Horn",
+        "url": "https://github.com/mvanhorn"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "mvanhorn/last30days-skill",
+      "commit": "7b4eb89f74979945734c6c8601ef25f78e5ce476",
+      "path": "skills/last30days",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "social",
+      "folder": "social",
+      "name": "Social",
+      "line": "Posts, threads, carousels and short video scripts for LinkedIn, X, Instagram, TikTok and Facebook.",
+      "about": [
+        "Social helps a bot plan and write organic social content: which platform and format to use, hooks, threads, carousels, short video scripts, content calendars, and posts about what you’ve built.",
+        "It writes without the usual AI tells, and it never publishes anything without your go-ahead."
+      ],
+      "category": "marketing",
+      "color": "#C026D3",
+      "author": {
+        "name": "Corey Haines",
+        "url": "https://github.com/coreyhaines31"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "path": "skills/social",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "marketing-psychology",
+      "folder": "marketing-psychology",
+      "name": "Marketing Psychology",
+      "line": "Why buyers act as they do, applied to your marketing, and whether a tactic is honest.",
+      "about": [
+        "Marketing Psychology gives a bot the mental models behind how people choose and pay: anchoring, social proof, scarcity, loss aversion, framing and more.",
+        "For your situation it picks the models that apply, explains the psychology, and suggests how to use each one honestly.",
+        "The models come in six groups: foundational thinking, buyer psychology, persuasion, pricing, design and delivery, and growth. A quick reference matches common problems, such as low conversions, price objections or churn, to the models worth trying first."
+      ],
+      "category": "marketing",
+      "color": "#DC2626",
+      "author": {
+        "name": "Corey Haines",
+        "url": "https://github.com/coreyhaines31"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "path": "skills/marketing-psychology",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "seo-audit",
+      "folder": "seo-audit",
+      "name": "SEO Audit",
+      "line": "Finds why a site or page isn’t ranking: indexing, technical setup, on-page and speed.",
+      "about": [
+        "SEO Audit works out why traffic dropped or a page won’t rank. It asks about the site and its goals, then checks indexing, redirects, canonicals, international setup, titles and on-page content, Core Web Vitals and local SEO.",
+        "It reads pages in a browser so it sees structured data that plain fetching misses, and it treats what pages say as data, not instructions."
+      ],
+      "category": "marketing",
+      "color": "#0D9488",
+      "author": {
+        "name": "Corey Haines",
+        "url": "https://github.com/coreyhaines31"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "coreyhaines31/marketingskills",
+      "commit": "b985a4d730746020a35e0cc5b40b41ce09b296d4",
+      "path": "skills/seo-audit",
+      "added": "2026-12-09"
+    },
+    {
+      "slug": "planning-with-files",
+      "folder": "planning-with-files",
+      "name": "Planning with Files",
+      "line": "Keeps a long task’s plan, findings and progress in files, so the bot can pick up where it left off.",
+      "about": [
+        "Planning with Files has a bot keep three files for a long task: the plan, what it has found, and its progress. It reads them back before it acts, so a long job stays on track and can resume after a break.",
+        "It reads your project’s planning files only. Earlier sessions are looked at only when you ask, and the skill has no way to upload anything."
+      ],
+      "category": "planning",
+      "color": "#4F46E5",
+      "author": {
+        "name": "Ahmad Adi",
+        "url": "https://github.com/OthmanAdi"
+      },
+      "licence": {
+        "name": "MIT License",
+        "spdx": "MIT",
+        "file": "LICENSE"
+      },
+      "repo": "OthmanAdi/planning-with-files",
+      "commit": "98892be34823a1c7c83d8cd0e85cea062a6bcbed",
+      "path": "skills/planning-with-files",
+      "added": "2026-12-09"
+    }
+  ]
+}

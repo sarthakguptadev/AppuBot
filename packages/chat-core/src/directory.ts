@@ -5,7 +5,7 @@
  * empty POST that says nothing about the person.
  */
 import {
-  BOT_FILE_BYTES_MAX, BOT_SLUG, DIRECTORY_INDEX_BYTES_MAX, DIRECTORY_INDEX_URL, SITE_URL, SKILLS_INDEX_BYTES_MAX, SKILLS_INDEX_URL, directoryBotFileUrl,
+  BOT_FILE_BYTES_MAX, BOT_SLUG, BOTS_INDEX_URL, DIRECTORY_INDEX_BYTES_MAX, DIRECTORY_INDEX_URL, SITE_URL, SKILLS_INDEX_BYTES_MAX, SKILLS_INDEX_URL, directoryBotFileUrl,
   parseBotFile, parseDirectoryIndex, parseSkillsIndex, type BotFile, type DirectoryIndex, type SkillsIndex,
 } from '@appubot/protocol';
 
@@ -51,9 +51,14 @@ export async function fetchDirectoryBot(fetchFn: DirectoryFetch, slug: string): 
   return parseBotFile(await siteText(fetchFn, url, BOT_FILE_BYTES_MAX));
 }
 
-/** The directory's list, read and checked. */
+/** The directory's list, read and checked: /bots/index.json, or /directory/index.json from a site without it. */
 export async function fetchDirectoryIndex(fetchFn: DirectoryFetch): Promise<DirectoryIndex> {
-  return parseDirectoryIndex(JSON.parse(await siteText(fetchFn, DIRECTORY_INDEX_URL, DIRECTORY_INDEX_BYTES_MAX)));
+  const read = async (url: string) => parseDirectoryIndex(JSON.parse(await siteText(fetchFn, url, DIRECTORY_INDEX_BYTES_MAX)));
+  try {
+    return await read(BOTS_INDEX_URL);
+  } catch {
+    return read(DIRECTORY_INDEX_URL);
+  }
 }
 
 /** The Marketplace's skills list, read and checked. */

@@ -1,5 +1,6 @@
 /**
- * What the Marketplace shows: Bots or Skills, the search, the category picked, and the bot or skill open in its sheet.
+ * What the Marketplace shows: Bots, Skills or Apps, the search, the category picked, and the bot, skill or app open in
+ * its sheet.
  * Kept while the app runs, so going back to the page finds it as it was. A site Add (the desktop link, the web app's
  * address) opens an item here; nothing is added until its Add.
  */
@@ -8,14 +9,16 @@ import { filterDirectory } from '@appubot/chat-core';
 import type { DirectoryIndex, MarketItem, MarketSkill, SkillsIndex } from '@appubot/protocol';
 import { ui } from '../../lib/store';
 
-export type MarketTab = 'bots' | 'skills';
+export type MarketTab = 'bots' | 'skills' | 'apps';
+/** what a sheet shows: a bot or skill of the site's lists, or an app of the apps directory, by its slug */
+export type MarketOpen = MarketItem | { kind: 'app'; slug: string };
 
 interface MarketState {
   tab: MarketTab;
   query: string;
   /** a category id ('' all) */
   category: string;
-  open: MarketItem | null;
+  open: MarketOpen | null;
 }
 
 export const useMarketplace = create<MarketState>()(() => ({ tab: 'bots', query: '', category: '', open: null }));
@@ -23,7 +26,7 @@ export const useMarketplace = create<MarketState>()(() => ({ tab: 'bots', query:
 export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? {} : { tab, category: '' }));
 export const setMarketQuery = (query: string): void => useMarketplace.setState({ query });
 export const setMarketCategory = (category: string): void => useMarketplace.setState({ category });
-export const openMarketSheet = (open: MarketItem | null): void => useMarketplace.setState({ open });
+export const openMarketSheet = (open: MarketOpen | null): void => useMarketplace.setState({ open });
 
 /** "bot:<slug>" or "skill:<slug>" as the item it names; null for anything else */
 export function marketItemFromId(id: string): MarketItem | null {
@@ -54,6 +57,7 @@ export function filterSkills(index: Pick<SkillsIndex, 'skills'>, query: string, 
 
 /** A tab's chips: its categories that hold something, with how many, in the list's own order. */
 export function categoryChips(tab: MarketTab, bots: DirectoryIndex | null, skills: SkillsIndex | null): { id: string; name: string; count: number }[] {
+  if (tab === 'apps') return [];
   const items: { category: string }[] = tab === 'bots' ? bots?.bots ?? [] : skills?.skills ?? [];
   const cats = tab === 'bots' ? bots?.categories ?? [] : skills?.categories ?? [];
   return cats.map((c) => ({ id: c.id, name: c.name, count: items.filter((x) => x.category === c.id).length })).filter((c) => c.count > 0);

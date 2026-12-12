@@ -127,7 +127,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json() as Promise<unknown>;
       };
-      if (req.kind === 'index') return parseDirectoryIndex(await read('/directory/index.json'));
+      if (req.kind === 'index') return parseDirectoryIndex(await read('/bots/index.json').catch(() => read('/directory/index.json')));
       if (req.kind === 'skills') return parseSkillsIndex(await read('/skills/index.json'));
       const slug = String(req.slug ?? '');
       if (!BOT_SLUG.test(slug)) throw new Error('not a directory slug');

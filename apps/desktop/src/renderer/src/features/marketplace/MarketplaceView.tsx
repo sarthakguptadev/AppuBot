@@ -1,17 +1,21 @@
-// The Marketplace: every bot and skill on appu.bot, in the rail beside Workflows. The header picks Bots or Skills and
-// searches; under it, the categories as chips on a frosted bar, then the cards. A card opens its sheet (BotSheet,
-// SkillSheet), where Add brings it in; a card's own Add opens the same sheet. A site Add opens a sheet here too
-// (marketplaceStore.ts), so nothing is added before Add.
-import { useEffect, useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+// The Marketplace: every bot and skill on appu.bot and every app a bot can use, in the rail beside Workflows. The
+// header picks Bots, Skills or Apps and searches; under it, the categories as chips on a bar that stays put, then the
+// cards. A card opens its sheet (BotSheet, SkillSheet, AppSheet), where Add brings it in; a bot's or skill's own Add
+// opens the same sheet, an app's connects it. A site Add opens a sheet here too (marketplaceStore.ts), so nothing is
+// added before Add.
+import { useEffect, useMemo, type CSSProperties, type KeyboardEvent } from 'react';
 import type { DirectoryBot, MarketSkill } from '@appubot/protocol';
-import { AlertCircle, Plus, Search } from '../../components/ui/icons';
+import { AlertCircle, Search } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
 import { categoryChips, filterBots, filterSkills, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace, type MarketTab } from './marketplaceStore';
+import { AppSheet } from './AppSheet';
+import { AppsTab } from './AppsTab';
 import { BotSheet } from './BotSheet';
+import { Card, Chip, Loading } from './MarketCard';
 import { SkillSheet } from './SkillSheet';
 import './marketplace.css';
 
@@ -30,7 +34,9 @@ export function MarketplaceView() {
   const count = tab === 'bots' ? shownBots.length : shownSkills.length;
 
   let body;
-  if (!list.index && list.failed) {
+  if (tab === 'apps') {
+    body = <AppsTab query={query} category={category} />;
+  } else if (!list.index && list.failed) {
     body = <EmptyState icon={AlertCircle} title={t('marketplace.failed')} action={<Button size="sm" onClick={() => void (tab === 'bots' ? refreshDirectory() : refreshSkills())}>{t('workflows.tryAgain')}</Button>} className="h-full" />;
   } else if (!list.index) {
     body = <Loading />;
@@ -58,7 +64,7 @@ export function MarketplaceView() {
       )}
     >
       <div className="mk-scroll">
-        {chips.length ? (
+        {tab !== 'apps' && chips.length ? (
           <div className="mk-bar">
             <div role="tablist" aria-label={t('marketplace.categories')} className="mk-chips">
               <Chip on={!category} label={t('marketplace.all')} count={total} onPick={() => setMarketCategory('')} />
@@ -70,18 +76,23 @@ export function MarketplaceView() {
       </div>
       <BotSheet slug={open?.kind === 'bot' ? open.slug : null} onClose={() => openMarketSheet(null)} />
       <SkillSheet slug={open?.kind === 'skill' ? open.slug : null} onClose={() => openMarketSheet(null)} />
+      <AppSheet slug={open?.kind === 'app' ? open.slug : null} onClose={() => openMarketSheet(null)} />
     </PageFrame>
   );
 }
 
-/** Bots or Skills: segments on a track, in the header */
+const TABS: readonly MarketTab[] = ['bots', 'skills', 'apps'];
+
+/** Bots, Skills or Apps: segments on a track, in the header */
 function Kinds({ value, onChange }: { value: MarketTab; onChange: (v: MarketTab) => void }) {
   const t = useT();
-  const options: { value: MarketTab; label: string }[] = [{ value: 'bots', label: t('marketplace.bots') }, { value: 'skills', label: t('marketplace.skills') }];
+  const label = { bots: t('marketplace.bots'), skills: t('marketplace.skills'), apps: t('marketplace.apps') };
+  const options = TABS.map((v) => ({ value: v, label: label[v] }));
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    onChange(value === 'bots' ? 'skills' : 'bots');
+    const step = (e.key === 'ArrowRight') === (document.dir !== 'rtl') ? 1 : -1;
+    onChange(TABS[(TABS.indexOf(value) + step + TABS.length) % TABS.length]!);
   };
   return (
     <div role="radiogroup" aria-label={t('marketplace.title')} onKeyDown={onKey} className={SEGMENT_TRACK}>
@@ -118,37 +129,6 @@ function SearchField({ value, onChange }: { value: string; onChange: (v: string)
   );
 }
 
-/** a category: the Library's type chip, filled while picked */
-function Chip({ on, label, count, onPick }: { on: boolean; label: string; count: number; onPick: () => void }) {
-  return (
-    <button type="button" role="tab" aria-selected={on} onClick={onPick} className={cn(SEGMENT, 'h-6 shrink-0 px-2.5 text-copy', on ? 'font-medium text-fg' : 'font-normal text-muted hover:bg-[var(--page-hover)] hover:text-fg')}>
-      {on ? <SegmentChip raised={false} /> : null}
-      <span className="relative">{label}</span>
-      <span className={cn('relative tabular-nums', on ? 'text-fg-2' : 'text-muted/80')}>{count}</span>
-    </button>
-  );
-}
-
-/** a card: its picture, name and one line, then who made it and Add; the card opens its sheet */
-function Card({ name, line, meta, thumb, style, onOpen }: { name: string; line: string; meta: string; thumb: ReactNode; style?: CSSProperties; onOpen: () => void }) {
-  const t = useT();
-  return (
-    <article className="mk-card" style={style}>
-      <button type="button" className="mk-open" onClick={onOpen} aria-label={name}>
-        <span className="mk-thumb" aria-hidden>{thumb}</span>
-        <span className="mk-text">
-          <span dir="auto" className="mk-name">{name}</span>
-          <span dir="auto" className="mk-line">{line}</span>
-        </span>
-      </button>
-      <div className="mk-foot">
-        <span dir="auto" className="mk-meta">{meta}</span>
-        <Button size="xs" variant="secondary" icon={Plus} onClick={onOpen} aria-label={`${t('prefs.common.add')} ${name}`}>{t('prefs.common.add')}</Button>
-      </div>
-    </article>
-  );
-}
-
 function BotCard({ bot: b }: { bot: DirectoryBot }) {
   const t = useT();
   return (
@@ -174,15 +154,5 @@ function SkillCard({ skill: s }: { skill: MarketSkill }) {
       thumb={<span className="mk-skill-name">{s.name}</span>}
       onOpen={() => openMarketSheet({ kind: 'skill', slug: s.slug })}
     />
-  );
-}
-
-/** grey cards while a list is on its way the first time */
-function Loading() {
-  const t = useT();
-  return (
-    <div role="status" aria-busy="true" aria-label={t('ui.loading')} className="mk-grid ab-skeleton">
-      {Array.from({ length: 6 }, (_, i) => <div key={i} className="mk-card mk-ghost" />)}
-    </div>
   );
 }

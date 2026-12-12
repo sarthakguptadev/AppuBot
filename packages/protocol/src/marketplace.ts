@@ -9,7 +9,9 @@
  * item in the Marketplace; nothing is added until the person presses Add there.
  */
 import { z } from 'zod';
-import { BOT_SLUG } from './botFile';
+import { BOT_SLUG, parseBotFile, parseDirectoryIndex, type BotFile, type DirectoryIndex } from './botFile';
+import bundledBots from './marketplaceBots.json';
+import bundledSkills from './marketplaceSkills.json';
 import { SITE_URL } from './hosts';
 
 export const SKILLS_INDEX_URL = SITE_URL + '/skills/index.json';
@@ -79,6 +81,42 @@ export function parseSkillsIndex(raw: unknown): SkillsIndex {
     categories: keep(o.categories, MarketCategorySchema),
     skills: keep(o.skills, MarketSkillSchema).filter((s) => (seen.has(s.slug) ? false : (seen.add(s.slug), true))),
   };
+}
+
+let bundled: SkillsIndex | null = null;
+/**
+ * The skills' list shipped with the app (`marketplaceSkills.json`, the site's /skills/index.json when this version was
+ * made): what Skills shows and `skills.install` reads until the site's copy answers, so neither needs the site.
+ */
+export function bundledSkillsIndex(): SkillsIndex {
+  return (bundled ??= parseSkillsIndex(bundledSkills));
+}
+
+/** The site's list over the shipped one: the site's when it is as new or newer, the shipped one when it isn't. */
+export function newerSkillsIndex(site: SkillsIndex | null | undefined): SkillsIndex {
+  const base = bundledSkillsIndex();
+  return site && site.skills.length && site.updatedAt >= base.updatedAt ? site : base;
+}
+
+let bots: DirectoryIndex | null = null;
+/**
+ * The bots' list shipped with the app (`marketplaceBots.json`: the site's /bots/index.json and each bot's file when this
+ * version was made), under the site's own the same way as the skills.
+ */
+export function bundledDirectoryIndex(): DirectoryIndex {
+  return (bots ??= parseDirectoryIndex(bundledBots.index));
+}
+
+/** The site's bots over the shipped ones: the site's when it is as new or newer. */
+export function newerDirectoryIndex(site: DirectoryIndex | null | undefined): DirectoryIndex {
+  const base = bundledDirectoryIndex();
+  return site && site.bots.length && site.updatedAt >= base.updatedAt ? site : base;
+}
+
+/** A shipped bot's file, by its slug (null for one the app wasn't shipped with). */
+export function bundledBotFile(slug: string): BotFile | null {
+  const raw = (bundledBots.files as Record<string, unknown>)[slug];
+  return raw && BOT_SLUG.test(slug) ? parseBotFile(raw) : null;
 }
 
 /** One thing in the Marketplace: a bot or a skill, by its slug. */
