@@ -45,15 +45,15 @@ export function SettingRow({ title, description, children, className, controlCla
   controlClassName?: string;
 }) {
   return (
-    <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} className={cn(SETTINGS_ROW, 'scroll-mt-24', className)}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+    <div id={typeof title === 'string' ? settingAnchorId(title) : undefined} className={cn(SETTINGS_ROW, '@container scroll-mt-24', className)}>
+      <div className="flex flex-col gap-3 @min-[440px]:flex-row @min-[440px]:items-center @min-[440px]:justify-between @min-[440px]:gap-8">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
             <h3 className={SETTINGS_ROW_TITLE}>{title}</h3>
           </div>
           {description ? <p className={SETTINGS_ROW_DESCRIPTION}>{description}</p> : null}
         </div>
-        {children ? <div className={cn('flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end', controlClassName)}>{children}</div> : null}
+        {children ? <div className={cn('flex w-full shrink-0 items-center gap-2 @min-[440px]:w-auto @min-[440px]:justify-end', controlClassName)}>{children}</div> : null}
       </div>
     </div>
   );
