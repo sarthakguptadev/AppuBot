@@ -132,7 +132,7 @@ export function CloudPromoCard() {
               <Scene cheer={cheer} />
               <span className="flex flex-col px-3 pt-1.5 pb-3">
                 <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{promo.title}</span>
-                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{promo.line}</span>
+                <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]">{promo.line}</span>
                 <span className="mt-2.5 flex items-center gap-2">
                   {/* the offer, as the app's own small secondary button (the whole card is the button): a white one
                       was the loudest thing in the sidebar */}

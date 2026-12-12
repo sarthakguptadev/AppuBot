@@ -598,7 +598,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               rows={1}
               aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Appu' })}
               placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Appu' }))}
-              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted/50 placeholder:opacity-100"
+              className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted placeholder:opacity-100"
             />
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">
