@@ -329,6 +329,8 @@ export default {
   'bots.panel.allow': 'Дозволити',
   'bots.panel.chief': 'Шеф',
   'bots.panel.chief.aria': 'Шеф: може писати будь-якому боту й керує його групами',
+  'bots.panel.shared': 'Поділитися з командою',
+  'bots.panel.shared.aria': 'Поділитися з командою: усі в команді можуть спілкуватися з цим ботом',
   'bots.threads.on': 'Бічні розмови',
   'bots.threads.agents': 'Агенти',
   'bots.threads.any': 'Будь-який',

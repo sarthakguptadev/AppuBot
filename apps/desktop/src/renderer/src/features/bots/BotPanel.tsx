@@ -195,6 +195,19 @@ function LoginsRow({ bot }: { bot: Bot }) {
   );
 }
 
+/** A team's cloud computer: the bot's owner lets the whole team chat with it (it still uses the owner's logins). */
+function ShareRow({ bot, onSave }: { bot: Bot; onSave: (patch: { shared: boolean }) => void }) {
+  const t = useT();
+  const team = useStore((s) => !!s.system?.cloud?.logins);
+  const me = useCloud((s) => s.view?.account?.id);
+  if (!team || !bot.memberId || bot.memberId !== me) return null;
+  return (
+    <Row label={t('bots.panel.shared')}>
+      <Switch checked={!!bot.shared} onChange={(v) => onSave({ shared: v })} label={t('bots.panel.shared.aria')} />
+    </Row>
+  );
+}
+
 /**
  * The password manager vaults this bot may use (Settings › Vault connects them): a menu of every connected one's
  * vaults, each picked or not with a click. Shown once one is connected.
@@ -355,6 +368,7 @@ export function BotPanel() {
           <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label={t('bots.panel.chief.aria')} />
         </Row>
         <LoginsRow bot={bot} />
+        <ShareRow bot={bot} onSave={save} />
         <BotVoiceRow bot={bot} onSave={save} />
         <VaultsRow bot={bot} />
         <button

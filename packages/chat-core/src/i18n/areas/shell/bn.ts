@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'অনুমতি দিন',
   'bots.panel.chief': 'প্রধান',
   'bots.panel.chief.aria': 'প্রধান: যেকোনো বটকে বার্তা পাঠাতে পারে এবং নিজের গ্রুপগুলো চালায়',
+  'bots.panel.shared': 'টিমের সাথে শেয়ার করুন',
+  'bots.panel.shared.aria': 'টিমের সাথে শেয়ার করুন: টিমের সবাই এই বটের সাথে চ্যাট করতে পারে',
   'bots.threads.on': 'পার্শ্ব থ্রেড',
   'bots.threads.agents': 'এজেন্ট',
   'bots.threads.any': 'যেকোনো',

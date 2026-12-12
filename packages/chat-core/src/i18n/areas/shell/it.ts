@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'Consenti',
   'bots.panel.chief': 'Capo',
   'bots.panel.chief.aria': 'Capo: può scrivere a ogni bot e guida i suoi gruppi',
+  'bots.panel.shared': 'Condividi con il team',
+  'bots.panel.shared.aria': 'Condividi con il team: tutti nel team possono chattare con questo bot',
   'bots.threads.on': 'Thread paralleli',
   'bots.threads.agents': 'Agenti',
   'bots.threads.any': 'Qualsiasi',

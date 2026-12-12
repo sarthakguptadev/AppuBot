@@ -4,7 +4,7 @@
  * person's own browser. Skipped where there is no browser.
  */
 import { createServer, type Server } from 'node:http';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -71,6 +71,31 @@ describe.skipIf(!binary || (process.platform === 'win32' && !!process.env.CI))('
     r = await act({ do: 'click', ref: ref(r.text, /button "Send"/) });
     expect(r.text).toContain('Sent a@b.co p cv.txt');
   }, 60_000);
+
+  // another program on the computer (another person's bot on a team's computer) can't drive it or read its sign-ins
+  it.skipIf(process.platform !== 'linux')('listens on no port: it is driven over its own pipes', () => {
+    const listening = new Set<string>();
+    for (const f of ['/proc/net/tcp', '/proc/net/tcp6']) {
+      for (const line of (existsSync(f) ? readFileSync(f, 'utf8') : '').split('\n').slice(1)) {
+        const cols = line.trim().split(/\s+/);
+        if (cols[3] === '0A') listening.add(cols[9]!);
+      }
+    }
+    const browsers = readdirSync('/proc').filter((d) => /^\d+$/.test(d)).filter((pid) => {
+      try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(data); } catch { return false; }
+    });
+    expect(browsers.length).toBeGreaterThan(0);
+    for (const pid of browsers) {
+      let fds: string[] = [];
+      try { fds = readdirSync(`/proc/${pid}/fd`); } catch { continue; }
+      for (const fd of fds) {
+        let to = '';
+        try { to = readlinkSync(`/proc/${pid}/fd/${fd}`); } catch { continue; }
+        const inode = /^socket:\[(\d+)\]$/.exec(to)?.[1];
+        expect(inode && listening.has(inode), `process ${pid} listens on a port`).toBeFalsy();
+      }
+    }
+  });
 
   it('saves downloads in the bot\u2019s folder and follows a new tab', async () => {
     let r = await act({ do: 'snapshot' });

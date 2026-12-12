@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'Toestaan',
   'bots.panel.chief': 'Chef',
   'bots.panel.chief.aria': 'Chef: kan elke bot berichten sturen en leidt zijn groepen',
+  'bots.panel.shared': 'Delen met team',
+  'bots.panel.shared.aria': 'Delen met team: iedereen in het team kan met deze bot chatten',
   'bots.threads.on': 'Zijgesprekken',
   'bots.threads.agents': 'Agents',
   'bots.threads.any': 'Elke',

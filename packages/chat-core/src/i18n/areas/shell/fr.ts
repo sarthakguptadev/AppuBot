@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'Autoriser',
   'bots.panel.chief': 'Chef',
   'bots.panel.chief.aria': 'Chef : peut écrire à tous les bots et dirige ses groupes',
+  'bots.panel.shared': 'Partager avec l’équipe',
+  'bots.panel.shared.aria': 'Partager avec l’équipe : tout le monde dans l’équipe peut discuter avec ce bot',
   'bots.threads.on': 'Fils parallèles',
   'bots.threads.agents': 'Agents',
   'bots.threads.any': 'Tous',

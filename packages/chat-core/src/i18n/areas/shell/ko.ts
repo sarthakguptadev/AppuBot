@@ -320,6 +320,8 @@ export default {
   'bots.panel.allow': '허용',
   'bots.panel.chief': '총괄',
   'bots.panel.chief.aria': '총괄: 모든 봇에게 메시지를 보낼 수 있고 자신의 그룹을 이끕니다',
+  'bots.panel.shared': '팀과 공유',
+  'bots.panel.shared.aria': '팀과 공유: 팀의 모든 사람이 이 봇과 대화할 수 있습니다',
   'bots.threads.on': '사이드 스레드',
   'bots.threads.agents': '에이전트',
   'bots.threads.any': '아무거나',

@@ -320,6 +320,8 @@ export default {
   'bots.panel.allow': '允许',
   'bots.panel.chief': '主管',
   'bots.panel.chief.aria': '主管：可以给任何机器人发消息，并带领它的群组',
+  'bots.panel.shared': '与团队共享',
+  'bots.panel.shared.aria': '与团队共享：团队中的每个人都可以和这个机器人聊天',
   'bots.threads.on': '旁支对话',
   'bots.threads.agents': '智能体',
   'bots.threads.any': '任意',

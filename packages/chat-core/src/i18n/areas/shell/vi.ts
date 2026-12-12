@@ -320,6 +320,8 @@ export default {
   'bots.panel.allow': 'Cho phép',
   'bots.panel.chief': 'Bot trưởng',
   'bots.panel.chief.aria': 'Bot trưởng: có thể nhắn cho mọi bot và dẫn dắt các nhóm của nó',
+  'bots.panel.shared': 'Chia sẻ với nhóm',
+  'bots.panel.shared.aria': 'Chia sẻ với nhóm: mọi người trong nhóm đều có thể trò chuyện với bot này',
   'bots.threads.on': 'Luồng phụ',
   'bots.threads.agents': 'Tác nhân',
   'bots.threads.any': 'Bất kỳ',

@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'İzin ver',
   'bots.panel.chief': 'Şef',
   'bots.panel.chief.aria': 'Şef: her bota mesaj atabilir ve gruplarını yönetir',
+  'bots.panel.shared': 'Ekiple paylaş',
+  'bots.panel.shared.aria': 'Ekiple paylaş: ekipteki herkes bu botla sohbet edebilir',
   'bots.threads.on': 'Yan konuşmalar',
   'bots.threads.agents': 'Ajanlar',
   'bots.threads.any': 'Herhangi',

@@ -111,15 +111,15 @@ export function ensureDownloaded(root: string, o: { fetch: typeof fetch; log: (m
 export const VIEWPORT = { width: 1280, height: 800 };
 
 /**
- * How a bot's browser starts: headless (no window on the person's screen), its own profile, a debugging port of the
- * system's choosing (read back from the browser's first lines). `container`: an AppuBot Cloud computer or a Linux
+ * How a bot's browser starts: headless (no window on the person's screen), its own profile, driven over its own
+ * pipes (no debugging port another program could reach). `container`: an AppuBot Cloud computer or a Linux
  * running as root, where Chromium's sandbox can't start and /dev/shm is small. `noSandbox`: a Linux whose AppArmor
  * keeps a browser it has no profile for from making its sandbox (Ubuntu 23.10 on, for a downloaded Chromium).
  */
 export function launchArgs(profile: string, o: { platform: NodeJS.Platform; container: boolean; noSandbox?: boolean }): string[] {
   const args = [
     '--headless=new',
-    '--remote-debugging-port=0',
+    '--remote-debugging-pipe',
     '--user-data-dir=' + profile,
     '--window-size=' + VIEWPORT.width + ',' + VIEWPORT.height,
     '--no-first-run',
@@ -140,11 +140,6 @@ export function launchArgs(profile: string, o: { platform: NodeJS.Platform; cont
 
 /** the browser stopped at once because it could not make its sandbox here */
 export function sandboxRefused(output: string): boolean { return /No usable sandbox/i.test(output); }
-
-/** `DevTools listening on ws://…` in the browser's output: its address */
-export function devtoolsUrl(output: string): string | null {
-  return /DevTools listening on (ws:\/\/\S+)/.exec(output)?.[1] ?? null;
-}
 
 /** what a headless browser says it is, as the browser it is (some sites refuse a "HeadlessChrome") */
 export function plainUserAgent(ua: string): string {

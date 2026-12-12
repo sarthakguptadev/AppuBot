@@ -320,6 +320,8 @@ export default {
   'bots.panel.allow': 'อนุญาต',
   'bots.panel.chief': 'หัวหน้า',
   'bots.panel.chief.aria': 'หัวหน้า: ส่งข้อความถึงบอททุกตัวได้และนำกลุ่มของตัวเอง',
+  'bots.panel.shared': 'แชร์กับทีม',
+  'bots.panel.shared.aria': 'แชร์กับทีม: ทุกคนในทีมแชทกับบอทนี้ได้',
   'bots.threads.on': 'บทสนทนาย่อย',
   'bots.threads.agents': 'เอเจนต์',
   'bots.threads.any': 'ใดก็ได้',

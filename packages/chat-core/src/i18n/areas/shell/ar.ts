@@ -335,6 +335,8 @@ export default {
   'bots.panel.allow': 'السماح',
   'bots.panel.chief': 'الرئيس',
   'bots.panel.chief.aria': 'الرئيس: يمكنه مراسلة أي روبوت ويقود مجموعاته',
+  'bots.panel.shared': 'المشاركة مع الفريق',
+  'bots.panel.shared.aria': 'المشاركة مع الفريق: يمكن لكل أعضاء الفريق الدردشة مع هذا الروبوت',
   'bots.threads.on': 'محادثات جانبية',
   'bots.threads.agents': 'الوكلاء',
   'bots.threads.any': 'أي وكيل',

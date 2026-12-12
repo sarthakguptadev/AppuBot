@@ -1,8 +1,15 @@
 /**
- * The Chrome DevTools Protocol over one WebSocket to a browser (its `ws://…/devtools/browser/…` address), with flat
- * sessions: a page's commands and events carry its `sessionId`. Enough for the bots' own browsers (`botBrowser.ts`).
+ * The Chrome DevTools Protocol to a browser, with flat sessions: a page's commands and events carry its `sessionId`.
+ * Enough for the bots' own browsers (`botBrowser.ts`), which talk it over the pipes they were started with
+ * (`--remote-debugging-pipe`: no port another program on the computer could reach).
  */
-import WebSocket from 'ws';
+import type { Readable, Writable } from 'node:stream';
+
+/** how messages go to and come from the browser */
+interface Link {
+  send(text: string): void;
+  close(): void;
+}
 
 type Listener = (params: Record<string, unknown>, sessionId: string | undefined) => void;
 
@@ -17,34 +24,45 @@ export class Cdp {
   private closers = new Set<() => void>();
   closed = false;
 
-  private constructor(private ws: WebSocket) {
-    ws.on('message', (raw) => {
-      let m: { id?: number; method?: string; params?: Record<string, unknown>; result?: unknown; error?: { message: string }; sessionId?: string };
-      try { m = JSON.parse(raw.toString()); } catch { return; }
-      if (m.id !== undefined) {
-        const p = this.pending.get(m.id);
-        if (!p) return;
-        this.pending.delete(m.id);
-        if (m.error) p.reject(new CdpError(p.method, m.error.message));
-        else p.resolve(m.result ?? {});
-        return;
-      }
-      if (!m.method) return;
-      for (const fn of [...(this.listeners.get(m.method) ?? [])]) {
-        try { fn(m.params ?? {}, m.sessionId); } catch { /* a listener's own trouble */ }
-      }
-    });
-    ws.on('close', () => this.end());
-    ws.on('error', () => this.end());
+  private link!: Link;
+
+  private constructor() {}
+
+  private take(text: string): void {
+    let m: { id?: number; method?: string; params?: Record<string, unknown>; result?: unknown; error?: { message: string }; sessionId?: string };
+    try { m = JSON.parse(text); } catch { return; }
+    if (m.id !== undefined) {
+      const p = this.pending.get(m.id);
+      if (!p) return;
+      this.pending.delete(m.id);
+      if (m.error) p.reject(new CdpError(p.method, m.error.message));
+      else p.resolve(m.result ?? {});
+      return;
+    }
+    if (!m.method) return;
+    for (const fn of [...(this.listeners.get(m.method) ?? [])]) {
+      try { fn(m.params ?? {}, m.sessionId); } catch { /* a listener's own trouble */ }
+    }
   }
 
-  static open(url: string, timeoutMs = 15_000): Promise<Cdp> {
-    return new Promise((resolve, reject) => {
-      const ws = new WebSocket(url, { perMessageDeflate: false, maxPayload: 256 * 1024 * 1024 });
-      const timer = setTimeout(() => { ws.terminate(); reject(new Error('the browser did not answer')); }, timeoutMs);
-      ws.once('open', () => { clearTimeout(timer); resolve(new Cdp(ws)); });
-      ws.once('error', (e) => { clearTimeout(timer); reject(e); });
+  /** over a browser's own pipes (`--remote-debugging-pipe`: its fd 3 reads, its fd 4 writes), each message ending in a NUL */
+  static pipe(toBrowser: Writable, fromBrowser: Readable): Cdp {
+    const cdp = new Cdp();
+    let buf = '';
+    fromBrowser.setEncoding('utf8');
+    fromBrowser.on('data', (d: string) => {
+      buf += d;
+      for (let i = buf.indexOf('\0'); i >= 0; i = buf.indexOf('\0')) {
+        const msg = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        cdp.take(msg);
+      }
     });
+    fromBrowser.on('close', () => cdp.end());
+    fromBrowser.on('error', () => cdp.end());
+    toBrowser.on('error', () => cdp.end());
+    cdp.link = { send: (text) => { toBrowser.write(text + '\0'); }, close: () => { toBrowser.end(); fromBrowser.destroy(); } };
+    return cdp;
   }
 
   send<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}, sessionId?: string, timeoutMs = 60_000): Promise<T> {
@@ -60,7 +78,7 @@ export class Cdp {
         resolve: (v) => { clearTimeout(timer); resolve(v as T); },
         reject: (e) => { clearTimeout(timer); reject(e); },
       });
-      this.ws.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
+      this.link.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
     });
   }
 
@@ -78,7 +96,7 @@ export class Cdp {
   }
 
   close(): void {
-    try { this.ws.close(); } catch { /* already */ }
+    try { this.link.close(); } catch { /* already */ }
     this.end();
   }
 

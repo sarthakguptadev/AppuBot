@@ -329,6 +329,8 @@ export default {
   'bots.panel.allow': 'Разрешить',
   'bots.panel.chief': 'Шеф',
   'bots.panel.chief.aria': 'Шеф: может писать любому боту и ведёт его группы',
+  'bots.panel.shared': 'Поделиться с командой',
+  'bots.panel.shared.aria': 'Поделиться с командой: все в команде могут общаться с этим ботом',
   'bots.threads.on': 'Побочные треды',
   'bots.threads.agents': 'Агенты',
   'bots.threads.any': 'Любой',

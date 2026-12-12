@@ -353,6 +353,8 @@ export const en = {
   'bots.panel.allow': 'Allow',
   'bots.panel.chief': 'Chief',
   'bots.panel.chief.aria': 'Chief: can message every bot and leads its groups',
+  'bots.panel.shared': 'Share with team',
+  'bots.panel.shared.aria': 'Share with team: everyone on the team can chat with this bot',
   // side threads in a bot's Details and Settings › Global
   'bots.threads.on': 'Side threads',
   'bots.threads.agents': 'Agents',

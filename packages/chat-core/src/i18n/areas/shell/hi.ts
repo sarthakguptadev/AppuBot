@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'अनुमति दें',
   'bots.panel.chief': 'मुखिया',
   'bots.panel.chief.aria': 'मुखिया: हर बॉट को संदेश भेज सकता है और अपने ग्रुप चलाता है',
+  'bots.panel.shared': 'टीम के साथ शेयर करें',
+  'bots.panel.shared.aria': 'टीम के साथ शेयर करें: टीम में हर कोई इस बॉट से चैट कर सकता है',
   'bots.threads.on': 'साइड थ्रेड',
   'bots.threads.agents': 'एजेंट',
   'bots.threads.any': 'कोई भी',

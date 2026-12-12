@@ -323,6 +323,8 @@ export default {
   'bots.panel.allow': 'Permitir',
   'bots.panel.chief': 'Chefe',
   'bots.panel.chief.aria': 'Chefe: pode mandar mensagem para todos os bots e lidera os grupos dele',
+  'bots.panel.shared': 'Compartilhar com a equipe',
+  'bots.panel.shared.aria': 'Compartilhar com a equipe: todos da equipe podem conversar com este bot',
   'bots.threads.on': 'Conversas paralelas',
   'bots.threads.agents': 'Agentes',
   'bots.threads.any': 'Qualquer um',

@@ -320,6 +320,8 @@ export default {
   'bots.panel.allow': '許可',
   'bots.panel.chief': 'チーフ',
   'bots.panel.chief.aria': 'チーフ: どのボットにもメッセージを送れ、グループを率います',
+  'bots.panel.shared': 'チームと共有',
+  'bots.panel.shared.aria': 'チームと共有: チームの全員がこのボットとチャットできます',
   'bots.threads.on': 'サイドスレッド',
   'bots.threads.agents': 'エージェント',
   'bots.threads.any': 'どれでも',

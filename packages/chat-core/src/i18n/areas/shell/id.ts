@@ -320,6 +320,8 @@ export default {
   'bots.panel.allow': 'Izinkan',
   'bots.panel.chief': 'Kepala',
   'bots.panel.chief.aria': 'Kepala: bisa mengirim pesan ke semua bot dan memimpin grupnya',
+  'bots.panel.shared': 'Bagikan ke tim',
+  'bots.panel.shared.aria': 'Bagikan ke tim: semua orang di tim bisa mengobrol dengan bot ini',
   'bots.threads.on': 'Percakapan samping',
   'bots.threads.agents': 'Agen',
   'bots.threads.any': 'Mana saja',

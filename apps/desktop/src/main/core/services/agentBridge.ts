@@ -10,6 +10,7 @@ import type { CoreCtx } from '../context';
 import { mimeFromName, notFound, RpcError } from '../util';
 import { cleanBotName, cleanBotTitle } from './bots';
 import { validateCron } from './routines';
+import { botMayReach } from '../memberAccess';
 import { machineParams, t } from '../i18n';
 
 /** Images a page may build in: each, and all together. */
@@ -59,6 +60,9 @@ export class AgentBridgeService {
   /** bots waiting for another bot's reply (`message_bot wait`), by the agent message that will carry it */
   private replyWaiters = new Map<string, (m: Message, status: 'complete' | 'cancelled' | 'error') => void>();
 
+  /** the chat an open question is in */
+  questionThread(questionId: string): string | undefined { return this.questions.get(questionId)?.threadId; }
+
   constructor(private ctx: CoreCtx) {
     ctx.s.chat.onTurnCompleted((e) => {
       const w = this.replyWaiters.get(e.message.id);
@@ -69,6 +73,19 @@ export class AgentBridgeService {
   }
 
   private bot(a: AgentContext) { return this.ctx.s.bots.require(a.botId); }
+  /** the bots the caller may reach: on a team's computer its own person's and shared ones; elsewhere every bot */
+  private reachable(a: AgentContext): Bot[] {
+    const me = this.bot(a);
+    return this.ctx.s.bots.list().filter((b) => b.id === me.id || botMayReach(me, b));
+  }
+  /** a bot the caller may reach, by id (`change`: one it may change too, its own person's, never only shared) */
+  private reach(a: AgentContext, id: string, o: { change?: boolean } = {}): Bot {
+    const me = this.bot(a);
+    const bot = this.ctx.s.bots.get(id);
+    const ok = bot && (bot.id === me.id || (o.change ? (bot.memberId ?? '') === (me.memberId ?? '') : botMayReach(me, bot)));
+    if (!ok) throw new RpcError('not_found', `No bot "${id}". list_bots shows them.`);
+    return bot;
+  }
 
   context(a: AgentContext): { botId: string; threadId: string; botName: string; workspace: string; computerUse: boolean } {
     const bot = this.bot(a);
@@ -350,7 +367,7 @@ export class AgentBridgeService {
 
   listBots(a: AgentContext): MethodResult<'agent.bots.list'> {
     const threads = this.ctx.s.threads.list({ limit: 100_000 });
-    return this.ctx.s.bots.list().map((b) => {
+    return this.reachable(a).map((b) => {
       const chat = currentChat(threads, b.id);
       return {
         id: b.id, name: b.name, ...(b.title ? { title: b.title } : {}), job: b.job, providerId: b.providerId, agent: this.agentName(b.providerId), isYou: b.id === a.botId,
@@ -364,7 +381,7 @@ export class AgentBridgeService {
   /** A bot by id or name (case-insensitive; an exact name first), never the caller itself. */
   private otherBot(a: AgentContext, ref: string): Bot {
     const q = ref.trim().toLowerCase();
-    const all = this.ctx.s.bots.list();
+    const all = this.reachable(a);
     const bot = all.find((b) => b.id === ref) ?? all.find((b) => b.name.toLowerCase() === q) ?? all.find((b) => b.name.toLowerCase().startsWith(q));
     if (!bot) throw new RpcError('not_found', `No bot "${ref}". list_bots shows them.`);
     if (bot.id === a.botId) throw new RpcError('invalid_params', "That's you: message another bot, or just answer the user.");
@@ -415,7 +432,7 @@ export class AgentBridgeService {
   async broadcast(a: AgentContext, p: MethodParams<'agent.bots.broadcast'>): Promise<MethodResult<'agent.bots.broadcast'>> {
     const me = this.bot(a);
     if (!me.chief) throw new RpcError('forbidden', `Only a chief bot may message every bot at once. Ask the user to mark you as chief in your settings, or message bots one at a time with message_bot.`);
-    const targets = (p.botIds?.length ? p.botIds.map((id) => this.ctx.s.bots.require(id)) : this.ctx.s.bots.list()).filter((b) => b.id !== me.id);
+    const targets = (p.botIds?.length ? p.botIds.map((id) => this.reach(a, id)) : this.reachable(a)).filter((b) => b.id !== me.id);
     if (!targets.length) throw new RpcError('invalid_params', 'There is no other bot to message.');
     const replies = await Promise.all(targets.map(async (b) => {
       try {
@@ -437,7 +454,13 @@ export class AgentBridgeService {
   /** The caller's groups (every group for a chief). */
   listGroups(a: AgentContext): MethodResult<'agent.groups.list'> {
     const me = this.bot(a);
-    return this.ctx.s.groups.list().filter((g) => me.chief || g.botIds.includes(me.id)).map((g) => this.groupView(g));
+    return this.ctx.s.groups.list().filter((g) => (me.chief || g.botIds.includes(me.id)) && this.reachesGroup(a, g)).map((g) => this.groupView(g));
+  }
+
+  /** a group whose every bot the caller may reach (posting to it starts their turns) */
+  private reachesGroup(a: AgentContext, g: { botIds: string[] }): boolean {
+    const me = this.bot(a);
+    return g.botIds.every((id) => { const b = this.ctx.s.bots.get(id); return !b || b.id === me.id || botMayReach(me, b); });
   }
 
   /** Post to a group from the caller's own chat (in a group turn its reply is posted by itself). */
@@ -445,14 +468,16 @@ export class AgentBridgeService {
     // inside a group's conversation the reply is the post (and counts toward the room's pause); a second way in would
     // skip both
     if (this.ctx.s.threads.get(a.threadId)?.source === 'group') throw new RpcError('invalid_params', 'You are in the group’s conversation: your reply is posted to the room by itself. Write what you want to say there.');
+    const g = this.ctx.s.groups.find(ref);
+    if (g && !this.reachesGroup(a, g)) throw new RpcError('not_found', `No group "${ref}".`);
     return this.ctx.s.groups.postAsBot(a.botId, ref, text);
   }
 
   /** Make a group, once the user allows it. */
   async createGroup(a: AgentContext, p: MethodParams<'agent.groups.create'>): Promise<MethodResult<'agent.groups.create'>> {
     const me = this.bot(a);
-    const members = [...new Set(p.botIds)].map((id) => this.ctx.s.bots.require(id));
-    const lead = p.leadId ? this.ctx.s.bots.require(p.leadId) : members.find((b) => b.chief);
+    const members = [...new Set(p.botIds)].map((id) => this.reach(a, id));
+    const lead = p.leadId ? this.reach(a, p.leadId) : members.find((b) => b.chief);
     const lines = [t('main.agentBridge.makeGroup', { name: me.name, group: p.name.trim() }), '', t('main.agentBridge.members', { names: members.map((b) => b.name).join(', ') }), lead ? t('main.agentBridge.lead', { name: lead.name }) : t('main.agentBridge.noLead')];
     const { answer } = await this.ask(a, lines.join('\n'), [ALLOW(), DONT_ALLOW()], 600);
     if (!allows(answer)) throw new RpcError('forbidden', `${answer === null ? "The user didn't answer" : "The user didn't allow it"}, so the group was not made`);
@@ -490,7 +515,7 @@ export class AgentBridgeService {
   }
 
   getBot(a: AgentContext, id?: string): Promise<MethodResult<'agent.bots.get'>> {
-    return this.detail(a, this.ctx.s.bots.require(id ?? a.botId));
+    return this.detail(a, this.reach(a, id ?? a.botId));
   }
 
   /**
@@ -576,7 +601,7 @@ export class AgentBridgeService {
    * efforts, fast mode, modes and turning things off apply at once.
    */
   async updateBot(a: AgentContext, id: string | undefined, patch: MethodParams<'agent.bots.update'>['patch']): Promise<MethodResult<'agent.bots.update'>> {
-    const bot = this.ctx.s.bots.require(id ?? a.botId);
+    const bot = this.reach(a, id ?? a.botId, { change: true });
     const { appsTurnOn = [], appsTurnOff = [], ...rest } = patch;
     const p: Partial<Bot> = { ...rest };
     if (p.computerUse === true) noComputerUseHere();
@@ -706,20 +731,20 @@ export class AgentBridgeService {
 
   private routineOf(a: AgentContext, id: string) {
     const r = this.ctx.s.routines.list().find((x) => x.id === id);
-    if (!r) throw new RpcError('not_found', `No routine ${id}. list_routines shows them.`);
-    void a;
+    if (!r || !this.ctx.s.bots.get(r.botId)) throw new RpcError('not_found', `No routine ${id}. list_routines shows them.`);
+    try { this.reach(a, r.botId, { change: true }); } catch { throw new RpcError('not_found', `No routine ${id}. list_routines shows them.`); }
     return r;
   }
 
   /** A bot's routines (its own without `botId`), each with its schedule in words. */
   listRoutines(a: AgentContext, botId?: string): MethodResult<'agent.routines.list'> {
-    const id = this.ctx.s.bots.require(botId ?? a.botId).id;
+    const id = this.reach(a, botId ?? a.botId, { change: true }).id;
     return this.ctx.s.routines.list().filter((r) => r.botId === id).map((r) => this.withWhen(r));
   }
 
   /** A new routine, once the user allows it: it will send `prompt` to the bot on `schedule` without anyone asking. */
   async createRoutine(a: AgentContext, p: MethodParams<'agent.routines.create'>): Promise<MethodResult<'agent.routines.create'>> {
-    const bot = this.ctx.s.bots.require(p.botId ?? a.botId);
+    const bot = this.reach(a, p.botId ?? a.botId, { change: true });
     if (!p.name.trim() || !p.prompt.trim()) throw new RpcError('invalid_params', 'A routine needs a name and a prompt');
     if (p.prompt.length > STEER_MAX.instructions) throw new RpcError('invalid_params', `Keep the prompt under ${STEER_MAX.instructions} characters so the user can review it`);
     validateCron(p.schedule);
@@ -823,7 +848,7 @@ export class AgentBridgeService {
 
   /** A page of a bot's threads as one history, as text (no images, file contents or raw tool output), oldest first. */
   botHistory(a: AgentContext, id: string | undefined, before: MethodParams<'agent.bots.history'>['before'], limit: number): MethodResult<'agent.bots.history'> {
-    const bot = this.ctx.s.bots.require(id ?? a.botId);
+    const bot = this.reach(a, id ?? a.botId);
     const page = this.ctx.s.threads.history(bot.id, { before, limit });
     return {
       messages: page.messages.map((m) => ({ id: m.id, role: m.role, createdAt: m.createdAt, via: m.via, text: transcriptText(m) })),

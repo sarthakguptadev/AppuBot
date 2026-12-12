@@ -246,6 +246,9 @@ export class LiveCallService {
     }
   }
 
+  /** the chat a call (live or ended) is in, while it is this computer's call */
+  threadOfCall(callId: string): string | undefined { return this.call?.id === callId ? this.call.threadId : undefined; }
+
   /** has the call's voice say `text` */
   async speak(callId: string, text: string): Promise<{ ok: true }> {
     const call = this.live(callId);

@@ -318,6 +318,12 @@ export const BotSchema = z.object({
    */
   memberId: z.string().optional(),
   /**
+   * A team's AppuBot Cloud computer: its owner (`memberId`) lets every member of the team chat with it and read its
+   * chats. It still runs on its owner's logins, keys, Vault and apps; changing it stays with its owner. Absent: only
+   * its owner reaches it.
+   */
+  shared: z.boolean().optional(),
+  /**
    * Backup models, in order: when the bot's own model can't answer a turn (its plan's usage limit, signed out, the
    * agent erroring or down), the turn goes to the first of these that can, and the chat goes back to its own model
    * once that can answer again (`Thread.fallback`). Absent or empty: Settings' `defaultBackups`. Older computers
