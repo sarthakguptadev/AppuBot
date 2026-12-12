@@ -45,6 +45,7 @@ jobs:
         if: steps.merge.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if [ -z "$(gh pr list --head upstream-sync --base main --json number -q '.[0].number')" ]; then
             gh pr create --base main --head upstream-sync \
