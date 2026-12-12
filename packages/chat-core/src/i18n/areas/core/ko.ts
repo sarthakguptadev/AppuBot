@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': '로즈',
   'appearance.theme.plum': '플럼',
   'appearance.theme.remove': '{name} 삭제',
+  'appearance.theme.removed': '{name}을(를) 삭제했어요',
   'appearance.appIcon': '앱 아이콘',
   'appearance.appIcon.default': '기본',
   'appearance.appIcon.dark': '다크',

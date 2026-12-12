@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'وردي',
   'appearance.theme.plum': 'برقوقي',
   'appearance.theme.remove': 'إزالة {name}',
+  'appearance.theme.removed': 'تمت إزالة {name}',
   'appearance.appIcon': 'أيقونة التطبيق',
   'appearance.appIcon.default': 'الافتراضية',
   'appearance.appIcon.dark': 'داكنة',

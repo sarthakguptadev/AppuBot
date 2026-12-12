@@ -192,6 +192,7 @@ export const en = {
   'appearance.theme.rose': 'Rose',
   'appearance.theme.plum': 'Plum',
   'appearance.theme.remove': 'Remove {name}',
+  'appearance.theme.removed': 'Removed {name}',
   'appearance.appIcon': 'App icon',
   'appearance.appIcon.default': 'Default',
   'appearance.appIcon.dark': 'Dark',

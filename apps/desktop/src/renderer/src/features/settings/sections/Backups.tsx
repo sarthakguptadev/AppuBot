@@ -6,7 +6,7 @@ import { BACKUP_EXT, BACKUP_KEEP_CHOICES, BACKUP_PASSWORD_MIN, type BackupEvery,
 import { bytes, clockHours, intlLocale, timeAgo } from '@appubot/chat-core';
 import { Button, Dialog, Field, Icon, Input, Menu, Select, cn } from '../../../components/ui';
 import { Download, FolderOpen, HardDrive, KeyRound, LockKeyhole, MoreHorizontal, RotateCcw, Trash2, Upload, type IconComponent } from '../../../components/ui/icons';
-import { call, toastCallError } from '../../../lib/actions';
+import { call, confirm, toastCallError } from '../../../lib/actions';
 import { errorMessage, rpc, upload } from '../../../lib/gateway';
 import { remember, useRemembered } from '../../../lib/remembered';
 import { useT } from '../../../lib/i18n';
@@ -103,10 +103,16 @@ export function BackupsSection() {
     const [path] = await native().pickFiles({ filters: [{ name: 'AppuBot', extensions: [BACKUP_EXT.slice(1)] }] });
     if (path) setRestoring({ path, label: path.split(/[\\/]/).pop() ?? path });
   };
-  const remove = async (b: BackupFile) => {
-    const r = await call('backup.delete', { id: b.id });
-    if (r) remember('backup', r);
-  };
+  const remove = (b: BackupFile) => confirm({
+    title: t('prefs.backup.deleteTitle'),
+    body: when(b.createdAt),
+    confirmLabel: t('common.delete'),
+    danger: true,
+    onConfirm: async () => {
+      const r = await call('backup.delete', { id: b.id });
+      if (r) remember('backup', r);
+    },
+  });
   const download = async (b: BackupFile) => {
     const f = await call('backup.download', { id: b.id }, { timeoutMs: 600_000 });
     if (f) await downloadRemoteFile(f);
@@ -158,7 +164,7 @@ export function BackupsSection() {
                   ? { label: t('prefs.backup.download'), icon: Download, onSelect: () => void download(b) }
                   : { label: showInFolderLabel(), icon: FolderOpen, onSelect: () => void native().showInFolder(inFolder(st.folder, b.id)) },
                 'separator' as const,
-                { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => void remove(b) },
+                { label: t('common.delete'), icon: Trash2, danger: true, onSelect: () => remove(b) },
               ]}
               trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={when(b.createdAt)} />}
             />
@@ -184,6 +190,7 @@ function PasswordDialog({ onClose, onSaved }: { onClose: () => void; onSaved?: (
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const save = async () => {
+    if (busy) return;
     if (password.length < BACKUP_PASSWORD_MIN) { setError(t('prefs.backup.tooShort', { n: BACKUP_PASSWORD_MIN })); return; }
     if (password !== again) { setError(t('prefs.backup.mismatch')); return; }
     setBusy(true);
@@ -193,7 +200,7 @@ function PasswordDialog({ onClose, onSaved }: { onClose: () => void; onSaved?: (
   };
   return (
     <Dialog
-      open onClose={onClose} size="sm" title={<DialogTitle icon={KeyRound}>{t('prefs.backup.passwordTitle')}</DialogTitle>}
+      open onClose={() => { if (!busy) onClose(); }} size="sm" title={<DialogTitle icon={KeyRound}>{t('prefs.backup.passwordTitle')}</DialogTitle>}
       footer={(
         <>
           <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
@@ -221,7 +228,7 @@ function RestoreDialog({ source, where, onClose }: { source: Source; where: stri
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const restore = async () => {
-    if (!password) return;
+    if (!password || busy) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -239,11 +246,11 @@ function RestoreDialog({ source, where, onClose }: { source: Source; where: stri
   };
   return (
     <Dialog
-      open onClose={onClose} size="sm" title={<DialogTitle icon={RotateCcw}>{t('prefs.backup.restoreTitle')}</DialogTitle>}
+      open onClose={() => { if (!busy) onClose(); }} size="sm" title={<DialogTitle icon={RotateCcw}>{t('prefs.backup.restoreTitle')}</DialogTitle>}
       description={t('prefs.backup.restoreWarn', { name: where })}
       footer={(
         <>
-          <Button variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>{t('common.cancel')}</Button>
           <Button variant="danger" loading={busy} disabled={!password} onClick={() => void restore()}>{t('prefs.backup.restore')}</Button>
         </>
       )}

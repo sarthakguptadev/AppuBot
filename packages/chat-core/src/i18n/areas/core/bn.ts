@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'গোলাপ',
   'appearance.theme.plum': 'প্লাম',
   'appearance.theme.remove': '{name} সরান',
+  'appearance.theme.removed': '{name} সরানো হয়েছে',
   'appearance.appIcon': 'অ্যাপ আইকন',
   'appearance.appIcon.default': 'ডিফল্ট',
   'appearance.appIcon.dark': 'ডার্ক',

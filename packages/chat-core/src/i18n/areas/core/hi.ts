@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'गुलाबी',
   'appearance.theme.plum': 'बैंगनी',
   'appearance.theme.remove': '{name} हटाएँ',
+  'appearance.theme.removed': '{name} हटाया गया',
   'appearance.appIcon': 'ऐप आइकन',
   'appearance.appIcon.default': 'डिफ़ॉल्ट',
   'appearance.appIcon.dark': 'डार्क',

@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': '玫瑰',
   'appearance.theme.plum': '梅紫',
   'appearance.theme.remove': '删除{name}',
+  'appearance.theme.removed': '已删除{name}',
   'appearance.appIcon': '应用图标',
   'appearance.appIcon.default': '默认',
   'appearance.appIcon.dark': '深色',

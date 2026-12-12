@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'Róż',
   'appearance.theme.plum': 'Śliwka',
   'appearance.theme.remove': 'Usuń {name}',
+  'appearance.theme.removed': 'Usunięto {name}',
   'appearance.appIcon': 'Ikona aplikacji',
   'appearance.appIcon.default': 'Domyślna',
   'appearance.appIcon.dark': 'Ciemna',

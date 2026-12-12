@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'กุหลาบ',
   'appearance.theme.plum': 'พลัม',
   'appearance.theme.remove': 'ลบ {name}',
+  'appearance.theme.removed': 'ลบ {name} แล้ว',
   'appearance.appIcon': 'ไอคอนแอป',
   'appearance.appIcon.default': 'ค่าเริ่มต้น',
   'appearance.appIcon.dark': 'มืด',

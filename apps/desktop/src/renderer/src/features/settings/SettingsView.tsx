@@ -99,6 +99,15 @@ function useShownPages(): (id: SettingsSection) => boolean {
     && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud) && !(id === 'api' && onCloud);
 }
 
+/** the pages that follow the account's read (who is signed in, on which team) */
+const ACCOUNT_PAGES: readonly SettingsSection[] = ['account', 'billing', 'team'];
+
+/** The page open doesn't apply here (any more): Settings goes to General. An account page waits for the account's first read. */
+export function pageGone(section: SettingsSection | null, shown: (id: SettingsSection) => boolean, accountKnown: boolean): boolean {
+  if (!section || shown(section)) return false;
+  return accountKnown || !ACCOUNT_PAGES.includes(section);
+}
+
 /** The left column: the search field on top, then the pages (of the computer on screen: the rail switches it). */
 function SettingsNav({ query, setQuery, input, onSearchKey }: {
   query: string; setQuery: (q: string) => void;
@@ -290,7 +299,11 @@ export function SettingsModal() {
   useEffect(() => { setAt(0); }, [query]);
   const section = useStore((s) => s.settingsSection);
   const computer = useCloudLink((s) => `${s.computer}:${s.team ?? ''}`);
-  useEffect(() => { if (section && !shown(section)) ui.openSettings('general'); }, [computer]);
+  // a page that stops applying (another computer, the account signed out, the team left) gives way to General; Team
+  // and Account wait for the account's first read, so a link to them isn't sent away while it is on its way
+  const known = useCloud((s) => s.view !== null || s.supported === false);
+  const gone = pageGone(section, shown, known);
+  useEffect(() => { if (gone) ui.openSettings('general'); }, [computer, gone]);
 
   // Escape closes, unless a dialog or menu owns it; inside a field it only lets go of the field (the search field's
   // own Escape clears it, then closes: `onSearchKey`)

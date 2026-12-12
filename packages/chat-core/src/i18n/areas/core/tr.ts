@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'Gül',
   'appearance.theme.plum': 'Mürdüm',
   'appearance.theme.remove': '{name} kaldır',
+  'appearance.theme.removed': '{name} kaldırıldı',
   'appearance.appIcon': 'Uygulama simgesi',
   'appearance.appIcon.default': 'Varsayılan',
   'appearance.appIcon.dark': 'Koyu',

@@ -402,8 +402,10 @@ export function BillingView() {
     const preview = await previewPlanChange(plan, 'yearly', on?.slot);
     if (preview) setPending({ title: t('billing.switchYearlyAsk'), confirm: t('billing.switchYearly'), preview, run: () => changePlan(plan, 'yearly', on?.slot) });
   };
+  // a plan change on its way: the dialog stays until it answers, and it is sent once
+  const changing = Object.keys(busy).some((k) => k.startsWith('changePlan'));
   const confirm = async () => {
-    if (!pending) return;
+    if (!pending || changing) return;
     if (await pending.run()) { setPending(null); setChooser(null); }
   };
   // the person's own plan cards: always without a plan, behind one quiet row for someone already on a team
@@ -548,14 +550,14 @@ export function BillingView() {
       {seatsTeam?.team.plan ? <SeatsDialog view={view} t={seatsTeam} open={!!seatsFor} onClose={() => setSeatsFor(null)} /> : null}
       <Dialog
         open={!!pending}
-        onClose={() => setPending(null)}
+        onClose={() => { if (!changing) setPending(null); }}
         size="md"
         title={pending?.title ?? ''}
         description={pending ? changeWords(pending.preview, now) : ''}
         footer={(
           <>
-            <Button variant="ghost" onClick={() => setPending(null)}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={Object.keys(busy).some((k) => k.startsWith('changePlan'))} onClick={() => void confirm()}>{pending?.confirm ?? t('billing.confirm')}</Button>
+            <Button variant="ghost" disabled={changing} onClick={() => setPending(null)}>{t('common.cancel')}</Button>
+            <Button variant="primary" loading={changing} onClick={() => void confirm()}>{pending?.confirm ?? t('billing.confirm')}</Button>
           </>
         )}
       />

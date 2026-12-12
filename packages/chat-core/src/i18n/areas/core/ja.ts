@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'ローズ',
   'appearance.theme.plum': 'プラム',
   'appearance.theme.remove': '{name}を削除',
+  'appearance.theme.removed': '{name}を削除しました',
   'appearance.appIcon': 'アプリアイコン',
   'appearance.appIcon.default': 'デフォルト',
   'appearance.appIcon.dark': 'ダーク',

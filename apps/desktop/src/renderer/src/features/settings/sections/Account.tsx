@@ -216,7 +216,7 @@ function YouGroup({ view }: { view: CloudAccountView }) {
               {name && email ? <p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}>{email}</p> : null}
               <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{t('cloud.account.sameAccount', machineParams())}</p>
             </div>
-            <Button size="sm" variant="outline" icon={LogOut} loading={busy} onClick={async () => { forgetCloud(); await signOutOfCloud(); }}>{t('cloud.account.signOut')}</Button>
+            <Button size="sm" variant="outline" icon={LogOut} loading={busy} onClick={async () => { if (await signOutOfCloud()) forgetCloud(); }}>{t('cloud.account.signOut')}</Button>
           </div>
         ) : <CloudSignIn />}
       </div>

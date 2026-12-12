@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'Mawar',
   'appearance.theme.plum': 'Prem',
   'appearance.theme.remove': 'Hapus {name}',
+  'appearance.theme.removed': '{name} dihapus',
   'appearance.appIcon': 'Ikon aplikasi',
   'appearance.appIcon.default': 'Bawaan',
   'appearance.appIcon.dark': 'Gelap',

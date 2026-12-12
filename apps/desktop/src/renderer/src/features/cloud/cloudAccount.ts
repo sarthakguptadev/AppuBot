@@ -114,9 +114,12 @@ export function signInToCloud(opts: { signup?: boolean } = {}): Promise<unknown>
   return act('signIn', t('cloud.account.err.signIn'), () => cloudCall('cloudAccount.signIn', opts.signup ? { signup: true } : {}));
 }
 
-export async function signOutOfCloud(): Promise<void> {
+/** Signs out; true once the Mac has. The caller drops the cloud computers only then, so a failed sign-out changes nothing. */
+export async function signOutOfCloud(): Promise<boolean> {
   const ok = await act('signOut', t('cloud.account.err.signOut'), () => cloudCall('cloudAccount.signOut', {}));
-  if (ok) await loadCloud();
+  if (!ok) return false;
+  await loadCloud();
+  return true;
 }
 
 /**
@@ -140,8 +143,10 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
 const BUY_AFTER_SIGN_IN_MS = 15 * 60_000;
 let buyAfterSignIn: { plan: CloudPlanId; interval: CloudInterval; members?: number; code?: string; until: number } | null = null;
 
-// the sign-in a plan pick started came back: open that plan's checkout, unless the account already has a plan of its own
+// the sign-in a plan pick started came back: open that plan's checkout, unless the account already has a plan of its own;
+// a sign-in given up (closed or timed out) drops the pick, so a later sign-in never opens a checkout unasked
 useCloud.subscribe((st, before) => {
+  if (buyAfterSignIn && before.view?.signingIn && !st.view?.signingIn && !st.view?.signedIn) { buyAfterSignIn = null; return; }
   if (!buyAfterSignIn || !st.view?.signedIn || before.view?.signedIn) return;
   const pick = buyAfterSignIn;
   buyAfterSignIn = null;

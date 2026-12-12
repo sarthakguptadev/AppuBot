@@ -22,7 +22,7 @@ import { SectionLoading, SettingRow, SettingsCard, SettingsGroup, SettingsSegmen
 import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } from '@appubot/chat-core';
 import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
-import { pushToast } from '../../../lib/store';
+import { dismissToast, getState, macSettingsOf, pushToast } from '../../../lib/store';
 import { playSound } from '../../../lib/sounds';
 import defaultIcon from '../../../assets/app-icon.png';
 import darkIcon from '../../../assets/app-icons/dark.png';
@@ -62,6 +62,14 @@ const tileFrame = (on: boolean): string => cn(
   'group-focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]',
 );
 
+/** A removed theme back where it was among the ones designed here (unless it is there again already). */
+export function withThemeBack(custom: readonly Palette[], theme: Palette, at: number): Palette[] {
+  if (custom.some((c) => c.id === theme.id)) return [...custom];
+  const next = [...custom];
+  next.splice(Math.min(Math.max(at, 0), next.length), 0, theme);
+  return next;
+}
+
 /**
  * The themes as tiles, each drawn in its own colours for the scheme on screen; picking one repaints the app at once.
  * The ones designed here come last, by their names, with a button to remove them.
@@ -69,10 +77,23 @@ const tileFrame = (on: boolean): string => cn(
 function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly Palette[]; dark: boolean }) {
   const t = useT();
   const nameOf = (p: Palette) => (!isBuiltInPalette(p.id) || p.id === DEFAULT_PALETTE ? p.name : t(`appearance.theme.${p.id}`));
-  const remove = (p: Palette) => void updateMacSettings({
-    customThemes: custom.filter((c) => c.id !== p.id),
-    ...(p.id === value ? { palette: DEFAULT_PALETTE } : {}),
-  });
+  // gone at once, with Undo on a toast: back in its place, and on screen again if it was
+  const remove = (p: Palette) => {
+    const at = custom.findIndex((c) => c.id === p.id);
+    const wasOn = p.id === value;
+    void updateMacSettings({ customThemes: custom.filter((c) => c.id !== p.id), ...(wasOn ? { palette: DEFAULT_PALETTE } : {}) }).then((ok) => {
+      if (!ok) return;
+      const toast = `theme-removed-${p.id}`;
+      pushToast({
+        id: toast, title: t('appearance.theme.removed', { name: nameOf(p) }), level: 'info',
+        actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => {
+          dismissToast(toast);
+          const now = macSettingsOf(getState())?.customThemes ?? [];
+          void updateMacSettings({ customThemes: withThemeBack(now, p, at), ...(wasOn ? { palette: p.id } : {}) });
+        } }],
+      });
+    });
+  };
   return (
     <div role="radiogroup" aria-label={themeTitle()} className="grid w-full grid-cols-4 gap-3">
       {[...PALETTES, ...custom].map((p) => {

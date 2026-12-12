@@ -192,7 +192,7 @@ function AccountButton() {
       chat: openSupport,
       email: emailSupport,
       settings: () => ui.openSettings(),
-      logOut: () => { forgetCloud(); void signOutOfCloud(); },
+      logOut: () => { void signOutOfCloud().then((ok) => { if (ok) forgetCloud(); }); },
     },
   });
   const label = name ? `${name}, ${t('common.settings')}` : t('common.settings');

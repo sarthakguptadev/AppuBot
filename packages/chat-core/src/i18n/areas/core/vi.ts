@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'Hồng',
   'appearance.theme.plum': 'Mận',
   'appearance.theme.remove': 'Xóa {name}',
+  'appearance.theme.removed': 'Đã xóa {name}',
   'appearance.appIcon': 'Biểu tượng ứng dụng',
   'appearance.appIcon.default': 'Mặc định',
   'appearance.appIcon.dark': 'Tối',

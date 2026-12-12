@@ -8,6 +8,8 @@ import type { CloudAccountView } from '@appubot/protocol';
 const calls: { method: string; params: unknown }[] = [];
 /** the code the Mac refuses one more computer with (null: it answers a checkout) */
 let refuseAdd: string | null = null;
+/** the Mac's sign-out fails (its gateway didn't answer) */
+let failSignOut = false;
 const openedLinks: string[] = [];
 
 vi.mock('../../lib/native', () => ({ native: () => ({ openExternal: async (url: string) => { openedLinks.push(url); } }) }));
@@ -18,6 +20,7 @@ vi.mock('../../lib/gateway', async (orig) => {
     localGateway: () => ({
       call: async (method: string, params: unknown) => {
         calls.push({ method, params });
+        if (method === 'cloudAccount.signOut' && failSignOut) throw new Error('No answer.');
         if (method === 'cloudAccount.checkout') return { checkoutUrl: 'https://checkout.test/x', sessionId: 'cks_test' };
         if (method === 'cloudAccount.addComputer') { if (refuseAdd) throw new real.GatewayError(refuseAdd, 'Refused.'); return { checkoutUrl: 'https://checkout.test/more', sessionId: 'cks_more' }; }
         if (method === 'cloudAccount.renameComputer') return { id: (params as { computer: string }).computer, name: (params as { name: string }).name, kind: 'cloud' };
@@ -27,7 +30,7 @@ vi.mock('../../lib/gateway', async (orig) => {
   };
 });
 
-import { addComputer, buyCloud, cancelPlanChange, openBilling, renameComputer, target, useCloud } from './cloudAccount';
+import { addComputer, buyCloud, cancelPlanChange, openBilling, renameComputer, signOutOfCloud, target, useCloud } from './cloudAccount';
 
 const checkouts = () => calls.filter((c) => c.method === 'cloudAccount.checkout').map((c) => c.params);
 const signedIn = { signedIn: true } as CloudAccountView;
@@ -55,6 +58,31 @@ describe('buyCloud', () => {
     expect(calls.map((c) => c.method)).toEqual(['cloudAccount.signIn']);
     useCloud.setState({ view: signedIn });
     await vi.waitFor(() => expect(checkouts()).toEqual([{ plan: 'starter', interval: 'monthly', code: 'WELCOME' }]));
+  });
+
+  it('drops a plan picked while signed out once that sign-in is given up', async () => {
+    useCloud.setState({ view: { signedIn: false } as CloudAccountView });
+    await buyCloud('pro', 'monthly');
+    useCloud.setState({ view: { signedIn: false, signingIn: true } as CloudAccountView });
+    useCloud.setState({ view: { signedIn: false } as CloudAccountView });
+    useCloud.setState({ view: signedIn });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(checkouts()).toEqual([]);
+  });
+});
+
+describe('signing out', () => {
+  beforeEach(() => { failSignOut = false; });
+
+  it('says so once the Mac has signed out', async () => {
+    expect(await signOutOfCloud()).toBe(true);
+    expect(calls.map((c) => c.method)).toEqual(['cloudAccount.signOut', 'cloudAccount.status']);
+  });
+
+  it('says it failed, so nothing is dropped, when the Mac could not sign out', async () => {
+    failSignOut = true;
+    expect(await signOutOfCloud()).toBe(false);
+    expect(calls.map((c) => c.method)).toEqual(['cloudAccount.signOut']);
   });
 });
 

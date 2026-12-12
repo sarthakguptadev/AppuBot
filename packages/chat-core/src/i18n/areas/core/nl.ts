@@ -168,6 +168,7 @@ export default {
   'appearance.theme.rose': 'Roze',
   'appearance.theme.plum': 'Pruim',
   'appearance.theme.remove': '{name} verwijderen',
+  'appearance.theme.removed': '{name} verwijderd',
   'appearance.appIcon': 'App-icoon',
   'appearance.appIcon.default': 'Standaard',
   'appearance.appIcon.dark': 'Donker',

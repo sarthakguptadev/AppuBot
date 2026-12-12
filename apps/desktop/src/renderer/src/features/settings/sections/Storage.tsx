@@ -8,7 +8,7 @@ import type { MachineAlerts, Settings, StorageItem, StorageSummary } from '@appu
 import { Button, Icon, Select, cn } from '../../../components/ui';
 import { Bot, Cloud, Eraser, FolderOpen, Mic, Paperclip, ScrollText, type IconComponent } from '../../../components/ui/icons';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
-import { call } from '../../../lib/actions';
+import { call, confirm } from '../../../lib/actions';
 import { remember, useRemembered } from '../../../lib/remembered';
 import { t, tn, useT } from '../../../lib/i18n';
 import { useThisComputer } from '../../cloud/thisComputer';
@@ -49,6 +49,9 @@ const ALERT_PARTS = [
   { id: 'disk', title: 'prefs.usage.machine.disk' },
 ] as const satisfies readonly { id: keyof MachineAlerts; title: string }[];
 const levelLabel = (n: number): string => (n === 0 ? t('prefs.usage.off') : new Intl.NumberFormat(intlLocale(), { style: 'percent', maximumFractionDigits: 0 }).format(n / 100));
+
+/** a keep of `next` days (0: forever) holds fewer days than `now`: picking it deletes files at once */
+export const keepShortens = (now: number, next: number): boolean => next !== 0 && (now === 0 || next < now);
 
 const daysLabel = (d: number): string => (d === 0 ? t('prefs.storage.forever') : d === 365 ? t('prefs.storage.year') : tn('prefs.storage.days', d));
 
@@ -156,6 +159,17 @@ export function StorageSection() {
     // a shorter keep deletes at once (core), so the sizes are measured again after it
     void updateSettings({ storage: { ...storage, ...patch } }).then(() => setTimeout(() => void load(), 1500));
   };
+  // a shorter keep deletes the older files as it is picked: asked first
+  const keepFiles = (filesDays: number) => {
+    if (!storage || !keepShortens(storage.filesDays, filesDays)) { set({ filesDays }); return; }
+    confirm({
+      title: t('prefs.storage.shorten', { time: daysLabel(filesDays) }),
+      body: t('prefs.storage.keepFiles.desc'),
+      confirmLabel: t('common.delete'),
+      danger: true,
+      onConfirm: () => set({ filesDays }),
+    });
+  };
   const clean = async () => {
     setCleaning(true);
     const res = await call('storage.clean', {}, { errorTitle: t('prefs.storage.cleanFailed'), timeoutMs: 120_000 });
@@ -183,7 +197,7 @@ export function StorageSection() {
           title={KEEP_FILES_TITLE}
           description={t('prefs.storage.keepFiles.desc')}
         >
-          <Select aria-label={KEEP_FILES_TITLE} fit value={storage.filesDays} onChange={(e) => set({ filesDays: Number(e.target.value) })}>
+          <Select aria-label={KEEP_FILES_TITLE} fit value={storage.filesDays} onChange={(e) => keepFiles(Number(e.target.value))}>
             {FILE_DAYS.map((d) => <option key={d} value={d}>{daysLabel(d)}</option>)}
           </Select>
         </SettingRow>
