@@ -28,7 +28,7 @@ import './dashboard.css';
 
 const KEY = 'dashboard';
 /** the slide of the cards a person's change moves, and the settle of a resized card into its slot */
-const SLIDE = { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+const SLIDE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
 const SETTLE = { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' };
 /** kinds whose body may draw past the card (a chart's tooltip, a number's line) */
 const OVERFLOWS = new Set<DashboardCard['kind']>(['number', 'chart', 'gauge', 'kpis']);

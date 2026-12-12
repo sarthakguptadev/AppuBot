@@ -19,6 +19,7 @@
   --dash-r-row: 10px;
   --dash-ease: cubic-bezier(0.23, 1, 0.32, 1);
   --dash-blur-clear: blur(16px) saturate(1.6);
+  --dash-fg-2: #2e2e31;
   color: var(--dash-fg);
 }
 .dark .dash-board {
@@ -30,10 +31,16 @@
   --dash-bar-ring: #262626;
   --dash-fg: #f5f5f5;
   --dash-muted: #979797;
+  --dash-fg-2: #d6d6d6;
   --dash-grid: color-mix(in srgb, var(--ab-fg) 9%, transparent);
   --dash-border: #1f1f1f;
 }
 .dark:has(#ab-palette) .dash-board { --dash-card: var(--ab-tone-raised); }
+/* the board's text in the page's own colours, unless a theme or palette sets the app's */
+html:not([data-theme="messages"]):not(:has(#ab-palette)) .dash-board {
+  --ab-fg: var(--dash-fg); --ab-fg-2: var(--dash-fg-2); --ab-muted: var(--dash-muted);
+  --color-fg: var(--dash-fg); --color-fg-2: var(--dash-fg-2); --color-muted: var(--dash-muted);
+}
 
 /* the board's room under the header: the canvas, the cards 8px in from its edges */
 .dash-box { background: var(--dash-canvas); }
@@ -129,7 +136,7 @@
 .dash-note .chat-markdown a { color: var(--ab-fg); font-weight: 600; text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
 .dash-note .chat-markdown a::before { content: ""; display: inline-block; width: .95em; height: .95em; margin-inline-end: .25em; vertical-align: -.14em; background: var(--ab-fg-2); -webkit-mask: var(--dash-link-mark) center / contain no-repeat; mask: var(--dash-link-mark) center / contain no-repeat; }
 /* a table as a grid in a rounded box: a quiet header row, hairlines between the cells */
-.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--dash-border-strong); border-radius: 8px; overflow: hidden; }
+.dash-note .chat-markdown table { border-collapse: separate; border-spacing: 0; border: 1px solid var(--dash-border-strong); border-radius: var(--dash-r-row); overflow: hidden; }
 .dash-note .chat-markdown th, .dash-note .chat-markdown td { border: 0; border-inline-start: 1px solid var(--dash-border-strong); border-top: 1px solid var(--dash-border-strong); padding: 6px 12px; height: 36px; }
 .dash-note .chat-markdown tr > :first-child { border-inline-start: 0; }
 .dash-note .chat-markdown thead th { border-top: 0; font-weight: 400; color: var(--ab-fg-2); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
@@ -235,7 +242,7 @@ html[data-platform="web"] .dash-board > .app-header > h1 { font-size: 15px; font
 
 /* the gantt (chartsMore.tsx): a framed grid of the task names, the days and the bars, dragged through time */
 .dash-gantt { --gantt-edge: color-mix(in srgb, var(--ab-fg) 9%, transparent); }
-.dash-gantt-frame { position: relative; display: grid; border: 1px solid var(--gantt-edge); border-radius: 12px; overflow: hidden; }
+.dash-gantt-frame { position: relative; display: grid; border: 1px solid var(--gantt-edge); border-radius: var(--dash-r-row); overflow: hidden; }
 .dash-gantt-corner { grid-area: 1 / 1; display: flex; align-items: flex-end; padding: 0 12px 12px; border-inline-end: 1px solid var(--gantt-edge); border-bottom: 1px solid var(--gantt-edge); font-size: 13px; line-height: 18px; color: var(--ab-muted); }
 .dash-gantt-head { grid-area: 1 / 2; position: relative; z-index: 2; border-bottom: 1px solid var(--gantt-edge); overflow: hidden; }
 .dash-gantt-month { position: absolute; top: 8px; padding-inline-start: 8px; font-size: 13px; line-height: 18px; color: var(--ab-muted); white-space: nowrap; pointer-events: none; }
