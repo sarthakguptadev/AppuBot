@@ -52,7 +52,7 @@ export function PlanError({ onRetry }: { onRetry: () => void }) {
   return (
     <div role="alert" className="plan-bad">
       <span className="min-w-0 truncate">{t('routines.error.load')}</span>
-      <button type="button" onClick={onRetry} className="plan-top-btn shrink-0">
+      <button type="button" onClick={onRetry} className="page-top-btn shrink-0">
         {t('chat.failure.retry')}
       </button>
     </div>
@@ -137,7 +137,7 @@ export function PlanHero({ bots, now }: { bots: Bot[]; now: number }) {
   const [line2a, line2b] = t('planning.hero.line2').split('{word}');
   useEffect(addHand, []);
   const turn = useSampleTurn();
-  const button = 'plan-cta h-9 w-full text-[length:var(--plan-text-lg)]';
+  const button = 'plan-cta h-9 w-full text-[length:var(--page-text-lg)]';
   const samples = SAMPLE_CELLS.map((cell, i) => {
     const d = new Date(days[Math.min(cell, days.length - 1)]!);
     d.setHours(SAMPLE_TIMES[i]![0], SAMPLE_TIMES[i]![1], 0, 0);
@@ -167,18 +167,18 @@ export function PlanHero({ bots, now }: { bots: Bot[]; now: number }) {
             const on = alive.find((x) => x.s.cell === i);
             return (
               <div key={d} className={cn('plan-board-cell flex flex-col gap-1.5 px-3 py-2', new Date(d).getMonth() !== month && 'opacity-45')}>
-                <span className={cn('text-[length:var(--plan-text-md)] tabular-nums', d === today ? 'font-semibold text-[var(--plan-fg)]' : 'text-[color-mix(in_srgb,var(--plan-muted)_70%,transparent)]')}>{new Date(d).getDate()}</span>
+                <span className={cn('text-[length:var(--page-text-md)] tabular-nums', d === today ? 'font-semibold text-[var(--page-fg)]' : 'text-[color-mix(in_srgb,var(--page-muted)_70%,transparent)]')}>{new Date(d).getDate()}</span>
                 {on ? <span key={on.n} className="plan-sample">{chip(on.s)}</span> : null}
               </div>
             );
           })}
       </div>
       <div className="relative z-[1] flex w-full max-w-[544px] flex-col items-center gap-4 p-6 text-center">
-        <h2 className="plan-hero-title @max-[920px]:text-[length:var(--plan-text-3xl)]">
+        <h2 className="plan-hero-title @max-[920px]:text-[length:var(--page-text-3xl)]">
           <span className="block plan-muted">{t('planning.hero.line1')}</span>
           <span className="block">{line2a}<span className="plan-hand plan-word inline-block px-[.06em] text-[1.12em] font-medium text-accent">{t('planning.hero.word')}</span>{line2b}</span>
         </h2>
-        <p className="plan-muted text-[16px] leading-[1.5] @max-[920px]:text-[length:var(--plan-text-lg)]">
+        <p className="plan-muted text-[16px] leading-[1.5] @max-[920px]:text-[length:var(--page-text-lg)]">
           {t('planning.hero.sub1')}<br />{t('planning.hero.sub2')}
         </p>
         {bots.length === 1 ? (
