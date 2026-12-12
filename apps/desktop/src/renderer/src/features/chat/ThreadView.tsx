@@ -5,7 +5,7 @@ import { threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
 import { Button, EmptyState, Icon, cn } from '../../components/ui';
-import { openThread, sendMessage } from '../../lib/actions';
+import { connectionDropped, openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
@@ -173,6 +173,8 @@ export function ThreadView() {
     // files for a bot on a remote computer go over first, in the background (lib/outbox.ts)
     return sendMessage(bot.id, thread?.id ?? null, text, images, files?.length ? { blobs: files } : {});
   }, [bot, thread?.id]);
+  // a selection's Explain, Improve, Shorten or typed ask: a message of its own, never the answer to a question waiting
+  const ask = useCallback(async (text: string) => (bot ? sendMessage(bot.id, thread?.id ?? null, text, [], { asMessage: true }) : false), [bot, thread?.id]);
 
   // A thread never sits empty: one nobody has written in (made before bots opened their threads, or for a bot another
   // bot made) is opened when it comes on screen. `threads.start` returns the bot's current thread while nobody has
@@ -181,6 +183,9 @@ export function ThreadView() {
   // start another.
   const connected = useStore((s) => s.conn === 'connected' && s.hydrated);
   const opened = useRef(new Set<string>());
+  /** the chat whose opening the computer refused (its key): the landing says so, with Try again */
+  const [openFailed, setOpenFailed] = useState<string | null>(null);
+  const [openTries, retryOpen] = useReducer((n: number) => n + 1, 0);
   const botId = bot?.id;
   const threadId = thread?.id;
   const idle = !thread || thread.status === 'idle';
@@ -193,8 +198,19 @@ export function ThreadView() {
     const key = threadId ?? `bot:${botId}`;
     if (opened.current.has(key)) return;
     opened.current.add(key);
-    void rpc('threads.start', { botId }).catch(() => undefined);
-  }, [botId, threadId, connected, idle, isCurrent, isEmpty]);
+    setOpenFailed((k) => (k === key ? null : k));
+    // refused or cut off: asked again (when the connection is back, or with Try again); a refusal is said on the landing
+    void rpc('threads.start', { botId }).catch((e: unknown) => {
+      opened.current.delete(key);
+      if (!connectionDropped(e)) setOpenFailed(key);
+    });
+  }, [botId, threadId, connected, idle, isCurrent, isEmpty, openTries]);
+  const openProblem = openFailed && openFailed === (threadId ?? `bot:${botId}`) ? (
+    <div role="alert" className="flex flex-col items-center gap-3 text-center">
+      <span className="text-ui text-muted">{t('app.error.openThread')}</span>
+      <Button size="sm" onClick={retryOpen}>{t('chat.failure.retry')}</Button>
+    </div>
+  ) : null;
   // files dragged over the chat go into this chat's draft (the same key as the composer's below)
   const dropZone = useDropZone(threadId ? `thread:${threadId}` : `bot:${botId ?? ''}`);
 
@@ -275,6 +291,7 @@ export function ThreadView() {
         ) : (
           <motion.div
             key="chat"
+            data-chat-column
             onDragEnter={dropZone.onDragEnter}
             className="relative flex min-h-0 flex-1 flex-col"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -282,12 +299,12 @@ export function ThreadView() {
           >
             {/* no landing: the bot opens every thread itself (`openEmpty` above), so an empty one is only a moment */}
             {isEmpty || !thread ? (
-              <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} problem={startProblemShown ? <StartProblem thread={thread} bot={bot} /> : null} />
+              <EmptyThread key={thread?.id ?? bot.id} bot={bot} setup={landingSetup} problem={startProblemShown ? <StartProblem thread={thread} bot={bot} /> : openProblem} />
             ) : (
               <>
                 <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />
                 <ThreadSearch threadId={thread.id} />
-                <QuoteSelection threadId={thread.id} onAsk={(text) => send(text, [])} />
+                <QuoteSelection threadId={thread.id} onAsk={ask} />
               </>
             )}
             {/* the composer in the chat's column (the messages' edges), a 20px gutter at least, 16px under it */}

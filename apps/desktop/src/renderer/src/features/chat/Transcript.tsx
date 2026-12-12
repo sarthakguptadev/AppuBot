@@ -9,9 +9,9 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Message } from '@appubot/protocol';
 import { conversationSeparators, foldRoutineRuns, hiddenThreadLine, isMemoryNotice, wroteSince, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core';
 import { ArrowDown, ArrowUp } from '../../components/ui/icons';
-import { Icon, Spinner, StatusOrb, cn } from '../../components/ui';
+import { Button, Icon, Spinner, StatusOrb, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
-import { connectionDropped } from '../../lib/actions';
+import { connectionDropped, loadConversation } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, ui, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
 import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
@@ -162,6 +162,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   // cloud computer waking), not only once its page is asked for
   const waiting = useStore((s) => !!s.convo[threadId]?.loading || s.conn !== 'connected');
   const loading = waiting && !loaded && !ids.length;
+  // the newest page couldn't be had and nothing is kept to show: say so, with Try again
+  const failed = useStore((s) => !!s.convo[threadId]?.failed) && !waiting && !loaded && !ids.length;
   const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
   const [limit, setLimit] = useState(WINDOW);
   const [paging, setPaging] = useState(false);
@@ -668,6 +670,12 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       >
         <div ref={content} className="chat-column flex flex-col pt-4">
           {loading ? <div className="flex justify-center py-10"><StatusOrb loading state="working" size={24} /></div> : null}
+          {failed ? (
+            <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
+              <span className="text-ui text-muted">{t('app.error.loadThread')}</span>
+              <Button size="sm" onClick={() => void loadConversation(threadId)}>{t('chat.failure.retry')}</Button>
+            </div>
+          ) : null}
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item, n) => (item.kind === 'message' ? (

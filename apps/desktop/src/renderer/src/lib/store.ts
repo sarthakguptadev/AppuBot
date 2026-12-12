@@ -88,6 +88,8 @@ export interface Conversation {
   /** the newest page is in */
   loaded: boolean;
   loading: boolean;
+  /** the newest page was asked for and couldn't be had (the chat says so, with Try again) */
+  failed?: boolean;
   /** the Mac has messages older than the first one here */
   hasMore: boolean;
 }

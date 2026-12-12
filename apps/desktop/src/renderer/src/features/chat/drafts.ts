@@ -69,7 +69,23 @@ const extras = new Map<string, DraftExtras>();
 
 export const draftExtras = (key: string): DraftExtras | undefined => extras.get(key);
 
+/** chats whose key changed (`moveDraft`): a composer still open on the old key keeps its draft under the new one */
+const moved = new Map<string, string>();
+
 export function keepDraftExtras(key: string, x: DraftExtras): void {
-  if (x.images.length || x.paths.length || x.files.length || x.quotes.length) extras.set(key, x);
-  else extras.delete(key);
+  const to = moved.get(key) ?? key;
+  if (x.images.length || x.paths.length || x.files.length || x.quotes.length) extras.set(to, x);
+  else extras.delete(to);
+}
+
+/**
+ * A chat that changed its key (a new chat shown before the computer made it, now the computer's): its words and
+ * everything else in its draft go with it. The words go only where none are typed yet.
+ */
+export function moveDraft(from: string, to: string, store: DraftStore = drafts): void {
+  const words = store.get(from);
+  if (words) { if (!store.get(to)) store.set(to, words); store.delete(from); }
+  const x = extras.get(from);
+  if (x) { if (!extras.has(to)) extras.set(to, x); extras.delete(from); }
+  moved.set(from, to);
 }

@@ -11,8 +11,8 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { stripCitations, type Bot, type SlashCommand, type Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, contextMenu, type MenuItem } from '../../components/ui';
-import { call } from '../../lib/actions';
-import { basename, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
+import { call, questionWaitingIn } from '../../lib/actions';
+import { basename, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
 import { appearanceNow, isSendKey } from '../../lib/appearance';
 import { PLATFORM } from '../../lib/platform';
 import { native } from '../../lib/native';
@@ -258,10 +258,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const recall = useRef<{ i: number; text: string } | null>(null);
   const running = thread?.status === 'running' || thread?.status === 'waiting';
   // a question waiting on an answer in this chat: what's typed answers it (lib/actions.ts `sendMessage`), so the box says so
-  const asking = useStore((s) => {
-    const c = thread ? s.convo[thread.id] : undefined;
-    return !!c && !!openQuestion(c.ids.slice(-3).flatMap((id) => (c.byId[id] ? [c.byId[id]!] : [])));
-  });
+  const asking = useStore((s) => !!thread && !!questionWaitingIn(s.convo[thread.id]));
   // speech runs on this computer where its models can (a server that predates voice offers none); with an AppuBot
   // computer on screen (no speech models there, plan §4.2) this Mac's own model hears instead (voice/voiceRoute.ts)
   const voice = useVoiceRoute().hear !== null;

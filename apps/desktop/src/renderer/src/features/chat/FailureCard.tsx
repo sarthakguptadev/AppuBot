@@ -13,13 +13,15 @@ import { failureMenuItems } from './chatMenus';
 import { sendMessage } from '../../lib/actions';
 import { ui, useStore } from '../../lib/store';
 import { ThreadModelPicker } from './ComposerBar';
+import { resendOf } from './resend';
 import { useT } from '../../lib/i18n';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
   const thread = useStore((s) => s.threads.find((x) => x.id === msg.threadId));
   const providers = useStore((s) => s.providers);
   const provider = providers.find((p) => p.id === thread?.providerId);
-  // the message this turn answered (the user's last one before it), and whether this is the chat's latest message
+  // the message this turn answered (the user's last one before it, with whatever it carried), and whether this is the
+  // chat's latest message
   const asked = useStore((s) => {
     const c = s.convo[msg.threadId];
     const at = c ? c.ids.indexOf(msg.id) : -1;
@@ -27,9 +29,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
     for (let i = at - 1; i >= 0; i--) {
       const m = c.byId[c.ids[i]!];
       if (!m) continue;
-      if (m.role !== 'user') return undefined;
-      const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n').trim();
-      return text || undefined;
+      return m.role === 'user' && resendOf(m) ? m : undefined;
     }
     return undefined;
   });
@@ -38,10 +38,12 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
   // its bot's chats carry on: a try again starts a fresh session (the computer's), never a new chat
   const f = turnFailure(msg.error, { botName, agentName: provider ? agentDisplayName(provider, providers) : undefined, asked: !!asked, fresh: true });
   const fixes: FailureFix[] = latest && thread ? f.fixes : [];
+  // the same message once more, its pictures and files too; always a message (never the answer to a question)
   const retry = async () => {
-    if (!thread || !asked || busy) return;
+    const again = asked ? resendOf(asked) : null;
+    if (!thread || !again || busy) return;
     setBusy(true);
-    try { await sendMessage(thread.botId, thread.id, asked); } finally { setBusy(false); }
+    try { await sendMessage(thread.botId, thread.id, again.text, again.images, { attachments: again.attachments, asMessage: true }); } finally { setBusy(false); }
   };
   return <FixCard f={f} fixes={fixes} thread={thread} provider={provider} busy={busy} onRetry={() => void retry()} />;
 }

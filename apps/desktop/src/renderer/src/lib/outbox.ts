@@ -151,6 +151,8 @@ export interface SendInput {
   images: { mimeType: string; data: string }[];
   /** a remote computer: the files' bytes, uploaded before the message goes */
   blobs?: File[];
+  /** files already on the computer (a message sent again with what it carried): their ids, and how their tiles read */
+  attachments?: (LocalFile & { id: string })[];
   /** the bot is idle: a working row goes under the copy */
   withReply?: boolean;
 }
@@ -159,10 +161,11 @@ export interface SendInput {
 export function enqueueSend(input: SendInput, now = Date.now()): QueuedSend | null {
   const at = onScreen();
   if (!at) return null;
-  const { blobs, ...rest } = input;
+  const { blobs, attachments, ...rest } = input;
   const q: QueuedSend = {
     localId: newLocalId(now), key: at.key, ...rest, sentAt: now, state: 'queued',
     ...(blobs?.length ? { blobs, files: blobs.map((f) => ({ name: f.name, mimeType: f.type || 'application/octet-stream', size: f.size })), uploaded: 0 } : {}),
+    ...(attachments?.length && !blobs?.length ? { attachments: attachments.map(({ id }) => ({ id })), files: attachments.map(({ name, mimeType, size }) => ({ name, mimeType, size })) } : {}),
   };
   useOutbox.setState((s) => ({ sends: { ...s.sends, [q.localId]: q } }));
   chat?.place(q);
