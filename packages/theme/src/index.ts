@@ -56,12 +56,12 @@ export const light: SemanticColors = {
 };
 
 /*
- * Dark is three flat tones, as tokens.css has them (the owner's call 2026-11-11): the page #121212, everything raised
+ * Dark is three flat tones, as tokens.css has them (the owner's call 2026-11-11): the page #171717, everything raised
  * on it (cards, buttons, the composer, menus) #1f1f1f, and #282828 for what sits on that; ink alphas for muted text,
  * borders and the bubble.
  */
 export const dark: SemanticColors = {
-  bg: '#121212', surface: '#1f1f1f', surface2: 'rgba(252,252,252,0.056)', surface3: 'rgba(252,252,252,0.1)',
+  bg: '#171717', surface: '#1f1f1f', surface2: 'rgba(252,252,252,0.056)', surface3: 'rgba(252,252,252,0.1)',
   fg: '#fcfcfc', fg2: 'rgba(252,252,252,0.78)', muted: 'rgba(252,252,252,0.58)', inverse: '#0d0d0d',
   border: 'rgba(252,252,252,0.072)', borderSubtle: 'rgba(252,252,252,0.046)', hairline: 'rgba(255,255,255,0.09)',
   primary: '#fcfcfc', primaryFg: '#0d0d0d',

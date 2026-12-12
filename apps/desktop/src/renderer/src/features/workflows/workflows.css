@@ -99,7 +99,7 @@
   color: var(--wf-fg);
 }
 .dark .wf-set, .dark .wf-root {
-  --wf-dot: #1e1e1e;
+  --wf-dot: color-mix(in srgb, var(--wf-fg) 7%, var(--wf-canvas));
   --wf-edge: #a4a4a4;
   --wf-port-fg: #82c5d6;
   --wf-port-idle: color-mix(in srgb, var(--wf-fg) 10%, var(--wf-canvas));

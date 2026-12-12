@@ -27,7 +27,7 @@ describe('the built-in themes', () => {
   it('draw the default from tokens.css alone and the others over it, light and dark', () => {
     expect(paletteCss(paletteOf('appubot'))).toBe('');
     const css = paletteCss(paletteOf('ocean'));
-    expect(css).toContain(':root:root{--ab-tone-side:#eef7f9;');
+    expect(css).toContain(':root:root{--ab-tone-side:#e6eff1;');
     expect(css).toContain(':root:root.dark{--ab-tone-side:#081011;');
     expect(paletteOf('nope').id).toBe('appubot');
   });
