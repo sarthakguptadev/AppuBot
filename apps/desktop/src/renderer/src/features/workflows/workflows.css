@@ -448,8 +448,9 @@ g[data-removing] > .wf-edge { stroke: var(--wf-danger); }
 .wf-opening { animation: wf-fade-in var(--wf-slow) var(--wf-ease) var(--wf-fast) both; }
 .wf-updating { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 10; display: flex; align-items: center; gap: 8px; height: var(--wf-h-md); padding: 0 12px 0 10px; border-radius: 8px; background: var(--wf-bar); box-shadow: 0 0 0 1px var(--wf-bar-ring); font-size: var(--wf-text-sm); color: var(--wf-fg-2); animation: wf-fade-in var(--wf-normal) var(--wf-ease) both; }
 @keyframes wf-fade-in { from { opacity: 0; } to { opacity: 1; } }
-/* the board's changes held back (the connection, or the computer said no): kept here, with Try again */
-.wf-unsaved { padding-inline-end: 4px; color: var(--wf-fg); }
+/* the board's changes held back (the connection, or the computer said no): kept here, with Try again; at the top
+   middle, clear of the notices on the right */
+.wf-unsaved { inset-inline-end: auto; left: 50%; transform: translateX(-50%); padding-inline-end: 4px; color: var(--wf-fg); }
 .wf-unsaved > svg { color: var(--wf-muted); }
 .wf-unsaved-retry { height: calc(var(--wf-h-md) - 8px); padding: 0 8px; margin-inline-start: 2px; border-radius: 4px; color: var(--wf-fg); font-weight: 500; transition: background-color var(--wf-fast) var(--wf-ease); }
 .wf-unsaved-retry:hover { background: var(--wf-hover); }
