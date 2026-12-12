@@ -847,4 +847,5 @@ export default {
   'whatsNew.next': 'Tiếp',
   'whatsNew.allReleases': 'Tất cả bản phát hành',
   'support.chatAria': 'Trò chuyện với Sarthak',
+  'support.failed': 'Không tải được cuộc trò chuyện',
 } satisfies Translation<typeof en>;

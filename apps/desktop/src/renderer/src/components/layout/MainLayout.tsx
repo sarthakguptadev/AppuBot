@@ -19,7 +19,8 @@ import { RightPanel } from './RightPanel';
 import { Rail } from './Rail';
 import { Sidebar } from './Sidebar';
 import { isRailPage } from './railPages';
-import { toggleSidebar } from './sidebarFold';
+import { toggleSidebar, useSidebarFold } from './sidebarFold';
+import { useUpdateToast } from '../../features/update/updateToast';
 import { chatStepKey, goHistory, historyButton, historyKey, stepChat, watchChatHistory } from './chatNav';
 import { IS_MAC } from '../../lib/platform';
 import { CloudPane } from '../../features/cloud/CloudPane';
@@ -157,6 +158,9 @@ export function MainLayout() {
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
   useAskNudge();
+  // an update ready shows on the sidebar's card; with the sidebar off screen, as a toast
+  const sidebarFolded = useSidebarFold((s) => s.folded);
+  useUpdateToast(!isRailPage(mainPage) && !sidebarFolded);
   useEffect(() => markOnce('appubot:main-painted', true), []);
   // what launch left out (KaTeX and the dialogs: chunks of their own) in a quiet moment, so a reply with
   // maths or a dialog opened later draws in its first frame

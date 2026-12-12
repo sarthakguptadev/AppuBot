@@ -1191,6 +1191,7 @@ export default {
   'dashboard.remove': 'मिटाएँ',
   'dashboard.allow': 'अनुमति दें',
   'dashboard.dontAllow': 'अनुमति न दें',
+  'dashboard.allowThere': 'इसे {name} पर AppuBot में अनुमति दें',
   'dashboard.every': 'हर {time}',
   'dashboard.reload': 'फिर से लोड करें',
   'dashboard.paused': 'रुका हुआ',

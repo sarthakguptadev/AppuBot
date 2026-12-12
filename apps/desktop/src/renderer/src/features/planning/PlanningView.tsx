@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
 import { Check, ChevronLeft, ChevronRight, Pause, Plus, X } from '../../components/ui/icons';
-import { BotAvatar, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { BotAvatar, Icon, Tooltip, cn } from '../../components/ui';
+import { escapeClosesPage } from '../../components/layout/pageEscape';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { radioTarget } from '../../components/ui/menuKeys';
 import { byId, dismissToast, getState, pushToast, setState, ui, upsertBy, useStore } from '../../lib/store';
@@ -28,15 +29,6 @@ let kept: { view: View; anchor: number | null } = { view: 'week', anchor: null }
 
 /** a row inside a card: a light fill under the pointer, the darker one pressed */
 const ROW = 'plan-row';
-
-/** Escape closes the page, unless it is for a field, a menu, a list or a dialog */
-function escapeCloses(e: KeyboardEvent): boolean {
-  if (e.key !== 'Escape' || e.defaultPrevented || isDialogOpen() || window.innerWidth <= NARROW_PX) return false;
-  const el = document.activeElement as HTMLElement | null;
-  if (!el) return true;
-  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false;
-  return !el.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="combobox"]');
-}
 
 function useNarrow(): boolean {
   const [narrow, setNarrow] = useState(() => window.innerWidth <= NARROW_PX);
@@ -156,7 +148,7 @@ export function PlanningView() {
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     focusTitle();
-    const onKey = (e: KeyboardEvent) => { if (escapeCloses(e)) { e.preventDefault(); ui.closePage(); } };
+    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); ui.closePage(); } };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);

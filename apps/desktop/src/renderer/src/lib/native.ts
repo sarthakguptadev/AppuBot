@@ -13,6 +13,7 @@ const fallback: AppuBotDesktopApi = {
   supportPanel: () => undefined,
   onSupportToggle: () => () => undefined,
   onSupportUnread: () => () => undefined,
+  onSupportFailed: () => () => undefined,
   showInFolder: async () => undefined,
   openNotices: async () => false,
   pickFiles: async () => [],

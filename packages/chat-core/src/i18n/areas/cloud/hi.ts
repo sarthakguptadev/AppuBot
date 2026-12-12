@@ -872,4 +872,5 @@ export default {
   'whatsNew.next': 'अगला',
   'whatsNew.allReleases': 'सभी रिलीज़',
   'support.chatAria': 'Sarthak से चैट करें',
+  'support.failed': 'चैट लोड नहीं हो सकी',
 } satisfies Translation<typeof en>;

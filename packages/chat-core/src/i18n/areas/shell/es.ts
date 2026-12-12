@@ -1191,6 +1191,7 @@ export default {
   'dashboard.remove': 'Eliminar',
   'dashboard.allow': 'Permitir',
   'dashboard.dontAllow': 'No permitir',
+  'dashboard.allowThere': 'Permítelo en AppuBot en {name}',
   'dashboard.every': 'Cada {time}',
   'dashboard.reload': 'Recargar',
   'dashboard.paused': 'En pausa',

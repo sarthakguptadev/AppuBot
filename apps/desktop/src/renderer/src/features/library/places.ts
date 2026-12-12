@@ -20,6 +20,11 @@ export function sideBots<B extends { id: string }>(bots: readonly B[], files: re
   return { ordered, shown: ordered.filter((b, n) => n < max || keep.has(b.id)) };
 }
 
+/** The place open is a bot's (or one of its folders), and that bot is gone from the computer: the Library goes back to All. */
+export function placeBotGone(place: { kind: string; botId?: string }, bots: readonly { id: string }[]): boolean {
+  return (place.kind === 'bot' || place.kind === 'folder') && !!place.botId && !bots.some((b) => b.id === place.botId);
+}
+
 /** a workflow's outputs in the Library: how many, and its name ('' for none) */
 export interface WorkflowFiles { workflowId: string; name: string; count: number }
 

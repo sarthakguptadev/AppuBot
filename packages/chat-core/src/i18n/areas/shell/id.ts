@@ -1164,6 +1164,7 @@ export default {
   'dashboard.remove': 'Hapus',
   'dashboard.allow': 'Izinkan',
   'dashboard.dontAllow': 'Jangan izinkan',
+  'dashboard.allowThere': 'Izinkan di AppuBot pada {name}',
   'dashboard.every': 'Setiap {time}',
   'dashboard.reload': 'Muat ulang',
   'dashboard.paused': 'Dijeda',

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { threadTitle, updatedAgoText } from '@appubot/chat-core';
 import { USAGE_WORKFLOWS_DIR, type UsageSummary } from '@appubot/protocol';
 import { Download, RefreshCw } from '../../components/ui/icons';
-import { Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
+import { Icon, Tooltip, cn } from '../../components/ui';
+import { escapeClosesPage } from '../../components/layout/pageEscape';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { rpc } from '../../lib/gateway';
 import { onTurnDone } from '../../lib/events';
@@ -36,15 +37,6 @@ const NARROW_PX = 720;
 
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** Escape closes the page, unless it is for a field, a menu, a list or a dialog */
-function escapeCloses(e: KeyboardEvent): boolean {
-  if (e.key !== 'Escape' || e.defaultPrevented || isDialogOpen() || window.innerWidth <= NARROW_PX) return false;
-  const el = document.activeElement as HTMLElement | null;
-  if (!el) return true;
-  if (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false;
-  return !el.closest('[role="menu"],[role="listbox"],[role="dialog"],[role="combobox"]');
-}
-
 function useWindowWidth(): number {
   const [w, setW] = useState(() => window.innerWidth);
   useEffect(() => {
@@ -75,6 +67,9 @@ export function UsagePage() {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { const b = fresh(focus); if (b) setBotId(b); }, [focus]);
   const bot = bots.find((b) => b.id === botId);
+  // the bot picked was deleted (or isn't on this computer): back to All bots
+  const hydrated = useStore((s) => s.hydrated);
+  useEffect(() => { if (hydrated && botId && botId !== USAGE_WORKFLOWS_DIR && !bot) setBotId(''); }, [hydrated, botId, bot]);
   const dir = botId === USAGE_WORKFLOWS_DIR ? USAGE_WORKFLOWS_DIR : bot ? folderName(bot.workspace) : '';
 
   const key = dir ? `usage:${period}:bot:${dir}` : `usage:${period}`;
@@ -119,7 +114,7 @@ export function UsagePage() {
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     title.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (escapeCloses(e)) { e.preventDefault(); ui.closePage(); } };
+    const onKey = (e: KeyboardEvent) => { if (escapeClosesPage(e)) { e.preventDefault(); ui.closePage(); } };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);

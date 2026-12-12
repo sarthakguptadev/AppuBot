@@ -32,7 +32,8 @@ import { BotPicker, LibrarySide, placeKey, useSideState, type Place, type Places
 import { DragContext, useDrag } from './useDrag';
 import { botOfFiles } from './drag';
 import './library.css';
-import { sideBots } from './places';
+import { placeBotGone, sideBots } from './places';
+import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { botName, useBotNames } from './botNames';
 
 /** items asked for at once */
@@ -50,8 +51,9 @@ type Who = 'all' | 'you' | 'bot';
 type Type = 'all' | LibraryType;
 interface Filters { place: Place; query: string; from: Who; when: LibraryWhen; type: Type }
 const NONE: Filters = { place: { kind: 'all' }, query: '', from: 'all', when: 'all', type: 'all' };
-/** the filters, kept while the app runs (leaving the page and coming back finds them as they were) */
+/** the filters and the view, kept while the app runs (leaving the page and coming back finds them as they were) */
 let kept: Filters = NONE;
+let keptView: View = 'mosaic';
 
 const WHO: readonly Who[] = ['all', 'you', 'bot'];
 const WHEN: readonly LibraryWhen[] = ['all', 'today', 'week', 'month', 'year'];
@@ -93,7 +95,8 @@ export function LibraryView() {
   const busy = bar.face === 'working';
   /** another place starts afresh: no search, every type, nothing picked */
   const go = (place: Place) => { folders.settle(); setSel(NO_SELECTION); setBar({ face: 'normal' }); set({ place, query: '', type: 'all' }); };
-  const [view, setView] = useState<View>('mosaic');
+  const [view, setViewState] = useState<View>(keptView);
+  const setView = (v: View) => { keptView = v; setViewState(v); };
   const viewing = useFileViewer((s) => !!s.file && !!s.page);
   useEffect(() => () => { if (useFileViewer.getState().page) closeFileViewer(); }, []);
   /** where the files were scrolled to, for coming back from a file */
@@ -118,6 +121,10 @@ export function LibraryView() {
   const query = f.query.trim();
   const place = placeKey(f.place);
   const placeBot = f.place.kind === 'bot' || f.place.kind === 'folder' ? bots.find((b) => b.id === (f.place as { botId: string }).botId) : undefined;
+  // the bot open here was deleted (or isn't on this computer): back to All
+  const hydrated = useStore((s) => s.hydrated);
+  const gone = hydrated && placeBotGone(f.place, bots);
+  useEffect(() => { if (gone) go({ kind: 'all' }); }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
   // the places' counts, kept per computer so the side panel shows at once (asked again as the page opens)
   const places = useRemembered<Places>('library:places', () => rpc('files.libraryPlaces', { recentSince: sinceOf('week') ?? 0 }).catch(() => undefined));
   /** folders tiles show for: no filter but the search */
@@ -279,7 +286,8 @@ export function LibraryView() {
     }
   };
 
-  // Esc: out of the delete question first, then out of select mode
+  // Esc: out of the delete question first, then out of select mode, then off the page
+  useEscapeClosesPage(!sel.on && bar.face === 'normal' && !busy && !viewing);
   useEffect(() => {
     if (!sel.on && bar.face === 'normal') return;
     const onKey = (e: KeyboardEvent) => {

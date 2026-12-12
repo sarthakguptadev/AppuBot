@@ -1164,6 +1164,7 @@ export default {
   'dashboard.remove': '削除',
   'dashboard.allow': '許可',
   'dashboard.dontAllow': '許可しない',
+  'dashboard.allowThere': '{name}のAppuBotで許可してください',
   'dashboard.every': '{time}ごと',
   'dashboard.reload': '再読み込み',
   'dashboard.paused': '一時停止中',

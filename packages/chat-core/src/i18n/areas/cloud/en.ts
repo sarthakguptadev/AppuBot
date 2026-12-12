@@ -1028,4 +1028,5 @@ export const en = {
   'whatsNew.allReleases': 'All releases',
   // the support chat panel; Sarthak is the person who answers
   'support.chatAria': 'Chat with Sarthak',
+  'support.failed': 'Couldn’t load the chat',
 } as const;

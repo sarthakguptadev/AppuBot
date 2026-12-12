@@ -9,6 +9,7 @@ import { AlertCircle, Search } from '../../components/ui/icons';
 import { BotAvatar, Button, EmptyState, Icon, Tooltip, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
@@ -27,6 +28,8 @@ export function MarketplaceView() {
   const skills = useSkillsIndex();
   // each list is read again whenever the page opens (the last one shows meanwhile)
   useEffect(() => { void refreshDirectory(); void refreshSkills(); }, []);
+  // Escape goes back to the chat (a sheet open takes its own Escape first)
+  useEscapeClosesPage();
   const list = tab === 'bots' ? bots : skills;
   const chips = useMemo(() => categoryChips(tab, bots.index, skills.index), [tab, bots.index, skills.index]);
   const total = tab === 'bots' ? bots.index?.bots.length ?? 0 : skills.index?.skills.length ?? 0;

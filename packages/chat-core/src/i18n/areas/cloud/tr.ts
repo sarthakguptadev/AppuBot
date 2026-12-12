@@ -872,4 +872,5 @@ export default {
   'whatsNew.next': 'Sonraki',
   'whatsNew.allReleases': 'Tüm sürümler',
   'support.chatAria': 'Sarthak ile sohbet et',
+  'support.failed': 'Sohbet yüklenemedi',
 } satisfies Translation<typeof en>;

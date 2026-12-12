@@ -847,4 +847,5 @@ export default {
   'whatsNew.next': '下一个',
   'whatsNew.allReleases': '所有版本',
   'support.chatAria': '与 Sarthak 聊天',
+  'support.failed': '无法加载聊天',
 } satisfies Translation<typeof en>;

@@ -1164,6 +1164,7 @@ export default {
   'dashboard.remove': 'Xóa',
   'dashboard.allow': 'Cho phép',
   'dashboard.dontAllow': 'Không cho phép',
+  'dashboard.allowThere': 'Cho phép trong AppuBot trên {name}',
   'dashboard.every': 'Mỗi {time}',
   'dashboard.reload': 'Tải lại',
   'dashboard.paused': 'Đã tạm dừng',

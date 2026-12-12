@@ -11,8 +11,12 @@
  * the OS and the plan). Collapsing only hides it, so the conversation isn't loaded again; replies that come while it is
  * hidden are counted for the page.
  *
+ * A page that didn't load (no network) hides the view and tells the frame, which says so with Try again; opening the
+ * panel again (or Try again) loads it afresh.
+ *
  * Wire: the renderer sends `appubot:supportPanel {open, bounds (CSS px), radius, user, plan}`; main sends
- * `appubot:supportToggle {open}` (Escape in the chat, the Help menu, the tray) and `appubot:supportUnread {count}`.
+ * `appubot:supportToggle {open}` (Escape in the chat, the Help menu, the tray), `appubot:supportUnread {count}` and
+ * `appubot:supportFailed {failed}`.
  */
 import { BrowserWindow, WebContentsView, app, ipcMain, nativeTheme, session, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -48,7 +52,23 @@ let toldUser = '';
 let user: SupportUser = {};
 let plan: string | undefined;
 let unread = 0;
+/** the chat page didn't load: it is loaded again on the next open */
+let failed = false;
 let log: Logger | undefined;
+
+/** ERR_ABORTED: a load replaced by another (a redirect, a new loadURL), not a failure */
+const ABORTED = -3;
+
+/** Whether a `did-fail-load` means the chat page itself didn't load. */
+export function pageLoadFailed(code: number, isMainFrame: boolean): boolean {
+  return isMainFrame && code !== ABORTED;
+}
+
+function setFailed(on: boolean): void {
+  if (failed === on) return;
+  failed = on;
+  tellPage('appubot:supportFailed', { failed: on });
+}
 
 const tokenFile = (): string => join(app.getPath('userData'), 'support-chat.json');
 
@@ -140,7 +160,11 @@ function makeView(win: BrowserWindow): WebContentsView {
   wc.on('will-redirect', (e, url) => { if (!isChatwootPage(url)) e.preventDefault(); });
   wc.on('did-start-loading', () => { pageReady = false; });
   wc.on('did-fail-load', (_e, code, description, url, isMainFrame) => {
-    if (isMainFrame) log?.warn('support chat: the page did not load', { code, description, url: url.split('?')[0] });
+    if (!pageLoadFailed(code, isMainFrame)) return;
+    log?.warn('support chat: the page did not load', { code, description, url: url.split('?')[0] });
+    // the frame under it says so, with Try again
+    v.setVisible(false);
+    setFailed(true);
   });
   // Escape in the chat collapses it, like Escape in the window
   wc.on('before-input-event', (e, input) => {
@@ -154,6 +178,7 @@ function makeView(win: BrowserWindow): WebContentsView {
 }
 
 function dropView(): void {
+  setFailed(false);
   if (view) {
     try { host?.contentView.removeChildView(view); } catch { /* window gone */ }
     if (!view.webContents.isDestroyed()) view.webContents.close();
@@ -178,6 +203,10 @@ function applyPanel(win: BrowserWindow, state: PanelState): void {
     if (view) dropView();
     view = makeView(win);
     host = win;
+  } else if (failed) {
+    // it didn't load last time: again, now
+    setFailed(false);
+    void view.webContents.loadURL(chatwootChatUrl({ conversation: savedToken() }));
   } else {
     tellChat();
   }

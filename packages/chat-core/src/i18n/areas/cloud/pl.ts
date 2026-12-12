@@ -922,4 +922,5 @@ export default {
   'whatsNew.next': 'Dalej',
   'whatsNew.allReleases': 'Wszystkie wydania',
   'support.chatAria': 'Czat z Sarthakiem',
+  'support.failed': 'Nie udało się wczytać czatu',
 } satisfies Translation<typeof en>;

@@ -21,6 +21,16 @@ const EDGE = 16;
 /** the bot last picked, kept while the app runs */
 let lastBot: string | undefined;
 
+/** what was typed in a card closed without saving (a click outside, Esc), there again in the next card; Cancel drops it */
+export interface PlanDraft { name: string; prompt: string }
+let draft: PlanDraft | null = null;
+
+/** What a card leaves behind as it closes: nothing once saved or cancelled, or when nothing was typed. */
+export function draftAfter(how: 'saved' | 'cancelled' | 'dismissed', name: string, prompt: string): PlanDraft | null {
+  if (how !== 'dismissed' || (!name.trim() && !prompt.trim())) return null;
+  return { name, prompt };
+}
+
 const TRIGGER = 'plan-field';
 const LABEL = 'plan-field-label';
 
@@ -115,8 +125,13 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [botId, setBotId] = useState(() => (lastBot && bots.some((b) => b.id === lastBot) ? lastBot : bots[0]!.id));
   const bot = bots.find((b) => b.id === botId) ?? bots[0]!;
-  const [name, setName] = useState('');
-  const [prompt, setPrompt] = useState('');
+  const [name, setName] = useState(() => draft?.name ?? '');
+  const [prompt, setPrompt] = useState(() => draft?.prompt ?? '');
+  // kept as the card closes: what is typed, and how it closed (a save or Cancel leaves no draft)
+  const typed = useRef({ name, prompt });
+  typed.current = { name, prompt };
+  const ended = useRef<'saved' | 'cancelled' | 'dismissed'>('dismissed');
+  useEffect(() => () => { draft = draftAfter(ended.current, typed.current.name, typed.current.prompt); }, []);
   const [sched, setSched] = useState<Sentence>(() => {
     const d = new Date(at.day);
     return { ...DEFAULT_SENTENCE, kind: 'once', date: dateValue(at.day), weekday: d.getDay(), day: d.getDate(), month: d.getMonth() + 1, time: startTime(at.day, now, at.hour) };
@@ -196,6 +211,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
     pushToast({ title: t('routines.created'), level: 'success' });
     if (droppedSettings(sent, res)) pushToast({ title: t('planning.create.older'), level: 'warning' });
     setState((s) => ({ routines: upsertBy(s.routines, res, byId) }));
+    ended.current = 'saved';
     close.current();
   };
 
@@ -224,7 +240,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         <div className="flex items-center justify-between gap-2">
           <h2 className="plan-pop-title">{t('routines.new')}</h2>
           <Tooltip label={t('common.cancel')}>
-            <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('common.cancel')} onClick={() => close.current()} />
+            <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('common.cancel')} onClick={() => { ended.current = 'cancelled'; close.current(); }} />
           </Tooltip>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -278,7 +294,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         </div>
         {failed ? <p role="alert" className="plan-field-error">{failed}</p> : null}
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={() => close.current()} className="page-top-btn">
+          <button type="button" onClick={() => { ended.current = 'cancelled'; close.current(); }} className="page-top-btn">
             {t('common.cancel')}
           </button>
           <button type="submit" aria-busy={saving} className="plan-cta h-8 px-3 text-[length:var(--page-text-md)]">

@@ -847,4 +847,5 @@ export default {
   'whatsNew.next': '다음',
   'whatsNew.allReleases': '모든 릴리스',
   'support.chatAria': 'Sarthak과 채팅',
+  'support.failed': '채팅을 불러오지 못했어요',
 } satisfies Translation<typeof en>;

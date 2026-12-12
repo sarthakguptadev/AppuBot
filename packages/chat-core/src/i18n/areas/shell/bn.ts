@@ -1191,6 +1191,7 @@ export default {
   'dashboard.remove': 'মুছুন',
   'dashboard.allow': 'অনুমতি দিন',
   'dashboard.dontAllow': 'অনুমতি দেবেন না',
+  'dashboard.allowThere': '{name}-এর AppuBot-এ অনুমতি দিন',
   'dashboard.every': 'প্রতি {time}',
   'dashboard.reload': 'আবার লোড করুন',
   'dashboard.paused': 'থামানো',

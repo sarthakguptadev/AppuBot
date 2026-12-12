@@ -972,4 +972,5 @@ export default {
   'whatsNew.next': 'التالي',
   'whatsNew.allReleases': 'كل الإصدارات',
   'support.chatAria': 'تحدّث مع Sarthak',
+  'support.failed': 'تعذّر تحميل المحادثة',
 } satisfies Translation<typeof en>;

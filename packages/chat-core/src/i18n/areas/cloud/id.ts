@@ -847,4 +847,5 @@ export default {
   'whatsNew.next': 'Berikutnya',
   'whatsNew.allReleases': 'Semua rilis',
   'support.chatAria': 'Mengobrol dengan Sarthak',
+  'support.failed': 'Chat tidak dapat dimuat',
 } satisfies Translation<typeof en>;

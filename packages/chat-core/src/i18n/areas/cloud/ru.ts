@@ -922,4 +922,5 @@ export default {
   'whatsNew.next': 'Далее',
   'whatsNew.allReleases': 'Все выпуски',
   'support.chatAria': 'Чат с Сартаком',
+  'support.failed': 'Не удалось загрузить чат',
 } satisfies Translation<typeof en>;

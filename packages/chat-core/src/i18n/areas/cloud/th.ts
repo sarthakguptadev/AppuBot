@@ -847,4 +847,5 @@ export default {
   'whatsNew.next': 'ถัดไป',
   'whatsNew.allReleases': 'ทุกรุ่น',
   'support.chatAria': 'แชทกับ Sarthak',
+  'support.failed': 'โหลดแชตไม่ได้',
 } satisfies Translation<typeof en>;

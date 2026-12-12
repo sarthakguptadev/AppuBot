@@ -19,6 +19,11 @@ const api: AppuBotDesktopApi = {
     ipcRenderer.on('appubot:supportUnread', h);
     return () => ipcRenderer.off('appubot:supportUnread', h);
   },
+  onSupportFailed: (cb) => {
+    const h = (_e: Electron.IpcRendererEvent, f: { failed: boolean }) => cb(f);
+    ipcRenderer.on('appubot:supportFailed', h);
+    return () => ipcRenderer.off('appubot:supportFailed', h);
+  },
   showInFolder: (p) => ipcRenderer.invoke('appubot:showInFolder', p),
   openNotices: () => ipcRenderer.invoke('appubot:openNotices'),
   remoteFile: (req) => ipcRenderer.invoke('appubot:remoteFile', req),

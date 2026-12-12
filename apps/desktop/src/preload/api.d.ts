@@ -33,6 +33,8 @@ export interface AppuBotDesktopApi {
   onSupportToggle(cb: (to: { open: boolean }) => void): () => void;
   /** Replies waiting in the collapsed chat. */
   onSupportUnread(cb: (u: { count: number }) => void): () => void;
+  /** the support chat's page didn't load (true), or is loading again (false) */
+  onSupportFailed(cb: (f: { failed: boolean }) => void): () => void;
   showInFolder(path: string): Promise<void>;
   /** Opens the file of every package's licence this build carries (THIRD_PARTY_NOTICES.txt); false where it has none. */
   openNotices(): Promise<boolean>;

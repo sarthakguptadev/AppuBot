@@ -847,4 +847,5 @@ export default {
   'whatsNew.next': '次へ',
   'whatsNew.allReleases': 'すべてのリリース',
   'support.chatAria': 'Sarthakとチャット',
+  'support.failed': 'チャットを読み込めませんでした',
 } satisfies Translation<typeof en>;

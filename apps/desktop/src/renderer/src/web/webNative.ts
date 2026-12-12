@@ -106,6 +106,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
     supportPanel: noop,
     onSupportToggle: off,
     onSupportUnread: off,
+    onSupportFailed: off,
     showInFolder: async () => undefined,
     openNotices: async () => { window.open('https://github.com/sarthakguptadev/AppuBot/blob/main/THIRD_PARTY_NOTICES.md', '_blank', 'noopener'); return true; },
     chatPicture: async (req) => {

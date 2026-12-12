@@ -5,11 +5,13 @@
 // it, or deletes it (with an Undo). Each change shows at once and goes to the computer in order; one that fails puts
 // the board back as the computer has it. A card with a refresh nobody allowed yet shows that exact URL or command over
 // its data with Allow and Don't allow; only this computer's own window can allow it.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
 import { AlertTriangle, AppWindow, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
-import { Button, Icon, Menu, Tooltip, cn, type MenuItems } from '../../components/ui';
+import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { useEscapeClosesPage } from '../../components/layout/pageEscape';
+import { useThisComputer } from '../cloud/thisComputer';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
 import { openBot, toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
@@ -83,13 +85,16 @@ function askBot(card: DashboardCard, text: string): void {
 
 export function DashboardView() {
   const t = useT();
-  const { data, failed } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
+  const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
   const cards = data?.cards ?? [];
+  // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
+  useEscapeClosesPage(!isSideView());
   return (
     <PageFrame title={t('dashboard.title')} className="dash-board" lead={isSideView() ? undefined : <PageHistoryNav />} actions={<WindowButton />}>
       <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <Notice text={t('dashboard.empty')} />
-          : !data && failed ? <Notice text={t('dashboard.loadFailed')} /> : null}
+          : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
+            : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
         {cards.length ? <Board cards={cards} /> : null}
       </div>
     </PageFrame>
@@ -126,11 +131,12 @@ function follow(pointer: number, move: (e: PointerEvent) => void, end: () => voi
   window.addEventListener('pointercancel', onEnd, true);
 }
 
-function Notice({ text }: { text: string }) {
+function Notice({ text, action }: { text: string; action?: ReactNode }) {
   return (
     <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
-      <p className="min-w-0 text-[14px] leading-5 text-[var(--page-muted)]">{text}</p>
+      <p className="min-w-0 flex-1 text-[14px] leading-5 text-[var(--page-muted)]">{text}</p>
+      {action}
     </div>
   );
 }
@@ -415,11 +421,20 @@ function NetworkAsk({ card }: { card: DashboardCard }) {
         <code dir="ltr" className="dash-scroll min-h-0 flex-1 overflow-y-auto font-mono text-[11.5px] leading-[1.45] break-all whitespace-pre-wrap text-fg select-text">{origins.map((o) => o.replace(/^https:\/\//, '')).join('\n')}</code>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-1.5">
+        {canAllow ? null : <AllowThere />}
         <Button size="xs" variant="ghost" onClick={() => keep(rpc('dashboard.denyNetwork', { id: card.id }))}>{t('dashboard.dontAllow')}</Button>
         {canAllow ? <Button size="xs" variant="primary" onClick={() => keep(rpc('dashboard.allowNetwork', { id: card.id, origins }))}>{t('dashboard.allow')}</Button> : null}
       </div>
     </div>
   );
+}
+
+/** where an ask can be allowed, when not from here: AppuBot on that computer itself */
+function AllowThere() {
+  const t = useT();
+  const { name } = useThisComputer();
+  const text = t('dashboard.allowThere', { name });
+  return <span title={text} className="min-w-0 flex-1 truncate text-note text-muted">{text}</span>;
 }
 
 /** "every 5 min", in the app's language */
@@ -445,6 +460,7 @@ function SourceAsk({ card }: { card: DashboardCard }) {
         </div>
       </div>
       <div className="flex shrink-0 items-center justify-end gap-1.5">
+        {canAllow ? null : <AllowThere />}
         <Button size="xs" variant="ghost" onClick={() => keep(rpc('dashboard.deny', { id: card.id }))}>{t('dashboard.dontAllow')}</Button>
         {canAllow ? <Button size="xs" variant="primary" onClick={() => keep(rpc('dashboard.allow', { id: card.id, target: s.target }))}>{t('dashboard.allow')}</Button> : null}
       </div>

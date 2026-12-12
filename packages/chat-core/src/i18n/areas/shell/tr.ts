@@ -1191,6 +1191,7 @@ export default {
   'dashboard.remove': 'Sil',
   'dashboard.allow': 'İzin ver',
   'dashboard.dontAllow': 'İzin verme',
+  'dashboard.allowThere': '{name} üzerindeki AppuBot\'ta izin verin',
   'dashboard.every': 'Her {time}',
   'dashboard.reload': 'Yeniden yükle',
   'dashboard.paused': 'Duraklatıldı',

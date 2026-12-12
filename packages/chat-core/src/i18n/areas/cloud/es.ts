@@ -872,4 +872,5 @@ export default {
   'whatsNew.next': 'Siguiente',
   'whatsNew.allReleases': 'Todas las versiones',
   'support.chatAria': 'Chatear con Sarthak',
+  'support.failed': 'No se pudo cargar el chat',
 } satisfies Translation<typeof en>;
