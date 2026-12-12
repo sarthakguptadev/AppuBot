@@ -1,10 +1,13 @@
-// A Marketplace app before Add: what it is and its categories, then Add, which is the app's own connect flow (the same
-// as Connect apps). Once connected: Added with its menu, and the bots that may use it.
-import { useMemo } from 'react';
+// A Marketplace app before Add: what it is and its categories, then Add, which is the app's own connect flow. Once
+// connected: Added with its menu, and the bots that may use it. Opened by a link that asked to add the app (Open in
+// AppuBot on its page at appu.bot), its Add starts by itself once the app and what's connected are known.
+import { useEffect, useMemo } from 'react';
 import { AlertCircle } from '../../components/ui/icons';
 import { Button, Dialog, EmptyState, SettingsCard } from '../../components/ui';
 import { useT } from '../../lib/i18n';
-import { useCatalog } from '../apps/appsData';
+import { addOnArrival, startConnect, useAppsUi, useCatalog } from '../apps/appsData';
+import { useStore } from '../../lib/store';
+import { useMarketplace } from './marketplaceStore';
 import { AppLogo } from '../apps/AppRow';
 import { BotAccess } from '../apps/BotAccess';
 import { Row } from '../bots/BotPanel';
@@ -17,6 +20,17 @@ export function AppSheet({ slug, onClose }: { slug: string | null; onClose: () =
   const names = useMemo(() => new Map(found.categories.map((c) => [c.id, c.name])), [found.categories]);
   const conns = useAppConns(slug ?? '');
   const connected = conns.some((c) => c.status === 'ACTIVE');
+  const adding = useMarketplace((s) => s.appsAdd);
+  const status = useStore((s) => s.apps);
+  const all = useAppsUi((s) => s.connections);
+  const connsFailed = useAppsUi((s) => s.connectionsError !== undefined);
+  useEffect(() => {
+    if (!adding || !slug || found.loading || !status) return;
+    const next = addOnArrival(app, status, all, connsFailed);
+    if (next === 'wait') return;
+    useMarketplace.setState({ appsAdd: false });
+    if (next === 'add' && app) void startConnect(app);
+  }, [adding, slug, found.loading, app, status, all, connsFailed]);
 
   let body;
   if (!app) {

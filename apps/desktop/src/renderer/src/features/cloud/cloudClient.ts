@@ -383,7 +383,7 @@ function swapPlace(from: string, to: string, copy?: RestoredComputer | null): vo
     ...EMPTY_COMPUTER, ...restored,
     // where you were here this run wins over the saved copy's place
     selectedBotId: back?.selectedBotId ?? restored.selectedBotId ?? null, threadPick: back?.threadPick ?? restored.threadPick ?? {},
-    selectedThreadId: null, settingsSection: s.settingsSection, appsOpen: false, supportOpen: s.supportOpen,
+    selectedThreadId: null, settingsSection: s.settingsSection, supportOpen: s.supportOpen,
   });
   ui.syncSelection();
 }

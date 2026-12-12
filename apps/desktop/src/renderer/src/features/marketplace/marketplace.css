@@ -4,6 +4,11 @@
 .mk-bar { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 10px 16px 10px; background: var(--page-canvas); }
 .mk-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 @container (max-width: 560px) { .mk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } }
+.mk-apps-bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mk-apps-bar > :first-child { min-width: 0; flex: 1; }
+.mk-notes { display: flex; flex-direction: column; gap: 8px; max-width: 1240px; margin: 0 auto; }
+.mk-notes:empty { display: none; }
+.mk-heading { max-width: 1240px; margin: 12px auto 4px; font-size: var(--page-text-md); font-weight: 600; letter-spacing: var(--page-tight); color: var(--page-fg); }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; padding-top: 6px; max-width: 1240px; margin: 0 auto; }
 
 .mk-card { --mk-tone: var(--page-fg-2); position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: var(--page-r-card); background: var(--page-card); box-shadow: 0 0 0 1px var(--page-card-ring); color: var(--page-fg); transition: background-color var(--page-fast) var(--page-ease), box-shadow var(--page-fast) var(--page-ease); }

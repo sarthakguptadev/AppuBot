@@ -27,6 +27,7 @@ import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type Pal
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
 import { t, useLocale, useT } from '../../lib/i18n';
+import { openMarketApps } from '../../features/marketplace/marketplaceStore';
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
 type PageId = 'theme' | 'model' | 'effort' | 'settings';
@@ -161,7 +162,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     ...(s.selectedThreadId ? [a('find', Search, t('nav.palette.action.find'), openFind, shortcut('F'), 'search')] : []),
     ...page('model', t('nav.palette.action.model'), 'agent llm'),
     ...page('effort', t('nav.palette.action.effort'), 'thinking think'),
-    a('apps', AppsAdd, t('nav.connectApps'), () => ui.openApps(), undefined, 'integrations gmail slack'),
+    a('apps', AppsAdd, t('nav.connectApps'), () => openMarketApps(), undefined, 'integrations gmail slack'),
     a('pair', QrCode, t('nav.palette.action.pair'), () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices'),
     // teach mode records the user's clicks and keys: where computer use runs
     ...(TEACH && !lacks.teach ? [a('teach', GraduationCap, t('nav.palette.action.teach'), () => ui.openModal({ kind: 'teach' }), undefined, 'record skill')] : []),

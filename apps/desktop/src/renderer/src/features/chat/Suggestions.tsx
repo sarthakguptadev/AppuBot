@@ -27,6 +27,7 @@ import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useVoiceRoute } from '../voice/macVoice';
 import { startVoice } from '../voice/useVoiceConversation';
 import { useT } from '../../lib/i18n';
+import { openMarketApps } from '../marketplace/marketplaceStore';
 
 /**
  * One pill: an icon and what pressing it does, in a row that wraps (the owner's call, 2026-11-17). Its small ✕, shown
@@ -135,7 +136,7 @@ export function SuggestionPills({ bot, threadId, seed, room, followUps, from = 0
     away(id);
     if (kind === 'ask') { void sendMessage(bot.id, threadId, label, []); return; }
     switch (id) {
-      case 'apps': ui.openApps(); break;
+      case 'apps': openMarketApps(); break;
       case 'phone': ui.openModal({ kind: 'pair' }); break;
       case 'telegram': ui.openSettings('channels'); break;
       case 'voice': startVoice(bot.id, threadId); break;

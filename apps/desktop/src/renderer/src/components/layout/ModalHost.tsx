@@ -29,12 +29,11 @@ const PairDialog = lazyComponent(() => import('../../features/settings/PairDialo
 const PhoneAppDialog = lazyComponent(() => import('../../features/settings/PhoneApps').then((m) => m.PhoneAppDialog));
 const CloudWelcome = lazyComponent(() => import('../../features/cloud/CloudWelcome').then((m) => m.CloudWelcome));
 const CloudDevicesDialog = lazyComponent(() => import('../../features/cloud/CloudDevicesDialog').then((m) => m.CloudDevicesDialog));
-const AppsDialog = lazyComponent(() => import('../../features/apps/AppsView').then((m) => m.AppsDialog));
 const BillingDialog = lazyComponent(() => import('../../features/billing/Billing').then((m) => m.BillingDialog));
 const AddComputerDialog = lazyComponent(() => import('../../features/billing/AddComputer').then((m) => m.AddComputerDialog));
 
 export function preloadDialogs(): void {
-  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, AppsDialog, BillingDialog, AddComputerDialog]) void c.preload();
+  for (const c of [NewBotDialog, TeachDialog, SkillDialog, RoutineDialog, GroupEditorDialog, PairDialog, PhoneAppDialog, CloudWelcome, CloudDevicesDialog, BillingDialog, AddComputerDialog]) void c.preload();
 }
 
 /** Mounted from the first time `open` is true (its chunk loading meanwhile), and kept so it can close with its motion. */
@@ -131,7 +130,6 @@ function QuitDialog() {
 /** All app-level dialogs stay mounted so their exit animations play. */
 export function ModalHost() {
   const modal = useStore((s) => s.modal);
-  const appsOpen = useStore((s) => s.appsOpen);
   const billingOpen = useStore((s) => s.billingOpen);
   const close = ui.closeModal;
   return (
@@ -143,7 +141,6 @@ export function ModalHost() {
       <OnceOpened open={modal?.kind === 'group'}><GroupEditorDialog open={modal?.kind === 'group'} onClose={close} groupId={modal?.kind === 'group' ? modal.groupId : undefined} withBotId={modal?.kind === 'group' ? modal.withBotId : undefined} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'pair'}><PairDialog open={modal?.kind === 'pair'} onClose={close} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'phone-app'}><PhoneAppDialog open={modal?.kind === 'phone-app'} onClose={close} /></OnceOpened>
-      <OnceOpened open={appsOpen}><AppsDialog open={appsOpen} onClose={ui.closeApps} /></OnceOpened>
       <OnceOpened open={billingOpen}><BillingDialog open={billingOpen} onClose={ui.closeBilling} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'add-computer'}><AddComputerDialog open={modal?.kind === 'add-computer'} onClose={close} /></OnceOpened>
       <RenameBotDialog botId={modal?.kind === 'rename-bot' ? modal.botId : null} onClose={close} />

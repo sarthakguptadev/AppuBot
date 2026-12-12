@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/store', () => ({ ui: { openPage: vi.fn() } }));
 
-const { categoryChips, filterSkills, marketItemFromId, openMarketItem, setMarketTab, useMarketplace } = await import('./marketplaceStore');
+const { categoryChips, filterSkills, marketItemFromId, openMarketApps, openMarketItem, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace } = await import('./marketplaceStore');
 const { ui } = await import('../../lib/store');
 
 const COMMIT = 'c82f95bc9d46711013adb11f692bcd915f559ce0';
@@ -32,6 +32,39 @@ describe('the Marketplace', () => {
     expect(ui.openPage).toHaveBeenCalledWith('marketplace');
     expect(marketItemFromId('bot:../x')).toBeNull();
     expect(marketItemFromId('app:gmail')).toBeNull();
+  });
+
+  it('opens Connect apps as the Marketplace\'s Apps: every app, or the connected ones', () => {
+    useMarketplace.setState({ tab: 'bots', query: 'x', category: 'email', open: { kind: 'bot', slug: 'ledger' }, appsView: 'browse', appsAdd: false });
+    vi.mocked(ui.openPage).mockClear();
+    openMarketApps();
+    expect(useMarketplace.getState()).toMatchObject({ tab: 'apps', query: '', category: '', appsView: 'browse', open: null, appsAdd: false });
+    expect(ui.openPage).toHaveBeenCalledWith('marketplace');
+    openMarketApps({ view: 'connected' });
+    expect(useMarketplace.getState()).toMatchObject({ tab: 'apps', appsView: 'connected', open: null });
+  });
+
+  it('opens a link to one app on its sheet, adding it only when asked and only that app', () => {
+    openMarketApps({ view: 'connected', slug: 'gmail' });
+    expect(useMarketplace.getState()).toMatchObject({ tab: 'apps', appsView: 'browse', open: { kind: 'app', slug: 'gmail' }, appsAdd: false });
+    openMarketApps({ slug: 'gmail', add: true });
+    expect(useMarketplace.getState()).toMatchObject({ open: { kind: 'app', slug: 'gmail' }, appsAdd: true });
+    openMarketApps({ add: true });
+    expect(useMarketplace.getState()).toMatchObject({ open: null, appsAdd: false });
+    openMarketApps({ slug: 'gmail', add: true });
+    openMarketSheet(null);
+    expect(useMarketplace.getState().appsAdd).toBe(false);
+  });
+
+  it('leaves the connected apps for a search or a category', () => {
+    openMarketApps({ view: 'connected' });
+    setMarketQuery(' ');
+    expect(useMarketplace.getState().appsView).toBe('connected');
+    setMarketQuery('slack');
+    expect(useMarketplace.getState().appsView).toBe('browse');
+    openMarketApps({ view: 'connected' });
+    setMarketCategory('crm');
+    expect(useMarketplace.getState()).toMatchObject({ appsView: 'browse', category: 'crm' });
   });
 
   it('starts a tab on all of it', () => {

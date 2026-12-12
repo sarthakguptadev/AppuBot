@@ -1,11 +1,10 @@
 // "Open in browser" on an app's page at appu.bot (https://appu.bot/app?app=<slug>, the slug rule of the desktop's
-// `appubot://apps/open`): once the window is on the cloud computer, Connect apps on that app with its Add the next
-// click (a sign-in page can't open without one), and the address goes back to plain /app. A slug outside the rule
-// opens the directory.
-import { ui } from '../lib/store';
+// `appubot://apps/open`): once the window is on the cloud computer, the Marketplace's Apps with that app open, its
+// Add the next click (a sign-in page can't open without one), and the address goes back to plain /app. A slug outside
+// the rule opens every app.
 import { PENDING_ADD_KEY, marketItemOf, pendingAddOf } from '@appubot/protocol';
 import { whenPlaced } from '../features/cloud/cloudClient';
-import { openMarketItem } from '../features/marketplace/marketplaceStore';
+import { openMarketApps, openMarketItem } from '../features/marketplace/marketplaceStore';
 
 const SLUG = /^[a-z0-9_]{1,64}$/;
 
@@ -21,7 +20,7 @@ export function openAppFromAddress(): void {
   const slug = appInAddress();
   if (slug === null) return;
   const open = () => {
-    ui.openApps('browse', slug || undefined);
+    openMarketApps({ slug: slug || undefined });
     const u = new URL(location.href);
     u.searchParams.delete('app');
     history.replaceState(history.state, '', `${u.pathname}${u.search}${u.hash}`);

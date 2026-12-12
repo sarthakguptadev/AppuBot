@@ -42,6 +42,7 @@ import { moveBot, sendWaiting, useWaitingOrders, withWaiting } from '../../featu
 import { slideOf, useRowDrag } from './rowDrag';
 import { inFolder, loadFolded, moveToFolder, newFolder, orderFolders, removeFolder, renameFolder, saveFolded, type FiledRow } from '../../features/folders/folders';
 import { FOLDED_WIDTH, setSidebarFolded, useSidebarFold } from './sidebarFold';
+import { openMarketApps } from '../../features/marketplace/marketplaceStore';
 
 /**
  * The roster's type and fills, one set for bots and groups (2026-11-27). A row is 58px from
@@ -710,21 +711,19 @@ function FoldedStrip({ rows, groups, selected, wheres }: {
 }
 
 /**
- * Opens the Connect apps popup: a full-width pill pinned at the foot of the bots' column, under the cards that come and go above it.
- * It and the rail's account circle end where the chat's composer does: 16px off the window's bottom.
+ * Opens the Marketplace on its Apps: a full-width pill pinned at the foot of the bots' column, under the cards that come
+ * and go above it. It and the rail's account circle end where the chat's composer does: 16px off the window's bottom.
  */
 function ConnectApps() {
   const t = useT();
-  const open = useStore((s) => s.appsOpen);
   return (
     <div className="flex shrink-0 items-center gap-2 px-2 pt-1.5 pb-4">
       <button
         type="button"
-        aria-haspopup="dialog"
-        onClick={() => ui.openApps()}
+        onClick={() => openMarketApps()}
         className={cn(
           'ab-press ab-pill squircle no-drag flex h-9 min-w-0 flex-1 items-center justify-center gap-2 rounded-control px-3 text-ui font-semibold tracking-ui text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]',
-          RAISED, open && RAISED_ON,
+          RAISED,
         )}
       >
         <span className="truncate">{t('nav.connectApps')}</span>

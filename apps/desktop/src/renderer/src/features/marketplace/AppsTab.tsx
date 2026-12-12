@@ -1,7 +1,8 @@
-// The Marketplace's Apps: the apps directory shipped with the app (`apps.catalog`), as cards. The categories are chips
-// (as many as fit, the rest under More), the header's search searches it, and the list comes page by page as it
-// scrolls. A card's Add is the app's own connect flow (`startConnect`), the same as Connect apps; a connected app shows
-// Added, with its menu.
+// The Marketplace's Apps, where Connect apps goes: the apps directory shipped with the app (`apps.catalog`), as cards.
+// The categories are chips (as many as fit, the rest under More), the header's search searches it, and the list comes
+// page by page as it scrolls; with neither, the apps recommended for you come first. A card's Add is the app's own
+// connect flow (`startConnect`); a connected app shows Added, with its menu. At the bar's end, how many apps are
+// connected leads to them (ConnectedApps.tsx): the bots that may use each, and each one's accounts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isDirectApp, type AppCategory, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { AlertCircle, ChevronDown, Plus, Search } from '../../components/ui/icons';
@@ -9,13 +10,17 @@ import { Button, EmptyState, Icon, Menu, Spinner, cn } from '../../components/ui
 import { SEGMENT } from '../../components/ui/Tabs';
 import { useT } from '../../lib/i18n';
 import { useStore } from '../../lib/store';
+import { AllAppsLink, ConnectedApps, ConnectedLink, Problem, Trouble } from '../apps/ConnectedApps';
 import { AppAction, AppLogo } from '../apps/AppRow';
-import { startConnect, useAppsLive, useAppsUi, useCatalog } from '../apps/appsData';
+import { RECOMMENDED, clearCatalogCache, loadConnections, startConnect, useAppsLive, useAppsUi, useCatalog, useConnectedApps } from '../apps/appsData';
 import { useChipFit } from '../apps/chips';
 import { Card, Chip, Loading } from './MarketCard';
-import { openMarketSheet, setMarketCategory } from './marketplaceStore';
+import { openMarketSheet, setMarketAppsView, setMarketCategory, useMarketplace } from './marketplaceStore';
 
 const PAGE = 60;
+/** a card's least width and the gap between cards (marketplace.css `.mk-grid`) */
+const CARD_MIN = 232;
+const CARD_GAP = 16;
 const CHIP_GAP = 4;
 /** the More chip and the gap before it */
 const MORE_ROOM = 84;
@@ -46,6 +51,16 @@ export function AppCardAction({ toolkit: t, size = 'xs' }: { toolkit: AppToolkit
 export function AppsTab({ query, category }: { query: string; category: string }) {
   const t = useT();
   useAppsLive();
+  const view = useMarketplace((s) => s.appsView);
+  const account = useStore((s) => s.apps?.account);
+  const connsError = useAppsUi((s) => s.connectionsError);
+  // another account has other connections: the directory is asked for again
+  const was = useRef(account);
+  useEffect(() => {
+    if (was.current === account) return;
+    was.current = account;
+    clearCatalogCache();
+  }, [account]);
   const [q, setQ] = useState(query.trim());
   useEffect(() => {
     const id = setTimeout(() => setQ(query.trim()), 250);
@@ -55,20 +70,32 @@ export function AppsTab({ query, category }: { query: string; category: string }
   const all = useCatalog({ limit: 1 });
   const list = useCatalog({ ...(q ? { search: q } : {}), ...(category ? { category } : {}), limit: PAGE });
   const names = useMemo(() => new Map(all.categories.map((c) => [c.id, c.name])), [all.categories]);
+  const connected = view === 'connected';
 
   let body;
-  if (list.error && !list.toolkits.length) {
+  if (connected) {
+    body = <ConnectedApps />;
+  } else if (list.error && !list.toolkits.length) {
     body = <EmptyState icon={AlertCircle} title={t('marketplace.failed')} action={<Button size="sm" onClick={list.reload}>{t('workflows.tryAgain')}</Button>} className="h-full" />;
   } else if (!list.toolkits.length && list.loading) {
     body = <Loading />;
   } else if (!list.toolkits.length) {
     body = <EmptyState icon={Search} title={t('marketplace.empty')} className="py-16" />;
   } else {
+    const grid = (
+      <div className="mk-grid">
+        {list.toolkits.map((a) => <AppCard key={a.slug} toolkit={a} category={names.get(a.categories[0] ?? '') ?? ''} />)}
+      </div>
+    );
     body = (
       <>
-        <div className="mk-grid">
-          {list.toolkits.map((a) => <AppCard key={a.slug} toolkit={a} category={names.get(a.categories[0] ?? '') ?? ''} />)}
-        </div>
+        {q || category ? grid : (
+          <>
+            <Recommended names={names} />
+            <h3 className="mk-heading">{t('apps.view.allApps')}</h3>
+            {grid}
+          </>
+        )}
         {list.hasMore ? <More loading={list.loading} onMore={list.loadMore} /> : null}
       </>
     );
@@ -76,12 +103,41 @@ export function AppsTab({ query, category }: { query: string; category: string }
 
   return (
     <>
-      {all.categories.length ? (
-        <div className="mk-bar">
-          <Categories categories={all.categories} total={all.total} value={category} />
+      {connected || all.categories.length ? (
+        <div className="mk-bar mk-apps-bar">
+          {connected ? <AllAppsLink onClick={() => setMarketAppsView('browse')} /> : <Categories categories={all.categories} total={all.total} value={category} />}
+          {connected ? null : <ConnectedLink onClick={() => setMarketAppsView('connected')} />}
         </div>
       ) : null}
+      <div className="mk-notes"><Trouble />{connsError ? <Problem text={t('apps.view.connsError', { error: connsError })} onRetry={() => void loadConnections()} /> : null}</div>
       {body}
+    </>
+  );
+}
+
+/** the popular apps not connected yet, one row of them (as many as fit across) before the whole list */
+function Recommended({ names }: { names: Map<string, string> }) {
+  const t = useT();
+  const picks = useCatalog({ slugs: RECOMMENDED });
+  const { slugs, loading } = useConnectedApps();
+  const ref = useRef<HTMLDivElement>(null);
+  const [across, setAcross] = useState(4);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setAcross(Math.max(1, Math.floor((el.clientWidth + CARD_GAP) / (CARD_MIN + CARD_GAP)))));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [picks.loading, loading]);
+  if (picks.loading || loading) return null;
+  const shown = picks.toolkits.filter((a) => !slugs.includes(a.slug)).slice(0, across);
+  if (!shown.length) return null;
+  return (
+    <>
+      <h3 className="mk-heading">{t('apps.view.recommended')}</h3>
+      <div ref={ref} className="mk-grid">
+        {shown.map((a) => <AppCard key={a.slug} toolkit={a} category={names.get(a.categories[0] ?? '') ?? ''} />)}
+      </div>
     </>
   );
 }

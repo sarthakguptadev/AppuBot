@@ -45,6 +45,7 @@ import { mockCloudState, mockCredit, mockHostOf, mockLive, mockNeeds, mockNeedsA
 import { setCloudClientFactory, switchComputer, useCloudLink } from '../features/cloud/cloudClient';
 import { setServerCheck } from '../features/cloud/serverCheck';
 import { keepRoster } from '../features/cloud/rosters';
+import { openMarketApps } from '../features/marketplace/marketplaceStore';
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
 type StateHandler = (s: ConnectionState, err?: string) => void;
@@ -326,7 +327,7 @@ export class MockGateway implements GatewayLike {
     if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);
     const panel = this.opts.panel;
     if (panel) setState({ rightOpen: true, rightTab: panel });
-    if (this.opts.page) ui.openApps(this.opts.page === 'connected' ? 'connected' : 'browse');
+    if (this.opts.page) openMarketApps({ view: this.opts.page === 'connected' ? 'connected' : 'browse' });
     if (this.opts.settings) ui.openSettings(this.opts.settings);
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);

@@ -24,7 +24,7 @@ import { watchAttention } from './features/cloud/attention';
 import { watchAddedComputer } from './features/cloud/addedComputer';
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openWorkflow } from './features/workflows/madeToast';
-import { openMarketItem } from './features/marketplace/marketplaceStore';
+import { openMarketApps, openMarketItem } from './features/marketplace/marketplaceStore';
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding').then((m) => ({ default: m.Onboarding })));
@@ -46,9 +46,9 @@ export default function App() {
     const ready = () => getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
     if (to === 'settings') { if (ready()) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
     else if (to === 'workflow') { if (id && ready()) openWorkflow(id, step); }
-    // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it (a link that launched the app
-    // waits until the window is on its computer: getting there closes the dialog)
-    else if (to === 'apps') whenPlaced(() => { if (ready()) ui.openApps('browse', id, true); });
+    // Open in AppuBot on an app's page at appu.bot: the Marketplace's Apps with that app open, adding it (a link that
+    // launched the app waits until the window is on its computer)
+    else if (to === 'apps') whenPlaced(() => { if (ready()) openMarketApps({ slug: id || undefined, add: true }); });
     // Add on a bot's or a skill's page at appu.bot: the Marketplace with it open, added only by its Add
     else if (to === 'marketplace') whenPlaced(() => { if (ready() && id) openMarketItem(id); });
     else if (to === 'newBot') ui.openModal({ kind: 'new-bot' });

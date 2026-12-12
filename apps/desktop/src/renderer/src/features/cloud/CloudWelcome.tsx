@@ -37,6 +37,7 @@ import { CloudTile } from './PlanParts';
 import { CloudConnectButton } from './CloudAgentLogin';
 import { EASE_OUT } from '../../lib/motion';
 import { TaskCheck } from '../../components/rare/TaskCheck';
+import { openMarketApps } from '../marketplace/marketplaceStore';
 
 const SEEN_KEY = 'appubot.cloudWelcomed';
 
@@ -390,7 +391,7 @@ function NextStep({ onBack, onClose }: { onBack?: () => void; onClose: () => voi
           ) : <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('providers'))}>{t('cloud.signIn.button')}</Button>}
         </NextRow>
         <NextRow icon={AppsAdd} title={t('cloud.welcome.apps')} line={t('cloud.welcome.apps.line')}>
-          <Button size="sm" variant="secondary" onClick={go(() => ui.openApps())}>{t('cloud.welcome.connect')}</Button>
+          <Button size="sm" variant="secondary" onClick={go(() => openMarketApps())}>{t('cloud.welcome.connect')}</Button>
         </NextRow>
         <NextRow icon={Send} title={t('cloud.welcome.telegram')} line={t('cloud.welcome.telegram.line')}>
           <Button size="sm" variant="secondary" onClick={go(() => ui.openSettings('channels'))}>{t('cloud.welcome.setUp')}</Button>

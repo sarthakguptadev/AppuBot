@@ -5,12 +5,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { agentRowId, getState, setState, ui } from './store';
 
-beforeEach(() => setState({ settingsSection: null, settingsTarget: null, agentSignIn: null, appsOpen: true }));
+beforeEach(() => setState({ settingsSection: null, settingsTarget: null, agentSignIn: null }));
 
 describe('signing in to an agent from a failed turn', () => {
   it('opens Agents on its row with its sign-in asked for', () => {
     ui.signInToAgent('grok');
-    expect(getState()).toMatchObject({ settingsSection: 'providers', settingsTarget: agentRowId('grok'), agentSignIn: 'grok', appsOpen: false });
+    expect(getState()).toMatchObject({ settingsSection: 'providers', settingsTarget: agentRowId('grok'), agentSignIn: 'grok' });
   });
 
   it('starts the sign-in once, and only for that agent', () => {

@@ -19,14 +19,19 @@ interface MarketState {
   /** a category id ('' all) */
   category: string;
   open: MarketOpen | null;
+  /** Apps: every app, or the ones already connected */
+  appsView: 'browse' | 'connected';
+  /** the app open in its sheet is to be added once it is known (a link that asked to add it) */
+  appsAdd: boolean;
 }
 
-export const useMarketplace = create<MarketState>()(() => ({ tab: 'bots', query: '', category: '', open: null }));
+export const useMarketplace = create<MarketState>()(() => ({ tab: 'bots', query: '', category: '', open: null, appsView: 'browse', appsAdd: false }));
 
 export const setMarketTab = (tab: MarketTab): void => useMarketplace.setState((s) => (s.tab === tab ? {} : { tab, category: '' }));
-export const setMarketQuery = (query: string): void => useMarketplace.setState({ query });
-export const setMarketCategory = (category: string): void => useMarketplace.setState({ category });
-export const openMarketSheet = (open: MarketOpen | null): void => useMarketplace.setState({ open });
+export const setMarketQuery = (query: string): void => useMarketplace.setState(query.trim() ? { query, appsView: 'browse' } : { query });
+export const setMarketCategory = (category: string): void => useMarketplace.setState({ category, appsView: 'browse' });
+export const openMarketSheet = (open: MarketOpen | null): void => useMarketplace.setState({ open, appsAdd: false });
+export const setMarketAppsView = (appsView: MarketState['appsView']): void => useMarketplace.setState({ appsView });
 
 /** "bot:<slug>" or "skill:<slug>" as the item it names; null for anything else */
 export function marketItemFromId(id: string): MarketItem | null {
@@ -38,7 +43,17 @@ export function marketItemFromId(id: string): MarketItem | null {
 export function openMarketItem(item: MarketItem | string): void {
   const it = typeof item === 'string' ? marketItemFromId(item) : item;
   if (!it) return;
-  useMarketplace.setState({ tab: it.kind === 'bot' ? 'bots' : 'skills', query: '', category: '', open: it });
+  useMarketplace.setState({ tab: it.kind === 'bot' ? 'bots' : 'skills', query: '', category: '', open: it, appsAdd: false });
+  ui.openPage('marketplace');
+}
+
+/**
+ * The Marketplace on screen on its Apps (Connect apps everywhere: the sidebar, Settings, a bot's panel, the palette, a
+ * link to an app): every app, or the connected ones; with `slug`, that app's sheet open, and with `add` its Add started
+ * once it is known.
+ */
+export function openMarketApps({ view = 'browse', slug, add = false }: { view?: MarketState['appsView']; slug?: string; add?: boolean } = {}): void {
+  useMarketplace.setState({ tab: 'apps', query: '', category: '', appsView: slug ? 'browse' : view, open: slug ? { kind: 'app', slug } : null, appsAdd: !!slug && add });
   ui.openPage('marketplace');
 }
 

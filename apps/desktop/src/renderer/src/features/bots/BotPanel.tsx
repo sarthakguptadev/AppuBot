@@ -31,6 +31,7 @@ import { VoiceWithMark } from '../voice/voiceServiceLogos';
 import { usePasswordManagers } from '../vault/PasswordManagers';
 import { PasswordManagerMark } from '../settings/brandLogos';
 import { openUsage } from '../usage/usageFocus';
+import { openMarketApps } from '../marketplace/marketplaceStore';
 
 /** no default backups (a stable empty list for the store's selector) */
 const NO_BACKUPS: readonly BackupModel[] = [];
@@ -373,7 +374,7 @@ export function BotPanel() {
         <VaultsRow bot={bot} />
         <button
           type="button"
-          onClick={() => ui.openApps('connected')}
+          onClick={() => openMarketApps({ view: 'connected' })}
           className={cn(ROW, 'w-full text-start outline-none hover:bg-fg/[.04] focus-visible:bg-fg/[.04]')}
         >
           <span className={ROW_LABEL}>{t('bots.panel.apps')}</span>
