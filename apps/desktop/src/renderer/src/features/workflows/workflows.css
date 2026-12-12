@@ -1,91 +1,91 @@
 /* The Workflows page's scale (the same in both themes; on :root, so its popovers outside the page have it too):
    radii, type, control heights, icon sizes, spacing and motion. */
 :root {
-  --wf-r-card: 16px;
-  --wf-r-row: 10px;
-  --wf-r-chip: 10px;
-  --wf-r-ring: calc(var(--wf-r-card) + 1.5px);
-  --wf-r-frame: calc(var(--wf-r-card) + 12px);
-  --wf-text-tiny: 11px;
-  --wf-text-xs: 12px;
-  --wf-text-sm: 13px;
-  --wf-text-md: 14px;
-  --wf-text-lg: 15px;
-  --wf-text-3xl: 24px;
-  --wf-text-display: 32px;
-  --wf-tight: -0.1px;
-  --wf-h-xs: 24px;
-  --wf-h-sm: 28px;
-  --wf-h-md: 32px;
-  --wf-h-lg: 36px;
-  --wf-icon-xs: 12px;
-  --wf-icon-sm: 14px;
-  --wf-icon-md: 16px;
-  --wf-s-1: 2px;
-  --wf-s-2: 4px;
-  --wf-s-3: 6px;
-  --wf-s-4: 8px;
-  --wf-s-5: 12px;
-  --wf-s-6: 16px;
-  --wf-s-7: 24px;
-  --wf-s-8: 32px;
-  --wf-fast: 120ms;
-  --wf-normal: 160ms;
-  --wf-slow: 200ms;
-  --wf-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --wf-blur: blur(40px) saturate(1.4);
-  --wf-blur-clear: blur(16px) saturate(1.6);
+  --wf-r-card: var(--page-r-card);
+  --wf-r-row: var(--page-r-row);
+  --wf-r-chip: var(--page-r-chip);
+  --wf-r-ring: var(--page-r-ring);
+  --wf-r-frame: var(--page-r-frame);
+  --wf-text-tiny: var(--page-text-tiny);
+  --wf-text-xs: var(--page-text-xs);
+  --wf-text-sm: var(--page-text-sm);
+  --wf-text-md: var(--page-text-md);
+  --wf-text-lg: var(--page-text-lg);
+  --wf-text-3xl: var(--page-text-3xl);
+  --wf-text-display: var(--page-text-display);
+  --wf-tight: var(--page-tight);
+  --wf-h-xs: var(--page-h-xs);
+  --wf-h-sm: var(--page-h-sm);
+  --wf-h-md: var(--page-h-md);
+  --wf-h-lg: var(--page-h-lg);
+  --wf-icon-xs: var(--page-icon-xs);
+  --wf-icon-sm: var(--page-icon-sm);
+  --wf-icon-md: var(--page-icon-md);
+  --wf-s-1: var(--page-s-1);
+  --wf-s-2: var(--page-s-2);
+  --wf-s-3: var(--page-s-3);
+  --wf-s-4: var(--page-s-4);
+  --wf-s-5: var(--page-s-5);
+  --wf-s-6: var(--page-s-6);
+  --wf-s-7: var(--page-s-7);
+  --wf-s-8: var(--page-s-8);
+  --wf-fast: var(--page-fast);
+  --wf-normal: var(--page-normal);
+  --wf-slow: var(--page-slow);
+  --wf-ease: var(--page-ease);
+  --wf-blur: var(--page-blur);
+  --wf-blur-clear: var(--page-blur-clear);
 }
 /* The Workflows page: its own surfaces in light and dark, the dot grid, the bars over the board (rounded rectangles),
    the step cards with the panels, chips and run buttons inside, the typed ports and the connections' moods (idle,
    running, done). Every motion stops under reduced motion. */
 .wf-set, .wf-root {
-  --wf-canvas: #f7f7f8;
+  --wf-canvas: var(--page-canvas);
   --wf-dot: #d9d9dd;
-  --wf-line: #e3e3e6;
-  --wf-card: #ffffff;
-  --wf-card-ring: #e6e6e9;
-  --wf-panel: #f3f3f5;
-  --wf-chip: #e8e8eb;
-  --wf-bar: #ffffff;
-  --wf-bar-ring: #e3e3e6;
-  --wf-tool-on: #ececef;
-  --wf-glass: rgba(255, 255, 255, 0.76);
-  --wf-overlay: rgba(245, 245, 246, 0.92);
-  --wf-sheet: #f5f5f6;
-  --wf-grouped: #ffffff;
-  --wf-grouped-ring: #e3e3e6;
-  --wf-hairline: rgba(20, 20, 20, 0.07);
-  --wf-hairline-strong: rgba(20, 20, 20, 0.1);
-  --wf-fg: #141414;
-  --wf-fg-2: #2e2e31;
-  --wf-label: #3a3a3c;
-  --wf-muted: #6b6b70;
-  --wf-placeholder: #8e8e93;
-  --wf-cta: #1c1c1e;
-  --wf-cta-hover: #2c2c2e;
-  --wf-cta-fg: #ffffff;
+  --wf-line: var(--page-line);
+  --wf-card: var(--page-card);
+  --wf-card-ring: var(--page-card-ring);
+  --wf-panel: var(--page-panel);
+  --wf-chip: var(--page-chip);
+  --wf-bar: var(--page-bar);
+  --wf-bar-ring: var(--page-bar-ring);
+  --wf-tool-on: var(--page-tool-on);
+  --wf-glass: var(--page-glass);
+  --wf-overlay: var(--page-overlay);
+  --wf-sheet: var(--page-sheet);
+  --wf-grouped: var(--page-grouped);
+  --wf-grouped-ring: var(--page-grouped-ring);
+  --wf-hairline: var(--page-hairline);
+  --wf-hairline-strong: var(--page-hairline-strong);
+  --wf-fg: var(--page-fg);
+  --wf-fg-2: var(--page-fg-2);
+  --wf-label: var(--page-label);
+  --wf-muted: var(--page-muted);
+  --wf-placeholder: var(--page-placeholder);
+  --wf-cta: var(--page-cta);
+  --wf-cta-hover: var(--page-cta-hover);
+  --wf-cta-fg: var(--page-cta-fg);
   --wf-edge: #a1a1a6;
   --wf-port-fg: #2a7a8e;
   --wf-port-idle: color-mix(in srgb, var(--wf-fg) 10%, var(--wf-canvas));
-  --wf-ok-bg: #e4f4e9;
-  --wf-ok: #1f8a4c;
-  --wf-orange-bg: #fcefdc;
-  --wf-orange: #d97706;
-  --wf-blue-bg: #e2ecfb;
-  --wf-blue: #2f6fdc;
-  --wf-accent: #007cf7;
-  --wf-danger: #e8222d;
-  --wf-success: #1fa85a;
-  --wf-done: #6f62d6;
-  --wf-chart-purple: #8e4fc0;
-  --wf-chart-blue: #2f74c9;
-  --wf-chart-orange: #c64d1d;
-  --wf-chart-violet: #6f62d6;
-  --wf-warning: var(--ab-warning, #d97706);
-  --wf-ring: color-mix(in srgb, var(--wf-fg) 6%, transparent);
-  --wf-ring-strong: color-mix(in srgb, var(--wf-fg) 10%, transparent);
-  --wf-hover: color-mix(in srgb, var(--wf-fg) 6%, transparent);
+  --wf-ok-bg: var(--page-ok-bg);
+  --wf-ok: var(--page-ok);
+  --wf-orange-bg: var(--page-orange-bg);
+  --wf-orange: var(--page-orange);
+  --wf-blue-bg: var(--page-blue-bg);
+  --wf-blue: var(--page-blue);
+  --wf-accent: var(--page-accent);
+  --wf-danger: var(--page-danger);
+  --wf-success: var(--page-success);
+  --wf-done: var(--page-done);
+  --wf-chart-purple: var(--page-chart-purple);
+  --wf-chart-blue: var(--page-chart-blue);
+  --wf-chart-orange: var(--page-chart-orange);
+  --wf-chart-violet: var(--page-chart-violet);
+  --wf-warning: var(--page-warning);
+  --wf-ring: var(--page-ring);
+  --wf-ring-strong: var(--page-ring-strong);
+  --wf-hover: var(--page-hover);
   --wf-tone-yellow: #9c5200;
   --wf-tone-orange: #a8521a;
   --wf-tone-red: #c0141d;
@@ -99,47 +99,10 @@
   color: var(--wf-fg);
 }
 .dark .wf-set, .dark .wf-root {
-  --wf-canvas: #0d0d0d;
   --wf-dot: #1e1e1e;
-  --wf-line: #222222;
-  --wf-card: #1a1a1a;
-  --wf-card-ring: #1f1f1f;
-  --wf-panel: #242424;
-  --wf-chip: #2a2a2a;
-  --wf-bar: #1e1e1e;
-  --wf-bar-ring: #262626;
-  --wf-tool-on: #2c2c2c;
-  --wf-glass: rgba(33, 33, 33, 0.76);
-  --wf-overlay: rgba(26, 26, 26, 0.92);
-  --wf-sheet: #101010;
-  --wf-grouped: #212121;
-  --wf-grouped-ring: #333335;
-  --wf-hairline: rgba(255, 255, 255, 0.07);
-  --wf-hairline-strong: rgba(255, 255, 255, 0.1);
-  --wf-fg: #f5f5f5;
-  --wf-fg-2: #d6d6d6;
-  --wf-label: #dcdcdc;
-  --wf-muted: #979797;
-  --wf-placeholder: #979797;
-  --wf-cta: #f0f0f0;
-  --wf-cta-hover: #ffffff;
-  --wf-cta-fg: #111111;
   --wf-edge: #a4a4a4;
   --wf-port-fg: #82c5d6;
   --wf-port-idle: color-mix(in srgb, var(--wf-fg) 10%, var(--wf-canvas));
-  --wf-ok-bg: #233026;
-  --wf-ok: #67cc7f;
-  --wf-orange-bg: #453728;
-  --wf-orange: #f5a524;
-  --wf-blue-bg: #2b3442;
-  --wf-blue: #5b9cf5;
-  --wf-danger: #fd2f3b;
-  --wf-success: #31cf76;
-  --wf-done: #9085e9;
-  --wf-chart-purple: #d6adf2;
-  --wf-chart-blue: #3987e5;
-  --wf-chart-orange: #d95926;
-  --wf-chart-violet: #9085e9;
   --wf-tone-yellow: #ff9412;
   --wf-tone-orange: #f0a06a;
   --wf-tone-red: #fd2f3b;
@@ -157,8 +120,6 @@
 .wf-top-icon { display: grid; place-items: center; width: 28px; height: var(--wf-h-sm); border-radius: 8px; color: var(--wf-fg); }
 .wf-top-icon:hover { background: var(--wf-hover); }
 .wf-top-icon:disabled { opacity: 0.3; pointer-events: none; }
-/* the header stays one line, so the picked tab always meets the board under it (the tabs give way first) */
-.wf-root > .app-header { flex-wrap: nowrap; }
 /* the open workflows as tabs: 140px each (down to 96 when the row is full), scrolled sideways past 720px. The picked
    one has no fill of its own: the shape under it (the board's colour, a hairline round its top and a curved foot each
    side) joins it to the board and slides to the tab picked, its trailing edge a beat behind. With one tab, no × */
@@ -545,7 +506,3 @@ g[data-removing] > .wf-edge { stroke: var(--wf-danger); }
 .wf-start-open:focus-visible { box-shadow: 0 0 0 1px color-mix(in srgb, var(--wf-fg) 45%, transparent); }
 .wf-start[data-cover] { background: var(--wf-canvas); pointer-events: auto; }
 .wf-start[data-cover]::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0.62; pointer-events: none; background-image: radial-gradient(circle, color-mix(in srgb, var(--wf-fg) 15%, transparent) 1px, transparent 1.3px); background-size: 24px 24px; background-position: center; -webkit-mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 30%, transparent 100%); mask-image: radial-gradient(ellipse 70% 65% at 50% 50%, #000 30%, transparent 100%); }
-/* under reduced motion nothing on the page moves: what would animate or ease lands at once */
-@media (prefers-reduced-motion: reduce) {
-  .wf-root *, .wf-root *::before, .wf-root *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 0ms !important; transition-delay: 0ms !important; }
-}

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@appubot/theme/tokens.css";
 @import "./components/ui/botAvatar.css"; /* the bot avatars' motion (shared with the agent cursor overlay) */
+@import "./components/layout/page.css"; /* the rail pages' scale, colours, frame and top bar (PageFrame) */
 @import "./themes/messages.css"; /* the Messages theme (html[data-theme="messages"]; lib/appearance.ts) */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -209,19 +210,6 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-markdown :where(p, h1, h2, h3, h4, h5, h6, li, blockquote):where([dir="ltr"], [dir="rtl"]) { unicode-bidi: isolate; }
 .chat-markdown pre, .chat-markdown code, .chat-markdown .chat-markdown-table { direction: ltr; unicode-bidi: isolate; }
 .app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
-/* a rail page (PageFrame): its header on the window's colour, the page on a rounded panel under it */
-.page-frame {
-  background: var(--ab-coat-solid, var(--ab-bg));
-  --page-canvas: #f5f5f6; --page-edge: color-mix(in srgb, var(--ab-fg) 7%, transparent);
-}
-.dark .page-frame { --page-canvas: #1a1a1a; --page-edge: color-mix(in srgb, var(--ab-fg) 3.5%, transparent); }
-.page-frame > .page-panel {
-  margin: 0 4px 4px 0;
-  border-radius: 12px;
-  background: var(--page-canvas);
-  box-shadow: 0 0 0 1px var(--page-edge);
-}
-.app-header { box-shadow: none; }
 /* find in chat (ThreadSearch): every match, and the current one */
 ::highlight(ab-find) { background-color: color-mix(in srgb, #ffd43b 38%, transparent); color: inherit; }
 ::highlight(ab-find-current) { background-color: #ffb020; color: #111; }

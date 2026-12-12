@@ -1,0 +1,186 @@
+/* The rail pages' shared look (Workflows, Planning, Library, Dashboard, Usage): one scale and one set of colours, on
+   :root so a page's menus and popovers outside it have them too, then the frame every rail page sits in (PageFrame):
+   its top bar, the picked tab joined to the page under it, the buttons in the bar, and the frosted bars over a page. */
+:root {
+  --page-r-card: 16px;
+  --page-r-row: 10px;
+  --page-r-chip: 10px;
+  --page-r-ring: calc(var(--page-r-card) + 1.5px);
+  --page-r-frame: calc(var(--page-r-card) + 12px);
+  --page-text-tiny: 11px;
+  --page-text-xs: 12px;
+  --page-text-sm: 13px;
+  --page-text-md: 14px;
+  --page-text-lg: 15px;
+  --page-text-3xl: 24px;
+  --page-text-display: 32px;
+  --page-tight: -0.1px;
+  --page-h-xs: 24px;
+  --page-h-sm: 28px;
+  --page-h-md: 32px;
+  --page-h-lg: 36px;
+  --page-icon-xs: 12px;
+  --page-icon-sm: 14px;
+  --page-icon-md: 16px;
+  --page-s-1: 2px;
+  --page-s-2: 4px;
+  --page-s-3: 6px;
+  --page-s-4: 8px;
+  --page-s-5: 12px;
+  --page-s-6: 16px;
+  --page-s-7: 24px;
+  --page-s-8: 32px;
+  --page-fast: 120ms;
+  --page-normal: 160ms;
+  --page-slow: 200ms;
+  --page-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --page-blur: blur(40px) saturate(1.4);
+  --page-blur-clear: blur(16px) saturate(1.6);
+
+  --page-canvas: #f7f7f8;
+  --page-edge: color-mix(in srgb, var(--ab-fg) 7%, transparent);
+  --page-line: #e3e3e6;
+  --page-card: #ffffff;
+  --page-card-ring: #e6e6e9;
+  --page-panel: #f3f3f5;
+  --page-chip: #e8e8eb;
+  --page-bar: #ffffff;
+  --page-bar-ring: #e3e3e6;
+  --page-tool-on: #ececef;
+  --page-glass: rgba(255, 255, 255, 0.76);
+  --page-overlay: rgba(245, 245, 246, 0.92);
+  --page-sheet: #f5f5f6;
+  --page-grouped: #ffffff;
+  --page-grouped-ring: #e3e3e6;
+  --page-hairline: rgba(20, 20, 20, 0.07);
+  --page-hairline-strong: rgba(20, 20, 20, 0.1);
+  --page-fg: #141414;
+  --page-fg-2: #2e2e31;
+  --page-label: #3a3a3c;
+  --page-muted: #6b6b70;
+  --page-placeholder: #8e8e93;
+  --page-cta: #1c1c1e;
+  --page-cta-hover: #2c2c2e;
+  --page-cta-fg: #ffffff;
+  --page-ok-bg: #e4f4e9;
+  --page-ok: #1f8a4c;
+  --page-orange-bg: #fcefdc;
+  --page-orange: #d97706;
+  --page-blue-bg: #e2ecfb;
+  --page-blue: #2f6fdc;
+  --page-accent: #007cf7;
+  --page-danger: #e8222d;
+  --page-success: #1fa85a;
+  --page-done: #6f62d6;
+  --page-warning: var(--ab-warning, #d97706);
+  --page-chart-purple: #8e4fc0;
+  --page-chart-blue: #2f74c9;
+  --page-chart-orange: #c64d1d;
+  --page-chart-violet: #6f62d6;
+  --page-ring: color-mix(in srgb, var(--page-fg) 6%, transparent);
+  --page-ring-strong: color-mix(in srgb, var(--page-fg) 10%, transparent);
+  --page-hover: color-mix(in srgb, var(--page-fg) 6%, transparent);
+  --page-pressed: color-mix(in srgb, var(--page-fg) 10%, transparent);
+}
+:root.dark {
+  --page-canvas: #0d0d0d;
+  --page-edge: color-mix(in srgb, var(--ab-fg) 3.5%, transparent);
+  --page-line: #222222;
+  --page-card: #1a1a1a;
+  --page-card-ring: #1f1f1f;
+  --page-panel: #242424;
+  --page-chip: #2a2a2a;
+  --page-bar: #1e1e1e;
+  --page-bar-ring: #262626;
+  --page-tool-on: #2c2c2c;
+  --page-glass: rgba(33, 33, 33, 0.76);
+  --page-overlay: rgba(26, 26, 26, 0.92);
+  --page-sheet: #101010;
+  --page-grouped: #212121;
+  --page-grouped-ring: #333335;
+  --page-hairline: rgba(255, 255, 255, 0.07);
+  --page-hairline-strong: rgba(255, 255, 255, 0.1);
+  --page-fg: #f5f5f5;
+  --page-fg-2: #d6d6d6;
+  --page-label: #dcdcdc;
+  --page-muted: #979797;
+  --page-placeholder: #979797;
+  --page-cta: #f0f0f0;
+  --page-cta-hover: #ffffff;
+  --page-cta-fg: #111111;
+  --page-ok-bg: #233026;
+  --page-ok: #67cc7f;
+  --page-orange-bg: #453728;
+  --page-orange: #f5a524;
+  --page-blue-bg: #2b3442;
+  --page-blue: #5b9cf5;
+  --page-danger: #fd2f3b;
+  --page-success: #31cf76;
+  --page-done: #9085e9;
+  --page-chart-purple: #d6adf2;
+  --page-chart-blue: #3987e5;
+  --page-chart-orange: #d95926;
+  --page-chart-violet: #9085e9;
+}
+
+/* a rail page (PageFrame): its top bar on the window's colour, the page on a rounded panel under it */
+.page-frame { background: var(--ab-coat-solid, var(--ab-bg)); }
+.page-frame > .page-panel {
+  margin: 0 4px 4px 0;
+  border-radius: 12px;
+  background: var(--page-canvas);
+  box-shadow: 0 0 0 1px var(--page-edge);
+}
+.app-header { box-shadow: none; }
+/* the top bar stays one line, so the picked tab always meets the page under it (the tabs give way first) */
+.page-top { display: flex; flex-wrap: nowrap; align-items: center; column-gap: 8px; min-height: 38px; flex-shrink: 0; padding-block: 2px 0; padding-inline: 26px 12px; }
+.page-top-nav { display: flex; flex: none; align-items: center; }
+.page-top-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-inline-start: auto; }
+/* a button in the top bar: words (History), an icon (back, forward, +), and the page's one main action (Run) */
+.page-top-btn { display: inline-flex; align-items: center; gap: 6px; height: var(--page-h-sm); padding: 0 8px; border-radius: 8px; font-size: var(--page-text-md); color: var(--page-fg); white-space: nowrap; }
+.page-top-btn:hover { background: var(--page-hover); }
+.page-top-btn[aria-expanded='true'], .page-top-btn:active { background: var(--page-pressed); }
+.page-top-btn:disabled { opacity: 0.35; pointer-events: none; }
+.page-top-icon { display: grid; place-items: center; width: 28px; height: var(--page-h-sm); border-radius: 8px; color: var(--page-fg); }
+.page-top-icon:hover { background: var(--page-hover); }
+.page-top-icon[aria-expanded='true'], .page-top-icon:active { background: var(--page-pressed); }
+.page-top-icon:disabled { opacity: 0.3; pointer-events: none; }
+.page-cta { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--page-h-sm); padding: 0 10px; border-radius: 8px; background: var(--page-cta); color: var(--page-cta-fg); font-size: var(--page-text-md); font-weight: 500; white-space: nowrap; }
+.page-cta:hover { background: var(--page-cta-hover); }
+.page-cta:disabled { opacity: 0.4; pointer-events: none; }
+
+/* the top bar's tabs: the picked one (or the page's name, when the page has no tabs) has no fill of its own; the shape
+   under it (the page's colour, a hairline round its top and a curved foot each side) joins it to the page */
+.page-tab-row { position: relative; z-index: 1; align-self: stretch; display: flex; align-items: flex-end; min-width: 0; max-width: 720px; margin-inline-start: 8px; }
+/* with nothing before it, the row keeps the room back and forward take (28 + 28 + the 8px gap), so a page's name sits
+   where every rail page's does */
+.page-tab-row[data-alone] { margin-inline-start: 72px; }
+.page-tabs { position: relative; display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.page-tabs::-webkit-scrollbar { display: none; }
+.page-tab { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: var(--page-h-sm); margin-bottom: 4px; padding: 0 8px; border-radius: 8px; font-size: var(--page-text-md); color: var(--page-muted); white-space: nowrap; outline: none; }
+.page-tab:not([aria-selected='true'], [data-joined]):is(:hover, [aria-expanded='true']) { background: var(--page-hover); color: var(--page-fg); }
+.page-tab:is([aria-selected='true'], [data-joined]) { height: 34px; margin-bottom: 0; padding: 0 12px; border-radius: 10px 10px 0 0; color: var(--page-fg); }
+.page-tab:focus-visible { box-shadow: inset 0 0 0 1.5px var(--page-accent); }
+.page-tab-icon { display: grid; flex: none; place-items: center; width: 20px; height: 20px; opacity: 0.7; }
+.page-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: inherit; color: inherit; outline: none; }
+.page-tab-shape { --page-shape-curve: 10px; --page-shape-line: var(--page-edge); position: absolute; inset: 0; z-index: -1; display: none; border: 1px solid var(--page-shape-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--page-canvas); pointer-events: none; }
+.page-tab:is([aria-selected='true'], [data-joined]) > .page-tab-shape { display: block; }
+.page-tab-shape::before, .page-tab-shape::after { content: ''; position: absolute; bottom: 0; width: calc(var(--page-shape-curve) + 1px); height: calc(var(--page-shape-curve) + 1px); }
+.page-tab-shape::before { left: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1px)), radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-canvas) var(--page-shape-curve)); }
+.page-tab-shape::after { right: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-canvas) var(--page-shape-curve)); }
+
+/* frosted bars floating over a page (rounded rectangles), the icon tools in them and a hairline between groups; the
+   clearer capsule for a small bar over what's picked */
+.page-glass { background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 1px var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); }
+.page-bar { display: flex; align-items: center; gap: 4px; height: 42px; padding: 4px; border-radius: 12px; background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 1px var(--page-bar-ring); }
+.page-bar-clear { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 9999px; white-space: nowrap; background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur-clear); backdrop-filter: var(--page-blur-clear); box-shadow: 0 0 0 1px var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); }
+.page-tool { display: grid; place-items: center; height: 34px; min-width: 34px; border-radius: 8px; color: var(--page-fg); }
+.page-tool:hover { background: var(--page-hover); }
+.page-tool[aria-pressed='true'], .page-tool[aria-expanded='true'], .page-tool:active { background: var(--page-tool-on); }
+.page-tool:disabled { opacity: 0.35; pointer-events: none; }
+.page-sep { width: 1px; height: 22px; margin: 0 4px; background: var(--page-bar-ring); }
+
+/* under reduced motion nothing on a rail page moves: what would animate or ease lands at once */
+@media (prefers-reduced-motion: reduce) {
+  .page-frame *, .page-frame *::before, .page-frame *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0ms !important; transition-duration: 0ms !important; transition-delay: 0ms !important; }
+}
