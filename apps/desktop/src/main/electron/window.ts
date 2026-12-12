@@ -208,9 +208,9 @@ export function showSettings(section: string): void {
 }
 
 /** Brings the main window forward on a workflow (a clicked notification's), once its page has loaded. */
-export function showWorkflow(id: string): void {
+export function showWorkflow(id: string, step?: string): void {
   const w = showMainWindow();
-  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'workflow', id }); };
+  const send = (): void => { if (!w.isDestroyed()) w.webContents.send('appubot:navigate', { to: 'workflow', id, ...(step ? { step } : {}) }); };
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 

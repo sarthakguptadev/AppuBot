@@ -78,7 +78,7 @@ describe('kinds switched off for desktop notifications', () => {
 
 describe('a clicked OS notification', () => {
   /** the service with the click of each OS notification kept, and what the window was asked to do */
-  function clicks(o: { openChat?: boolean; failed?: boolean } = {}) {
+  function clicks(o: { openChat?: boolean; failed?: boolean; workflowThreads?: Record<string, { id: string; runId: string }>; steps?: Record<string, string> } = {}) {
     const clicked: (() => void)[] = [];
     const opened: unknown[] = [];
     const shown: (string | undefined)[] = [];
@@ -89,10 +89,14 @@ describe('a clicked OS notification', () => {
         nativeNotify: async (_t: string, _b: string, onClick?: () => void) => { if (onClick) clicked.push(onClick); return o.failed ? { shown: false, error: 'denied' } : { shown: true }; },
         showApp: (threadId?: string) => { shown.push(threadId); },
         ...(o.openChat === false ? {} : { openChat: (to: unknown) => { opened.push(to); } }),
-        openWorkflow: (id: string) => { opened.push({ workflow: id }); },
+        openWorkflow: (id: string, step?: string) => { opened.push({ workflow: id, ...(step ? { step } : {}) }); },
       },
       bus: { emit: (_: string, p: { threadId?: string }) => { inApp.push(p); } },
-      s: { settings: { get: () => ({ notifications: { desktop: true } }) } },
+      s: {
+        settings: { get: () => ({ notifications: { desktop: true } }) },
+        threads: { get: (id: string) => ({ id, ...(o.workflowThreads?.[id] ? { workflow: o.workflowThreads[id] } : {}) }) },
+        workflows: { stepOf: (id: string) => o.steps?.[id] },
+      },
       log: { warn: () => undefined, info: () => undefined },
     } as unknown as CoreCtx;
     return { svc: new NotificationsService(ctx), clicked, opened, shown, inApp };
@@ -114,6 +118,29 @@ describe('a clicked OS notification', () => {
     await settle();
     clicked.forEach((f) => f());
     expect(opened).toEqual([{ workflow: 'wf_1' }]);
+  });
+
+  it('opens a question or an approval from a workflow\'s own thread on its board, at the step that asked, never the thread', async () => {
+    const { svc, clicked, opened, inApp } = clicks({
+      workflowThreads: { thr_step: { id: 'wf_1', runId: 'run_1' }, thr_chat: { id: 'wf_1', runId: 'chat' }, thr_old: { id: 'wf_2', runId: 'run_gone' } },
+      steps: { thr_step: 'n_ask' },
+    });
+    svc.notify({ title: 'Ada asks', threadId: 'thr_step', about: 'question' });
+    svc.notify({ title: 'Ada wants to run a command', threadId: 'thr_chat', about: 'question' });
+    svc.notify({ title: 'Ada asks', threadId: 'thr_old', about: 'question' });
+    svc.notify({ title: 'Ada finished', threadId: 'thr_1' });
+    await settle();
+    clicked.forEach((f) => f());
+    expect(opened).toEqual([{ workflow: 'wf_1', step: 'n_ask' }, { workflow: 'wf_1', step: 'chat' }, { workflow: 'wf_2' }, { computer: 'local', threadId: 'thr_1' }]);
+    expect(inApp).toEqual([]);
+  });
+
+  it('names the workflow and its step in the in-app notice, and no thread', async () => {
+    const { svc, inApp } = clicks({ failed: true, workflowThreads: { thr_step: { id: 'wf_1', runId: 'run_1' } }, steps: { thr_step: 'n_ask' } });
+    svc.notify({ title: 'Ada asks', threadId: 'thr_step', about: 'question' });
+    await settle();
+    expect(inApp).toMatchObject([{ workflowId: 'wf_1', workflowStep: 'n_ask' }]);
+    expect(inApp[0]!.threadId).toBeUndefined();
   });
 
   it('names the cloud computer a notice came from, so the window switches to it first', async () => {
@@ -160,7 +187,7 @@ describe('the cloud notice counter', () => {
     const ctx = {
       deps: { cloud: { publicUrl: '', controlToken: '', backendUrl: '', backendToken: '', maxLiveSessions: 3 }, nativeNotify: async () => ({ shown: false, error: 'headless' }) },
       bus: { emit: (_: string, p: { title: string }) => { inApp.push(p.title); } },
-      s: { settings: { get: () => ({ notifications: { desktop: true } }) }, push: { notice: (n: unknown) => pushed.push(n) } },
+      s: { settings: { get: () => ({ notifications: { desktop: true } }) }, threads: { get: () => undefined }, push: { notice: (n: unknown) => pushed.push(n) } },
       log: { warn: () => undefined, info: () => undefined },
     } as unknown as CoreCtx;
     const cloud = new NotificationsService(ctx);

@@ -1,6 +1,7 @@
 // The arithmetic of the bots at the top of the screen (GlanceApp.tsx), kept free of React so it can be tested: what
 // the island wakes for and in which order, each bot's one word, and the island's size, corners and ears in every state.
 import type { GlanceShape } from '../../../../preload/api';
+import { ownThread } from '@appubot/protocol';
 
 /** Why the island came out of the notch, most urgent first. */
 export type Reason = 'question' | 'approval' | 'signin' | 'ask' | 'failed' | 'finished' | 'routine' | 'replied';
@@ -16,7 +17,7 @@ export interface Wake { key: string; botId: string; botName: string; reason: Rea
  * Fetching touches the store, so asking for the same chat on every change would never settle.
  */
 export function chatsToLoad(
-  threads: readonly { id: string; status: string; source?: string }[],
+  threads: readonly { id: string; status: string; source?: string; workflow?: unknown }[],
   convo: Readonly<Record<string, { loaded: boolean; loading: boolean } | undefined>>,
   asked: Set<string>,
 ): string[] {
@@ -24,7 +25,7 @@ export function chatsToLoad(
   for (const th of threads) {
     const c = convo[th.id];
     if (c?.loaded) { asked.delete(th.id); continue; }
-    if (th.status !== 'waiting' || th.source === 'group' || c?.loading || asked.has(th.id)) continue;
+    if (th.status !== 'waiting' || !ownThread(th) || c?.loading || asked.has(th.id)) continue;
     asked.add(th.id);
     out.push(th.id);
   }

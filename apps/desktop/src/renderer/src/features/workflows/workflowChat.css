@@ -91,6 +91,7 @@
 .wf-chat-md > :last-child { margin-bottom: 0; }
 .wf-chat-media { width: 85%; }
 .wf-chat-files { display: flex; max-width: 85%; flex-wrap: wrap; gap: 6px; }
+.wf-chat-ask { width: 100%; }
 .wf-chat-note { margin: 4px 0; font-size: 13px; text-align: center; color: var(--wf-muted); }
 .wf-chat-failed { font-size: 13px; color: var(--wf-danger); }
 
@@ -120,6 +121,8 @@
 .wf-chat-chip-x:hover { background: var(--wf-hover); color: var(--wf-fg); }
 
 /* the composer: one row (+, the words, send) until the words run longer */
+.wf-chat-approval { flex: none; padding: 0 12px; }
+.wf-chat-approval > .chat-approval { margin-bottom: 8px; border-radius: var(--wf-r-row, 16px); border-bottom-color: var(--ab-surface-border); }
 .wf-chat-composer { flex: none; padding: 0 12px 12px; }
 .wf-chat-composer > .wf-chat-chips { padding-bottom: 8px; }
 .wf-chat-form { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'add field send'; align-items: end; gap: 0 6px; padding: 5px; border-radius: 20px; background: var(--wf-hover); box-shadow: inset 0 0 0 1px var(--wf-ring-strong); }

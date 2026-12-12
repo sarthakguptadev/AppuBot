@@ -8,7 +8,7 @@
 // reads as a trail above it (WorkTrail.tsx), and the reply under the trail stays exactly the same.
 // Adapted from Synara (MIT; see THIRD_PARTY_NOTICES.md).
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { stripCitations, stripMarkdown, type Bot, type Message, type Part } from '@appubot/protocol';
+import { ownThread, stripCitations, stripMarkdown, type Bot, type Message, type Part } from '@appubot/protocol';
 import { BotAvatar, cn, contextMenu } from '../../components/ui';
 import { replyMenuItems } from './chatMenus';
 import { selectedQuote, sendQuote } from './QuoteSelection';
@@ -284,7 +284,7 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   const thread = useStore((s) => s.threads.find((t) => t.id === threadId));
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
   const WORKING_STATES = workingStates();
-  const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
+  const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && ownThread(t) && t.status === 'waiting') : thread?.status === 'waiting'));
   const label = needsYou ? (botId && bot ? t('chat.turn.botWaiting', { name: bot.name }) : WORKING_STATES['needs-you'].label)
     : botId && bot ? t('chat.turn.botWorking', { name: bot.name }) : (step ?? WORKING_STATES.working.label);
   return (

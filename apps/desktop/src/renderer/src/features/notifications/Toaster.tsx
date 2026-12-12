@@ -13,6 +13,7 @@ import { TOAST_ACTION, TOAST_ACTION_PRIMARY, TOAST_DESCRIPTION, TOAST_PADDING, T
 import { ProviderMark } from '../providers/providerLogos';
 import { dismissToast, pushToast, useStore, type Toast } from '../../lib/store';
 import { openOnComputer } from '../cloud/openOn';
+import { openWorkflow } from '../workflows/madeToast';
 import { EASE_OUT } from '../../lib/motion';
 import { playSound } from '../../lib/sounds';
 
@@ -90,10 +91,13 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight }: Car
   }, [t.id, onHeight]);
 
   const dragged = useRef(false);
-  const clickable = !!t.threadId || !!t.groupId;
+  const clickable = !!t.threadId || !!t.groupId || !!t.workflowId;
   const behind = !expanded && index > 0;
   const open = () => {
-    if ((!t.threadId && !t.groupId) || dragged.current) return;
+    if (dragged.current) return;
+    // a workflow's own thread is answered on its board, at the step that asked
+    if (t.workflowId) { openWorkflow(t.workflowId, t.workflowStep); dismissToast(t.id); return; }
+    if (!t.threadId && !t.groupId) return;
     // the chat, or a group's room (and the thread in it that asked or answered), on the computer the notice was raised
     // for: that one comes on screen first when another is by now
     void openOnComputer(t.computer ?? '', { threadId: t.threadId, groupId: t.groupId, groupChatId: t.groupChatId });

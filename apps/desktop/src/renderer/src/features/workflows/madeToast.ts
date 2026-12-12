@@ -2,7 +2,7 @@
 // Workflows page is already on screen. Only for a workflow just made, by a bot the person talked to in this window
 // lately, so a workflow seen for the first time later, or one made from another device, stays quiet.
 import { create } from 'zustand';
-import type { Workflow } from '@appubot/protocol';
+import { WORKFLOW_CHAT_RUN, type Thread, type Workflow, type WorkflowRun } from '@appubot/protocol';
 import { getState, pushToast, dismissToast, ui, type AppState } from '../../lib/store';
 import { t } from '../../lib/i18n';
 
@@ -25,8 +25,11 @@ export function madeToTell(w: Workflow, s: Pick<AppState, 'threads' | 'convo' | 
   return !!w.madeBy && now - w.createdAt < MADE_FRESH_MS && s.mainPage !== 'workflows' && askedHere(s, w.madeBy, now);
 }
 
-/** the workflow the page should open next (from a toast's Open or a clicked notice), taken by the page once it has it */
-export const useWanted = create<{ id: string | null }>(() => ({ id: null }));
+/**
+ * The workflow the page should open next (from a toast's Open or a clicked notice), taken by the page once it has it;
+ * and the step to show on it then (its node id, or its chat: `WORKFLOW_CHAT_RUN`), taken by the board.
+ */
+export const useWanted = create<{ id: string | null; step: { workflowId: string; id: string } | null }>(() => ({ id: null, step: null }));
 export function takeWanted(has: (id: string) => boolean): string | null {
   const id = useWanted.getState().id;
   if (!id || !has(id)) return null;
@@ -34,9 +37,38 @@ export function takeWanted(has: (id: string) => boolean): string | null {
   return id;
 }
 
-/** Workflows, on `id` */
-export function openWorkflow(id: string): void {
-  useWanted.setState({ id });
+/** the workflow on the Workflows page while it is open (its board answers what its threads ask, so no toast) */
+let onScreen: string | null = null;
+export function setWorkflowOnScreen(id: string | null): void { onScreen = id; }
+export function workflowOnScreen(s: Pick<AppState, 'mainPage'>, workflowId: string): boolean {
+  return s.mainPage === 'workflows' && onScreen === workflowId;
+}
+
+/** the step wanted on workflow `workflowId`, once `has` it */
+export function takeStep(workflowId: string, has: (step: string) => boolean): string | null {
+  const step = useWanted.getState().step;
+  if (!step || step.workflowId !== workflowId || !has(step.id)) return null;
+  useWanted.setState({ step: null });
+  return step.id;
+}
+
+/**
+ * Where a workflow's own thread is answered (its chat, or a step of a run): the workflow and the step to open it at
+ * (the node id, or `WORKFLOW_CHAT_RUN` for its chat), or nothing for any other thread.
+ */
+export function boardSpotOf(threadId: string, threads: readonly Pick<Thread, 'id' | 'workflow'>[], runs: Record<string, readonly WorkflowRun[]>): { workflowId: string; workflowStep?: string } | undefined {
+  const wf = threads.find((t) => t.id === threadId)?.workflow;
+  if (!wf) return undefined;
+  if (wf.runId === WORKFLOW_CHAT_RUN) return { workflowId: wf.id, workflowStep: WORKFLOW_CHAT_RUN };
+  const run = (runs[wf.id] ?? []).find((r) => r.id === wf.runId);
+  const i = run ? run.stepRuns.findIndex((s) => s.threadId === threadId) : -1;
+  const step = i >= 0 ? run!.nodes[i]?.id : undefined;
+  return { workflowId: wf.id, ...(step ? { workflowStep: step } : {}) };
+}
+
+/** Workflows, on `id` (at `step` when given) */
+export function openWorkflow(id: string, step?: string): void {
+  useWanted.setState({ id, step: step ? { workflowId: id, id: step } : null });
   ui.openPage('workflows');
 }
 

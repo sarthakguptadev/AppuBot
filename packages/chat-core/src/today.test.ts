@@ -27,6 +27,15 @@ describe('todayItems', () => {
     expect(items).toEqual([]);
   });
 
+  it('leaves out a workflow\'s own threads, which are answered on its board', () => {
+    const items = run({
+      threads: [th('chat', { status: 'waiting', workflow: { id: 'wf', runId: 'chat' } }), th('step', { status: 'waiting', workflow: { id: 'wf', runId: 'run_1' } })],
+      waiting: new Set(['step']),
+      unread: new Set(['chat']),
+    });
+    expect(items).toEqual([]);
+  });
+
   it('names a chat after the routine that ran in it last', () => {
     const items = run({
       threads: [th('a', { lastActiveAt: NOW - 5 * H }), th('b', { lastActiveAt: NOW - 10 * 60_000 })],

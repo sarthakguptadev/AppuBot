@@ -5,7 +5,7 @@
 // the + menu, a paste or a drop. Escape minimises it.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { catalogProviderModels, type FileAttachment, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
+import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type FileAttachment, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
 import { onBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 import { ArrowUp, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
 import { Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
@@ -22,6 +22,8 @@ import type { Board } from './useBoard';
 import type { BoardHandle } from './Board';
 import { ChatCursors, BuilderMark } from './ChatCursors';
 import { panelMorph, toolsPlacement, type Placement } from './chatLayout';
+import { AskApprovals, AskCard } from './steps/StepAsks';
+import { takeStep, useWanted } from './madeToast';
 import './workflowChat.css';
 
 /** the composer stacks once its words run past one row this tall */
@@ -59,9 +61,10 @@ function Dots() {
 
 /* ------------------------------------------------------------ the log */
 
-function Bubble({ m, steps }: { m: Message; steps: readonly WorkflowChatStep[] }) {
+function Bubble({ m, steps, bot }: { m: Message; steps: readonly WorkflowChatStep[]; bot?: Bot }) {
   const t = useT();
   const own = m.role === 'user';
+  const questions = own ? [] : m.parts.filter((p) => p.type === 'question');
   const text = messageText(m);
   const files = m.parts.flatMap((p) => (p.type === 'file' ? [p.file] : []));
   const images = m.parts.flatMap((p) => (p.type === 'image' ? [{ part: p }] : []));
@@ -76,6 +79,7 @@ function Bubble({ m, steps }: { m: Message; steps: readonly WorkflowChatStep[] }
         </div>
       ) : null}
       {files.length ? <div className="wf-chat-files">{files.map((f) => <FileTile key={f.id} file={f} />)}</div> : null}
+      {questions.map((q) => <div key={q.questionId} className="wf-chat-ask"><AskCard part={q} bot={bot} expired={m.status !== 'streaming'} /></div>)}
       {!own && m.status === 'error' && text ? <p className="wf-chat-failed" role="alert">{t('workflows.chat.failed')}</p> : null}
     </div>
   );
@@ -160,7 +164,7 @@ function Log({ s }: { s: ChatSession }) {
     >
       <div className="wf-chat-log-in">
         {s.hasMessages || s.working ? s.entries.map((e) => (
-          'message' in e ? <Bubble key={e.key} m={e.message} steps={s.chat?.steps[e.message.id] ?? []} />
+          'message' in e ? <Bubble key={e.key} m={e.message} steps={s.chat?.steps[e.message.id] ?? []} bot={s.bot} />
             : 'card' in e ? <div key={e.key} className="w-full"><ChangeCard s={s} card={e.card} /></div>
               : <Note key={e.key} note={e.note} />
         )) : <p className="wf-chat-empty">{t('workflows.chat.empty', { name: s.name })}</p>}
@@ -382,6 +386,9 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
     else if (fromKeys) requestAnimationFrame(() => el.querySelector<HTMLElement>('.wf-chat-chevron')?.focus());
   };
   useEffect(() => { if (s.open) requestAnimationFrame(focusField); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // a notice about the chat (its bot asking) opens it
+  const wantedStep = useWanted((x) => x.step);
+  useEffect(() => { if (takeStep(s.workflowId, (x) => x === WORKFLOW_CHAT_RUN) && !s.open) toggle(); }, [wantedStep, s.workflowId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const files = (e: DragEvent) => e.dataTransfer?.types.includes('Files');
   return (
@@ -433,6 +440,7 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
           </button>
         </header>
         <Log s={s} />
+        {s.asks.approvals.length && !minimized ? <div className="wf-chat-approval"><AskApprovals requests={s.asks.approvals} bot={s.bot} /></div> : null}
         <Composer s={s} selected={selected} panel={panel} />
       </div>
       {dropping && !minimized ? <div className="wf-chat-drop">{t('workflows.chat.drop')}</div> : null}

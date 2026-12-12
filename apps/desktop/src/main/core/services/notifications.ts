@@ -1,4 +1,4 @@
-import { newId, type NotificationAccess, type NotifyAbout, type PushKind } from '@appubot/protocol';
+import { newId, WORKFLOW_CHAT_RUN, type NotificationAccess, type NotifyAbout, type PushKind } from '@appubot/protocol';
 import type { CoreCtx, NotifyResult } from '../context';
 import { RpcError } from '../util';
 import { t } from '../i18n';
@@ -24,8 +24,9 @@ export interface NotifyOptions {
   computer?: string;
   /** a Settings section a click on the OS notification opens (`storage`), for a notice about no chat */
   settings?: string;
-  /** the workflow a click on the notice opens (one waiting on an approval, one whose run failed) */
+  /** the workflow a click on the notice opens (one waiting on an approval, one whose run failed), at `step` when it names one */
   workflow?: string;
+  step?: string;
   /** what a bot's notice is about: a kind switched off in Settings leaves it out of the OS's notifications */
   about?: NotifyAbout;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
@@ -72,16 +73,18 @@ export class NotificationsService {
    * off, the OS hides them, or it failed), so nothing is lost. A question's or approval's toast is the renderer's own
    * (`kind`), which follows the same rule (`lib/store.ts` `toastHere`).
    */
-  notify(o: NotifyOptions): void {
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+  notify(given: NotifyOptions): void {
+    // a phone answers in the thread itself (it has no board): only this computer's notice goes to the workflow
+    const o = this.onBoard(given);
+    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     if (o.push) {
       const p = o.push;
       // on an AppuBot Cloud computer every such notice is counted for the user's Mac too (no text goes with it)
-      if (this.ctx.deps.cloud) this.countCloudNotice({ kind: p.kind, botId: p.botId, botName: p.botName, threadId: o.threadId });
+      if (this.ctx.deps.cloud) this.countCloudNotice({ kind: p.kind, botId: p.botId, botName: p.botName, threadId: given.threadId });
       try {
-        this.ctx.s.push?.notice({ nid: payload.id, kind: p.kind, botName: p.botName, botId: p.botId, threadId: o.threadId, title: p.title ?? p.botName, text: p.text });
+        this.ctx.s.push?.notice({ nid: payload.id, kind: p.kind, botName: p.botName, botId: p.botId, threadId: given.threadId, title: p.title ?? p.botName, text: p.text });
       } catch (e) { this.ctx.log.warn('push failed', String(e)); }
     }
     const inApp = () => this.ctx.bus.emit('notification', payload);
@@ -102,12 +105,23 @@ export class NotificationsService {
    * An OS notification was clicked: its Settings section opens (`openSettings`), its workflow (`openWorkflow`) or its
    * chat on its computer (`openChat`); one about none of them brings the window forward.
    */
+  /**
+   * A notice about a workflow's thread (its chat, or a step of a run) is about the workflow: it opens the workflow at
+   * that step (its chat: `WORKFLOW_CHAT_RUN`), never the thread, which is in no list of the bot's.
+   */
+  private onBoard(o: NotifyOptions): NotifyOptions {
+    const wf = !o.workflow && o.threadId && !o.computer ? this.ctx.s.threads.get(o.threadId)?.workflow : undefined;
+    if (!wf) return o;
+    const step = wf.runId === WORKFLOW_CHAT_RUN ? WORKFLOW_CHAT_RUN : this.ctx.s.workflows.stepOf(o.threadId!);
+    return { ...o, threadId: undefined, workflow: wf.id, ...(step ? { step } : {}) };
+  }
+
   private clicked(o: NotifyOptions): void {
     const d = this.ctx.deps;
     if (o.settings && d.openSettings) {
       d.openSettings(o.settings);
     } else if (o.workflow && d.openWorkflow) {
-      d.openWorkflow(o.workflow);
+      d.openWorkflow(o.workflow, o.step);
     } else if (d.openChat && (o.threadId || o.groupId || o.computer)) {
       d.openChat({ computer: o.computer ?? 'local', ...(o.threadId ? { threadId: o.threadId } : {}), ...(o.groupId ? { groupId: o.groupId } : {}) });
     } else d.showApp?.(o.threadId);

@@ -26,6 +26,13 @@ describe('roster', () => {
     thread('tg', 'b', 9, { source: 'channel' }),
   ];
 
+  it('leaves a workflow\'s own threads out of its bot\'s row: no preview, unread, or needs you from them', () => {
+    const wf = (id: string, runId: string, extra: Partial<Thread> = {}) => thread(id, 'b', 20, { workflow: { id: 'wf', runId }, status: 'waiting', lastMessagePreview: 'Should the report skip holidays?', ...extra });
+    const list = [...threads, wf('wf_chat', 'chat'), wf('wf_step', 'run_1')];
+    const row = buildRoster(bots, list, { unread: { wf_chat: true, wf_step: true }, waiting: new Set(['wf_step']) })[1]!;
+    expect([row.chat?.id, row.latest?.id, row.unread, row.presence]).toEqual(['t3', undefined, false, null]);
+  });
+
   it('shows each bot with its current chat, its latest message, unread from any of its chats, and presence', () => {
     const rows = buildRoster(bots, threads, { unread: { t1: true }, waiting: new Set(['t3']) });
     expect(rows.map((r) => [r.bot.id, r.chat?.id, r.latest?.id, r.unread, r.presence])).toEqual([

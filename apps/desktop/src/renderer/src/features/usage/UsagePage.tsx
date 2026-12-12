@@ -163,7 +163,7 @@ export function UsagePage() {
 
   return (
     <PageFrame
-      title={<>{t('settings.page.usage')}{narrow ? <span className="font-normal text-muted"> / {computer.name}</span> : null}</>}
+      title={<>{t('settings.page.usage')}{narrow ? <span className="text-[var(--page-muted)]"> / {computer.name}</span> : null}</>}
       titleRef={title}
       className="usage-page"
       lead={narrow ? <button type="button" aria-label={t('common.back')} className="usage-top-icon no-drag" data-rtl-mirror onClick={() => ui.closePage()}><Icon icon={ArrowLeft} size={17} /></button> : null}
@@ -193,8 +193,8 @@ export function UsagePage() {
             <div className="usage-muted flex flex-wrap items-center gap-x-4 gap-y-1 px-1">
               {elsewhere.answers.map(({ c, at: when }) => (
                 <span key={c.key} className="inline-flex min-w-0 items-center gap-1.5">
-                  <span className="grid size-4 shrink-0 place-items-center text-[var(--u-fg-2)]"><ComputerIcon c={c} size={14} quiet /></span>
-                  <span className="truncate text-[var(--u-fg-2)]">{c.name}</span>
+                  <span className="grid size-4 shrink-0 place-items-center text-[var(--page-fg-2)]"><ComputerIcon c={c} size={14} quiet /></span>
+                  <span className="truncate text-[var(--page-fg-2)]">{c.name}</span>
                   <span className="shrink-0 tabular-nums">{updatedAgoText(when, now)}</span>
                 </span>
               ))}
@@ -209,7 +209,7 @@ export function UsagePage() {
             ) : (
               <div className="usage-card flex flex-col gap-4">
                 <p className="usage-muted">{t('prefs.usage.loading')}</p>
-                <div className="h-[280px] rounded-[10px] bg-[var(--u-panel)]" />
+                <div className="h-[280px] rounded-[10px] bg-[var(--page-panel)]" />
               </div>
             )
           ) : tooOld(data) ? (
@@ -226,5 +226,5 @@ export function UsagePage() {
 }
 
 function UsageNotice({ children }: { children: ReactNode }) {
-  return <div className="usage-card text-copy text-[var(--u-fg-2)]">{children}</div>;
+  return <div className="usage-card text-copy text-[var(--page-fg-2)]">{children}</div>;
 }

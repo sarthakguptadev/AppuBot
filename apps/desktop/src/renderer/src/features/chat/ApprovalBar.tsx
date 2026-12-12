@@ -38,7 +38,8 @@ export function ApprovalPreview({ req }: { req: PermissionRequest }) {
   );
 }
 
-export function ApprovalBar({ requests, botName }: { requests: PermissionRequest[]; botName: string }) {
+/** `keys`: Enter allows and Escape refuses (off where those keys are the page's own) */
+export function ApprovalBar({ requests, botName, keys = true }: { requests: PermissionRequest[]; botName: string; keys?: boolean }) {
   const t = useT();
   const req = requests[0]!;
   const allowOnce = req.options.find((o) => o.kind === 'allow_once') ?? req.options.find((o) => o.kind.startsWith('allow'));
@@ -51,8 +52,8 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
     void optimisticCall('permissions.respond', { id: req.id, optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: req.id }], { errorTitle: t('chat.approval.sendFailed') });
   };
 
-  useHotkey((e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isDialogOpen(), () => { if (allowOnce) void respond(allowOnce.optionId); }, !!allowOnce);
-  useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => { if (reject) void respond(reject.optionId); }, !!reject);
+  useHotkey((e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isDialogOpen(), () => { if (allowOnce) void respond(allowOnce.optionId); }, keys && !!allowOnce);
+  useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => { if (reject) void respond(reject.optionId); }, keys && !!reject);
 
   return (
     <motion.section
@@ -61,9 +62,9 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
       aria-label={t('chat.approval.label')}
       // the bar's own answers, with their keys
       onContextMenu={contextMenu([
-        ...(allowOnce ? [{ label: req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce'), icon: Check, shortcut: shortcut(IS_MAC ? '↵' : 'Enter'), onSelect: () => respond(allowOnce.optionId) }] : []),
+        ...(allowOnce ? [{ label: req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce'), icon: Check, ...(keys ? { shortcut: shortcut(IS_MAC ? '↵' : 'Enter') } : {}), onSelect: () => respond(allowOnce.optionId) }] : []),
         ...(allowAlways && !req.purchase ? [{ label: t('chat.approval.alwaysAllow'), icon: ShieldCheck, onSelect: () => respond(allowAlways.optionId) }] : []),
-        ...(reject ? ['separator' as const, { label: t('chat.approval.reject'), icon: X, danger: true, shortcut: 'Esc', onSelect: () => respond(reject.optionId) }] : []),
+        ...(reject ? ['separator' as const, { label: t('chat.approval.reject'), icon: X, danger: true, ...(keys ? { shortcut: 'Esc' } : {}), onSelect: () => respond(reject.optionId) }] : []),
       ])}
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4 }}
       transition={{ duration: 0.16, ease: 'easeOut' }}
@@ -78,7 +79,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {allowOnce ? (
           <Button size="sm" variant="primary" onClick={() => void respond(allowOnce.optionId)}>
-            {req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce')}<Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd>
+            {req.purchase ? t('shared.approval.confirmPurchase') : t('chat.approval.allowOnce')}{keys ? <Kbd className="ms-0.5 h-4 bg-[color-mix(in_srgb,var(--ab-primary-fg)_16%,transparent)] text-[11px] text-primary-fg/80">{shortcut(IS_MAC ? '↵' : 'Enter')}</Kbd> : null}
           </Button>
         ) : null}
         {allowAlways && !req.purchase ? (
@@ -86,7 +87,7 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
         ) : null}
         {reject ? (
           <Button size="sm" variant="danger" onClick={() => void respond(reject.optionId)}>
-            {t('chat.approval.reject')}<Kbd className="ms-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd>
+            {t('chat.approval.reject')}{keys ? <Kbd className="ms-0.5 h-4 bg-transparent text-[11px] text-danger/80">Esc</Kbd> : null}
           </Button>
         ) : null}
       </div>

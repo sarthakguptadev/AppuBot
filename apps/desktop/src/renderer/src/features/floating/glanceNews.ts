@@ -14,7 +14,7 @@
 // others count as old news.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { botWorkMood, wantsTo } from '@appubot/chat-core';
-import type { Bot, Message, PermissionRequest } from '@appubot/protocol';
+import { ownThread, type Bot, type Message, type PermissionRequest } from '@appubot/protocol';
 import { loadConversation, usePendingAnswers } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { IN_FRONT_KEY, useStore } from '../../lib/store';
@@ -191,11 +191,12 @@ export function useGlance(seed?: GlanceSeed): Glance {
 
     const asks: Ask[] = [];
     for (const req of pending) {
-      if (req.resolvedAt || !botName.has(req.botId) || gone.has(`p:${req.id}`)) continue;
+      const on = threads.find((th) => th.id === req.threadId);
+      if (req.resolvedAt || !botName.has(req.botId) || gone.has(`p:${req.id}`) || (on && !ownThread(on))) continue;
       asks.push({ kind: 'approval', key: `p:${req.id}`, botId: req.botId, botName: botName.get(req.botId)!, threadId: req.threadId, reason: 'approval', at: req.createdAt, req, text: t('floating.glance.wantsTo', { action: wantsTo(req) }) });
     }
     for (const th of threads) {
-      if (th.source === 'group' || !botName.has(th.botId)) continue;
+      if (!ownThread(th) || !botName.has(th.botId)) continue;
       const q = waitingQuestion(messagesOf(th.id), answered);
       if (!q || gone.has(`q:${q.part.questionId}`)) continue;
       const base = { key: `q:${q.part.questionId}`, botId: th.botId, botName: botName.get(th.botId)!, threadId: th.id, at: q.at, text: q.part.question };
@@ -208,7 +209,7 @@ export function useGlance(seed?: GlanceSeed): Glance {
     const failedBots = new Set<string>();
     for (const th of threads) {
       const mark = unread[th.id];
-      if (mark === undefined || th.source === 'group' || th.source === 'channel' || !botName.has(th.botId)) continue;
+      if (mark === undefined || !ownThread(th) || th.source === 'channel' || !botName.has(th.botId)) continue;
       const key = `n:${th.id}:${String(mark)}`;
       if (dismissed.has(key) || baseline.current!.has(`${th.id}:${String(mark)}`)) continue;
       freshBots.add(th.botId);
@@ -218,7 +219,7 @@ export function useGlance(seed?: GlanceSeed): Glance {
     }
 
     const cells: BotCell[] = bots.map((bot) => {
-      const own = threads.filter((th) => th.botId === bot.id && th.source !== 'group');
+      const own = threads.filter((th) => th.botId === bot.id && ownThread(th));
       const mine = asks.filter((a) => a.botId === bot.id);
       const running = own.find((th) => th.status === 'running');
       const lastAt = Math.max(0, ...own.map((th) => th.lastActiveAt ?? th.updatedAt));

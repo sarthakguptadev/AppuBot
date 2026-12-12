@@ -31,7 +31,7 @@ export function UsagePicker<V extends string>({ label, value, options, onChange,
           )}
         >
           <span className={cn('min-w-0 truncate', !header && 'flex-1')}>{options.find((o) => o.value === value)?.label}</span>
-          <Icon icon={ChevronsUpDown} size={14} className={cn('shrink-0', header ? 'text-[var(--u-muted)]' : 'text-muted')} />
+          <Icon icon={ChevronsUpDown} size={14} className={cn('shrink-0', header ? 'text-[var(--page-muted)]' : 'text-muted')} />
         </button>
       )}
     />

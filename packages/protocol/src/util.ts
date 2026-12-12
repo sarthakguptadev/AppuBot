@@ -33,13 +33,19 @@ export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'created
 }
 
 /**
+ * A thread of the bot's own: not its thread in a group (that belongs to the room) or in a workflow (the workflow's chat
+ * or a step of one of its runs: its questions, approvals and words show on the workflow's board). Only these are in the
+ * bot's lists, unread marks and states.
+ */
+export const ownThread = (t: { source?: string; workflow?: unknown }): boolean => t.source !== 'group' && !t.workflow;
+
+/**
  * A bot's threads for its thread list, its Telegram chats included: the latest activity first (`updatedAt`: its last
  * message, a reply finishing). Shared by the desktop's sidebar and thread switcher and the phone's threads sheet.
  */
-export function botThreads<T extends Pick<Thread, 'botId' | 'source' | 'updatedAt' | 'createdAt' | 'id'>>(threads: readonly T[], botId: string): T[] {
-  // a bot's thread for a group belongs to the room, never to its own list
+export function botThreads<T extends Pick<Thread, 'botId' | 'source' | 'updatedAt' | 'createdAt' | 'id'> & { workflow?: unknown }>(threads: readonly T[], botId: string): T[] {
   return threads
-    .filter((t) => t.botId === botId && t.source !== 'group')
+    .filter((t) => t.botId === botId && ownThread(t))
     .sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 }
 

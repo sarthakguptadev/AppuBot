@@ -44,7 +44,7 @@ export function UsageReport({ data, metric, updatedAt }: { data: UsageSummary; m
   if (unused(data)) {
     return (
       <div className="flex flex-col gap-4">
-        <div className="usage-card text-copy text-[var(--u-fg-2)]">{t('prefs.usage.emptyRange')}</div>
+        <div className="usage-card text-copy text-[var(--page-fg-2)]">{t('prefs.usage.emptyRange')}</div>
         <Footer data={data} updatedAt={updatedAt} />
       </div>
     );
@@ -77,7 +77,7 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
     <section className="usage-card relative flex flex-col gap-5">
       <span id={settingAnchorId(USAGE_TITLE)} aria-hidden className="absolute scroll-mt-6" />
       <div className="min-w-0">
-        <div className="px-1 pt-1 text-[32px] leading-[1.15] font-semibold tracking-[-0.5px] tabular-nums text-[var(--u-fg)]">
+        <div className="px-1 pt-1 text-[32px] leading-[1.15] font-semibold tracking-[-0.5px] tabular-nums text-[var(--page-fg)]">
           {metric === 'cost' ? (nothingPriced(data) ? t('prefs.usage.noPrice') : formatCost(total, locale)) : <Amount shown={compact(total, locale)} full={whole(total, locale)} />}
         </div>
         <div className={cn(MUTED, 'mt-2 flex flex-col gap-1 px-1')}>
@@ -96,8 +96,8 @@ function Overview({ data, metric, agents, colors }: { data: UsageSummary; metric
               <div className="flex min-w-0 items-center gap-2 text-copy">
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: colors.get(a.key) ?? OTHER_COLOR }} />
                 <Mark id={a.key} />
-                <span className="min-w-0 truncate text-[var(--u-fg)]">{a.name}</span>
-                <span className={cn('ms-auto shrink-0 font-semibold tabular-nums', noPrice ? 'text-[var(--u-muted)]' : 'text-[var(--u-fg)]')}>
+                <span className="min-w-0 truncate text-[var(--page-fg)]">{a.name}</span>
+                <span className={cn('ms-auto shrink-0 font-semibold tabular-nums', noPrice ? 'text-[var(--page-muted)]' : 'text-[var(--page-fg)]')}>
                   {noPrice ? t('prefs.usage.noPrice') : metric === 'cost' ? formatCost(value, locale) : <Amount shown={compact(value, locale)} full={whole(value, locale)} />}
                 </span>
               </div>
@@ -186,7 +186,7 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
     <section className="usage-card flex flex-col">
       <div className="flex h-7 items-center justify-between gap-4 ps-1">
         <h2 className={SECTION_TITLE}>{title}</h2>
-        {data.days ? <button type="button" className="usage-top-btn -me-1 text-[13px] text-[var(--u-muted)] hover:text-[var(--u-fg)]" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</button> : null}
+        {data.days ? <button type="button" className="usage-top-btn -me-1 text-[13px] text-[var(--page-muted)] hover:text-[var(--page-fg)]" onClick={onViewDaily}>{t('prefs.usage.viewDaily')}</button> : null}
       </div>
       {max <= 0 ? (
         <div className={cn(MUTED, 'mt-2 grid place-items-center tabular-nums')} style={{ height: CHART_H }}>{metric === 'cost' && nothingPriced(data) ? t('prefs.usage.noPrice') : valueText(0)}</div>
@@ -198,7 +198,7 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
           aria-description={t('prefs.usage.chartNote')}
           onKeyDown={onKey}
           onBlur={() => setHover(null)}
-          className="relative mt-4 rounded-[10px] outline-none focus-visible:shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--u-fg)_45%,transparent)]"
+          className="relative mt-4 rounded-[10px] outline-none focus-visible:shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--page-fg)_45%,transparent)]"
         >
           <div className="flex" style={{ height: CHART_H }}>
             <div className="relative shrink-0" style={{ width: yWidth }} aria-hidden>
@@ -208,13 +208,13 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
             </div>
             <div ref={plot} className="relative min-w-0 flex-1" onMouseLeave={() => setHover(null)}>
               {ticks.map((v) => (
-                <div key={v} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-[var(--u-hairline)]" style={{ bottom: `${(v / top) * 100}%` }} />
+                <div key={v} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-[var(--page-hairline)]" style={{ bottom: `${(v / top) * 100}%` }} />
               ))}
               <div className="absolute inset-0 flex">
                 {data.series.map((b, i) => {
                   const sum = totals[i] ?? 0;
                   return (
-                    <div key={b.start} className={cn('relative flex h-full min-w-0 flex-1 items-end justify-center', hover === i && 'rounded-[6px] bg-[var(--u-hover)]')} onMouseEnter={() => setHover(i)}>
+                    <div key={b.start} className={cn('relative flex h-full min-w-0 flex-1 items-end justify-center', hover === i && 'rounded-[6px] bg-[var(--page-hover)]')} onMouseEnter={() => setHover(i)}>
                       <div className="flex w-[76%] max-w-7 flex-col-reverse overflow-hidden rounded-t-[4px]" style={{ height: `${(sum / top) * 100}%` }}>
                         {single
                           ? <div className="h-full w-full bg-accent" />
@@ -230,7 +230,7 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
               {h && hover !== null ? (
                 <div
                   role="status"
-                  className="usage-glass pointer-events-none absolute top-2 z-10 min-w-48 rounded-[12px] p-3 text-[13px] tabular-nums text-[var(--u-fg)]"
+                  className="page-glass pointer-events-none absolute top-2 z-10 min-w-48 rounded-[12px] p-3 text-[13px] tabular-nums text-[var(--page-fg)]"
                   style={hover < data.series.length / 2 ? { left: `calc(${((hover + 1) / data.series.length) * 100}% + 8px)` } : { right: `calc(${((data.series.length - hover) / data.series.length) * 100}% + 8px)` }}
                 >
                   <div className="font-semibold">{tipTitle(h.start)}</div>
@@ -244,7 +244,7 @@ function Trend({ data, metric, colors, onViewDaily }: { data: UsageSummary; metr
                         </div>
                       ))}
                       {rows.length >= 2 ? (
-                        <div className="mt-0.5 flex items-center gap-2 pt-1.5 text-[var(--u-muted)] shadow-[inset_0_1px_0_var(--u-hairline)]">
+                        <div className="mt-0.5 flex items-center gap-2 pt-1.5 text-[var(--page-muted)] shadow-[inset_0_1px_0_var(--page-hairline)]">
                           <span className="flex-1">{t('prefs.usage.total')}</span>
                           <span className="shrink-0">{valueText(totals[hover] ?? 0)}</span>
                         </div>
@@ -292,9 +292,9 @@ function Totals({ data }: { data: UsageSummary }) {
       <h2 className={cn(SECTION_TITLE, 'flex h-7 items-center ps-1')}>{t('prefs.title.usage.totals')}</h2>
       <dl className="mt-3 grid grid-cols-1 gap-2 @min-[640px]:grid-cols-3">
         {cells.map(([label, value]) => (
-          <div key={label} className="min-w-0 rounded-[10px] bg-[var(--u-panel)] px-3 py-2.5">
+          <div key={label} className="min-w-0 rounded-[10px] bg-[var(--page-panel)] px-3 py-2.5">
             <dt className={MUTED}>{label}</dt>
-            <dd className="mt-1 truncate text-[24px] leading-[1.2] font-medium tracking-[-0.1px] tabular-nums text-[var(--u-fg)]">{value}</dd>
+            <dd className="mt-1 truncate text-[24px] leading-[1.2] font-medium tracking-[-0.1px] tabular-nums text-[var(--page-fg)]">{value}</dd>
           </div>
         ))}
       </dl>
@@ -417,21 +417,21 @@ function ScrollTable({ head, body, clicks }: { head: string[]; body: ReactNode[]
     return () => ro.disconnect();
   }, []);
   const last = head.length - 1;
-  const cell = (i: number) => cn('px-3 py-2.5 align-middle shadow-[inset_0_-1px_0_var(--u-hairline)] first:rounded-s-[10px] last:rounded-e-[10px]', i === 0 ? 'ps-1 text-start' : 'whitespace-nowrap text-end', i === last && 'pe-1');
+  const cell = (i: number) => cn('px-3 py-2.5 align-middle shadow-[inset_0_-1px_0_var(--page-hairline)] first:rounded-s-[10px] last:rounded-e-[10px]', i === 0 ? 'ps-1 text-start' : 'whitespace-nowrap text-end', i === last && 'pe-1');
   return (
     <div ref={box} onScroll={measure} data-fade={fade} className="usage-scroll usage-in overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-copy tabular-nums">
         <thead>
-          <tr>{head.map((h, i) => <th key={h} scope="col" className={cn(cell(i), 'py-2 text-[13px] font-normal text-[var(--u-muted)]')}>{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={h} scope="col" className={cn(cell(i), 'py-2 text-[13px] font-normal text-[var(--page-muted)]')}>{h}</th>)}</tr>
         </thead>
-        <tbody className="text-[var(--u-fg-2)] [&>tr:last-child>td]:shadow-none">
+        <tbody className="text-[var(--page-fg-2)] [&>tr:last-child>td]:shadow-none">
           {body.map((r, n) => {
             const open = clicks[n];
             return (
               <tr
                 key={n}
                 {...(open ? { tabIndex: 0, onClick: open, onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } } : {})}
-                className={cn(open && 'cursor-default outline-none hover:[&>td]:bg-[var(--u-hover)] focus-visible:[&>td]:bg-[var(--u-hover)] active:[&>td]:bg-[var(--u-press)]')}
+                className={cn(open && 'cursor-default outline-none hover:[&>td]:bg-[var(--page-hover)] focus-visible:[&>td]:bg-[var(--page-hover)] active:[&>td]:bg-[var(--page-pressed)]')}
               >
                 {r.map((v, i) => <td key={i} className={cell(i)}>{v}</td>)}
               </tr>
@@ -457,7 +457,7 @@ function Footer({ data, updatedAt }: { data: UsageSummary; updatedAt: number }) 
         <span>{t('prefs.usage.updated', { time: time(updatedAt) })}</span>
       </div>
       <details className="group">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-[6px] outline-none select-none hover:text-[var(--u-fg)] focus-visible:shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--u-fg)_45%,transparent)] [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-[6px] outline-none select-none hover:text-[var(--page-fg)] focus-visible:shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--page-fg)_45%,transparent)] [&::-webkit-details-marker]:hidden">
           {t('prefs.usage.how')}
           <Icon icon={ChevronDown} size={14} className="transition-transform duration-150 group-open:rotate-180" />
         </summary>

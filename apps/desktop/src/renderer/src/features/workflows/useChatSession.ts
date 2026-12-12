@@ -13,6 +13,7 @@ import type { Board } from './useBoard';
 import type { BoardHandle } from './Board';
 import { workflowsNow } from './workflowsClient';
 import { loadWorkflowChat, onChatEdit, onOwnChange, pickWorkflowChatModel, sendWorkflowChat, stopWorkflowChat, useWorkflowChats } from './workflowChatClient';
+import { useThreadAsks } from './steps/StepAsks';
 import { chatEntries, keptFor, shownMessage, stepLabel, undoBlocked, withNote, workingOn, type ChatCard, type CursorRun } from './chatSession';
 
 /** changed steps keep the outline this long */
@@ -76,7 +77,10 @@ export function useChatSession(o: {
   const messages = useMemo(() => all.filter(shownMessage), [all]);
   const working = sending || !!chat?.working;
   const going = chat?.working ? all.find((m) => m.id === chat.working) : undefined;
-  const status = workingOn(going) ?? t('workflows.chat.thinking');
+  const asks = useThreadAsks(threadId);
+  const waiting = asks.questions.length > 0 || asks.approvals.length > 0;
+  const bot = useStore((s) => { const th = threadId ? s.threads.find((x) => x.id === threadId) : undefined; return th ? s.bots.find((b) => b.id === th.botId) : undefined; });
+  const status = waiting ? t('chat.turn.waitingForYou') : workingOn(going) ?? t('workflows.chat.thinking');
   const lastReply = (): string | null => [...messages].reverse().find((m) => m.role === 'agent')?.id ?? null;
 
   /* ---------------------------------------------- marks on the board */
@@ -231,6 +235,9 @@ export function useChatSession(o: {
     hasMessages: messages.length > 0,
     working,
     status,
+    /** what the chat's bot waits on the person for, answered in the panel */
+    asks,
+    bot,
     pick,
     setPick,
     send,

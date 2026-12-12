@@ -1,6 +1,8 @@
-import { useId, type ReactNode, type Ref } from 'react';
+import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { HEADER_STRIP } from '../../features/chat/ChatHeader';
-import { cn } from '../ui';
+import { Icon, Tooltip, cn } from '../ui';
+import { ArrowLeft, ArrowRight, type IconComponent } from '../ui/icons';
+import { useT } from '../../lib/i18n';
 
 /**
  * A page in the chat's place that the rail doesn't open (Search): the chat header's strip, empty, so the
@@ -15,27 +17,81 @@ export function PageStrip({ title }: { title: string }) {
 }
 
 /**
- * A page the rail opens (Dashboard, Workflows, Usage, Planning, Library): a 38px header on the window's colour (the
- * page's name, then its controls at the end, the room between dragging the window), and the page itself on a rounded
- * panel under it. `lead` goes before the name (a back button in a narrow window); `titleHidden` leaves the name to
- * screen readers when the lead already shows what the page is.
+ * A page the rail opens (Dashboard, Workflows, Usage, Planning, Library): a 38px top bar on the window's colour and the
+ * page on a rounded panel under it. The bar holds `lead` (back and forward, or a back button in a narrow window), then
+ * the page's name in a tab joined to the panel (with `icon` before it), or the page's own `tabs` in its place, then
+ * `actions` at the end; the room between drags the window. `titleHidden` leaves the name to screen readers when the
+ * lead already shows what the page is.
  */
-export function PageFrame({ title, titleRef, titleHidden, lead, actions, className, panelClassName, children }: {
-  title: ReactNode; titleRef?: Ref<HTMLHeadingElement>; titleHidden?: boolean; lead?: ReactNode; actions?: ReactNode;
-  className?: string; panelClassName?: string; children: ReactNode;
+export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, actions, className, panelClassName, children }: {
+  title: ReactNode; titleRef?: Ref<HTMLHeadingElement>; titleHidden?: boolean; icon?: IconComponent; lead?: ReactNode; tabs?: ReactNode;
+  actions?: ReactNode; className?: string; panelClassName?: string; children: ReactNode;
 }) {
   const id = useId();
+  const shown = !titleHidden && !tabs;
   return (
     <section aria-labelledby={id} className={cn('page-frame flex min-w-0 flex-1 flex-col text-fg', className)}>
-      <header className="app-header drag flex min-h-[38px] shrink-0 flex-wrap items-center gap-x-2 pt-[2px] ps-[26px] pe-3">
+      <header className="app-header page-top drag">
         {lead}
-        <h1 id={id} ref={titleRef} tabIndex={-1} className={titleHidden ? 'sr-only' : 'min-w-0 flex-1 truncate text-[14px] leading-5 font-medium text-fg outline-none'}>{title}</h1>
-        {titleHidden ? <span className="flex-1" /> : null}
-        {actions ? <div className="no-drag flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+        {shown ? (
+          <div className="page-tab-row" data-alone={lead ? undefined : ''}>
+            <div className="page-tab" data-joined="">
+              <span className="page-tab-shape" aria-hidden />
+              {icon ? <span className="page-tab-icon"><Icon icon={icon} size={14} /></span> : null}
+              <h1 id={id} ref={titleRef} tabIndex={-1} className="page-tab-title">{title}</h1>
+            </div>
+          </div>
+        ) : <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1>}
+        {tabs ? <div className="page-tab-row no-drag" data-alone={lead ? undefined : ''}>{tabs}</div> : null}
+        {actions ? <div className="page-top-actions no-drag">{actions}</div> : null}
       </header>
       <div className={cn('page-panel flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
     </section>
   );
+}
+
+/** back and forward in the top bar's lead */
+export function PageNav({ canBack, canForward, onBack, onForward }: { canBack: boolean; canForward: boolean; onBack: () => void; onForward: () => void }) {
+  const t = useT();
+  return (
+    <div className="page-top-nav no-drag">
+      <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} disabled={!canBack} onClick={onBack} className="page-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
+      <Tooltip label={t('workflows.forward')} side="bottom"><button type="button" aria-label={t('workflows.forward')} disabled={!canForward} onClick={onForward} className="page-top-icon" data-rtl-mirror><Icon icon={ArrowRight} size={17} /></button></Tooltip>
+    </div>
+  );
+}
+
+export interface PageTab { id: string; label: string; icon?: IconComponent }
+
+/** a page's tabs for PageFrame's `tabs`: the picked one joins the panel; ← → Home End move between them */
+export function PageTabs({ tabs, value, onChange, label }: { tabs: PageTab[]; value: string; onChange: (id: string) => void; label: string }) {
+  const list = useRef<HTMLDivElement>(null);
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>, at: number) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const back = (e.key === 'ArrowLeft') !== (document.dir === 'rtl');
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (at + (back ? -1 : 1) + tabs.length) % tabs.length;
+    const to = tabs[next];
+    if (!to) return;
+    onChange(to.id);
+    list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
+  return (
+    <div ref={list} role="tablist" aria-label={label} className="page-tabs">
+      {tabs.map((x, i) => (
+        <button key={x.id} type="button" role="tab" aria-selected={x.id === value} tabIndex={x.id === value ? 0 : -1} className="page-tab" onClick={() => onChange(x.id)} onKeyDown={(e) => onKey(e, i)}>
+          <span className="page-tab-shape" aria-hidden />
+          {x.icon ? <span className="page-tab-icon"><Icon icon={x.icon} size={14} /></span> : null}
+          <span className="page-tab-title">{x.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** a frosted bar floating over a page (`clear`: the lighter capsule for a small bar over what's picked) */
+export function PageBar({ clear, label, className, children }: { clear?: boolean; label?: string; className?: string; children: ReactNode }) {
+  return <div role="toolbar" aria-label={label} className={cn(clear ? 'page-bar-clear' : 'page-bar', className)}>{children}</div>;
 }
 
 /** a page's column: the width of Settings' pages, centred */
