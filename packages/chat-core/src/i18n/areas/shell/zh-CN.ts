@@ -1411,6 +1411,7 @@ export default {
   'workflows.chat.changes': '更改',
   'workflows.chat.unread': '新回复：{n}',
   'workflows.updating': '正在更新…',
+  'workflows.notSaved': '未保存',
   'workflows.madeBy': '{bot} 创建了一个工作流',
   'workflows.open': '打开',
   'workflows.lock.newer': '由更新版本的 AppuBot 创建。请更新后再编辑。',

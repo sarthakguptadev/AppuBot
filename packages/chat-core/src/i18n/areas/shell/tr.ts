@@ -1448,6 +1448,7 @@ export default {
   'workflows.chat.changes': 'Değişiklikler',
   'workflows.chat.unread': 'Yeni yanıtlar: {n}',
   'workflows.updating': 'Güncelleniyor…',
+  'workflows.notSaved': 'Kaydedilmedi',
   'workflows.madeBy': '{bot} bir iş akışı oluşturdu',
   'workflows.open': 'Aç',
   'workflows.lock.newer': 'Daha yeni bir AppuBot ile yapıldı. Düzenlemek için güncelleyin.',

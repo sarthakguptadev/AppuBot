@@ -587,7 +587,11 @@ export type WorkflowFolderAction = z.infer<typeof WorkflowFolderActionSchema>;
 export const WorkflowMethods = {
   'workflows.list': { params: z.object({}).default({}), result: z.array(WorkflowSchema) },
   'workflows.create': { params: WorkflowFields.partial(), result: WorkflowSchema },
-  'workflows.update': { params: z.object({ id: Id, patch: WorkflowFields.partial() }), result: WorkflowSchema },
+  /**
+   * `base`: the `updatedAt` of the copy the patch was made from. When the computer's copy is newer, nothing is saved
+   * and the call fails with `conflict`, its data the computer's copy (to put the two together and save again).
+   */
+  'workflows.update': { params: z.object({ id: Id, patch: WorkflowFields.partial(), base: Timestamp.optional() }), result: WorkflowSchema },
   'workflows.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** a workflow's saved versions, newest first (without the boards) */
   'workflows.versions': { params: z.object({ id: Id }), result: z.array(WorkflowVersionInfoSchema) },

@@ -1411,6 +1411,7 @@ export default {
   'workflows.chat.changes': 'Perubahan',
   'workflows.chat.unread': 'Balasan baru: {n}',
   'workflows.updating': 'Memperbarui…',
+  'workflows.notSaved': 'Belum disimpan',
   'workflows.madeBy': '{bot} membuat alur kerja',
   'workflows.open': 'Buka',
   'workflows.lock.newer': 'Dibuat dengan AppuBot yang lebih baru. Perbarui untuk mengeditnya.',

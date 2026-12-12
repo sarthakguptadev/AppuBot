@@ -158,8 +158,10 @@ export class WorkflowsService {
     return this.schedule(w, true);
   }
 
-  update(id: string, patch: MethodParams<'workflows.update'>['patch']): Workflow {
+  /** `base`: the `updatedAt` the patch was made from; a newer copy here is not saved over (`conflict`, with it) */
+  update(id: string, patch: MethodParams<'workflows.update'>['patch'], base?: number): Workflow {
     const prev = this.require(id);
+    if (base !== undefined && base !== prev.updatedAt) throw new RpcError('conflict', 'The workflow changed meanwhile', prev);
     const nodes = patch.nodes ?? prev.nodes;
     // what a newer app wrote may stay as it is, but this one can't take new settings or steps it doesn't know
     const was = new Map(prev.nodes.map((n) => [n.id, JSON.stringify(n.kind === 'unknown' ? n.raw : n.more ?? null)]));
@@ -167,7 +169,7 @@ export class WorkflowsService {
       if (n.kind !== 'unknown' && !n.more) continue;
       if (was.get(n.id) !== JSON.stringify(n.kind === 'unknown' ? n.raw : n.more ?? null)) throw new RpcError('invalid_params', t('shared.workflow.newer'));
     }
-    const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Date.now() });
+    const w = WorkflowSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: patch.name.trim() || prev.name } : {}), groups: groupsOn(nodes, patch.groups ?? prev.groups), id, createdAt: prev.createdAt, updatedAt: Math.max(Date.now(), prev.updatedAt + 1) });
     this.check(w);
     this.save(w, false);
     if ((patch.nodes || patch.edges || patch.groups || patch.annotations || patch.strokes) && boardKey(w) !== boardKey(prev)) {

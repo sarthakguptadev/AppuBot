@@ -1411,6 +1411,7 @@ export default {
   'workflows.chat.changes': '変更点',
   'workflows.chat.unread': '新しい返信: {n}',
   'workflows.updating': '更新中…',
+  'workflows.notSaved': '未保存',
   'workflows.madeBy': '{bot} がワークフローを作成しました',
   'workflows.open': '開く',
   'workflows.lock.newer': '新しい AppuBot で作られています。編集するにはアップデートしてください。',

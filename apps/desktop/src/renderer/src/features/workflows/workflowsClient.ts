@@ -5,13 +5,15 @@
 // that can't be read is left out instead of breaking the page.
 import { create } from 'zustand';
 import { WORKFLOW_RUN_PAGE, WORKFLOW_STEP_RECORDS_MAX, WorkflowFoldersSchema, WorkflowNodeSchema, WorkflowRunSchema, WorkflowSchema, WorkflowVersionInfoSchema, WorkflowVersionSchema, isLiveRun, type MethodParams, type Workflow, type WorkflowFolderAction, type WorkflowFolders, type WorkflowRun, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
-import { NO_FOLDERS, applyFolderAction } from '@appubot/chat-core';
+import { NO_FOLDERS, TRANSIENT_CODES, applyFolderAction } from '@appubot/chat-core';
 import { GatewayError, activeComputer, rpc, type ComputerId } from '../../lib/gateway';
-import { call as callOn } from '../../lib/actions';
+import { call as callOn, toastCallError } from '../../lib/actions';
 import { t } from '../../lib/i18n';
 import { getState } from '../../lib/store';
 import { remember } from '../../lib/remembered';
 import { tellMade } from './madeToast';
+import type { BoardDoc } from './boardOps';
+import type { BoardSaved } from './boardSync';
 
 export const WORKFLOWS_KEY = 'workflows';
 /** the folders the workflows are sorted into, remembered per computer as the boards are */
@@ -103,11 +105,17 @@ export const workflowsNow = (): Workflow[] => asWorkflows(getState().remembered[
 const keptList = (): unknown[] => { const v = getState().remembered[WORKFLOWS_KEY]?.value; return Array.isArray(v) ? v : []; };
 const idOf = (x: unknown): unknown => (x && typeof x === 'object' ? (x as { id?: unknown }).id : undefined);
 
-/** keep `w` (as it came: `raw`) in the list */
+const updatedOf = (x: unknown): number => { const v = x && typeof x === 'object' ? (x as { updatedAt?: unknown }).updatedAt : undefined; return typeof v === 'number' ? v : 0; };
+
+/** keep `w` (as it came: `raw`) in the list, unless the list has a newer copy (answers and events can cross) */
 function putWorkflow(w: Workflow, raw: unknown = w): void {
   const list = keptList();
-  remember(WORKFLOWS_KEY, list.some((x) => idOf(x) === w.id) ? list.map((x) => (idOf(x) === w.id ? raw : x)) : [...list, raw]);
+  const had = list.find((x) => idOf(x) === w.id);
+  if (had !== undefined && updatedOf(had) > w.updatedAt) return;
+  remember(WORKFLOWS_KEY, had !== undefined ? list.map((x) => (idOf(x) === w.id ? raw : x)) : [...list, raw]);
 }
+/** the computer's copy of a workflow, put in the list (a board's saves, boardSync.ts) */
+export const keepWorkflow = (w: Workflow): void => putWorkflow(w);
 
 function putRun(raw: WorkflowRun): void {
   const r = asRun(raw);
@@ -229,6 +237,24 @@ export async function saveWorkflow(id: string, patch: MethodParams<'workflows.up
   const w = asWorkflow(raw);
   if (w) putWorkflow(w, raw);
   return w;
+}
+
+/**
+ * The board saved, made from the computer's copy of `base` (its `updatedAt`): the computer's answer, its newer copy
+ * when it has one (it saves nothing then), or why it didn't save. Only a refusal is said, in one line: a cut connection
+ * shows on the board, and a newer copy is put together with the board by its caller.
+ */
+export async function saveBoard(id: string, doc: BoardDoc, base: number): Promise<BoardSaved> {
+  try {
+    const w = asWorkflow(await rpc('workflows.update', { id, patch: doc, base }));
+    return w ? { ok: true, w } : { ok: false, why: 'refused' };
+  } catch (e) {
+    if (e instanceof GatewayError && e.code === 'conflict') return { ok: false, why: 'conflict', w: asWorkflow(e.data) };
+    if (e instanceof GatewayError && e.code === 'not_found') return { ok: false, why: 'gone' };
+    if (e instanceof GatewayError && TRANSIENT_CODES.includes(e.code)) return { ok: false, why: 'offline' };
+    toastCallError(e, t('workflows.failed'));
+    return { ok: false, why: 'refused' };
+  }
 }
 
 export async function deleteWorkflow(id: string): Promise<void> {

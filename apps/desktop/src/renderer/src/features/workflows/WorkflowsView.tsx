@@ -8,7 +8,8 @@ import { createPortal } from 'react-dom';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
 import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
-import { Button, StatusOrb } from '../../components/ui';
+import { Button, Icon, StatusOrb } from '../../components/ui';
+import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { goHistory, useHistoryCan } from '../../components/layout/chatNav';
 import { useRemembered } from '../../lib/remembered';
@@ -34,6 +35,7 @@ import { toolForKey } from './toolStyle';
 import { WorkflowChatDock } from './WorkflowChat';
 import { trackChanges } from './workflowChatClient';
 import { moveKept } from './chatSession';
+import { forgetBoardSyncs } from './boardSync';
 import type { Placement } from './chatLayout';
 import './workflows.css';
 
@@ -46,7 +48,7 @@ const blankTabs = new Map<string, Workflow[]>();
 /** a blank workflow saved under a new id keeps its page (its undo, camera, tool and chat) under the id it had */
 const pageKeys = new Map<string, string>();
 /** forgets the session's back and forward and its blank tabs (a new session, and between tests) */
-export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(); pageKeys.clear(); }
+export function forgetWorkflowSession(): void { trails.clear(); blankTabs.clear(); pageKeys.clear(); forgetBoardSyncs(); }
 
 export { RUN_TONE } from './Switcher';
 
@@ -311,7 +313,6 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const create = (patch: { name?: string; enabled?: boolean } = {}, doc = latest.current): Promise<string | undefined> => {
     created.current ??= createWorkflow({ ...patch, ...doc }).then((x) => {
       if (!x) { created.current = null; return undefined; }
-      if (latest.current !== doc) void saveWorkflow(x.id, latest.current);
       onCreated(w.id, x.id);
       return x.id;
     });
@@ -367,6 +368,7 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const tracked = useMemo(() => trackChanges(board.change, w.id), [board.change, w.id]);
   const [place, setPlace] = useState<Placement>({ shift: 0, lifted: false, compact: false, cover: 0 });
   const updating = useLater(refreshing, UPDATING_AFTER_MS);
+  const unsaved = !preview && (board.saveState === 'offline' || board.saveState === 'failed');
 
   useEffect(() => { if (!blank) { void loadRuns(w.id); void loadVersions(w.id); } }, [w.id, blank]);
   useLayoutEffect(() => {
@@ -425,8 +427,8 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   };
 
   const start = async (o: { from?: string; only?: boolean; dryRun?: boolean; replay?: boolean } = {}) => {
-    board.flush();
     setViewing(null);
+    if (!blank) await board.settled();
     const id = blank ? await create() : w.id;
     if (id) await runWorkflow(id, o);
   };
@@ -515,8 +517,13 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
           hud={{ shown: hud, toggle: () => setHud(!hud) }}
         />
         {starting ? <StartPicker templates={offered} onTemplate={startFrom} onBlank={() => setStartDismissed(true)} open={back} cover={board.doc.nodes.length > 0} /> : null}
-        {updating ? <div data-hud aria-hidden className="wf-updating"><StatusOrb state="working" size={14} />{t('workflows.updating')}</div> : null}
-        <div role="status" className="sr-only">{updating ? t('workflows.updating') : ''}</div>
+        {unsaved ? (
+          <div data-hud className="wf-updating wf-unsaved">
+            <Icon icon={board.saveState === 'offline' ? WifiOff : AlertCircle} size={15} />{t('workflows.notSaved')}
+            <button type="button" className="wf-unsaved-retry" onClick={board.retry}>{t('workflows.tryAgain')}</button>
+          </div>
+        ) : updating ? <div data-hud aria-hidden className="wf-updating"><StatusOrb state="working" size={14} />{t('workflows.updating')}</div> : null}
+        <div role="status" className="sr-only">{unsaved ? t('workflows.notSaved') : updating ? t('workflows.updating') : ''}</div>
         {hud ? (
           <>
             <Switcher workflow={w} blank={blank} readOnly={readOnly} onSave={save} onDelete={remove} list={list} onPick={onPick} onNew={onNew} onDryRun={() => void start({ dryRun: true })} canRun={board.doc.nodes.length > 0} selfStarting={selfStarting} versions={versions} viewing={preview?.id ?? null} versionsDisabled={!!run && isLiveRun(run)} onVersion={(id) => void openVersion(id)} onExport={() => void exportWorkflow({ ...w, ...board.doc }, bots)} onImport={() => pickWorkflowFile(setImporting)} />

@@ -9,10 +9,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import type { Workflow } from '@appubot/protocol';
 import type { Tool } from './Board';
 
-vi.mock('./workflowsClient', () => ({ saveWorkflow: vi.fn() }));
+vi.mock('./workflowsClient', () => ({ saveWorkflow: vi.fn(), saveBoard: vi.fn(async () => ({ ok: false, why: 'refused' })), keepWorkflow: vi.fn() }));
 
 const { BoardCanvas } = await import('./Board');
 const { useBoard } = await import('./useBoard');
+const { forgetBoardSyncs } = await import('./boardSync');
 const { setToolStyle } = await import('./toolStyle');
 
 const flow = { id: 'wfl_1', name: 'Morning', enabled: true, createdAt: 1, updatedAt: 1, nodes: [], edges: [], groups: [], annotations: [], strokes: [] } as unknown as Workflow;
@@ -46,6 +47,7 @@ async function drag(points: [number, number][]) {
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(async () => {
+  forgetBoardSyncs();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Element.prototype.setPointerCapture = () => undefined;
   Element.prototype.releasePointerCapture = () => undefined;

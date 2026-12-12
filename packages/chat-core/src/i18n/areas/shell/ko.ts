@@ -1411,6 +1411,7 @@ export default {
   'workflows.chat.changes': '변경 사항',
   'workflows.chat.unread': '새 답장: {n}',
   'workflows.updating': '업데이트 중…',
+  'workflows.notSaved': '저장되지 않음',
   'workflows.madeBy': '{bot}이(가) 워크플로를 만들었어요',
   'workflows.open': '열기',
   'workflows.lock.newer': '더 새로운 AppuBot으로 만들었어요. 편집하려면 업데이트하세요.',

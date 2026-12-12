@@ -1522,6 +1522,7 @@ export default {
   'workflows.chat.changes': 'Зміни',
   'workflows.chat.unread': 'Нові відповіді: {n}',
   'workflows.updating': 'Оновлення…',
+  'workflows.notSaved': 'Не збережено',
   'workflows.madeBy': '{bot} створив сценарій',
   'workflows.open': 'Відкрити',
   'workflows.lock.newer': 'Створено в новішій версії AppuBot. Оновіть застосунок, щоб змінити його.',

@@ -1411,6 +1411,7 @@ export default {
   'workflows.chat.changes': 'Thay đổi',
   'workflows.chat.unread': 'Câu trả lời mới: {n}',
   'workflows.updating': 'Đang cập nhật…',
+  'workflows.notSaved': 'Chưa lưu',
   'workflows.madeBy': '{bot} đã tạo một quy trình',
   'workflows.open': 'Mở',
   'workflows.lock.newer': 'Được tạo bằng AppuBot mới hơn. Hãy cập nhật để chỉnh sửa.',

@@ -1411,6 +1411,7 @@ export default {
   'workflows.chat.changes': 'การเปลี่ยนแปลง',
   'workflows.chat.unread': 'คำตอบใหม่: {n}',
   'workflows.updating': 'กำลังอัปเดต…',
+  'workflows.notSaved': 'ยังไม่ได้บันทึก',
   'workflows.madeBy': '{bot} สร้างเวิร์กโฟลว์แล้ว',
   'workflows.open': 'เปิด',
   'workflows.lock.newer': 'สร้างด้วย AppuBot เวอร์ชันใหม่กว่า อัปเดตเพื่อแก้ไข',

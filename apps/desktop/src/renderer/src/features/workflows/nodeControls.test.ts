@@ -9,10 +9,11 @@ import { act, createElement, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { Bot, Workflow } from '@appubot/protocol';
 
-vi.mock('./workflowsClient', () => ({ saveWorkflow: vi.fn() }));
+vi.mock('./workflowsClient', () => ({ saveWorkflow: vi.fn(), saveBoard: vi.fn(async () => ({ ok: false, why: 'refused' })), keepWorkflow: vi.fn() }));
 
 const { BoardCanvas } = await import('./Board');
 const { useBoard } = await import('./useBoard');
+const { forgetBoardSyncs } = await import('./boardSync');
 
 const flow = {
   id: 'wfl_1', name: 'Morning', enabled: true, createdAt: 1, updatedAt: 1,
@@ -52,6 +53,7 @@ const node = () => seen!.doc.nodes[0] as { botId?: string; x: number };
 let root: Root;
 let host: HTMLDivElement;
 beforeEach(async () => {
+  forgetBoardSyncs();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Element.prototype.setPointerCapture = function (this: Element) { captured = this; };
   Element.prototype.releasePointerCapture = () => undefined;

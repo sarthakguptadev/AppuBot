@@ -1448,6 +1448,7 @@ export default {
   'workflows.chat.changes': 'পরিবর্তন',
   'workflows.chat.unread': 'নতুন উত্তর: {n}',
   'workflows.updating': 'আপডেট হচ্ছে…',
+  'workflows.notSaved': 'সংরক্ষিত হয়নি',
   'workflows.madeBy': '{bot} একটি ওয়ার্কফ্লো বানিয়েছে',
   'workflows.open': 'খুলুন',
   'workflows.lock.newer': 'নতুন AppuBot দিয়ে তৈরি। সম্পাদনা করতে আপডেট করুন।',

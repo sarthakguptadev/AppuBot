@@ -1503,6 +1503,7 @@ export const en = {
   'workflows.chat.changes': 'Changes',
   'workflows.chat.unread': 'New replies: {n}',
   'workflows.updating': 'Updating…',
+  'workflows.notSaved': 'Not saved',
   'workflows.madeBy': 'New workflow from {bot}',
   'workflows.open': 'Open',
   'workflows.lock.newer': 'Made with a newer AppuBot. Update to edit it.',

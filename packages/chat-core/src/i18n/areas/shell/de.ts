@@ -1448,6 +1448,7 @@ export default {
   'workflows.chat.changes': 'Änderungen',
   'workflows.chat.unread': 'Neue Antworten: {n}',
   'workflows.updating': 'Wird aktualisiert…',
+  'workflows.notSaved': 'Nicht gespeichert',
   'workflows.madeBy': '{bot} hat einen Workflow erstellt',
   'workflows.open': 'Öffnen',
   'workflows.lock.newer': 'Mit einer neueren AppuBot-Version erstellt. Aktualisiere, um ihn zu bearbeiten.',

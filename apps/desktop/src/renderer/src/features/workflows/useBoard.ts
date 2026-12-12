@@ -1,8 +1,11 @@
 // One workflow's board as it's edited: its steps and connections, what's picked, undo and redo (100 deep), and the
-// save to the computer a moment after the last change. The computer's copy wins while nothing here waits to be saved.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// save to the computer a moment after the last change (boardSync.ts). A copy from the computer (another window, the
+// chat's bot) is put together with what's unsaved here, and the undo steps keep it: undo takes back only what was
+// done here.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Workflow } from '@appubot/protocol';
-import { saveWorkflow } from './workflowsClient';
+import { boardSync, letGo, type SaveState } from './boardSync';
+import { rebaseHistory, sameBoard } from './boardMerge';
 import type { BoardDoc } from './boardOps';
 
 export type { BoardDoc };
@@ -32,7 +35,9 @@ export const docOf = (w: Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotati
   ({ nodes: w.nodes, edges: w.edges, groups: w.groups ?? NO_GROUPS, annotations: w.annotations ?? NO_MARKS, strokes: w.strokes ?? NO_STROKES });
 
 export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
-  const [doc, setDoc] = useState<BoardDoc>(() => docOf(w));
+  // a saved workflow's board saves through its sync (boardSync.ts); a blank one, or a version on screen, through `persist`
+  const sync = useMemo(() => (persist ? null : boardSync(w)), [persist ? null : w.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [doc, setDoc] = useState<BoardDoc>(() => { if (!sync) return docOf(w); sync.seen(w); return sync.doc; });
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const history = useRef<History>({ past: [], future: [] });
   const [, bump] = useState(0);
@@ -40,21 +45,45 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
   docRef.current = doc;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // where a save goes: read when it goes, so one waiting as a blank workflow is saved under its new id goes there
-  const target = useRef({ id: w.id, persist });
-  target.current = { id: w.id, persist };
+  const target = useRef({ sync, persist });
+  target.current = { sync, persist };
   const flush = useCallback(() => {
     if (!timer.current) return;
     clearTimeout(timer.current);
     timer.current = null;
-    const { id, persist: keep } = target.current;
-    if (keep) keep(docRef.current);
-    else void saveWorkflow(id, docRef.current);
+    const { sync: s, persist: keep } = target.current;
+    if (s) s.save();
+    else keep?.(docRef.current);
   }, []);
-  useEffect(() => { if (!timer.current) setDoc(docOf(w)); }, [w.nodes, w.edges, w.groups, w.annotations, w.strokes]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => flush(), [flush]);
 
+  const show = (next: BoardDoc) => {
+    docRef.current = next;
+    setDoc(next);
+    setSelected((s) => (s.size ? new Set([...s].filter((id) => next.nodes.some((n) => n.id === id) || next.annotations.some((a) => a.id === id))) : s));
+  };
+  // the computer's copy came in: the board keeps what's unsaved here on top of it, and the undo steps keep it too
+  useEffect(() => {
+    if (!sync) return;
+    const off = sync.listen({
+      outside: (o) => {
+        history.current = { past: rebaseHistory(history.current.past, o.from, o.to), future: rebaseHistory(history.current.future, o.from, o.to) };
+        show(o.doc);
+        bump((n) => n + 1);
+      },
+      changed: () => bump((n) => n + 1),
+    });
+    // a blank workflow just saved: what was changed here since goes on top of the computer's copy
+    if (docRef.current !== sync.doc && !sameBoard(docRef.current, sync.doc)) { sync.edit(docRef.current); sync.save(); }
+    return () => { off(); letGo(sync); };
+  }, [sync]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (sync) sync.seen(w);
+    else if (!timer.current) setDoc(docOf(w));
+  }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const save = () => {
+    target.current.sync?.edit(docRef.current);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_MS);
   };
@@ -77,9 +106,7 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
     const r = fn(history.current, docRef.current);
     if (!r) return;
     history.current = r.h;
-    docRef.current = r.doc;
-    setDoc(r.doc);
-    setSelected((s) => new Set([...s].filter((id) => r.doc.nodes.some((n) => n.id === id) || r.doc.annotations.some((a) => a.id === id))));
+    show(r.doc);
     bump((n) => n + 1);
     save();
   };
@@ -88,6 +115,12 @@ export function useBoard(w: Workflow, persist?: (doc: BoardDoc) => void) {
     doc, change, flush, selected, setSelected,
     undo: () => move(undoOf), redo: () => move(redoOf),
     canUndo: history.current.past.length > 0, canRedo: history.current.future.length > 0,
+    /** how the board's saves stand: saved (or saving), or held back by the connection or a refusal */
+    saveState: (sync?.state ?? 'saved') as SaveState,
+    /** Try again */
+    retry: () => { flush(); sync?.retry(); },
+    /** once what's changed has gone to the computer (or can't go now) */
+    settled: (): Promise<void> => { flush(); return sync?.settled() ?? Promise.resolve(); },
   };
 }
 export type Board = ReturnType<typeof useBoard>;

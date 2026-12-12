@@ -290,6 +290,21 @@ describe('workflows', () => {
     wf.delete(a.id);
   });
 
+  it('saves over only the copy a save was made from, and moves its time on with every save', () => {
+    const wf = core.services.workflows;
+    const t0 = trigger();
+    const w = wf.create({ name: 'Two windows', nodes: [t0] });
+    const a = wf.update(w.id, { nodes: [t0, prompt('from one window')] }, w.updatedAt);
+    expect(a.updatedAt).toBeGreaterThan(w.updatedAt);
+    const b = wf.update(a.id, { name: 'Again' });
+    expect(b.updatedAt).toBeGreaterThan(a.updatedAt);
+    let refused: unknown;
+    try { wf.update(w.id, { nodes: [t0] }, w.updatedAt); } catch (e) { refused = e; }
+    expect(refused).toMatchObject({ code: 'conflict', data: { id: w.id, updatedAt: b.updatedAt } });
+    expect(wf.list().find((x) => x.id === w.id)!.nodes).toHaveLength(2);
+    wf.delete(w.id);
+  });
+
   it('saves versions: an edit (at most every few minutes), before a run, and before a restore, which brings a board back', async () => {
     const wf = core.services.workflows;
     const t0 = trigger();

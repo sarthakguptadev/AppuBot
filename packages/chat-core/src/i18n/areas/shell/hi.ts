@@ -1448,6 +1448,7 @@ export default {
   'workflows.chat.changes': 'बदलाव',
   'workflows.chat.unread': 'नए जवाब: {n}',
   'workflows.updating': 'अपडेट हो रहा है…',
+  'workflows.notSaved': 'सहेजा नहीं गया',
   'workflows.madeBy': '{bot} ने एक वर्कफ़्लो बनाया',
   'workflows.open': 'खोलें',
   'workflows.lock.newer': 'नए AppuBot से बना है। बदलने के लिए अपडेट करें।',

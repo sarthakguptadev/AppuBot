@@ -624,7 +624,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
     'workflows.list': () => s.workflows.list(),
     'workflows.create': (p) => s.workflows.create(p),
-    'workflows.update': (p) => s.workflows.update(p.id, p.patch),
+    'workflows.update': (p) => s.workflows.update(p.id, p.patch, p.base),
     'workflows.delete': (p) => s.workflows.delete(p.id),
     'workflows.versions': (p) => s.workflows.versions(p.id),
     'workflows.version': (p) => s.workflows.version(p.id, p.versionId),
