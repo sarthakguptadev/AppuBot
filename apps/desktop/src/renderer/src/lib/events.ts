@@ -461,9 +461,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (n.kind && toastHere(s)) return;
       // a group's notice (a member's report, its goal done or stuck): the room on screen needs none
       if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
-      // a workflow's (an approval waiting, a run that failed): Open goes to it
+      // a workflow's (an approval waiting, a run that failed, one of its threads asking): it opens the workflow, at the
+      // step when it names one, never the thread it may carry (that is for a phone)
       const wf = n.workflowId;
-      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf, n.workflowStep); } }] } : {}) });
+      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, ...(wf ? { workflowId: wf, ...(n.workflowStep ? { workflowStep: n.workflowStep } : {}) } : { threadId: n.threadId }), ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf, n.workflowStep); } }] } : {}) });
       return;
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */

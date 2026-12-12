@@ -74,9 +74,11 @@ export class NotificationsService {
    * (`kind`), which follows the same rule (`lib/store.ts` `toastHere`).
    */
   notify(given: NotifyOptions): void {
-    // a phone answers in the thread itself (it has no board): only this computer's notice goes to the workflow
+    // a phone answers in the thread itself (it has no board): only this computer opens the workflow
     const o = this.onBoard(given);
-    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    // the event keeps the thread a workflow's notice is about: a phone on the live link opens it there (this window
+    // opens the workflow instead, by `workflowId`)
+    const payload = { id: newId('ntf'), title: o.title, body: o.body ?? '', threadId: o.computer ? undefined : given.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     if (o.push) {
