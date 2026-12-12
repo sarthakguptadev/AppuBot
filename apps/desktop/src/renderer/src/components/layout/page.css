@@ -37,7 +37,9 @@
   --page-blur: blur(40px) saturate(1.4);
   --page-blur-clear: blur(16px) saturate(1.6);
 
-  --page-canvas: #f7f7f8;
+  /* the page itself (the panel, the board, its joined tab): the background's page tone, a clear step off the chrome
+     round it (the rail and the top bar, on the sidebar's tone), as the chat sits beside its list */
+  --page-canvas: var(--ab-tone-page);
   --page-edge: color-mix(in srgb, var(--ab-fg) 7%, transparent);
   --page-line: #e3e3e6;
   --page-card: #ffffff;
@@ -83,11 +85,12 @@
   --page-pressed: color-mix(in srgb, var(--page-fg) 10%, transparent);
 }
 :root.dark {
-  --page-canvas: #0d0d0d;
-  --page-edge: color-mix(in srgb, var(--ab-fg) 3.5%, transparent);
+  --page-canvas: var(--ab-tone-page);
+  --page-edge: color-mix(in srgb, var(--ab-fg) 6%, transparent);
   --page-line: #222222;
-  --page-card: #1a1a1a;
-  --page-card-ring: #1f1f1f;
+  /* a card stands a step off the page (#171717) */
+  --page-card: #1f1f1f;
+  --page-card-ring: #272727;
   --page-panel: #242424;
   --page-chip: #2a2a2a;
   --page-bar: #1e1e1e;

@@ -32,8 +32,8 @@ export const DEFAULT_PALETTE = 'appubot';
 export const PALETTES: readonly Palette[] = [
   {
     id: 'appubot', name: 'AppuBot',
-    light: { side: '#f7f7f7', page: '#fdfdfd', raised: '#ffffff', ink: '#1c1c1c', accent: '#ee7944' },
-    dark: { side: '#0e0e0e', page: '#121212', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
+    light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff', ink: '#1c1c1c', accent: '#ee7944' },
+    dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
   },
   {
     id: 'mono', name: 'Mono',

@@ -34,7 +34,7 @@ export interface Background {
 export const DEFAULT_BACKGROUND: BackgroundId = 'neutral';
 
 export const BACKGROUNDS: readonly Background[] = [
-  { id: 'neutral', name: 'Neutral', light: { side: '#f7f7f7', page: '#fdfdfd', raised: '#ffffff' }, dark: { side: '#0e0e0e', page: '#121212', raised: '#1f1f1f' } },
+  { id: 'neutral', name: 'Neutral', light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff' }, dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f' } },
   { id: 'slate', name: 'Slate', light: { side: '#f1f6fc', page: '#fafcff', raised: '#ffffff' }, dark: { side: '#0a0e14', page: '#0e1218', raised: '#182029' } },
   { id: 'ocean', name: 'Ocean', light: { side: '#eef7f9', page: '#f9fdfe', raised: '#ffffff' }, dark: { side: '#081011', page: '#0b1416', raised: '#132225' } },
   { id: 'moss', name: 'Moss', light: { side: '#f1f8f2', page: '#fafdfb', raised: '#ffffff' }, dark: { side: '#0a100b', page: '#0e140f', raised: '#18221a' } },
