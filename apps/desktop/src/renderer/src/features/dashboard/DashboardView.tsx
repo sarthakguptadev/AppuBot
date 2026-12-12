@@ -103,7 +103,7 @@ function WindowButton() {
   const label = t('dashboard.openWindow');
   return (
     <Tooltip label={label} side="bottom">
-      <button type="button" aria-label={label} onClick={open} className="dash-head-icon no-drag"><Icon icon={AppWindow} size={17} /></button>
+      <button type="button" aria-label={label} onClick={open} className="page-top-icon"><Icon icon={AppWindow} size={17} /></button>
     </Tooltip>
   );
 }
@@ -130,7 +130,7 @@ function Notice({ text }: { text: string }) {
   return (
     <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
-      <p className="min-w-0 text-[14px] leading-5 text-[var(--dash-muted)]">{text}</p>
+      <p className="min-w-0 text-[14px] leading-5 text-[var(--page-muted)]">{text}</p>
     </div>
   );
 }
@@ -359,8 +359,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--dash-fg)]">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--dash-muted)]">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--page-muted)]">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu
@@ -393,7 +393,7 @@ function SelfMark({ failed }: { failed: boolean }) {
   const label = failed ? t('dashboard.selfFailed') : t('dashboard.selfUpdating');
   return (
     <Tooltip label={label}>
-      <span role="img" tabIndex={0} aria-label={label} className={cn('dash-control grid size-5 shrink-0 place-items-center rounded-[6px]', failed ? 'text-warning' : 'text-[var(--dash-muted)]')}>
+      <span role="img" tabIndex={0} aria-label={label} className={cn('dash-control grid size-5 shrink-0 place-items-center rounded-[6px]', failed ? 'text-warning' : 'text-[var(--page-muted)]')}>
         <Icon icon={failed ? AlertTriangle : RefreshCw} size={13} />
       </span>
     </Tooltip>
