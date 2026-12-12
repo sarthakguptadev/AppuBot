@@ -290,7 +290,7 @@ function Totals({ data }: { data: UsageSummary }) {
   return (
     <section className="usage-card">
       <h2 className={cn(SECTION_TITLE, 'flex h-7 items-center ps-1')}>{t('prefs.title.usage.totals')}</h2>
-      <dl className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2">
+      <dl className="mt-3 grid grid-cols-1 gap-2 @min-[640px]:grid-cols-3">
         {cells.map(([label, value]) => (
           <div key={label} className="min-w-0 rounded-[10px] bg-[var(--u-panel)] px-3 py-2.5">
             <dt className={MUTED}>{label}</dt>
