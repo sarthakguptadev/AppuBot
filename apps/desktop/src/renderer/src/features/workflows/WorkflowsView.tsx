@@ -26,7 +26,7 @@ import { VersionBar } from './Versions';
 import { ImportDialog, exportWorkflow, pickWorkflowFile } from './WorkflowFile';
 import { StartPicker } from './StartPicker';
 import { WorkflowAccessContext, lockOf, type WorkflowLock } from './access';
-import { takeWanted, useWanted } from './madeToast';
+import { setWorkflowOnScreen, takeStep, takeWanted, useWanted } from './madeToast';
 import { WORKFLOWS_KEY, needsNewerApp, useWorkflowSupport, answerRun, asWorkflows, createWorkflow, deleteWorkflow, loadOlderRuns, loadRuns, loadVersion, loadVersions, loadWorkflows, restoreVersion, useVersions, retryRun, runWorkflow, saveWorkflow, stopRun, useRuns } from './workflowsClient';
 import { cameraOn } from './runTone';
 import { toolForKey } from './toolStyle';
@@ -114,6 +114,7 @@ export function WorkflowsView() {
     setTrail(visit(trail, id, shownId || undefined));
     setTabs(openTab(drawn, id), id);
   };
+  useEffect(() => { setWorkflowOnScreen(shownId || null); return () => setWorkflowOnScreen(null); }, [shownId]);
   const wanted = useWanted((s) => s.id);
   useEffect(() => {
     const id = takeWanted((x) => known.has(x));
@@ -354,6 +355,15 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
     const s = nodeSize(n);
     h.setCamera(cameraOn({ x: n.x, y: n.y, w: s.w, h: s.h }, h.view, h.camera.zoom));
   };
+  // a notice about a step (its bot asking, or waiting on an approval) opens the board on it, picked, with its run
+  const wantedStep = useWanted((x) => x.step);
+  useEffect(() => {
+    const id = takeStep(w.id, (x) => board.doc.nodes.some((n) => n.id === x));
+    if (!id) return;
+    setViewing(null);
+    board.setSelected(new Set([id]));
+    requestAnimationFrame(() => handle.current?.centerOn(id));
+  }, [w.id, wantedStep, board.doc.nodes]); // eslint-disable-line react-hooks/exhaustive-deps
   const canTidy = board.doc.nodes.length > 1;
   const hasSchedule = board.doc.nodes.some((n) => n.kind === 'trigger' && n.trigger.type === 'schedule');
   const paused = !w.enabled && hasSchedule;

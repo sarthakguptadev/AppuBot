@@ -36,14 +36,14 @@ export default function App() {
   // a call opened from the menu bar ends voice mode here (one conversation at a time)
   useEffect(() => native().onEndVoice(() => { if (getState().voiceMode) endVoice(); }), []);
   // the menu bar menu's Settings… and bot items open their place here
-  useEffect(() => native().onNavigate(({ to, id, computer, groupId }) => {
+  useEffect(() => native().onNavigate(({ to, id, computer, groupId, step }) => {
     // a clicked notification: its chat, on the computer it is on (which comes on screen first)
     if (to === 'chat') { void openOnComputer(computer ?? 'local', { threadId: id, groupId }); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     const ready = () => getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud';
     if (to === 'settings') { if (ready()) ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
-    else if (to === 'workflow') { if (id && ready()) openWorkflow(id); }
+    else if (to === 'workflow') { if (id && ready()) openWorkflow(id, step); }
     // Open in AppuBot on an app's page at appu.bot: Connect apps on that app, adding it (a link that launched the app
     // waits until the window is on its computer: getting there closes the dialog)
     else if (to === 'apps') whenPlaced(() => { if (ready()) ui.openApps('browse', id, true); });

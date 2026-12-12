@@ -89,7 +89,8 @@ export class ThreadsService {
   /** A page of all the bot's threads as one history, newest backwards (`bots.history`). */
   history(botId: string, o: Omit<MethodParams<'bots.history'>, 'id'>): { messages: Message[]; hasMore: boolean } {
     this.ctx.s.bots.require(botId);
-    const ids = this.conversationThreads(botId).map((t) => t.id);
+    // a workflow's own threads (its chat, its steps') are read on its board, not in the bot's chat
+    const ids = this.conversationThreads(botId).filter((t) => !t.workflow).map((t) => t.id);
     return this.store.page(ids, { before: o.before, limit: o.limit ?? 100, since: o.since, max: 1000 });
   }
 

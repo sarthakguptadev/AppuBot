@@ -17,7 +17,7 @@
  * says hello again. Its notices and failed replies show as on screen, carrying the computer a click opens them on.
  */
 import { create } from 'zustand';
-import { shownPreview, type Bot, type EventName, type EventPayload, type Group, type Part, type Snapshot, type Thread } from '@appubot/protocol';
+import { ownThread, shownPreview, type Bot, type EventName, type EventPayload, type Group, type Part, type Snapshot, type Thread } from '@appubot/protocol';
 import { botWorkMood, type BotMood } from '@appubot/chat-core';
 import { isSideView, pushToast, toastHere, ui, getState } from '../../lib/store';
 import { t } from '../../lib/i18n';
@@ -115,7 +115,7 @@ export function macRoster(r: Roster | undefined, event: EventName | 'hello', pay
 function replyUnread(key: string, r: Roster | undefined, d: EventPayload<'message.completed'>): void {
   const th = r?.threads.find((x) => x.id === d.threadId);
   if (!th) return;
-  if (th.source !== 'channel' && th.source !== 'group' && d.status !== 'cancelled' && !d.nothingNew) ui.markUnread(d.threadId, d.messageId);
+  if (th.source !== 'channel' && ownThread(th) && d.status !== 'cancelled' && !d.nothingNew) ui.markUnread(d.threadId, d.messageId);
   if (d.status === 'error' && !isSideView() && toastHere(getState())) pushToast({ title: t('app.toast.runFailed'), body: d.error ?? t('app.toast.runFailed.body'), level: 'error', threadId: d.threadId, computer: key });
 }
 
@@ -126,7 +126,7 @@ function replyUnread(key: string, r: Roster | undefined, d: EventPayload<'messag
  */
 function missedReplies(before: Roster, after: Roster): void {
   for (const th of after.threads) {
-    if (th.status !== 'idle' || th.source === 'channel' || th.source === 'group') continue;
+    if (th.status !== 'idle' || th.source === 'channel' || !ownThread(th)) continue;
     const was = before.threads.find((x) => x.id === th.id);
     if (!was || th.updatedAt <= was.updatedAt || !shownPreview(th.lastMessagePreview) || th.lastMessagePreview === was.lastMessagePreview) continue;
     ui.markUnread(th.id);

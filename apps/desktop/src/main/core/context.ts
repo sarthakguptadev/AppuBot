@@ -313,7 +313,7 @@ export interface CoreDeps {
   /** a notification about a setting was clicked: the window comes forward on that Settings section */
   openSettings?: (section: string) => void;
   /** a notification about a workflow was clicked: the window comes forward on it in Workflows */
-  openWorkflow?: (id: string) => void;
+  openWorkflow?: (id: string, step?: string) => void;
   /** a voice call from the menu bar is open (`electron/voiceBar.ts`): a downloaded update doesn't restart meanwhile */
   voiceCallOpen?: () => boolean;
   /** the main window is out of sight (menu bar only): the relaunch after an update stays that way */

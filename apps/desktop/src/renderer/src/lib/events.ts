@@ -1,5 +1,5 @@
-import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
-import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
+import { applyDelta, groupChatOf, groupChats, messagePreview, ownThread, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
+import { FRAME_RING, arriveMessage, byId, chatInFront, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, dismissToast, seenOnScreen, setState, toastHere, ui, updateMessage, upsertBy, upsertThread, type Toast } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
@@ -7,7 +7,8 @@ import { settingsFromServer } from './choices';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
-import { openWorkflow } from '../features/workflows/madeToast';
+import { boardSpotOf, openWorkflow, workflowOnScreen } from '../features/workflows/madeToast';
+import { useRuns } from '../features/workflows/workflowsClient';
 import { endsNothingNewRun } from '@appubot/chat-core';
 import { t as tr } from './i18n';
 import { LONG_TURN_MS, playBotAct } from './botActs';
@@ -44,6 +45,21 @@ function stub(threadId: string, messageId: string): () => Message {
  * A reply's first word (a delta, a part, a question) for a message not here yet: it comes in through `arriveMessage`,
  * so it takes the working row placed under a message sent from here instead of opening a second one.
  */
+/** what a toast about `threadId` (a question, an approval, a failed reply) opens: a group's room, a workflow's board, or the chat */
+/** a workflow's own thread whose workflow is on screen: what it asks shows on the board */
+function onBoardNow(threadId: string): boolean {
+  const s = getState();
+  const spot = boardSpotOf(threadId, s.threads, useRuns.getState().byWorkflow);
+  return !!spot && workflowOnScreen(s, spot.workflowId) && document.hasFocus();
+}
+
+function toastOpens(threadId: string): Pick<Toast, 'threadId' | 'groupId' | 'groupChatId' | 'workflowId' | 'workflowStep'> {
+  const s = getState();
+  const room = groupThreadOf(s, threadId);
+  if (room) return { groupId: room.groupId, groupChatId: room.chatId };
+  return boardSpotOf(threadId, s.threads, useRuns.getState().byWorkflow) ?? { threadId };
+}
+
 function ensureReply(threadId: string, messageId: string): void {
   const c = getState().convo[threadId];
   if (c && !c.byId[messageId]) arriveMessage(threadId, stub(threadId, messageId)());
@@ -186,7 +202,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (!nothingNew) patchThreadPreview(d.threadId, conv?.byId[d.messageId]);
       // a reply you haven't looked at yet: a dot on the thread and its bot (Telegram chats are read in Telegram)
       const seen = chatInFront(s, document.hasFocus()) === d.threadId;
-      const known = s.threads.some((t) => t.id === d.threadId);
+      // a workflow's own thread (its chat, a step's) is read on its board: never unread in the bot's lists
+      const known = s.threads.some((t) => t.id === d.threadId && ownThread(t));
       if (known && !isChannelThread(s, d.threadId) && !isGroupThread(s, d.threadId) && d.status !== 'cancelled' && !seen && !nothingNew) ui.markUnread(d.threadId, d.messageId);
       const reply = conv?.byId[d.messageId];
       const botId = reply?.from?.botId ?? botOfThread(d.threadId);
@@ -194,7 +211,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (botId && d.status === 'error') playBotAct(botId, 'sad');
       else if (botId && d.status === 'complete' && reply && Date.now() - reply.createdAt >= LONG_TURN_MS) playBotAct(botId, 'proud');
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
-        pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', threadId: d.threadId });
+        pushToast({ title: tr('app.toast.runFailed'), body: d.error ?? tr('app.toast.runFailed.body'), level: 'error', ...toastOpens(d.threadId) });
       }
       return;
     }
@@ -206,10 +223,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
           m.parts.push({ type: 'question', questionId: q.questionId, question: q.question, options: q.options });
         }
       }, stub(q.threadId, q.messageId));
-      if (!seenOnScreen(getState(), q.threadId) && toastHere(getState())) {
-        // a member's question in a group opens the room, never its hidden thread
-        const room = groupThreadOf(getState(), q.threadId);
-        pushToast({ title: tr('app.toast.question'), body: q.question, level: 'info', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: q.threadId }) });
+      if (!seenOnScreen(getState(), q.threadId) && !onBoardNow(q.threadId) && toastHere(getState())) {
+        // a member's question in a group opens the room, and a workflow's its board, never the hidden thread
+        pushToast({ title: tr('app.toast.question'), body: q.question, level: 'info', ...toastOpens(q.threadId) });
       }
       return;
     }
@@ -218,9 +234,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'permission.requested': {
       const p = payload as P<'permission.requested'>;
       setState((s) => ({ pendingPermissions: upsertBy(s.pendingPermissions, p, byId) }));
-      if (!seenOnScreen(getState(), p.threadId) && toastHere(getState())) {
-        const room = groupThreadOf(getState(), p.threadId);
-        pushToast({ title: tr('app.toast.approval'), body: p.title, level: 'warning', ...(room ? { groupId: room.groupId, groupChatId: room.chatId } : { threadId: p.threadId }) });
+      if (!seenOnScreen(getState(), p.threadId) && !onBoardNow(p.threadId) && toastHere(getState())) {
+        pushToast({ title: tr('app.toast.approval'), body: p.title, level: 'warning', ...toastOpens(p.threadId) });
       }
       return;
     }
@@ -448,7 +463,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (n.groupId && s.selectedGroupId === n.groupId && s.settingsSection === null) return;
       // a workflow's (an approval waiting, a run that failed): Open goes to it
       const wf = n.workflowId;
-      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf); } }] } : {}) });
+      const id = pushToast({ id: n.id, title: n.title, body: n.body, level: n.level, threadId: n.threadId, ...(n.groupId ? { groupId: n.groupId } : {}), ...(wf ? { actions: [{ label: tr('workflows.open'), primary: true, onClick: () => { dismissToast(id); openWorkflow(wf, n.workflowStep); } }] } : {}) });
       return;
     }
     /* ---------- AppuBot Cloud: the Mac's account (features/cloud keeps it; main raises the notices) ---------- */

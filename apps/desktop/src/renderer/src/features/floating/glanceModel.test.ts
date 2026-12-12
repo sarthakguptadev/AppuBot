@@ -86,11 +86,12 @@ describe('chatsToLoad', () => {
   const waiting = { id: 'a', status: 'waiting' };
   const idle = { id: 'b', status: 'idle' };
   const room = { id: 'c', status: 'waiting', source: 'group' };
+  const step = { id: 'd', status: 'waiting', workflow: { id: 'wf', runId: 'run_1' } };
   const entry = (o: { loaded?: boolean; loading?: boolean } = {}) => ({ loaded: false, loading: false, ...o });
 
   it('fetches a waiting chat once, however often the store changes before it is in', () => {
     const asked = new Set<string>();
-    expect(chatsToLoad([waiting, idle, room], {}, asked)).toEqual(['a']);
+    expect(chatsToLoad([waiting, idle, room, step], {}, asked)).toEqual(['a']);
     expect(chatsToLoad([waiting, idle, room], { a: entry() }, asked)).toEqual([]);
     expect(chatsToLoad([waiting, idle, room], { a: entry({ loading: true }) }, asked)).toEqual([]);
   });

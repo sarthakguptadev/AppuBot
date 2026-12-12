@@ -318,7 +318,7 @@ async function main(): Promise<void> {
     showApp: () => showMainWindow(),
     openChat: (to) => showChat(to),
     openSettings: (section) => showSettings(section),
-    openWorkflow: (id) => showWorkflow(id),
+    openWorkflow: (id, step) => showWorkflow(id, step),
     voiceCallOpen: () => voiceBarBot() !== null,
     windowHidden: () => { const w = mainWindow(); return !w || !w.isVisible() || w.isMinimized(); },
     // background computer use waits for the user to pause by it; not on Linux without X11, whose idle count (what

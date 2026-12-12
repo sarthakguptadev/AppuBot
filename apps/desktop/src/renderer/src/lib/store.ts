@@ -57,6 +57,9 @@ export interface Toast {
   /** a group's room to open on click (features/groups), and which of its threads */
   groupId?: string;
   groupChatId?: string;
+  /** a workflow to open on click instead (one of its own threads asked), at this step: its node id, or its chat */
+  workflowId?: string;
+  workflowStep?: string;
   /**
    * The computer that chat or room is on (`local`, `cloud`, `cloud:<team>`): a click switches to it first when
    * another one is on screen by then (features/cloud/openOn.ts). Set for every notice about a chat.

@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, BatchFrameSchema, ClientFrameSchema, GATEWAY_FEATURES, ServerFrameSchema, ConnectFrameSchema, HelloErrorFrameSchema, HelloFrameSchema, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, buildPairUrl, parsePairUrl, applyDelta, stripMarkdown, currentChat, botThreads, appOn, appsOn, withAppOn, Methods, Events, MessageSchema, BotSchema, AppsStatusSchema, AppToolkitSchema, AppConnectionSchema } from './index';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, BatchFrameSchema, ClientFrameSchema, GATEWAY_FEATURES, ServerFrameSchema, ConnectFrameSchema, HelloErrorFrameSchema, HelloFrameSchema, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, buildPairUrl, parsePairUrl, applyDelta, stripMarkdown, currentChat, botThreads, ownThread, appOn, appsOn, withAppOn, Methods, Events, MessageSchema, BotSchema, AppsStatusSchema, AppToolkitSchema, AppConnectionSchema } from './index';
 
 test('pair url round-trips', () => {
   const url = buildPairUrl({ hosts: ['100.91.133.6', 'mac.tail.ts.net'], port: 7890, code: '123456', hostName: 'Mac' });
@@ -53,6 +53,19 @@ test('currentChat follows the thread started or sent to last; botThreads lists a
   assert.equal(currentChat([t('x', 1, { lastActiveAt: 9 }), t('y', 2, { lastActiveAt: 9 })], 'b1')?.id, 'y');
   const list = botThreads([t('a', 1, { updatedAt: 3 }), t('b', 2, { updatedAt: 8 }), t('tg', 4, { updatedAt: 20, source: 'channel' }), { ...t('c', 1), botId: 'b2' }], 'b1');
   assert.deepEqual(list.map((x) => x.id), ['tg', 'b', 'a']);
+});
+
+test('a workflow\'s own threads (its chat, its steps\') and a group\'s are no chats of the bot\'s', () => {
+  const t = (id: string, extra: { source?: 'desktop' | 'group'; workflow?: { id: string; runId: string } } = {}) => ({ id, botId: 'b1', createdAt: 1, updatedAt: 1, source: extra.source ?? 'desktop', ...(extra.workflow ? { workflow: extra.workflow } : {}) });
+  const step = t('step', { workflow: { id: 'wf', runId: 'run_1' } });
+  const chat = t('chat', { workflow: { id: 'wf', runId: 'chat' } });
+  const room = t('room', { source: 'group' });
+  assert.equal(ownThread(t('mine')), true);
+  assert.equal(ownThread(step), false);
+  assert.equal(ownThread(chat), false);
+  assert.equal(ownThread(room), false);
+  assert.deepEqual(botThreads([t('mine'), step, chat, room], 'b1').map((x) => x.id), ['mine']);
+  assert.equal(currentChat([t('mine'), { ...step, createdAt: 9 }, { ...chat, createdAt: 9 }], 'b1')?.id, 'mine');
 });
 
 test('apps: status never carries tokens, catalog pages default, connect takes a slug, agent calls are bounded', () => {

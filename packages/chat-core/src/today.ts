@@ -4,7 +4,7 @@
  * read. Done: everything else that finished. Each item is one chat, named after the routine whose run is its newest
  * activity. Chats still working and a group room's threads aren't listed; approvals and questions are, however old.
  */
-import type { Routine, Thread } from '@appubot/protocol';
+import { ownThread, type Routine, type Thread } from '@appubot/protocol';
 
 /** how far back the page and the digest look */
 export const TODAY_WINDOW_MS = 24 * 60 * 60_000;
@@ -24,7 +24,7 @@ export interface TodayItem {
 }
 
 export interface TodayInput {
-  threads: readonly (Pick<Thread, 'id' | 'botId' | 'status' | 'source' | 'goal' | 'lastMessagePreview' | 'updatedAt' | 'createdAt' | 'lastActiveAt'> & { task?: unknown })[];
+  threads: readonly (Pick<Thread, 'id' | 'botId' | 'status' | 'source' | 'goal' | 'lastMessagePreview' | 'updatedAt' | 'createdAt' | 'lastActiveAt'> & { task?: unknown; workflow?: unknown })[];
   routines: readonly Pick<Routine, 'name' | 'lastRunAt' | 'lastThreadId'>[];
   /** threads with an approval waiting */
   waiting: ReadonlySet<string>;
@@ -46,7 +46,7 @@ export function todayItems(i: TodayInput): TodayItem[] {
   }
   const out: TodayItem[] = [];
   for (const t of i.threads) {
-    if (t.source === 'group') continue;
+    if (!ownThread(t)) continue;
     const at = Math.max(t.updatedAt, t.lastActiveAt ?? 0);
     const run = runs.get(t.id);
     // the run came after anything the person sent there: it is what the chat did last

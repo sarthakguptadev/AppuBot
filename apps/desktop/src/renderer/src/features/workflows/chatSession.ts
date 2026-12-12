@@ -67,7 +67,7 @@ export function chatEntries(messages: readonly Message[], cards: readonly ChatCa
 export const messageText = (m: Pick<Message, 'parts'>): string => m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n').trim();
 
 /** A message has something to show: words or files (a reply still at work with nothing said yet shows in the header). */
-export const shownMessage = (m: Message): boolean => !!messageText(m) || m.parts.some((p) => p.type === 'file' || p.type === 'image') || (m.role === 'agent' && m.status === 'error');
+export const shownMessage = (m: Message): boolean => !!messageText(m) || m.parts.some((p) => p.type === 'file' || p.type === 'image' || (p.type === 'question' && m.role === 'agent')) || (m.role === 'agent' && m.status === 'error');
 
 /** what the bot is doing, for the header while it works: its latest tool's title, when it has one */
 export function workingOn(m: Message | undefined): string | undefined {

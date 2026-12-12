@@ -36,6 +36,7 @@ describe('the chat\'s cards', () => {
     expect(shownMessage(working)).toBe(false);
     expect(workingOn(working)).toBe('Reading the workflow');
     expect(shownMessage(msg('f', 'agent', [], 'error'))).toBe(true);
+    expect(shownMessage(msg('q', 'agent', [{ type: 'question', questionId: 'q1', question: 'Skip holidays?', options: ['Yes', 'No'] }], 'streaming'))).toBe(true);
     expect(messageText(msg('t', 'agent', [{ type: 'text', text: ' a ' }, { type: 'text', text: 'b' }]))).toBe('a \n\nb');
   });
 });

@@ -53,8 +53,8 @@ function OwnAnswerRow({ disabled, inputRef, onAnswer }: { disabled: boolean; inp
 
 const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
 
-/** `expired`: the turn ended without an answer, so the options no longer go anywhere. */
-export function QuestionCard({ part, botName, expired }: { part: QuestionPart; botName: string; expired: boolean }) {
+/** `expired`: the turn ended without an answer, so the options no longer go anywhere. `keys`: a letter picks an answer (off where the letters are the page's own). */
+export function QuestionCard({ part, botName, expired, keys = true }: { part: QuestionPart; botName: string; expired: boolean; keys?: boolean }) {
   // an answer shows as given the moment it's picked (lib/actions.ts `answerQuestion`: back, with an error, if refused)
   const t = useT();
   const pendingAnswer = usePendingAnswers((s) => s[part.questionId]);
@@ -70,7 +70,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
 
   // a row's letter (or its number) picks it while focus is not in a text field
   useEffect(() => {
-    if (!open) return;
+    if (!open || !keys) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       const key = e.key.toUpperCase();
@@ -91,7 +91,7 @@ export function QuestionCard({ part, botName, expired }: { part: QuestionPart; b
       data-answered={answer ? true : undefined}
       // its answers while it waits for one, each with its letter; its question to copy
       onContextMenu={contextMenu([
-        ...(open ? part.options.map((o, i) => ({ label: o, ...(i < KEYS ? { shortcut: String.fromCharCode(65 + i) } : {}), onSelect: () => submit(o) })) : []),
+        ...(open ? part.options.map((o, i) => ({ label: o, ...(keys && i < KEYS ? { shortcut: String.fromCharCode(65 + i) } : {}), onSelect: () => submit(o) })) : []),
         'separator',
         { label: t('ctx.copyQuestion'), icon: Copy, onSelect: () => void navigator.clipboard.writeText(part.question) },
       ])}

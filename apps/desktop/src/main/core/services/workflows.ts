@@ -387,6 +387,15 @@ export class WorkflowsService {
     return took;
   }
 
+  /** the step whose thread `threadId` is, in the newest run that has it (its node id) */
+  stepOf(threadId: string): string | undefined {
+    for (const r of [...this.allRuns()].reverse()) {
+      const i = r.stepRuns.findIndex((s) => s.threadId === threadId);
+      if (i >= 0) return r.nodes[i]?.id;
+    }
+    return undefined;
+  }
+
   /** the conversations the bots' accounts had messages from lately, newest first */
   places(): WorkflowPlace[] { return this.placesFile.get(); }
 

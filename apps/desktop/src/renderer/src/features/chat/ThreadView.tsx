@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { currentChat, type PermissionRequest } from '@appubot/protocol';
+import { currentChat, ownThread, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
@@ -103,8 +103,8 @@ export function ThreadView() {
   // docked: the thread on screen's and a Telegram chat's (the same bot asking, answered here); others: a notice
   const [docked, elsewhere] = useMemo(() => {
     if (!bot) return [NONE, NONE];
-    // a group thread's approvals show in the room (GroupView), never here
-    const mine = allPending.filter((p) => p.botId === bot.id && threads.find((t) => t.id === p.threadId)?.source !== 'group').sort((a, b) => a.createdAt - b.createdAt);
+    // a group thread's approvals show in the room (GroupView) and a workflow thread's on its board, unless it is the one on screen
+    const mine = allPending.filter((p) => { const th = threads.find((t) => t.id === p.threadId); return p.botId === bot.id && (!th || ownThread(th) || th.id === thread?.id); }).sort((a, b) => a.createdAt - b.createdAt);
     const here = (p: PermissionRequest) => p.threadId === thread?.id || threads.find((t) => t.id === p.threadId)?.source === 'channel';
     return [mine.filter(here), mine.filter((p) => !here(p))];
   }, [allPending, bot, thread?.id, threads]);
