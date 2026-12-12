@@ -20,6 +20,8 @@ const SOURCE: Record<Skill['source'], { label: string; tone: BadgeTone }> = {
   bundled: { label: 'skills.source.bundled', tone: 'indigo' },
   user: { label: 'skills.source.user', tone: 'neutral' },
 };
+/** a skill added from the Marketplace */
+const MARKETPLACE = { label: 'marketplace.title', tone: 'success' } as const;
 
 /** "just now" / "5m ago" / "Mar 4" - timeAgo with a readable suffix. */
 export function ago(ts: number | undefined, now = Date.now()): string {
@@ -124,7 +126,7 @@ export function SkillsPanel() {
         ) : (
           <ul className="flex flex-col gap-px">
             {skills.map((k) => {
-              const src = SOURCE[k.source];
+              const src = k.marketplace && k.source === 'user' ? MARKETPLACE : SOURCE[k.source];
               return (
                 <li key={skillKey(k)}>
                   <button

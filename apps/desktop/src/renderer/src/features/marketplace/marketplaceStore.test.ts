@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../lib/store', () => ({ ui: { openPage: vi.fn() } }));
 
-const { categoryChips, filterSkills, marketItemFromId, openMarketApps, openMarketItem, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace } = await import('./marketplaceStore');
+const { botsWithSkill, categoryChips, filterSkills, marketItemFromId, openMarketApps, openMarketItem, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace } = await import('./marketplaceStore');
 const { ui } = await import('../../lib/store');
 
 const COMMIT = 'c82f95bc9d46711013adb11f692bcd915f559ce0';
@@ -18,6 +18,13 @@ describe('the Marketplace', () => {
     expect(filterSkills(skills, 'pdf things', '').map((s) => s.slug)).toEqual(['pdf']);
     expect(filterSkills(skills, '', 'documents').map((s) => s.slug)).toEqual(['pdf', 'docx']);
     expect(filterSkills(skills, 'ann', 'design').map((s) => s.slug)).toEqual(['taste']);
+  });
+
+  it('knows which bots have a skill from the Marketplace, by its slug', () => {
+    const k = (botId: string, name: string, marketplace?: string) => ({ name, description: '', path: '', source: 'user' as const, botId, updatedAt: 1, ...(marketplace ? { marketplace } : {}) });
+    const list = [k('bot_a', 'pdf', 'pdf'), k('bot_b', 'pdf'), k('bot_c', 'pdf', 'pdf'), k('bot_a', 'docx', 'docx')];
+    expect(botsWithSkill(list, 'pdf')).toEqual(['bot_a', 'bot_c']);
+    expect(botsWithSkill(list, 'taste')).toEqual([]);
   });
 
   it('chips only the categories that hold something, with their counts', () => {

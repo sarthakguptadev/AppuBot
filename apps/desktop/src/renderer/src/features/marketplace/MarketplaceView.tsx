@@ -1,17 +1,18 @@
 // The Marketplace: every bot and skill on appu.bot and every app a bot can use, in the rail beside Workflows. The
 // header picks Bots, Skills or Apps and searches; under it, the categories as chips on a bar that stays put, then the
 // cards. A card opens its sheet (BotSheet, SkillSheet, AppSheet), where Add brings it in; a bot's or skill's own Add
-// opens the same sheet, an app's connects it. A site Add opens a sheet here too (marketplaceStore.ts), so nothing is
-// added before Add.
+// opens the same sheet, an app's connects it; a skill a bot has says Added, with those bots. A site Add opens a sheet
+// here too (marketplaceStore.ts), so nothing is added before Add.
 import { useEffect, useMemo, type CSSProperties, type KeyboardEvent } from 'react';
-import type { DirectoryBot, MarketSkill } from '@appubot/protocol';
+import type { Bot, DirectoryBot, MarketSkill } from '@appubot/protocol';
 import { AlertCircle, Search } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, Icon, cn } from '../../components/ui';
+import { BotAvatar, Button, EmptyState, Icon, Tooltip, cn } from '../../components/ui';
 import { SEGMENT, SEGMENT_TRACK, SegmentChip } from '../../components/ui/Tabs';
 import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
 import { refreshDirectory, refreshSkills, useDirectory, useSkillsIndex } from '../../lib/directory';
 import { useT } from '../../lib/i18n';
-import { categoryChips, filterBots, filterSkills, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace, type MarketTab } from './marketplaceStore';
+import { useStore } from '../../lib/store';
+import { botsWithSkill, categoryChips, filterBots, filterSkills, openMarketSheet, setMarketCategory, setMarketQuery, setMarketTab, useMarketplace, type MarketTab } from './marketplaceStore';
 import { AppSheet } from './AppSheet';
 import { AppsTab } from './AppsTab';
 import { BotSheet } from './BotSheet';
@@ -146,6 +147,13 @@ function BotCard({ bot: b }: { bot: DirectoryBot }) {
 
 function SkillCard({ skill: s }: { skill: MarketSkill }) {
   const t = useT();
+  const bots = useStore((st) => st.bots);
+  const skills = useStore((st) => st.skills);
+  const on = useMemo(() => {
+    const ids = botsWithSkill(skills, s.slug);
+    return bots.filter((b) => ids.includes(b.id));
+  }, [bots, skills, s.slug]);
+  const open = () => openMarketSheet({ kind: 'skill', slug: s.slug });
   return (
     <Card
       name={s.name}
@@ -153,7 +161,24 @@ function SkillCard({ skill: s }: { skill: MarketSkill }) {
       meta={s.author.name ? t('bots.preview.by', { name: s.author.name }) : ''}
       style={{ '--mk-tone': s.color } as CSSProperties}
       thumb={<span className="mk-skill-name">{s.name}</span>}
-      onOpen={() => openMarketSheet({ kind: 'skill', slug: s.slug })}
+      onOpen={open}
+      action={on.length ? <SkillAdded bots={on} onOpen={open} /> : undefined}
     />
+  );
+}
+
+/** a skill some bots have: the bots' faces and Added (the names on hover); it opens the sheet, to add it to another */
+function SkillAdded({ bots, onOpen }: { bots: Bot[]; onOpen: () => void }) {
+  const t = useT();
+  const label = t('marketplace.added', { name: bots.map((b) => b.name).join(', ') });
+  return (
+    <Tooltip label={label}>
+      <Button size="xs" variant="ghost" onClick={onOpen} aria-label={label} className="gap-1.5 text-muted">
+        <span className="flex shrink-0 items-center -space-x-1">
+          {bots.slice(0, 3).map((b) => <BotAvatar key={b.id} bot={b} size={16} still />)}
+        </span>
+        {t('apps.row.added')}
+      </Button>
+    </Tooltip>
   );
 }

@@ -643,7 +643,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const k = MOCK_SKILLS_INDEX.skills.find((x) => x.slug === p.slug);
       if (!k) throw notFound('Skill');
       await new Promise((r) => setTimeout(r, 600));
-      return saveSkill(p.botId, k.folder, k.line, `# ${k.name}\n\n${k.line}`);
+      return putSkill({ ...saveSkill(p.botId, k.folder, k.line, `# ${k.name}\n\n${k.line}`), marketplace: k.slug });
     },
     'skills.delete': (p) => {
       g.db.skills = g.db.skills.filter((k) => !(k.botId === p.botId && k.name === p.name));

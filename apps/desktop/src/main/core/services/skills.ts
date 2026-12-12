@@ -11,6 +11,25 @@ import { notFound, RpcError } from '../util';
 import { writeFileAtomic } from '../store';
 
 const TAUGHT_MARKER = '.appubot-taught';
+/** in a skill added from the Marketplace: which one it is (its slug, repository and commit) */
+const MARKETPLACE_MARKER = '.appubot-marketplace';
+
+let shippedByFolder: Map<string, MarketSkill> | null = null;
+/**
+ * The Marketplace skill a folder holds: the one its marker names, or, for one added before the marker was written, a
+ * skill of the shipped list with that folder name whose licence file came along (what `install` always wrote).
+ */
+function marketplaceOf(dir: string, name: string): string | undefined {
+  try {
+    const slug = (JSON.parse(readFileSync(join(dir, MARKETPLACE_MARKER), 'utf8')) as { slug?: unknown }).slug;
+    if (typeof slug === 'string' && SKILL_SLUG.test(slug)) return slug;
+  } catch { /* none, or unreadable */ }
+  shippedByFolder ??= new Map(bundledSkillsIndex().skills.map((k) => [k.folder, k]));
+  const k = shippedByFolder.get(name);
+  if (!k?.licence.file) return undefined;
+  const licence = k.path && k.licence.file.startsWith(k.path + '/') ? k.licence.file.slice(k.path.length + 1) : 'LICENSE';
+  return existsSync(join(dir, ...licence.split('/'))) ? k.slug : undefined;
+}
 
 export function skillSlug(name: string): string {
   const s = slugify(name).slice(0, 64);
@@ -69,9 +88,12 @@ export class SkillsService {
     if (!existsSync(file)) return undefined;
     const raw = readFileSync(file, 'utf8');
     const p = parseSkillMd(raw);
+    const taught = existsSync(join(dir, TAUGHT_MARKER));
+    const marketplace = taught ? undefined : marketplaceOf(dir, name);
     return {
       name, description: p.description, path: file,
-      source: existsSync(join(dir, TAUGHT_MARKER)) ? 'taught' : 'user',
+      source: taught ? 'taught' : 'user',
+      ...(marketplace ? { marketplace } : {}),
       botId: bot.id, updatedAt: Math.round(statSync(file).mtimeMs),
       ...(withBody ? { body: p.body.trim() } : {}),
     };
@@ -162,6 +184,7 @@ export class SkillsService {
         const failed = done.find((r): r is PromiseRejectedResult => r.status === 'rejected');
         if (failed) throw failed.reason;
       }
+      writeFileSync(join(temp, MARKETPLACE_MARKER), JSON.stringify({ slug: skill.slug, repo, commit, addedAt: new Date().toISOString() }));
     } catch (e) {
       rmSync(temp, { recursive: true, force: true });
       throw new RpcError('unavailable', `Couldn’t download ${skill.name}: ${(e as Error).message}`);

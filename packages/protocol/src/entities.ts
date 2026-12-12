@@ -1210,6 +1210,8 @@ export type TeachInput = z.infer<typeof TeachInputSchema>;
 export const SkillSchema = z.object({
   name: z.string(), description: z.string().default(''), path: z.string(),
   source: z.enum(['taught', 'user', 'bundled']).default('user'),
+  /** added from the Marketplace (`skills.install`): that skill's slug */
+  marketplace: z.string().optional(),
   botId: Id.optional(), updatedAt: Timestamp,
   body: z.string().optional(),
 });

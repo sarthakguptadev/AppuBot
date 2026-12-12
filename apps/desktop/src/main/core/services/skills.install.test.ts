@@ -4,7 +4,7 @@
  * beside it. A failure part way leaves what was there.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createCore, type Core } from '../app';
@@ -96,6 +96,24 @@ describe('adding a Marketplace skill', () => {
     expect(readdirSync(join(bot.workspace, '.claude', 'skills'))).toEqual(['pdf']);
     expect(asked.every((u) => u.startsWith('https://appu.bot/') || u.startsWith('https://api.github.com/repos/anthropics/skills/') || u.startsWith(`https://raw.githubusercontent.com/anthropics/skills/${COMMIT}/`))).toBe(true);
     expect(s.skills.list(bot.id).map((k) => k.name)).toEqual(['pdf']);
+  });
+
+  it('remembers it came from the Marketplace, by its slug, through an edit too', async () => {
+    const s = core.services;
+    const bot = s.bots.create({ name: 'Flo', providerId: 'claude-code' });
+    expect(await s.skills.install(bot.id, 'pdf')).toMatchObject({ name: 'pdf', source: 'user', marketplace: 'pdf' });
+    expect(s.skills.list(bot.id)).toMatchObject([{ name: 'pdf', marketplace: 'pdf' }]);
+    s.skills.save(bot.id, 'pdf', 'PDFs', 'Use it, carefully.');
+    expect(s.skills.get(bot.id, 'pdf')).toMatchObject({ marketplace: 'pdf', body: 'Use it, carefully.' });
+    expect(s.skills.save(bot.id, 'notes', 'Mine', 'Write notes.').marketplace).toBeUndefined();
+  });
+
+  it('knows one added before it was marked by its folder and the licence that came with it', () => {
+    const s = core.services;
+    const bot = s.bots.create({ name: 'Gus', providerId: 'claude-code' });
+    expect(s.skills.save(bot.id, 'grill-me', 'Grill', 'Ask.').marketplace).toBeUndefined();
+    writeFileSync(join(bot.workspace, '.claude', 'skills', 'grill-me', 'LICENSE'), 'MIT\n');
+    expect(s.skills.get(bot.id, 'grill-me').marketplace).toBe('grill-me');
   });
 
   it('brings a licence kept outside the folder as LICENSE, with its notice', async () => {

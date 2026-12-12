@@ -1,15 +1,17 @@
 // A Marketplace skill before Add: what it does, who made it and its licence, and the bot it goes to (the one on
-// screen to start). Add has the computer fetch it from its source (`skills.install`) into that bot's skills.
+// screen to start; the bots that have it say Added). Add has the computer fetch it from its source (`skills.install`)
+// into that bot's skills.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { AlertCircle, BookOpen, ChevronDown, ExternalLink } from '../../components/ui/icons';
+import { AlertCircle, BookOpen, Check, ChevronDown, ExternalLink } from '../../components/ui/icons';
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, SettingsCard } from '../../components/ui';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { useT } from '../../lib/i18n';
 import { native } from '../../lib/native';
-import { pushToast, useStore } from '../../lib/store';
+import { pushToast, setState, upsertBy, useStore } from '../../lib/store';
 import { useSkillsIndex } from '../../lib/directory';
 import { ROW_PICKER, Row } from '../bots/BotPanel';
-import { mergeBotSkills } from '../skills/SkillsPanel';
+import { skillKey } from '../skills/SkillsPanel';
+import { botsWithSkill } from './marketplaceStore';
 
 /** a computer from before `skills.install` answers this */
 export const tooOld = (e: unknown): boolean => (e instanceof GatewayError && e.code === 'unknown_method') || /unknown[_ ]method/i.test(e instanceof Error ? e.message : '');
@@ -21,6 +23,8 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
   const skill = useMemo(() => index?.skills.find((s) => s.slug === slug), [index, slug]);
   const bots = useStore((s) => s.bots);
   const selected = useStore((s) => s.selectedBotId);
+  const allSkills = useStore((s) => s.skills);
+  const has = useMemo(() => new Set(slug ? botsWithSkill(allSkills, slug) : []), [allSkills, slug]);
   const [botId, setBotId] = useState<string>('');
   const [adding, setAdding] = useState(false);
   useEffect(() => {
@@ -29,13 +33,14 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
     setBotId(bots.some((b) => b.id === selected) ? selected! : bots[0]?.id ?? '');
   }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const bot = bots.find((b) => b.id === botId);
+  const added = !!bot && has.has(bot.id);
 
   const add = async () => {
-    if (!skill || !bot || adding) return;
+    if (!skill || !bot || adding || added) return;
     setAdding(true);
     try {
-      const added = await rpc('skills.install', { botId: bot.id, slug: skill.slug });
-      mergeBotSkills(bot.id, [added]);
+      const k = await rpc('skills.install', { botId: bot.id, slug: skill.slug });
+      setState((s) => ({ skills: upsertBy(s.skills, k, skillKey) }));
       pushToast({ title: t('marketplace.added', { name: bot.name }), level: 'success' });
       onClose();
     } catch (e) {
@@ -72,7 +77,13 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
               <span className={ROW_PICKER}>
                 <Menu
                   align="end"
-                  items={bots.map((b) => ({ label: b.name, leading: <BotAvatar bot={b} size={16} still />, onSelect: () => setBotId(b.id), ...(b.id === botId ? { checked: true } : {}) }))}
+                  items={bots.map((b) => ({
+                    label: b.name,
+                    leading: <BotAvatar bot={b} size={16} still />,
+                    onSelect: () => setBotId(b.id),
+                    ...(has.has(b.id) ? { hint: <span className="ms-4 shrink-0 text-note text-muted">{t('apps.row.added')}</span> } : {}),
+                    ...(b.id === botId ? { checked: true } : {}),
+                  }))}
                   trigger={(p) => (
                     <button {...p} type="button" className="ab-pill squircle flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2 text-ui text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] aria-expanded:bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_30%,transparent)]">
                       {bot ? <BotAvatar bot={bot} size={18} still /> : null}
@@ -110,7 +121,7 @@ export function SkillSheet({ slug, onClose }: { slug: string | null; onClose: ()
       footer={(
         <>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button variant="primary" disabled={!skill || !bot} loading={adding} onClick={() => void add()}>{t('prefs.common.add')}</Button>
+          <Button variant="primary" disabled={!skill || !bot || added} icon={added ? Check : undefined} loading={adding} onClick={() => void add()}>{added ? t('apps.row.added') : t('prefs.common.add')}</Button>
         </>
       )}
     >

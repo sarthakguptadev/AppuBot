@@ -6,7 +6,7 @@
  */
 import { create } from 'zustand';
 import { filterDirectory } from '@appubot/chat-core';
-import type { DirectoryIndex, MarketItem, MarketSkill, SkillsIndex } from '@appubot/protocol';
+import type { DirectoryIndex, MarketItem, MarketSkill, Skill, SkillsIndex } from '@appubot/protocol';
 import { ui } from '../../lib/store';
 
 export type MarketTab = 'bots' | 'skills' | 'apps';
@@ -68,6 +68,11 @@ export function filterSkills(index: Pick<SkillsIndex, 'skills'>, query: string, 
       return words.every((w) => hay.includes(w));
     })
     .sort((a, b) => b.added.localeCompare(a.added));
+}
+
+/** The bots that have a Marketplace skill (by its slug), from every bot's skills on the computer. */
+export function botsWithSkill(skills: readonly Skill[], slug: string): string[] {
+  return [...new Set(skills.filter((k) => k.marketplace === slug && k.botId).map((k) => k.botId!))];
 }
 
 /** A tab's chips: its categories that hold something, with how many, in the list's own order. */
