@@ -156,6 +156,8 @@ export interface AppState {
   /** each group's room, newest last, once read (`groups.history`) */
   groupMessages: Record<string, GroupMessage[]>;
   groupLoaded: Record<string, boolean>;
+  /** a room has older messages than those read (`groups.history`'s hasMore) */
+  groupMore: Record<string, boolean>;
   channels: Channel[];
   /** the bots' Slack and Discord accounts (none from a computer that predates them) */
   messengers: Messenger[];
@@ -366,7 +368,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 
 const initial: AppState = {
   conn: 'idle', hydrated: false,
-  bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [], messengers: [],
+  bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, groupMore: {}, channels: [], messengers: [],
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, sideThreads: false, catalogs: {}, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],

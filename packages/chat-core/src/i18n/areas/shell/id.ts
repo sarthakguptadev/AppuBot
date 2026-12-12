@@ -397,6 +397,7 @@ export default {
   'bots.move.keepCopy': 'Simpan salinan di {computer}',
   'groups.error.read': 'Grup tidak bisa dibaca',
   'groups.error.notSent': 'Tidak terkirim',
+  'groups.composer.noFiles': 'Grup ini tidak bisa menerima file',
   'groups.error.newThread': 'Tidak bisa memulai percakapan baru',
   'groups.error.openThread': 'Percakapan itu tidak bisa dibuka',
   'groups.error.make': 'Grup tidak bisa dibuat',

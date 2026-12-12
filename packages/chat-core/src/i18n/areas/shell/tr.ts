@@ -405,6 +405,7 @@ export default {
   'bots.move.keepCopy': '{computer} üzerinde bir kopya tut',
   'groups.error.read': 'Grup okunamadı',
   'groups.error.notSent': 'Gönderilmedi',
+  'groups.composer.noFiles': 'Bu grup dosya kabul etmiyor',
   'groups.error.newThread': 'Yeni konuşma başlatılamadı',
   'groups.error.openThread': 'Konuşma açılamadı',
   'groups.error.make': 'Grup oluşturulamadı',

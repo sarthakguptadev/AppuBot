@@ -59,12 +59,12 @@ export interface ComposerProps {
   autoFocus?: boolean;
   /** an approval panel is docked on top of the composer */
   docked?: boolean;
-  /** a group's room: + is a menu of Attach files (by path) and the caller's rows, no dictation mic, no pickers row under the pill, pasted pictures and dropped files left out */
+  /** a group's room: + is a menu of Attach files (by path) and the caller's rows, no dictation mic, no pickers row under the pill; dropped files go in by their path, pictures with none (pasted) are left out with a word */
   plain?: boolean;
   /** with no thread (a group's room): Stop in Send's place while nothing is typed, and what it does */
   onStop?: () => void;
-  /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this */
-  onVoiceText?: (text: string) => void;
+  /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this (false: it wasn't, and the words go into the box) */
+  onVoiceText?: (text: string) => void | Promise<boolean>;
   /** a group's room: what sits at the right of the row under the pill (its model picker) */
   footer?: ReactNode;
   /** more rows for the + menu (a group's room: mention a member), given a way to put text into the draft */
@@ -493,6 +493,14 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
    * a remote computer, as the file itself.
    */
   const addFiles = async (files: globalThis.File[]) => {
+    // a room's messages are words: a file goes in as its path (as + does), and one with no path here (a pasted
+    // picture, or any file on a remote computer) can't go at all
+    if (plain) {
+      const found = remote ? [] : files.map((f) => native().pathForFile(f)).filter(Boolean);
+      if (found.length) setPaths((cur) => Array.from(new Set([...cur, ...found])));
+      if (found.length < files.length) pushToast(remote ? { title: t('groups.composer.noFiles'), level: 'info' } : { title: t('chat.composer.usePlus'), body: t('chat.composer.usePlusBody'), level: 'info' });
+      return;
+    }
     const imgs = files.filter(isImageFile);
     const others = files.filter((f) => !isImageFile(f));
     if (remote) keepFiles(others);
@@ -625,7 +633,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               </button>
             </Tooltip>
           ) : onVoiceText && voice && !hasDraft && !sending ? (
-            <DictateButton round onText={onVoiceText} className={cn(ROUND, 'chat-round')} style={roundStyle} />
+            <DictateButton round onText={(heard) => void Promise.resolve(onVoiceText(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); })} className={cn(ROUND, 'chat-round')} style={roundStyle} />
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
               <button type="button" aria-label={t('composer.voice')} onClick={() => startVoice(bot.id, thread?.id ?? null)} className={cn(ROUND, 'chat-round')} style={roundStyle}>

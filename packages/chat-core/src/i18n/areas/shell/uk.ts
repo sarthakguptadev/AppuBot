@@ -421,6 +421,7 @@ export default {
   'bots.move.keepCopy': 'Залишити копію на {computer}',
   'groups.error.read': 'Не вдалося прочитати групу',
   'groups.error.notSent': 'Не надіслано',
+  'groups.composer.noFiles': 'До цієї групи не можна надсилати файли',
   'groups.error.newThread': 'Не вдалося почати нову розмову',
   'groups.error.openThread': 'Не вдалося відкрити розмову',
   'groups.error.make': 'Не вдалося створити групу',

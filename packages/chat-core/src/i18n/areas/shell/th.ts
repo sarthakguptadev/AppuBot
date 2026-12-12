@@ -397,6 +397,7 @@ export default {
   'bots.move.keepCopy': 'เก็บสำเนาไว้บน {computer}',
   'groups.error.read': 'อ่านกลุ่มไม่ได้',
   'groups.error.notSent': 'ไม่ได้ส่ง',
+  'groups.composer.noFiles': 'กลุ่มนี้รับไฟล์ไม่ได้',
   'groups.error.newThread': 'เริ่มบทสนทนาใหม่ไม่ได้',
   'groups.error.openThread': 'เปิดบทสนทนานั้นไม่ได้',
   'groups.error.make': 'สร้างกลุ่มไม่ได้',

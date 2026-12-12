@@ -397,6 +397,7 @@ export default {
   'bots.move.keepCopy': '在 {computer} 上保留副本',
   'groups.error.read': '无法读取群组',
   'groups.error.notSent': '未发送',
+  'groups.composer.noFiles': '此群组无法接收文件',
   'groups.error.newThread': '无法发起新对话',
   'groups.error.openThread': '无法打开对话',
   'groups.error.make': '无法创建群组',

@@ -437,6 +437,7 @@ export default {
   'bots.move.keepCopy': 'الاحتفاظ بنسخة على {computer}',
   'groups.error.read': 'تعذّرت قراءة المجموعة',
   'groups.error.notSent': 'لم تُرسل',
+  'groups.composer.noFiles': 'لا تقبل هذه المجموعة ملفات',
   'groups.error.newThread': 'تعذّر بدء محادثة جديدة',
   'groups.error.openThread': 'تعذّر فتح المحادثة',
   'groups.error.make': 'تعذّر إنشاء المجموعة',

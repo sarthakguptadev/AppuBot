@@ -405,6 +405,7 @@ export default {
   'bots.move.keepCopy': '{computer}-এ একটি কপি রাখুন',
   'groups.error.read': 'গ্রুপটি পড়া যায়নি',
   'groups.error.notSent': 'পাঠানো হয়নি',
+  'groups.composer.noFiles': 'এই গ্রুপে ফাইল পাঠানো যায় না',
   'groups.error.newThread': 'নতুন থ্রেড শুরু করা যায়নি',
   'groups.error.openThread': 'থ্রেডটি খোলা যায়নি',
   'groups.error.make': 'গ্রুপ তৈরি করা যায়নি',

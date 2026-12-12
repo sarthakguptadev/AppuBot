@@ -421,6 +421,7 @@ export default {
   'bots.move.keepCopy': 'Zachowaj kopię na: {computer}',
   'groups.error.read': 'Nie udało się odczytać grupy',
   'groups.error.notSent': 'Nie wysłano',
+  'groups.composer.noFiles': 'Ta grupa nie przyjmuje plików',
   'groups.error.newThread': 'Nie udało się rozpocząć nowego wątku',
   'groups.error.openThread': 'Nie udało się otworzyć wątku',
   'groups.error.make': 'Nie udało się utworzyć grupy',

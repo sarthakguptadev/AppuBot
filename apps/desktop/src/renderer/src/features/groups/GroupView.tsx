@@ -6,10 +6,10 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, stripMarkdown, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
 import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMentions, splitFileLines } from '@appubot/chat-core';
-import { Separator } from '../chat/Transcript';
+import { JumpButton, Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { Code, Copy, Monitor, MoreHorizontal, Settings, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Icon, Menu, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
+import { BotAvatar, Button, Icon, Menu, Spinner, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -32,7 +32,7 @@ import { SENT_BUBBLE } from '../chat/UserMessage';
 import { PageHistoryNav, PageTop, chatFrame } from '../../components/layout/PageHeader';
 import { ChatTabs } from '../../components/layout/ChatTabs';
 import { groupTab } from '../../components/layout/chatTabsModel';
-import { deleteGroup, loadGroup, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
+import { deleteGroup, loadGroup, loadOlderGroup, memberWorkingSince, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
 import { intlLocale } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
 import { t, useT } from '../../lib/i18n';
@@ -184,7 +184,7 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   const tr = useT();
   const bot = useStore((s) => s.bots.find((b) => b.id === botId));
   const needsYou = useStore((s) => s.threads.some((t) => t.source === 'group' && t.groupId === groupId && t.botId === botId && t.status === 'waiting'));
-  const [since] = useState(() => Date.now());
+  const [since] = useState(() => memberWorkingSince(groupId, botId));
   if (!bot) return null;
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className="flex w-fit items-center gap-2 px-1 py-1">
@@ -276,7 +276,7 @@ function GroupModelPicker({ group }: { group: Group }) {
   );
 }
 
-function RoomComposer({ group, chatId, working, members }: { group: Group; chatId: string; working: boolean; members: readonly Bot[] }) {
+function RoomComposer({ group, chatId, working, members, onSend }: { group: Group; chatId: string; working: boolean; members: readonly Bot[]; onSend: (text: string) => Promise<boolean> }) {
   const tr = useT();
   const pending = useRoomApprovals(group, chatId);
   // the group's goal in this thread, if one is on or just ended
@@ -302,8 +302,8 @@ function RoomComposer({ group, chatId, working, members }: { group: Group; chatI
           addItems={mentionItems}
           mentionable={members}
           footer={<GroupModelPicker group={group} />}
-          onVoiceText={(text) => void sendGroupMessage(group.id, chatId, text)}
-          onSend={async (text) => { await sendGroupMessage(group.id, chatId, text); return true; }}
+          onVoiceText={onSend}
+          onSend={onSend}
         />
       </div>
     </div>
@@ -325,7 +325,7 @@ function groupSuggestions(members: readonly Bot[]): string[] {
  * An empty group thread (the chat's own landing, EmptyThread): the group's turning ring of bots, "Message <group>",
  * who is in it and who leads, and a few things to hand them that send on click. GroupView puts the dithered field behind.
  */
-function GroupLanding({ group, members, loaded, onPick }: { group: Group; members: readonly Bot[]; loaded: boolean; onPick: (text: string) => void }) {
+function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { group: Group; members: readonly Bot[]; loaded: boolean; failed: boolean; onRetry: () => void; onPick: (text: string) => void }) {
   const tr = useT();
   const suggestions = useMemo(() => groupSuggestions(members), [members]);
   const lead = members.find((b) => b.id === group.leadId) ?? members.find((b) => b.chief);
@@ -337,8 +337,9 @@ function GroupLanding({ group, members, loaded, onPick }: { group: Group; member
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
         <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{tr('composer.message', { name: group.name })}</h1>
         <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
-          {loaded ? (lead ? tr('groups.landing.descLead', { who, lead: lead.name }) : tr('groups.landing.desc', { who })) : tr('groups.loading')}
+          {loaded ? (lead ? tr('groups.landing.descLead', { who, lead: lead.name }) : tr('groups.landing.desc', { who })) : failed ? tr('groups.error.read') : tr('groups.loading')}
         </p>
+        {failed && !loaded ? <Button size="sm" className="mt-4" onClick={onRetry}>{tr('chat.failure.retry')}</Button> : null}
         {loaded && members.length ? (
           <div className="mt-6 flex flex-wrap justify-center gap-2">
             {suggestions.map((t) => (
@@ -359,6 +360,7 @@ function GroupLanding({ group, members, loaded, onPick }: { group: Group; member
 }
 
 export function GroupView() {
+  const tr = useT();
   const group = useStore((s) => s.groups.find((g) => g.id === s.selectedGroupId));
   const chat = group ? currentGroupChat(group) : undefined;
   const chatId = chat?.id;
@@ -370,24 +372,75 @@ export function GroupView() {
   const panelOpen = useStore((s) => s.rightOpen);
   const allBots = useStore((s) => s.bots);
   const members = useMemo(() => (group ? group.botIds.map((b) => allBots.find((x) => x.id === b)).filter((b): b is Bot => !!b) : []), [group, allBots]);
+  const more = useStore((s) => (chatId ? !!s.groupMore[chatId] : false));
   const scroller = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(true);
   const id = group?.id;
-  useEffect(() => { if (id && chatId && conn === 'connected') void loadGroup(id, chatId); }, [id, chatId, conn, loaded]);
+  /** the thread whose messages couldn't be read: the room says so, with Try again */
+  const [failed, setFailed] = useState<string | null>(null);
+  const read = useCallback((groupId: string, chat: string) => {
+    void loadGroup(groupId, chat).then((ok) => setFailed((f) => (ok ? (f === chat ? null : f) : chat)));
+  }, []);
+  useEffect(() => { if (id && chatId && conn === 'connected') read(id, chatId); }, [id, chatId, conn, loaded, read]);
   // the members working in this thread (a computer from before threads doesn't say where: all of them)
   const working = group ? group.working.filter((b) => !group.workingIn?.[b] || group.workingIn[b] === chatId) : [];
-  // follow the end while new messages come, unless the user scrolled up
-  const count = messages.length;
-  const busy = working.join(',');
-  useLayoutEffect(() => { const el = scroller.current; if (el && stuck) el.scrollTop = el.scrollHeight; }, [count, busy, chatId, stuck]);
-  useEffect(() => { setStuck(true); }, [chatId]);
-  const onScroll = () => { const el = scroller.current; if (!el) return; setStuck(el.scrollHeight - el.scrollTop - el.clientHeight < 48); };
   // the chat's date lines too: at the start and wherever the room picks up again after a while
   const rows = useMemo(() => {
     const list = messages.filter((m) => groupChatOf(m) === chatId);
     const labels = conversationSeparators(list);
     return list.map((m, i, l) => ({ m, prev: labels[i] ? undefined : l[i - 1], next: labels[i + 1] ? undefined : l[i + 1], label: labels[i] ?? null }));
   }, [messages, chatId]);
+  // follow the end while new messages come, unless the user scrolled up; sending (or the arrow) goes back to it
+  const count = rows.length;
+  const busy = working.join(',');
+  useLayoutEffect(() => { const el = scroller.current; if (el && stuck) el.scrollTop = el.scrollHeight; }, [count, busy, chatId, stuck]);
+  /** when the reader left the end: the bots' messages after it are new to them, and the arrow counts them */
+  const [leftAt, setLeftAt] = useState<number | null>(null);
+  /** our own glide to the end: its scroll events aren't the reader leaving it */
+  const gliding = useRef(0);
+  useEffect(() => { setStuck(true); setLeftAt(null); }, [chatId]);
+  const latest = rows[rows.length - 1]?.m.createdAt ?? 0;
+  const fresh = leftAt === null ? 0 : rows.reduce((n, r) => n + (r.m.from.kind === 'bot' && r.m.createdAt > leftAt ? 1 : 0), 0);
+  // older messages, a page at a time, as the reader nears the top; where they were reading stays put
+  const [paging, setPaging] = useState(false);
+  const anchor = useRef<{ height: number; top: number } | null>(null);
+  const firstId = rows[0]?.m.id;
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const at = anchor.current;
+    anchor.current = null;
+    if (el && at && !stuck) el.scrollTop = at.top + (el.scrollHeight - at.height);
+  }, [firstId]);
+  const pageOlder = (el: HTMLElement) => {
+    if (!id || !chatId || !more || paging || el.scrollTop > 200) return;
+    setPaging(true);
+    anchor.current = { height: el.scrollHeight, top: el.scrollTop };
+    void loadOlderGroup(id, chatId).finally(() => setPaging(false));
+  };
+  const onScroll = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    if (atEnd) gliding.current = 0;
+    if (!atEnd && Date.now() < gliding.current) return;
+    setStuck(atEnd);
+    setLeftAt((l) => (atEnd ? null : l ?? latest));
+    pageOlder(el);
+  };
+  const toEnd = () => {
+    const el = scroller.current;
+    setStuck(true);
+    setLeftAt(null);
+    if (!el) return;
+    gliding.current = Date.now() + 600;
+    el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  const send = useCallback(async (text: string): Promise<boolean> => {
+    if (!id || !chatId) return false;
+    setStuck(true);
+    setLeftAt(null);
+    return sendGroupMessage(id, chatId, text);
+  }, [id, chatId]);
   // your bubbles wear the group's colour (its lead's, else its first member's), as a chat's wear its bot's
   // your own messages in a room are a neutral grey a step lighter than the bots' bubbles, never a bot's colour: in a
   // room of several bots one bot's colour reads as that bot's (the owner's call, 2026-11-18)
@@ -405,11 +458,19 @@ export function GroupView() {
         {/* the chat's landing: the dithered field fills an empty thread, continuous under the composer */}
         {empty && animatedBackground && chatBackground === 'none' ? <DitherBackground colours={memberColours} /> : null}
         {empty ? (
-          <GroupLanding key={chatId} group={group} members={members} loaded={loaded} onPick={(text) => void sendGroupMessage(group.id, chatId, text)} />
+          <GroupLanding key={chatId} group={group} members={members} loaded={loaded} failed={failed === chatId} onRetry={() => read(group.id, chatId)} onPick={(text) => void send(text)} />
         ) : (
           // the transcript's own frame: a 20px gutter, the scrollbar's track outside the chat's column, its resting gap at the end
-          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [scrollbar-gutter:stable]">
+          <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]">
             <div className="chat-column flex flex-col pt-4">
+              {failed === chatId && !loaded ? (
+                <div className="flex items-center justify-center gap-3 pb-3.5">
+                  <span className="text-ui text-muted">{tr('groups.error.read')}</span>
+                  <Button size="sm" onClick={() => read(group.id, chatId)}>{tr('chat.failure.retry')}</Button>
+                </div>
+              ) : null}
+              {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
               {rows.map(({ m, prev, next, label }) => (
                 <Fragment key={m.id}>
                   {label ? <Separator label={label} /> : null}
@@ -421,8 +482,10 @@ export function GroupView() {
               <div aria-hidden className="h-11 shrink-0" />
             </div>
           </div>
+          <JumpButton show={!stuck} fresh={fresh} onJump={toEnd} />
+          </div>
         )}
-        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} />
+        <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} />
       </div>
     </div>
     </div>

@@ -397,6 +397,7 @@ export default {
   'bots.move.keepCopy': '{computer}にコピーを残す',
   'groups.error.read': 'グループを読み込めませんでした',
   'groups.error.notSent': '送信されませんでした',
+  'groups.composer.noFiles': 'このグループにはファイルを送れません',
   'groups.error.newThread': '新しいスレッドを開始できませんでした',
   'groups.error.openThread': 'スレッドを開けませんでした',
   'groups.error.make': 'グループを作成できませんでした',

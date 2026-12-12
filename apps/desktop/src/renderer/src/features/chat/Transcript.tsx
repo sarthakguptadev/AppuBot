@@ -695,34 +695,42 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 bottom-0 h-[18px] bg-gradient-to-t from-[var(--ab-content)] to-transparent', !edges.bottom && 'opacity-0')} />
         </>
       )}
-      <div
+      <JumpButton show={showJump} fresh={fresh} onJump={onJump} />
+    </div>
+  );
+}
+
+/** The way back to the newest message, over the composer: a quiet arrow, or a pill counting the replies that came while away. */
+export function JumpButton({ show, fresh, onJump }: { show: boolean; fresh: number; onJump: () => void }) {
+  useT();
+  return (
+    <div
+      className={cn(
+        // the arrow floats 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
+        // column (the scrollbar's 10px track sits to its right)
+        'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pe-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
+        show ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
+      )}
+    >
+      <button
+        type="button"
+        onClick={onJump}
+        aria-label={fresh ? tn('chat.transcript.newReplies', fresh) : t('chat.transcript.scrollDown')}
+        aria-hidden={!show}
+        tabIndex={show ? 0 : -1}
         className={cn(
-          // the arrow floats 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
-          // column (the scrollbar's 10px track sits to its right)
-          'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pe-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
-          showJump ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
+          'chat-round ab-press ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
+          // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
+          fresh
+            ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
+            // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
+            : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
+          show ? 'pointer-events-auto' : 'pointer-events-none',
         )}
       >
-        <button
-          type="button"
-          onClick={onJump}
-          aria-label={fresh ? tn('chat.transcript.newReplies', fresh) : t('chat.transcript.scrollDown')}
-          aria-hidden={!showJump}
-          tabIndex={showJump ? 0 : -1}
-          className={cn(
-            'chat-round ab-press ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
-            // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
-            fresh
-              ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
-              // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
-              : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
-            showJump ? 'pointer-events-auto' : 'pointer-events-none',
-          )}
-        >
-          <Icon icon={ArrowDown} size={14} className="size-3.5" />
-          {fresh ? <span className="tabular-nums">{tn('chat.transcript.newReplies', fresh)}</span> : null}
-        </button>
-      </div>
+        <Icon icon={ArrowDown} size={14} className="size-3.5" />
+        {fresh ? <span className="tabular-nums">{tn('chat.transcript.newReplies', fresh)}</span> : null}
+      </button>
     </div>
   );
 }

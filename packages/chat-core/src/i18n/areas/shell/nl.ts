@@ -405,6 +405,7 @@ export default {
   'bots.move.keepCopy': 'Een kopie op {computer} houden',
   'groups.error.read': 'Groep kon niet worden gelezen',
   'groups.error.notSent': 'Niet verstuurd',
+  'groups.composer.noFiles': 'Deze groep neemt geen bestanden aan',
   'groups.error.newThread': 'Kon geen nieuw gesprek starten',
   'groups.error.openThread': 'Gesprek kon niet worden geopend',
   'groups.error.make': 'Groep kon niet worden gemaakt',

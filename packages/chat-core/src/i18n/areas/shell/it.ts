@@ -405,6 +405,7 @@ export default {
   'bots.move.keepCopy': 'Tieni una copia su {computer}',
   'groups.error.read': 'Impossibile leggere il gruppo',
   'groups.error.notSent': 'Non inviato',
+  'groups.composer.noFiles': 'Questo gruppo non accetta file',
   'groups.error.newThread': 'Impossibile avviare un nuovo thread',
   'groups.error.openThread': 'Impossibile aprire quel thread',
   'groups.error.make': 'Impossibile creare il gruppo',

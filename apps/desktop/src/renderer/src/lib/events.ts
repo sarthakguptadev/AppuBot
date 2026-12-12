@@ -341,9 +341,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       setState((s) => {
         const gone = s.groups.find((g) => g.id === id);
         const keys = gone ? groupChats(gone).map((c) => c.id) : [id];
-        const groupMessages = { ...s.groupMessages }; const groupLoaded = { ...s.groupLoaded };
-        for (const k of keys) { delete groupMessages[k]; delete groupLoaded[k]; }
-        return { groups: s.groups.filter((g) => g.id !== id), groupMessages, groupLoaded, ...(s.selectedGroupId === id ? { selectedGroupId: null } : {}) };
+        const groupMessages = { ...s.groupMessages }; const groupLoaded = { ...s.groupLoaded }; const groupMore = { ...s.groupMore };
+        for (const k of keys) { delete groupMessages[k]; delete groupLoaded[k]; delete groupMore[k]; }
+        return { groups: s.groups.filter((g) => g.id !== id), groupMessages, groupLoaded, groupMore, ...(s.selectedGroupId === id ? { selectedGroupId: null } : {}) };
       });
       return;
     }

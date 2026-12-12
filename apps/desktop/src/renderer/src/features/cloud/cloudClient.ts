@@ -103,7 +103,7 @@ const EMPTY_COMPUTER: Partial<AppState> = {
   selectedThreadId: null, voiceMode: null,
   // a computer's groups are its own: left in the store they showed on the next computer, with none of their bots
   // groups are assumed until the computer's hello says it has none (an older one), so the + offers New group at once
-  groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, selectedGroupId: null,
+  groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, groupMore: {}, selectedGroupId: null,
 };
 
 /* ---------- files through the channel ---------- */

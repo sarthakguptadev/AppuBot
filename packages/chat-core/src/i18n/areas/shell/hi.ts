@@ -405,6 +405,7 @@ export default {
   'bots.move.keepCopy': 'एक कॉपी यहाँ भी रखें: {computer}',
   'groups.error.read': 'ग्रुप पढ़ा नहीं जा सका',
   'groups.error.notSent': 'नहीं भेजा गया',
+  'groups.composer.noFiles': 'इस समूह में फ़ाइलें नहीं भेजी जा सकतीं',
   'groups.error.newThread': 'नया थ्रेड शुरू नहीं हो सका',
   'groups.error.openThread': 'वह थ्रेड नहीं खुल सका',
   'groups.error.make': 'ग्रुप नहीं बन सका',

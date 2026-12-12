@@ -438,6 +438,7 @@ export const en = {
   // groups
   'groups.error.read': 'Couldn’t read the group',
   'groups.error.notSent': 'Not sent',
+  'groups.composer.noFiles': 'This group can’t take files',
   'groups.error.newThread': 'Couldn’t start a new thread',
   'groups.error.openThread': 'Couldn’t open that thread',
   'groups.error.make': 'Couldn’t make the group',

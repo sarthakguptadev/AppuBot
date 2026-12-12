@@ -397,6 +397,7 @@ export default {
   'bots.move.keepCopy': 'Giữ một bản trên {computer}',
   'groups.error.read': 'Không đọc được nhóm',
   'groups.error.notSent': 'Chưa gửi',
+  'groups.composer.noFiles': 'Nhóm này không nhận tệp',
   'groups.error.newThread': 'Không bắt đầu được cuộc trò chuyện mới',
   'groups.error.openThread': 'Không mở được cuộc trò chuyện đó',
   'groups.error.make': 'Không tạo được nhóm',

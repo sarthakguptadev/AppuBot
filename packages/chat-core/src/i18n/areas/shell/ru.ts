@@ -421,6 +421,7 @@ export default {
   'bots.move.keepCopy': 'Оставить копию на {computer}',
   'groups.error.read': 'Не удалось прочитать группу',
   'groups.error.notSent': 'Не отправлено',
+  'groups.composer.noFiles': 'В эту группу нельзя отправлять файлы',
   'groups.error.newThread': 'Не удалось начать новый тред',
   'groups.error.openThread': 'Не удалось открыть тред',
   'groups.error.make': 'Не удалось создать группу',

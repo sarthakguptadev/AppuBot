@@ -397,6 +397,7 @@ export default {
   'bots.move.keepCopy': '{computer}에 사본 유지',
   'groups.error.read': '그룹을 읽을 수 없습니다',
   'groups.error.notSent': '보내지 못함',
+  'groups.composer.noFiles': '이 그룹에는 파일을 보낼 수 없어요',
   'groups.error.newThread': '새 스레드를 시작할 수 없습니다',
   'groups.error.openThread': '그 스레드를 열 수 없습니다',
   'groups.error.make': '그룹을 만들 수 없습니다',
