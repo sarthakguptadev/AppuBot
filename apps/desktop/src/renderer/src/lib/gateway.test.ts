@@ -28,3 +28,20 @@ describe('the owner token on links', () => {
     for (const uri of ['/files/abc', '/pages/p?v=k', 'https://example.com/x']) expect(JSON.stringify(linkTarget(uri))).not.toContain('owner-token');
   });
 });
+
+describe('a request the computer turned down', () => {
+  it('says what was wrong in plain words, never the check’s own wording', async () => {
+    const { GatewayError, errorMessage } = await import('./gateway');
+    const refused = (issues: unknown[]) => errorMessage(new GatewayError('invalid_params', 'text: Too big: expected string to have <=20000 characters', issues));
+    expect(refused([{ code: 'too_big', origin: 'string', maximum: 20000, path: ['text'], message: 'Too big' }])).toBe('Too long to send. The limit is 20,000 characters.');
+    expect(refused([{ code: 'too_big', origin: 'array', maximum: 8, path: ['images'], message: 'Too big' }])).toBe('Too many at once. The limit is 8.');
+    expect(refused([{ code: 'too_small', origin: 'string', minimum: 1, path: ['text'], message: 'Too small' }])).toBe('There’s nothing to send.');
+    expect(refused([{ code: 'invalid_type', expected: 'string', path: ['botId'], message: 'Invalid input' }])).toBe('The computer couldn’t accept this. Try again.');
+  });
+
+  it('keeps a computer’s own words, which are already plain', async () => {
+    const { GatewayError, errorMessage } = await import('./gateway');
+    expect(errorMessage(new GatewayError('invalid_params', 'That link is gone'))).toBe('That link is gone');
+    expect(errorMessage(new GatewayError('not_found', 'No such group'))).toBe('No such group');
+  });
+});

@@ -2,6 +2,7 @@ import { GatewayClient, GatewayError, uploadFile, type CallOptions, type Connect
 import { THREADS_FEATURE, safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { MACHINE } from './platform';
+import { intlLocale } from '@appubot/chat-core';
 import { t } from './i18n';
 
 export type { CallOptions, ConnectionState };
@@ -183,7 +184,26 @@ export function linkTarget(uri: string): { url: string } | { fileId: string } | 
   return /^[\w.-]+$/.test(id) ? { fileId: id } : null;
 }
 
+/** One of the checks a request failed on the computer (`invalid_params`'s data), as much of it as the words need. */
+interface ParamIssue { code?: string; origin?: string; type?: string; maximum?: number | bigint; minimum?: number | bigint }
+
+/**
+ * A request the computer turned down as malformed, in plain words: too long, too many or empty when that's what it
+ * was, else one general line. The checks' own wording (field paths, "expected string to have <=20000 characters")
+ * never shows.
+ */
+export function refusedRequestMessage(issues: unknown): string {
+  const first = Array.isArray(issues) ? (issues[0] as ParamIssue | undefined) : undefined;
+  const of = first?.origin ?? first?.type;
+  const count = (n: number | bigint | undefined) => (n === undefined ? '' : Number(n).toLocaleString(intlLocale()));
+  if (first?.code === 'too_big' && of === 'string' && first.maximum !== undefined) return t('app.error.tooLong', { max: count(first.maximum) });
+  if (first?.code === 'too_big' && of === 'array' && first.maximum !== undefined) return t('app.error.tooMany', { max: count(first.maximum) });
+  if (first?.code === 'too_small' && of === 'string') return t('app.error.empty');
+  return t('app.error.notAccepted');
+}
+
 export function errorMessage(e: unknown): string {
+  if (e instanceof GatewayError && e.code === 'invalid_params' && Array.isArray(e.data)) return refusedRequestMessage(e.data);
   if (e instanceof Error) return e.message;
   return typeof e === 'string' ? e : t('app.error.generic');
 }

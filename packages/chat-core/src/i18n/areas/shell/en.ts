@@ -110,6 +110,10 @@ export const en = {
   'nav.account.logOut': 'Log out',
   // what the renderer’s lib shows: toasts, errors, confirmations
   'app.error.generic': 'Something went wrong',
+  'app.error.tooLong': 'Too long to send. The limit is {max} characters.',
+  'app.error.tooMany': 'Too many at once. The limit is {max}.',
+  'app.error.empty': 'There’s nothing to send.',
+  'app.error.notAccepted': 'The computer couldn’t accept this. Try again.',
   'app.error.loadThread': 'Could not load the thread',
   'app.error.cloudNoAnswer': 'Your AppuBot computer didn’t answer in time. Try again in a minute.',
   'app.error.pin': 'Could not pin {name}',
