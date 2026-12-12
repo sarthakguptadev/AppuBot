@@ -5,7 +5,7 @@ import type { MessageSearchHit } from '@appubot/protocol';
 import { rosterTime, threadTitle } from '@appubot/chat-core';
 import { Search } from '../../components/ui/icons';
 import { BotAvatar, EmptyState, Icon, cn } from '../../components/ui';
-import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageStrip } from '../../components/layout/PageHeader';
+import { PAGE_COLUMN, PAGE_LABEL, PAGE_ROW, PageFrame, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
 import { Marked, PaletteSkeleton } from '../../components/layout/PaletteRow';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { useNow } from '../../lib/hooks';
@@ -32,6 +32,7 @@ export function SearchView() {
   const input = useRef<HTMLInputElement>(null);
   const threads = useStore((s) => s.threads);
   const bots = useStore((s) => s.bots);
+  const panelOpen = useStore((s) => s.rightOpen);
   const now = useNow();
   const text = q.trim();
   const searching = !!text && result?.query !== text;
@@ -66,9 +67,8 @@ export function SearchView() {
   const groups = useMemo(() => groupHits(result?.hits ?? []), [result]);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
-      <PageStrip title={t('common.search')} />
-      <div className={cn(PAGE_COLUMN, 'pb-2')}>
+    <PageFrame title={t('common.search')} lead={<PageHistoryNav />} className={chatFrame(panelOpen)}>
+      <div className={cn(PAGE_COLUMN, 'pb-2 pt-4')}>
         <label className={FIELD}>
           <Icon icon={Search} size={16} className="shrink-0" />
           <input
@@ -104,7 +104,7 @@ export function SearchView() {
           {!slow && !searching && result?.query === text && !result.hits.length ? <EmptyState icon={Search} title={t('search.empty')} className="py-16" /> : null}
         </div>
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

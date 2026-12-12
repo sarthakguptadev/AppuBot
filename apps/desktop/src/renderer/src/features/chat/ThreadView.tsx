@@ -13,6 +13,7 @@ import { HeldBar } from './HeldBar';
 import { LimitNotice, useLimitNotice } from './LimitNotice';
 import { GoalBar } from './GoalBar';
 import { ChatHeader } from './ChatHeader';
+import { PageTop, PageHistoryNav, chatFrame } from '../../components/layout/PageHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
 import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/PermissionRows';
@@ -97,6 +98,7 @@ export function ThreadView() {
   const t = useT();
   const bot = useStore(selectSelectedBot);
   const overPicture = useChatBackgroundOn();
+  const panelOpen = useStore((s) => s.rightOpen);
   const thread = useStore(selectSelectedThread);
   const threads = useStore((s) => s.threads);
   const allPending = useStore((s) => s.pendingPermissions);
@@ -196,14 +198,16 @@ export function ThreadView() {
 
   if (!bot) {
     return (
-      <div className="flex h-full min-w-0 flex-1 flex-col">
-        <div className="drag h-16 shrink-0" />
-        <EmptyState
-          className="flex-1 pb-20"
-          title={t('chat.firstBot.title')}
-          body={t('chat.firstBot.body', machineParams())}
-          action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{t('chat.firstBot.new')}</Button>}
-        />
+      <div className={chatFrame(panelOpen)}>
+        <PageTop title={t('chat.firstBot.title')} titleHidden lead={<PageHistoryNav />} />
+        <div className="page-panel flex min-h-0 flex-1 flex-col overflow-hidden">
+          <EmptyState
+            className="flex-1 pb-20"
+            title={t('chat.firstBot.title')}
+            body={t('chat.firstBot.body', machineParams())}
+            action={<Button variant="primary" icon={Plus} onClick={() => ui.openModal({ kind: 'new-bot' })}>{t('chat.firstBot.new')}</Button>}
+          />
+        </div>
       </div>
     );
   }
@@ -238,10 +242,11 @@ export function ThreadView() {
   return (
     // `chat-wallpaper`: the Messages theme's lines behind the whole chat column (themes/messages.css)
     // `bot-accent`: the bot's colour is the chat's accent (index.css), and `--ab-bot` tints a code block's theme (components/rare/codeBlock.css)
-    // ChatBackground: the picture behind it all (Settings › Appearance › Chat background), under the header too
-    <div className={cn('chat-wallpaper bot-accent relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')} style={botAccentVars(bot.color) as React.CSSProperties}>
+    // ChatBackground: the picture behind the chat (Settings › Appearance › Chat background), on its panel under the top bar
+    <div className={chatFrame(panelOpen)}>
+    <ChatHeader bot={bot} thread={thread} />
+    <div className={cn('page-panel chat-wallpaper bot-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')} style={botAccentVars(bot.color) as React.CSSProperties}>
       <ChatBackground />
-      <ChatHeader bot={bot} thread={thread} />
       {/* presenceAffectsLayout off: with it on, motion rebuilds this presence's context on every render of the chat
           card, so every animated element in every message on screen drew again with it (bench/renderer.mjs: ~1000
           renders of the copy and reaction buttons' motion in one streamed reply); nothing inside lays out by presence */}
@@ -299,6 +304,7 @@ export function ThreadView() {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
     </div>
   );
 }

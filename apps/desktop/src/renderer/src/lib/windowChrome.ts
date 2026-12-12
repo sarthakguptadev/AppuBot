@@ -48,7 +48,7 @@ function colourAt(hit: Element, paint: CanvasRenderingContext2D): string | null 
 
 /**
  * Windows and Linux: the system draws the window buttons over the page's top corner, on a colour of their own. The
- * page tells main the colour of the strip under them (the chrome on the rail pages, the chat's header on the chat)
+ * page tells main the colour of the strip under them (the top bar's chrome on every page and the chat)
  * whenever the page, its theme or a dialog over it changes.
  */
 function watchButtonTint(): () => void {
@@ -65,7 +65,7 @@ function watchButtonTint(): () => void {
     const hit = document.elementFromPoint(x, 4);
     const color = hit && colourAt(hit, paint);
     if (!color) return;
-    // a rail page's top bar is shorter than the chat's header: the buttons stay inside it, off the page under it
+    // the top bar is shorter than the buttons' own height: they stay inside it, off the page under it
     const strip = hit.closest('.page-top');
     const height = strip ? Math.round(strip.getBoundingClientRect().bottom * api.zoom.get()) : 0;
     if (color + height === sent) return;

@@ -62,7 +62,7 @@ export const canGoHistory = (dir: 'back' | 'forward', s: AppState = getState()):
 
 /** The top bar's arrows: whether each has somewhere to go, kept up as the history and the place on screen change. */
 export function useHistoryCan(): { back: boolean; forward: boolean } {
-  const h = useSyncExternalStore((f) => { heard.add(f); return () => heard.delete(f); }, () => history);
+  const h = useSyncExternalStore((f) => { heard.add(f); return () => heard.delete(f); }, () => history, () => history);
   const can = useStore((s) => `${+!!step(h, placeOf(s), 'back', exists(s))}${+!!step(h, placeOf(s), 'forward', exists(s))}`);
   return { back: can[0] === '1', forward: can[1] === '1' };
 }

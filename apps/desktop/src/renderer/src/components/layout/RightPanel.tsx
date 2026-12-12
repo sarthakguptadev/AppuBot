@@ -1,6 +1,6 @@
 import { X } from '../ui/icons';
 import { useEffect, useState } from 'react';
-import { Button, Tooltip, type TabItem } from '../ui';
+import { Icon, Tooltip, type TabItem } from '../ui';
 import { RAIL_WIDTH, selectSelectedBot, selectSelectedThread, setState, ui, useStore, type RightTab } from '../../lib/store';
 import { BotHero } from '../../features/bots/BotHero';
 import { BotPanel } from '../../features/bots/BotPanel';
@@ -115,16 +115,19 @@ export function RightPanel() {
   // opens and closes at once, with no slide
   if (!open) return null;
   return (
-    <aside style={{ width }} className="app-panel relative flex h-full shrink-0 flex-col pl-1.5">
-      <div className="content-card flex h-full flex-col overflow-hidden" style={{ width: width - 6 }}>
-        {/* at the window's right edge: clear of Windows' and Linux's window buttons (--wco-right) */}
-        <div className="drag flex h-16 shrink-0 items-center justify-end pr-[calc(10px+var(--wco-right))]">
-          <Tooltip label={t('nav.panel.close')}>
-            <Button size="icon-sm" variant="secondary" icon={X} aria-label={t('nav.panel.close')} onClick={() => setState({ rightOpen: false })} className="no-drag" />
+    // the chat's frame carried on (chatFrame): the top bar on the window's colour, here with only the close button at
+    // its end (clear of Windows' and Linux's window buttons, page.css), and the panel's own rounded panel under it
+    <aside style={{ width }} className="app-panel page-frame chat-frame chat-frame-edge relative flex h-full shrink-0 flex-col text-fg">
+      <div className="app-header page-top drag">
+        <div className="page-top-actions no-drag">
+          <Tooltip label={t('nav.panel.close')} side="bottom">
+            <button type="button" aria-label={t('nav.panel.close')} onClick={() => setState({ rightOpen: false })} className="page-top-icon"><Icon icon={X} size={17} /></button>
           </Tooltip>
         </div>
+      </div>
+      <div className="page-panel relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {bot && !inGroup ? (
-          <div className="-mt-3 flex shrink-0 flex-col items-center px-4 pb-4">
+          <div className="flex shrink-0 flex-col items-center px-4 pt-3.5 pb-4">
             <BotHero bot={bot} working={working} />
             <div className="mt-3"><PanelTabs items={tops} value={top} onChange={(t) => ui.openRight(t === 'advanced' ? lastAdvanced : t)} /></div>
             {top === 'advanced' ? (

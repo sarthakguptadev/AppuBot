@@ -177,13 +177,6 @@ html[data-theme="messages"] .chat-approval {
 }
 
 /* ---------- the chat's chrome ---------- */
-/* the header's buttons as round glass, like the composer's */
-html[data-theme="messages"] .app-header .chat-header-button {
-  width: 30px; height: 30px; border-radius: 999px; color: var(--ab-fg-2);
-  background: var(--ab-composer); border: var(--ab-bubble-hair) solid var(--ab-surface-border); box-shadow: var(--ab-round-rim);
-}
-html[data-theme="messages"] .app-header .chat-header-button:hover { color: var(--ab-fg); background-image: linear-gradient(var(--ab-surface-2), var(--ab-surface-2)); }
-html[data-theme="messages"] .app-header .chat-header-buttons { gap: 6px; }
 /* where the conversation resumes: a quiet pill, no rules either side */
 html[data-theme="messages"] .chat-separator > span[aria-hidden] { visibility: hidden; }
 html[data-theme="messages"] .chat-separator > span:not([aria-hidden]) {

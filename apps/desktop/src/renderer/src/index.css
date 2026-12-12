@@ -209,7 +209,6 @@ html[dir='rtl'] [data-rtl-mirror] { scale: -1 1; }
 .chat-markdown :where(p, h1, h2, h3, h4, h5, h6, li, blockquote) { unicode-bidi: plaintext; }
 .chat-markdown :where(p, h1, h2, h3, h4, h5, h6, li, blockquote):where([dir="ltr"], [dir="rtl"]) { unicode-bidi: isolate; }
 .chat-markdown pre, .chat-markdown code, .chat-markdown .chat-markdown-table { direction: ltr; unicode-bidi: isolate; }
-.app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
 /* find in chat (ThreadSearch): every match, and the current one */
 ::highlight(ab-find) { background-color: color-mix(in srgb, #ffd43b 38%, transparent); color: inherit; }
 ::highlight(ab-find-current) { background-color: #ffb020; color: #111; }

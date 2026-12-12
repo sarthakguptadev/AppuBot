@@ -146,6 +146,12 @@ html[data-platform='darwin'] { --page-lights-end: calc(68px / var(--ab-zoom, 1))
 html[data-platform='darwin'] .page-top { padding-top: 4px; }
 /* Windows and Linux: the actions keep clear of the window buttons at the bar's end (--wco-right, index.css) */
 html:is([data-platform='win32'], [data-platform='linux']) .page-top { padding-inline-end: calc(12px + var(--wco-right)); }
+/* the chat, a group room and Search (chatFrame) sit beside the chat list in the same frame: the panel and its joined tab
+   in the chat's own colour, and the bar keeps clear of Windows' and Linux's window buttons when it meets the window's
+   edge (the side panel shut) */
+.chat-frame { --page-canvas: var(--ab-content); }
+html:is([data-platform='win32'], [data-platform='linux']) .chat-frame > .page-top { padding-inline-end: 12px; }
+html:is([data-platform='win32'], [data-platform='linux']) .chat-frame-edge > .page-top { padding-inline-end: calc(12px + var(--wco-right)); }
 html[data-platform='darwin']:not([data-fullscreen]) .app-shell .page-top { padding-left: max(26px, calc(var(--page-lights-end) + 14px - 52px)); }
 .page-top-actions { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-inline-start: auto; }
 /* a page whose name sits in the joined tab: the name keeps its room (its full name, up to 280px, then an ellipsis) and

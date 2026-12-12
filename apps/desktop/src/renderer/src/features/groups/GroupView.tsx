@@ -9,7 +9,7 @@ import { conversationSeparators, groupAuthorName, isDefaultThreadTitle, linkMent
 import { Separator } from '../chat/Transcript';
 import { PathChip } from '../chat/MediaParts';
 import { Code, Copy, Monitor, MoreHorizontal, SquarePen, Trash2, Users } from '../../components/ui/icons';
-import { BotAvatar, Button, Icon, Menu, Tooltip, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
+import { BotAvatar, Icon, Menu, Tooltip, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
 import { GroupTile } from '../../components/layout/Sidebar';
 import { setState, ui, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -29,7 +29,7 @@ import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 import { SENT_BUBBLE } from '../chat/UserMessage';
-import { CRUMB, CRUMB_CAPSULE, CRUMB_LEAD, CRUMB_TEXT, HEADER_STRIP } from '../chat/ChatHeader';
+import { PageHistoryNav, PageTop, chatFrame } from '../../components/layout/PageHeader';
 import { deleteGroup, loadGroup, updateGroup, newGroupChat, openGroupChat, sendGroupMessage, stopGroup } from './groups';
 import { intlLocale } from '@appubot/chat-core';
 import { botAccentVars } from '@appubot/theme';
@@ -53,21 +53,23 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
   const remote = useCloudLink((s) => s.computer === 'cloud');
   const chats = groupChats(group);
   return (
-    // the chat's own header (ChatHeader): a clear strip, the group alone in the capsule, and at the right its ⋯,
-    // which also lists the room's threads
-    <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingRight: 'calc(12px + var(--wco-right))' }}>
-      <span aria-hidden />
-      <div className={CRUMB_CAPSULE}>
-      <Tooltip label={tr('groups.view.settings')}>
-        <button type="button" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={tr('groups.view.settingsAria', { name: group.name })} className={cn(CRUMB, CRUMB_LEAD)}>
-          <GroupTile members={members} size={24} bare />
-          <span className={cn(CRUMB_TEXT, 'max-w-[16rem]')}>{group.name}</span>
-        </button>
-      </Tooltip>
-      </div>
-      <div className="chat-header-buttons no-drag flex items-center justify-self-end gap-0.5">
+    // the chat's own header (ChatHeader): the top bar, the group in the joined tab, and at the end its ⋯, which also
+    // lists the room's threads
+    <PageTop
+      title={group.name}
+      lead={<PageHistoryNav />}
+      tabs={
+        <Tooltip label={tr('groups.view.settings')} side="bottom">
+          <button type="button" data-joined="" onClick={() => ui.openModal({ kind: 'group', groupId: group.id })} aria-label={tr('groups.view.settingsAria', { name: group.name })} className="page-tab">
+            <span className="page-tab-shape" aria-hidden />
+            <GroupTile members={members} size={20} bare />
+            <span className="page-tab-title max-w-[16rem]">{group.name}</span>
+          </button>
+        </Tooltip>
+      }
+      actions={
         <Menu
-          trigger={(p) => <Button {...p} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={tr('groups.view.actions')} className="chat-header-button" />}
+          trigger={(p) => <button {...p} type="button" aria-label={tr('groups.view.actions')} className="page-top-icon"><Icon icon={MoreHorizontal} size={17} /></button>}
           items={[
             // the room's threads, the latest first (they sat beside the group's name in the capsule until 2026-11-17)
             ...(chats.length > 1 ? [
@@ -80,8 +82,8 @@ function GroupHeader({ group, chat }: { group: Group; chat: GroupChat }) {
             { label: tr('nav.group.delete'), icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
           ]}
         />
-      </div>
-    </header>
+      }
+    />
   );
 }
 
@@ -372,6 +374,7 @@ export function GroupView() {
   const conn = useStore((s) => s.conn);
   const { animatedBackground, chatBackground } = useAppearancePrefs();
   const overPicture = chatBackground !== 'none';
+  const panelOpen = useStore((s) => s.rightOpen);
   const allBots = useStore((s) => s.bots);
   const members = useMemo(() => (group ? group.botIds.map((b) => allBots.find((x) => x.id === b)).filter((b): b is Bot => !!b) : []), [group, allBots]);
   const scroller = useRef<HTMLDivElement>(null);
@@ -401,9 +404,10 @@ export function GroupView() {
   // a tap on the field ripples in a member's colour, a different one at random each time
   const memberColours = members.map((b) => b.color);
   return (
-    <div className={cn('chat-wallpaper room-accent relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')}>
+    <div className={chatFrame(panelOpen)}>
+    <GroupHeader group={group} chat={chat} />
+    <div className={cn('page-panel chat-wallpaper room-accent relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden', overPicture && 'chat-over-picture')}>
       <ChatBackground />
-      <GroupHeader group={group} chat={chat} />
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* the chat's landing: the dithered field fills an empty thread, continuous under the composer */}
         {empty && animatedBackground && chatBackground === 'none' ? <DitherBackground colours={memberColours} /> : null}
@@ -427,6 +431,7 @@ export function GroupView() {
         )}
         <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} />
       </div>
+    </div>
     </div>
   );
 }

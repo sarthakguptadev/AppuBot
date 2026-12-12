@@ -1,25 +1,12 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
-import { HEADER_STRIP } from '../../features/chat/ChatHeader';
 import { Icon, Tooltip, cn } from '../ui';
 import { ArrowLeft, ArrowRight, type IconComponent } from '../ui/icons';
 import { useT } from '../../lib/i18n';
 import { goHistory, useHistoryCan } from './chatNav';
 
 /**
- * A page in the chat's place that the rail doesn't open (Search): the chat header's strip, empty, so the
- * page starts where a chat does and the window drags from it. The page's name is for screen readers only.
- */
-export function PageStrip({ title }: { title: string }) {
-  return (
-    <header className={HEADER_STRIP}>
-      <h1 className="sr-only">{title}</h1>
-    </header>
-  );
-}
-
-/**
- * A page the rail opens (Dashboard, Workflows, Usage, Planning, Library): a 38px top bar on the window's colour and the
- * page on a rounded panel under it. The bar holds `lead` (back and forward, or a back button in a narrow window), then
+ * A page the rail opens (Dashboard, Workflows, Usage, Planning, Library), and Search: a 38px top bar on the window's
+ * colour and the page on a rounded panel under it (the chat's frame is the same, ChatHeader). The bar holds `lead` (back and forward, or a back button in a narrow window), then
  * the page's name in a tab joined to the panel (with `icon` before it), or the page's own `tabs` in its place, then
  * `actions` at the end; the room between drags the window. `titleHidden` leaves the name to screen readers when the
  * lead already shows what the page is.
@@ -29,25 +16,42 @@ export function PageFrame({ title, titleRef, titleHidden, icon, lead, tabs, acti
   actions?: ReactNode; className?: string; panelClassName?: string; children: ReactNode;
 }) {
   const id = useId();
-  const shown = !titleHidden && !tabs;
   return (
     <section aria-labelledby={id} className={cn('page-frame flex min-w-0 flex-1 flex-col text-fg', className)}>
-      <header className="app-header page-top drag" data-title={shown ? '' : undefined}>
-        {lead}
-        {shown ? (
-          <div className="page-tab-row" data-alone={lead ? undefined : ''}>
-            <div className="page-tab" data-joined="">
-              <span className="page-tab-shape" aria-hidden />
-              {icon ? <span className="page-tab-icon"><Icon icon={icon} size={14} /></span> : null}
-              <h1 id={id} ref={titleRef} tabIndex={-1} className="page-tab-title">{title}</h1>
-            </div>
-          </div>
-        ) : <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1>}
-        {tabs ? <div className="page-tab-row no-drag" data-alone={lead ? undefined : ''}>{tabs}</div> : null}
-        {actions ? <div className={cn('page-top-actions', !shown && 'no-drag')}>{actions}</div> : null}
-      </header>
+      <PageTop id={id} title={title} titleRef={titleRef} titleHidden={titleHidden} icon={icon} lead={lead} tabs={tabs} actions={actions} />
       <div className={cn('page-panel flex min-h-0 flex-1 flex-col overflow-hidden', panelClassName)}>{children}</div>
     </section>
+  );
+}
+
+/**
+ * the chat's frame round ChatHeader and the chat's panel (ThreadView, GroupView): the top bar on the window's colour,
+ * the chat on the page's rounded panel in its own colour; with the side panel shut the bar meets the window's edge
+ */
+export function chatFrame(panelOpen: boolean): string {
+  return cn('page-frame chat-frame flex h-full min-w-0 flex-1 flex-col text-fg', !panelOpen && 'chat-frame-edge');
+}
+/** PageFrame's top bar alone, for a frame laid out by its page (the chat's, ChatHeader) */
+export function PageTop({ id, title, titleRef, titleHidden, icon, lead, tabs, actions, className }: {
+  id?: string; title: ReactNode; titleRef?: Ref<HTMLHeadingElement>; titleHidden?: boolean; icon?: IconComponent; lead?: ReactNode; tabs?: ReactNode;
+  actions?: ReactNode; className?: string;
+}) {
+  const shown = !titleHidden && !tabs;
+  return (
+    <header className={cn('app-header page-top drag', className)} data-title={shown ? '' : undefined}>
+      {lead}
+      {shown ? (
+        <div className="page-tab-row" data-alone={lead ? undefined : ''}>
+          <div className="page-tab" data-joined="">
+            <span className="page-tab-shape" aria-hidden />
+            {icon ? <span className="page-tab-icon"><Icon icon={icon} size={14} /></span> : null}
+            <h1 id={id} ref={titleRef} tabIndex={-1} className="page-tab-title">{title}</h1>
+          </div>
+        </div>
+      ) : <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1>}
+      {tabs ? <div className="page-tab-row no-drag" data-alone={lead ? undefined : ''}>{tabs}</div> : null}
+      {actions ? <div className={cn('page-top-actions', !shown && 'no-drag')}>{actions}</div> : null}
+    </header>
   );
 }
 
