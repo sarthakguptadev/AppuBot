@@ -2,7 +2,7 @@
 // tidy, the minimap) and the minimap; and the run controls in the page's top bar (progress, Paused, history, run).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { isLiveRun, type WorkflowRun, type WorkflowText } from '@appubot/protocol';
-import { AlertCircle, History, MapIcon, Minus, MousePointer2, Hand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
+import { AlertCircle, History, MapIcon, Minus, MousePointer2, OpenHand, PauseCircle, Play, Plus, FitView, Search, Square, Tidy, UserCheck, X } from '../../components/ui/icons';
 import { Icon, Kbd, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useT } from '../../lib/i18n';
@@ -47,7 +47,7 @@ export function ToolBar({ tool, onTool, onSearch, onAdd, compact, readOnly, shif
     {!readOnly ? <ToolOptions tool={tool} onTool={onTool} style={moved} /> : null}
     <Bar mark="tools" style={moved} className="wf-tools bottom-2.5 left-1/2 -translate-x-1/2">
       <ToolButton label={t('workflows.tool.select')} keys={['V']} icon={MousePointer2} on={tool === 'select'} onClick={() => onTool('select')} />
-      <ToolButton label={t('workflows.tool.pan')} keys={['H']} icon={Hand} on={tool === 'pan'} onClick={() => onTool('pan')} />
+      <ToolButton label={t('workflows.tool.pan')} keys={['H']} icon={OpenHand} on={tool === 'pan'} onClick={() => onTool('pan')} />
       <span className="wf-sep" />
       <DrawToolButtons tool={tool} onTool={onTool} disabled={readOnly} />
       <span className="wf-sep" />
