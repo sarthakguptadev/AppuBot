@@ -19,6 +19,10 @@ export const TOKEN_ELSEWHERE = 'This Telegram bot is connected to another AppuBo
 export const WEBHOOK_UPDATES = ['message', 'callback_query'] as const;
 
 export const newCode = (): string => String(randomInt(0, 1_000_000)).padStart(6, '0');
+/** wrong `/pair` codes one Telegram account may send before it isn't heard for pairing (until the bot starts again) */
+export const PAIR_TRIES_PER_ACCOUNT = 5;
+/** wrong `/pair` codes from everyone before the code stops working (until the bot starts again) */
+export const PAIR_TRIES_TOTAL = 20;
 
 /**
  * One keep-alive connection pool to Telegram for every bot here. grammY keeps one of its own per process that nothing

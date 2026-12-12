@@ -15,7 +15,7 @@ import { machineParams, t } from '../i18n';
 import type { TurnCompleted } from './chat';
 import { agentMenu, agentName, effortMenu, fastMenu, helpText, modeMenu, modelMenu, routinesMenu, statusText, TELEGRAM_COMMANDS, voiceMenu, type MenuKind, type MenuSpec } from './telegramCommands';
 import type { ChannelsService } from './channels';
-import { GETME_RETRY_MS, PHOTO_PX, TIMEOUT_TEXT, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
+import { GETME_RETRY_MS, PAIR_TRIES_PER_ACCOUNT, PAIR_TRIES_TOTAL, PHOTO_PX, TIMEOUT_TEXT, type TelegramTurn, WEBHOOK_UPDATES, cut, isTransientTelegramError, newCode, photoKey, sleep, telegramAbout, telegramAgent, telegramErrorText } from './telegramShared';
 
 /** One Telegram bot: its polling, its chats and the face it wears. */
 export class TelegramRunner {
@@ -44,6 +44,9 @@ export class TelegramRunner {
   /** the next try after a start that failed for a passing reason, and how many there were since the user's start */
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retries = 0;
+  /** wrong `/pair` codes since the code was made: per Telegram account, and in all */
+  private pairTries = new Map<string, number>();
+  private pairFailures = 0;
 
   constructor(private ctx: CoreCtx, private svc: ChannelsService, readonly id: string) {}
 
@@ -57,6 +60,24 @@ export class TelegramRunner {
   }
 
   private save(patch: Partial<StoredChannel>): StoredChannel { return this.svc.save(this.id, patch); }
+
+  /** A new pairing code (saved with `patch`), and a fresh count of wrong ones. */
+  private newPairingCode(patch: Partial<StoredChannel>): StoredChannel {
+    this.pairTries.clear();
+    this.pairFailures = 0;
+    return this.save({ ...patch, pairingCode: newCode() });
+  }
+
+  /**
+   * A wrong `/pair` code, counted for its account and in all: after PAIR_TRIES_TOTAL the code stops working until the
+   * bot starts again, and people wait in `pending` for the person to let them in.
+   */
+  private wrongPairingCode(userId: string): void {
+    this.pairTries.set(userId, (this.pairTries.get(userId) ?? 0) + 1);
+    if (++this.pairFailures < PAIR_TRIES_TOTAL) return;
+    this.ctx.log.warn(`telegram ${this.id}: ${this.pairFailures} wrong pairing codes; pairing by code is off until the bot starts again`);
+    this.save({ pairingCode: undefined });
+  }
 
   /** a bot changed (or went): the face follows on Telegram */
   botChanged(id: string | undefined): void {
@@ -104,7 +125,7 @@ export class TelegramRunner {
         this.save({ status: 'error', error: t('telegram.error.tokenElsewhere'), botUsername: me.username });
         return;
       }
-      this.save({ status: 'running', error: undefined, botUsername: me.username, pairingCode: newCode() });
+      this.newPairingCode({ status: 'running', error: undefined, botUsername: me.username });
       this.scheduleSync(0);
       if (cloud) {
         // the cloud: Telegram delivers to the public port, which wakes the computer; the secret proves each delivery
@@ -467,8 +488,11 @@ export class TelegramRunner {
     const c = this.stored();
     if (!c.allowedUsers.includes(userId)) {
       const pm = /^\/pair\s+(\d{6})$/.exec(text);
-      if (pm && c.pairingCode && pm[1] === c.pairingCode) {
-        this.save({ allowedUsers: [...c.allowedUsers, userId], pairingCode: newCode(), pending: c.pending?.filter((r) => r.id !== userId) });
+      // an account that got the code wrong too often isn't heard for pairing, right or wrong
+      const heard = !!pm && !!c.pairingCode && (this.pairTries.get(userId) ?? 0) < PAIR_TRIES_PER_ACCOUNT;
+      if (heard && pm[1] !== c.pairingCode) this.wrongPairingCode(userId);
+      if (heard && pm[1] === c.pairingCode) {
+        this.newPairingCode({ allowedUsers: [...c.allowedUsers, userId], pending: c.pending?.filter((r) => r.id !== userId) });
         await cx.reply(t('telegram.pair.done'));
         const name = this.ctx.s.bots.get(this.linkedBotId() ?? '')?.name ?? t('telegram.pair.yourBot');
         const who = cx.from.first_name ?? t('telegram.pair.someone');
