@@ -87,7 +87,7 @@ export function DashboardView() {
   const cards = data?.cards ?? [];
   return (
     <PageFrame title={t('dashboard.title')} className="dash-board" actions={<WindowButton />}>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
+      <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
         {data && !cards.length ? <Notice text={t('dashboard.empty')} />
           : !data && failed ? <Notice text={t('dashboard.loadFailed')} /> : null}
         {cards.length ? <Board cards={cards} /> : null}
@@ -103,7 +103,7 @@ function WindowButton() {
   const label = t('dashboard.openWindow');
   return (
     <Tooltip label={label} side="bottom">
-      <button type="button" aria-label={label} onClick={open} className="dash-head-icon no-drag"><Icon icon={AppWindow} size={16} /></button>
+      <button type="button" aria-label={label} onClick={open} className="dash-head-icon no-drag"><Icon icon={AppWindow} size={17} /></button>
     </Tooltip>
   );
 }
@@ -130,7 +130,7 @@ function Notice({ text }: { text: string }) {
   return (
     <div className="dash-notice flex items-center gap-2 p-3">
       <Icon icon={LayoutDashboard} size={16} className="shrink-0 text-muted" />
-      <p className="min-w-0 text-[13px] leading-[18px] text-fg-2">{text}</p>
+      <p className="min-w-0 text-[14px] leading-5 text-[var(--dash-muted)]">{text}</p>
     </div>
   );
 }
@@ -350,7 +350,7 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
         <header className={cn('flex shrink-0 items-center gap-1', card.kind === 'chart' ? 'min-h-[38px]' : 'min-h-7')}>
           <button
             type="button"
-            className="dash-grip dash-control -ms-1 grid h-7 w-5 shrink-0 place-items-center rounded-full"
+            className="dash-grip dash-control -ms-1 grid h-6 w-5 shrink-0 place-items-center rounded-[6px]"
             aria-label={t('dashboard.moveCard', { title: card.title })}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
             onPointerDown={onMove}
@@ -359,8 +359,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[13px] leading-5 font-semibold text-fg">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-muted">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--dash-fg)]">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--dash-muted)]">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu
@@ -368,7 +368,7 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             items={items}
             scrollAfter={items.length}
             trigger={(p) => (
-              <button {...p} type="button" aria-label={options} className="dash-menu dash-control grid size-6 shrink-0 place-items-center rounded-full">
+              <button {...p} type="button" aria-label={options} className="dash-menu dash-control grid size-6 shrink-0 place-items-center rounded-[6px]">
                 <Icon icon={MoreHorizontal} size={14} />
               </button>
             )}
@@ -393,7 +393,7 @@ function SelfMark({ failed }: { failed: boolean }) {
   const label = failed ? t('dashboard.selfFailed') : t('dashboard.selfUpdating');
   return (
     <Tooltip label={label}>
-      <span role="img" tabIndex={0} aria-label={label} className={cn('dash-control grid size-5 shrink-0 place-items-center rounded-full', failed ? 'text-warning' : 'text-muted')}>
+      <span role="img" tabIndex={0} aria-label={label} className={cn('dash-control grid size-5 shrink-0 place-items-center rounded-[6px]', failed ? 'text-warning' : 'text-[var(--dash-muted)]')}>
         <Icon icon={failed ? AlertTriangle : RefreshCw} size={13} />
       </span>
     </Tooltip>
